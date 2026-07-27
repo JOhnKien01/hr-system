@@ -1,6 +1,9 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import LoginPage from "../pages/LoginPage";
 import Dashboard from "../pages/Dashboard";
+import Employees from "../pages/Employees";
+import History from "../pages/History";
+import Settings from "../pages/Settings";
 import NotFound from "../pages/NotFound";
 
 import PublicRoute from "../routes/publicroute";
@@ -32,25 +35,22 @@ export const router = createBrowserRouter([
           },
 
           {
+            path: "/employees",
+            element: <Employees />,
+          },
+          {
+            path: "/history",
+            element: <History />,
+          },
+          {
+            path: "/settings",
+            element: <Settings />,
+          },
+          {
             path: "/not-found",
             element: <NotFound />,
           }
 
-          // Add these when you create the pages
-          // {
-          //   path: "/employees",
-          //   element: <Employees />,
-          // },
-          // {
-          //   path: "/history",
-          //   element: <History />,
-          // },
-          // {
-          //   path: "/settings",
-          //   element: <Settings />,
-          // },
-
-          
         ],
       },
     ],
