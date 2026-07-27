@@ -5,7 +5,7 @@ import "../styles/pages/login.css";
 import dotrLogo from "../assets/Department_of_Transportation_(DOTr).png";
 
 export default function EmployeeLogin() {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState("admin@gmail.com");
   const [password, setPassword] = useState("admin123");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
