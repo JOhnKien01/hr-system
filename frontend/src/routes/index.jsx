@@ -9,6 +9,7 @@ import NotFound from "../pages/NotFound";
 import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
 import MainLayout from "../layout/mainlayout";
+import Employees from "../pages/Employees";
 
 
 export const router = createBrowserRouter([
@@ -36,6 +37,7 @@ export const router = createBrowserRouter([
 
           {
             path: "/employees",
+<<<<<<< HEAD
             element: <Employees />,
           },
           {
@@ -46,6 +48,11 @@ export const router = createBrowserRouter([
             path: "/settings",
             element: <Settings />,
           },
+=======
+            element: <Employees />
+          },
+
+>>>>>>> 760bb81cb11613483013349a169ab6701e695019
           {
             path: "/not-found",
             element: <NotFound />,
