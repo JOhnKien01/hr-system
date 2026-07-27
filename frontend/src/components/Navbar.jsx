@@ -3,6 +3,7 @@ import dotrLogo from "../assets/Department_of_Transportation_(DOTr).png";
 import menuicon from "../assets/menu-icon.png";
 import "../styles/components/Navbar.css";
 
+
 export default function Navbar({ toggleSidebar }) {
   return (
     <header className="navbar">
@@ -14,6 +15,7 @@ export default function Navbar({ toggleSidebar }) {
           className="menu-button"
           onClick={toggleSidebar}
         >
+      
           <img
           src={menuicon}
           alt="Menu"
@@ -60,10 +62,11 @@ export default function Navbar({ toggleSidebar }) {
       <div className="navbar-right">
 
         <span className="admin-text">
-          ADMIN
+           ADMIN
         </span>
 
       </div>
+      
 
     </header>
   );

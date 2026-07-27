@@ -1,52 +1,67 @@
-/* Entire Screen */
+/* ===========================
+   Main Layout
+=========================== */
 
-.layout{
-    display:flex;
-    min-height:100vh;
-    background:#dae3f6;
+.layout {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  grid-template-rows: 70px minmax(0, 1fr);
+  grid-template-areas:
+    "navbar navbar"
+    "sidebar content";
+  min-height: 100vh;
+  background: #eef3fb;
+  transition: grid-template-columns 0.3s ease;
 }
 
-/* Right Side */
+/* Expanded Sidebar */
 
-.layout-right{
-
-    flex:1;
-
-    margin-left:70px;
-
-    display:flex;
-    flex-direction:column;
-
-    transition:margin-left .35s ease;
+.layout.sidebar-open {
+  grid-template-columns: 230px minmax(0, 1fr);
 }
 
-/* When sidebar expands */
+/* Collapsed Sidebar */
 
-.sidebar:hover ~ .layout-right{
-
-    margin-left:250px;
-
+.layout.sidebar-close {
+  grid-template-columns: 70px minmax(0, 1fr);
 }
 
-/* Main Content */
+/* ===========================
+   Navbar
+=========================== */
 
-.page-content{
-
-    flex:1;
-
-    padding:20px;
-
-    overflow:auto;
+.layout-navbar {
+  grid-area: navbar;
+  background: #ffffff;
+  border-bottom: 1px solid #dbe4ef;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  width: 100%;
 }
 
-.layout-right.sidebar-open{
+/* ===========================
+   Sidebar
+=========================== */
 
-    margin-left:230px;
-
+.layout-sidebar {
+  grid-area: sidebar;
+  background: #edf7fc;
+  border-right: 1px solid #464b51;
+  
+  overflow: hidden;
+  min-height: 0;
 }
 
-.layout-right.sidebar-close{
+/* ===========================
+   Main Content
+=========================== */
 
-    margin-left:70px;
-
+.layout-content {
+  grid-area: content;
+  padding: 20px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #eef3fb;
+  min-width: 0;
 }
