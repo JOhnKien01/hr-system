@@ -1,0 +1,52 @@
+/* Entire Screen */
+
+.layout{
+    display:flex;
+    min-height:100vh;
+    background:#dae3f6;
+}
+
+/* Right Side */
+
+.layout-right{
+
+    flex:1;
+
+    margin-left:70px;
+
+    display:flex;
+    flex-direction:column;
+
+    transition:margin-left .35s ease;
+}
+
+/* When sidebar expands */
+
+.sidebar:hover ~ .layout-right{
+
+    margin-left:250px;
+
+}
+
+/* Main Content */
+
+.page-content{
+
+    flex:1;
+
+    padding:20px;
+
+    overflow:auto;
+}
+
+.layout-right.sidebar-open{
+
+    margin-left:230px;
+
+}
+
+.layout-right.sidebar-close{
+
+    margin-left:70px;
+
+}

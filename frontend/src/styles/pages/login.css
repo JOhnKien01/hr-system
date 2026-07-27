@@ -184,3 +184,53 @@
 .login-footer-link:hover {
   text-decoration: underline;
 }
+
+/* Floating Input */
+.floating-input{
+    position: relative;
+}
+
+/* Label */
+
+.floating-label{
+
+    position:absolute;
+
+    left:38px;
+    top:50%;
+
+    transform:translateY(-50%);
+
+    color:#94a3b8;
+
+    font-size:14px;
+
+    pointer-events:none;
+
+    transition:.25s ease;
+
+    background:#ffffff;
+
+    padding:0 4px;
+}
+
+/* Float label */
+
+.login-input:focus + .floating-label,
+.login-input:not(:placeholder-shown) + .floating-label{
+
+    top:0;
+
+    font-size:12px;
+
+    color:#0038a8;
+}
+
+/* Active border */
+
+.login-input-group:focus-within{
+
+    border-color:#0038a8;
+
+    box-shadow:0 0 0 3px rgba(0,56,168,.12);
+}
