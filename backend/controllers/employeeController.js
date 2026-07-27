@@ -46,3 +46,33 @@ exports.createEmployee = async (req, res) => {
     client.release();
   }
 };
+
+exports.getEmployee = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const result = await pool.query(
+      `SELECT
+         e.employee_id, e.last_name, e.first_name, e.middle_name, e.sex, e.date_of_birth,
+         p.plantilla_item_no, p.position_title, p.salary_grade, p.step, p.level, p.type,
+         a.date_original_appointment, a.date_last_promotion, a.status, a.eligibility,
+         s.operating_unit, s.place_of_assignment, s.ppa_attribution
+       FROM employees e
+       JOIN appointments a ON a.employee_id = e.employee_id
+       JOIN plantilla_items p ON p.plantilla_item_id = a.plantilla_item_id
+       LEFT JOIN assignments s ON s.appointment_id = a.appointment_id AND s.end_date IS NULL
+       WHERE e.employee_id = $1`,
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+
+    res.json(result.rows[0]);
+
+  } catch (err) {
+    console.error('Error fetching employee:', err);
+    res.status(500).json({ error: 'Failed to fetch employee record' });
+  }
+};

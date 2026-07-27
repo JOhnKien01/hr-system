@@ -13,8 +13,10 @@
   "license": "MIT",
   "type": "commonjs",
   "dependencies": {
+    "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "express-validator": "^7.3.2",
     "pg": "^8.22.0"
   },
   "devDependencies": {
