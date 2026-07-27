@@ -36,11 +36,21 @@ export const router = createBrowserRouter([
             element: <NotFound />,
           }
 
-          // Add more pages here
+          // Add these when you create the pages
           // {
           //   path: "/employees",
           //   element: <Employees />,
           // },
+          // {
+          //   path: "/history",
+          //   element: <History />,
+          // },
+          // {
+          //   path: "/settings",
+          //   element: <Settings />,
+          // },
+
+          
         ],
       },
     ],
