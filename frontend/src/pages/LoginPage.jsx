@@ -1,3 +1,4 @@
+import {useNavigate} from "react-router-dom";
 import { useState } from "react";
 import { Eye, EyeOff, Mail, Lock } from "lucide-react";
 import "../styles/pages/login.css";
@@ -5,18 +6,25 @@ import dotrLogo from "../assets/Department_of_Transportation_(DOTr).png";
 
 export default function EmployeeLogin() {
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState("admin123");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+
+  const navigate = useNavigate();
 
   const handleLogin = () => {
     if (!email.trim() || !password.trim()) {
       setError("Enter your email address and password to continue.");
       return;
     }
-    setError("");
-    // Replace with real auth call
-    console.log("Logging in:", { email, password });
+   setError("");
+    // Temporary only 
+
+    localStorage.setItem("token", "sample_token");
+    
+   console.log("Logging in:", { email, password });
+
+    navigate("/dashboard");
   };
 
   const handleKeyDown = (e) => {
@@ -41,38 +49,54 @@ export default function EmployeeLogin() {
 
           {/* Email field */}
           <div className="login-field">
-            <div className="login-label">Email address</div>
-            <div className="login-input-group">
+            <div className="login-input-group floating-input">
               <Mail size={16} className="login-input-icon" />
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="name@email.com"
+                placeholder=" "
                 className="login-input"
+                required
               />
+
+              <label className="floating-label">
+                Email address
+              </label>
             </div>
           </div>
 
           {/* Password field */}
           <div className="login-field" style={{ marginBottom: "8px" }}>
-            <div className="login-label">Password</div>
-            <div className="login-input-group">
-              <Lock size={16} className="login-input-icon" />
-              <input
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Enter your password"
-                className="login-input"
-              />
-              <div className="login-toggle-icon" onClick={() => setShowPassword(!showPassword)}>
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </div>
+            <div className="login-input-group floating-input">
+
+                <Lock size={16} className="login-input-icon" />
+
+                <input
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder=" "
+                    className="login-input"
+                    required
+                />
+
+                <label className="floating-label">
+                  Password
+                </label>
+
+                 <div
+                    className="login-toggle-icon"
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </div>
+
             </div>
           </div>
+          
 
           {/* Options row */}
           <div className="login-options-row">
