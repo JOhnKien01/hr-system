@@ -1,44 +1,42 @@
 .navbar{
-
     height:70px;
     width:100%;
     background:#ffffff;
     display:flex;
     align-items:center;
     justify-content:space-between;
-    padding:0 clamp(12px, 3vw, 24px);
     border-bottom:1px solid #dbe4ef;
-    position:sticky;
-    top:0;
     z-index:998;
     transition:all 0.3s ease;
+    box-sizing:border-box;
 }
 
 /* Left */
 
 .navbar-left{
-
     display:flex;
     align-items:center;
     gap:clamp(8px, 1.5vw, 16px);
     flex-shrink:0;
+    min-width:0;
 }
 
 /* Menu Button */
 
 .menu-button{
-
     width:38px;
     height:28px;
     border:none;
     background:transparent;
+    display:flex;
+    justify-content:center;
+    align-items:center;
     cursor:pointer;
     border-radius:8px;
-    user-select:none;
+   transition:all 0.2s ease;
 }
 
 .menu-button:hover{
-
     background:#f1f5f9;
     opacity:0.8;
 }
@@ -46,77 +44,67 @@
 /* Logo */
 
 .navbar-logo{
-
-    width:50px;
+    width:clamp(40px, 4vw, 55px);
+    height:clamp(40px, 4vw, 55px);
 }
 
-.system-title{
-
-    font-size:25px;
-
-    font-weight:700;
+.navbar-title{
+    font-size:clamp(16px, 1.5vw, 24px);
+    font-weight:600;
+    color:#1e293b;
 }
 
 /* Right */
 
 .navbar-right{
-
     display:flex;
-
     align-items:center;
-
     gap:20px;
+    flex-shrink:0;
 }
 .navbar-center{
     flex:1;
     display:flex;
-    justify-content:flex-start;
-    margin-left:200px;
+    justify-content:center;
+    padding:0 clamp(10px, 4vw, 60px);
+    min-width:0;
+}
+
+.admin-text{
+    font-size:clamp(14px, 2vw, 18px);
+    color:#1e293b;
+    font-weight:500;
+    padding-right:20px;
 }
 
 .search-box{
     position:relative;
-    width:400px;
+    width:min(100%, 450px);
 }
 
 
 .search-box input{
-    width:100%;
-    height:38px;
-
-    padding:0 14px 0 42px;
-
+    width:clamp(250px, 1.5vw, 300px);
+    height: 40px;
+    padding:0 16px 0 44px;
     font-size:14px;
     color:#1e293b;
-
     background:transparent;
-
     border:2px solid #cbd5e1;
-
-    border-radius:20px;
-
+    border-radius:25px;
     outline:none;
-
-    transition:.3s ease;
+    transition:.3s;
 }
 
 .search-box label{
-
     position:absolute;
-
-    left:42px;
+    left:44px;
     top:50%;
-
     transform:translateY(-50%);
-
     color:#64748b;
-
     pointer-events:none;
-
-    transition:.3s ease;
-
+    transition:.25s;
     background:#fff;
-
     padding:0 4px;
 }
 
@@ -124,6 +112,7 @@
 .search-box input:valid{
 
     border-color:#2563eb;
+    font-size:14px;
 
 }
 
@@ -154,18 +143,8 @@
 
 
 .menu-icon {
-  width: 24px;
-  height: 24px;
+  width: clamp(30px, 1.5vw, 38px);
+  height: clamp(30px, 1.5vw, 38px);
   object-fit: contain;
-}
-
-.menu-icon {
-  width: 18px;
-  height: 18px;
-}
-
-.menu-icon {
-  width: clamp(18px, 2vw, 28px);
-  height: clamp(18px, 2vw, 28px);
-  object-fit: contain;
+  padding-left: 4px;
 }
