@@ -1,5 +1,6 @@
 import "../styles/components/Sidebar.css";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
+
 import {
   LayoutDashboard,
   Users,
@@ -8,16 +9,18 @@ import {
   LogOut,
 } from "lucide-react";
 
+export default function Sidebar({ isOpen }) {
+  const navigate = useNavigate();
 
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    navigate("/", { replace: true });
+  };
 
-export default function Sidebar() {
   return (
-    <aside className="sidebar">
-
-
+    <aside className={`sidebar ${isOpen ? "open" : "closed"}`}>
       {/* Navigation */}
       <nav className="sidebar-menu">
-
         <NavLink
           to="/dashboard"
           className={({ isActive }) =>
@@ -57,19 +60,18 @@ export default function Sidebar() {
           <Settings size={20} />
           <span>Settings</span>
         </NavLink>
-
       </nav>
 
       {/* Logout */}
       <div className="sidebar-footer">
-
-        <button className="sidebar-item logout-btn">
+        <button
+          className="sidebar-item logout-btn"
+          onClick={handleLogout}
+        >
           <LogOut size={20} />
           <span>Logout</span>
         </button>
-
       </div>
-
     </aside>
   );
 }

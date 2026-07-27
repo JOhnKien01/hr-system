@@ -1,8 +1,9 @@
 .sidebar {
   width: 70px;
   height: 100vh;
-  background: #ffffff;
-  border-right: 1px solid #e2e8f0;
+  background: #edf7fc;
+  border-right: 2px solid #0669ea;
+  transition: 0.3s ease;
 
   position: fixed;
   top: 0;
@@ -105,7 +106,7 @@
 .sidebar-item.active {
   background: #eff6ff;
   color: #2563eb;
-  border-right: 4px solid #2563eb;
+  border-right: 5px solid #004ef7;
 }
 
 /* Footer */
@@ -129,3 +130,34 @@
 .logout-btn:hover {
   background: #fee2e2;
 }
+
+.sidebar.open{
+
+    width:230px;
+
+}
+
+.sidebar.closed{
+
+    width:70px;
+
+}
+
+.layout{
+    display:flex;
+}
+
+.layout-right{
+    flex:1;
+    margin-left:70px;
+    transition:.3s ease;
+}
+
+.layout-right.sidebar-open{
+    margin-left:230px;
+}
+
+.layout-right.sidebar-close{
+    margin-left:70px;
+}
+
