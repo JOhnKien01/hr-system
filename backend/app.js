@@ -1,12 +1,29 @@
-const express = require('express')
-const Routes = require('./routes/auth')
+const express = require('express');
+const cors = require('cors')
+const authRoutes = require('./middleware/auth');
+const employeeRoutes = require('./routes/employeeRoutes');
 
 const app = express();
-const PORT = process.env.PORT;
 
+app.use(cors());
 app.use(express.json());
 
-app.use('/api', Routes);
+app.get('/', (req, res) => {
+  res.json({ message: 'Backend is running!' });
+});
+
+app.use('/api/auth', authRoutes);
+app.use('/api', employeeRoutes);
+
+const pool = require('./config/db');
+
+pool.query('SELECT NOW()', (err, res) => {
+  if (err) {
+    console.error('Connection failed:', err);
+  } else {
+    console.log('Connected to Postgres! Server time:', res.rows[0].now);
+  }
+});
 
 
 module.exports = app;
