@@ -17,6 +17,7 @@ export default function Navbar({ toggleSidebar }) {
           <img
           src={menuicon}
           alt="Menu"
+          className="menu-icon"
         />
         </button>
 
