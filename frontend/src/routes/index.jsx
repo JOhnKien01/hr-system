@@ -6,6 +6,7 @@ import NotFound from "../pages/NotFound";
 import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
 import MainLayout from "../layout/mainlayout";
+import Employees from "../pages/Employees";
 
 
 export const router = createBrowserRouter([
@@ -29,6 +30,11 @@ export const router = createBrowserRouter([
           {
             path: "/dashboard",
             element: <Dashboard />,
+          },
+
+          {
+            path: "/employees",
+            element: <Employees />
           },
 
           {

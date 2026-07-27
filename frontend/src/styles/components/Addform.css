@@ -1,0 +1,91 @@
+.overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+}
+
+.modal {
+  background: #f0f0f0;
+  padding: 30px;
+  border-radius: 12px;
+  width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.form-title {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.form-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.form-row input,
+.form-row select {
+  flex: 1;
+  padding: 10px;
+  border-radius: 20px;
+  border: 1px solid #999;
+  background: #ddd;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.form-actions button {
+  padding: 10px 30px;
+  border-radius: 20px;
+  border: 1px solid #999;
+  background: #ddd;
+  cursor: pointer;
+}
+
+.date-wrapper {
+  position: relative;
+  flex: 1;
+}
+
+.date-input {
+  width: 100%;
+  padding: 10px;
+  border-radius: 20px;
+  border: 1px solid #999;
+  background: #ddd;
+}
+
+/* Hide the native dd/mm/yyyy text specifically when empty */
+.date-input.empty::-webkit-datetime-edit {
+  color: transparent;
+}
+
+.date-input.empty::-webkit-datetime-edit-fields-wrapper {
+  color: transparent;
+}
+
+.date-placeholder {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #555;
+  pointer-events: none;
+}
+.date-input::-webkit-datetime-edit {
+  font-family: inherit;
+  font-size: inherit;
+}
