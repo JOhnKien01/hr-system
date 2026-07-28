@@ -74,5 +74,6 @@ export default function EmployeesPage() {
 
       {isOpen && <AddForm onClose={() => setIsOpen(false)} />}
     </div>
+    </div>
   );
 }
