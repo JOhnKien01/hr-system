@@ -8,8 +8,8 @@ import { createEmployee } from "../api/employeeApi";
 function Field({ label, ...props }) {
   return (
     <label className="field">
+      <input {...props} placeholder=" " />
       <span className="field-label">{label}</span>
-      <input {...props} />
     </label>
   );
 }
@@ -18,13 +18,13 @@ function Field({ label, ...props }) {
 function SelectField({ label, name, value, onChange, options }) {
   return (
     <label className="field">
-      <span className="field-label">{label}</span>
       <select name={name} value={value} onChange={onChange}>
         <option value="" disabled></option>
         {options.map((opt) => (
           <option key={opt} value={opt}>{opt}</option>
         ))}
       </select>
+      <span className="field-label">{label}</span>
     </label>
   );
 }
@@ -138,9 +138,9 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
             <h4 className="form-subheading">Plantilla Item</h4>
             <div className="form-row">
-              <div className="field">
+              <div className="field field-preview">
                 <span className="field-label">Plantilla Item No. (preview)</span>
-                <span style={{ fontFamily: "monospace", fontSize: "13px" }}>
+                <span className="preview-value">
                   OSEC-DOTrB-{formData.positionCode || "…"}-{formData.itemSequence || "…"}-{formData.itemYear || "…"}
                 </span>
               </div>
