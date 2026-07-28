@@ -6,13 +6,16 @@ const authRoutes = require('./middleware/auth');
 const employeeRoutes = require('./routes/employeeRoutes');
 
 const app = express();
+const allowedOrigins = [
+    "http://localhost:5173",
+    "http://192.168.56.1:5173"
+];
 
 app.use(cors({
-  origin: process.env.CLIENT_URL,
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    origin: allowedOrigins,
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    credentials: true
 }));
-
-
 app.use(express.json());
 
 app.get('/', (req, res) => {
