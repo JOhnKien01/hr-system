@@ -1,26 +1,56 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import "../styles/components/Addform.css";
+import Logo from '../assets/Dotr_logo.png'
+
+// Reusable labeled input
+function Field({ label, ...props }) {
+  return (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <input {...props} />
+    </label>
+  );
+}
+
+// Reusable labeled select
+function SelectField({ label, name, value, onChange, options }) {
+  return (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <select name={name} value={value} onChange={onChange}>
+        <option value="" disabled></option>
+        {options.map((opt) => (
+          <option key={opt} value={opt}>{opt}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+const initialFormData = {
+  lastName: "",
+  firstName: "",
+  middleName: "",
+  sex: "",
+  dateOfBirth: "",
+  tin: "",
+  eligibility: "",
+  dateOfOriginalAppointment: "",
+  dateOfLastPromotion: "",
+  plantillaItemNumber: "",
+  positionTitle: "",
+  salaryGrade: "",
+  areaCode: "",
+  areaType: "",
+  positionLevel: "",
+  ppaAttribute: "",
+  operatingUnit: "",
+  placeOfAssignment: "",
+};
 
 export default function AddForm({ onClose }) {
-  const [formData, setFormData] = useState({
-    lastName: "",
-    firstName: "",
-    middleName: "",
-    sex: "",
-    dateOfBirth: "",
-    tin: "",
-    eligibility: "",
-    plantillaItemNumber: "",
-    positionTitle: "",
-    salaryGrade: "",
-    areaCode: "",
-    areaType: "",
-    positionLevel: "",
-    ppaAttribute: "",
-    operatingUnit: "",
-    placeOfAssignment: "",
-  });
+  const [formData, setFormData] = useState(initialFormData);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -32,69 +62,79 @@ export default function AddForm({ onClose }) {
     onClose();
   };
 
+  const today = new Date().toLocaleDateString();
+
   return createPortal(
     <div className="overlay">
       <div className="modal">
-        <h2 className="form-title">Employee Assignment Form</h2>
-
-        <form onSubmit={handleSubmit}>
-          <h3>Personal Information</h3>
-          <div className="form-row">
-            <input name="lastName" placeholder="Last Name" value={formData.lastName} onChange={handleChange} />
-            <input name="firstName" placeholder="First Name" value={formData.firstName} onChange={handleChange} />
-            <input name="middleName" placeholder="Middle Name" value={formData.middleName} onChange={handleChange} />
-          </div>
-          <div className="form-row">
-            <select name="sex" value={formData.sex} onChange={handleChange}>
-              <option value="" disabled>Sex</option>
-              <option value="Male">Male</option>
-              <option value="Female">Female</option>
-            </select>
-                        <div className="date-wrapper">
-            <input
-                type="date"
-                name="dateOfBirth"
-                value={formData.dateOfBirth}
-                onChange={handleChange}
-                className={`date-input ${!formData.dateOfBirth ? "empty" : ""}`}
-            />
-            {!formData.dateOfBirth && (
-                <span className="date-placeholder">Date of Birth</span>
-            )}
+        <div className="modal-header">
+          <div className="form-header">
+            <div className="logo-placeholder">
+              <img src={Logo} alt="Department of Transportation Logo" />
             </div>
-            <input name="tin" placeholder="TIN" value={formData.tin} onChange={handleChange} />
+            <span className="date-today">Date: {today}</span>
           </div>
-          <div className="form-row">
-            <input name="eligibility" placeholder="Eligibility" value={formData.eligibility} onChange={handleChange} />
-          </div>
+          <h2 className="form-title">Employee Assignment Form</h2>
+        </div>
 
-          <h3>Position Information</h3>
-          <div className="form-row">
-            <input name="plantillaItemNumber" placeholder="Plantilla Item Number" value={formData.plantillaItemNumber} onChange={handleChange} />
-            <input name="positionTitle" placeholder="Position Title" value={formData.positionTitle} onChange={handleChange} />
-            <input name="salaryGrade" placeholder="Salary Grade" value={formData.salaryGrade} onChange={handleChange} />
-          </div>
-          <div className="form-row">
-            <input name="areaCode" placeholder="Area Code" value={formData.areaCode} onChange={handleChange} />
-            <input name="areaType" placeholder="Area Type" value={formData.areaType} onChange={handleChange} />
-            <input name="positionLevel" placeholder="Position Level" value={formData.positionLevel} onChange={handleChange} />
-          </div>
-          <div className="form-row">
-            <input name="ppaAttribute" placeholder="P/P/PA Attribute" value={formData.ppaAttribute} onChange={handleChange} />
-            <input name="operatingUnit" placeholder="Operating Unit" value={formData.operatingUnit} onChange={handleChange} />
-            <input name="placeOfAssignment" placeholder="Place of Assignment" value={formData.placeOfAssignment} onChange={handleChange} />
-          </div>
+        <form onSubmit={handleSubmit} className="modal-body">
+          <section className="form-section">
+            <h3>Personal Information</h3>
+
+            <h4 className="form-subheading">Name</h4>
+            <div className="form-row">
+              <Field label="Last Name" name="lastName" value={formData.lastName} onChange={handleChange} />
+              <Field label="First Name" name="firstName" value={formData.firstName} onChange={handleChange} />
+              <Field label="Middle Name" name="middleName" value={formData.middleName} onChange={handleChange} />
+            </div>
+
+            <h4 className="form-subheading">Identity</h4>
+            <div className="form-row">
+              <SelectField label="Sex" name="sex" value={formData.sex} onChange={handleChange} options={["Male", "Female"]} />
+              <Field label="Date of Birth" type="date" name="dateOfBirth" value={formData.dateOfBirth} onChange={handleChange} />
+              <Field label="TIN" name="tin" value={formData.tin} onChange={handleChange} />
+            </div>
+
+            <h4 className="form-subheading">Qualifications & History</h4>
+            <div className="form-row">
+              <Field label="Eligibility" name="eligibility" value={formData.eligibility} onChange={handleChange} />
+              <Field label="Date of Original Appointment" type="date" name="dateOfOriginalAppointment" value={formData.dateOfOriginalAppointment} onChange={handleChange} />
+              <Field label="Date of Last Promotion" type="date" name="dateOfLastPromotion" value={formData.dateOfLastPromotion} onChange={handleChange} />
+            </div>
+          </section>
+
+          <section className="form-section">
+            <h3>Position Information</h3>
+
+            <h4 className="form-subheading">Item Details</h4>
+            <div className="form-row">
+              <Field label="Plantilla Item Number" name="plantillaItemNumber" value={formData.plantillaItemNumber} onChange={handleChange} />
+              <Field label="Position Title" name="positionTitle" value={formData.positionTitle} onChange={handleChange} />
+              <Field label="Salary Grade" name="salaryGrade" value={formData.salaryGrade} onChange={handleChange} />
+            </div>
+
+            <h4 className="form-subheading">Area Assignment</h4>
+            <div className="form-row">
+              <Field label="Area Code" name="areaCode" value={formData.areaCode} onChange={handleChange} />
+              <Field label="Area Type" name="areaType" value={formData.areaType} onChange={handleChange} />
+              <Field label="Position Level" name="positionLevel" value={formData.positionLevel} onChange={handleChange} />
+            </div>
+
+            <h4 className="form-subheading">Unit Assignment</h4>
+            <div className="form-row">
+              <Field label="P/P/PA Attribute" name="ppaAttribute" value={formData.ppaAttribute} onChange={handleChange} />
+              <Field label="Operating Unit" name="operatingUnit" value={formData.operatingUnit} onChange={handleChange} />
+              <Field label="Place of Assignment" name="placeOfAssignment" value={formData.placeOfAssignment} onChange={handleChange} />
+            </div>
+          </section>
 
           <div className="form-actions">
-            <button type="button" onClick={onClose}>Cancel</button>
-            <button type="submit">Submit</button>
+            <button type="button" onClick={onClose} className="cancel-btn">Cancel</button>
+            <button type="submit" className="submit-btn">Submit</button>
           </div>
         </form>
       </div>
     </div>,
     document.body
   );
-
-  
 }
-

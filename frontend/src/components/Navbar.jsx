@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import dotrLogo from "../assets/Department_of_Transportation_(DOTr).png";
+import dotrLogo from "../assets/Dotr_logo.png";
 import menuicon from "../assets/menu-icon.png";
 import "../styles/components/Navbar.css";
 
