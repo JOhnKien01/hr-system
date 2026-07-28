@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = import.meta.env.VITE_API_URL?.trim() || 'http://localhost:5000/api';
 
 // Shared helper — extracts a readable error message from any of your backend's response shapes
 async function extractError(response) {
