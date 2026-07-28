@@ -1,11 +1,11 @@
 .navbar{
     height:70px;
     width:100%;
-    background:#ffffff;
+    background:#F8FAFC;
     display:flex;
     align-items:center;
     justify-content:space-between;
-    border-bottom:1px solid #dbe4ef;
+    border-bottom:1px solid #E5E7EB;
     z-index:998;
     transition:all 0.3s ease;
     box-sizing:border-box;
@@ -37,8 +37,8 @@
 }
 
 .menu-button:hover{
-    background:#f1f5f9;
-    opacity:0.8;
+    background:#EAF2FF;
+    opacity:0.95;
 }
 
 /* Logo */
@@ -51,7 +51,7 @@
 .navbar-title{
     font-size:clamp(16px, 1.5vw, 24px);
     font-weight:600;
-    color:#1e293b;
+    color:#0F172A;
 }
 
 /* Right */
@@ -72,7 +72,7 @@
 
 .admin-text{
     font-size:clamp(14px, 2vw, 18px);
-    color:#1e293b;
+    color:#475569;
     font-weight:500;
     padding-right:20px;
 }
@@ -88,9 +88,9 @@
     height: 40px;
     padding:0 16px 0 44px;
     font-size:14px;
-    color:#1e293b;
-    background:transparent;
-    border:2px solid #cbd5e1;
+    color:#0F172A;
+    background:#F7F8FA;
+    border:1px solid #CBD5E1;
     border-radius:25px;
     outline:none;
     transition:.3s;
@@ -101,17 +101,18 @@
     left:44px;
     top:50%;
     transform:translateY(-50%);
-    color:#64748b;
+    color:#888780;
     pointer-events:none;
     transition:.25s;
-    background:#fff;
+    background:#F7F8FA;
     padding:0 4px;
 }
 
 .search-box input:focus,
 .search-box input:valid{
 
-    border-color:#2563eb;
+    border-color:#378ADD;
+    box-shadow:0 0 0 3px rgba(55, 138, 221, 0.16);
     font-size:14px;
 
 }
@@ -123,7 +124,7 @@
 
     font-size:12px;
 
-    color:#2563eb;
+    color:#378ADD;
 
 }
 
@@ -136,7 +137,7 @@
 
     transform:translateY(-50%);
 
-    color:#64748b;
+    color:#888780;
 
     pointer-events:none;
 }
