@@ -1,3 +1,5 @@
+require('dotenv').config();
+
 const express = require('express');
 const cors = require('cors')
 const authRoutes = require('./middleware/auth');
@@ -5,7 +7,12 @@ const employeeRoutes = require('./routes/employeeRoutes');
 
 const app = express();
 
-app.use(cors());
+app.use(cors({
+  origin: process.env.CLIENT_URL,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+}));
+
+
 app.use(express.json());
 
 app.get('/', (req, res) => {
