@@ -1,16 +1,30 @@
-import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import AddForm from "../components/Addform";
-import "../styles/pages/Employees.css";
+import EmployeeTable from "../components/EmployeeTable";
+import EmployeeToolbar from "../components/EmployeeToolbar";
+import { employees } from "../data/employees";
 
+import "../styles/pages/Employees.css";
 import "../styles/pages/dash.css";
+
 export default function EmployeesPage() {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [operatingUnit, setOperatingUnit] = useState("");
   const [status, setStatus] = useState("");
+  const [loading] = useState(false);
 
-  const employeeCount = 128; // replace with real data later
+  const columns = [
+    { key: "itemNumber", label: "Pantilla Item Number" },
+    { key: "position", label: "Position Title" },
+    { key: "fullname", label: "Fullname" },
+    { key: "operatingUnit", label: "Operating Unit" },
+    { key: "sex", label: "Sex" },
+    { key: "dateAppointment", label: "Date Appointment" },
+    { key: "status", label: "Status" },
+  ];
+
+  const employeeCount = employees.length;
 
   return (
     <div className="page-shell">
@@ -19,58 +33,18 @@ export default function EmployeesPage() {
         This screen shows a list of all employees in the system.
       </p>
     <div className="employees-page">
-      <div className="employees-toolbar">
-        <h1 className="employees-title">
-          Employees <span className="employees-count">({employeeCount})</span>
-        </h1>
+      <EmployeeToolbar
+        search={search}
+        setSearch={setSearch}
+        operatingUnit={operatingUnit}
+        setOperatingUnit={setOperatingUnit}
+        status={status}
+        setStatus={setStatus}
+        employeeCount={employeeCount}
+        onAddEmployee={() => setIsOpen(true)}
+      />
 
-        <input
-          type="text"
-          className="employees-search"
-          placeholder="Search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-
-        <select
-          className="employees-filter"
-          value={operatingUnit}
-          onChange={(e) => setOperatingUnit(e.target.value)}
-        >
-          <option value="">Operating Unit</option>
-        </select>
-
-        <select
-          className="employees-filter"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-        >
-          <option value="">Status</option>
-        </select>
-
-        <button className="add-employee-btn" onClick={() => setIsOpen(true)}>
-          + Add Employee
-        </button>
-      </div>
-
-      <div className="employees-table-wrapper">
-        <table className="employees-table">
-          <thead>
-            <tr>
-              <th>Pantilla Item Number</th>
-              <th>Position Title</th>
-              <th>Fullname</th>
-              <th>Operating Unit</th>
-              <th>Sex</th>
-              <th>Date Appointment</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {/* employee rows go here */}
-          </tbody>
-        </table>
-      </div>
+      <EmployeeTable columns={columns} data={employees} loading={loading} />
 
       {isOpen && <AddForm onClose={() => setIsOpen(false)} />}
     </div>
