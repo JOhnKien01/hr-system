@@ -1,4 +1,4 @@
-import "../styles/pages/employee-pages.css";
+import "../styles/pages/dash.css";
 
 export default function Settings() {
   return (

@@ -2,7 +2,7 @@ import {useNavigate} from "react-router-dom";
 import { useState } from "react";
 import { Eye, EyeOff, Mail, Lock } from "lucide-react";
 import "../styles/pages/login.css";
-import dotrLogo from "../assets/Department_of_Transportation_(DOTr).png";
+import dotrLogo from "../assets/Dotr_logo.png";
 
 export default function EmployeeLogin() {
   const [email, setEmail] = useState("admin@gmail.com");

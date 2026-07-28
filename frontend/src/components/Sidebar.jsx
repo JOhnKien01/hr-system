@@ -18,7 +18,7 @@ export default function Sidebar({ isOpen }) {
   };
 
   return (
-    <aside className={`sidebar ${isOpen ? "open" : "closed"}`}>
+    <aside className={`sidebar ${isOpen ? "open" : ""}`}>
       {/* Navigation */}
       <nav className="sidebar-menu">
         <NavLink
