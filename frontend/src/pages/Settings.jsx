@@ -1,4 +1,6 @@
-import "../styles/pages/employee-pages.css";
+import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+
 
 export default function Settings() {
   return (
