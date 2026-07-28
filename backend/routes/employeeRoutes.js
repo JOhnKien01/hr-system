@@ -11,11 +11,12 @@ const validateEmployee = [
   body('firstName').notEmpty().withMessage('First name is required'),
   body('sex').isIn(['Male', 'Female']).withMessage('Sex must be Male or Female'),
   body('dateOfBirth').isDate().withMessage('Date of birth must be a valid date'),
-  body('plantillaItemId').isInt().withMessage('Plantilla item ID must be a number'),
+  body('positionCode').notEmpty().withMessage('Position code is required'),
+  body('itemSequence').isInt().withMessage('Item sequence must be a number'),
+  body('itemYear').isInt().withMessage('Item year must be a number'),
   body('dateOriginalAppointment').isDate().withMessage('Date of original appointment must be a valid date'),
   body('status').isIn(['Permanent','Temporary','Casual','Contractual','Coterminous']).withMessage('Invalid status'),
 ];
-
 // Middleware that checks the validation results
 function handleValidation(req, res, next) {
   const errors = validationResult(req);
