@@ -1,5 +1,8 @@
-<<<<<<< HEAD
+import {useNavigate} from "react-router-dom";
+import { useState } from "react";
+
 import "../styles/pages/employee-pages.css";
+
 
 export default function Employees() {
   return (
@@ -26,22 +29,3 @@ export default function Employees() {
     </div>
   );
 }
-=======
-import { useState } from "react";
-import AddForm from "../components/Addform";
-
-export default function EmployeesPage() {
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <div>
-      <h1>Employees</h1>
-      <button onClick={() => setIsOpen(true)}>Add</button>
-
-      {/* employee list here */}
-
-      {isOpen && <AddForm onClose={() => setIsOpen(false)} />}
-    </div>
-  );
-}
->>>>>>> 760bb81cb11613483013349a169ab6701e695019
