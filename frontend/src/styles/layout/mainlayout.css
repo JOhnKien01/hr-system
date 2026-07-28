@@ -48,9 +48,10 @@
   grid-area: sidebar;
   background: #edf7fc;
   border-right: 1px solid #464b51;
-  
-  overflow: hidden;
+  overflow: visible;
   min-height: 0;
+  position: relative;
+  z-index: 30;
 }
 
 /* ===========================
