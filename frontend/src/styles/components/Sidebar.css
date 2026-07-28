@@ -8,12 +8,12 @@
   flex-direction: column;
   overflow: hidden;
   box-sizing: border-box;
-  transition: width 0.3s ease;
   border-right: 1px solid #dbeafe;
   box-shadow: 2px 0 12px rgba(0, 0, 0, 0.05);
   position: relative;
   z-index: 20;
   white-space: nowrap;
+  transition: width 0.28s ease;
 }
 
 .sidebar:hover,
@@ -44,7 +44,7 @@
   color: #0f172a;
   opacity: 0;
   visibility: hidden;
-  transition: .25s;
+  transition: opacity 0.18s ease 0.18s, visibility 0.18s ease 0.18s;
 }
 
 .sidebar.open .sidebar-title,
@@ -92,7 +92,7 @@
 .sidebar-item span {
   opacity: 0;
   visibility: hidden;
-  transition: 0.2s ease;
+  transition: opacity 0.18s ease 0.18s, visibility 0.18s ease 0.18s;
   white-space: nowrap;
   display: inline-block;
 }
@@ -194,7 +194,7 @@
 .logout-btn span {
   opacity: 0;
   visibility: hidden;
-  transition: .2s ease;
+  transition: opacity 0.18s ease 0.18s, visibility 0.18s ease 0.18s;
   white-space: nowrap;
   display: inline-block;
 }

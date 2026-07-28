@@ -111,6 +111,7 @@
   letter-spacing: 0.3px;
   color: #2C2C2A;
   font-weight: 700;
+
 }
 
 .employees-table td {
@@ -118,8 +119,17 @@
   font-size: 14px;
   color: #2C2C2A;
   border-bottom: 1px solid #E2E4E8;
+
+  
 }
 
 .employees-table tbody tr:hover {
   background: #F7F8FA;
+}
+
+.no-data {
+  text-align: center;
+  padding: 24px 16px;
+  color: #6B7280;
+  font-style: italic;
 }
