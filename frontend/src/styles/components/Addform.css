@@ -25,6 +25,8 @@
 .modal-body {
   padding: 20px 30px 30px;
   background: #FFFFFF;
+  border-bottom-right-radius: 30px ;
+  border-bottom-left-radius: 30px ;
 }
 
 .form-header {
