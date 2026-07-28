@@ -6,5 +6,18 @@
 - [x] Logout button stays visible and does not get cut off
 - [ ] Test the sidebar on desktop and mobile layouts
 - [ ] Review final UI polish and spacing
+- [ ] 
+- [ ] 
+- [ ] 
+- [ ] 
 
-
+- [ ] Navbar 
+- [ ] Login page
+- [ ] Logo
+- [ ] 
+- [ ] 
+- [ ] 
+- [ ] 
+- [ ] 
+- [ ] 
+- [ ] 
