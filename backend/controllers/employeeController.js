@@ -3,7 +3,8 @@ const pool = require('../config/db');
 exports.createEmployee = async (req, res) => {
   const {
     lastName, firstName, middleName, sex, dateOfBirth, tin,
-    plantillaItemId, dateOriginalAppointment, status, eligibility,
+    positionCode, itemSequence, itemYear, positionTitle, salaryGrade, step, level, type,
+    dateOriginalAppointment, status, eligibility,
     operatingUnit, placeOfAssignment, ppaAttribution, effectiveDate
   } = req.body;
 
@@ -12,6 +13,16 @@ exports.createEmployee = async (req, res) => {
   try {
     await client.query('BEGIN');
 
+    // 1. Create the plantilla item first (unique per employee)
+    const plantillaResult = await client.query(
+      `INSERT INTO plantilla_items (position_code, item_sequence, item_year, position_title, salary_grade, step, level, type)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING plantilla_item_id`,
+      [positionCode, itemSequence, itemYear, positionTitle, salaryGrade, step, level, type]
+    );
+    const plantillaItemId = plantillaResult.rows[0].plantilla_item_id;
+
+    // 2. Create the employee
     const employeeResult = await client.query(
       `INSERT INTO employees (last_name, first_name, middle_name, sex, date_of_birth, tin_encrypted)
        VALUES ($1, $2, $3, $4, $5, $6)
@@ -20,6 +31,7 @@ exports.createEmployee = async (req, res) => {
     );
     const employeeId = employeeResult.rows[0].employee_id;
 
+    // 3. Create the appointment, now referencing the plantilla item we just made
     const appointmentResult = await client.query(
       `INSERT INTO appointments (employee_id, plantilla_item_id, date_original_appointment, status, eligibility)
        VALUES ($1, $2, $3, $4, $5)
@@ -28,6 +40,7 @@ exports.createEmployee = async (req, res) => {
     );
     const appointmentId = appointmentResult.rows[0].appointment_id;
 
+    // 4. Create the assignment
     await client.query(
       `INSERT INTO assignments (appointment_id, operating_unit, place_of_assignment, ppa_attribution, effective_date)
        VALUES ($1, $2, $3, $4, $5)`,
@@ -36,7 +49,7 @@ exports.createEmployee = async (req, res) => {
 
     await client.query('COMMIT');
 
-    res.status(201).json({ message: 'Employee created successfully', employeeId });
+    res.status(201).json({ message: 'Employee created successfully', employeeId, plantillaItemId });
 
   } catch (err) {
     await client.query('ROLLBACK');
