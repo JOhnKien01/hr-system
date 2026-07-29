@@ -280,13 +280,12 @@ The application follows standard security practices, including:
 
 # Development Team
 
-This project was developed as part of an academic/capstone project for the **Department of Transportation (DOTr)**.
+This project was developed as part of  **Department of Transportation (DOTr)** requirement for OJT.
 
 **Developers**
 
-- Project Members
-- BS Information Technology
-- (Add your names here)
+- John Kien Pilar (Frontend Developer)
+- Jeric Cris Omilig (Backend Developer)
 
 ---
 
@@ -302,7 +301,6 @@ Special thanks to:
 
 - Department of Transportation (DOTr)
 - Faculty advisers
-- Project panel members
 - Open-source community
 - Node.js Community
 - React Community
