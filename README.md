@@ -99,7 +99,7 @@ The primary objectives of this project are:
 # Project Structure
 
 ```
-HRIS/
+hr_system/
 │
 ├── backend/
 │   ├── public/
@@ -113,8 +113,8 @@ HRIS/
 │   └── package.json
 │
 ├── frontend/
-│   ├── controllers/
-│   ├── models/
+│   ├── components/
+│   ├── pages/
 │   ├── routes/
 │   ├── middleware/
 │   ├── config/
@@ -138,13 +138,15 @@ Example employee fields include:
 - First Name
 - Last Name
 - Middle Name
-- Position
+- Job Position
 - Department
 - Employment Status
 - Email Address
 - Contact Number
-- Date Hired
-- Address
+- Date of Appointment
+- Qualification
+- TIN Number
+  
 
 ---
 
@@ -241,7 +243,7 @@ npm start
 The application will typically be available at:
 
 ```
-http://localhost:3000
+http://localhost:5053
 ```
 
 ---
@@ -254,7 +256,6 @@ The HRIS is designed to support future improvements, including:
 - Role-based access control
 - Employee attendance management
 - Leave management
-- Payroll integration
 - Performance evaluation
 - File and document management
 - Dashboard analytics
@@ -262,6 +263,7 @@ The HRIS is designed to support future improvements, including:
 - Email notifications
 - Report generation
 - Employee self-service portal
+- 
 
 ---
 
@@ -310,4 +312,4 @@ Special thanks to:
 
 ## Project Summary
 
-The **Human Resource Information System (HRIS)** is a full-stack web application developed to streamline employee information management within the Department of Transportation (DOTr). By leveraging **React**, **Node.js**, **Express.js**, and **PostgreSQL**, the system delivers a reliable, scalable, and user-friendly platform for maintaining employee records through efficient CRUD operations. The project establishes a strong foundation for future expansion into a comprehensive HR management solution, supporting the organization's ongoing digital transformation initiatives.
+The **Human Resource Information System (HRIS)** is a full-stack web application developed to streamline employee information management within the Department of Transportation (DOTr). By leveraging **React**, **Node.js**, **Express.js**, and **PostgreSQL**, the system delivers a reliable, scalable, and user-friendly platform for maintaining employee records through efficient CRUD operations. The project establishes a strong foundation for future expansion into a comprehensive HR management solution, supporting the organization's ongoing digital transformation initiatives. 
