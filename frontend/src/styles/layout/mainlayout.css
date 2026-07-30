@@ -4,26 +4,28 @@
 
 .layout {
   display: grid;
-  grid-template-columns: 70px minmax(0, 1fr);
+  grid-template-columns: 78px minmax(0, 1fr);
   grid-template-rows: 70px minmax(0, 1fr);
   grid-template-areas:
     "navbar navbar"
     "sidebar content";
+  height: 100vh;
   min-height: 100vh;
   background: #eef3fb;
+  overflow: hidden;
   transition: grid-template-columns 0.3s ease;
 }
 
 /* Expanded Sidebar */
 
 .layout.sidebar-open {
-  grid-template-columns: 230px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
 }
 
 /* Collapsed Sidebar */
 
 .layout.sidebar-close {
-  grid-template-columns: 70px minmax(0, 1fr);
+  grid-template-columns: 78px minmax(0, 1fr);
 }
 
 /* ===========================

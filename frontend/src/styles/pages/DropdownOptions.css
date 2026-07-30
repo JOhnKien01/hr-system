@@ -1,0 +1,143 @@
+.dropdown-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(420px,1fr));
+    gap:24px;
+    margin-top:25px;
+}
+
+.dropdown-card{
+    background:#fff;
+    border:1px solid #d8d8d8;
+    border-radius:14px;
+    overflow:hidden;
+    box-shadow:0 2px 8px rgba(0,0,0,.04);
+}
+
+.card-header{
+    padding:18px;
+    border-bottom:1px solid #e5e5e5;
+    font-weight:600;
+}
+
+.card-body{
+    max-height:240px;
+    overflow:auto;
+}
+
+.dropdown-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:14px 18px;
+    border-bottom:1px solid #efefef;
+}
+
+.actions{
+    display:flex;
+    gap:10px;
+}
+
+.actions button{
+    border:none;
+    background:none;
+    cursor:pointer;
+}
+
+.card-footer{
+    display:flex;
+    gap:10px;
+    padding:15px;
+}
+
+.card-footer input{
+    flex:1;
+    padding:10px;
+    border:1px solid #ccc;
+    border-radius:8px;
+}
+
+.add-btn{
+    display:flex;
+    align-items:center;
+    gap:5px;
+    padding:10px 15px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    background:#1f6feb;
+    color:white;
+}
+
+
+.dropdown-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
+  gap: 25px;
+}
+
+.dropdown-card {
+  background: #fff;
+  border: 1px solid #d9d9d9;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.dropdown-card-header {
+  padding: 15px 18px;
+  border-bottom: 1px solid #e5e5e5;
+}
+
+.dropdown-card-header h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.dropdown-card-body {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.dropdown-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 13px 18px;
+  border-bottom: 1px solid #eee;
+}
+
+.dropdown-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.icon-btn {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dropdown-card-footer {
+  display: flex;
+  gap: 10px;
+  padding: 15px;
+}
+
+.dropdown-card-footer input {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+.add-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 15px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  background: #1f6feb;
+  color: white;
+}
+

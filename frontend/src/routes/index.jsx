@@ -2,13 +2,19 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 import LoginPage from "../pages/LoginPage";
 import Dashboard from "../pages/Dashboard";
 import Employees from "../pages/Employees";
+import EmployeeProfile from "../pages/EmployeeProfile";
 import History from "../pages/History";
 import Settings from "../pages/Settings";
-import NotFound from "../pages/NotFound";
+import UnderMaintenance from "../pages/UnderMaintenance";
+import ResetPassword from "../pages/Resetpassword";
+import DropdownOptionsPage from "../pages/DropdownOptionPage";
+import BackupRecoveryPage from "../pages/BackupRecoveryPage";
 
 import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
 import MainLayout from "../layout/mainlayout";
+
+
 
 
 export const router = createBrowserRouter([
@@ -19,6 +25,13 @@ export const router = createBrowserRouter([
         path: "/",
         element: <LoginPage />,
       },
+
+       {
+            path: "/reset-password",
+            element: <ResetPassword />,
+          },
+
+
     ],
   },
 
@@ -39,18 +52,37 @@ export const router = createBrowserRouter([
             element: <Employees />,
           },
           {
+            path: "/employee/:itemNumber",
+            element: <EmployeeProfile />,
+          },
+          {
             path: "/history",
-            element: <History />,
+            element: <UnderMaintenance />,
           },
           {
             path: "/settings",
             element: <Settings />,
+            children: [
+              {
+                index: true,
+                element: <Navigate to="dropdown-options" replace />,
+              },
+              {
+                path: "dropdown-options",
+                element: <DropdownOptionsPage />,
+              },
+              {
+                path: "backup-recovery",
+                element: <BackupRecoveryPage />,
+              },
+            ],
           },
 
           {
-            path: "/not-found",
-            element: <NotFound />,
-          }
+            path: "/under-maintenance",
+            element: <UnderMaintenance />,
+          },
+
 
         ],
       },
@@ -60,6 +92,6 @@ export const router = createBrowserRouter([
   // Catch all unknown routes
   {
     path: "*",
-    element: <Navigate to="/" replace />,
+    element: <Navigate to="/not-found" replace />,
   },
 ]);
