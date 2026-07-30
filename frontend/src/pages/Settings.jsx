@@ -1,26 +1,41 @@
-import "../styles/pages/dash.css";
-import { useNavigate } from "react-router-dom";
-import { useState } from "react";
-
+import { NavLink, Outlet } from "react-router-dom";
+import "../styles/pages/Settings.css";
 
 export default function Settings() {
   return (
     <div className="page-shell">
       <h2 className="page-title">Settings</h2>
+
       <p className="page-description">
-        Configure system preferences and account options from this page.
+        Configure system settings and manage system maintenance.
       </p>
 
-      <div className="page-list">
-        <div className="page-card">
-          <h3 className="page-card-title">System Preferences</h3>
-          <p className="page-card-paragraph">Notification alerts, access control, and display options.</p>
-        </div>
-        <div className="page-card">
-          <h3 className="page-card-title">Account Settings</h3>
-          <p className="page-card-paragraph">Manage profile information and security settings.</p>
-        </div>
+      <div className="settings-tabs">
+
+        <NavLink
+          to="dropdown-options"
+          className={({ isActive }) =>
+            isActive ? "tab active" : "tab"
+          }
+        >
+          Dropdown Options
+        </NavLink>
+
+        <NavLink
+          to="backup-recovery"
+          className={({ isActive }) =>
+            isActive ? "tab active" : "tab"
+          }
+        >
+          Backup & Recovery
+        </NavLink>
+
       </div>
+
+      <div className="settings-content">
+        <Outlet />
+      </div>
+
     </div>
   );
 }
