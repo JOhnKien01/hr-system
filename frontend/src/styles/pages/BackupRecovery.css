@@ -1,0 +1,57 @@
+.backup-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(480px,1fr));
+    gap:25px;
+    margin-top:25px;
+}
+
+.backup-card{
+    background:#fff;
+    border-radius:14px;
+    border:1px solid #ddd;
+    overflow:hidden;
+    box-shadow:0 2px 8px rgba(0,0,0,.04);
+}
+
+.backup-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:18px;
+    border-bottom:1px solid #ececec;
+}
+
+.backup-header button{
+    border:none;
+    background:none;
+    cursor:pointer;
+}
+
+.backup-card table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+.backup-card th{
+    text-align:left;
+    padding:14px;
+    background:#f8f8f8;
+    font-weight:600;
+}
+
+.backup-card td{
+    padding:14px;
+    border-top:1px solid #eee;
+}
+
+.backup-card tbody button{
+    border:none;
+    background:none;
+    cursor:pointer;
+}
+
+.empty{
+    text-align:center;
+    color:#777;
+    padding:30px;
+}

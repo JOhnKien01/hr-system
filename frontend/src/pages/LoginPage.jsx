@@ -100,7 +100,11 @@ export default function EmployeeLogin() {
 
           {/* Options row */}
           <div className="login-options-row">
-            <div className="login-forgot">Forgot password?</div>
+            <div className="login-forgot"
+            onClick={()  => navigate("/reset-password")}
+            >
+            Forgot Password?
+            </div>
           </div>
 
           {/* Login button */}

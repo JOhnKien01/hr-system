@@ -121,7 +121,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
               <Field label="Date of Last Promotion" type="date" name="dateOfLastPromotion" value={formData.dateOfLastPromotion} onChange={handleChange} />
             </div>
 
-            <h4 className="form-subheading">Status</h4>
+            <h4 className="form-subheading">STatus</h4>
             <div className="form-row">
               <SelectField
                 label="Employment Status"

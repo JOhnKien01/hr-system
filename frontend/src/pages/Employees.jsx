@@ -5,7 +5,7 @@ import EmployeeToolbar from "../components/EmployeeToolbar";
 import { employees } from "../data/employees";
 
 import "../styles/pages/Employees.css";
-import "../styles/pages/dash.css";
+import "../styles/pages/Dashboard.css";
 
 export default function EmployeesPage() {
   const [isOpen, setIsOpen] = useState(false);
