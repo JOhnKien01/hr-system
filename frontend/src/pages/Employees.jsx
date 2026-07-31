@@ -15,7 +15,7 @@ export default function EmployeesPage() {
   const [loading] = useState(false);
 
   const columns = [
-    { key: "itemNumber", label: "Pantilla Item Number" },
+    { key: "itemNumber", label: "Plantilla Item Number" },
     { key: "position", label: "Position Title" },
     { key: "fullname", label: "Fullname" },
     { key: "operatingUnit", label: "Operating Unit" },

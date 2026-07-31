@@ -100,7 +100,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
           <section className="form-section">
             <h3>Personal Information</h3>
 
-            <h4 className="form-subheading">Name</h4>
+            <h4 className="form-subheading">Full Name</h4>
             <div className="form-row">
               <Field label="Last Name" name="lastName" value={formData.lastName} onChange={handleChange} autoComplete="family-name" />
               <Field label="First Name" name="firstName" value={formData.firstName} onChange={handleChange} autoComplete="given-name" />
@@ -121,7 +121,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
               <Field label="Date of Last Promotion" type="date" name="dateOfLastPromotion" value={formData.dateOfLastPromotion} onChange={handleChange} />
             </div>
 
-            <h4 className="form-subheading">STatus</h4>
+            <h4 className="form-subheading">Status</h4>
             <div className="form-row">
               <SelectField
                 label="Employment Status"
