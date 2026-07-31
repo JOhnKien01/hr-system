@@ -28,7 +28,7 @@ export default function Sidebar({ isOpen }) {
           }
         >
           <LayoutDashboard size={20} />
-          <span>Dashboard</span>
+          <span>Overview</span>
         </NavLink>
 
         <NavLink
