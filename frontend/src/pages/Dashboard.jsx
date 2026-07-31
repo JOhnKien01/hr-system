@@ -1,3 +1,4 @@
+import {Helmet} from "react-helmet-async";
 import "../styles/pages/Dashboard.css";
 
 import {
@@ -22,7 +23,6 @@ import {
 import {
   Bar,
   Doughnut,
-  Line,
 } from "react-chartjs-2";
 
 ChartJS.register(
@@ -38,10 +38,6 @@ ChartJS.register(
 
 export default function Dashboard() {
 
-  /*
-      Replace these values
-      with your database later.
-  */
 
   const statistics = {
 
