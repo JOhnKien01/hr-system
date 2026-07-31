@@ -1,5 +1,6 @@
 import {useNavigate} from "react-router-dom";
 import { useState } from "react";
+import { Helmet } from "react-helmet-async";
 import { Eye, EyeOff, Mail, Lock } from "lucide-react";
 import "../styles/pages/login.css";
 import dotrLogo from "../assets/Dotr_logo.png";
@@ -32,6 +33,18 @@ export default function EmployeeLogin() {
   };
 
   return (
+    <>
+    <Helmet>
+        <title>Login | DOTr Human Resource Information System</title>
+        <meta
+          name="description"
+          content="Sign in to access the DOTr Human Resource Information System."
+        />
+    </Helmet>
+    
+    
+    
+    
     <div className="login-page">
       <div className="login-wrapper">
         {/* Card */}
@@ -120,5 +133,6 @@ export default function EmployeeLogin() {
         </div>
       </div>
     </div>
+    </>
   );
 }
