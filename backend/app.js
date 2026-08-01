@@ -7,8 +7,8 @@ const employeeRoutes = require('./routes/employeeRoutes');
 
 const app = express();
 const allowedOrigins = [
-    "http://localhost:5173",
-    "http://192.168.56.1:5173"
+    "http://localhost:5173"
+  
 ];
 
 app.use(cors({
@@ -24,16 +24,5 @@ app.get('/', (req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api', employeeRoutes);
-
-const pool = require('./config/db');
-
-pool.query('SELECT NOW()', (err, res) => {
-  if (err) {
-    console.error('Connection failed:', err);
-  } else {
-    console.log('Connected to Postgres! Server time:', res.rows[0].now);
-  }
-});
-
 
 module.exports = app;
