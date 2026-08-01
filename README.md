@@ -1,9 +1,10 @@
 # Human Resource Information System (HRIS)
+
 ### Department of Transportation (DOTr)
 
 ![Node.js](https://img.shields.io/badge/Node.js-20.x-green)
 ![React](https://img.shields.io/badge/React-19.x-61DAFB)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-blue)
+![MySQL](https://img.shields.io/badge/MySQL-8.x-blue)
 ![License](https://img.shields.io/badge/License-Educational-lightgrey)
 
 ---
@@ -14,7 +15,7 @@ The **Human Resource Information System (HRIS)** is a web-based application deve
 
 The system provides a centralized platform for managing employee records through complete **Create, Read, Update, and Delete (CRUD)** operations. It aims to replace manual record-keeping with a secure, organized, and efficient digital solution that improves data accessibility, accuracy, and administrative productivity.
 
-This project is developed using a modern full-stack architecture consisting of **React** for the frontend, **Node.js** for the backend, and **PostgreSQL** as the relational database management system.
+This project is developed using a modern full-stack architecture consisting of **React** for the frontend, **Node.js** for the backend, and **MySQL** as the relational database management system.
 
 ---
 
@@ -22,12 +23,12 @@ This project is developed using a modern full-stack architecture consisting of *
 
 The primary objectives of this project are:
 
-- Develop a centralized employee information management system.
-- Digitize employee records for easier access and maintenance.
-- Improve the efficiency of HR administrative processes.
-- Minimize data redundancy and human errors.
-- Provide secure storage for employee information.
-- Create a scalable foundation for future HR modules.
+* Develop a centralized employee information management system.
+* Digitize employee records for easier access and maintenance.
+* Improve the efficiency of HR administrative processes.
+* Minimize data redundancy and human errors.
+* Provide secure storage for employee information.
+* Create a scalable foundation for future HR modules.
 
 ---
 
@@ -35,28 +36,28 @@ The primary objectives of this project are:
 
 ### Employee Management
 
-- Add new employee records
-- View employee information
-- Update employee details
-- Delete employee records
-- Search employees
-- Employee profile management
+* Add new employee records
+* View employee information
+* Update employee details
+* Delete employee records
+* Search employees
+* Employee profile management
 
 ### Data Management
 
-- Centralized PostgreSQL database
-- Organized employee information
-- Fast data retrieval
-- Data validation
-- Secure database transactions
+* Centralized MySQL database
+* Organized employee information
+* Fast data retrieval
+* Data validation
+* Secure database transactions
 
 ### User Interface
 
-- Responsive web application
-- Modern React interface
-- User-friendly navigation
-- Easy-to-use forms
-- Dynamic data tables
+* Responsive web application
+* Modern React interface
+* User-friendly navigation
+* Easy-to-use forms
+* Dynamic data tables
 
 ---
 
@@ -64,19 +65,19 @@ The primary objectives of this project are:
 
 ## Frontend
 
-- React.js
-- JavaScript (ES6+)
-- HTML5
-- CSS3
+* React.js
+* JavaScript (ES6+)
+* HTML5
+* CSS3
 
 ## Backend
 
-- Node.js
-- Express.js
+* Node.js
+* Express.js
 
 ## Database
 
-- PostgreSQL
+* MySQL 8.x
 
 ---
 
@@ -91,7 +92,7 @@ The primary objectives of this project are:
                    │
              Node.js Backend
                    │
-             PostgreSQL Database
+              MySQL Database
 ```
 
 ---
@@ -130,23 +131,22 @@ hr_system/
 
 # Database
 
-The system uses **PostgreSQL** as its primary database for storing employee information.
+The system uses **MySQL** as its primary database for storing employee information.
 
 Example employee fields include:
 
-- Employee ID
-- First Name
-- Last Name
-- Middle Name
-- Job Position
-- Department
-- Employment Status
-- Email Address
-- Contact Number
-- Date of Appointment
-- Qualification
-- TIN Number
-  
+* Employee ID
+* First Name
+* Last Name
+* Middle Name
+* Job Position
+* Department
+* Employment Status
+* Email Address
+* Contact Number
+* Date of Appointment
+* Qualification
+* TIN Number
 
 ---
 
@@ -154,12 +154,12 @@ Example employee fields include:
 
 The application supports full employee management:
 
-| Operation | Description |
-|------------|-------------|
-| Create | Add new employee information |
-| Read | View employee records |
-| Update | Modify employee details |
-| Delete | Remove employee records |
+| Operation | Description                  |
+| --------- | ---------------------------- |
+| Create    | Add new employee information |
+| Read      | View employee records        |
+| Update    | Modify employee details      |
+| Delete    | Remove employee records      |
 
 ---
 
@@ -169,9 +169,9 @@ The application supports full employee management:
 
 Make sure the following software is installed:
 
-- Node.js
-- PostgreSQL
-- npm
+* Node.js
+* MySQL 8.x
+* npm
 
 ---
 
@@ -210,9 +210,9 @@ Create a `.env` file inside the **server** folder.
 PORT=5000
 
 DB_HOST=localhost
-DB_PORT=5432
+DB_PORT=3306
 DB_NAME=hris
-DB_USER=postgres
+DB_USER=root
 DB_PASSWORD=yourpassword
 ```
 
@@ -252,18 +252,17 @@ http://localhost:5053
 
 The HRIS is designed to support future improvements, including:
 
-- User authentication and authorization
-- Role-based access control
-- Employee attendance management
-- Leave management
-- Performance evaluation
-- File and document management
-- Dashboard analytics
-- Audit logs
-- Email notifications
-- Report generation
-- Employee self-service portal
-- 
+* User authentication and authorization
+* Role-based access control
+* Employee attendance management
+* Leave management
+* Performance evaluation
+* File and document management
+* Dashboard analytics
+* Audit logs
+* Email notifications
+* Report generation
+* Employee self-service portal
 
 ---
 
@@ -271,23 +270,23 @@ The HRIS is designed to support future improvements, including:
 
 The application follows standard security practices, including:
 
-- Input validation
-- Server-side validation
-- SQL injection prevention
-- Password encryption (for future authentication)
-- Environment variable protection
-- Secure API communication
+* Input validation
+* Server-side validation
+* SQL injection prevention
+* Password encryption (for future authentication)
+* Environment variable protection
+* Secure API communication
 
 ---
 
 # Development Team
 
-This project was developed as part of  **Department of Transportation (DOTr)** requirement for OJT.
+This project was developed as part of **Department of Transportation (DOTr)** requirement for OJT.
 
 **Developers**
 
-- John Kien Pilar (Frontend Developer)
-- Jeric Cris Omilig (Backend Developer)
+* John Kien Pilar (Frontend Developer)
+* Jeric Cris Omilig (Backend Developer)
 
 ---
 
@@ -301,15 +300,15 @@ This project is intended for educational and institutional purposes. Unauthorize
 
 Special thanks to:
 
-- Department of Transportation (DOTr)
-- Faculty advisers
-- Open-source community
-- Node.js Community
-- React Community
-- PostgreSQL Community
+* Department of Transportation (DOTr)
+* Faculty advisers
+* Open-source community
+* Node.js Community
+* React Community
+* MySQL Community
 
 ---
 
 ## Project Summary
 
-The **Human Resource Information System (HRIS)** is a full-stack web application developed to streamline employee information management within the Department of Transportation (DOTr). By leveraging **React**, **Node.js**, **Express.js**, and **PostgreSQL**, the system delivers a reliable, scalable, and user-friendly platform for maintaining employee records through efficient CRUD operations. The project establishes a strong foundation for future expansion into a comprehensive HR management solution, supporting the organization's ongoing digital transformation initiatives. 
+The **Human Resource Information System (HRIS)** is a full-stack web application developed to streamline employee information management within the Department of Transportation (DOTr). By leveraging **React**, **Node.js**, **Express.js**, and **MySQL**, the system delivers a reliable, scalable, and user-friendly platform for maintaining employee records through efficient CRUD operations. The project establishes a strong foundation for future expansion into a comprehensive HR management solution, supporting the organization's ongoing digital transformation initiatives.
