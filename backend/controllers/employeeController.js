@@ -1,91 +1,285 @@
-const pool = require('../config/db');
+const pool = require('../config/db').pool;
+
+// Shared full-detail query, reused by getEmployeeById (and available if getAllEmployees
+// ever needs the full shape again later)
+const BASE_EMPLOYEE_QUERY = `
+  SELECT 
+    e.employee_id,
+    pi.last_name,
+    pi.first_name,
+    pi.middle_name,
+    pi.sex,
+    pi.date_of_birth,
+    pi.tin,
+    pi.eligibility,
+    ai.origin_appointment,
+    ai.last_promotion,
+    ai.employment_status_code,
+    es.employment_status_name,
+    pl.item_number,
+    pl.plantilla_year,
+    pl.step,
+    pl.position_id,
+    pos.position_code,
+    pos.position_title,
+    pl.salary_grade,
+    pl.area_code,
+    ac.area_name,
+    pl.area_type_code,
+    at.area_type_name,
+    pl.position_level_code,
+    plv.position_level_name,
+    asg.p_pa_attribute,
+    asg.operating_unit_id,
+    ou.operating_unit_name,
+    asg.place_id,
+    poa.place_name
+  FROM employees e
+  JOIN personal_information pi ON pi.employee_id = e.employee_id
+  JOIN appointment_information ai ON ai.employee_id = e.employee_id
+  JOIN employment_statuses es ON es.employment_status_code = ai.employment_status_code
+  JOIN plantilla_information pl ON pl.employee_id = e.employee_id
+  JOIN positions pos ON pos.position_id = pl.position_id
+  JOIN area_codes ac ON ac.area_code = pl.area_code
+  JOIN area_types at ON at.area_type_code = pl.area_type_code
+  JOIN position_levels plv ON plv.position_level_code = pl.position_level_code
+  JOIN assignment_information asg ON asg.employee_id = e.employee_id
+  JOIN operating_units ou ON ou.operating_unit_id = asg.operating_unit_id
+  JOIN places_of_assignment poa ON poa.place_id = asg.place_id
+`;
 
 exports.createEmployee = async (req, res) => {
-  const {
-    lastName, firstName, middleName, sex, dateOfBirth, tin,
-    positionCode, itemSequence, itemYear, positionTitle, salaryGrade, step, level, type,
-    dateOriginalAppointment, status, eligibility,
-    operatingUnit, placeOfAssignment, ppaAttribution, effectiveDate
-  } = req.body;
-
-  const client = await pool.connect();
+  const connection = await pool.getConnection();
 
   try {
-    await client.query('BEGIN');
+    const {
+      lastName,
+      firstName,
+      middleName,
+      sex,
+      dateOfBirth,
+      tin,
+      eligibility,
+      dateOriginalAppointment,
+      dateOfLastPromotion,
+      status,
+      itemSequence,
+      itemYear,
+      step,
+      positionId,
+      salaryGrade,
+      areaCode,
+      areaType,
+      positionLevel,
+      ppaAttribution,
+      operatingUnit,
+      placeOfAssignment,
+      effectiveDate
+    } = req.body;
 
-    // 1. Create the plantilla item first (unique per employee)
-    const plantillaResult = await client.query(
-      `INSERT INTO plantilla_items (position_code, item_sequence, item_year, position_title, salary_grade, step, level, type)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING plantilla_item_id`,
-      [positionCode, itemSequence, itemYear, positionTitle, salaryGrade, step, level, type]
-    );
-    const plantillaItemId = plantillaResult.rows[0].plantilla_item_id;
+    const lastPromotion = dateOfLastPromotion || null; 
 
-    // 2. Create the employee
-    const employeeResult = await client.query(
-      `INSERT INTO employees (last_name, first_name, middle_name, sex, date_of_birth, tin_encrypted)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING employee_id`,
-      [lastName, firstName, middleName, sex, dateOfBirth, tin]
-    );
-    const employeeId = employeeResult.rows[0].employee_id;
-
-    // 3. Create the appointment, now referencing the plantilla item we just made
-    const appointmentResult = await client.query(
-      `INSERT INTO appointments (employee_id, plantilla_item_id, date_original_appointment, status, eligibility)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING appointment_id`,
-      [employeeId, plantillaItemId, dateOriginalAppointment, status, eligibility]
-    );
-    const appointmentId = appointmentResult.rows[0].appointment_id;
-
-    // 4. Create the assignment
-    await client.query(
-      `INSERT INTO assignments (appointment_id, operating_unit, place_of_assignment, ppa_attribution, effective_date)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [appointmentId, operatingUnit, placeOfAssignment, ppaAttribution, effectiveDate]
+    const [existingEmployee] = await connection.query(
+      `SELECT employee_id FROM personal_information
+       WHERE first_name = ?
+       AND last_name = ?`,
+      [firstName, lastName]
     );
 
-    await client.query('COMMIT');
+    if (existingEmployee.length > 0) {
+      return res.status(409).json({ error: 'This employee already exists' });
+    }
 
-    res.status(201).json({ message: 'Employee created successfully', employeeId, plantillaItemId });
+    const [existingTin] = await connection.query(
+      'SELECT * FROM personal_information WHERE tin = ?',
+      [tin]
+    );
+
+    if (existingTin.length > 0) {
+      return res.status(409).json({ error: 'An employee with this TIN already exists' });
+    }
+
+    await connection.beginTransaction();
+
+    const [result] = await connection.query(`INSERT INTO employees VALUES()`);
+
+    await connection.query(
+      `INSERT INTO personal_information (
+        employee_id,
+        last_name,
+        first_name,
+        middle_name,
+        sex,
+        date_of_birth,
+        tin,
+        eligibility
+      ) VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        result.insertId,
+        lastName,
+        firstName,
+        middleName,
+        sex,
+        dateOfBirth,
+        tin,
+        eligibility
+      ]
+    );
+
+    await connection.query(
+      `INSERT INTO appointment_information(
+        employee_id,
+        origin_appointment,
+        last_promotion,
+        employment_status_code
+      ) VALUES(?, ?, ?, ?)`,
+      [
+        result.insertId,
+        dateOriginalAppointment,
+        lastPromotion,
+        status
+      ]
+    );
+
+    await connection.query(
+      `INSERT INTO plantilla_information(
+        employee_id,
+        position_id,
+        item_number,
+        plantilla_year,
+        step,
+        salary_grade,
+        area_code,
+        area_type_code,
+        position_level_code
+      ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        result.insertId,
+        positionId,
+        itemSequence,
+        itemYear,
+        step,
+        salaryGrade,
+        areaCode,
+        areaType,
+        positionLevel
+      ]
+    );
+
+    await connection.query(
+      `INSERT INTO assignment_information(
+        employee_id,
+        place_id,
+        operating_unit_id,
+        p_pa_attribute
+      ) VALUES(?, ?, ?, ?)`,
+      [
+        result.insertId,
+        placeOfAssignment,
+        operatingUnit,
+        ppaAttribution
+      ]
+    );
+
+    await connection.commit();
+
+    res.status(201).json({
+      message: "Employee created successfully",
+      employeeId: result.insertId
+    });
 
   } catch (err) {
-    await client.query('ROLLBACK');
-    console.error('Error creating employee:', err);
-    res.status(500).json({ error: 'Failed to create employee record' });
+    if (connection) {
+      await connection.rollback();
+    }
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Duplicate TIN or employee' });
+    }
+    if (err.code === 'ER_NO_REFERENCED_ROW_2') {
+      return res.status(400).json({ error: 'One of the selected values (position, area, operating unit, or place of assignment) does not exist' });
+    }
+    res.status(500).json({ error: err.message });
   } finally {
-    client.release();
+    connection.release();
   }
 };
 
-exports.getEmployee = async (req, res) => {
+exports.deleteEmployee = async (req, res) => {
   const { id } = req.params;
 
   try {
-    const result = await pool.query(
-      `SELECT
-         e.employee_id, e.last_name, e.first_name, e.middle_name, e.sex, e.date_of_birth,
-         p.plantilla_item_no, p.position_title, p.salary_grade, p.step, p.level, p.type,
-         a.date_original_appointment, a.date_last_promotion, a.status, a.eligibility,
-         s.operating_unit, s.place_of_assignment, s.ppa_attribution
-       FROM employees e
-       JOIN appointments a ON a.employee_id = e.employee_id
-       JOIN plantilla_items p ON p.plantilla_item_id = a.plantilla_item_id
-       LEFT JOIN assignments s ON s.appointment_id = a.appointment_id AND s.end_date IS NULL
-       WHERE e.employee_id = $1`,
+    const [result] = await pool.query(
+      `UPDATE employees SET is_deleted = 1, deleted_at = NOW() WHERE employee_id = ? AND is_deleted = 0`,
       [id]
     );
 
-    if (result.rows.length === 0) {
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Employee not found or already deleted' });
+    }
+
+    res.status(200).json({ message: 'Employee deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// GET /employees — trimmed list, with optional ?lastName= search
+exports.getAllEmployees = async (req, res) => {
+  const { lastName } = req.query;
+
+  try {
+    let query = `
+      SELECT 
+        e.employee_id,
+        pl.item_number,
+        pos.position_title,
+        CONCAT(pi.first_name, ' ', 
+               COALESCE(CONCAT(pi.middle_name, ' '), ''), 
+               pi.last_name) AS full_name,
+        ou.operating_unit_name,
+        pi.sex,
+        ai.origin_appointment,
+        es.employment_status_name
+      FROM employees e
+      JOIN personal_information pi ON pi.employee_id = e.employee_id
+      JOIN appointment_information ai ON ai.employee_id = e.employee_id
+      JOIN employment_statuses es ON es.employment_status_code = ai.employment_status_code
+      JOIN plantilla_information pl ON pl.employee_id = e.employee_id
+      JOIN positions pos ON pos.position_id = pl.position_id
+      JOIN assignment_information asg ON asg.employee_id = e.employee_id
+      JOIN operating_units ou ON ou.operating_unit_id = asg.operating_unit_id
+      WHERE e.is_deleted = 0
+    `;
+    const params = [];
+
+    if (lastName) {
+      query += ` AND pi.last_name LIKE ?`;
+      params.push(`%${lastName}%`);
+    }
+
+    const [rows] = await pool.query(query, params);
+    res.status(200).json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// GET /employees/:id — full detail for one employee
+exports.getEmployeeById = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const [rows] = await pool.query(
+      `${BASE_EMPLOYEE_QUERY} WHERE e.employee_id = ? AND e.is_deleted = 0`,
+      [id]
+    );
+
+    if (rows.length === 0) {
       return res.status(404).json({ error: 'Employee not found' });
     }
 
-    res.json(result.rows[0]);
-
+    res.status(200).json(rows[0]);
   } catch (err) {
-    console.error('Error fetching employee:', err);
-    res.status(500).json({ error: 'Failed to fetch employee record' });
+    res.status(500).json({ error: err.message });
   }
 };
