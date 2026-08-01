@@ -40,7 +40,6 @@ const initialFormData = {
   dateOriginalAppointment: "",
   dateOfLastPromotion: "",
   status: "",
-  plantillaItemId: "",
   positionCode: "",
   itemSequence: "",
   itemYear: "",
