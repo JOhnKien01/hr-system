@@ -7,7 +7,8 @@ const employeeRoutes = require('./routes/employeeRoutes');
 
 const app = express();
 const allowedOrigins = [
-    "http://localhost:5173"
+    "http://localhost:5173",
+    "http://192.168.1.186:5000",
   
 ];
 
