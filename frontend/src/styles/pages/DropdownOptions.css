@@ -1,143 +1,556 @@
-.dropdown-grid{
-    display:grid;
-    grid-template-columns:repeat(auto-fit,minmax(420px,1fr));
-    gap:24px;
-    margin-top:25px;
-}
-
-.dropdown-card{
-    background:#fff;
-    border:1px solid #d8d8d8;
-    border-radius:14px;
-    overflow:hidden;
-    box-shadow:0 2px 8px rgba(0,0,0,.04);
-}
-
-.card-header{
-    padding:18px;
-    border-bottom:1px solid #e5e5e5;
-    font-weight:600;
-}
-
-.card-body{
-    max-height:240px;
-    overflow:auto;
-}
-
-.dropdown-row{
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    padding:14px 18px;
-    border-bottom:1px solid #efefef;
-}
-
-.actions{
-    display:flex;
-    gap:10px;
-}
-
-.actions button{
-    border:none;
-    background:none;
-    cursor:pointer;
-}
-
-.card-footer{
-    display:flex;
-    gap:10px;
-    padding:15px;
-}
-
-.card-footer input{
-    flex:1;
-    padding:10px;
-    border:1px solid #ccc;
-    border-radius:8px;
-}
-
-.add-btn{
-    display:flex;
-    align-items:center;
-    gap:5px;
-    padding:10px 15px;
-    border:none;
-    border-radius:8px;
-    cursor:pointer;
-    background:#1f6feb;
-    color:white;
-}
-
+/* ==========================================
+   DROPDOWN GRID
+========================================== */
 
 .dropdown-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(430px, 1fr));
-  gap: 25px;
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            auto-fit,
+            minmax(
+                420px,
+                1fr
+            )
+        );
+
+    gap: 24px;
+
+    margin-top: 25px;
 }
+
+
+/* ==========================================
+   DROPDOWN CARD
+========================================== */
 
 .dropdown-card {
-  background: #fff;
-  border: 1px solid #d9d9d9;
-  border-radius: 12px;
-  overflow: hidden;
+
+    background:
+        var(--bg-secondary);
+
+    color:
+        var(--text-primary);
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 14px;
+
+    overflow: hidden;
+
+    box-shadow:
+        var(--card-shadow);
+
+    transition:
+        background-color 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
 }
+
+
+.dropdown-card:hover {
+
+    box-shadow:
+        var(--card-shadow-hover);
+}
+
+
+/* ==========================================
+   CARD HEADER
+========================================== */
 
 .dropdown-card-header {
-  padding: 15px 18px;
-  border-bottom: 1px solid #e5e5e5;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    padding:
+        18px;
+
+    border-bottom:
+        1px solid
+        var(--border-color);
+
+    background:
+        var(--bg-secondary);
+
+    color:
+        var(--text-primary);
 }
+
 
 .dropdown-card-header h3 {
-  margin: 0;
-  font-size: 18px;
+
+    margin: 0;
+
+    font-size: 18px;
+
+    font-weight: 600;
+
+    color:
+        var(--text-primary);
 }
+
+
+/* ==========================================
+   CARD BODY
+========================================== */
 
 .dropdown-card-body {
-  max-height: 220px;
-  overflow-y: auto;
+
+    max-height: 240px;
+
+    overflow-y: auto;
+
+    background:
+        var(--bg-secondary);
 }
+
+
+/* ==========================================
+   DROPDOWN ITEM
+========================================== */
 
 .dropdown-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 13px 18px;
-  border-bottom: 1px solid #eee;
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    gap: 15px;
+
+    padding:
+        14px
+        18px;
+
+    border-bottom:
+        1px solid
+        var(--border-color);
+
+    color:
+        var(--text-primary);
+
+    background:
+        var(--bg-secondary);
+
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
 }
+
+
+.dropdown-item:last-child {
+
+    border-bottom: none;
+
+}
+
+
+.dropdown-item:hover {
+
+    background:
+        var(--hover-bg);
+
+}
+
+
+/* ==========================================
+   DROPDOWN ITEM TEXT
+========================================== */
+
+.dropdown-item span {
+
+    color:
+        var(--text-primary);
+
+    font-size: 14px;
+
+    line-height: 1.4;
+}
+
+
+/* ==========================================
+   ACTIONS
+========================================== */
 
 .dropdown-actions {
-  display: flex;
-  gap: 10px;
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+    flex-shrink: 0;
 }
+
+
+/* ==========================================
+   ICON BUTTON
+========================================== */
 
 .icon-btn {
-  border: none;
-  background: transparent;
-  cursor: pointer;
+
+    width: 32px;
+
+    height: 32px;
+
+    border: none;
+
+    background: transparent;
+
+    color:
+        var(--text-secondary);
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    border-radius: 7px;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease,
+        transform 0.2s ease;
 }
+
+
+.icon-btn:hover {
+
+    background:
+        var(--hover-bg);
+
+    color:
+        var(--primary-color);
+
+}
+
+
+.icon-btn:active {
+
+    transform:
+        scale(0.94);
+
+}
+
+
+/* ==========================================
+   DELETE / DANGER BUTTON
+========================================== */
+
+.icon-btn.delete-btn:hover {
+
+    background:
+        var(--danger-bg);
+
+    color:
+        var(--danger-color);
+
+}
+
+
+/* ==========================================
+   CARD FOOTER
+========================================== */
 
 .dropdown-card-footer {
-  display: flex;
-  gap: 10px;
-  padding: 15px;
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+    padding:
+        15px;
+
+    border-top:
+        1px solid
+        var(--border-color);
+
+    background:
+        var(--bg-secondary);
 }
+
+
+/* ==========================================
+   INPUT
+========================================== */
 
 .dropdown-card-footer input {
-  flex: 1;
-  padding: 10px;
-  border: 1px solid #ccc;
-  border-radius: 8px;
+
+    flex: 1;
+
+    min-width: 0;
+
+    height: 40px;
+
+    padding:
+        0
+        12px;
+
+    border:
+        1px solid
+        var(--input-border);
+
+    border-radius: 8px;
+
+    outline: none;
+
+    background:
+        var(--input-bg);
+
+    color:
+        var(--text-primary);
+
+    font-size: 14px;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        background-color 0.3s ease,
+        color 0.3s ease;
 }
+
+
+.dropdown-card-footer input::placeholder {
+
+    color:
+        var(--input-placeholder);
+
+}
+
+
+.dropdown-card-footer input:focus {
+
+    border-color:
+        var(--primary-color);
+
+    box-shadow:
+        0 0 0 3px
+        rgba(
+            37,
+            99,
+            235,
+            0.12
+        );
+}
+
+
+/* ==========================================
+   ADD BUTTON
+========================================== */
 
 .add-button {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 10px 15px;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  background: #1f6feb;
-  color: white;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 5px;
+
+    height: 40px;
+
+    padding:
+        0
+        15px;
+
+    border: none;
+
+    border-radius: 8px;
+
+    cursor: pointer;
+
+    background:
+        var(--primary-color);
+
+    color: #ffffff;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    white-space: nowrap;
+
+    transition:
+        background-color 0.2s ease,
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
+
+.add-button:hover {
+
+    background:
+        var(--primary-hover);
+
+    box-shadow:
+        0 4px 10px
+        rgba(
+            37,
+            99,
+            235,
+            0.20
+        );
+
+}
+
+
+.add-button:active {
+
+    transform:
+        scale(0.97);
+
+}
+
+
+/* ==========================================
+   SCROLLBAR
+========================================== */
+
+.dropdown-card-body::-webkit-scrollbar {
+
+    width: 6px;
+
+}
+
+
+.dropdown-card-body::-webkit-scrollbar-track {
+
+    background:
+        var(--scrollbar-track);
+
+}
+
+
+.dropdown-card-body::-webkit-scrollbar-thumb {
+
+    background:
+        var(--scrollbar-thumb);
+
+    border-radius: 999px;
+
+}
+
+
+.dropdown-card-body::-webkit-scrollbar-thumb:hover {
+
+    background:
+        var(--scrollbar-thumb-hover);
+
+}
+
+
+/* ==========================================
+   EMPTY STATE
+========================================== */
+
+.dropdown-empty {
+
+    padding:
+        30px
+        20px;
+
+    text-align: center;
+
+    color:
+        var(--text-muted);
+
+    font-size: 14px;
+
+}
+
+
+/* ==========================================
+   TABLET
+========================================== */
+
+@media (max-width: 900px) {
+
+    .dropdown-grid {
+
+        grid-template-columns: 1fr;
+
+    }
+
+}
+
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 600px) {
+
+    .dropdown-grid {
+
+        grid-template-columns: 1fr;
+
+        gap: 18px;
+
+        margin-top: 20px;
+
+    }
+
+
+    .dropdown-card-header {
+
+        padding:
+            15px;
+
+    }
+
+
+    .dropdown-card-header h3 {
+
+        font-size: 16px;
+
+    }
+
+
+    .dropdown-item {
+
+        padding:
+            12px
+            15px;
+
+    }
+
+
+    .dropdown-card-footer {
+
+        flex-direction: column;
+
+        align-items: stretch;
+
+    }
+
+
+    .dropdown-card-footer input {
+
+        width: 100%;
+
+    }
+
+
+    .add-button {
+
+        width: 100%;
+
+    }
+
+}
