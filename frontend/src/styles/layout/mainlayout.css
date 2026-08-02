@@ -1,70 +1,198 @@
 /* ===========================
-   Main Layout
+   GLOBAL FONT
+=========================== */
+
+html,
+body,
+#root,
+* {
+    font-family: Arial, sans-serif;
+}
+
+
+/* ===========================
+   MAIN LAYOUT
 =========================== */
 
 .layout {
-  display: grid;
-  grid-template-columns: 78px minmax(0, 1fr);
-  grid-template-rows: 70px minmax(0, 1fr);
-  grid-template-areas:
-    "navbar navbar"
-    "sidebar content";
-  height: 100vh;
-  min-height: 100vh;
-  background: #eef3fb;
-  overflow: hidden;
-  transition: grid-template-columns 0.3s ease;
+    display: grid;
+
+    grid-template-columns:
+        78px
+        minmax(0, 1fr);
+
+    grid-template-rows:
+        70px
+        minmax(0, 1fr);
+
+    grid-template-areas:
+        "navbar navbar"
+        "sidebar content";
+
+    height: 100vh;
+
+    min-height: 100vh;
+
+    background: var(--bg-primary);
+
+    color: var(--text-primary);
+
+    overflow: hidden;
+
+    transition:
+        grid-template-columns 0.3s ease,
+        background 0.3s ease,
+        color 0.3s ease;
 }
 
-/* Expanded Sidebar */
-
-.layout.sidebar-open {
-  grid-template-columns: 240px minmax(0, 1fr);
-}
-
-/* Collapsed Sidebar */
-
-.layout.sidebar-close {
-  grid-template-columns: 78px minmax(0, 1fr);
-}
 
 /* ===========================
-   Navbar
+   EXPANDED SIDEBAR
+=========================== */
+
+.layout.sidebar-open {
+    grid-template-columns:
+        240px
+        minmax(0, 1fr);
+}
+
+
+/* ===========================
+   COLLAPSED SIDEBAR
+=========================== */
+
+.layout.sidebar-close {
+    grid-template-columns:
+        78px
+        minmax(0, 1fr);
+}
+
+
+/* ===========================
+   NAVBAR
 =========================== */
 
 .layout-navbar {
-  grid-area: navbar;
-  background: #ffffff;
-  border-bottom: 1px solid #dbe4ef;
-  position: sticky;
-  top: 0;
-  z-index: 1000;
-  width: 100%;
+    grid-area: navbar;
+
+    background: var(--bg-secondary);
+
+    color: var(--text-primary);
+
+    border-bottom:
+        1px solid
+        var(--border-color);
+
+    position: sticky;
+
+    top: 0;
+
+    z-index: 1000;
+
+    width: 100%;
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease,
+        color 0.3s ease;
 }
 
+
 /* ===========================
-   Sidebar
+   SIDEBAR
 =========================== */
 
 .layout-sidebar {
-  grid-area: sidebar;
-  background: #edf7fc;
-  border-right: 1px solid #464b51;
-  overflow: visible;
-  min-height: 0;
-  position: relative;
-  z-index: 30;
+    grid-area: sidebar;
+
+    background: var(--sidebar-bg);
+
+    color: var(--sidebar-text);
+
+    border-right:
+        1px solid
+        var(--border-color);
+
+    overflow: visible;
+
+    min-height: 0;
+
+    position: relative;
+
+    z-index: 30;
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease,
+        color 0.3s ease;
 }
 
+
 /* ===========================
-   Main Content
+   MAIN CONTENT
 =========================== */
 
 .layout-content {
-  grid-area: content;
-  padding: 20px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background: #eef3fb;
-  min-width: 0;
+    grid-area: content;
+
+    padding: 20px;
+
+    overflow-y: auto;
+
+    overflow-x: hidden;
+
+    background: var(--bg-primary);
+
+    color: var(--text-primary);
+
+    min-width: 0;
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
+}
+
+
+/* ===========================
+   CONTENT SCROLLBAR
+=========================== */
+
+.layout-content::-webkit-scrollbar {
+    width: 8px;
+}
+
+
+.layout-content::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+}
+
+
+.layout-content::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+
+    border-radius: 999px;
+}
+
+
+.layout-content::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+}
+
+
+/* ===========================
+   MOBILE
+=========================== */
+
+@media (max-width: 768px) {
+
+    .layout {
+        grid-template-rows:
+            65px
+            minmax(0, 1fr);
+    }
+
+    .layout-content {
+        padding: 15px;
+    }
+
 }

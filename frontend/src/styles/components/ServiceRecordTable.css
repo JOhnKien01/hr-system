@@ -1,29 +1,180 @@
+/* ==========================================
+   SERVICE TABLE WRAPPER
+========================================== */
+
 .service-table-wrapper {
     width: 100%;
+
     overflow-x: auto;
+
     margin-top: 20px;
+
+    border-radius: 8px;
+
+    /*
+       Prevent the table from breaking
+       the page layout on smaller screens.
+    */
+    max-width: 100%;
+
+    scrollbar-width: thin;
 }
+
+
+/* ==========================================
+   SERVICE TABLE
+========================================== */
 
 .service-table {
     width: 100%;
+
     border-collapse: collapse;
-    background: #fff;
+
+    background: var(--bg-secondary);
+
+    color: var(--text-primary);
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
 }
+
+
+/* ==========================================
+   TABLE CELLS
+========================================== */
 
 .service-table th,
 .service-table td {
-    border: 1px solid #000;
+    border:
+        1px solid
+        var(--border-color);
+
     padding: 10px;
+
     text-align: center;
+
     font-size: 14px;
+
+    color: var(--text-primary);
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease;
 }
 
+
+/* ==========================================
+   TABLE HEADER
+========================================== */
+
 .service-table thead th {
-    background: #f8f8f8;
+    background: var(--bg-tertiary);
+
+    color: var(--text-primary);
+
     font-weight: 600;
+
+    white-space: nowrap;
 }
+
+
+/* ==========================================
+   TABLE BODY
+========================================== */
+
+.service-table tbody tr {
+    background: var(--bg-secondary);
+
+    transition:
+        background 0.2s ease;
+}
+
+
+/* ==========================================
+   TABLE ROW HOVER
+========================================== */
+
+.service-table tbody tr:hover {
+    background: var(--hover-bg);
+}
+
+
+/* ==========================================
+   EMPTY ROW
+========================================== */
 
 .empty-row {
     padding: 25px;
-    color: #64748b;
+
+    color: var(--text-muted);
+
+    text-align: center;
+
+    background: var(--bg-secondary);
+}
+
+
+/* ==========================================
+   SCROLLBAR
+========================================== */
+
+.service-table-wrapper::-webkit-scrollbar {
+    height: 7px;
+}
+
+
+.service-table-wrapper::-webkit-scrollbar-track {
+    background: var(--bg-tertiary);
+
+    border-radius: 10px;
+}
+
+
+.service-table-wrapper::-webkit-scrollbar-thumb {
+    background: var(--border-color);
+
+    border-radius: 10px;
+}
+
+
+.service-table-wrapper::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+}
+
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 768px) {
+
+    .service-table {
+        min-width: 700px;
+    }
+
+    .service-table th,
+    .service-table td {
+        padding: 9px 8px;
+
+        font-size: 13px;
+    }
+
+}
+
+
+@media (max-width: 480px) {
+
+    .service-table {
+        min-width: 650px;
+    }
+
+    .service-table th,
+    .service-table td {
+        padding: 8px 7px;
+
+        font-size: 12px;
+    }
+
 }

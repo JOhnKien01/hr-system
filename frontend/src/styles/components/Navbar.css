@@ -1,151 +1,1311 @@
-.navbar{
-    height:70px;
-    width:100%;
-    background:#F8FAFC;
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    border-bottom:1px solid #E5E7EB;
-    z-index:998;
-    transition:all 0.3s ease;
-    box-sizing:border-box;
-}
+/* ==========================================
+   NAVBAR
+========================================== */
 
-/* Left */
+.navbar {
+    height: 70px;
+    width: 100%;
 
-.navbar-left{
-    display:flex;
-    align-items:center;
-    gap:clamp(8px, 1.5vw, 16px);
-    flex-shrink:0;
-    min-width:0;
-}
+    background: var(--bg-secondary);
 
-/* Menu Button */
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
 
-.menu-button{
-    width:38px;
-    height:28px;
-    border:none;
-    background:transparent;
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    cursor:pointer;
-    border-radius:8px;
-   transition:all 0.2s ease;
-}
+    border-bottom: 1px solid var(--border-color);
 
-.menu-button:hover{
-    background:#EAF2FF;
-    opacity:0.95;
-}
+    color: var(--text-primary);
 
-/* Logo */
+    z-index: 998;
 
-.navbar-logo{
-    width:clamp(40px, 4vw, 55px);
-    height:clamp(40px, 4vw, 55px);
-}
+    transition:
+        background 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease;
 
-.navbar-title{
-    font-size:clamp(16px, 1.5vw, 24px);
-    font-weight:600;
-    color:#0F172A;
-}
+    box-sizing: border-box;
 
-/* Right */
+    font-family: Arial, sans-serif;
 
-.navbar-right{
-    display:flex;
-    align-items:center;
-    gap:20px;
-    flex-shrink:0;
-}
-.navbar-center{
-    flex:1;
-    display:flex;
-    justify-content:center;
-    padding:0 clamp(10px, 4vw, 60px);
-    min-width:0;
-}
-
-.admin-text{
-    font-size:clamp(14px, 2vw, 18px);
-    color:#475569;
-    font-weight:500;
-    padding-right:20px;
-}
-
-.search-box{
-    position:relative;
-    width:min(100%, 450px);
+    position: relative;
 }
 
 
-.search-box input{
-    width:clamp(250px, 1.5vw, 300px);
-    height: 40px;
-    padding:0 16px 0 44px;
-    font-size:14px;
-    color:#0F172A;
-    background:#F7F8FA;
-    border:1px solid #CBD5E1;
-    border-radius:25px;
-    outline:none;
-    transition:.3s;
+/* ==========================================
+   LEFT
+========================================== */
+
+.navbar-left {
+    display: flex;
+
+    align-items: center;
+
+    gap: clamp(8px, 1.5vw, 16px);
+
+    flex-shrink: 0;
+
+    min-width: 0;
 }
 
-.search-box label{
-    position:absolute;
-    left:44px;
-    top:50%;
-    transform:translateY(-50%);
-    color:#888780;
-    pointer-events:none;
-    transition:.25s;
-    background:#F7F8FA;
-    padding:0 4px;
+
+/* ==========================================
+   MENU BUTTON
+========================================== */
+
+.menu-button {
+    width: 38px;
+
+    height: 28px;
+
+    border: none;
+
+    background: transparent;
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    cursor: pointer;
+
+    border-radius: 8px;
+
+    transition:
+        background 0.2s ease,
+        transform 0.2s ease;
 }
 
-.search-box input:focus,
-.search-box input:valid{
 
-    border-color:#378ADD;
-    box-shadow:0 0 0 3px rgba(55, 138, 221, 0.16);
-    font-size:14px;
+.menu-button:hover {
+    background: var(--hover-bg);
 
+    opacity: 0.95;
 }
 
-.search-box input:focus + label,
-.search-box input:valid + label{
 
-    top:0;
-
-    font-size:12px;
-
-    color:#378ADD;
-
+.menu-button:active {
+    transform: scale(0.94);
 }
 
-.search-icon{
 
-    position:absolute;
-
-    left: 15px;
-    top:50%;
-
-    transform:translateY(-50%);
-
-    color:#888780;
-
-    pointer-events:none;
-}
-
+/* ==========================================
+   MENU ICON
+========================================== */
 
 .menu-icon {
-  width: clamp(30px, 1.5vw, 38px);
-  height: clamp(30px, 1.5vw, 38px);
-  object-fit: contain;
-  padding-left: 4px;
+    width: clamp(
+        30px,
+        1.5vw,
+        38px
+    );
+
+    height: clamp(
+        30px,
+        1.5vw,
+        38px
+    );
+
+    object-fit: contain;
+
+    padding-left: 4px;
+}
+
+
+/* ==========================================
+   LOGO
+========================================== */
+
+.navbar-logo {
+    width: clamp(
+        40px,
+        4vw,
+        55px
+    );
+
+    height: clamp(
+        40px,
+        4vw,
+        55px
+    );
+
+    object-fit: contain;
+}
+
+
+/* ==========================================
+   TITLE
+========================================== */
+
+.navbar-title {
+    font-size: clamp(
+        16px,
+        1.5vw,
+        24px
+    );
+
+    font-weight: 600;
+
+    color: var(--text-primary);
+
+    white-space: nowrap;
+
+    overflow: hidden;
+
+    text-overflow: ellipsis;
+
+    transition: color 0.3s ease;
+}
+
+
+/* ==========================================
+   CENTER
+========================================== */
+
+.navbar-center {
+    flex: 1;
+
+    display: flex;
+
+    justify-content: center;
+
+    padding:
+        0
+        clamp(
+            10px,
+            4vw,
+            60px
+        );
+
+    min-width: 0;
+}
+
+
+/* ==========================================
+   SEARCH
+========================================== */
+
+.search-box {
+    position: relative;
+
+    width: min(
+        100%,
+        450px
+    );
+}
+
+
+.search-box input {
+    width: 100%;
+
+    height: 40px;
+
+    padding:
+        0
+        16px
+        0
+        44px;
+
+    font-size: 14px;
+
+    color: var(--text-primary);
+
+    background: var(--input-bg);
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 25px;
+
+    outline: none;
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
+
+    box-sizing: border-box;
+}
+
+
+.search-box input::placeholder {
+    color: var(--text-muted);
+}
+
+
+.search-box input:focus {
+    border-color: var(--primary-color);
+
+    box-shadow:
+        0 0 0 3px
+        rgba(
+            96,
+            165,
+            250,
+            0.16
+        );
+}
+
+
+/* ==========================================
+   SEARCH FLOATING LABEL
+========================================== */
+
+.search-box label {
+    position: absolute;
+
+    left: 44px;
+
+    top: 50%;
+
+    transform:
+        translateY(-50%);
+
+    color: var(--text-muted);
+
+    pointer-events: none;
+
+    transition:
+        top 0.25s ease,
+        font-size 0.25s ease,
+        color 0.25s ease;
+
+    background: var(--input-bg);
+
+    padding: 0 4px;
+}
+
+
+/* Move label when input is focused */
+
+.search-box input:focus + label,
+.search-box input:valid + label {
+
+    top: 0;
+
+    font-size: 12px;
+
+    color: var(--primary-color);
+}
+
+
+/* ==========================================
+   SEARCH ICON
+========================================== */
+
+.search-icon {
+    position: absolute;
+
+    left: 15px;
+
+    top: 50%;
+
+    transform:
+        translateY(-50%);
+
+    color: var(--text-muted);
+
+    pointer-events: none;
+
+    z-index: 2;
+
+    transition:
+        color 0.3s ease;
+}
+
+
+/* ==========================================
+   RIGHT
+========================================== */
+
+.navbar-right {
+    display: flex;
+
+    align-items: center;
+
+    gap: 14px;
+
+    flex-shrink: 0;
+
+    padding-right: 20px;
+}
+
+
+/* ==========================================
+   ADMIN
+========================================== */
+
+.admin-text {
+    font-size: clamp(
+        14px,
+        2vw,
+        18px
+    );
+
+    color: var(--text-secondary);
+
+    font-weight: 500;
+
+    white-space: nowrap;
+
+    transition:
+        color 0.3s ease;
+}
+
+
+/* ==========================================
+   NOTIFICATION BUTTON
+========================================== */
+
+.notification-button {
+    position: relative;
+
+    width: 40px;
+
+    height: 40px;
+
+    border: none;
+
+    background: transparent;
+
+    color: var(--text-secondary);
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    border-radius: 10px;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        transform 0.2s ease;
+}
+
+
+.notification-button:hover {
+    background: var(--hover-bg);
+
+    color: var(--primary-color);
+}
+
+
+.notification-button:active {
+    transform: scale(0.94);
+}
+
+
+/* Active notification */
+
+.notification-active {
+    background: var(--hover-bg);
+
+    color: var(--primary-color);
+}
+
+
+/* ==========================================
+   RED NOTIFICATION BADGE
+========================================== */
+
+.notification-badge {
+    position: absolute;
+
+    top: 2px;
+
+    right: 2px;
+
+    min-width: 17px;
+
+    height: 17px;
+
+    padding: 0 4px;
+
+    background: #dc2626;
+
+    color: #ffffff;
+
+    border:
+        2px solid
+        var(--bg-secondary);
+
+    border-radius: 999px;
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    font-size: 9px;
+
+    font-weight: 700;
+
+    line-height: 1;
+}
+
+
+/* ==========================================
+   NOTIFICATION OVERLAY
+========================================== */
+
+.notification-overlay {
+    position: fixed;
+
+    inset: 0;
+
+    background:
+        rgba(
+            15,
+            23,
+            42,
+            0.18
+        );
+
+    z-index: 1100;
+
+    animation:
+        fadeIn
+        0.2s
+        ease;
+}
+
+
+/* ==========================================
+   NOTIFICATION PANEL
+========================================== */
+
+.notification-panel {
+    position: fixed;
+
+    top: 0;
+
+    right: 0;
+
+    width: 400px;
+
+    max-width: 92vw;
+
+    height: 100vh;
+
+    background: var(--bg-secondary);
+
+    color: var(--text-primary);
+
+    z-index: 1101;
+
+    box-shadow:
+        -8px 0 30px
+        rgba(
+            15,
+            23,
+            42,
+            0.18
+        );
+
+    display: flex;
+
+    flex-direction: column;
+
+    transform:
+        translateX(100%);
+
+    transition:
+        transform
+        0.3s
+        ease,
+        background 0.3s ease,
+        color 0.3s ease;
+
+    font-family: Arial, sans-serif;
+}
+
+
+.notification-panel-open {
+    transform:
+        translateX(0);
+}
+
+
+/* ==========================================
+   NOTIFICATION HEADER
+========================================== */
+
+.notification-header {
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    padding:
+        22px
+        20px;
+
+    border-bottom:
+        1px solid
+        var(--border-color);
+
+    flex-shrink: 0;
+}
+
+
+.notification-header h3 {
+    margin: 0;
+
+    color: var(--text-primary);
+
+    font-size: 20px;
+
+    font-weight: 700;
+}
+
+
+.notification-header p {
+    margin:
+        5px
+        0
+        0;
+
+    color: var(--text-muted);
+
+    font-size: 13px;
+}
+
+
+/* ==========================================
+   CLOSE BUTTON
+========================================== */
+
+.notification-close {
+    width: 36px;
+
+    height: 36px;
+
+    border: none;
+
+    background: transparent;
+
+    color: var(--text-muted);
+
+    border-radius: 8px;
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease;
+}
+
+
+.notification-close:hover {
+    background: var(--hover-bg);
+
+    color: var(--text-primary);
+}
+
+
+/* ==========================================
+   NOTIFICATION ACTIONS
+========================================== */
+
+.notification-actions {
+    display: flex;
+
+    justify-content: flex-end;
+
+    padding:
+        10px
+        20px;
+
+    border-bottom:
+        1px solid
+        var(--border-color);
+
+    flex-shrink: 0;
+}
+
+
+.mark-all-button {
+    border: none;
+
+    background: transparent;
+
+    color: var(--primary-color);
+
+    font-size: 13px;
+
+    font-weight: 600;
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 6px;
+
+    cursor: pointer;
+
+    padding: 6px 8px;
+
+    border-radius: 6px;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease;
+}
+
+
+.mark-all-button:hover {
+    background: var(--hover-bg);
+}
+
+
+/* ==========================================
+   NOTIFICATION LIST
+========================================== */
+
+.notification-list {
+    flex: 1;
+
+    overflow-y: auto;
+
+    padding: 12px;
+}
+
+
+/* ==========================================
+   NOTIFICATION SCROLLBAR
+========================================== */
+
+.notification-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+
+.notification-list::-webkit-scrollbar-track {
+    background: var(--bg-tertiary);
+}
+
+
+.notification-list::-webkit-scrollbar-thumb {
+    background: var(--border-color);
+
+    border-radius: 999px;
+}
+
+
+.notification-list::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+}
+
+
+/* ==========================================
+   NOTIFICATION ITEM
+========================================== */
+
+.notification-item {
+    position: relative;
+
+    display: flex;
+
+    align-items: flex-start;
+
+    gap: 10px;
+
+    padding:
+        15px
+        12px;
+
+    margin-bottom: 8px;
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 12px;
+
+    background: var(--bg-secondary);
+
+    color: var(--text-primary);
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.2s ease;
+}
+
+
+.notification-item:hover {
+    background: var(--hover-bg);
+
+    border-color: var(--border-color);
+
+    transform: translateX(-2px);
+}
+
+
+/* ==========================================
+   UNREAD NOTIFICATION
+========================================== */
+
+.notification-unread {
+    background: var(--hover-bg);
+
+    border-color: var(--primary-color);
+}
+
+
+/* ==========================================
+   UNREAD DOT
+========================================== */
+
+.notification-unread-dot {
+    width: 8px;
+
+    height: 8px;
+
+    background: #2563eb;
+
+    border-radius: 50%;
+
+    flex-shrink: 0;
+
+    margin-top: 7px;
+}
+
+
+/* ==========================================
+   CONTENT
+========================================== */
+
+.notification-content {
+    flex: 1;
+
+    min-width: 0;
+}
+
+
+.notification-item-header {
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    margin-bottom: 5px;
+}
+
+
+.notification-item h4 {
+    margin: 0;
+
+    color: var(--text-primary);
+
+    font-size: 14px;
+
+    font-weight: 700;
+}
+
+
+.notification-item p {
+    margin:
+        0
+        0
+        8px;
+
+    color: var(--text-muted);
+
+    font-size: 13px;
+
+    line-height: 1.5;
+}
+
+
+.notification-time {
+    color: var(--text-muted);
+
+    font-size: 11px;
+}
+
+
+/* ==========================================
+   UNREAD LABEL
+========================================== */
+
+.unread-label {
+    color: var(--primary-color);
+
+    background: var(--hover-bg);
+
+    padding:
+        3px
+        7px;
+
+    border-radius: 999px;
+
+    font-size: 9px;
+
+    font-weight: 700;
+
+    white-space: nowrap;
+}
+
+
+/* ==========================================
+   MARK READ BUTTON
+========================================== */
+
+.mark-read-button {
+    width: 30px;
+
+    height: 30px;
+
+    border: none;
+
+    background: var(--hover-bg);
+
+    color: var(--primary-color);
+
+    border-radius: 7px;
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    cursor: pointer;
+
+    flex-shrink: 0;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        transform 0.2s ease;
+}
+
+
+.mark-read-button:hover {
+    background: var(--primary-color);
+
+    color: #ffffff;
+
+    transform: scale(1.05);
+}
+
+
+.mark-read-button:active {
+    transform: scale(0.94);
+}
+
+
+/* ==========================================
+   REMOVE BUTTON
+========================================== */
+
+.remove-notification-button {
+    width: 26px;
+
+    height: 26px;
+
+    border: none;
+
+    background: transparent;
+
+    color: var(--text-muted);
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    border-radius: 6px;
+
+    cursor: pointer;
+
+    flex-shrink: 0;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease;
+}
+
+
+.remove-notification-button:hover {
+    background: #fee2e2;
+
+    color: #dc2626;
+}
+
+
+/* ==========================================
+   NO NOTIFICATIONS
+========================================== */
+
+.no-notifications {
+    height: 100%;
+
+    min-height: 300px;
+
+    display: flex;
+
+    flex-direction: column;
+
+    justify-content: center;
+
+    align-items: center;
+
+    text-align: center;
+
+    color: var(--text-muted);
+}
+
+
+.no-notifications svg {
+    margin-bottom: 15px;
+
+    color: var(--border-color);
+}
+
+
+.no-notifications h4 {
+    margin:
+        0
+        0
+        5px;
+
+    color: var(--text-secondary);
+
+    font-size: 15px;
+}
+
+
+.no-notifications p {
+    margin: 0;
+
+    font-size: 13px;
+
+    color: var(--text-muted);
+}
+
+
+/* ==========================================
+   THEME TOGGLE
+========================================== */
+
+.theme-toggle {
+    width: 58px;
+
+    height: 32px;
+
+    border: none;
+
+    padding: 0;
+
+    border-radius: 999px;
+
+    cursor: pointer;
+
+    position: relative;
+
+    display: flex;
+
+    align-items: center;
+
+    background: transparent;
+
+    transition:
+        background 0.3s ease,
+        transform 0.2s ease,
+        box-shadow 0.3s ease;
+}
+
+
+.theme-toggle-track {
+    width: 100%;
+
+    height: 100%;
+
+    border-radius: 999px;
+
+    display: flex;
+
+    align-items: center;
+
+    padding: 3px;
+
+    box-sizing: border-box;
+
+    transition:
+        background 0.3s ease;
+}
+
+
+/* ==========================================
+   TOGGLE ICON
+========================================== */
+
+.theme-toggle-icon {
+    width: 26px;
+
+    height: 26px;
+
+    border-radius: 50%;
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    transition:
+        transform 0.3s ease,
+        background 0.3s ease,
+        color 0.3s ease;
+
+}
+
+
+/* ==========================================
+   LIGHT MODE
+========================================== */
+
+.theme-light {
+    background: #e2e8f0;
+}
+
+
+.theme-light .theme-toggle-track {
+    justify-content: flex-start;
+}
+
+
+.theme-light .theme-toggle-icon {
+    background: #ffffff;
+
+    color: #f59e0b;
+
+    box-shadow:
+        0 2px 5px
+        rgba(
+            15,
+            23,
+            42,
+            0.15
+        );
+}
+
+
+/* ==========================================
+   DARK MODE
+========================================== */
+
+.theme-dark {
+    background: #334155;
+}
+
+
+.theme-dark .theme-toggle-track {
+    justify-content: flex-end;
+}
+
+
+.theme-dark .theme-toggle-icon {
+    background: #0f172a;
+
+    color: #e2e8f0;
+
+    box-shadow:
+        0 2px 5px
+        rgba(
+            0,
+            0,
+            0,
+            0.3
+        );
+}
+
+
+/* ==========================================
+   TOGGLE HOVER / ACTIVE
+========================================== */
+
+.theme-toggle:hover {
+    transform: scale(1.04);
+}
+
+
+.theme-toggle:active {
+    transform: scale(0.96);
+}
+
+
+/* ==========================================
+   ANIMATION
+========================================== */
+
+@keyframes fadeIn {
+
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+
+}
+
+
+/* ==========================================
+   TABLET
+========================================== */
+
+@media (max-width: 900px) {
+
+    .navbar-title {
+        font-size: 17px;
+    }
+
+    .navbar-center {
+        padding:
+            0
+            20px;
+    }
+
+}
+
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 768px) {
+
+    .navbar {
+        height: 65px;
+    }
+
+    .navbar-title {
+        display: none;
+    }
+
+    .navbar-center {
+        padding:
+            0
+            15px;
+    }
+
+    .search-box {
+        max-width: 280px;
+    }
+
+    .navbar-right {
+        padding-right: 10px;
+
+        gap: 8px;
+    }
+
+    .admin-text {
+        font-size: 13px;
+    }
+
+    .notification-panel {
+        width: 380px;
+
+        max-width: 94vw;
+    }
+
+    .theme-toggle {
+        width: 52px;
+
+        height: 30px;
+    }
+
+    .theme-toggle-icon {
+        width: 24px;
+
+        height: 24px;
+    }
+
+}
+
+
+/* ==========================================
+   SMALL MOBILE
+========================================== */
+
+@media (max-width: 480px) {
+
+    .navbar-center {
+        padding:
+            0
+            8px;
+    }
+
+    .search-box {
+        max-width: 180px;
+    }
+
+    .search-box input {
+        height: 36px;
+
+        padding-left: 38px;
+    }
+
+    .search-box label {
+        left: 38px;
+    }
+
+    .search-icon {
+        left: 12px;
+    }
+
+    .navbar-logo {
+        width: 40px;
+
+        height: 40px;
+    }
+
+    .menu-button {
+        width: 34px;
+    }
+
+    .admin-text {
+        display: none;
+    }
+
+    .notification-panel {
+        width: 100%;
+
+        max-width: 100%;
+    }
+
+    .theme-toggle {
+        width: 48px;
+
+        height: 28px;
+    }
+
+    .theme-toggle-icon {
+        width: 22px;
+
+        height: 22px;
+    }
+
 }

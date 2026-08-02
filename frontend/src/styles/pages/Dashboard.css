@@ -2,581 +2,765 @@
    DASHBOARD
 ========================================== */
 
-.dashboard{
+.dashboard {
+    padding: 30px;
 
-    padding:30px;
+    background: var(--bg-primary);
 
-    background:#f4f7fb;
+    min-height: 100%;
 
-    min-height:100%;
+    color: var(--text-primary);
 
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
 }
+
 
 /* ==========================================
    HEADER
 ========================================== */
 
-.dashboard-header{
+.dashboard-header {
+    display: flex;
 
-    display:flex;
+    justify-content: space-between;
 
-    justify-content:space-between;
+    align-items: center;
 
-    align-items:center;
-
-    margin-bottom:30px;
-
+    margin-bottom: 30px;
 }
 
-.dashboard-header h1{
 
-    font-size:2rem;
+.dashboard-header h1 {
+    font-size: 2rem;
 
-    color:#0f172a;
+    color: var(--text-primary);
 
-    font-weight:700;
+    font-weight: 700;
 
-    margin-bottom:8px;
-
+    margin-bottom: 8px;
 }
 
-.dashboard-header p{
 
-    color:#64748b;
+.dashboard-header p {
+    color: var(--text-muted);
 
-    font-size:1rem;
+    font-size: 1rem;
 
-    line-height:1.6;
-
+    line-height: 1.6;
 }
+
+
+/* ==========================================
+   LOADING
+========================================== */
+
+.dashboard-loading {
+    padding: 12px 16px;
+
+    margin-bottom: 20px;
+
+    background: var(--info-bg);
+
+    color: var(--info-text);
+
+    border:
+        1px solid
+        var(--info-border);
+
+    border-radius: 10px;
+
+    font-size: 0.9rem;
+}
+
+
+/* ==========================================
+   ERROR
+========================================== */
+
+.dashboard-error {
+    padding: 12px 16px;
+
+    margin-bottom: 20px;
+
+    background: var(--danger-bg);
+
+    color: var(--danger-text);
+
+    border:
+        1px solid
+        var(--danger-border);
+
+    border-radius: 10px;
+
+    font-size: 0.9rem;
+}
+
 
 /* ==========================================
    KPI CARDS
 ========================================== */
 
-.stats-grid{
+.stats-grid {
+    display: grid;
 
-    display:grid;
+    grid-template-columns:
+        repeat(
+            auto-fit,
+            minmax(240px, 1fr)
+        );
 
-    grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+    gap: 22px;
 
-    gap:22px;
-
-    margin-bottom:30px;
-
+    margin-bottom: 30px;
 }
 
-.stat-card{
 
-    display:flex;
+.stat-card {
+    display: flex;
 
-    align-items:center;
+    align-items: center;
 
-    gap:20px;
+    gap: 20px;
 
-    background:#fff;
+    background: var(--bg-secondary);
 
-    border-radius:18px;
+    border-radius: 18px;
 
-    padding:22px;
+    padding: 22px;
 
-    border:1px solid #e2e8f0;
+    border:
+        1px solid
+        var(--border-color);
 
-    box-shadow:0 8px 20px rgba(15,23,42,.06);
+    box-shadow:
+        0 8px 20px
+        var(--card-shadow);
 
-    transition:.3s;
-
+    transition:
+        background 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease,
+        transform 0.3s ease;
 }
 
-.stat-card:hover{
 
-    transform:translateY(-5px);
+.stat-card:hover {
+    transform: translateY(-5px);
 
-    box-shadow:0 15px 35px rgba(15,23,42,.12);
-
+    box-shadow:
+        0 15px 35px
+        var(--card-shadow-hover);
 }
 
-.stat-card span{
 
-    color:#64748b;
+.stat-card span {
+    color: var(--text-muted);
 
-    font-size:.92rem;
-
+    font-size: 0.92rem;
 }
 
-.stat-card h2{
 
-    margin-top:6px;
+.stat-card h2 {
+    margin-top: 6px;
 
-    font-size:2rem;
+    font-size: 2rem;
 
-    color:#0f172a;
-
+    color: var(--text-primary);
 }
+
 
 /* ==========================================
-   ICONS
+   STAT ICONS
 ========================================== */
 
-.stat-icon{
+.stat-icon {
+    width: 65px;
 
-    width:65px;
+    height: 65px;
 
-    height:65px;
+    border-radius: 16px;
 
-    border-radius:16px;
+    display: flex;
 
-    display:flex;
+    justify-content: center;
 
-    justify-content:center;
+    align-items: center;
 
-    align-items:center;
-
-    flex-shrink:0;
-
+    flex-shrink: 0;
 }
 
-.stat-icon svg{
 
-    color:#fff;
-
+.stat-icon svg {
+    color: #ffffff;
 }
 
-/* Blue */
 
-.blue{
+/* ==========================================
+   BLUE
+========================================== */
 
-    background:linear-gradient(
-        135deg,
-        #2563eb,
-        #3b82f6
-    );
-
+.blue {
+    background:
+        linear-gradient(
+            135deg,
+            #2563eb,
+            #3b82f6
+        );
 }
 
-/* Green */
 
-.green{
+/* ==========================================
+   GREEN
+========================================== */
 
-    background:linear-gradient(
-        135deg,
-        #16a34a,
-        #22c55e
-    );
-
+.green {
+    background:
+        linear-gradient(
+            135deg,
+            #16a34a,
+            #22c55e
+        );
 }
 
-/* Orange */
 
-.orange{
+/* ==========================================
+   ORANGE
+========================================== */
 
-    background:linear-gradient(
-        135deg,
-        #ea580c,
-        #fb923c
-    );
-
+.orange {
+    background:
+        linear-gradient(
+            135deg,
+            #ea580c,
+            #fb923c
+        );
 }
 
-/* Purple */
 
-.purple{
+/* ==========================================
+   PURPLE
+========================================== */
 
-    background:linear-gradient(
-        135deg,
-        #7c3aed,
-        #8b5cf6
-    );
-
+.purple {
+    background:
+        linear-gradient(
+            135deg,
+            #7c3aed,
+            #8b5cf6
+        );
 }
+
 
 /* ==========================================
    CHARTS GRID
 ========================================== */
 
-.dashboard-grid{
+.dashboard-grid {
+    display: grid;
 
-    display:grid;
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(0, 1fr)
+        );
 
-    grid-template-columns:repeat(auto-fit, minmax(500px, 1fr));
+    gap: 24px;
 
-    gap:24px;
-
-    margin-bottom:30px;
-
+    margin-bottom: 30px;
 }
 
-@media (max-width: 1200px) {
-
-  .dashboard-grid {
-
-    grid-template-columns: 1fr;
-
-  }
-
-}
 
 /* ==========================================
-   CARD
+   DASHBOARD CARD
 ========================================== */
 
-.dashboard-card{
+.dashboard-card {
+    background: var(--bg-secondary);
 
-    background:#fff;
+    border-radius: 20px;
 
-    border-radius:20px;
+    padding: 22px;
 
-    padding:22px;
+    border:
+        1px solid
+        var(--border-color);
 
-    border:1px solid #e2e8f0;
+    box-shadow:
+        0 8px 20px
+        var(--card-shadow);
 
-    box-shadow:0 8px 20px rgba(15,23,42,.06);
+    transition:
+        background 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease,
+        transform 0.3s ease;
 
-    transition:.3s;
+    min-width: 0;
 
+    color: var(--text-primary);
 }
 
-.dashboard-card:hover{
 
-    transform:translateY(-3px);
+.dashboard-card:hover {
+    transform: translateY(-3px);
 
-    box-shadow:0 14px 30px rgba(15,23,42,.10);
-
+    box-shadow:
+        0 14px 30px
+        var(--card-shadow-hover);
 }
+
 
 /* ==========================================
    CARD HEADER
 ========================================== */
 
-.card-header{
+.card-header {
+    display: flex;
 
-    display:flex;
+    justify-content: space-between;
 
-    justify-content:space-between;
+    align-items: center;
 
-    align-items:center;
+    margin-bottom: 20px;
 
-    margin-bottom:20px;
-
+    gap: 10px;
 }
 
-.card-header h3{
 
-    color:#0f172a;
+.card-header h3 {
+    color: var(--text-primary);
 
-    font-size:1.1rem;
+    font-size: 1.1rem;
 
-    font-weight:700;
+    font-weight: 700;
 
+    margin: 0;
 }
 
-.card-header span{
 
-    color:#64748b;
+.card-header span {
+    color: var(--text-muted);
 
-    font-size:.88rem;
+    font-size: 0.88rem;
 
+    white-space: nowrap;
 }
+
 
 /* ==========================================
    CHART
 ========================================== */
 
-.chart-container{
+.chart-container {
+    position: relative;
 
-    position:relative;
+    width: 100%;
 
-    width:100%;
-
-    height:340px;
-
+    height: 340px;
 }
 
-.chart-container canvas{
 
-    width:100%!important;
+/*
+   DO NOT force canvas width and height.
 
-    height:100%!important;
+   Chart.js needs to control the canvas
+   dimensions to properly display the legend.
+*/
 
-}
 
 /* ==========================================
    INFORMATION PANELS
 ========================================== */
 
-.dashboard-bottom{
+.dashboard-bottom {
+    display: grid;
 
-    display:grid;
+    grid-template-columns:
+        repeat(
+            3,
+            minmax(0, 1fr)
+        );
 
-    grid-template-columns:repeat(auto-fit, minmax(400px, 1fr));
+    gap: 24px;
 
-    gap:24px;
+    margin-bottom: 30px;
 
-    margin-bottom:30px;
-
+    align-items: stretch;
 }
+
+
+/*
+   All three bottom cards
+   have the same height.
+*/
+
+.dashboard-bottom .dashboard-card {
+    height: 420px;
+
+    display: flex;
+
+    flex-direction: column;
+}
+
+
+/* ==========================================
+   GENDER CHART
+========================================== */
+
+.gender-chart-container {
+    height: 300px;
+
+    padding:
+        5px
+        15px
+        15px;
+}
+
 
 /* ==========================================
    LIST GROUP
 ========================================== */
 
-.list-group{
+.list-group {
+    display: flex;
 
-    display:flex;
+    flex-direction: column;
 
-    flex-direction:column;
+    gap: 14px;
 
-    gap:14px;
+    flex: 1;
 
+    overflow-y: auto;
+
+    padding-right: 6px;
 }
+
+
+/* ==========================================
+   LIST SCROLLBAR
+========================================== */
+
+.list-group::-webkit-scrollbar {
+    width: 6px;
+}
+
+
+.list-group::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+
+    border-radius: 10px;
+}
+
+
+.list-group::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+
+    border-radius: 10px;
+}
+
+
+.list-group::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+}
+
 
 /* ==========================================
    LIST ITEM
 ========================================== */
 
-.list-item{
+.list-item {
+    display: flex;
 
-    display:flex;
+    justify-content: space-between;
 
-    justify-content:space-between;
+    align-items: center;
 
-    align-items:center;
+    gap: 16px;
 
-    padding:16px 18px;
+    padding:
+        16px
+        18px;
 
-    border:1px solid #e2e8f0;
+    border:
+        1px solid
+        var(--border-color);
 
-    border-radius:14px;
+    border-radius: 14px;
 
-    background:#f8fafc;
+    background: var(--bg-tertiary);
 
-    transition:.25s;
+    color: var(--text-primary);
 
+    transition:
+        background 0.25s ease,
+        border-color 0.25s ease,
+        transform 0.25s ease;
+
+    flex-shrink: 0;
 }
 
-.list-item:hover{
 
-    background:#eff6ff;
+.list-item:hover {
+    background: var(--hover-bg);
 
-    border-color:#bfdbfe;
+    border-color: var(--primary-color);
 
-    transform:translateX(5px);
-
+    transform: translateX(5px);
 }
 
-.list-item h4{
 
-    font-size:1rem;
+.list-item > div {
+    flex: 1;
 
-    color:#0f172a;
-
-    margin-bottom:4px;
-
-    font-weight:600;
-
+    min-width: 0;
 }
 
-.list-item p{
 
-    color:#64748b;
+.list-item h4 {
+    font-size: 1rem;
 
-    font-size:.9rem;
+    color: var(--text-primary);
 
+    margin:
+        0
+        0
+        4px;
+
+    font-weight: 600;
 }
 
-.list-item span{
 
-    background:#dbeafe;
+.list-item p {
+    color: var(--text-muted);
 
-    color:#2563eb;
+    font-size: 0.9rem;
 
-    font-weight:600;
+    margin: 0;
 
-    font-size:.85rem;
+    white-space: nowrap;
 
-    padding:7px 14px;
+    overflow: hidden;
 
-    border-radius:999px;
-
-    white-space:nowrap;
-
+    text-overflow: ellipsis;
 }
+
+
+.list-item span {
+    background: var(--badge-bg);
+
+    color: var(--badge-text);
+
+    font-weight: 600;
+
+    font-size: 0.85rem;
+
+    padding:
+        7px
+        14px;
+
+    border-radius: 999px;
+
+    white-space: nowrap;
+
+    align-self: center;
+}
+
+
+/* ==========================================
+   EMPTY LIST
+========================================== */
+
+.empty-list {
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    height: 100%;
+
+    color: var(--text-muted);
+
+    font-size: 0.9rem;
+}
+
 
 /* ==========================================
    TABLET
 ========================================== */
 
-@media (max-width:1100px){
+@media (max-width: 1100px) {
 
-    .dashboard-grid{
-
-        grid-template-columns:1fr;
-
+    .dashboard-grid {
+        grid-template-columns: 1fr;
     }
 
-    .dashboard-bottom{
 
-        grid-template-columns:1fr;
-
+    .dashboard-bottom {
+        grid-template-columns: 1fr;
     }
 
 }
+
 
 /* ==========================================
    MOBILE
 ========================================== */
 
-@media (max-width:768px){
+@media (max-width: 768px) {
 
-    .dashboard{
-
-        padding:18px;
-
+    .dashboard {
+        padding: 18px;
     }
 
-    .dashboard-header{
 
-        flex-direction:column;
+    .dashboard-header {
+        flex-direction: column;
 
-        align-items:flex-start;
+        align-items: flex-start;
 
-        gap:10px;
-
+        gap: 10px;
     }
 
-    .dashboard-header h1{
 
-        font-size:1.6rem;
-
+    .dashboard-header h1 {
+        font-size: 1.6rem;
     }
 
-    .stats-grid{
 
-        grid-template-columns:1fr;
-
+    .dashboard-header p {
+        font-size: 0.95rem;
     }
 
-    .stat-card{
 
-        padding:18px;
-
+    .stats-grid {
+        grid-template-columns: 1fr;
     }
 
-    .stat-card h2{
 
-        font-size:1.7rem;
-
+    .stat-card {
+        padding: 18px;
     }
 
-    .stat-icon{
 
-        width:58px;
-
-        height:58px;
-
+    .stat-card h2 {
+        font-size: 1.7rem;
     }
 
-    .dashboard-card{
 
-        padding:18px;
+    .stat-icon {
+        width: 58px;
 
+        height: 58px;
     }
 
-    .chart-container{
 
-        height:280px;
+    .dashboard-card {
+        padding: 18px;
+    }
 
+
+    .chart-container {
+        height: 280px;
+    }
+
+
+    .gender-chart-container {
+        height: 280px;
+
+        padding:
+            5px
+            10px
+            15px;
+    }
+
+
+    .dashboard-bottom {
+        grid-template-columns: 1fr;
+    }
+
+
+    .dashboard-bottom .dashboard-card {
+        height: 380px;
     }
 
 }
+
 
 /* ==========================================
    SMALL MOBILE
 ========================================== */
 
-@media (max-width:480px){
+@media (max-width: 480px) {
 
-    .dashboard{
-
-        padding:14px;
-
+    .dashboard {
+        padding: 14px;
     }
 
-    .dashboard-header h1{
 
-        font-size:1.35rem;
-
+    .dashboard-header h1 {
+        font-size: 1.35rem;
     }
 
-    .dashboard-header p{
 
-        font-size:.9rem;
-
+    .dashboard-header p {
+        font-size: 0.9rem;
     }
 
-    .card-header{
 
-        flex-direction:column;
+    .card-header {
+        flex-direction: column;
 
-        align-items:flex-start;
+        align-items: flex-start;
 
-        gap:6px;
-
+        gap: 6px;
     }
 
-    .chart-container{
 
-        height:240px;
-
+    .card-header span {
+        white-space: normal;
     }
 
-    .list-item{
 
-        flex-direction:column;
-
-        align-items:flex-start;
-
-        gap:10px;
-
+    .chart-container {
+        height: 240px;
     }
 
-    .list-item span{
 
-        align-self:flex-start;
+    .gender-chart-container {
+        height: 250px;
 
+        padding:
+            5px
+            5px
+            15px;
+    }
+
+
+    .dashboard-bottom .dashboard-card {
+        height: 360px;
+    }
+
+
+    .list-item {
+        flex-direction: column;
+
+        align-items: flex-start;
+
+        gap: 10px;
+    }
+
+
+    .list-item span {
+        align-self: flex-start;
     }
 
 }
 
-/* ==========================================
-   SCROLLBAR
-========================================== */
-
-::-webkit-scrollbar{
-
-    width:8px;
-
-}
-
-::-webkit-scrollbar-track{
-
-    background:#edf2f7;
-
-}
-
-::-webkit-scrollbar-thumb{
-
-    background:#cbd5e1;
-
-    border-radius:999px;
-
-}
-
-::-webkit-scrollbar-thumb:hover{
-
-    background:#94a3b8;
-
-}
 
 /* ==========================================
    SMOOTH TRANSITIONS
@@ -585,8 +769,9 @@
 button,
 .dashboard-card,
 .stat-card,
-.list-item{
-
-    transition:all .25s ease;
-
+.list-item {
+    transition:
+        all
+        0.25s
+        ease;
 }

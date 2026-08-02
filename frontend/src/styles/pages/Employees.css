@@ -1,135 +1,530 @@
+/* ==========================================
+   EMPLOYEES PAGE
+========================================== */
+
 .employees-page {
-  background: #F7F8FA;
-  padding: 20px 24px;
-  min-height: 100%;
+    background: var(--bg-primary);
+    padding: 20px 24px;
+    min-height: 100%;
+
+    color: var(--text-primary);
+
+    font-family: Arial, sans-serif;
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
 }
+
+
+/* ==========================================
+   TOOLBAR
+========================================== */
 
 .employees-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+
+    gap: 12px;
+
+    margin-bottom: 16px;
+
+    flex-wrap: wrap;
 }
+
+
+/* ==========================================
+   TITLE
+========================================== */
 
 .employees-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 22px;
-  color: #2C2C2A;
-  font-weight: 700;
-  margin: 0;
-  white-space: nowrap;
+    display: flex;
+    align-items: center;
+
+    gap: 10px;
+
+    font-size: 22px;
+
+    color: var(--text-primary);
+
+    font-weight: 700;
+
+    margin: 0;
+
+    white-space: nowrap;
 }
+
+
+/* ==========================================
+   EMPLOYEE COUNT
+========================================== */
 
 .employees-count-badge {
-  background: #E6F1FB;
-  color: #185FA5;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 3px 10px;
-  border-radius: 999px;
-  line-height: 1.4;
+    background: #e6f1fb;
+
+    color: #185fa5;
+
+    font-size: 13px;
+
+    font-weight: 600;
+
+    padding: 3px 10px;
+
+    border-radius: 999px;
+
+    line-height: 1.4;
+
+    white-space: nowrap;
 }
+
+
+/* ==========================================
+   SEARCH
+========================================== */
 
 .employees-search {
-  flex: 1;
-  padding: 10px 14px;
-  border-radius: 20px;
-  border: 1px solid #D3D1C7;
-  background: #F7F8FA;
-  color: #2C2C2A;
-  font-size: 14px;
+    flex: 1;
+
+    min-width: 200px;
+
+    padding: 10px 14px;
+
+    border-radius: 20px;
+
+    border:
+        1px solid
+        var(--border-color);
+
+    background: var(--input-bg);
+
+    color: var(--text-primary);
+
+    font-size: 14px;
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
 }
+
 
 .employees-search::placeholder {
-  color: #888780;
+    color: var(--text-muted);
 }
+
 
 .employees-search:focus {
-  outline: none;
-  border-color: #378ADD;
-  box-shadow: 0 0 0 3px #E6F1FB;
+    outline: none;
+
+    border-color: #378add;
+
+    box-shadow:
+        0 0 0 3px
+        rgba(
+            55,
+            138,
+            221,
+            0.16
+        );
 }
+
+
+/* ==========================================
+   FILTER
+========================================== */
 
 .employees-filter {
-  padding: 10px 14px;
-  border-radius: 20px;
-  border: 1px solid #D3D1C7;
-  background: #FFFFFF;
-  color: #5F5E5A;
-  font-size: 14px;
-  cursor: pointer;
+    padding: 10px 14px;
+
+    border-radius: 20px;
+
+    border:
+        1px solid
+        var(--border-color);
+
+    background: var(--bg-secondary);
+
+    color: var(--text-secondary);
+
+    font-size: 14px;
+
+    cursor: pointer;
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease;
 }
+
 
 .employees-filter:focus {
-  outline: none;
-  border-color: #378ADD;
-  box-shadow: 0 0 0 3px #E6F1FB;
+    outline: none;
+
+    border-color: #378add;
+
+    box-shadow:
+        0 0 0 3px
+        rgba(
+            55,
+            138,
+            221,
+            0.16
+        );
 }
+
+
+.employees-filter:hover {
+    border-color: var(--primary-color);
+
+    color: var(--text-primary);
+}
+
+
+/* ==========================================
+   ADD EMPLOYEE BUTTON
+========================================== */
 
 .add-employee-btn {
-  padding: 10px 20px;
-  border-radius: 20px;
-  border: 1px solid #185FA5;
-  background: #185FA5;
-  color: #FFFFFF;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s;
+    padding: 10px 20px;
+
+    border-radius: 20px;
+
+    border:
+        1px solid
+        #185fa5;
+
+    background: #185fa5;
+
+    color: #ffffff;
+
+    font-size: 14px;
+
+    font-weight: 500;
+
+    cursor: pointer;
+
+    white-space: nowrap;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
 }
+
 
 .add-employee-btn:hover {
-  background: #0C447C;
-  border-color: #0C447C;
+    background: #0c447c;
+
+    border-color: #0c447c;
+
+    box-shadow:
+        0 5px 12px
+        rgba(
+            24,
+            95,
+            165,
+            0.25
+        );
 }
+
+
+.add-employee-btn:active {
+    transform: scale(0.97);
+}
+
+
+/* ==========================================
+   TABLE WRAPPER
+========================================== */
 
 .employees-table-wrapper {
-  background: #FFFFFF;
-  border: 1px solid #E2E4E8;
-  border-radius: 12px;
-  overflow: hidden;
+    background: var(--bg-secondary);
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 12px;
+
+    overflow-x: auto;
+    overflow-y: hidden;
+
+    box-shadow:
+        0 2px 8px
+        var(--card-shadow);
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
 }
+
+
+/* ==========================================
+   TABLE
+========================================== */
 
 .employees-table {
-  width: 100%;
-  border-collapse: collapse;
+    width: 100%;
+
+    border-collapse: collapse;
+
+    min-width: 900px;
 }
+
+
+/* ==========================================
+   TABLE HEADER
+========================================== */
 
 .employees-table thead {
-  background: #F7F8FA;
-  border-bottom: 1px solid #E2E4E8;
+    background: var(--bg-tertiary);
+
+    border-bottom:
+        1px solid
+        var(--border-color);
 }
+
 
 .employees-table th {
-  text-align: left;
-  padding: 12px 16px;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  color: #2C2C2A;
-  font-weight: 700;
+    text-align: left;
 
+    padding: 12px 16px;
+
+    font-size: 13px;
+
+    text-transform: uppercase;
+
+    letter-spacing: 0.3px;
+
+    color: var(--text-primary);
+
+    font-weight: 700;
+
+    white-space: nowrap;
 }
+
+
+/* ==========================================
+   TABLE BODY
+========================================== */
 
 .employees-table td {
-  padding: 14px 16px;
-  font-size: 14px;
-  color: #2C2C2A;
-  border-bottom: 1px solid #E2E4E8;
+    padding: 14px 16px;
 
-  
+    font-size: 14px;
+
+    color: var(--text-primary);
+
+    border-bottom:
+        1px solid
+        var(--border-color);
+
+    background: var(--bg-secondary);
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        border-color 0.2s ease;
 }
 
-.employees-table tbody tr:hover {
-  background: #F7F8FA;
+
+/* ==========================================
+   TABLE ROW
+========================================== */
+
+.employees-table tbody tr {
+    transition:
+        background 0.2s ease;
 }
+
+
+.employees-table tbody tr:hover td {
+    background: var(--hover-bg);
+}
+
+
+/* Remove border from last row */
+
+.employees-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+
+/* ==========================================
+   NO DATA
+========================================== */
 
 .no-data {
-  text-align: center;
-  padding: 24px 16px;
-  color: #6B7280;
-  font-style: italic;
+    text-align: center;
+
+    padding: 24px 16px;
+
+    color: var(--text-muted);
+
+    font-style: italic;
+
+    background: var(--bg-secondary);
+}
+
+
+/* ==========================================
+   SCROLLBAR
+========================================== */
+
+.employees-table-wrapper::-webkit-scrollbar {
+    height: 7px;
+}
+
+
+.employees-table-wrapper::-webkit-scrollbar-track {
+    background: var(--bg-tertiary);
+}
+
+
+.employees-table-wrapper::-webkit-scrollbar-thumb {
+    background: var(--border-color);
+
+    border-radius: 999px;
+}
+
+
+.employees-table-wrapper::-webkit-scrollbar-thumb:hover {
+    background: var(--text-muted);
+}
+
+
+/* ==========================================
+   DARK MODE SPECIFIC
+========================================== */
+
+:root[data-theme="dark"] .employees-count-badge {
+    background: #1e3a5f;
+
+    color: #93c5fd;
+}
+
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 900px) {
+
+    .employees-page {
+        padding: 18px;
+    }
+
+    .employees-toolbar {
+        align-items: stretch;
+    }
+
+    .employees-title {
+        width: 100%;
+    }
+
+    .employees-search {
+        width: 100%;
+
+        flex: 1 1 100%;
+    }
+
+    .employees-filter {
+        flex: 1;
+    }
+
+    .add-employee-btn {
+        flex-shrink: 0;
+    }
+}
+
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 600px) {
+
+    .employees-page {
+        padding: 14px;
+    }
+
+    .employees-toolbar {
+        gap: 10px;
+    }
+
+    .employees-title {
+        font-size: 20px;
+    }
+
+    .employees-search {
+        flex: 1 1 100%;
+    }
+
+    .employees-filter {
+        flex: 1 1 100%;
+    }
+
+    .add-employee-btn {
+        width: 100%;
+    }
+
+    .employees-table-wrapper {
+        border-radius: 10px;
+    }
+
+    .employees-table th {
+        padding: 11px 14px;
+
+        font-size: 12px;
+    }
+
+    .employees-table td {
+        padding: 12px 14px;
+
+        font-size: 13px;
+    }
+}
+
+
+/* ==========================================
+   SMALL MOBILE
+========================================== */
+
+@media (max-width: 400px) {
+
+    .employees-page {
+        padding: 12px;
+    }
+
+    .employees-title {
+        font-size: 18px;
+    }
+
+    .employees-count-badge {
+        font-size: 11px;
+
+        padding:
+            3px
+            8px;
+    }
+}
+
+
+/* ==========================================
+   SMOOTH TRANSITIONS
+========================================== */
+
+.employees-page,
+.employees-table-wrapper,
+.employees-table td,
+.employees-search,
+.employees-filter {
+    transition:
+        background 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
 }

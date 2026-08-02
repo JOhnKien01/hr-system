@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Mail, ArrowLeft } from "lucide-react";
+import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/ResetPassword.css";
 import dotrLogo from "../assets/Dotr_logo.png";
@@ -34,6 +35,11 @@ export default function ResetPassword() {
   };
 
   return (
+    <>
+    <Helmet>
+      <title>Reset Password | DOTr Human Resource Information System</title>
+        </Helmet>
+    
     <div className="reset-page">
       <div className="reset-wrapper">
 
@@ -112,5 +118,6 @@ export default function ResetPassword() {
 
       </div>
     </div>
+    </>
   );
 }
