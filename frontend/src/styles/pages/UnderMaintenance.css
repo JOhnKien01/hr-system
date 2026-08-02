@@ -1,176 +1,378 @@
-/* Full Page */
+/* ==========================================
+   MAINTENANCE PAGE
+========================================== */
 
-.maintenance-page{
-    width:100%;
-    min-height:calc(100vh - 70px);
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    padding:40px;
-    background:linear-gradient(
-        135deg,
-        #edf7fc 0%,
-        #ffffff 100%
-    );
-    box-sizing:border-box;
+.maintenance-page {
+    width: 100%;
+
+    min-height: calc(100vh - 70px);
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    padding: 40px;
+
+    background:
+        linear-gradient(
+            135deg,
+            var(--bg-primary) 0%,
+            var(--bg-secondary) 100%
+        );
+
+    color: var(--text-primary);
+
+    box-sizing: border-box;
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
 }
 
-/* Card */
 
-.maintenance-card{
-    width:min(100%,700px);
-    background:#fff;
-    border-radius:24px;
-    padding:55px 45px;
-    text-align:center;
+/* ==========================================
+   MAINTENANCE CARD
+========================================== */
+
+.maintenance-card {
+    width: min(100%, 700px);
+
+    background: var(--bg-secondary);
+
+    border-radius: 24px;
+
+    padding: 55px 45px;
+
+    text-align: center;
 
     box-shadow:
-        0 10px 35px rgba(0,0,0,.08);
+        0 10px 35px
+        var(--card-shadow);
 
-    border:1px solid #e8eef5;
+    border:
+        1px solid
+        var(--border-color);
+
+    color: var(--text-primary);
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease,
+        color 0.3s ease;
 }
 
-/* Icon */
 
-.maintenance-icon{
-    width:110px;
-    height:110px;
-    margin:auto;
+/* ==========================================
+   MAINTENANCE ICON
+========================================== */
 
-    border-radius:50%;
-    background:#e8f4ff;
+.maintenance-icon {
+    width: 110px;
 
-    display:flex;
-    justify-content:center;
-    align-items:center;
+    height: 110px;
 
-    color:#2d7ef7;
+    margin: auto;
 
-    animation:spin 8s linear infinite;
+    border-radius: 50%;
+
+    background: var(--hover-bg);
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    color: var(--primary-color);
+
+    animation:
+        spin 8s linear infinite;
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
 }
 
-@keyframes spin{
 
-    from{
-        transform:rotate(0deg);
+/* ==========================================
+   ICON ANIMATION
+========================================== */
+
+@keyframes spin {
+
+    from {
+        transform: rotate(0deg);
     }
 
-    to{
-        transform:rotate(360deg);
+    to {
+        transform: rotate(360deg);
     }
 
 }
 
-/* Badge */
 
-.maintenance-badge{
+/* ==========================================
+   MAINTENANCE BADGE
+========================================== */
 
-    display:inline-block;
+.maintenance-badge {
+    display: inline-block;
 
-    margin-top:28px;
-    margin-bottom:18px;
+    margin-top: 28px;
 
-    padding:8px 18px;
+    margin-bottom: 18px;
 
-    border-radius:999px;
+    padding: 8px 18px;
 
-    background:#fff5d8;
+    border-radius: 999px;
 
-    color:#c48800;
+    /*
+       Keep warning colors slightly independent
+       from the theme so the badge remains recognizable.
+    */
 
-    font-size:.78rem;
+    background: #fff5d8;
 
-    font-weight:700;
+    color: #c48800;
 
-    letter-spacing:1px;
+    font-size: 0.78rem;
+
+    font-weight: 700;
+
+    letter-spacing: 1px;
 }
 
-/* Title */
 
-.maintenance-title{
+/* ==========================================
+   TITLE
+========================================== */
 
-    font-size:2rem;
+.maintenance-title {
+    font-size: 2rem;
 
-    font-weight:700;
+    font-weight: 700;
 
-    color:#183153;
+    color: var(--text-primary);
 
-    margin-bottom:15px;
+    margin:
+        0 0 15px;
+
+    transition:
+        color 0.3s ease;
 }
 
-/* Description */
 
-.maintenance-text{
+/* ==========================================
+   DESCRIPTION
+========================================== */
 
-    color:#65748b;
+.maintenance-text {
+    color: var(--text-muted);
 
-    line-height:1.8;
+    line-height: 1.8;
 
-    font-size:1rem;
+    font-size: 1rem;
 
-    max-width:520px;
+    max-width: 520px;
 
-    margin:auto;
+    margin: auto;
+
+    transition:
+        color 0.3s ease;
 }
 
-/* Button */
 
-.maintenance-btn{
+/* ==========================================
+   BUTTON
+========================================== */
 
-    margin-top:35px;
+.maintenance-btn {
+    margin-top: 35px;
 
-    display:inline-flex;
+    display: inline-flex;
 
-    align-items:center;
+    align-items: center;
 
-    gap:10px;
+    gap: 10px;
 
-    padding:14px 28px;
+    padding: 14px 28px;
 
-    border:none;
+    border: none;
 
-    border-radius:14px;
+    border-radius: 14px;
 
-    background:#0d6efd;
+    background: var(--primary-color);
 
-    color:white;
+    color: #ffffff;
 
-    font-size:.95rem;
+    font-size: 0.95rem;
 
-    font-weight:600;
+    font-weight: 600;
 
-    cursor:pointer;
+    cursor: pointer;
 
-    transition:.3s;
+    transition:
+        background 0.3s ease,
+        transform 0.3s ease,
+        box-shadow 0.3s ease;
 }
 
-.maintenance-btn:hover{
 
-    background:#0b5ed7;
+.maintenance-btn:hover {
 
-    transform:translateY(-3px);
+    background: #1d4ed8;
 
-    box-shadow:0 10px 20px rgba(13,110,253,.25);
+    transform: translateY(-3px);
+
+    box-shadow:
+        0 10px 20px
+        rgba(
+            37,
+            99,
+            235,
+            0.25
+        );
 }
 
-/* Responsive */
 
-@media (max-width:768px){
+.maintenance-btn:active {
 
-    .maintenance-card{
+    transform:
+        translateY(-1px);
+}
 
-        padding:40px 28px;
+
+/* ==========================================
+   DARK MODE BUTTON
+========================================== */
+
+:root[data-theme="dark"]
+.maintenance-btn:hover {
+
+    background: #3b82f6;
+}
+
+
+/* ==========================================
+   RESPONSIVE - TABLET / MOBILE
+========================================== */
+
+@media (max-width: 768px) {
+
+    .maintenance-page {
+
+        min-height: calc(100vh - 65px);
+
+        padding: 25px 18px;
     }
 
-    .maintenance-title{
 
-        font-size:1.6rem;
+    .maintenance-card {
+
+        padding: 40px 28px;
+
+        border-radius: 20px;
     }
 
-    .maintenance-icon{
 
-        width:90px;
-        height:90px;
+    .maintenance-title {
+
+        font-size: 1.6rem;
+    }
+
+
+    .maintenance-text {
+
+        font-size: 0.95rem;
+
+        line-height: 1.7;
+    }
+
+
+    .maintenance-icon {
+
+        width: 90px;
+
+        height: 90px;
+    }
+
+
+    .maintenance-btn {
+
+        padding:
+            13px 24px;
+    }
+
+}
+
+
+/* ==========================================
+   SMALL MOBILE
+========================================== */
+
+@media (max-width: 480px) {
+
+    .maintenance-page {
+
+        padding:
+            20px 14px;
+    }
+
+
+    .maintenance-card {
+
+        padding:
+            32px 20px;
+
+        border-radius: 18px;
+    }
+
+
+    .maintenance-icon {
+
+        width: 78px;
+
+        height: 78px;
+    }
+
+
+    .maintenance-badge {
+
+        margin-top: 22px;
+
+        margin-bottom: 14px;
+
+        padding:
+            7px 15px;
+
+        font-size: 0.72rem;
+    }
+
+
+    .maintenance-title {
+
+        font-size: 1.4rem;
+
+        line-height: 1.3;
+    }
+
+
+    .maintenance-text {
+
+        font-size: 0.9rem;
+    }
+
+
+    .maintenance-btn {
+
+        width: 100%;
+
+        justify-content: center;
+
+        margin-top: 28px;
     }
 
 }
