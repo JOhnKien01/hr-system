@@ -6,7 +6,10 @@ import ProfileHeader from "../components/ProfileHeader";
 import ProfileTabs from "../components/ProfileTabs";
 import InfoCard from "../components/InfoCard";
 import InfoRow from "../components/InfoRow";
+import ServiceRecord from "./ServiceRecord";
+
 import { employees } from "../data/employees";
+import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/EmployeeProfile.css";
 
@@ -81,7 +84,10 @@ export default function EmployeeProfile() {
     };
 
     return (
-
+        <>
+            <Helmet>
+                <title>Employee Profile | DOTr Human Resource Information System</title>
+            </Helmet>
         <div className="employee-profile">
 
             <button 
@@ -266,61 +272,12 @@ export default function EmployeeProfile() {
 
             )}
 
-            {activeTab === "history" && (
-
-                <div className="history-panel">
-
-                    <div className="history-card">
-
-                        <h3>Employment History</h3>
-
-                        <div className="timeline">
-
-                            <div className="timeline-item">
-
-                                <span className="timeline-date">
-                                    January 15, 2023
-                                </span>
-
-                                <div className="timeline-content">
-
-                                    <h4>Promoted</h4>
-
-                                    <p>
-                                        Promoted to Administrative Officer II.
-                                    </p>
-
-                                </div>
-
-                            </div>
-
-                            <div className="timeline-item">
-
-                                <span className="timeline-date">
-                                    June 3, 2018
-                                </span>
-
-                                <div className="timeline-content">
-
-                                    <h4>Original Appointment</h4>
-
-                                    <p>
-                                        Joined the Department of Transportation.
-                                    </p>
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-            )}
+                {activeTab === "history" && (
+                  <ServiceRecord records={employee.serviceRecord} />
+                )}
 
         </div>
+    </>
 
     );
 

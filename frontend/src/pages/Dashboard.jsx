@@ -203,6 +203,11 @@ export default function Dashboard() {
 
   return (
 
+    <>
+      <Helmet>
+        <title> Overview | DOTr Human Resource Information System</title>
+      </Helmet>
+
     <div className="dashboard">
 
       {/* HEADER */}
@@ -212,14 +217,14 @@ export default function Dashboard() {
         <div>
 
           <h1>
-            Human Resource Dashboard
+            Human Resource Overview
           </h1>
 
           <p>
             Monitor workforce information,
-            plantilla positions, employee
-            distribution, and organizational
-            statistics.
+            Plantilla Positions, Employee
+            Distribution, and Organizational
+            Statistics.
           </p>
 
         </div>
@@ -532,6 +537,7 @@ export default function Dashboard() {
 
     </div>
 
+    </>
   );
 
 }
