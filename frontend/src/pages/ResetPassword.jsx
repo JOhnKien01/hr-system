@@ -25,7 +25,7 @@ export default function ResetPassword() {
     console.log("Reset password request:", email);
 
     setMessage(
-      "If an account exists with this email, password reset instructions have been sent."
+      "Password reset instructions have been sent in you email account."
     );
   };
 

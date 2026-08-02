@@ -1,0 +1,68 @@
+.page-shell {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.page-title {
+  font-size: 30px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0;
+}
+
+.page-description {
+  font-size: 15px;
+  color: #64748b;
+  margin: 0;
+}
+
+/* Main Card */
+
+.service-record-card {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+  border: 1px solid #e2e8f0;
+}
+
+/* Header */
+
+.service-record-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.service-record-title {
+  font-size: 22px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.service-record-subtitle {
+  font-size: 14px;
+  color: #64748b;
+}
+
+/* Responsive */
+
+@media (max-width: 768px) {
+  .service-record-card {
+    padding: 18px;
+  }
+
+  .service-record-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .page-title {
+    font-size: 24px;
+  }
+}
