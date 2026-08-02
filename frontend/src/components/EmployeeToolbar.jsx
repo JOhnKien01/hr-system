@@ -27,7 +27,7 @@ export default function EmployeeToolbar({
         value={operatingUnit}
         onChange={(e) => setOperatingUnit(e.target.value)}
       >
-        <option value="">Operating Unit</option>
+        <option value="">Place of Assignment</option>
       </select>
 
       <select

@@ -1,8 +1,14 @@
 import { NavLink, Outlet } from "react-router-dom";
+import { Helmet } from "react-helmet-async";
 import "../styles/pages/Settings.css";
 
 export default function Settings() {
   return (
+    <>
+          <Helmet>
+          <title>Settings | DOTr Human Resource Information System</title>
+            </Helmet>
+
     <div className="page-shell">
       <h2 className="page-title">Settings</h2>
 
@@ -37,5 +43,6 @@ export default function Settings() {
       </div>
 
     </div>
+    </>
   );
 }

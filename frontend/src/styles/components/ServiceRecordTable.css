@@ -1,0 +1,29 @@
+.service-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    margin-top: 20px;
+}
+
+.service-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+}
+
+.service-table th,
+.service-table td {
+    border: 1px solid #000;
+    padding: 10px;
+    text-align: center;
+    font-size: 14px;
+}
+
+.service-table thead th {
+    background: #f8f8f8;
+    font-weight: 600;
+}
+
+.empty-row {
+    padding: 25px;
+    color: #64748b;
+}

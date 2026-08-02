@@ -1,5 +1,6 @@
 import "../styles/pages/BackupRecovery.css";
 import { RotateCw, Trash2 } from "lucide-react";
+import { Helmet } from "react-helmet-async";
 
 export default function BackupRecoveryPage() {
 
@@ -13,7 +14,10 @@ export default function BackupRecoveryPage() {
   ];
 
   return (
-
+    <>
+      <Helmet>
+        <title>Backup and Recovery | DOTr Human Resource Information System</title>
+      </Helmet>
     <div className="page-shell">
 
       <h2 className="page-title">Backup & Recovery</h2>
@@ -109,6 +113,6 @@ export default function BackupRecoveryPage() {
       </div>
 
     </div>
-
+    </>
   );
 }
