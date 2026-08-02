@@ -1,11 +1,17 @@
 import "../styles/pages/UnderMaintenance.css";
 import { Wrench, ArrowLeft } from "lucide-react";
+import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
 
 export default function UnderMaintenance() {
   const navigate = useNavigate();
 
   return (
+    <>
+      <Helmet>
+        <title>Under Maintenance | DOTr Human Resource Information System</title>
+      </Helmet>
+      
     <div className="maintenance-page">
       <div className="maintenance-card">
 
@@ -37,5 +43,6 @@ export default function UnderMaintenance() {
 
       </div>
     </div>
+    </>
   );
 }

@@ -3,6 +3,7 @@ import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
 import EmployeeToolbar from "../components/EmployeeToolbar";
 import { employees } from "../data/employees";
+import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/Employees.css";
 import "../styles/pages/Dashboard.css";
@@ -18,15 +19,19 @@ export default function EmployeesPage() {
     { key: "itemNumber", label: "Plantilla Item Number" },
     { key: "position", label: "Position Title" },
     { key: "fullname", label: "Fullname" },
-    { key: "operatingUnit", label: "Operating Unit" },
+    { key: "operatingUnit", label: "Place of Assignment" },
     { key: "sex", label: "Sex" },
-    { key: "dateAppointment", label: "Date Appointment" },
+    { key: "dateAppointment", label: "Date of Appointment" },
     { key: "status", label: "Status" },
   ];
 
   const employeeCount = employees.length;
 
   return (
+    <>
+      <Helmet>
+      <title>Employees | DOTr Human Resource Information System</title>
+        </Helmet>
     <div className="page-shell">
       <h2 className="page-title">Employees</h2>
       <p className="page-description">
@@ -49,5 +54,6 @@ export default function EmployeesPage() {
       {isOpen && <AddForm onClose={() => setIsOpen(false)} />}
     </div>
     </div>
+    </>
   );
 }
