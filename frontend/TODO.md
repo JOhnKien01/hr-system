@@ -14,7 +14,7 @@
 - [ ] Navbar 
 - [ ] Login page
 - [ ] Logo
-- [ ] 
+- [ ] Employee Page Scroll Orientation fix
 - [ ] 
 - [ ] 
 - [ ] 
