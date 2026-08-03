@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import "../styles/components/Addform.css";
 import Logo from '../assets/Dotr_logo.png'
+import { X } from "lucide-react";
 import { createEmployee, getDropdownOptions } from "../api/employeeApi";
 
 // Reusable labeled input
@@ -180,12 +181,32 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
   };
 
   const today = new Date().toLocaleDateString();
+  const currentTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
   // Loading state — dropdown data hasn't arrived yet
   if (!dropdowns) {
     return createPortal(
       <div className="overlay">
         <div className="modal">
+          <div className="modal-header">
+            <div className="form-header">
+              <button
+                type="button"
+                className="close-btn"
+                onClick={onClose}
+                aria-label="Close"
+              >
+                <X />
+              </button>
+              <div className="logo-placeholder">
+                <img src={Logo} alt="Department of Transportation Logo" />
+              </div>
+              <div className="date-time-block">
+                <span className="date-today">Date: {today}</span>
+                <span className="time-today">Time: {currentTime}</span>
+              </div>
+            </div>
+          </div>
           <p style={{ padding: 24 }}>
             {error ? error : "Loading form…"}
           </p>
@@ -206,10 +227,21 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
       <div className="modal">
         <div className="modal-header">
           <div className="form-header">
+            <button
+              type="button"
+              className="close-btn"
+              onClick={onClose}
+              aria-label="Close"
+            >
+              <X />
+            </button>
             <div className="logo-placeholder">
               <img src={Logo} alt="Department of Transportation Logo" />
             </div>
-            <span className="date-today">Date: {today}</span>
+            <div className="date-time-block">
+              <span className="date-today">Date: {today}</span>
+              <span className="time-today">Time: {currentTime}</span>
+            </div>
           </div>
           <h2 className="form-title">Employee Assignment Form</h2>
         </div>

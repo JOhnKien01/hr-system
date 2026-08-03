@@ -38,6 +38,30 @@
   margin-bottom: 10px;
 }
 
+.close-btn {
+  grid-column: 1;
+  justify-self: start;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #D3D1C7;
+  background: #F1EFE8;
+  color: #5F5E5A;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.close-btn:hover {
+  background: #FCEBEB;
+  color: #A32D2D;
+  border-color: #F09595;
+}
+
 .logo-placeholder {
   grid-column: 2;
   justify-self: center;
@@ -59,9 +83,17 @@
   object-position: center;
 }
 
-.date-today {
+.date-time-block {
   grid-column: 3;
   justify-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.date-today,
+.time-today {
   font-size: 14px;
   color: #5F5E5A;
 }
@@ -292,4 +324,20 @@
 }
 .combo-dropdown::-webkit-scrollbar-track {
   background: transparent;
+}
+
+.close-btn {
+  grid-column: 1;
+  justify-self: start;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid #D3D1C7;
+  background: #F1EFE8;
+  color: #5F5E5A;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
