@@ -4,6 +4,7 @@ import "../styles/components/Addform.css";
 import Logo from '../assets/Dotr_logo.png'
 import { createEmployee, getDropdownOptions } from "../api/employeeApi";
 
+// Reusable labeled input
 function Field({ label, ...props }) {
   return (
     <label className="field">
@@ -13,6 +14,7 @@ function Field({ label, ...props }) {
   );
 }
 
+// Reusable labeled select (used only for Sex — fixed 2 options, no search needed)
 function SelectField({ label, name, value, onChange, options }) {
   return (
     <label className="field">
@@ -23,6 +25,50 @@ function SelectField({ label, name, value, onChange, options }) {
         ))}
       </select>
       <span className="field-label">{label}</span>
+    </label>
+  );
+}
+
+// Searchable combo field — type to filter, resolves back to the real underlying value/ID
+// options: array of { value, label }
+function ComboField({ label, name, options, value, onSelect }) {
+  // Initialize display text from the current value ONCE — don't re-sync on every
+  // parent update, otherwise a partially-typed (non-matching) string gets wiped
+  // back to "" on every keystroke as soon as onSelect reports no match yet.
+  const [query, setQuery] = useState(() => {
+    const found = options.find((o) => String(o.value) === String(value));
+    return found ? found.label : "";
+  });
+
+  const handleInputChange = (e) => {
+    const typed = e.target.value;
+    setQuery(typed);
+
+    // Only lock in a real value once the typed text exactly matches a known option
+    const match = options.find(
+      (o) => o.label.toLowerCase() === typed.toLowerCase()
+    );
+    onSelect(name, match ? match.value : "");
+  };
+
+  const listId = `${name}-options`;
+
+  return (
+    <label className="field">
+      <input
+        list={listId}
+        name={name}
+        value={query}
+        onChange={handleInputChange}
+        autoComplete="off"
+        placeholder=" "
+      />
+      <span className="field-label">{label}</span>
+      <datalist id={listId}>
+        {options.map((o) => (
+          <option key={o.value} value={o.label} />
+        ))}
+      </datalist>
     </label>
   );
 }
@@ -67,6 +113,11 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  // Used by ComboField — sets a resolved value (or "" if no match yet) for a given field name
+  const handleComboSelect = (name, val) => {
+    setFormData((prev) => ({ ...prev, [name]: val }));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
@@ -85,12 +136,25 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
   const today = new Date().toLocaleDateString();
 
+  // Loading state — dropdown data hasn't arrived yet
   if (!dropdowns) {
     return createPortal(
-      <div className="overlay"><div className="modal"><p style={{ padding: 24 }}>Loading form…</p></div></div>,
+      <div className="overlay">
+        <div className="modal">
+          <p style={{ padding: 24 }}>
+            {error ? error : "Loading form…"}
+          </p>
+        </div>
+      </div>,
       document.body
     );
   }
+
+  // Find the selected position's code, for the live plantilla item preview
+  const selectedPosition = dropdowns.positions.find(
+    (p) => String(p.position_id) === String(formData.positionId)
+  );
+  const previewCode = selectedPosition ? selectedPosition.position_code : "…";
 
   return createPortal(
     <div className="overlay">
@@ -118,8 +182,16 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
             <h4 className="form-subheading">Identity</h4>
             <div className="form-row">
-              <SelectField label="Sex" name="sex" value={formData.sex} onChange={handleChange}
-                options={[{ value: "Male", label: "Male" }, { value: "Female", label: "Female" }]} />
+              <SelectField
+                label="Sex"
+                name="sex"
+                value={formData.sex}
+                onChange={handleChange}
+                options={[
+                  { value: "Male", label: "Male" },
+                  { value: "Female", label: "Female" },
+                ]}
+              />
               <Field label="Date of Birth" type="date" name="dateOfBirth" value={formData.dateOfBirth} onChange={handleChange} />
               <Field label="TIN" name="tin" value={formData.tin} onChange={handleChange} />
             </div>
@@ -133,11 +205,11 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
             <h4 className="form-subheading">Status</h4>
             <div className="form-row">
-              <SelectField
+              <ComboField
                 label="Employment Status"
                 name="status"
                 value={formData.status}
-                onChange={handleChange}
+                onSelect={handleComboSelect}
                 options={dropdowns.employmentStatuses.map((s) => ({
                   value: s.employment_status_code,
                   label: s.employment_status_name,
@@ -151,11 +223,19 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
             <h4 className="form-subheading">Plantilla Item</h4>
             <div className="form-row">
-              <SelectField
+              <div className="field field-preview">
+                <span className="field-label">Plantilla Item No. (preview)</span>
+                <span className="preview-value">
+                  OSEC-DOTrB-{previewCode}-{formData.itemSequence || "…"}-{formData.itemYear || "…"}
+                </span>
+              </div>
+            </div>
+            <div className="form-row">
+              <ComboField
                 label="Position"
                 name="positionId"
                 value={formData.positionId}
-                onChange={handleChange}
+                onSelect={handleComboSelect}
                 options={dropdowns.positions.map((p) => ({
                   value: p.position_id,
                   label: `${p.position_code} — ${p.position_title}`,
@@ -173,45 +253,60 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
             <h4 className="form-subheading">Area Assignment</h4>
             <div className="form-row">
-              <SelectField
+              <ComboField
                 label="Area Code"
                 name="areaCode"
                 value={formData.areaCode}
-                onChange={handleChange}
-                options={dropdowns.areaCodes.map((a) => ({ value: a.area_code, label: a.area_name }))}
+                onSelect={handleComboSelect}
+                options={dropdowns.areaCodes.map((a) => ({
+                  value: a.area_code,
+                  label: a.area_name,
+                }))}
               />
-              <SelectField
+              <ComboField
                 label="Area Type"
                 name="areaType"
                 value={formData.areaType}
-                onChange={handleChange}
-                options={dropdowns.areaTypes.map((a) => ({ value: a.area_type_code, label: a.area_type_name }))}
+                onSelect={handleComboSelect}
+                options={dropdowns.areaTypes.map((a) => ({
+                  value: a.area_type_code,
+                  label: a.area_type_name,
+                }))}
               />
-              <SelectField
+              <ComboField
                 label="Position Level"
                 name="positionLevel"
                 value={formData.positionLevel}
-                onChange={handleChange}
-                options={dropdowns.positionLevels.map((p) => ({ value: p.position_level_code, label: p.position_level_name }))}
+                onSelect={handleComboSelect}
+                options={dropdowns.positionLevels.map((p) => ({
+                  value: p.position_level_code,
+                  label: p.position_level_name,
+                }))}
               />
             </div>
 
             <h4 className="form-subheading">Unit Assignment</h4>
             <div className="form-row">
               <Field label="P/P/A Attribute" name="ppaAttribution" value={formData.ppaAttribution} onChange={handleChange} />
-              <SelectField
+              <ComboField
                 label="Operating Unit"
                 name="operatingUnit"
                 value={formData.operatingUnit}
-                onChange={handleChange}
-                options={dropdowns.operatingUnits.map((o) => ({ value: o.operating_unit_id, label: o.operating_unit_name }))}
+                onSelect={handleComboSelect}
+                options={dropdowns.operatingUnits.map((o) => ({
+                  value: o.operating_unit_id,
+                  label: o.operating_unit_name,
+                }))}
               />
-              <SelectField
+              <ComboField
                 label="Place of Assignment"
                 name="placeOfAssignment"
                 value={formData.placeOfAssignment}
-                onChange={handleChange}
-                options={dropdowns.placesOfAssignment.map((p) => ({ value: p.place_id, label: p.place_name }))}
+                onSelect={handleComboSelect}
+                options={dropdowns.placesOfAssignment.map((p) => ({
+                  value: p.place_id,
+                  label: p.place_name,
+                }))}
               />
             </div>
           </section>
@@ -219,7 +314,9 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
           {error && <div className="form-error">{error}</div>}
 
           <div className="form-actions">
-            <button type="button" onClick={onClose} className="cancel-btn" disabled={isSubmitting}>Cancel</button>
+            <button type="button" onClick={onClose} className="cancel-btn" disabled={isSubmitting}>
+              Cancel
+            </button>
             <button type="submit" className="submit-btn" disabled={isSubmitting}>
               {isSubmitting ? "Saving…" : "Submit"}
             </button>
