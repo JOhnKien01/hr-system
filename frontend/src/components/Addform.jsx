@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import "../styles/components/Addform.css";
 import Logo from '../assets/Dotr_logo.png'
@@ -14,62 +14,107 @@ function Field({ label, ...props }) {
   );
 }
 
-// Reusable labeled select (used only for Sex — fixed 2 options, no search needed)
-function SelectField({ label, name, value, onChange, options }) {
-  return (
-    <label className="field">
-      <select name={name} value={value} onChange={onChange}>
-        <option value="" disabled></option>
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>{opt.label}</option>
-        ))}
-      </select>
-      <span className="field-label">{label}</span>
-    </label>
-  );
-}
-
 // Searchable combo field — type to filter, resolves back to the real underlying value/ID
 // options: array of { value, label }
+// Uses a fully custom dropdown list (not native <datalist>) so it can be styled to match the app
 function ComboField({ label, name, options, value, onSelect }) {
-  // Initialize display text from the current value ONCE — don't re-sync on every
-  // parent update, otherwise a partially-typed (non-matching) string gets wiped
-  // back to "" on every keystroke as soon as onSelect reports no match yet.
   const [query, setQuery] = useState(() => {
     const found = options.find((o) => String(o.value) === String(value));
     return found ? found.label : "";
   });
+  const [isOpen, setIsOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const wrapperRef = useRef(null);
+
+  const filteredOptions = options.filter((o) =>
+    o.label.toLowerCase().includes(query.toLowerCase())
+  );
+
+  // Close the dropdown when clicking outside this field
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const selectOption = (opt) => {
+    setQuery(opt.label);
+    onSelect(name, opt.value);
+    setIsOpen(false);
+    setHighlightedIndex(-1);
+  };
 
   const handleInputChange = (e) => {
     const typed = e.target.value;
     setQuery(typed);
+    setIsOpen(true);
+    setHighlightedIndex(-1);
 
-    // Only lock in a real value once the typed text exactly matches a known option
     const match = options.find(
       (o) => o.label.toLowerCase() === typed.toLowerCase()
     );
     onSelect(name, match ? match.value : "");
   };
 
-  const listId = `${name}-options`;
+  const handleKeyDown = (e) => {
+    if (!isOpen) return;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setHighlightedIndex((prev) => Math.min(prev + 1, filteredOptions.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setHighlightedIndex((prev) => Math.max(prev - 1, 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (highlightedIndex >= 0 && filteredOptions[highlightedIndex]) {
+        selectOption(filteredOptions[highlightedIndex]);
+      }
+    } else if (e.key === "Escape") {
+      setIsOpen(false);
+    }
+  };
 
   return (
-    <label className="field">
+    <div className="field combo-field" ref={wrapperRef}>
       <input
-        list={listId}
         name={name}
         value={query}
         onChange={handleInputChange}
+        onFocus={() => setIsOpen(true)}
+        onKeyDown={handleKeyDown}
         autoComplete="off"
         placeholder=" "
       />
       <span className="field-label">{label}</span>
-      <datalist id={listId}>
-        {options.map((o) => (
-          <option key={o.value} value={o.label} />
-        ))}
-      </datalist>
-    </label>
+
+      {isOpen && filteredOptions.length > 0 && (
+        <ul className="combo-dropdown">
+          {filteredOptions.map((opt, index) => (
+            <li
+              key={opt.value}
+              className={
+                "combo-option" + (index === highlightedIndex ? " highlighted" : "")
+              }
+              onMouseDown={() => selectOption(opt)}
+              onMouseEnter={() => setHighlightedIndex(index)}
+            >
+              {opt.label}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {isOpen && filteredOptions.length === 0 && (
+        <ul className="combo-dropdown">
+          <li className="combo-option combo-empty">No matches found</li>
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -182,11 +227,11 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
             <h4 className="form-subheading">Identity</h4>
             <div className="form-row">
-              <SelectField
+              <ComboField
                 label="Sex"
                 name="sex"
                 value={formData.sex}
-                onChange={handleChange}
+                onSelect={handleComboSelect}
                 options={[
                   { value: "Male", label: "Male" },
                   { value: "Female", label: "Female" },
