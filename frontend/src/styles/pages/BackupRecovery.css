@@ -1,57 +1,284 @@
-.backup-grid{
-    display:grid;
-    grid-template-columns:repeat(auto-fit,minmax(480px,1fr));
-    gap:25px;
-    margin-top:25px;
+/* ==========================================
+   BACKUP & RECOVERY
+========================================== */
+
+.backup-grid {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(480px, 1fr)
+    );
+
+    gap: 24px;
+    margin-top: 24px;
+
+    width: 100%;
 }
 
-.backup-card{
-    background:#fff;
-    border-radius:14px;
-    border:1px solid #ddd;
-    overflow:hidden;
-    box-shadow:0 2px 8px rgba(0,0,0,.04);
+
+/* ==========================================
+   BACKUP CARD
+========================================== */
+
+.backup-card {
+    width: 100%;
+    min-width: 0;
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+
+    overflow: hidden;
+
+    box-shadow: var(--card-shadow);
+
+    transition:
+        background-color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
 }
 
-.backup-header{
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    padding:18px;
-    border-bottom:1px solid #ececec;
+.backup-card:hover {
+    box-shadow: var(--card-shadow-hover);
 }
 
-.backup-header button{
-    border:none;
-    background:none;
-    cursor:pointer;
+
+/* ==========================================
+   HEADER
+========================================== */
+
+.backup-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    min-height: 64px;
+
+    padding: 16px 20px;
+
+    background: var(--bg-secondary);
+
+    border-bottom: 1px solid var(--border-color);
 }
 
-.backup-card table{
-    width:100%;
-    border-collapse:collapse;
+.backup-header h2,
+.backup-header h3 {
+    margin: 0;
+
+    color: var(--text-primary);
+
+    font-size: 16px;
+    font-weight: 600;
+
+    line-height: 1.4;
 }
 
-.backup-card th{
-    text-align:left;
-    padding:14px;
-    background:#f8f8f8;
-    font-weight:600;
+
+/* ==========================================
+   HEADER BUTTON
+========================================== */
+
+.backup-header button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 34px;
+    height: 34px;
+
+    padding: 0;
+
+    border: none;
+    border-radius: 8px;
+
+    background: transparent;
+
+    color: var(--text-secondary);
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
 }
 
-.backup-card td{
-    padding:14px;
-    border-top:1px solid #eee;
+.backup-header button:hover {
+    background: var(--hover-bg);
+    color: var(--primary-color);
 }
 
-.backup-card tbody button{
-    border:none;
-    background:none;
-    cursor:pointer;
+
+/* ==========================================
+   TABLE WRAPPER
+========================================== */
+
+.backup-card table {
+    width: 100%;
+
+    border-collapse: collapse;
+    border-spacing: 0;
+
+    table-layout: auto;
 }
 
-.empty{
-    text-align:center;
-    color:#777;
-    padding:30px;
+
+/* ==========================================
+   TABLE HEADER
+========================================== */
+
+.backup-card th {
+    padding: 13px 16px;
+
+    background: var(--bg-tertiary);
+
+    color: var(--text-secondary);
+
+    font-size: 12px;
+    font-weight: 600;
+
+    text-align: left;
+    white-space: nowrap;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+
+/* ==========================================
+   TABLE BODY
+========================================== */
+
+.backup-card td {
+    padding: 14px 16px;
+
+    color: var(--text-primary);
+
+    font-size: 14px;
+
+    text-align: left;
+
+    vertical-align: middle;
+
+    border-top: 1px solid var(--border-light);
+}
+
+
+/* ==========================================
+   TABLE ROW
+========================================== */
+
+.backup-card tbody tr {
+    transition: background-color 0.2s ease;
+}
+
+.backup-card tbody tr:hover {
+    background: var(--hover-bg);
+}
+
+
+/* ==========================================
+   ACTION COLUMN
+========================================== */
+
+.backup-card th:last-child,
+.backup-card td:last-child {
+    width: 70px;
+
+    text-align: center;
+}
+
+
+/* ==========================================
+   ACTION BUTTON
+========================================== */
+
+.backup-card tbody button {
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    width: 34px;
+    height: 34px;
+
+    padding: 0;
+
+    border: none;
+    border-radius: 8px;
+
+    background: transparent;
+
+    color: var(--primary-color);
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease,
+        transform 0.15s ease;
+}
+
+.backup-card tbody button:hover {
+    background: var(--primary-light);
+
+    color: var(--primary-hover);
+
+    transform: translateY(-1px);
+}
+
+
+/* ==========================================
+   EMPTY STATE
+========================================== */
+
+.empty {
+    padding: 32px 20px;
+
+    text-align: center;
+
+    color: var(--text-muted);
+
+    font-size: 14px;
+}
+
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 900px) {
+
+    .backup-grid {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+
+@media (max-width: 600px) {
+
+    .backup-grid {
+        grid-template-columns: 1fr;
+
+        gap: 16px;
+    }
+
+    .backup-header {
+        min-height: 58px;
+
+        padding: 14px 16px;
+    }
+
+    .backup-card {
+        border-radius: 12px;
+    }
+
+    .backup-card {
+        overflow-x: auto;
+    }
+
+    .backup-card table {
+        min-width: 600px;
+    }
+
 }
