@@ -457,35 +457,42 @@
 
 
 /* ==========================================
-   FOOTER
+   IT SUPPORT
 ========================================== */
 
-.login-footer {
+.login-support {
+    width: 100%;
+
+    margin: 20px 0 0;
+
     text-align: center;
 
     font-size: 14px;
 
-    color: #64748b !important;
+    line-height: 1.5;
 
-    margin-top: 24px;
+    color: #64748b !important;
 }
 
 
-.login-footer-link {
+.login-support a {
     color: #0f172a !important;
 
     font-weight: 500;
 
-    cursor: pointer;
+    text-decoration: none;
+
+    transition:
+        color 0.2s ease,
+        text-decoration 0.2s ease;
 }
 
 
-.login-footer-link:hover {
-    text-decoration: underline;
-
+.login-support a:hover {
     color: #0038a8 !important;
-}
 
+    text-decoration: underline;
+}
 
 /* ==========================================
    PREVENT DARK-MODE OVERRIDES

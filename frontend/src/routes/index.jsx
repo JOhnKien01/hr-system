@@ -9,6 +9,8 @@ import UnderMaintenance from "../pages/UnderMaintenance";
 import ResetPassword from "../pages/Resetpassword";
 import DropdownOptionsPage from "../pages/DropdownOptionPage";
 import BackupRecoveryPage from "../pages/BackupRecoveryPage";
+import ContactItSupport from "../pages/ContactItSupport";
+
 import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
 import MainLayout from "../layout/mainlayout";
@@ -24,6 +26,11 @@ export const router = createBrowserRouter([
             path: "/reset-password",
             element: <ResetPassword />,
           },
+
+        {
+            path: "/contact-it-support",
+            element: <ContactItSupport />,
+        },
     ],
   },
   // Protected Routes
