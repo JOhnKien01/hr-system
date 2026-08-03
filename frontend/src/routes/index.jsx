@@ -9,14 +9,9 @@ import UnderMaintenance from "../pages/UnderMaintenance";
 import ResetPassword from "../pages/Resetpassword";
 import DropdownOptionsPage from "../pages/DropdownOptionPage";
 import BackupRecoveryPage from "../pages/BackupRecoveryPage";
-
 import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
 import MainLayout from "../layout/mainlayout";
-
-
-
-
 export const router = createBrowserRouter([
   {
     element: <PublicRoute />,
@@ -25,16 +20,12 @@ export const router = createBrowserRouter([
         path: "/",
         element: <LoginPage />,
       },
-
        {
             path: "/reset-password",
             element: <ResetPassword />,
           },
-
-
     ],
   },
-
   // Protected Routes
   {
     element: <ProtectedRoute />,
@@ -46,13 +37,12 @@ export const router = createBrowserRouter([
             path: "/dashboard",
             element: <Dashboard />,
           },
-
           {
             path: "/employees",
             element: <Employees />,
           },
           {
-            path: "/employee/:itemNumber",
+            path: "/employee/:id",
             element: <EmployeeProfile />,
           },
           {
@@ -77,18 +67,14 @@ export const router = createBrowserRouter([
               },
             ],
           },
-
           {
             path: "/under-maintenance",
             element: <UnderMaintenance />,
           },
-
-
         ],
       },
     ],
   },
-
   // Catch all unknown routes
   {
     path: "*",
