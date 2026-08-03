@@ -1,10 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import "../styles/components/Addform.css";
 import Logo from '../assets/Dotr_logo.png'
-import { createEmployee } from "../api/employeeApi";
+import { createEmployee, getDropdownOptions } from "../api/employeeApi";
 
-// Reusable labeled input
 function Field({ label, ...props }) {
   return (
     <label className="field">
@@ -14,14 +13,13 @@ function Field({ label, ...props }) {
   );
 }
 
-// Reusable labeled select
 function SelectField({ label, name, value, onChange, options }) {
   return (
     <label className="field">
       <select name={name} value={value} onChange={onChange}>
         <option value="" disabled></option>
         {options.map((opt) => (
-          <option key={opt} value={opt}>{opt}</option>
+          <option key={opt.value} value={opt.value}>{opt.label}</option>
         ))}
       </select>
       <span className="field-label">{label}</span>
@@ -40,11 +38,10 @@ const initialFormData = {
   dateOriginalAppointment: "",
   dateOfLastPromotion: "",
   status: "",
-  positionCode: "",
+  positionId: "",
   itemSequence: "",
   itemYear: "",
   step: "",
-  positionTitle: "",
   salaryGrade: "",
   areaCode: "",
   areaType: "",
@@ -52,13 +49,19 @@ const initialFormData = {
   ppaAttribution: "",
   operatingUnit: "",
   placeOfAssignment: "",
-  effectiveDate: "",
 };
 
 export default function AddForm({ onClose, onEmployeeAdded }) {
   const [formData, setFormData] = useState(initialFormData);
+  const [dropdowns, setDropdowns] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    getDropdownOptions()
+      .then(setDropdowns)
+      .catch((err) => setError("Failed to load form options: " + err.message));
+  }, []);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -81,6 +84,13 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
   };
 
   const today = new Date().toLocaleDateString();
+
+  if (!dropdowns) {
+    return createPortal(
+      <div className="overlay"><div className="modal"><p style={{ padding: 24 }}>Loading form…</p></div></div>,
+      document.body
+    );
+  }
 
   return createPortal(
     <div className="overlay">
@@ -108,7 +118,8 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
             <h4 className="form-subheading">Identity</h4>
             <div className="form-row">
-              <SelectField label="Sex" name="sex" value={formData.sex} onChange={handleChange} options={["Male", "Female"]} />
+              <SelectField label="Sex" name="sex" value={formData.sex} onChange={handleChange}
+                options={[{ value: "Male", label: "Male" }, { value: "Female", label: "Female" }]} />
               <Field label="Date of Birth" type="date" name="dateOfBirth" value={formData.dateOfBirth} onChange={handleChange} />
               <Field label="TIN" name="tin" value={formData.tin} onChange={handleChange} />
             </div>
@@ -127,7 +138,10 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
                 name="status"
                 value={formData.status}
                 onChange={handleChange}
-                options={["Permanent", "Temporary", "Casual", "Contractual", "Coterminous"]}
+                options={dropdowns.employmentStatuses.map((s) => ({
+                  value: s.employment_status_code,
+                  label: s.employment_status_name,
+                }))}
               />
             </div>
           </section>
@@ -137,54 +151,75 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
             <h4 className="form-subheading">Plantilla Item</h4>
             <div className="form-row">
-              <div className="field field-preview">
-                <span className="field-label">Plantilla Item No. (preview)</span>
-                <span className="preview-value">
-                  OSEC-DOTrB-{formData.positionCode || "…"}-{formData.itemSequence || "…"}-{formData.itemYear || "…"}
-                </span>
-              </div>
+              <SelectField
+                label="Position"
+                name="positionId"
+                value={formData.positionId}
+                onChange={handleChange}
+                options={dropdowns.positions.map((p) => ({
+                  value: p.position_id,
+                  label: `${p.position_code} — ${p.position_title}`,
+                }))}
+              />
             </div>
             <div className="form-row">
-              <Field label="Position Code" name="positionCode" value={formData.positionCode} onChange={handleChange} placeholder="e.g. ARPOI" />
               <Field label="Item Sequence" name="itemSequence" value={formData.itemSequence} onChange={handleChange} placeholder="e.g. 99" />
               <Field label="Item Year" name="itemYear" value={formData.itemYear} onChange={handleChange} placeholder="e.g. 2017" />
-            </div>
-            <div className="form-row">
               <Field label="Step" name="step" value={formData.step} onChange={handleChange} />
             </div>
-
-            <h4 className="form-subheading">Item Details</h4>
             <div className="form-row">
-              <Field label="Position Title" name="positionTitle" value={formData.positionTitle} onChange={handleChange} />
               <Field label="Salary Grade" name="salaryGrade" value={formData.salaryGrade} onChange={handleChange} />
             </div>
 
             <h4 className="form-subheading">Area Assignment</h4>
             <div className="form-row">
-              <Field label="Area Code" name="areaCode" value={formData.areaCode} onChange={handleChange} />
-              <Field label="Area Type" name="areaType" value={formData.areaType} onChange={handleChange} />
-              <Field label="Position Level" name="positionLevel" value={formData.positionLevel} onChange={handleChange} />
+              <SelectField
+                label="Area Code"
+                name="areaCode"
+                value={formData.areaCode}
+                onChange={handleChange}
+                options={dropdowns.areaCodes.map((a) => ({ value: a.area_code, label: a.area_name }))}
+              />
+              <SelectField
+                label="Area Type"
+                name="areaType"
+                value={formData.areaType}
+                onChange={handleChange}
+                options={dropdowns.areaTypes.map((a) => ({ value: a.area_type_code, label: a.area_type_name }))}
+              />
+              <SelectField
+                label="Position Level"
+                name="positionLevel"
+                value={formData.positionLevel}
+                onChange={handleChange}
+                options={dropdowns.positionLevels.map((p) => ({ value: p.position_level_code, label: p.position_level_name }))}
+              />
             </div>
 
             <h4 className="form-subheading">Unit Assignment</h4>
             <div className="form-row">
               <Field label="P/P/A Attribute" name="ppaAttribution" value={formData.ppaAttribution} onChange={handleChange} />
-              <Field label="Operating Unit" name="operatingUnit" value={formData.operatingUnit} onChange={handleChange} />
-              <Field label="Place of Assignment" name="placeOfAssignment" value={formData.placeOfAssignment} onChange={handleChange} />
-            </div>
-
-            <h4 className="form-subheading">Assignment Dates</h4>
-            <div className="form-row">
-              <Field label="Effective Date" type="date" name="effectiveDate" value={formData.effectiveDate} onChange={handleChange} />
+              <SelectField
+                label="Operating Unit"
+                name="operatingUnit"
+                value={formData.operatingUnit}
+                onChange={handleChange}
+                options={dropdowns.operatingUnits.map((o) => ({ value: o.operating_unit_id, label: o.operating_unit_name }))}
+              />
+              <SelectField
+                label="Place of Assignment"
+                name="placeOfAssignment"
+                value={formData.placeOfAssignment}
+                onChange={handleChange}
+                options={dropdowns.placesOfAssignment.map((p) => ({ value: p.place_id, label: p.place_name }))}
+              />
             </div>
           </section>
 
           {error && <div className="form-error">{error}</div>}
 
           <div className="form-actions">
-            <button type="button" onClick={onClose} className="cancel-btn" disabled={isSubmitting}>
-              Cancel
-            </button>
+            <button type="button" onClick={onClose} className="cancel-btn" disabled={isSubmitting}>Cancel</button>
             <button type="submit" className="submit-btn" disabled={isSubmitting}>
               {isSubmitting ? "Saving…" : "Submit"}
             </button>
