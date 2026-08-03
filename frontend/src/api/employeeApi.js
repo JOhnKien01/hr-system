@@ -1,4 +1,3 @@
-
 const API_URL = import.meta.env.VITE_API_URL?.trim() || 'http://localhost:5000/api';
 
 if (!API_URL) {
@@ -26,16 +25,28 @@ async function extractError(response) {
 //
 // Response: array of objects, each shaped like:
 // {
+//   employee_id, plantilla_item_no, position_title, full_name,
+//   operating_unit_name, sex, origin_appointment, employment_status_name
+// }
+export async function getAllEmployees() {
+  const response = await fetch(`${API_URL}/employees`);
+  if (!response.ok) throw new Error(await extractError(response));
+  return response.json();
+}
+
+// GET /employees/:id — matches employeeController.getEmployeeById
+// Returns the full detail record for a single employee (BASE_EMPLOYEE_QUERY), including:
+// {
 //   employee_id, last_name, first_name, middle_name, sex, date_of_birth, tin, eligibility,
 //   origin_appointment, last_promotion, employment_status_code, employment_status_name,
-//   item_number, plantilla_year, step, position_id, position_code, position_title, salary_grade,
+//   plantilla_item_no, plantilla_year, step, position_id, position_code, position_title, salary_grade,
 //   area_code, area_name, area_type_code, area_type_name,
 //   position_level_code, position_level_name,
 //   p_pa_attribute, operating_unit_id, operating_unit_name,
 //   place_id, place_name
 // }
-export async function getAllEmployees() {
-  const response = await fetch(`${API_URL}/employees`);
+export async function getEmployeeById(employeeId) {
+  const response = await fetch(`${API_URL}/employees/${employeeId}`);
   if (!response.ok) throw new Error(await extractError(response));
   return response.json();
 }
