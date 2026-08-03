@@ -1,4 +1,5 @@
-const API_URL = import.meta.env.VITE_API_URL?.trim();
+
+const API_URL = import.meta.env.VITE_API_URL?.trim() || 'http://localhost:5000/api';
 
 if (!API_URL) {
   throw new Error('VITE_API_URL is not set. Check your .env file.');
@@ -68,6 +69,12 @@ export async function deleteEmployee(employeeId) {
     method: "DELETE",
   });
 
+  if (!response.ok) throw new Error(await extractError(response));
+  return response.json();
+}
+
+export async function getDropdownOptions() {
+  const response = await fetch(`${API_URL}/employees/dropdowns`);
   if (!response.ok) throw new Error(await extractError(response));
   return response.json();
 }
