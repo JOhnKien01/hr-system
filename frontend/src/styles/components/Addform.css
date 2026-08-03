@@ -233,3 +233,63 @@
   background: #0C447C;
   border-color: #0C447C;
 }
+
+/* ---------- CUSTOM COMBO DROPDOWN (not native browser style) ---------- */
+.combo-field {
+  position: relative;
+}
+
+.combo-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: #FFFFFF;
+  border: 1px solid #185FA5;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(24, 95, 165, 0.18);
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  z-index: 100000;
+}
+
+.combo-option {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #2C2C2A;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.combo-option.highlighted,
+.combo-option:hover {
+  background: #E6F1FB;
+  color: #185FA5;
+}
+
+.combo-option.combo-empty {
+  color: #9A9890;
+  cursor: default;
+  font-style: italic;
+}
+
+.combo-option.combo-empty:hover {
+  background: transparent;
+  color: #9A9890;
+}
+
+/* Custom scrollbar for the dropdown, so it doesn't look like a default browser list */
+.combo-dropdown::-webkit-scrollbar {
+  width: 8px;
+}
+.combo-dropdown::-webkit-scrollbar-thumb {
+  background: #C7D9EA;
+  border-radius: 8px;
+}
+.combo-dropdown::-webkit-scrollbar-track {
+  background: transparent;
+}
