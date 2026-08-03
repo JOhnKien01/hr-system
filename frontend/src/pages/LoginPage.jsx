@@ -4,6 +4,7 @@ import { Helmet } from "react-helmet-async";
 import { Eye, EyeOff, Mail, Lock } from "lucide-react";
 import "../styles/pages/login.css";
 import dotrLogo from "../assets/Dotr_logo.png";
+import {Link} from "react-router-dom";
 
 export default function EmployeeLogin() {
   const [email, setEmail] = useState("admin@gmail.com");
@@ -127,10 +128,12 @@ export default function EmployeeLogin() {
         </div>
 
         {/* Footer */}
-        <div className="login-footer">
-          Having trouble signing in?{" "}
-          <span className="login-footer-link">Contact IT support</span>
-        </div>
+        <p className="login-support">
+            Having trouble signing in?{" "}
+           <Link to="/contact-it-support">
+              Contact IT support
+            </Link>
+        </p>
       </div>
     </div>
     </>
