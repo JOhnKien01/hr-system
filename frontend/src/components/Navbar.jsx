@@ -9,7 +9,8 @@ import {
 } from "lucide-react";
 
 import dotrLogo from "../assets/Dotr_logo.png";
-import menuicon from "../assets/menu-icon.png";
+import menuIcon from "../assets/menu-icon.png";
+import menuWhite from "../assets/menu-white.png";
 
 import "../styles/components/Navbar.css";
 import {useTheme} from "../context/ThemeContext.jsx";
@@ -187,7 +188,7 @@ export default function Navbar({ toggleSidebar }) {
           >
 
             <img
-              src={menuicon}
+              src={isDarkMode ? menuWhite : menuIcon}
               alt="Menu"
               className="menu-icon"
             />
