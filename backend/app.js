@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors')
 const authRoutes = require('./middleware/auth');
 const employeeRoutes = require('./routes/employeeRoutes');
+const lookupRoutes = require('./routes/lookupRoutes');
 
 const app = express();
 const allowedOrigins = [
@@ -24,5 +25,6 @@ app.get('/', (req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api', employeeRoutes);
+app.use('/api', lookupRoutes);
 
 module.exports = app;

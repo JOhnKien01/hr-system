@@ -1,0 +1,87 @@
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(34, 39, 43, 0.55);
+  backdrop-filter: blur(3px);
+  z-index: 100001; /* above the dropdown add/edit modal (99999/100000) */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.confirm-modal {
+  background: #FFFFFF;
+  border: 1px solid #E2E4E8;
+  border-radius: 14px;
+  width: 100%;
+  max-width: 380px;
+  padding: 24px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+}
+
+.confirm-title {
+  margin: 0 0 8px;
+  font-size: 17px;
+  color: #0F172A;
+  font-weight: 700;
+}
+
+.confirm-message {
+  margin: 0 0 20px;
+  font-size: 14px;
+  color: #5F5E5A;
+  line-height: 1.5;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.confirm-actions button {
+  padding: 9px 18px;
+  border-radius: 20px;
+  border: 1px solid #D3D1C7;
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 14px;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.confirm-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.confirm-cancel-btn {
+  background: #F1EFE8;
+  color: #5F5E5A;
+}
+
+.confirm-cancel-btn:hover:not(:disabled) {
+  background: #E9E7E0;
+}
+
+.confirm-danger-btn {
+  background: #DC2626;
+  color: #FFFFFF;
+  border-color: #DC2626;
+}
+
+.confirm-danger-btn:hover:not(:disabled) {
+  background: #B91C1C;
+  border-color: #B91C1C;
+}
+
+.confirm-primary-btn {
+  background: #185FA5;
+  color: #FFFFFF;
+  border-color: #185FA5;
+}
+
+.confirm-primary-btn:hover:not(:disabled) {
+  background: #0C447C;
+  border-color: #0C447C;
+}
