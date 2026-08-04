@@ -4,17 +4,22 @@ if (!API_URL) {
   throw new Error('VITE_API_URL is not set. Check your .env file.');
 }
 
-
-
-// Shared helper — extracts a readable error message from any of your backend's response shapes
+// Shared helper — extracts a readable error from any of your backend's response shapes,
+// and returns a full Error object (not just a string) so field-level validation errors
+// can travel with it. err.message is always a display-ready string; err.fields is either
+// a { fieldName: "message" } map (set by handleValidationErrors on 400s) or null.
 async function extractError(response) {
   const errData = await response.json().catch(() => ({}));
-  return (
+
+  const message =
     errData.errors?.map((e) => e.msg).join(", ") ||
     errData.error ||
     errData.message ||
-    `Server error: ${response.status}`
-  );
+    `Server error: ${response.status}`;
+
+  const err = new Error(message);
+  err.fields = errData.fields || null;
+  return err;
 }
 
 /* ------------------------- EMPLOYEES ------------------------- */
@@ -32,7 +37,7 @@ async function extractError(response) {
 // }
 export async function getAllEmployees() {
   const response = await fetch(`${API_URL}/employees`);
-  if (!response.ok) throw new Error(await extractError(response));
+  if (!response.ok) throw await extractError(response);
   return response.json();
 }
 
@@ -49,7 +54,7 @@ export async function getAllEmployees() {
 // }
 export async function getEmployeeById(employeeId) {
   const response = await fetch(`${API_URL}/employees/${employeeId}`);
-  if (!response.ok) throw new Error(await extractError(response));
+  if (!response.ok) throw await extractError(response);
   return response.json();
 }
 
@@ -63,6 +68,7 @@ export async function getEmployeeById(employeeId) {
 //   ppaAttribution, operatingUnit, placeOfAssignment
 // }
 // Response: { message, employeeId }
+// On 400 validation failure: err.fields = { fieldName: "message", ... } for inline form errors
 export async function createEmployee(employeeData) {
   const response = await fetch(`${API_URL}/employees`, {
     method: "POST",
@@ -70,7 +76,7 @@ export async function createEmployee(employeeData) {
     body: JSON.stringify(employeeData),
   });
 
-  if (!response.ok) throw new Error(await extractError(response));
+  if (!response.ok) throw await extractError(response);
   return response.json();
 }
 
@@ -82,13 +88,13 @@ export async function deleteEmployee(employeeId) {
     method: "DELETE",
   });
 
-  if (!response.ok) throw new Error(await extractError(response));
+  if (!response.ok) throw await extractError(response);
   return response.json();
 }
 
 export async function getDropdownOptions() {
   const response = await fetch(`${API_URL}/employees/dropdowns`);
-  if (!response.ok) throw new Error(await extractError(response));
+  if (!response.ok) throw await extractError(response);
   return response.json();
 }
 
@@ -96,6 +102,6 @@ export async function getDropdownOptions() {
 // Response: { statistics, employeeStatus, operatingUnits, gender, upcomingBirthdays, recentPromotions }
 export async function getDashboardStats() {
   const response = await fetch(`${API_URL}/dashboard`);
-  if (!response.ok) throw new Error(await extractError(response));
+  if (!response.ok) throw await extractError(response);
   return response.json();
 }
