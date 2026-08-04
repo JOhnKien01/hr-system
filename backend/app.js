@@ -6,14 +6,13 @@ const authRoutes = require('./middleware/auth');
 const employeeRoutes = require('./routes/employeeRoutes');
 
 const app = express();
+const allowedOrigins = [
+    "http://localhost:5173",
+    "http://192.168.1.65:5173",
+];
+
 app.use(cors({
-    origin: (origin, callback) => {
-        if (!origin || /^http:\/\/(localhost|192\.168\.\d+\.\d+):5173$/.test(origin)) {
-            callback(null, true);
-        } else {
-            callback(new Error('Not allowed by CORS'));
-        }
-    },
+    origin: allowedOrigins,
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true
 }));

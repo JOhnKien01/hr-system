@@ -66,6 +66,7 @@ router.delete('/employees/:id', employeeController.deleteEmployee);
 router.get('/employees/', employeeController.getAllEmployees);
 router.get('/employees/dropdowns', employeeController.getDropdownOptions);
 router.get('/employees/:id', employeeController.getEmployeeById);
-
+router.get('/dashboard', employeeController.getDashboardStats);
 
 module.exports = router;
+
