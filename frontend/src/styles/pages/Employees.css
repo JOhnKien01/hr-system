@@ -3,13 +3,26 @@
 ========================================== */
 
 .employees-page {
+    width: 100%;
+
+    min-width: 0;
+    max-width: 100%;
+
     background: var(--bg-primary);
+
     padding: 20px 24px;
+
     min-height: 100%;
 
     color: var(--text-primary);
 
     font-family: Arial, sans-serif;
+
+    /*
+       Prevent the main Employees page
+       from creating its own scrollbar.
+    */
+    overflow: hidden;
 
     transition:
         background 0.3s ease,
@@ -23,11 +36,14 @@
 
 .employees-toolbar {
     display: flex;
+
     align-items: center;
 
     gap: 12px;
 
     margin-bottom: 16px;
+
+    width: 100%;
 
     flex-wrap: wrap;
 }
@@ -39,17 +55,18 @@
 
 .employees-title {
     display: flex;
+
     align-items: center;
 
     gap: 10px;
 
-    font-size: 22px;
+    margin: 0;
 
     color: var(--text-primary);
 
-    font-weight: 700;
+    font-size: 22px;
 
-    margin: 0;
+    font-weight: 700;
 
     white-space: nowrap;
 }
@@ -89,15 +106,15 @@
 
     padding: 10px 14px;
 
-    border-radius: 20px;
+    border: 1px solid var(--border-color);
 
-    border:
-        1px solid
-        var(--border-color);
+    border-radius: 20px;
 
     background: var(--input-bg);
 
     color: var(--text-primary);
+
+    font-family: Arial, sans-serif;
 
     font-size: 14px;
 
@@ -131,21 +148,21 @@
 
 
 /* ==========================================
-   FILTER
+   FILTERS
 ========================================== */
 
 .employees-filter {
     padding: 10px 14px;
 
-    border-radius: 20px;
+    border: 1px solid var(--border-color);
 
-    border:
-        1px solid
-        var(--border-color);
+    border-radius: 20px;
 
     background: var(--bg-secondary);
 
     color: var(--text-secondary);
+
+    font-family: Arial, sans-serif;
 
     font-size: 14px;
 
@@ -154,7 +171,15 @@
     transition:
         background 0.3s ease,
         color 0.3s ease,
-        border-color 0.3s ease;
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+
+.employees-filter:hover {
+    border-color: var(--primary-color);
+
+    color: var(--text-primary);
 }
 
 
@@ -174,13 +199,6 @@
 }
 
 
-.employees-filter:hover {
-    border-color: var(--primary-color);
-
-    color: var(--text-primary);
-}
-
-
 /* ==========================================
    ADD EMPLOYEE BUTTON
 ========================================== */
@@ -188,15 +206,15 @@
 .add-employee-btn {
     padding: 10px 20px;
 
-    border-radius: 20px;
+    border: 1px solid #185fa5;
 
-    border:
-        1px solid
-        #185fa5;
+    border-radius: 20px;
 
     background: #185fa5;
 
     color: #ffffff;
+
+    font-family: Arial, sans-serif;
 
     font-size: 14px;
 
@@ -236,24 +254,65 @@
 
 
 /* ==========================================
+   TABLE CONTAINER
+========================================== */
+
+.employees-table-container {
+    width: 100%;
+
+    min-width: 0;
+
+    max-width: 100%;
+
+    /*
+       Prevent the table from creating
+       horizontal scrolling on the page.
+    */
+    overflow: hidden;
+}
+
+
+/* ==========================================
    TABLE WRAPPER
 ========================================== */
 
 .employees-table-wrapper {
+    width: 100%;
+
+    min-width: 0;
+
+    max-width: 100%;
+
+    /*
+       IMPORTANT:
+
+       Only this element receives
+       vertical scrolling.
+    */
+    height: calc(100vh - 280px);
+
+    min-height: 350px;
+
+    max-height: 650px;
+
+    overflow-y: auto;
+
+    /*
+       Horizontal scrolling is disabled.
+    */
+    overflow-x: hidden;
+
     background: var(--bg-secondary);
 
-    border:
-        1px solid
-        var(--border-color);
+    border: 1px solid var(--border-color);
 
     border-radius: 12px;
-
-    overflow-x: auto;
-    overflow-y: hidden;
 
     box-shadow:
         0 2px 8px
         var(--card-shadow);
+
+    -webkit-overflow-scrolling: touch;
 
     transition:
         background 0.3s ease,
@@ -263,15 +322,23 @@
 
 
 /* ==========================================
-   TABLE
+   EMPLOYEE TABLE
 ========================================== */
 
 .employees-table {
     width: 100%;
 
+    min-width: 0;
+
+    max-width: 100%;
+
     border-collapse: collapse;
 
-    min-width: 900px;
+    /*
+       Keeps the table inside the
+       available screen width.
+    */
+    table-layout: fixed;
 }
 
 
@@ -280,6 +347,12 @@
 ========================================== */
 
 .employees-table thead {
+    position: sticky;
+
+    top: 0;
+
+    z-index: 5;
+
     background: var(--bg-tertiary);
 
     border-bottom:
@@ -289,21 +362,31 @@
 
 
 .employees-table th {
-    text-align: left;
-
     padding: 12px 16px;
 
+    background: var(--bg-tertiary);
+
+    color: var(--text-primary);
+
     font-size: 13px;
+
+    font-weight: 700;
+
+    text-align: left;
 
     text-transform: uppercase;
 
     letter-spacing: 0.3px;
 
-    color: var(--text-primary);
+    /*
+       Allows long headers to wrap
+       instead of creating horizontal scroll.
+    */
+    white-space: normal;
 
-    font-weight: 700;
+    overflow-wrap: break-word;
 
-    white-space: nowrap;
+    word-break: break-word;
 }
 
 
@@ -314,15 +397,25 @@
 .employees-table td {
     padding: 14px 16px;
 
-    font-size: 14px;
+    background: var(--bg-secondary);
 
     color: var(--text-primary);
+
+    font-size: 14px;
 
     border-bottom:
         1px solid
         var(--border-color);
 
-    background: var(--bg-secondary);
+    /*
+       Prevent long names and positions
+       from expanding the table.
+    */
+    white-space: normal;
+
+    overflow-wrap: break-word;
+
+    word-break: break-word;
 
     transition:
         background 0.2s ease,
@@ -332,21 +425,21 @@
 
 
 /* ==========================================
-   TABLE ROW
+   EMPLOYEE ROW
 ========================================== */
 
-.employees-table tbody tr {
+.employee-row {
+    cursor: pointer;
+
     transition:
         background 0.2s ease;
 }
 
 
-.employees-table tbody tr:hover td {
+.employee-row:hover td {
     background: var(--hover-bg);
 }
 
-
-/* Remove border from last row */
 
 .employees-table tbody tr:last-child td {
     border-bottom: none;
@@ -358,29 +451,31 @@
 ========================================== */
 
 .no-data {
-    text-align: center;
-
     padding: 24px 16px;
+
+    background: var(--bg-secondary);
 
     color: var(--text-muted);
 
     font-style: italic;
 
-    background: var(--bg-secondary);
+    text-align: center;
 }
 
 
 /* ==========================================
-   SCROLLBAR
+   TABLE VERTICAL SCROLLBAR
 ========================================== */
 
 .employees-table-wrapper::-webkit-scrollbar {
-    height: 7px;
+    width: 8px;
 }
 
 
 .employees-table-wrapper::-webkit-scrollbar-track {
     background: var(--bg-tertiary);
+
+    border-radius: 999px;
 }
 
 
@@ -397,13 +492,284 @@
 
 
 /* ==========================================
-   DARK MODE SPECIFIC
+   EMPLOYEE ACTION COLUMN
 ========================================== */
 
-:root[data-theme="dark"] .employees-count-badge {
+.employee-action-header {
+    width: 70px;
+
+    text-align: center !important;
+}
+
+
+.employee-action-cell {
+    width: 70px;
+
+    padding-left: 8px !important;
+
+    padding-right: 8px !important;
+
+    text-align: center;
+}
+
+
+/* ==========================================
+   DELETE BUTTON
+========================================== */
+
+.employee-delete-btn {
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    width: 32px;
+
+    height: 32px;
+
+    padding: 0;
+
+    border: none;
+
+    border-radius: 7px;
+
+    background: transparent;
+
+    color: #dc2626;
+
+    cursor: pointer;
+
+    /*
+       Hidden by default.
+    */
+    opacity: 0;
+
+    visibility: hidden;
+
+    transform: scale(0.85);
+
+    transition:
+        opacity 0.15s ease,
+        visibility 0.15s ease,
+        transform 0.15s ease,
+        background 0.15s ease,
+        color 0.15s ease;
+}
+
+
+/* ==========================================
+   SHOW DELETE BUTTON WHEN ROW IS HOVERED
+========================================== */
+
+.employee-row:hover
+.employee-delete-btn {
+    opacity: 1;
+
+    visibility: visible;
+
+    transform: scale(1);
+}
+
+
+/* ==========================================
+   DELETE BUTTON HOVER
+========================================== */
+
+.employee-delete-btn:hover {
+    background: #fee2e2;
+
+    color: #b91c1c;
+}
+
+
+/* ==========================================
+   DELETE BUTTON ACTIVE
+========================================== */
+
+.employee-delete-btn:active {
+    transform: scale(0.92);
+}
+
+
+/* ==========================================
+   CONTEXT MENU
+========================================== */
+
+.employee-context-menu {
+    min-width: 170px;
+
+    padding: 6px;
+
+    background: var(--bg-secondary);
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 10px;
+
+    box-shadow:
+        0 8px 24px
+        rgba(
+            0,
+            0,
+            0,
+            0.15
+        );
+
+    z-index: 9999;
+
+    animation:
+        contextMenuAppear
+        0.12s ease-out;
+}
+
+
+/* ==========================================
+   CONTEXT MENU BUTTON
+========================================== */
+
+.employee-context-menu button {
+    width: 100%;
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+    padding: 9px 11px;
+
+    border: none;
+
+    border-radius: 7px;
+
+    background: transparent;
+
+    color: var(--text-primary);
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+
+    text-align: left;
+
+    cursor: pointer;
+
+    transition:
+        background 0.15s ease,
+        color 0.15s ease;
+}
+
+
+.employee-context-menu button:hover {
+    background: var(--hover-bg);
+}
+
+
+/* ==========================================
+   CONTEXT MENU ICON
+========================================== */
+
+.context-menu-icon {
+    width: 18px;
+
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    font-size: 14px;
+}
+
+
+/* ==========================================
+   CONTEXT MENU DIVIDER
+========================================== */
+
+.context-menu-divider {
+    height: 1px;
+
+    margin: 5px 4px;
+
+    background: var(--border-color);
+}
+
+
+/* ==========================================
+   CONTEXT MENU DELETE
+========================================== */
+
+.employee-context-menu
+.context-delete {
+    color: #dc2626;
+}
+
+
+.employee-context-menu
+.context-delete:hover {
+    background: #fef2f2;
+
+    color: #b91c1c;
+}
+
+
+/* ==========================================
+   CONTEXT MENU ANIMATION
+========================================== */
+
+@keyframes contextMenuAppear {
+
+    from {
+        opacity: 0;
+
+        transform:
+            scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+
+        transform:
+            scale(1);
+    }
+}
+
+
+/* ==========================================
+   DARK MODE
+========================================== */
+
+:root[data-theme="dark"]
+.employees-count-badge {
     background: #1e3a5f;
 
     color: #93c5fd;
+}
+
+
+:root[data-theme="dark"]
+.employee-delete-btn {
+    color: #f87171;
+}
+
+
+:root[data-theme="dark"]
+.employee-delete-btn:hover {
+    background: #3b1d1d;
+
+    color: #fca5a5;
+}
+
+
+:root[data-theme="dark"]
+.employee-context-menu
+.context-delete:hover {
+    background: #3b1d1d;
+
+    color: #fca5a5;
 }
 
 
@@ -417,13 +783,16 @@
         padding: 18px;
     }
 
+
     .employees-toolbar {
         align-items: stretch;
     }
 
+
     .employees-title {
         width: 100%;
     }
+
 
     .employees-search {
         width: 100%;
@@ -431,12 +800,24 @@
         flex: 1 1 100%;
     }
 
+
     .employees-filter {
         flex: 1;
     }
 
+
     .add-employee-btn {
         flex-shrink: 0;
+    }
+
+
+    .employees-table-wrapper {
+        height:
+            calc(
+                100vh - 330px
+            );
+
+        min-height: 280px;
     }
 }
 
@@ -451,40 +832,76 @@
         padding: 14px;
     }
 
+
     .employees-toolbar {
         gap: 10px;
     }
+
 
     .employees-title {
         font-size: 20px;
     }
 
+
     .employees-search {
         flex: 1 1 100%;
     }
+
 
     .employees-filter {
         flex: 1 1 100%;
     }
 
+
     .add-employee-btn {
         width: 100%;
     }
 
+
     .employees-table-wrapper {
+        height:
+            calc(
+                100vh - 430px
+            );
+
+        min-height: 250px;
+
         border-radius: 10px;
     }
 
+
     .employees-table th {
-        padding: 11px 14px;
+        padding: 11px 10px;
+
+        font-size: 11px;
+    }
+
+
+    .employees-table td {
+        padding: 12px 10px;
 
         font-size: 12px;
     }
 
-    .employees-table td {
-        padding: 12px 14px;
 
-        font-size: 13px;
+    .employee-action-header {
+        width: 55px;
+    }
+
+
+    .employee-action-cell {
+        width: 55px;
+
+        padding-left: 4px !important;
+
+        padding-right: 4px !important;
+    }
+
+
+    .employee-delete-btn {
+        width: 30px;
+
+        height: 30px;
     }
 }
 
@@ -499,9 +916,11 @@
         padding: 12px;
     }
 
+
     .employees-title {
         font-size: 18px;
     }
+
 
     .employees-count-badge {
         font-size: 11px;
@@ -509,6 +928,13 @@
         padding:
             3px
             8px;
+    }
+
+
+    .employee-delete-btn {
+        width: 28px;
+
+        height: 28px;
     }
 }
 
