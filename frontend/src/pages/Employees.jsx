@@ -9,6 +9,7 @@ import "../styles/pages/Employees.css";
 import "../styles/pages/Dashboard.css";
 
 export default function EmployeesPage() {
+
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [operatingUnit, setOperatingUnit] = useState("");
@@ -31,6 +32,7 @@ export default function EmployeesPage() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   };
+
 
   useEffect(() => {
     loadEmployees();
@@ -84,6 +86,7 @@ export default function EmployeesPage() {
   };
 
   return (
+    
     <>
       <Helmet>
         <title>Employees | DOTr Human Resource Information System</title>
@@ -93,6 +96,7 @@ export default function EmployeesPage() {
         <p className="page-description">
           This screen shows a list of all employees in the system.
         </p>
+        
         <div className="employees-page">
           <EmployeeToolbar
             search={search}
