@@ -14,32 +14,27 @@ import { Helmet } from "react-helmet-async";
 import "../styles/pages/Employees.css";
 import "../styles/pages/Dashboard.css";
 
+
 export default function EmployeesPage() {
 
   // ==========================================
   // STATE
   // ==========================================
 
-  const [isOpen, setIsOpen] =
-    useState(false);
+  const [isOpen, setIsOpen] = useState(false);
 
-  const [search, setSearch] =
-    useState("");
+  const [search, setSearch] = useState("");
 
   const [operatingUnit, setOperatingUnit] =
     useState("");
 
-  const [status, setStatus] =
-    useState("");
+  const [status, setStatus] = useState("");
 
-  const [employees, setEmployees] =
-    useState([]);
+  const [employees, setEmployees] = useState([]);
 
-  const [loading, setLoading] =
-    useState(true);
+  const [loading, setLoading] = useState(true);
 
-  const [error, setError] =
-    useState(null);
+  const [error, setError] = useState(null);
 
   const [
     operatingUnitOptions,
@@ -51,25 +46,39 @@ export default function EmployeesPage() {
     setStatusOptions,
   ] = useState([]);
 
+
   // ==========================================
   // LOAD EMPLOYEES
   // ==========================================
 
   const loadEmployees = () => {
+
     setLoading(true);
+
     setError(null);
 
     getAllEmployees()
+
       .then((data) => {
+
         setEmployees(data);
+
       })
+
       .catch((err) => {
+
         setError(err.message);
+
       })
+
       .finally(() => {
+
         setLoading(false);
+
       });
+
   };
+
 
   // ==========================================
   // INITIAL LOAD
@@ -80,6 +89,7 @@ export default function EmployeesPage() {
     loadEmployees();
 
     getDropdownOptions()
+
       .then((data) => {
 
         setOperatingUnitOptions(
@@ -91,6 +101,7 @@ export default function EmployeesPage() {
         );
 
       })
+
       .catch((err) => {
 
         console.error(
@@ -102,8 +113,9 @@ export default function EmployeesPage() {
 
   }, []);
 
+
   // ==========================================
-  // FRONTEND-ONLY DELETE
+  // FRONTEND DELETE
   // ==========================================
 
   const handleDeleteEmployee = (
@@ -120,6 +132,7 @@ export default function EmployeesPage() {
     );
 
   };
+
 
   // ==========================================
   // TABLE COLUMNS
@@ -171,6 +184,7 @@ export default function EmployeesPage() {
 
   ];
 
+
   // ==========================================
   // FILTER EMPLOYEES
   // ==========================================
@@ -181,6 +195,7 @@ export default function EmployeesPage() {
       const searchValue =
         search.toLowerCase();
 
+
       const matchesSearch =
         !search ||
         employee.full_name
@@ -190,15 +205,18 @@ export default function EmployeesPage() {
           ?.toLowerCase()
           .includes(searchValue);
 
+
       const matchesOperatingUnit =
         !operatingUnit ||
         employee.operating_unit_name ===
           operatingUnit;
 
+
       const matchesStatus =
         !status ||
         employee.employment_status_name ===
           status;
+
 
       return (
         matchesSearch &&
@@ -208,45 +226,75 @@ export default function EmployeesPage() {
 
     });
 
+
+  // ==========================================
+  // TOTAL EMPLOYEE COUNT
+  //
+  // This is based on ALL employees,
+  // not the filtered result.
+  // ==========================================
+
+  const totalEmployees =
+    employees.length;
+
+
   // ==========================================
   // EMPLOYEE ADDED
   // ==========================================
 
   const handleEmployeeAdded = () => {
+
     loadEmployees();
+
   };
+
 
   // ==========================================
   // RENDER
   // ==========================================
 
   return (
+
     <>
+
       <Helmet>
+
         <title>
           Employees | DOTr Human Resource
           Information System
         </title>
+
       </Helmet>
+
 
       <div className="page-shell">
 
-        {/* ======================================
+        {/* ====================================
             PAGE TITLE
-        ====================================== */}
+        ==================================== */}
 
-        <h2 className="page-title">
-          Employees
+        <h2 className="page-title employees-page-title">
+
+          <span>
+            Employees
+          </span>
+
+          <span className="employees-total-number">
+            {totalEmployees}
+          </span>
+
         </h2>
 
-        {/* ======================================
-            EMPLOYEE CONTENT
-        ====================================== */}
+        {/* ====================================
+            EMPLOYEE PAGE
+        ==================================== */}
 
         <div className="employees-page">
 
           <EmployeeToolbar
+
             search={search}
+
             setSearch={setSearch}
 
             operatingUnit={
@@ -271,18 +319,16 @@ export default function EmployeesPage() {
               statusOptions
             }
 
-            employeeCount={
-              filteredEmployees.length
-            }
-
             onAddEmployee={() =>
               setIsOpen(true)
             }
+
           />
 
-          {/* ====================================
+
+          {/* ==================================
               ERROR
-          ==================================== */}
+          ================================== */}
 
           {error ? (
 
@@ -299,23 +345,30 @@ export default function EmployeesPage() {
           ) : (
 
             <EmployeeTable
+
               columns={columns}
+
               data={filteredEmployees}
+
               loading={loading}
+
               onDelete={
                 handleDeleteEmployee
               }
+
             />
 
           )}
 
-          {/* ====================================
+
+          {/* ==================================
               ADD EMPLOYEE FORM
-          ==================================== */}
+          ================================== */}
 
           {isOpen && (
 
             <AddForm
+
               onClose={() =>
                 setIsOpen(false)
               }
@@ -323,6 +376,7 @@ export default function EmployeesPage() {
               onEmployeeAdded={
                 handleEmployeeAdded
               }
+
             />
 
           )}
@@ -330,6 +384,8 @@ export default function EmployeesPage() {
         </div>
 
       </div>
+
     </>
+
   );
 }
