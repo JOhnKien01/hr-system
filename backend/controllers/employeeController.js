@@ -16,7 +16,7 @@ const BASE_EMPLOYEE_QUERY = `
     ai.last_promotion,
     ai.employment_status_code,
     es.employment_status_name,
-    pl.item_number,
+    CONCAT('OSEC-DOTrB-', pos.position_code, '-', pl.item_number, '-', pl.plantilla_year) AS plantilla_item_no,
     pl.plantilla_year,
     pl.step,
     pl.position_id,
@@ -231,7 +231,7 @@ exports.getAllEmployees = async (req, res) => {
     let query = `
       SELECT 
         e.employee_id,
-        pl.item_number,
+        CONCAT('OSEC-DOTrB-', pos.position_code, '-', pl.item_number, '-', pl.plantilla_year) AS plantilla_item_no,
         pos.position_title,
         CONCAT(pi.first_name, ' ', 
                COALESCE(CONCAT(pi.middle_name, ' '), ''), 
@@ -279,6 +279,46 @@ exports.getEmployeeById = async (req, res) => {
     }
 
     res.status(200).json(rows[0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+
+// GET /employees/dropdowns — fetches all lookup table options needed by the Add Employee form
+exports.getDropdownOptions = async (req, res) => {
+  try {
+    const [positions] = await pool.query(
+      'SELECT position_id, position_code, position_title FROM positions'
+    );
+    const [areaCodes] = await pool.query(
+      'SELECT area_code, area_name FROM area_codes'
+    );
+    const [areaTypes] = await pool.query(
+      'SELECT area_type_code, area_type_name FROM area_types'
+    );
+    const [positionLevels] = await pool.query(
+      'SELECT position_level_code, position_level_name FROM position_levels'
+    );
+    const [operatingUnits] = await pool.query(
+      'SELECT operating_unit_id, operating_unit_name FROM operating_units'
+    );
+    const [placesOfAssignment] = await pool.query(
+      'SELECT place_id, place_name FROM places_of_assignment'
+    );
+    const [employmentStatuses] = await pool.query(
+      'SELECT employment_status_code, employment_status_name FROM employment_statuses'
+    );
+
+    res.status(200).json({
+      positions,
+      areaCodes,
+      areaTypes,
+      positionLevels,
+      operatingUnits,
+      placesOfAssignment,
+      employmentStatuses,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
