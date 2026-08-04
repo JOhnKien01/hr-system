@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+
 import { useNavigate } from "react-router-dom";
+
 import { Trash2 } from "lucide-react";
 
 import EmployeeRow from "./EmployeeRow";
+
 
 export default function EmployeeTable({
   columns = [],
@@ -11,40 +18,75 @@ export default function EmployeeTable({
   emptyMessage = "No employee records found.",
   onDelete,
 }) {
+
   const navigate = useNavigate();
 
-  const [contextMenu, setContextMenu] = useState(null);
-  const contextMenuRef = useRef(null);
+
+  const [
+    contextMenu,
+    setContextMenu,
+  ] = useState(null);
+
+
+  const contextMenuRef =
+    useRef(null);
+
 
   // ==========================================
   // RIGHT CLICK EMPLOYEE
   // ==========================================
 
-  const handleContextMenu = (event, employee) => {
+  const handleContextMenu = (
+    event,
+    employee
+  ) => {
+
     event.preventDefault();
+
     event.stopPropagation();
+
+
+    /*
+      Only one context menu exists.
+
+      Right-clicking another employee
+      replaces the previous employee menu.
+    */
 
     setContextMenu({
       employee,
       x: event.clientX,
       y: event.clientY,
     });
+
   };
+
 
   // ==========================================
   // CLOSE CONTEXT MENU
   // ==========================================
 
   useEffect(() => {
+
     const handleOutsideClick = () => {
+
       setContextMenu(null);
+
     };
+
 
     const handleScroll = () => {
+
       setContextMenu(null);
+
     };
 
-    document.addEventListener("click", handleOutsideClick);
+
+    document.addEventListener(
+      "click",
+      handleOutsideClick
+    );
+
 
     document.addEventListener(
       "scroll",
@@ -52,28 +94,38 @@ export default function EmployeeTable({
       true
     );
 
+
     return () => {
+
       document.removeEventListener(
         "click",
         handleOutsideClick
       );
+
 
       document.removeEventListener(
         "scroll",
         handleScroll,
         true
       );
+
     };
+
   }, []);
+
 
   // ==========================================
   // DELETE EMPLOYEE
   // ==========================================
 
-  const handleDelete = (employee) => {
+  const handleDelete = (
+    employee
+  ) => {
+
     if (!employee) {
       return;
     }
+
 
     const employeeName =
       employee.full_name ||
@@ -81,69 +133,105 @@ export default function EmployeeTable({
       employee.plantilla_item_no ||
       "this employee";
 
-    const confirmed = window.confirm(
-      `Are you sure you want to delete ${employeeName}?`
-    );
+
+    const confirmed =
+      window.confirm(
+        `Are you sure you want to delete ${employeeName}?`
+      );
+
 
     if (!confirmed) {
       return;
     }
 
-    // Frontend only for now
-    onDelete?.(employee.employee_id);
+
+    /*
+      FRONTEND ONLY.
+
+      No API request is made yet.
+    */
+
+    onDelete?.(
+      employee.employee_id
+    );
+
   };
 
+
   // ==========================================
-  // OPEN EMPLOYEE
+  // OPEN
   // ==========================================
 
   const handleOpen = () => {
+
     if (!contextMenu?.employee) {
       return;
     }
 
+
     const employeeId =
       contextMenu.employee.employee_id;
 
+
     setContextMenu(null);
 
-    navigate(`/employee/${employeeId}`);
+
+    navigate(
+      `/employee/${employeeId}`
+    );
+
   };
 
+
   // ==========================================
-  // EDIT EMPLOYEE
+  // EDIT
   // ==========================================
 
   const handleEdit = () => {
+
     if (!contextMenu?.employee) {
       return;
     }
 
+
     const employeeId =
       contextMenu.employee.employee_id;
 
+
     setContextMenu(null);
 
-    navigate(`/employee/${employeeId}/edit`);
+
+    navigate(
+      `/employee/${employeeId}/edit`
+    );
+
   };
+
 
   // ==========================================
   // DELETE FROM CONTEXT MENU
   // ==========================================
 
   const handleContextDelete = () => {
-    const employee = contextMenu?.employee;
+
+    const employee =
+      contextMenu?.employee;
+
 
     setContextMenu(null);
 
+
     handleDelete(employee);
+
   };
+
 
   // ==========================================
   // KEEP CONTEXT MENU INSIDE SCREEN
   // ==========================================
 
   useEffect(() => {
+
     if (
       !contextMenu ||
       !contextMenuRef.current
@@ -151,70 +239,108 @@ export default function EmployeeTable({
       return;
     }
 
-    const menu = contextMenuRef.current;
-    const rect = menu.getBoundingClientRect();
 
-    let x = contextMenu.x;
-    let y = contextMenu.y;
+    const menu =
+      contextMenuRef.current;
+
+
+    const rect =
+      menu.getBoundingClientRect();
+
+
+    let x =
+      contextMenu.x;
+
+
+    let y =
+      contextMenu.y;
+
 
     if (
       x + rect.width >
       window.innerWidth
     ) {
+
       x =
         window.innerWidth -
         rect.width -
         10;
+
     }
+
 
     if (
       y + rect.height >
       window.innerHeight
     ) {
+
       y =
         window.innerHeight -
         rect.height -
         10;
+
     }
+
 
     menu.style.left =
       `${Math.max(10, x)}px`;
 
+
     menu.style.top =
       `${Math.max(10, y)}px`;
+
   }, [contextMenu]);
 
+
   return (
+
     <>
-      {/* ==========================================
+
+      {/* ========================================
           TABLE
-      ========================================== */}
+      ======================================== */}
 
       <div className="employees-table-container">
+
         <div className="employees-table-wrapper">
 
           <table className="employees-table">
 
+            {/* ==================================
+                TABLE HEADER
+            ================================== */}
+
             <thead>
+
               <tr>
+
                 {columns.map((column) => (
+
                   <th key={column.key}>
                     {column.label}
                   </th>
+
                 ))}
 
-                {/* ACTION COLUMN */}
 
                 <th className="employee-action-header">
-                  
                 </th>
+
               </tr>
+
             </thead>
+
+
+            {/* ==================================
+                TABLE BODY
+            ================================== */}
 
             <tbody>
 
               {loading ? (
+
                 <tr>
+
                   <td
                     colSpan={
                       columns.length + 1
@@ -223,6 +349,7 @@ export default function EmployeeTable({
                   >
                     Loading employees...
                   </td>
+
                 </tr>
 
               ) : data.length > 0 ? (
@@ -230,9 +357,14 @@ export default function EmployeeTable({
                 data.map((row) => (
 
                   <EmployeeRow
-                    key={row.employee_id}
+                    key={
+                      row.employee_id
+                    }
+
                     row={row}
+
                     columns={columns}
+
                     onContextMenu={
                       handleContextMenu
                     }
@@ -247,6 +379,7 @@ export default function EmployeeTable({
               ) : (
 
                 <tr>
+
                   <td
                     colSpan={
                       columns.length + 1
@@ -255,6 +388,7 @@ export default function EmployeeTable({
                   >
                     {emptyMessage}
                   </td>
+
                 </tr>
 
               )}
@@ -264,16 +398,19 @@ export default function EmployeeTable({
           </table>
 
         </div>
+
       </div>
 
-      {/* ==========================================
-          RIGHT CLICK CONTEXT MENU
-      ========================================== */}
+
+      {/* ========================================
+          RIGHT CLICK MENU
+      ======================================== */}
 
       {contextMenu && (
 
         <div
           ref={contextMenuRef}
+
           className="employee-context-menu"
 
           style={{
@@ -291,10 +428,13 @@ export default function EmployeeTable({
           }
         >
 
+          {/* OPEN */}
+
           <button
             type="button"
             onClick={handleOpen}
           >
+
             <span className="context-menu-icon">
               ↗
             </span>
@@ -302,12 +442,17 @@ export default function EmployeeTable({
             <span>
               Open
             </span>
+
           </button>
+
+
+          {/* EDIT */}
 
           <button
             type="button"
             onClick={handleEdit}
           >
+
             <span className="context-menu-icon">
               ✎
             </span>
@@ -315,22 +460,35 @@ export default function EmployeeTable({
             <span>
               Edit
             </span>
+
           </button>
 
+
+          {/* DIVIDER */}
+
           <div className="context-menu-divider" />
+
+
+          {/* DELETE */}
 
           <button
             type="button"
             className="context-delete"
-            onClick={handleContextDelete}
+            onClick={
+              handleContextDelete
+            }
           >
+
             <span className="context-menu-icon">
+
               <Trash2 size={15} />
+
             </span>
 
             <span>
               Delete
             </span>
+
           </button>
 
         </div>
@@ -338,5 +496,6 @@ export default function EmployeeTable({
       )}
 
     </>
+
   );
 }
