@@ -6,6 +6,7 @@
     width: 100%;
 
     min-width: 0;
+
     max-width: 100%;
 
     background: var(--bg-primary);
@@ -18,15 +19,63 @@
 
     font-family: Arial, sans-serif;
 
-    /*
-       Prevent the main Employees page
-       from creating its own scrollbar.
-    */
     overflow: hidden;
 
     transition:
         background 0.3s ease,
         color 0.3s ease;
+}
+
+
+/* ==========================================
+   PAGE TITLE + TOTAL COUNT
+========================================== */
+
+.employees-page-title {
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+    margin: 0;
+
+    color: var(--text-primary);
+
+    line-height: 1.2;
+}
+
+
+/* ==========================================
+   TOTAL EMPLOYEE NUMBER
+========================================== */
+
+.employees-total-number {
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    min-width: 50px;
+
+    height: 30px;
+
+    padding: 0 9px;
+
+    border-radius: 999px;
+
+    background: #e6f1fb;
+
+    color: #185fa5;
+
+    font-family: Arial, sans-serif;
+
+    font-size: 20px;
+
+    font-weight: 800;
+
+    line-height: 1;
 }
 
 
@@ -41,57 +90,11 @@
 
     gap: 12px;
 
-    margin-bottom: 16px;
-
     width: 100%;
 
+    margin-bottom: 16px;
+
     flex-wrap: wrap;
-}
-
-
-/* ==========================================
-   TITLE
-========================================== */
-
-.employees-title {
-    display: flex;
-
-    align-items: center;
-
-    gap: 10px;
-
-    margin: 0;
-
-    color: var(--text-primary);
-
-    font-size: 22px;
-
-    font-weight: 700;
-
-    white-space: nowrap;
-}
-
-
-/* ==========================================
-   EMPLOYEE COUNT
-========================================== */
-
-.employees-count-badge {
-    background: #e6f1fb;
-
-    color: #185fa5;
-
-    font-size: 13px;
-
-    font-weight: 600;
-
-    padding: 3px 10px;
-
-    border-radius: 999px;
-
-    line-height: 1.4;
-
-    white-space: nowrap;
 }
 
 
@@ -148,7 +151,7 @@
 
 
 /* ==========================================
-   FILTERS
+   FILTER
 ========================================== */
 
 .employees-filter {
@@ -264,10 +267,6 @@
 
     max-width: 100%;
 
-    /*
-       Prevent the table from creating
-       horizontal scrolling on the page.
-    */
     overflow: hidden;
 }
 
@@ -283,23 +282,14 @@
 
     max-width: 100%;
 
-    /*
-       IMPORTANT:
-
-       Only this element receives
-       vertical scrolling.
-    */
     height: calc(100vh - 280px);
 
-    min-height: 350px;
+    min-height: 300px;
 
     max-height: 650px;
 
     overflow-y: auto;
 
-    /*
-       Horizontal scrolling is disabled.
-    */
     overflow-x: hidden;
 
     background: var(--bg-secondary);
@@ -322,7 +312,7 @@
 
 
 /* ==========================================
-   EMPLOYEE TABLE
+   TABLE
 ========================================== */
 
 .employees-table {
@@ -334,10 +324,6 @@
 
     border-collapse: collapse;
 
-    /*
-       Keeps the table inside the
-       available screen width.
-    */
     table-layout: fixed;
 }
 
@@ -378,10 +364,6 @@
 
     letter-spacing: 0.3px;
 
-    /*
-       Allows long headers to wrap
-       instead of creating horizontal scroll.
-    */
     white-space: normal;
 
     overflow-wrap: break-word;
@@ -407,10 +389,6 @@
         1px solid
         var(--border-color);
 
-    /*
-       Prevent long names and positions
-       from expanding the table.
-    */
     white-space: normal;
 
     overflow-wrap: break-word;
@@ -464,7 +442,7 @@
 
 
 /* ==========================================
-   TABLE VERTICAL SCROLLBAR
+   TABLE SCROLLBAR
 ========================================== */
 
 .employees-table-wrapper::-webkit-scrollbar {
@@ -492,7 +470,7 @@
 
 
 /* ==========================================
-   EMPLOYEE ACTION COLUMN
+   ACTION COLUMN
 ========================================== */
 
 .employee-action-header {
@@ -540,9 +518,6 @@
 
     cursor: pointer;
 
-    /*
-       Hidden by default.
-    */
     opacity: 0;
 
     visibility: hidden;
@@ -559,7 +534,7 @@
 
 
 /* ==========================================
-   SHOW DELETE BUTTON WHEN ROW IS HOVERED
+   SHOW DELETE ON HOVER
 ========================================== */
 
 .employee-row:hover
@@ -573,7 +548,7 @@
 
 
 /* ==========================================
-   DELETE BUTTON HOVER
+   DELETE HOVER
 ========================================== */
 
 .employee-delete-btn:hover {
@@ -584,7 +559,7 @@
 
 
 /* ==========================================
-   DELETE BUTTON ACTIVE
+   DELETE ACTIVE
 ========================================== */
 
 .employee-delete-btn:active {
@@ -699,7 +674,7 @@
 
 
 /* ==========================================
-   CONTEXT MENU DELETE
+   CONTEXT DELETE
 ========================================== */
 
 .employee-context-menu
@@ -735,6 +710,7 @@
         transform:
             scale(1);
     }
+
 }
 
 
@@ -743,7 +719,7 @@
 ========================================== */
 
 :root[data-theme="dark"]
-.employees-count-badge {
+.employees-total-number {
     background: #1e3a5f;
 
     color: #93c5fd;
@@ -789,11 +765,6 @@
     }
 
 
-    .employees-title {
-        width: 100%;
-    }
-
-
     .employees-search {
         width: 100%;
 
@@ -819,6 +790,7 @@
 
         min-height: 280px;
     }
+
 }
 
 
@@ -835,11 +807,6 @@
 
     .employees-toolbar {
         gap: 10px;
-    }
-
-
-    .employees-title {
-        font-size: 20px;
     }
 
 
@@ -903,6 +870,7 @@
 
         height: 30px;
     }
+
 }
 
 
@@ -917,17 +885,19 @@
     }
 
 
-    .employees-title {
-        font-size: 18px;
+    .employees-page-title {
+        gap: 8px;
     }
 
 
-    .employees-count-badge {
-        font-size: 11px;
+    .employees-total-number {
+        min-width: 27px;
 
-        padding:
-            3px
-            8px;
+        height: 23px;
+
+        padding: 0 7px;
+
+        font-size: 12px;
     }
 
 
@@ -936,6 +906,7 @@
 
         height: 28px;
     }
+
 }
 
 
