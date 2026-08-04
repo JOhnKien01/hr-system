@@ -64,6 +64,8 @@ const validateEmployee = [
 router.post('/employees', validateEmployee, handleValidationErrors, employeeController.createEmployee);
 router.delete('/employees/:id', employeeController.deleteEmployee);
 router.get('/employees/', employeeController.getAllEmployees);
+router.get('/employees/dropdowns', employeeController.getDropdownOptions);
 router.get('/employees/:id', employeeController.getEmployeeById);
+
 
 module.exports = router;
