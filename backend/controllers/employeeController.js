@@ -323,3 +323,121 @@ exports.getDropdownOptions = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
+// GET /dashboard — aggregated stats for the Overview page
+exports.getDashboardStats = async (req, res) => {
+  try {
+    // ---- KPI cards ----
+    const [[{ total }]] = await pool.query(
+      `SELECT COUNT(*) AS total FROM employees WHERE is_deleted = 0`
+    );
+
+    const [[{ permanent }]] = await pool.query(
+      `SELECT COUNT(*) AS permanent
+       FROM employees e
+       JOIN appointment_information ai ON ai.employee_id = e.employee_id
+       JOIN employment_statuses es ON es.employment_status_code = ai.employment_status_code
+       WHERE e.is_deleted = 0 AND LOWER(es.employment_status_name) LIKE '%perman%'`
+    );
+
+    const [[{ promotions }]] = await pool.query(
+      `SELECT COUNT(*) AS promotions
+       FROM employees e
+       JOIN appointment_information ai ON ai.employee_id = e.employee_id
+       WHERE e.is_deleted = 0
+         AND ai.last_promotion IS NOT NULL
+         AND YEAR(ai.last_promotion) = YEAR(CURDATE())`
+    );
+
+    // NOTE: "Vacant Plantilla" can't be computed yet — there's no master
+    // plantilla-items table listing ALL item numbers (filled + unfilled),
+    // only records for employees who already occupy one. Hardcoded to 0
+    // until that table exists. See note below the code block.
+    const vacantPlantilla = 0;
+
+    // ---- Employee Status distribution ----
+    const [employeeStatus] = await pool.query(
+      `SELECT es.employment_status_name AS label, COUNT(*) AS count
+       FROM employees e
+       JOIN appointment_information ai ON ai.employee_id = e.employee_id
+       JOIN employment_statuses es ON es.employment_status_code = ai.employment_status_code
+       WHERE e.is_deleted = 0
+       GROUP BY es.employment_status_name`
+    );
+
+    // ---- Operating Units distribution ----
+    const [operatingUnits] = await pool.query(
+      `SELECT ou.operating_unit_name AS label, COUNT(*) AS count
+       FROM employees e
+       JOIN assignment_information asg ON asg.employee_id = e.employee_id
+       JOIN operating_units ou ON ou.operating_unit_id = asg.operating_unit_id
+       WHERE e.is_deleted = 0
+       GROUP BY ou.operating_unit_name`
+    );
+
+    // ---- Gender distribution ----
+    const [gender] = await pool.query(
+      `SELECT pi.sex AS label, COUNT(*) AS count
+       FROM employees e
+       JOIN personal_information pi ON pi.employee_id = e.employee_id
+       WHERE e.is_deleted = 0
+       GROUP BY pi.sex`
+    );
+
+    // ---- Upcoming birthdays (next occurrence, wraps into next year) ----
+    const [upcomingBirthdays] = await pool.query(
+      `SELECT id, name, position, DATE_FORMAT(next_birthday, '%b %d') AS date
+       FROM (
+         SELECT
+           e.employee_id AS id,
+           CONCAT(pi.first_name, ' ', pi.last_name) AS name,
+           pos.position_title AS position,
+           CASE
+             WHEN DATE_ADD(pi.date_of_birth, INTERVAL (YEAR(CURDATE()) - YEAR(pi.date_of_birth)) YEAR) < CURDATE()
+               THEN DATE_ADD(pi.date_of_birth, INTERVAL (YEAR(CURDATE()) - YEAR(pi.date_of_birth) + 1) YEAR)
+             ELSE DATE_ADD(pi.date_of_birth, INTERVAL (YEAR(CURDATE()) - YEAR(pi.date_of_birth)) YEAR)
+           END AS next_birthday
+         FROM employees e
+         JOIN personal_information pi ON pi.employee_id = e.employee_id
+         JOIN plantilla_information pl ON pl.employee_id = e.employee_id
+         JOIN positions pos ON pos.position_id = pl.position_id
+         WHERE e.is_deleted = 0 AND pi.date_of_birth IS NOT NULL
+       ) AS bdays
+       ORDER BY next_birthday ASC
+       LIMIT 6`
+    );
+
+    // ---- Recent promotions ----
+    const [recentPromotions] = await pool.query(
+      `SELECT
+         e.employee_id AS id,
+         CONCAT(pi.first_name, ' ', pi.last_name) AS name,
+         pos.position_title AS position,
+         DATE_FORMAT(ai.last_promotion, '%b %d') AS date
+       FROM employees e
+       JOIN personal_information pi ON pi.employee_id = e.employee_id
+       JOIN appointment_information ai ON ai.employee_id = e.employee_id
+       JOIN plantilla_information pl ON pl.employee_id = e.employee_id
+       JOIN positions pos ON pos.position_id = pl.position_id
+       WHERE e.is_deleted = 0 AND ai.last_promotion IS NOT NULL
+       ORDER BY ai.last_promotion DESC
+       LIMIT 6`
+    );
+
+    res.status(200).json({
+      statistics: {
+        totalEmployees: total,
+        permanent,
+        vacantPlantilla,
+        promotions,
+      },
+      employeeStatus,
+      operatingUnits,
+      gender,
+      upcomingBirthdays,
+      recentPromotions,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};

@@ -91,3 +91,11 @@ export async function getDropdownOptions() {
   if (!response.ok) throw new Error(await extractError(response));
   return response.json();
 }
+
+// GET /dashboard — matches employeeController.getDashboardStats
+// Response: { statistics, employeeStatus, operatingUnits, gender, upcomingBirthdays, recentPromotions }
+export async function getDashboardStats() {
+  const response = await fetch(`${API_URL}/dashboard`);
+  if (!response.ok) throw new Error(await extractError(response));
+  return response.json();
+}
