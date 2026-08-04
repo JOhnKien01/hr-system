@@ -77,7 +77,8 @@ exports.createEmployee = async (req, res) => {
       effectiveDate
     } = req.body;
 
-    const lastPromotion = dateOfLastPromotion || null; 
+    // dateOfLastPromotion is now required by the validator, so no fallback
+    // to null is needed here anymore — it's guaranteed present at this point.
 
     const [existingEmployee] = await connection.query(
       `SELECT employee_id FROM personal_information
@@ -136,7 +137,7 @@ exports.createEmployee = async (req, res) => {
       [
         result.insertId,
         dateOriginalAppointment,
-        lastPromotion,
+        dateOfLastPromotion,
         status
       ]
     );
@@ -352,7 +353,7 @@ exports.getDashboardStats = async (req, res) => {
     // NOTE: "Vacant Plantilla" can't be computed yet — there's no master
     // plantilla-items table listing ALL item numbers (filled + unfilled),
     // only records for employees who already occupy one. Hardcoded to 0
-    // until that table exists. See note below the code block.
+    // until that table exists.
     const vacantPlantilla = 0;
 
     // ---- Employee Status distribution ----

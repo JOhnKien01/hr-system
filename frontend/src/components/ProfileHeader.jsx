@@ -68,9 +68,6 @@ export default function ProfileHeader({ employee }) {
 
       <div className="profile-right">
 
-        <span className={getStatusClass(employee.status)}>
-          {employee.status}
-        </span>
 
         <button className="profile-btn export-btn">
 
