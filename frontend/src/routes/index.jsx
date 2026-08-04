@@ -10,6 +10,7 @@ import ResetPassword from "../pages/Resetpassword";
 import DropdownOptionsPage from "../pages/DropdownOptionPage";
 import BackupRecoveryPage from "../pages/BackupRecoveryPage";
 import ContactItSupport from "../pages/ContactItSupport";
+ 
 
 import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
@@ -54,7 +55,7 @@ export const router = createBrowserRouter([
           },
           {
             path: "/history",
-            element: <UnderMaintenance />,
+            element: <History />,
           },
           {
             path: "/settings",
