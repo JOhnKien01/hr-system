@@ -4,6 +4,8 @@ if (!API_URL) {
   throw new Error('VITE_API_URL is not set. Check your .env file.');
 }
 
+
+
 // Shared helper — extracts a readable error message from any of your backend's response shapes
 async function extractError(response) {
   const errData = await response.json().catch(() => ({}));
