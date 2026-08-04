@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
+
 import LoginPage from "../pages/LoginPage";
 import Dashboard from "../pages/Dashboard";
 import Employees from "../pages/Employees";
@@ -10,37 +11,51 @@ import ResetPassword from "../pages/Resetpassword";
 import DropdownOptionsPage from "../pages/DropdownOptionPage";
 import BackupRecoveryPage from "../pages/BackupRecoveryPage";
 import ContactItSupport from "../pages/ContactItSupport";
- 
+import NotFound from "../pages/NotFound";
 
 import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
 import MainLayout from "../layout/mainlayout";
+
+
 export const router = createBrowserRouter([
+
+  
+  // PUBLIC ROUTES
   {
     element: <PublicRoute />,
+
     children: [
       {
         path: "/",
         element: <LoginPage />,
       },
-       {
-            path: "/reset-password",
-            element: <ResetPassword />,
-          },
+      {
+        path: "/reset-password",
+        element: <ResetPassword />,
+      },
+      {
+        path: "/contact-it-support",
+        element: <ContactItSupport />,
+      },
+      {
+        path: "/not-found",
+        element: <NotFound />,
+      },
 
-        {
-            path: "/contact-it-support",
-            element: <ContactItSupport />,
-        },
     ],
   },
-  // Protected Routes
+  // PROTECTED ROUTES
   {
     element: <ProtectedRoute />,
+
     children: [
+
       {
         element: <MainLayout />,
+
         children: [
+
           {
             path: "/dashboard",
             element: <Dashboard />,
@@ -60,32 +75,48 @@ export const router = createBrowserRouter([
           {
             path: "/settings",
             element: <Settings />,
+
             children: [
+
               {
                 index: true,
-                element: <Navigate to="dropdown-options" replace />,
+                element: (
+                  <Navigate
+                    to="dropdown-options"
+                    replace
+                  />
+                ),
               },
+
               {
                 path: "dropdown-options",
                 element: <DropdownOptionsPage />,
               },
+
               {
                 path: "backup-recovery",
                 element: <BackupRecoveryPage />,
               },
+
             ],
           },
+
+          // UNDER MAINTENANCE
+    
           {
             path: "/under-maintenance",
             element: <UnderMaintenance />,
           },
+
         ],
       },
+
     ],
   },
-  // Catch all unknown routes
+
   {
     path: "*",
     element: <Navigate to="/not-found" replace />,
   },
+
 ]);
