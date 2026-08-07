@@ -1,0 +1,869 @@
+/* ==========================================
+    LOADER TITLE
+========================================== */
+
+
+.loader-header {
+    width: 100%;
+
+    display: flex;
+    flex-direction: column;
+
+    align-items: flex-start;
+
+    text-align: left;
+
+    padding-left: 10px;
+
+    margin-bottom: 30px;
+}
+
+
+.loader-title {
+    width: 310px;
+    max-width: 70%;
+
+    height: 40px;
+
+    margin: 0 0 12px;
+
+    padding: 0 12px;
+
+    border-radius: 7px;
+
+    display: flex;
+    align-items: center;
+
+    justify-content: flex-start;
+
+    text-align: left;
+
+    box-sizing: border-box;
+}
+
+
+.loader-message {
+    width: 520px;
+    max-width: 90%;
+
+    height: 30px;
+
+    margin: 0;
+
+    padding: 0 12px;
+
+    border-radius: 5px;
+
+    display: flex;
+    align-items: center;
+
+    justify-content: flex-start;
+
+    text-align: left;
+
+    box-sizing: border-box;
+}
+
+
+
+/* ==========================================
+   GENERIC LOADER
+========================================== */
+
+.loader {
+    width: 100%;
+    box-sizing: border-box;
+    color: var(--text-primary);
+    animation:
+        loaderFadeIn 0.3s ease;
+}
+
+
+/* ==========================================
+   SKELETON BASE
+========================================== */
+
+.loader-skeleton {
+    background:
+        linear-gradient(
+            90deg,
+            var(--bg-tertiary) 25%,
+            var(--hover-bg) 50%,
+            var(--bg-tertiary) 75%
+        );
+
+    background-size:
+        200% 100%;
+
+    animation:
+        loaderShimmer 1.5s ease-in-out infinite;
+
+    border-radius: 8px;
+}
+
+
+/* ==========================================
+   HEADER
+========================================== */
+
+.loader-header {
+    margin-bottom: 30px;
+}
+
+
+.loader-header-title {
+    width: 300px;
+
+    max-width: 80%;
+
+    height: 32px;
+
+    margin-bottom: 12px;
+
+    border-radius: 8px;
+}
+
+
+.loader-header-description {
+    width: 560px;
+
+    max-width: 90%;
+
+    height: 16px;
+
+    border-radius: 6px;
+}
+
+
+/* ==========================================
+   STATISTICS GRID
+========================================== */
+
+.loader-stats-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            4,
+            minmax(0, 1fr)
+        );
+
+    gap: 22px;
+
+    margin-bottom: 30px;
+}
+
+
+/* ==========================================
+   STAT CARD
+========================================== */
+
+.loader-stat-card {
+    display: flex;
+
+    align-items: center;
+
+    gap: 20px;
+
+    min-height: 110px;
+
+    padding: 22px;
+
+    background:
+        var(--bg-secondary);
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 18px;
+
+    box-shadow:
+        0 8px 20px
+        var(--card-shadow);
+
+    box-sizing: border-box;
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+
+/* ==========================================
+   STAT ICON
+========================================== */
+
+.loader-stat-icon {
+    width: 65px;
+
+    height: 65px;
+
+    flex-shrink: 0;
+
+    border-radius: 16px;
+}
+
+
+/* ==========================================
+   STAT CONTENT
+========================================== */
+
+.loader-stat-content {
+    flex: 1;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 10px;
+}
+
+
+.loader-stat-label {
+    width: 100px;
+
+    height: 14px;
+
+    border-radius: 5px;
+}
+
+
+.loader-stat-number {
+    width: 70px;
+
+    height: 28px;
+
+    border-radius: 6px;
+}
+
+
+/* ==========================================
+   CHART GRID
+========================================== */
+
+.loader-chart-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(0, 1fr)
+        );
+
+    gap: 24px;
+
+    margin-bottom: 30px;
+}
+
+
+/* ==========================================
+   GENERIC CARD
+========================================== */
+
+.loader-card {
+    min-width: 0;
+
+    min-height: 380px;
+
+    padding: 22px;
+
+    background:
+        var(--bg-secondary);
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 20px;
+
+    box-shadow:
+        0 8px 20px
+        var(--card-shadow);
+
+    box-sizing: border-box;
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+
+/* ==========================================
+   CARD HEADER
+========================================== */
+
+.loader-card-header {
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    gap: 15px;
+
+    margin-bottom: 20px;
+}
+
+
+.loader-card-title {
+    width: 170px;
+
+    height: 20px;
+
+    border-radius: 6px;
+}
+
+
+.loader-card-subtitle {
+    width: 100px;
+
+    height: 14px;
+
+    border-radius: 5px;
+}
+
+
+/* ==========================================
+   CHART
+========================================== */
+
+.loader-chart {
+    width: 100%;
+
+    height: 300px;
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+}
+
+
+.loader-chart-shape {
+    width: 85%;
+
+    height: 240px;
+
+    border-radius: 14px;
+}
+
+
+/* ==========================================
+   BOTTOM GRID
+========================================== */
+
+.loader-bottom-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            3,
+            minmax(0, 1fr)
+        );
+
+    gap: 24px;
+
+    margin-bottom: 30px;
+}
+
+
+/* ==========================================
+   BOTTOM CARDS
+========================================== */
+
+.loader-bottom-grid .loader-card {
+    height: 420px;
+
+    min-height: 420px;
+
+    display: flex;
+
+    flex-direction: column;
+}
+
+
+/* ==========================================
+   DOUGHNUT SKELETON
+========================================== */
+
+.loader-doughnut {
+    flex: 1;
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+}
+
+
+.loader-doughnut::before {
+    content: "";
+
+    width: 190px;
+
+    height: 190px;
+
+    border-radius: 50%;
+
+    background:
+        conic-gradient(
+            var(--hover-bg),
+            var(--bg-tertiary),
+            var(--hover-bg)
+        );
+
+    animation:
+        loaderDoughnutSpin 3s linear infinite;
+}
+
+
+.loader-doughnut-inner {
+    position: absolute;
+
+    width: 105px;
+
+    height: 105px;
+
+    background:
+        var(--bg-secondary);
+
+    border-radius: 50%;
+}
+
+
+/* ==========================================
+   LIST
+========================================== */
+
+.loader-list {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 14px;
+
+    flex: 1;
+}
+
+
+.loader-list-item {
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    gap: 16px;
+
+    padding:
+        16px
+        18px;
+
+    background:
+        var(--bg-tertiary);
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 14px;
+
+    box-sizing: border-box;
+}
+
+
+.loader-list-info {
+    flex: 1;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 8px;
+
+    min-width: 0;
+}
+
+
+.loader-list-name {
+    width: 140px;
+
+    height: 15px;
+}
+
+
+.loader-list-position {
+    width: 100px;
+
+    height: 12px;
+}
+
+
+.loader-list-date {
+    width: 65px;
+
+    height: 26px;
+
+    border-radius: 999px;
+}
+
+
+/* ==========================================
+   LOADING STATUS
+========================================== */
+
+.loader-status {
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    gap: 12px;
+
+    padding:
+        18px
+        20px;
+
+    margin-top: 5px;
+
+    background:
+        var(--bg-secondary);
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 14px;
+
+    box-shadow:
+        0 5px 15px
+        var(--card-shadow);
+
+    text-align: left;
+}
+
+
+/* ==========================================
+   SPINNER
+========================================== */
+
+.loader-spinner {
+    width: 20px;
+
+    height: 20px;
+
+    flex-shrink: 0;
+
+    border:
+        3px solid
+        var(--hover-bg);
+
+    border-top-color:
+        var(--primary-color);
+
+    border-radius: 50%;
+
+    animation:
+        loaderSpin 0.8s linear infinite;
+}
+
+
+/* ==========================================
+   STATUS TITLE
+========================================== */
+
+.loader-status h3 {
+    margin:
+        0
+        0
+        3px;
+
+    color:
+        var(--text-primary);
+
+    font-size: 14px;
+
+    font-weight: 700;
+}
+
+
+/* ==========================================
+   STATUS MESSAGE
+========================================== */
+
+.loader-status p {
+    margin: 0;
+
+    color:
+        var(--text-muted);
+
+    font-size: 12px;
+
+    line-height: 1.5;
+}
+
+
+/* ==========================================
+   SHIMMER
+========================================== */
+
+@keyframes loaderShimmer {
+
+    0% {
+        background-position:
+            200% 0;
+    }
+
+    100% {
+        background-position:
+            -200% 0;
+    }
+
+}
+
+
+/* ==========================================
+   SPINNER
+========================================== */
+
+@keyframes loaderSpin {
+
+    from {
+        transform:
+            rotate(0deg);
+    }
+
+    to {
+        transform:
+            rotate(360deg);
+    }
+
+}
+
+
+/* ==========================================
+   DOUGHNUT ANIMATION
+========================================== */
+
+@keyframes loaderDoughnutSpin {
+
+    from {
+        transform:
+            rotate(0deg);
+    }
+
+    to {
+        transform:
+            rotate(360deg);
+    }
+
+}
+
+
+/* ==========================================
+   FADE IN
+========================================== */
+
+@keyframes loaderFadeIn {
+
+    from {
+        opacity: 0;
+
+        transform:
+            translateY(5px);
+    }
+
+    to {
+        opacity: 1;
+
+        transform:
+            translateY(0);
+    }
+
+}
+
+
+/* ==========================================
+   TABLET
+========================================== */
+
+@media (max-width: 1100px) {
+
+    .loader-stats-grid {
+        grid-template-columns:
+            repeat(
+                2,
+                minmax(0, 1fr)
+            );
+    }
+
+
+    .loader-chart-grid {
+        grid-template-columns: 1fr;
+    }
+
+
+    .loader-bottom-grid {
+        grid-template-columns: 1fr;
+    }
+
+
+    .loader-bottom-grid .loader-card {
+        height: 380px;
+
+        min-height: 380px;
+    }
+
+}
+
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 768px) {
+
+    .loader {
+        padding: 18px;
+    }
+
+
+    .loader-header {
+        margin-bottom: 25px;
+    }
+
+
+    .loader-header-title {
+        width: 230px;
+
+        height: 26px;
+    }
+
+
+    .loader-header-description {
+        width: 420px;
+    }
+
+
+    .loader-stats-grid {
+        grid-template-columns: 1fr;
+
+        gap: 16px;
+    }
+
+
+    .loader-stat-card {
+        padding: 18px;
+    }
+
+
+    .loader-stat-icon {
+        width: 58px;
+
+        height: 58px;
+    }
+
+
+    .loader-card {
+        padding: 18px;
+    }
+
+
+    .loader-chart {
+        height: 260px;
+    }
+
+
+    .loader-chart-shape {
+        height: 210px;
+    }
+
+
+    .loader-bottom-grid .loader-card {
+        height: 380px;
+
+        min-height: 380px;
+    }
+
+}
+
+
+/* ==========================================
+   SMALL MOBILE
+========================================== */
+
+@media (max-width: 480px) {
+
+    .loader {
+        padding: 14px;
+    }
+
+
+    .loader-header-title {
+        width: 190px;
+
+        height: 23px;
+    }
+
+
+    .loader-header-description {
+        width: 100%;
+
+        height: 14px;
+    }
+
+
+    .loader-stat-card {
+        gap: 15px;
+    }
+
+
+    .loader-stat-icon {
+        width: 52px;
+
+        height: 52px;
+
+        border-radius: 14px;
+    }
+
+
+    .loader-card-header {
+        flex-direction: column;
+
+        align-items: flex-start;
+
+        gap: 8px;
+    }
+
+
+    .loader-chart {
+        height: 230px;
+    }
+
+
+    .loader-chart-shape {
+        height: 180px;
+    }
+
+
+    .loader-list-item {
+        padding:
+            13px
+            14px;
+    }
+
+
+    .loader-status {
+        align-items: flex-start;
+
+        padding:
+            15px;
+    }
+
+}

@@ -71,7 +71,7 @@ export default function EmployeeToolbar({
       >
 
         <option value="">
-          Status
+          All Status
         </option>
 
         {statusOptions.map((option) => (

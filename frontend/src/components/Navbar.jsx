@@ -216,7 +216,7 @@ export default function Navbar({ toggleSidebar }) {
             SEARCH
         ================================================= */}
 
-        <div className="navbar-center">
+       {/* <div className="navbar-center">
 
           <div className="search-box">
 
@@ -237,7 +237,7 @@ export default function Navbar({ toggleSidebar }) {
 
           </div>
 
-        </div>
+        </div> */}
 
 
         {/* =================================================
