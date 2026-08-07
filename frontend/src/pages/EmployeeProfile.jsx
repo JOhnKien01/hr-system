@@ -97,8 +97,9 @@ export default function EmployeeProfile() {
     birthDate: employeeData.date_of_birth
       ? new Date(employeeData.date_of_birth).toLocaleDateString()
       : "N/A",
-    civilStatus: "N/A", // not currently tracked in the schema
-    citizenship: "Filipino",
+    civilStatus: employeeData.civil_status_code || "N/A",
+    citizenship: employeeData.citizenship_code || "N/A",
+ 
     tin: employeeData.tin,
     originalAppointment: employeeData.origin_appointment
       ? new Date(employeeData.origin_appointment).toLocaleDateString()
@@ -112,11 +113,12 @@ export default function EmployeeProfile() {
     operatingUnit: employeeData.operating_unit_name,
     assignment: employeeData.place_name,
     attribution: employeeData.p_pa_attribute,
-    email: "N/A", // not currently tracked in the schema
-    contact: "N/A",
-    address: "N/A",
-    code: employeeData.area_name,
+    email: employeeData.email_address || "N/A",
+    contact: employeeData.mobile_number || "N/A",
+    address: employeeData.residential_address || "N/A",
     eligibility: employeeData.eligibility,
+    // area_name / "Area Code" removed — area_codes never existed as a real
+    // table; area_type (shown below as "Type") already covers this.
   };
 
   return (
@@ -168,7 +170,6 @@ export default function EmployeeProfile() {
               <InfoRow label="Position Title" value={employee.position} />
               <InfoRow label="Salary Grade" value={employee.salaryGrade} />
               <InfoRow label="Step" value={employee.step} />
-              <InfoRow label="Area Code" value={employee.code} />
               <InfoRow label="Type" value={employee.type} />
               <InfoRow label="Level" value={employee.level} />
             </InfoCard>
