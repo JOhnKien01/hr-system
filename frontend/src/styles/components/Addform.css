@@ -410,3 +410,154 @@
   visibility: visible;
   transform: translateY(0);
 }
+
+
+/* ---- Additions for auto-filled (read-only) plantilla fields ---- */
+/* Append this to frontend/src/styles/components/Addform.css and adjust to match your existing look */
+
+.field input[disabled] {
+  background: #f3f4f6;
+  color: #4b5563;
+  cursor: not-allowed;
+}
+
+.form-hint {
+  font-size: 13px;
+  color: #6b7280;
+  margin: 4px 0 12px;
+}
+
+/* ---- Additions for auto-filled (read-only) plantilla fields ---- */
+/* Append this to frontend/src/styles/components/Addform.css and adjust to match your existing look */
+
+.field input[disabled] {
+  background: #f3f4f6;
+  color: #4b5563;
+  cursor: not-allowed;
+}
+
+.form-hint {
+  font-size: 13px;
+  color: #6b7280;
+  margin: 4px 0 12px;
+}
+
+/* ---- Clear (X) button on dropdown/combo fields ---- */
+
+.combo-field {
+  position: relative;
+}
+
+/* Room on the right of the text so it doesn't run under the button */
+.combo-field input {
+  padding-right: 32px;
+}
+
+.combo-clear-btn {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #9ca3af;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.combo-clear-btn:hover {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+/* When both the clear button and the error icon are present, push the
+   error icon further right so they don't overlap */
+.combo-field.field-invalid input {
+  padding-right: 56px;
+}
+
+.combo-field .field-error-icon {
+  right: 8px;
+}
+
+.combo-field .combo-clear-btn {
+  right: 32px;
+}
+
+.combo-field:not(.field-invalid) .combo-clear-btn {
+  right: 8px;
+}
+
+/* ---- PH mobile number field (+63 prefix) ---- */
+.phone-field {
+  position: relative;
+}
+
+.phone-input-group {
+  display: flex;
+  align-items: center;
+  border-radius: 20px;
+  border: 1px solid #D3D1C7;
+  background: #F7F8FA;
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.phone-input-group:focus-within {
+  border-color: #378ADD;
+  box-shadow: 0 0 0 3px #E6F1FB;
+}
+
+.phone-prefix {
+  padding: 20px 4px 12px 12px;
+  color: #5F5E5A;
+  font-weight: 600;
+  font-size: inherit;
+  user-select: none;
+  border-right: 1px solid #E2E4E8;
+  margin-right: 8px;
+}
+
+.phone-input-group input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 12px 12px 12px 0;
+  padding-top: 20px;
+  font-family: inherit;
+  font-size: inherit;
+  color: #2C2C2A;
+}
+
+.phone-input-group input:focus {
+  outline: none;
+}
+
+.phone-field-label {
+  position: absolute;
+  left: 14px;
+  top: 0;
+  font-size: 13px;
+  color: #185FA5;
+  background: #F7F8FA;
+  padding: 0 4px;
+  transform: translateY(-50%);
+  z-index: 1;
+}
+
+.field-invalid .phone-input-group {
+  border-color: #DC2626;
+  background: #FEF2F2;
+}
+
+.field-invalid .phone-input-group:focus-within {
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+}
