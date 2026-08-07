@@ -1,0 +1,62 @@
+import { useState, useRef, useEffect } from "react";
+import { ChevronDown } from "lucide-react";
+
+// Lightweight custom dropdown for toolbar filters — a styled trigger button
+// plus a fully custom (non-native) options list, so it can actually be
+// rounded/themed, unlike a native <select>'s popup.
+// options: array of { value, label }
+export default function FilterDropdown({ label, value, onChange, options = [] }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const wrapperRef = useRef(null);
+
+  const selected = options.find((o) => String(o.value) === String(value));
+  const displayText = selected ? selected.label : label;
+
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const handleSelect = (optionValue) => {
+    onChange(optionValue);
+    setIsOpen(false);
+  };
+
+  return (
+    <div className="filter-dropdown" ref={wrapperRef}>
+      <button
+        type="button"
+        className={`filter-dropdown-trigger${value ? " has-value" : ""}`}
+        onClick={() => setIsOpen((prev) => !prev)}
+      >
+        <span>{displayText}</span>
+        <ChevronDown size={16} className={`filter-dropdown-chevron${isOpen ? " open" : ""}`} />
+      </button>
+
+      {isOpen && (
+        <ul className="filter-dropdown-menu">
+          <li
+            className={`filter-dropdown-option${!value ? " selected" : ""}`}
+            onClick={() => handleSelect("")}
+          >
+            {label}
+          </li>
+          {options.map((opt) => (
+            <li
+              key={opt.value}
+              className={`filter-dropdown-option${String(opt.value) === String(value) ? " selected" : ""}`}
+              onClick={() => handleSelect(opt.value)}
+            >
+              {opt.label}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
