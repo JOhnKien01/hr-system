@@ -12,6 +12,7 @@ import ProfileSetting from "../pages/ProfileSetting";
 import BackupRecoveryPage from "../pages/BackupRecoveryPage";
 import ContactItSupport from "../pages/ContactItSupport";
 import NotFound from "../pages/NotFound";
+import ContractOfService from "../pages/ContractofService";
 
 import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
@@ -72,6 +73,13 @@ export const router = createBrowserRouter([
             element: <EmployeeProfile />,
           },
 
+
+          // CONTRACT OF SERVICE
+          
+          {
+            path: "/contract-of-service",
+            element: <ContractOfService />,
+},
           // HISTORY
           {
             path: "/history",
