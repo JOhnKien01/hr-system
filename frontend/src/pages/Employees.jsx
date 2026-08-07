@@ -30,6 +30,11 @@ export default function EmployeesPage() {
 
   const [status, setStatus] = useState("");
 
+  const [placeOfAssignment, setPlaceOfAssignment] =
+    useState("");
+
+  const [sex, setSex] = useState("");
+
   const [employees, setEmployees] = useState([]);
 
   const [loading, setLoading] = useState(true);
@@ -44,6 +49,11 @@ export default function EmployeesPage() {
   const [
     statusOptions,
     setStatusOptions,
+  ] = useState([]);
+
+  const [
+    placeOfAssignmentOptions,
+    setPlaceOfAssignmentOptions,
   ] = useState([]);
 
 
@@ -98,6 +108,10 @@ export default function EmployeesPage() {
 
         setStatusOptions(
           data.employmentStatuses
+        );
+
+        setPlaceOfAssignmentOptions(
+          data.placesOfAssignment
         );
 
       })
@@ -161,6 +175,11 @@ export default function EmployeesPage() {
     },
 
     {
+      key: "place_name",
+      label: "Place of Assignment",
+    },
+
+    {
       key: "sex",
       label: "Sex",
     },
@@ -218,10 +237,23 @@ export default function EmployeesPage() {
           status;
 
 
+      const matchesPlaceOfAssignment =
+        !placeOfAssignment ||
+        employee.place_name ===
+          placeOfAssignment;
+
+
+      const matchesSex =
+        !sex ||
+        employee.sex === sex;
+
+
       return (
         matchesSearch &&
         matchesOperatingUnit &&
-        matchesStatus
+        matchesStatus &&
+        matchesPlaceOfAssignment &&
+        matchesSex
       );
 
     });
@@ -269,21 +301,33 @@ export default function EmployeesPage() {
 
       <div className="page-shell">
 
-        {/* ====================================
+          {/* ====================================
             PAGE TITLE
         ==================================== */}
 
-        <h2 className="page-title employees-page-title">
+        <div className="employees-page-header">
 
-          <span>
-            Employees
-          </span>
+          <h2 className="page-title employees-page-title">
 
-          <span className="employees-total-number">
-            {totalEmployees}
-          </span>
+            <span>
+              Employees
+            </span>
 
-        </h2>
+            <span className="employees-total-number">
+              {totalEmployees}
+            </span>
+
+          </h2>
+
+          <button
+            type="button"
+            className="add-employee-btn"
+            onClick={() => setIsOpen(true)}
+          >
+            + Add Employee
+          </button>
+
+        </div>
 
         {/* ====================================
             EMPLOYEE PAGE
@@ -311,12 +355,28 @@ export default function EmployeesPage() {
               setStatus
             }
 
+            placeOfAssignment={
+              placeOfAssignment
+            }
+
+            setPlaceOfAssignment={
+              setPlaceOfAssignment
+            }
+
+            sex={sex}
+
+            setSex={setSex}
+
             operatingUnitOptions={
               operatingUnitOptions
             }
 
             statusOptions={
               statusOptions
+            }
+
+            placeOfAssignmentOptions={
+              placeOfAssignmentOptions
             }
 
             onAddEmployee={() =>
