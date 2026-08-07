@@ -1,0 +1,333 @@
+/* ==========================================
+   CONTRACT OF SERVICE PAGE
+========================================== */
+
+.contract-service-page {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+
+    background: var(--bg-primary);
+
+    padding: 20px 24px;
+
+    min-height: 100%;
+
+    color: var(--text-primary);
+
+    font-family: Arial, sans-serif;
+
+    overflow: hidden;
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
+}
+
+
+/* ==========================================
+   PAGE HEADER
+========================================== */
+
+.contract-service-page-header {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 16px;
+
+    margin-bottom: 10px;
+}
+
+
+/* ==========================================
+   TITLE ROW
+========================================== */
+
+.contract-service-title-row {
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+}
+
+
+/* ==========================================
+   PAGE TITLE
+========================================== */
+
+.contract-service-page-title {
+    margin: 0;
+
+    color: var(--text-primary);
+
+    font-size: 26px;
+
+    font-weight: 700;
+
+    line-height: 1.2;
+}
+
+
+/* ==========================================
+   TOTAL NUMBER
+========================================== */
+
+.contract-service-total-number {
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    min-width: 42px;
+
+    height: 28px;
+
+    padding: 0 9px;
+
+    border-radius: 999px;
+
+    background: #e6f1fb;
+
+    color: #185fa5;
+
+    font-size: 15px;
+
+    font-weight: 800;
+
+    line-height: 1;
+}
+
+
+/* ==========================================
+   SUBTITLE
+========================================== */
+
+.contract-service-subtitle {
+    margin: 6px 0 0;
+
+    color: var(--text-muted);
+
+    font-size: 14px;
+}
+
+
+/* ==========================================
+   STATS ROW
+========================================== */
+
+.contract-service-stats-row {
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 10px;
+
+    margin: 16px 0;
+}
+
+
+/* ==========================================
+   STAT CHIP
+========================================== */
+
+.contract-stat-chip {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    padding: 8px 14px;
+
+    border-radius: 999px;
+
+    border: 1px solid var(--border-color);
+
+    background: var(--bg-secondary);
+
+    font-family: Arial, sans-serif;
+
+    font-size: 13px;
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease,
+        color 0.3s ease;
+}
+
+
+/* ==========================================
+   STAT LABEL
+========================================== */
+
+.contract-stat-label {
+    color: var(--text-muted);
+
+    font-weight: 600;
+}
+
+
+/* ==========================================
+   STAT VALUE
+========================================== */
+
+.contract-stat-value {
+    color: var(--text-primary);
+
+    font-weight: 800;
+}
+
+
+/* ==========================================
+   ACTIVE
+========================================== */
+
+.contract-stat-active {
+    border-color: #bfdbfe;
+
+    background: #eff6ff;
+}
+
+.contract-stat-active
+.contract-stat-value {
+    color: #185fa5;
+}
+
+
+/* ==========================================
+   EXPIRED
+========================================== */
+
+.contract-stat-expired {
+    border-color: #fecaca;
+
+    background: #fef2f2;
+}
+
+.contract-stat-expired
+.contract-stat-value {
+    color: #dc2626;
+}
+
+
+/* ==========================================
+   DARK MODE
+========================================== */
+
+:root .contract-service-total-number {
+    background: #1e3a5f;
+
+    color: #93c5fd;
+}
+
+:root .contract-stat-chip {
+    border-color: var(--border-color);
+
+    background: var(--bg-secondary);
+}
+
+:root .contract-stat-active {
+    background: #1e293b;
+
+    border-color: #1e3a5f;
+}
+
+:root .contract-stat-active
+.contract-stat-value {
+    color: #93c5fd;
+}
+
+:root .contract-stat-expired {
+    background: #3b1d1d;
+
+    border-color: #5f2525;
+}
+
+:root .contract-stat-expired
+.contract-stat-value {
+    color: #fca5a5;
+}
+
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 900px) {
+
+    .contract-service-page {
+        padding: 18px;
+    }
+
+    .contract-service-page-title {
+        font-size: 23px;
+    }
+
+}
+
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 600px) {
+
+    .contract-service-page {
+        padding: 14px;
+    }
+
+    .contract-service-page-header {
+        margin-bottom: 8px;
+    }
+
+    .contract-service-page-title {
+        font-size: 20px;
+    }
+
+    .contract-service-subtitle {
+        font-size: 13px;
+    }
+
+    .contract-service-stats-row {
+        gap: 8px;
+    }
+
+    .contract-stat-chip {
+        padding: 7px 12px;
+
+        font-size: 12px;
+    }
+
+}
+
+
+/* ==========================================
+   SMALL MOBILE
+========================================== */
+
+@media (max-width: 400px) {
+
+    .contract-service-page {
+        padding: 12px;
+    }
+
+    .contract-service-title-row {
+        gap: 8px;
+    }
+
+    .contract-service-total-number {
+        min-width: 27px;
+
+        height: 23px;
+
+        padding: 0 7px;
+
+        font-size: 12px;
+    }
+
+}
