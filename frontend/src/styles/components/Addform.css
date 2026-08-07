@@ -159,22 +159,33 @@
   pointer-events: none;
   transition: all 0.2s ease;
   background: #F7F8FA;
-  padding: 0 4px;
+  padding: 0 5px;
+
+  transition:
+  top 0.18s ease,
+  left 0.18s ease,
+  font-size 0.18s ease,
+  color 0.18s ease;
+
+  z-index: 1;
 }
 
 .field input,
 .field select {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 12px 12px 12px 12px;
-  padding-top: 20px;
-  border-radius: 20px;
-  border: 1px solid #D3D1C7;
-  background: #F7F8FA;
-  font-family: inherit;
-  font-size: inherit;
-  color: #2C2C2A;
-  transition: border-color 0.15s, box-shadow 0.15s;
+    box-sizing: border-box;
+    width: 100%;
+    height: 56px;
+    padding: 20px 14px 8px;
+    border-radius: 14px;
+    border: 1.5px solid #D3D1C7;
+    background: #F7F8FA;
+    font-family: inherit;
+    font-size: 14px;
+    color: #2C2C2A;
+    transition:
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        background-color 0.18s ease;
 }
 
 .field input:focus,
@@ -182,16 +193,22 @@
   outline: none;
   border-color: #378ADD;
   box-shadow: 0 0 0 3px #E6F1FB;
+  background: #FFFFFF;
 }
 
 .field input:focus + .field-label,
 .field input:not(:placeholder-shown) + .field-label,
 .field select:focus + .field-label {
-  top: 0;
-  left: 12px;
+  top: 2px;
+  left: 20px;
   font-size: 13px;
+  font-weight: 500;
   color: #185FA5;
-  background: #F7F8FA;
+  background: #d8e2f6;
+  border-radius: 6px;
+  /*border: 1px solid #185FA5;
+    background: #F7F8FA;*/
+  padding: 1px 5px;
   transform: translateY(-50%);
 }
 
@@ -350,7 +367,7 @@
 .field-invalid input,
 .field-invalid.combo-field input {
   border-color: #DC2626;
-  background: #FEF2F2;
+  background: #f7f8fa;
 }
 
 .field-invalid input:focus,
@@ -555,7 +572,7 @@
 
 .field-invalid .phone-input-group {
   border-color: #DC2626;
-  background: #FEF2F2;
+  background: #f7f8fa;
 }
 
 .field-invalid .phone-input-group:focus-within {
