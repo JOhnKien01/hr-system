@@ -2,6 +2,9 @@ const pool = require('../config/db').pool;
 
 // Whitelisted table configs — table/column names here are hardcoded, never
 // taken from user input, so building queries with them is safe from injection.
+//
+// areaCodes was removed — there's no area_codes table in the database.
+// area_type (R/P/D/M/F, via area_types) already covers that concept.
 const LOOKUP_CONFIG = {
   positions: {
     table: 'positions',
@@ -20,12 +23,6 @@ const LOOKUP_CONFIG = {
     idColumn: 'place_id',
     autoIncrement: true,
     fields: ['place_name'],
-  },
-  areaCodes: {
-    table: 'area_codes',
-    idColumn: 'area_code',
-    autoIncrement: false, // manually-assigned int PK
-    fields: ['area_code', 'area_name'],
   },
   areaTypes: {
     table: 'area_types',
@@ -92,10 +89,9 @@ exports.createLookup = async (req, res) => {
 };
 
 // PUT /api/lookups/:key/:id
-// NOTE: only updates non-PK fields. For non-auto-increment tables (area_codes,
-// area_types, position_levels, employment_statuses), the code itself is the
-// primary key and isn't editable here — delete and re-add if the code needs
-// to change.
+// NOTE: only updates non-PK fields. For non-auto-increment tables (area_types,
+// position_levels, employment_statuses), the code itself is the primary key
+// and isn't editable here — delete and re-add if the code needs to change.
 exports.updateLookup = async (req, res) => {
   const config = getConfig(req.params.key, res);
   if (!config) return;

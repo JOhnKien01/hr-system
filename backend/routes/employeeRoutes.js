@@ -19,6 +19,14 @@ const validateEmployee = [
     .notEmpty().withMessage('TIN is required').bail()
     .isLength({ min: 12, max: 20 }).withMessage('TIN must be between 12 and 20 characters'),
   body('eligibility').trim().notEmpty().withMessage('Eligibility is required'),
+  body('civilStatus')
+  .notEmpty().withMessage('Civil status is required').bail()
+  .isIn(['Single', 'Married', 'Widowed', 'Separated', 'Divorced'])
+  .withMessage('Invalid civil status'),
+  body('citizenship')
+  .notEmpty().withMessage('Citizenship is required').bail()
+  .isIn(['Filipino', 'Dual Citizen', 'Foreign National'])
+  .withMessage('Invalid citizenship'),
 
   // ---- appointment_information ----
   body('dateOriginalAppointment')
@@ -32,39 +40,37 @@ const validateEmployee = [
     .isIn(['P', 'PA', 'T']).withMessage('Invalid employment status'),
 
   // ---- plantilla_information ----
-  body('itemSequence')
-    .notEmpty().withMessage('Item sequence is required').bail()
-    .isInt({ min: 1 }).withMessage('Item sequence must be a positive number'),
-  body('itemYear')
-    .notEmpty().withMessage('Item year is required').bail()
-    .isInt({ min: 1900, max: 2100 }).withMessage('Item year must be a valid year'),
+  // Position/salary grade/area type/level all come along for the ride from
+  // the selected plantilla item — only plantillaId and step are actually
+  // required from the client.
+  body('plantillaId')
+    .notEmpty().withMessage('Please select a plantilla item').bail()
+    .isInt({ min: 1 }).withMessage('Plantilla item must be a valid selection'),
   body('step')
     .notEmpty().withMessage('Step is required').bail()
     .isInt({ min: 1 }).withMessage('Step must be a positive number'),
-  body('positionId')
-    .notEmpty().withMessage('Position is required').bail()
-    .isInt({ min: 1 }).withMessage('Position must be a valid selection'),
-  body('salaryGrade')
-    .notEmpty().withMessage('Salary grade is required').bail()
-    .isInt({ min: 1, max: 33 }).withMessage('Salary grade must be a number between 1 and 33'),
-  body('areaCode')
-    .notEmpty().withMessage('Area code is required').bail()
-    .isInt().withMessage('Area code must be a valid selection'),
-  body('areaType')
-    .trim().notEmpty().withMessage('Area type is required').bail()
-    .isIn(['D', 'F', 'M', 'P', 'R']).withMessage('Invalid area type'),
-  body('positionLevel')
-    .trim().notEmpty().withMessage('Position level is required').bail()
-    .isIn(['A', 'K', 'S', 'T']).withMessage('Invalid position level'),
 
   // ---- assignment_information ----
   body('ppaAttribution').trim().notEmpty().withMessage('PPA attribution is required'),
+  // Optional overrides — if left blank, the backend defaults these to the
+  // selected item's own home location.
   body('operatingUnit')
-    .notEmpty().withMessage('Operating unit is required').bail()
+    .optional({ checkFalsy: true })
     .isInt().withMessage('Operating unit must be a valid selection'),
   body('placeOfAssignment')
-    .notEmpty().withMessage('Place of assignment is required').bail()
+    .optional({ checkFalsy: true })
     .isInt().withMessage('Place of assignment must be a valid selection'),
+
+    // ---- contact_information ----
+body('emailAddress')
+  .trim().notEmpty().withMessage('Email address is required').bail()
+  .isEmail().withMessage('Email address must be valid')
+  .normalizeEmail(),
+body('mobileNumber')
+  .trim().notEmpty().withMessage('Mobile number is required').bail()
+  .matches(/^(09|\+639)\d{9}$/).withMessage('Mobile number must be a valid PH number (e.g. 09171234567)'),
+body('residentialAddress')
+  .trim().notEmpty().withMessage('Residential address is required'),
 ];
 
 router.post('/employees', validateEmployee, handleValidationErrors, employeeController.createEmployee);
