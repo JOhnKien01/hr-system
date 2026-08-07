@@ -53,19 +53,6 @@ export default function EmployeeToolbar({
           PLACE OF ASSIGNMENT
       ========================================== */}
 
-      <select
-        className="employees-filter"
-        value={status}
-        onChange={(e) =>
-          setStatus(e.target.value)
-        }
-      >
-
-        <option value="">
-          All Status
-        </option>
-
-        {statusOptions.map((option) => (
       <FilterDropdown
         label="Place of Assignment"
         value={placeOfAssignment}
