@@ -22,6 +22,44 @@ function Field({ label, error, wrapperStyle, ...props }) {
   );
 }
 
+// PH-specific phone field: shows a fixed "+63" prefix and only accepts the
+// 10-digit subscriber number after it (starts with 9, e.g. 9171234567).
+// Internally stores/reports the full value as "+639XXXXXXXXX" via
+// onChange(name, fullValue) so it drops straight into formData.
+function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
+  // Strip the "+63" prefix (if present) to get just the digits typed
+  const digits = value?.startsWith("+63") ? value.slice(3) : value || "";
+
+  const handleInput = (e) => {
+    let typed = e.target.value.replace(/\D/g, ""); // digits only
+    typed = typed.slice(0, 10); // 9XXXXXXXXX — 10 digits total
+    onChange(name, typed ? `+63${typed}` : "");
+  };
+
+  return (
+    <label className={`field phone-field${error ? " field-invalid" : ""}`} style={wrapperStyle}>
+      <div className="phone-input-group">
+        <span className="phone-prefix">+63</span>
+        <input
+          type="tel"
+          inputMode="numeric"
+          autoComplete="tel-national"
+          value={digits}
+          onChange={handleInput}
+          placeholder=""
+        />
+      </div>
+      <span className="field-label phone-field-label">{label}</span>
+      {error && (
+        <span className="field-error-icon" tabIndex={0}>
+          <AlertCircle size={16} />
+          <span className="field-error-tooltip">{error}</span>
+        </span>
+      )}
+    </label>
+  );
+}
+
 // Searchable combo field — type to filter, resolves back to the real underlying value/ID
 // options: array of { value, label }
 // Uses a fully custom dropdown list (not native <datalist>) so it can be styled to match the app
@@ -403,8 +441,22 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
             <h4 className="form-subheading">Contact Information</h4>
             <div className="form-row">
-              <Field label="Email Address" type="email" name="emailAddress" value={formData.emailAddress} onChange={handleChange} autoComplete="email" error={fieldErrors.emailAddress} />
-              <Field label="Mobile Number" type="tel" name="mobileNumber" value={formData.mobileNumber} onChange={handleChange} autoComplete="tel" error={fieldErrors.mobileNumber} />
+              <Field
+                label="Email Address"
+                type="email"
+                name="emailAddress"
+                value={formData.emailAddress}
+                onChange={handleChange}
+                autoComplete="email"
+                error={fieldErrors.emailAddress}
+              />
+              <PhoneField
+                label="Mobile Number"
+                name="mobileNumber"
+                value={formData.mobileNumber}
+                onChange={handleComboSelect}
+                error={fieldErrors.mobileNumber}
+              />
             </div>
             <div className="form-row">
               <Field label="Residential Address" name="residentialAddress" value={formData.residentialAddress} onChange={handleChange} autoComplete="street-address" error={fieldErrors.residentialAddress} />
