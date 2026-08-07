@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 
 import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
@@ -271,6 +271,68 @@ export default function EmployeesPage() {
 
 
   // ==========================================
+  // SEX & STATUS BREAKDOWN
+  //
+  // Also based on ALL employees, not the
+  // filtered result, same as totalEmployees.
+  // ==========================================
+
+  const employeeStats = useMemo(() => {
+
+    const bySex = { Male: 0, Female: 0 };
+
+    const byStatus = {};
+
+    employees.forEach((employee) => {
+
+      if (employee.sex === "Male") {
+
+        bySex.Male += 1;
+
+      } else if (employee.sex === "Female") {
+
+        bySex.Female += 1;
+
+      }
+
+      const statusName =
+        employee.employment_status_name;
+
+      if (statusName) {
+
+        byStatus[statusName] =
+          (byStatus[statusName] || 0) + 1;
+
+      }
+
+    });
+
+    return { bySex, byStatus };
+
+  }, [employees]);
+
+
+  // ==========================================
+  // STATUS BREAKDOWN, ORDERED
+  //
+  // Ordered using statusOptions (from the
+  // dropdown API) instead of Object.keys()
+  // so a status with 0 employees still shows
+  // up instead of silently disappearing.
+  // ==========================================
+
+  const statusStats = statusOptions.map(
+    (option) => ({
+      label: option.employment_status_name,
+      count:
+        employeeStats.byStatus[
+          option.employment_status_name
+        ] || 0,
+    })
+  );
+
+
+  // ==========================================
   // EMPLOYEE ADDED
   // ==========================================
 
@@ -326,6 +388,55 @@ export default function EmployeesPage() {
           >
             + Add Employee
           </button>
+
+        </div>
+
+        {/* ====================================
+            SEX & STATUS STATS
+        ==================================== */}
+
+        <div className="employees-stats-row">
+
+          <div
+            className="stat-chip stat-chip-male"
+            title="Male employees"
+          >
+            <span className="stat-chip-label">
+              Male
+            </span>
+            <span className="stat-chip-value">
+              {employeeStats.bySex.Male}
+            </span>
+          </div>
+
+          <div
+            className="stat-chip stat-chip-female"
+            title="Female employees"
+          >
+            <span className="stat-chip-label">
+              Female
+            </span>
+            <span className="stat-chip-value">
+              {employeeStats.bySex.Female}
+            </span>
+          </div>
+
+          {statusStats.map((stat) => (
+
+            <div
+              className="stat-chip stat-chip-status"
+              key={stat.label}
+              title={`${stat.label} employees`}
+            >
+              <span className="stat-chip-label">
+                {stat.label}
+              </span>
+              <span className="stat-chip-value">
+                {stat.count}
+              </span>
+            </div>
+
+          ))}
 
         </div>
 

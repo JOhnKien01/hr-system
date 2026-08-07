@@ -1100,3 +1100,153 @@
 
     border-radius: 999px;
 }
+
+/* ==========================================
+   STATS ROW (Male / Female / Status counts)
+========================================== */
+
+.employees-stats-row {
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 10px;
+
+    margin-bottom: 16px;
+}
+
+
+.stat-chip {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    padding: 8px 14px;
+
+    border-radius: 999px;
+
+    border: 1px solid var(--border-color);
+
+    background: var(--bg-secondary);
+
+    font-family: Arial, sans-serif;
+
+    font-size: 13px;
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease,
+        color 0.3s ease;
+}
+
+
+.stat-chip-label {
+    color: var(--text-muted);
+
+    font-weight: 600;
+}
+
+
+.stat-chip-value {
+    font-weight: 800;
+
+    color: var(--text-primary);
+}
+
+
+/* ==========================================
+   MALE CHIP
+========================================== */
+
+.stat-chip-male {
+    border-color: #bfdbfe;
+
+    background: #eff6ff;
+}
+
+
+.stat-chip-male .stat-chip-value {
+    color: #1d4ed8;
+}
+
+
+/* ==========================================
+   FEMALE CHIP
+========================================== */
+
+.stat-chip-female {
+    border-color: #fbcfe8;
+
+    background: #fdf2f8;
+}
+
+
+.stat-chip-female .stat-chip-value {
+    color: #be185d;
+}
+
+
+/* ==========================================
+   STATUS CHIP
+========================================== */
+
+.stat-chip-status .stat-chip-value {
+    color: #185fa5;
+}
+
+
+/* ==========================================
+   DARK MODE
+========================================== */
+
+:root[data-theme="dark"] .stat-chip {
+    border-color: var(--border-color);
+
+    background: var(--bg-secondary);
+}
+
+
+:root[data-theme="dark"] .stat-chip-male {
+    background: #1e293b;
+
+    border-color: #1e3a5f;
+}
+
+
+:root[data-theme="dark"] .stat-chip-male .stat-chip-value {
+    color: #93c5fd;
+}
+
+
+:root[data-theme="dark"] .stat-chip-female {
+    background: #2a1a24;
+
+    border-color: #4a1d3a;
+}
+
+
+:root[data-theme="dark"] .stat-chip-female .stat-chip-value {
+    color: #f9a8d4;
+}
+
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 600px) {
+
+    .employees-stats-row {
+        gap: 8px;
+    }
+
+
+    .stat-chip {
+        padding: 7px 12px;
+
+        font-size: 12px;
+    }
+
+}
