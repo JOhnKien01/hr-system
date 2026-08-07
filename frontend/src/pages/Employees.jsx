@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
 import EmployeeToolbar from "../components/EmployeeToolbar";
+import EmployeeLoader from "../components/EmployeeLoader";
 
 import {
   getAllEmployees,
@@ -299,11 +300,10 @@ export default function EmployeesPage() {
       </Helmet>
 
 
-      <div className="page-shell">
-
-          {/* ====================================
-            PAGE TITLE
-        ==================================== */}
+      {loading ? (
+        <EmployeeLoader />
+      ) : (
+        <div className="page-shell">
 
         <div className="employees-page-header">
 
@@ -444,7 +444,7 @@ export default function EmployeesPage() {
         </div>
 
       </div>
-
+      )}
     </>
 
   );

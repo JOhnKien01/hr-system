@@ -19,12 +19,12 @@ export default function Settings() {
       <div className="settings-tabs">
 
         <NavLink
-          to="dropdown-options"
+          to="profile-settings"
           className={({ isActive }) =>
             isActive ? "tab active" : "tab"
           }
         >
-          Dropdown Options
+          Profile Settings
         </NavLink>
 
         <NavLink
