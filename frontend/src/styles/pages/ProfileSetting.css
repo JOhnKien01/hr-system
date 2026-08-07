@@ -1,0 +1,576 @@
+/* ==========================================
+   PROFILE SETTING PAGE
+========================================== */
+
+.profile-setting-page {
+    width: 100%;
+
+    min-width: 0;
+
+    max-width: 100%;
+
+    padding: 20px 24px;
+
+    box-sizing: border-box;
+
+    background: var(--bg-primary);
+
+    color: var(--text-primary);
+
+    font-family: Arial, sans-serif;
+
+    overflow: hidden;
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
+}
+
+
+/* ==========================================
+   PAGE HEADER
+========================================== */
+
+.profile-setting-header {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 16px;
+
+    margin-bottom: 22px;
+}
+
+
+.profile-setting-header h1 {
+    margin: 0 0 6px;
+
+    color: var(--text-primary);
+
+    font-size: 26px;
+
+    font-weight: 700;
+
+    line-height: 1.25;
+}
+
+
+.profile-setting-header p {
+    margin: 0;
+
+    color: var(--text-muted);
+
+    font-size: 14px;
+
+    line-height: 1.5;
+}
+
+
+/* ==========================================
+   PROFILE CARD
+========================================== */
+
+.profile-setting-card {
+    width: 100%;
+
+    margin-bottom: 20px;
+
+    background: var(--bg-secondary);
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 14px;
+
+    box-shadow:
+        var(--card-shadow);
+
+    overflow: hidden;
+
+    transition:
+        background-color 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+
+.profile-setting-card:hover {
+    box-shadow:
+        var(--card-shadow-hover);
+}
+
+
+/* ==========================================
+   CARD HEADER
+========================================== */
+
+.profile-setting-card-header {
+    display: flex;
+
+    align-items: center;
+
+    gap: 14px;
+
+    padding: 20px;
+
+    border-bottom:
+        1px solid
+        var(--border-color);
+
+    background: var(--bg-secondary);
+}
+
+
+.profile-setting-section-icon {
+    width: 42px;
+
+    height: 42px;
+
+    flex-shrink: 0;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    border-radius: 10px;
+
+    background: var(--primary-light);
+
+    color: var(--primary-color);
+}
+
+
+.profile-setting-card-header h2 {
+    margin: 0 0 4px;
+
+    color: var(--text-primary);
+
+    font-size: 17px;
+
+    font-weight: 600;
+}
+
+
+.profile-setting-card-header p {
+    margin: 0;
+
+    color: var(--text-muted);
+
+    font-size: 13px;
+
+    line-height: 1.5;
+}
+
+
+/* ==========================================
+   FORM
+========================================== */
+
+.profile-setting-form {
+    padding: 22px;
+}
+
+
+/* ==========================================
+   FORM GRID
+========================================== */
+
+.profile-form-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            2,
+            minmax(
+                0,
+                1fr
+            )
+        );
+
+    gap: 18px;
+}
+
+
+/* ==========================================
+   FORM GROUP
+========================================== */
+
+.profile-form-group {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 7px;
+
+    min-width: 0;
+}
+
+
+.profile-form-group > label {
+    color: var(--text-primary);
+
+    font-size: 13px;
+
+    font-weight: 600;
+}
+
+
+/* ==========================================
+   INPUT WRAPPER
+========================================== */
+
+.profile-input-wrapper {
+    position: relative;
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 9px;
+
+    width: 100%;
+
+    min-height: 42px;
+
+    padding: 0 12px;
+
+    box-sizing: border-box;
+
+    border:
+        1px solid
+        var(--input-border);
+
+    border-radius: 9px;
+
+    background:
+        var(--input-bg);
+
+    color:
+        var(--text-muted);
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        background-color 0.3s ease,
+        color 0.3s ease;
+}
+
+
+.profile-input-wrapper:focus-within {
+    border-color:
+        var(--primary-color);
+
+    box-shadow:
+        0 0 0 3px
+        rgba(
+            37,
+            99,
+            235,
+            0.12
+        );
+}
+
+
+.profile-input-wrapper input {
+    width: 100%;
+
+    min-width: 0;
+
+    height: 40px;
+
+    padding: 0;
+
+    border: none;
+
+    outline: none;
+
+    background: transparent;
+
+    color: var(--text-primary);
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+}
+
+
+.profile-input-wrapper input::placeholder {
+    color:
+        var(--input-placeholder);
+}
+
+
+/* ==========================================
+   PASSWORD TOGGLE
+========================================== */
+
+.profile-password-toggle {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    flex-shrink: 0;
+
+    width: 30px;
+
+    height: 30px;
+
+    padding: 0;
+
+    border: none;
+
+    border-radius: 6px;
+
+    background: transparent;
+
+    color: var(--text-muted);
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
+}
+
+
+.profile-password-toggle:hover {
+    background:
+        var(--hover-bg);
+
+    color:
+        var(--text-primary);
+}
+
+
+/* ==========================================
+   CARD FOOTER
+========================================== */
+
+.profile-setting-card-footer {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: flex-end;
+
+    padding: 16px 22px;
+
+    border-top:
+        1px solid
+        var(--border-color);
+
+    background:
+        var(--bg-secondary);
+}
+
+
+/* ==========================================
+   SAVE BUTTON
+========================================== */
+
+.profile-save-btn {
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 8px;
+
+    min-height: 40px;
+
+    padding:
+        0
+        18px;
+
+    border: none;
+
+    border-radius: 8px;
+
+    background:
+        var(--primary-color);
+
+    color: #ffffff;
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.profile-save-btn:hover {
+    background:
+        var(--primary-hover);
+
+    box-shadow:
+        0 4px 10px
+        rgba(
+            37,
+            99,
+            235,
+            0.20
+        );
+}
+
+
+.profile-save-btn:active {
+    transform:
+        scale(0.97);
+}
+
+
+/* ==========================================
+   TABLET
+========================================== */
+
+@media (max-width: 900px) {
+
+    .profile-setting-page {
+        padding: 18px;
+    }
+
+
+    .profile-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 600px) {
+
+    .profile-setting-page {
+        padding: 14px;
+    }
+
+
+    .profile-setting-header {
+        margin-bottom: 18px;
+    }
+
+
+    .profile-setting-header h1 {
+        font-size: 22px;
+    }
+
+
+    .profile-setting-header p {
+        font-size: 13px;
+    }
+
+
+    .profile-setting-card {
+        border-radius: 12px;
+
+        margin-bottom: 16px;
+    }
+
+
+    .profile-setting-card-header {
+        padding: 16px;
+
+        gap: 11px;
+    }
+
+
+    .profile-setting-section-icon {
+        width: 38px;
+
+        height: 38px;
+    }
+
+
+    .profile-setting-card-header h2 {
+        font-size: 16px;
+    }
+
+
+    .profile-setting-card-header p {
+        font-size: 12px;
+    }
+
+
+    .profile-setting-form {
+        padding: 16px;
+    }
+
+
+    .profile-setting-card-footer {
+        padding:
+            14px
+            16px;
+    }
+
+
+    .profile-save-btn {
+        width: 100%;
+    }
+
+}
+
+
+/* ==========================================
+   SMALL MOBILE
+========================================== */
+
+@media (max-width: 400px) {
+
+    .profile-setting-page {
+        padding: 12px;
+    }
+
+
+    .profile-setting-header h1 {
+        font-size: 20px;
+    }
+
+
+    .profile-setting-card-header {
+        padding: 14px;
+    }
+
+
+    .profile-setting-form {
+        padding: 14px;
+    }
+
+}
+
+
+/* ==========================================
+   SMOOTH TRANSITIONS
+========================================== */
+
+.profile-setting-page,
+.profile-setting-card,
+.profile-setting-card-header,
+.profile-setting-card-footer,
+.profile-input-wrapper,
+.profile-input-wrapper input {
+    transition:
+        background-color 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
+}
