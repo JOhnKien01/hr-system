@@ -7,8 +7,8 @@ import EmployeeProfile from "../pages/EmployeeProfile";
 import History from "../pages/History";
 import Settings from "../pages/Settings";
 import UnderMaintenance from "../pages/UnderMaintenance";
-import ResetPassword from "../pages/Resetpassword";
-import DropdownOptionsPage from "../pages/DropdownOptionPage";
+import ResetPassword from "../pages/ResetPassword";
+import ProfileSetting from "../pages/ProfileSetting";
 import BackupRecoveryPage from "../pages/BackupRecoveryPage";
 import ContactItSupport from "../pages/ContactItSupport";
 import NotFound from "../pages/NotFound";
@@ -17,106 +17,108 @@ import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
 import MainLayout from "../layout/mainlayout";
 
-
 export const router = createBrowserRouter([
 
-  
   // PUBLIC ROUTES
+
   {
     element: <PublicRoute />,
-
     children: [
       {
         path: "/",
         element: <LoginPage />,
       },
+
       {
         path: "/reset-password",
         element: <ResetPassword />,
       },
+
       {
         path: "/contact-it-support",
         element: <ContactItSupport />,
       },
+
       {
         path: "/not-found",
         element: <NotFound />,
       },
-
     ],
   },
+
   // PROTECTED ROUTES
+
   {
     element: <ProtectedRoute />,
-
     children: [
-
       {
         element: <MainLayout />,
-
         children: [
-
+          // DASHBOARD
           {
             path: "/dashboard",
             element: <Dashboard />,
           },
+
+          // EMPLOYEES
           {
             path: "/employees",
             element: <Employees />,
           },
+
+          // EMPLOYEE PROFILE
           {
             path: "/employee/:id",
             element: <EmployeeProfile />,
           },
+
+          // HISTORY
           {
             path: "/history",
             element: <History />,
           },
+
+          // SETTINGS
           {
             path: "/settings",
             element: <Settings />,
-
             children: [
-
               {
                 index: true,
                 element: (
                   <Navigate
-                    to="dropdown-options"
+                    to="profile-settings"
                     replace
                   />
                 ),
               },
 
               {
-                path: "dropdown-options",
-                element: <DropdownOptionsPage />,
+                path: "profile-settings",
+                element: <ProfileSetting />,
               },
 
               {
                 path: "backup-recovery",
                 element: <BackupRecoveryPage />,
               },
-
             ],
           },
 
           // UNDER MAINTENANCE
-    
           {
             path: "/under-maintenance",
             element: <UnderMaintenance />,
           },
-
         ],
       },
-
     ],
   },
+
+  // CATCH-ALL UNKNOWN ROUTES
 
   {
     path: "*",
     element: <Navigate to="/not-found" replace />,
   },
-
 ]);
