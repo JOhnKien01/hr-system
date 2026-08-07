@@ -133,7 +133,7 @@ export default function History() {
           <div className="history-actions">
             <button type="button" className="history-action-btn">
               <Download size={16} />
-              Export
+              {/*Export*/}
             </button>
             <button type="button" className="history-action-btn history-action-btn-primary">
               <RefreshCw size={16} />
@@ -223,55 +223,6 @@ export default function History() {
             </div>
           </section>
 
-          <aside className="history-side-panel">
-            <div className="history-card">
-              <div className="history-card-header compact">
-                <div>
-                  <h2>Highlights</h2>
-                  <p>Quick insights from recent activity.</p>
-                </div>
-              </div>
-
-              <ul className="history-highlights">
-                <li>
-                  <strong>Most active actor</strong>
-                  <span>HR Admin</span>
-                </li>
-                <li>
-                  <strong>Recent recovery action</strong>
-                  <span>Backup restore logged</span>
-                </li>
-                <li>
-                  <strong>System health</strong>
-                  <span>Stable with 4 monitored events</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="history-card">
-              <div className="history-card-header compact">
-                <div>
-                  <h2>Special features</h2>
-                  <p>Built-in tools for admins.</p>
-                </div>
-              </div>
-
-              <div className="history-feature-list">
-                <div className="history-feature-item">
-                  <span className="history-feature-icon">✓</span>
-                  <p>Search and filter logs by action type or user.</p>
-                </div>
-                <div className="history-feature-item">
-                  <span className="history-feature-icon">✓</span>
-                  <p>Timeline view with visual badges for important events.</p>
-                </div>
-                <div className="history-feature-item">
-                  <span className="history-feature-icon">✓</span>
-                  <p>Summary metrics for faster audit review.</p>
-                </div>
-              </div>
-            </div>
-          </aside>
         </div>
       </div>
     </>

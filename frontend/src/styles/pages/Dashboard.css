@@ -3,7 +3,6 @@
 ========================================== */
 
 .dashboard {
-    padding: 30px;
 
     background: var(--bg-primary);
 
@@ -28,18 +27,18 @@
 
     align-items: center;
 
-    margin-bottom: 30px;
+    margin-bottom: 15px;
 }
 
 
 .dashboard-header h1 {
-    font-size: 2rem;
+    font-size: 30px;
 
     color: var(--text-primary);
 
     font-weight: 700;
 
-    margin-bottom: 8px;
+    margin-bottom: 5px;
 }
 
 

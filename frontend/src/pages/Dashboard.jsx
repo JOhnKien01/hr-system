@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
+import DashboardLoader from "../components/DashboardLoader"; 
 
 import {
   Users,
@@ -124,15 +125,14 @@ export default function Dashboard() {
         <div className="dashboard-header">
           <div>
             <h1>Human Resource Overview</h1>
-            <p>
-              Monitor workforce information, Plantilla Positions, Employee
-              Distribution, and Organizational Statistics.
-            </p>
+        
           </div>
         </div>
 
         {loading && (
-          <div className="dashboard-loading">Loading dashboard...</div>
+          <DashboardLoader 
+          title="Loading Dashboard..."
+          message="Loading employee information..." />
         )}
 
         {error && <div className="dashboard-error">{error}</div>}
@@ -165,7 +165,7 @@ export default function Dashboard() {
                   <Briefcase size={30} />
                 </div>
                 <div>
-                  <span>Vacant Plantilla</span>
+                  <span></span>
                   <h2>{statistics.vacantPlantilla}</h2>
                 </div>
               </div>
