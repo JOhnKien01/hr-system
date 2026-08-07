@@ -1,3 +1,5 @@
+import FilterDropdown from "./FilterDropdown";
+
 export default function EmployeeToolbar({
   search,
   setSearch,
@@ -5,9 +7,13 @@ export default function EmployeeToolbar({
   setOperatingUnit,
   status,
   setStatus,
+  placeOfAssignment,
+  setPlaceOfAssignment,
+  sex,
+  setSex,
   operatingUnitOptions = [],
   statusOptions = [],
-  onAddEmployee,
+  placeOfAssignmentOptions = [],
 }) {
   return (
 
@@ -32,73 +38,60 @@ export default function EmployeeToolbar({
           OPERATING UNIT
       ========================================== */}
 
-      <select
-        className="employees-filter"
+      <FilterDropdown
+        label="Operating Unit"
         value={operatingUnit}
-        onChange={(e) =>
-          setOperatingUnit(e.target.value)
-        }
-      >
+        onChange={setOperatingUnit}
+        options={operatingUnitOptions.map((option) => ({
+          value: option.operating_unit_name,
+          label: option.operating_unit_name,
+        }))}
+      />
 
-        <option value="">
-          Operating Unit
-        </option>
 
-        {operatingUnitOptions.map((option) => (
+      {/* ==========================================
+          PLACE OF ASSIGNMENT
+      ========================================== */}
 
-          <option
-            key={option.operating_unit_id}
-            value={option.operating_unit_name}
-          >
-            {option.operating_unit_name}
-          </option>
+      <FilterDropdown
+        label="Place of Assignment"
+        value={placeOfAssignment}
+        onChange={setPlaceOfAssignment}
+        options={placeOfAssignmentOptions.map((option) => ({
+          value: option.place_name,
+          label: option.place_name,
+        }))}
+      />
 
-        ))}
 
-      </select>
+      {/* ==========================================
+          SEX
+      ========================================== */}
+
+      <FilterDropdown
+        label="Sex"
+        value={sex}
+        onChange={setSex}
+        options={[
+          { value: "Male", label: "Male" },
+          { value: "Female", label: "Female" },
+        ]}
+      />
 
 
       {/* ==========================================
           STATUS
       ========================================== */}
 
-      <select
-        className="employees-filter"
+      <FilterDropdown
+        label="Status"
         value={status}
-        onChange={(e) =>
-          setStatus(e.target.value)
-        }
-      >
-
-        <option value="">
-          Status
-        </option>
-
-        {statusOptions.map((option) => (
-
-          <option
-            key={option.employment_status_code}
-            value={option.employment_status_name}
-          >
-            {option.employment_status_name}
-          </option>
-
-        ))}
-
-      </select>
-
-
-      {/* ==========================================
-          ADD EMPLOYEE
-      ========================================== */}
-
-      <button
-        type="button"
-        className="add-employee-btn"
-        onClick={onAddEmployee}
-      >
-        + Add Employee
-      </button>
+        onChange={setStatus}
+        options={statusOptions.map((option) => ({
+          value: option.employment_status_name,
+          label: option.employment_status_name,
+        }))}
+      />
 
     </div>
 
