@@ -5,10 +5,11 @@ import Logo from '../assets/Dotr_logo.png'
 import { X, AlertCircle } from "lucide-react";
 import { createEmployee, getDropdownOptions } from "../api/employeeApi";
 
-// Reusable labeled input — accepts an optional `error` message
-function Field({ label, error, ...props }) {
+// Reusable labeled input — accepts an optional `error` message and `wrapperStyle`
+// to control this field's width/flex within a form-row
+function Field({ label, error, wrapperStyle, ...props }) {
   return (
-    <label className={`field${error ? " field-invalid" : ""}`}>
+    <label className={`field${error ? " field-invalid" : ""}`} style={wrapperStyle}>
       <input {...props} placeholder=" " />
       <span className="field-label">{label}</span>
       {error && (
@@ -24,8 +25,8 @@ function Field({ label, error, ...props }) {
 // Searchable combo field — type to filter, resolves back to the real underlying value/ID
 // options: array of { value, label }
 // Uses a fully custom dropdown list (not native <datalist>) so it can be styled to match the app
-// Also accepts an optional `error` message
-function ComboField({ label, name, options, value, onSelect, error }) {
+// Also accepts an optional `error` message and `wrapperStyle` (width/flex override)
+function ComboField({ label, name, options, value, onSelect, error, wrapperStyle }) {
   const [query, setQuery] = useState(() => {
     const found = options.find((o) => String(o.value) === String(value));
     return found ? found.label : "";
@@ -33,6 +34,13 @@ function ComboField({ label, name, options, value, onSelect, error }) {
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const wrapperRef = useRef(null);
+
+  // Keep the displayed text in sync if the underlying value changes from outside
+  useEffect(() => {
+    const found = options.find((o) => String(o.value) === String(value));
+    setQuery(found ? found.label : "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
 
   const filteredOptions = options.filter((o) =>
     o.label.toLowerCase().includes(query.toLowerCase())
@@ -51,6 +59,15 @@ function ComboField({ label, name, options, value, onSelect, error }) {
   const selectOption = (opt) => {
     setQuery(opt.label);
     onSelect(name, opt.value);
+    setIsOpen(false);
+    setHighlightedIndex(-1);
+  };
+
+  const handleClear = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setQuery("");
+    onSelect(name, "");
     setIsOpen(false);
     setHighlightedIndex(-1);
   };
@@ -87,7 +104,7 @@ function ComboField({ label, name, options, value, onSelect, error }) {
   };
 
   return (
-    <div className={`field combo-field${error ? " field-invalid" : ""}`} ref={wrapperRef}>
+    <div className={`field combo-field${error ? " field-invalid" : ""}`} style={wrapperStyle} ref={wrapperRef}>
       <input
         name={name}
         value={query}
@@ -98,6 +115,18 @@ function ComboField({ label, name, options, value, onSelect, error }) {
         placeholder=" "
       />
       <span className="field-label">{label}</span>
+      {query && (
+        <button
+          type="button"
+          className="combo-clear-btn"
+          onClick={handleClear}
+          onMouseDown={(e) => e.preventDefault()}
+          aria-label={`Clear ${label}`}
+          tabIndex={-1}
+        >
+          <X size={14} />
+        </button>
+      )}
       {error && (
         <span className="field-error-icon" tabIndex={0}>
           <AlertCircle size={16} />
@@ -136,20 +165,36 @@ const initialFormData = {
   firstName: "",
   middleName: "",
   sex: "",
+  civilStatus: "",
+  citizenship: "",
   dateOfBirth: "",
   tin: "",
   eligibility: "",
   dateOriginalAppointment: "",
   dateOfLastPromotion: "",
   status: "",
+
+  // Contact information
+  emailAddress: "",
+  mobileNumber: "",
+  residentialAddress: "",
+
+  // Selecting this drives everything below it
+  plantillaId: "",
+
+  // Auto-filled from the selected plantilla item (read-only)
   positionId: "",
   itemSequence: "",
   itemYear: "",
-  step: "",
   salaryGrade: "",
-  areaCode: "",
   areaType: "",
   positionLevel: "",
+
+  // User-entered — the item's pre-loaded step is just a starting default,
+  // not necessarily what this hire starts at
+  step: "",
+
+  // Entered manually — no longer auto-filled from the plantilla item
   ppaAttribution: "",
   operatingUnit: "",
   placeOfAssignment: "",
@@ -186,6 +231,40 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
       setFieldErrors((prev) => {
         const next = { ...prev };
         delete next[name];
+        return next;
+      });
+    }
+  };
+
+  // Selecting a Plantilla Item auto-fills position, item sequence/year,
+  // salary grade, area type, position level, and the default
+  // operating unit / place of assignment — pulled straight from that
+  // item's row in the DB. Step is intentionally left blank for the
+  // user to enter fresh.
+  const handlePlantillaSelect = (name, value) => {
+    // Clearing the Plantilla Item (value === "") falls through to the same
+    // reset below, since `item` comes back undefined and every dependent
+    // field is set from `item ? ... : ""`.
+    const item = dropdowns?.vacantPlantillaItems?.find(
+      (v) => String(v.plantilla_id) === String(value)
+    );
+
+    setFormData((prev) => ({
+      ...prev,
+      plantillaId: value,
+      positionId: item ? item.position_id : "",
+      itemSequence: item ? item.item_number : "",
+      itemYear: item ? item.plantilla_year : "",
+      salaryGrade: item ? item.salary_grade_value : "",
+      areaType: item ? item.area_type_code : "",
+      positionLevel: item ? item.position_level_code : "",
+      step: "",
+    }));
+
+    if (fieldErrors.plantillaId) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next.plantillaId;
         return next;
       });
     }
@@ -243,10 +322,9 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     );
   }
 
-  const selectedPosition = dropdowns.positions.find(
-    (p) => String(p.position_id) === String(formData.positionId)
+  const selectedItem = dropdowns.vacantPlantillaItems?.find(
+    (v) => String(v.plantilla_id) === String(formData.plantillaId)
   );
-  const previewCode = selectedPosition ? selectedPosition.position_code : "…";
 
   return createPortal(
     <div className="overlay">
@@ -291,13 +369,52 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
                   { value: "Female", label: "Female" },
                 ]}
               />
+              <ComboField
+                label="Civil Status"
+                name="civilStatus"
+                value={formData.civilStatus}
+                onSelect={handleComboSelect}
+                error={fieldErrors.civilStatus}
+                options={[
+                  { value: "Single", label: "Single" },
+                  { value: "Married", label: "Married" },
+                  { value: "Widowed", label: "Widowed" },
+                  { value: "Separated", label: "Separated" },
+                  { value: "Divorced", label: "Divorced" },
+                ]}
+              />
+              <ComboField
+                label="Citizenship"
+                name="citizenship"
+                value={formData.citizenship}
+                onSelect={handleComboSelect}
+                error={fieldErrors.citizenship}
+                options={[
+                  { value: "Filipino", label: "Filipino" },
+                  { value: "Dual Citizen", label: "Dual Citizen" },
+                  { value: "Foreign National", label: "Foreign National" },
+                ]}
+              />
+            </div>
+            <div className="form-row">
               <Field label="Date of Birth" type="date" name="dateOfBirth" value={formData.dateOfBirth} onChange={handleChange} error={fieldErrors.dateOfBirth} />
               <Field label="TIN" name="tin" value={formData.tin} onChange={handleChange} error={fieldErrors.tin} />
+            </div>
+
+            <h4 className="form-subheading">Contact Information</h4>
+            <div className="form-row">
+              <Field label="Email Address" type="email" name="emailAddress" value={formData.emailAddress} onChange={handleChange} autoComplete="email" error={fieldErrors.emailAddress} />
+              <Field label="Mobile Number" type="tel" name="mobileNumber" value={formData.mobileNumber} onChange={handleChange} autoComplete="tel" error={fieldErrors.mobileNumber} />
+            </div>
+            <div className="form-row">
+              <Field label="Residential Address" name="residentialAddress" value={formData.residentialAddress} onChange={handleChange} autoComplete="street-address" error={fieldErrors.residentialAddress} />
             </div>
 
             <h4 className="form-subheading">Qualifications & History</h4>
             <div className="form-row">
               <Field label="Eligibility" name="eligibility" value={formData.eligibility} onChange={handleChange} error={fieldErrors.eligibility} />
+            </div>
+            <div className="form-row">
               <Field label="Date of Original Appointment" type="date" name="dateOriginalAppointment" value={formData.dateOriginalAppointment} onChange={handleChange} error={fieldErrors.dateOriginalAppointment} />
               <Field label="Date of Last Promotion" type="date" name="dateOfLastPromotion" value={formData.dateOfLastPromotion} onChange={handleChange} error={fieldErrors.dateOfLastPromotion} />
             </div>
@@ -310,6 +427,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
                 value={formData.status}
                 onSelect={handleComboSelect}
                 error={fieldErrors.status}
+                wrapperStyle={{ flex: "0 1 260px" }}
                 options={dropdowns.employmentStatuses.map((s) => ({
                   value: s.employment_status_code,
                   label: s.employment_status_name,
@@ -323,70 +441,53 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
             <h4 className="form-subheading">Plantilla Item</h4>
             <div className="form-row">
-              <div className="field field-preview">
-                <span className="field-label">Plantilla Item No. (preview)</span>
-                <span className="preview-value">
-                  OSEC-DOTrB-{previewCode}-{formData.itemSequence || "…"}-{formData.itemYear || "…"}
-                </span>
-              </div>
-            </div>
-            <div className="form-row">
               <ComboField
-                label="Position"
-                name="positionId"
-                value={formData.positionId}
-                onSelect={handleComboSelect}
-                error={fieldErrors.positionId}
-                options={dropdowns.positions.map((p) => ({
-                  value: p.position_id,
-                  label: `${p.position_code} — ${p.position_title}`,
+                label="Plantilla Item No."
+                name="plantillaId"
+                value={formData.plantillaId}
+                onSelect={handlePlantillaSelect}
+                error={fieldErrors.plantillaId}
+                options={(dropdowns.vacantPlantillaItems || []).map((v) => ({
+                  value: v.plantilla_id,
+                  label: `${v.office_code}-${v.position_code}-${v.item_number}-${v.plantilla_year}`,
                 }))}
               />
-            </div>
-            <div className="form-row">
-              <Field label="Item Sequence" name="itemSequence" value={formData.itemSequence} onChange={handleChange} placeholder="e.g. 99" error={fieldErrors.itemSequence} />
-              <Field label="Item Year" name="itemYear" value={formData.itemYear} onChange={handleChange} placeholder="e.g. 2017" error={fieldErrors.itemYear} />
-              <Field label="Step" name="step" value={formData.step} onChange={handleChange} error={fieldErrors.step} />
-            </div>
-            <div className="form-row">
-              <Field label="Salary Grade" name="salaryGrade" value={formData.salaryGrade} onChange={handleChange} error={fieldErrors.salaryGrade} />
             </div>
 
-            <h4 className="form-subheading">Area Assignment</h4>
             <div className="form-row">
-              <ComboField
-                label="Area Name"
-                name="areaCode"
-                value={formData.areaCode}
-                onSelect={handleComboSelect}
-                error={fieldErrors.areaCode}
-                options={dropdowns.areaCodes.map((a) => ({
-                  value: a.area_code,
-                  label: a.area_name,
-                }))}
+              <Field
+                label="Position"
+                name="positionTitle"
+                value={selectedItem ? `${selectedItem.position_code} — ${selectedItem.position_title}` : ""}
+                readOnly
+                disabled
               />
-              <ComboField
+            </div>
+            <div className="form-row">
+              <Field label="Item Sequence" name="itemSequence" value={formData.itemSequence} readOnly disabled />
+              <Field label="Item Year" name="itemYear" value={formData.itemYear} readOnly disabled />
+              <Field label="Salary Grade" name="salaryGrade" value={formData.salaryGrade} readOnly disabled />
+            </div>
+            <div className="form-row">
+              <Field
                 label="Area Type"
-                name="areaType"
-                value={formData.areaType}
-                onSelect={handleComboSelect}
-                error={fieldErrors.areaType}
-                options={dropdowns.areaTypes.map((a) => ({
-                  value: a.area_type_code,
-                  label: a.area_type_name,
-                }))}
+                name="areaTypeDisplay"
+                value={selectedItem ? selectedItem.area_type_name : ""}
+                readOnly
+                disabled
               />
-              <ComboField
+              <Field
                 label="Position Level"
-                name="positionLevel"
-                value={formData.positionLevel}
-                onSelect={handleComboSelect}
-                error={fieldErrors.positionLevel}
-                options={dropdowns.positionLevels.map((p) => ({
-                  value: p.position_level_code,
-                  label: p.position_level_name,
-                }))}
+                name="positionLevelDisplay"
+                value={selectedItem ? selectedItem.position_level_name : ""}
+                readOnly
+                disabled
               />
+            </div>
+
+            <h4 className="form-subheading">Step</h4>
+            <div className="form-row">
+              <Field label="Step" name="step" value={formData.step} onChange={handleChange} error={fieldErrors.step} />
             </div>
 
             <h4 className="form-subheading">Unit Assignment</h4>

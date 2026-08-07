@@ -10,6 +10,9 @@ import "../styles/pages/DropdownOptions.css";
 
 // key = matches the response key from getDropdownOptions AND the :key
 // segment lookupController.js expects
+//
+// areaCodes was removed — there's no area_codes table in the database.
+// area_type (R/P/D/M/F) already covers that concept.
 const CARD_DEFS = [
   {
     key: "positions",
@@ -34,16 +37,6 @@ const CARD_DEFS = [
     idKey: "place_id",
     fields: [{ name: "place_name", label: "Name" }],
     display: (p) => p.place_name,
-  },
-  {
-    key: "areaCodes",
-    title: "Area Codes",
-    idKey: "area_code",
-    fields: [
-      { name: "area_code", label: "Code (number)" },
-      { name: "area_name", label: "Name" },
-    ],
-    display: (a) => `${a.area_code} — ${a.area_name}`,
   },
   {
     key: "areaTypes",
