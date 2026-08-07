@@ -42,6 +42,16 @@ export default function Sidebar({ isOpen }) {
         </NavLink>
 
         <NavLink
+          to="/contract-of-service"
+          className={({ isActive }) =>
+            isActive ? "sidebar-item active" : "sidebar-item"
+          }
+        >
+          <Users size={20} />
+          <span>Contract of Service</span>
+        </NavLink>
+        
+        <NavLink
           to="/history"
           className={({ isActive }) =>
             isActive ? "sidebar-item active" : "sidebar-item"
