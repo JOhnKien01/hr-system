@@ -410,3 +410,87 @@
   visibility: visible;
   transform: translateY(0);
 }
+
+
+/* ---- Additions for auto-filled (read-only) plantilla fields ---- */
+/* Append this to frontend/src/styles/components/Addform.css and adjust to match your existing look */
+
+.field input[disabled] {
+  background: #f3f4f6;
+  color: #4b5563;
+  cursor: not-allowed;
+}
+
+.form-hint {
+  font-size: 13px;
+  color: #6b7280;
+  margin: 4px 0 12px;
+}
+
+/* ---- Additions for auto-filled (read-only) plantilla fields ---- */
+/* Append this to frontend/src/styles/components/Addform.css and adjust to match your existing look */
+
+.field input[disabled] {
+  background: #f3f4f6;
+  color: #4b5563;
+  cursor: not-allowed;
+}
+
+.form-hint {
+  font-size: 13px;
+  color: #6b7280;
+  margin: 4px 0 12px;
+}
+
+/* ---- Clear (X) button on dropdown/combo fields ---- */
+
+.combo-field {
+  position: relative;
+}
+
+/* Room on the right of the text so it doesn't run under the button */
+.combo-field input {
+  padding-right: 32px;
+}
+
+.combo-clear-btn {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #9ca3af;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.combo-clear-btn:hover {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+/* When both the clear button and the error icon are present, push the
+   error icon further right so they don't overlap */
+.combo-field.field-invalid input {
+  padding-right: 56px;
+}
+
+.combo-field .field-error-icon {
+  right: 8px;
+}
+
+.combo-field .combo-clear-btn {
+  right: 32px;
+}
+
+.combo-field:not(.field-invalid) .combo-clear-btn {
+  right: 8px;
+}
