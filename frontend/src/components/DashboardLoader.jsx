@@ -1,7 +1,7 @@
 import "../styles/components/DashboardLoader.css";
 
-export default function DashboardLoader({
-  title = "Loading...",
+export default function OverviewLoader({
+  title = "Loading Overview...",
   message = "Please wait while the information is loading.",
 }) {
   return (
@@ -12,7 +12,7 @@ export default function DashboardLoader({
       ========================================== */}
 
  <div className="loader-header">
-  <div className="loader-skeleton loader-title">  { title}</div>
+  <div className="loader-skeleton loader-title">{title}</div>
   <div className="loader-skeleton loader-message"> {message}</div>
 </div>
 
@@ -82,10 +82,6 @@ export default function DashboardLoader({
             <div className="loader-skeleton loader-card-title"></div>
 
             <div className="loader-skeleton loader-card-subtitle"></div>
-          </div>
-
-          <div className="loader-doughnut">
-            <div className="loader-doughnut-inner"></div>
           </div>
 
         </div>
