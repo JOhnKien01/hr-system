@@ -1013,81 +1013,458 @@
     color: var(--text-muted);
 }
 
-
 /* ==========================================
-   THEME TOGGLE
+   PROFILE WRAPPER
 ========================================== */
 
-.theme-toggle {
-    width: 58px;
+.profile-wrapper {
+    position: relative;
 
-    height: 32px;
+    display: flex;
+    align-items: center;
+}
+
+
+/* ==========================================
+   PROFILE BUTTON
+========================================== */
+
+.profile-button {
+    height: 44px;
+
+    display: flex;
+    align-items: center;
+
+    gap: 9px;
+
+    padding: 4px 8px 4px 5px;
+
+    border: 1px solid transparent;
+
+    border-radius: 12px;
+
+    background: transparent;
+
+    color: var(--text-primary);
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.profile-button:hover,
+.profile-button.profile-active {
+    background: var(--hover-bg);
+
+    border-color: var(--border-color);
+}
+
+
+/* ==========================================
+   PROFILE AVATAR
+========================================== */
+
+.profile-avatar {
+    width: 35px;
+    height: 35px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: var(--primary-color);
+
+    color: #ffffff;
+
+    flex-shrink: 0;
+}
+
+.profile-avatar svg {
+    display: block;
+}
+
+
+/* ==========================================
+   PROFILE INFORMATION
+========================================== */
+
+.profile-info {
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: flex-start;
+
+    justify-content: center;
+
+    line-height: 1.2;
+
+    min-width: 65px;
+}
+
+.profile-name {
+    font-size: 13px;
+
+    font-weight: 600;
+
+    color: var(--text-primary);
+}
+
+.profile-role {
+    margin-top: 2px;
+
+    font-size: 10px;
+
+    color: var(--text-muted);
+}
+
+
+/* ==========================================
+   PROFILE CHEVRON
+========================================== */
+
+.profile-chevron {
+    color: var(--text-muted);
+
+    transition:
+        transform 0.25s ease,
+        color 0.2s ease;
+}
+
+.profile-chevron-open {
+    transform: rotate(180deg);
+
+    color: var(--primary-color);
+}
+
+
+/* ==========================================
+   PROFILE DROPDOWN
+========================================== */
+
+.profile-dropdown {
+    position: absolute;
+
+    top: calc(100% + 10px);
+
+    right: 0;
+
+    width: 280px;
+
+    padding: 8px;
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 14px;
+
+    box-shadow:
+        0 12px 35px
+        rgba(
+            15,
+            23,
+            42,
+            0.16
+        );
+
+    z-index: 1200;
+
+    animation:
+        profileDropdownIn
+        0.18s
+        ease;
+}
+
+
+/* ==========================================
+   PROFILE DROPDOWN HEADER
+========================================== */
+
+.profile-dropdown-header {
+    display: flex;
+
+    align-items: center;
+
+    gap: 12px;
+
+    padding:
+        12px
+        10px;
+}
+
+
+/* ==========================================
+   DROPDOWN AVATAR
+========================================== */
+
+.profile-dropdown-avatar {
+    width: 42px;
+    height: 42px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: var(--primary-color);
+
+    color: #ffffff;
+
+    flex-shrink: 0;
+}
+
+
+/* ==========================================
+   DROPDOWN HEADER TEXT
+========================================== */
+
+.profile-dropdown-header h4 {
+    margin: 0;
+
+    font-size: 14px;
+
+    font-weight: 700;
+
+    color: var(--text-primary);
+}
+
+.profile-dropdown-header p {
+    margin:
+        3px
+        0
+        0;
+
+    font-size: 12px;
+
+    color: var(--text-muted);
+}
+
+
+/* ==========================================
+   DIVIDER
+========================================== */
+
+.profile-divider {
+    height: 1px;
+
+    width: 100%;
+
+    background: var(--border-color);
+
+    margin:
+        4px
+        0;
+}
+
+
+/* ==========================================
+   PROFILE MENU ITEM
+========================================== */
+
+.profile-menu-item {
+    width: 100%;
+
+    min-height: 44px;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 10px;
+
+    padding:
+        0
+        10px;
+
+    box-sizing: border-box;
 
     border: none;
 
-    padding: 0;
+    border-radius: 9px;
+
+    background: transparent;
+
+    color: var(--text-primary);
+
+    text-decoration: none;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease;
+}
+
+.profile-menu-item:hover {
+    background: var(--hover-bg);
+
+    color: var(--primary-color);
+}
+
+
+/* ==========================================
+   LEFT SIDE OF MENU ITEM
+========================================== */
+
+.profile-menu-left {
+    display: flex;
+
+    align-items: center;
+
+    gap: 11px;
+
+    min-width: 0;
+}
+
+
+/* ==========================================
+   MENU ICON
+========================================== */
+
+.profile-menu-icon {
+    width: 30px;
+    height: 30px;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 8px;
+
+    background: var(--bg-tertiary);
+
+    color: var(--text-secondary);
+
+    flex-shrink: 0;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease;
+}
+
+.profile-menu-item:hover .profile-menu-icon {
+    background: var(--primary-light);
+
+    color: var(--primary-color);
+}
+
+
+/* ==========================================
+   MENU TEXT
+========================================== */
+
+.profile-menu-left span {
+    font-size: 13px;
+
+    font-weight: 500;
+
+    white-space: nowrap;
+}
+
+
+/* ==========================================
+   THEME MENU ITEM
+========================================== */
+
+.theme-menu-item {
+    cursor: default;
+}
+
+.theme-menu-item:hover {
+    color: var(--text-primary);
+}
+
+.theme-menu-item:hover .profile-menu-icon {
+    background: var(--bg-tertiary);
+
+    color: var(--text-secondary);
+}
+
+
+/* ==========================================
+   DROPDOWN THEME TOGGLE
+========================================== */
+
+.dropdown-theme-toggle {
+    width: 43px;
+    height: 24px;
+
+    padding: 2px;
+
+    border: none;
 
     border-radius: 999px;
 
     cursor: pointer;
 
-    position: relative;
-
-    display: flex;
-
-    align-items: center;
-
-    background: transparent;
+    flex-shrink: 0;
 
     transition:
-        background 0.3s ease,
-        transform 0.2s ease,
-        box-shadow 0.3s ease;
+        background 0.25s ease,
+        transform 0.2s ease;
 }
 
-
-.theme-toggle-track {
-    width: 100%;
-
-    height: 100%;
-
-    border-radius: 999px;
-
-    display: flex;
-
-    align-items: center;
-
-    padding: 3px;
-
-    box-sizing: border-box;
-
-    transition:
-        background 0.3s ease;
+.dropdown-theme-toggle:hover {
+    transform: scale(1.04);
 }
 
 
 /* ==========================================
-   TOGGLE ICON
+   THEME TRACK
 ========================================== */
 
-.theme-toggle-icon {
-    width: 26px;
-
-    height: 26px;
-
-    border-radius: 50%;
+.dropdown-theme-track {
+    width: 100%;
+    height: 100%;
 
     display: flex;
 
-    justify-content: center;
-
     align-items: center;
 
-    transition:
-        transform 0.3s ease,
-        background 0.3s ease,
-        color 0.3s ease;
+    border-radius: 999px;
 
+    box-sizing: border-box;
+}
+
+
+/* ==========================================
+   THEME THUMB
+========================================== */
+
+.dropdown-theme-thumb {
+    width: 20px;
+    height: 20px;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    transition:
+        transform 0.25s ease,
+        background 0.25s ease,
+        color 0.25s ease;
+
+    box-shadow:
+        0 1px 4px
+        rgba(
+            15,
+            23,
+            42,
+            0.18
+        );
 }
 
 
@@ -1095,29 +1472,18 @@
    LIGHT MODE
 ========================================== */
 
-.theme-light {
+.dropdown-theme-light {
     background: #e2e8f0;
 }
 
-
-.theme-light .theme-toggle-track {
+.dropdown-theme-light .dropdown-theme-track {
     justify-content: flex-start;
 }
 
-
-.theme-light .theme-toggle-icon {
+.dropdown-theme-light .dropdown-theme-thumb {
     background: #ffffff;
 
     color: #f59e0b;
-
-    box-shadow:
-        0 2px 5px
-        rgba(
-            15,
-            23,
-            42,
-            0.15
-        );
 }
 
 
@@ -1125,44 +1491,104 @@
    DARK MODE
 ========================================== */
 
-.theme-dark {
+.dropdown-theme-dark {
     background: #334155;
 }
 
-
-.theme-dark .theme-toggle-track {
+.dropdown-theme-dark .dropdown-theme-track {
     justify-content: flex-end;
 }
 
-
-.theme-dark .theme-toggle-icon {
+.dropdown-theme-dark .dropdown-theme-thumb {
     background: #0f172a;
 
     color: #e2e8f0;
+}
 
-    box-shadow:
-        0 2px 5px
-        rgba(
-            0,
-            0,
-            0,
-            0.3
-        );
+/* ==========================================
+   SIGN OUT
+========================================== */
+
+.signout-menu-item {
+    color: var(--logout-color);
+}
+
+.signout-menu-item .profile-menu-icon {
+    color: var(--logout-color);
+}
+
+.signout-menu-item:hover {
+    background: rgba(220, 38, 38, 0.08);
+    color: var(--logout-hover);
+}
+
+.signout-menu-item:hover .profile-menu-icon {
+    background: rgba(220, 38, 38, 0.12);
+    color: var(--logout-hover);
+}
+
+.signout-icon {
+    color: var(--logout-color) !important;
+}
+
+
+
+/* ==========================================
+   DROPDOWN ANIMATION
+========================================== */
+
+@keyframes profileDropdownIn {
+
+    from {
+        opacity: 0;
+
+        transform:
+            translateY(-5px)
+            scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+
+        transform:
+            translateY(0)
+            scale(1);
+    }
+
 }
 
 
 /* ==========================================
-   TOGGLE HOVER / ACTIVE
+   MOBILE PROFILE
 ========================================== */
 
-.theme-toggle:hover {
-    transform: scale(1.04);
+@media (max-width: 768px) {
+
+    .profile-info {
+        display: none;
+    }
+
+    .profile-button {
+        width: 42px;
+        height: 42px;
+
+        padding: 3px;
+
+        justify-content: center;
+    }
+
+    .profile-chevron {
+        display: none;
+    }
+
+    .profile-dropdown {
+        right: 0;
+
+        width: 270px;
+    }
+
 }
 
-
-.theme-toggle:active {
-    transform: scale(0.96);
-}
 
 
 /* ==========================================

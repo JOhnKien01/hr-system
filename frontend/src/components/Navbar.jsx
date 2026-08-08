@@ -1,11 +1,17 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+
 import {
-  Search,
   Bell,
   X,
   Check,
   Sun,
   Moon,
+  User,
+  Settings,
+  DatabaseBackup,
+  LogOut,
+  ChevronDown,
 } from "lucide-react";
 
 import dotrLogo from "../assets/Dotr_logo.png";
@@ -13,23 +19,29 @@ import menuIcon from "../assets/menu-icon.png";
 import menuWhite from "../assets/menu-white.png";
 
 import "../styles/components/Navbar.css";
-import {useTheme} from "../context/ThemeContext.jsx";
+import { useTheme } from "../context/ThemeContext.jsx";
 
 export default function Navbar({ toggleSidebar }) {
-
   const { isDarkMode, toggleTheme } = useTheme();
 
-  /*
-  =========================================================
-  NOTIFICATION STATE
-  =========================================================
-  */
+  const navigate = useNavigate();
+
+  // =========================================================
+  // PROFILE DROPDOWN
+  // =========================================================
+
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+
+  const profileRef = useRef(null);
+
+  // =========================================================
+  // NOTIFICATION STATE
+  // =========================================================
 
   const [isNotificationOpen, setIsNotificationOpen] =
     useState(false);
 
   const [notifications, setNotifications] = useState([
-
     {
       id: 1,
       title: "New Employee Added",
@@ -69,89 +81,102 @@ export default function Navbar({ toggleSidebar }) {
       type: "system",
       read: true,
     },
-
   ]);
 
-
-  /*
-  =========================================================
-  COUNT UNREAD NOTIFICATIONS
-  =========================================================
-  */
+  // =========================================================
+  // COUNT UNREAD NOTIFICATIONS
+  // =========================================================
 
   const unreadCount = notifications.filter(
     (notification) => !notification.read
   ).length;
 
-
-  /*
-  =========================================================
-  TOGGLE NOTIFICATION PANEL
-  =========================================================
-  */
+  // =========================================================
+  // TOGGLE NOTIFICATIONS
+  // =========================================================
 
   const toggleNotifications = () => {
+    setIsNotificationOpen((previous) => !previous);
 
-    setIsNotificationOpen(
-      (previous) => !previous
-    );
-
+    // Close profile dropdown when notification opens
+    setIsProfileOpen(false);
   };
 
+  // =========================================================
+  // TOGGLE PROFILE
+  // =========================================================
 
-  /*
-  =========================================================
-  MARK SINGLE NOTIFICATION AS READ
-  =========================================================
-  */
+  const toggleProfile = () => {
+    setIsProfileOpen((previous) => !previous);
+
+    // Close notification panel when profile opens
+    setIsNotificationOpen(false);
+  };
+
+  // =========================================================
+  // CLOSE PROFILE WHEN CLICKING OUTSIDE
+  // =========================================================
+
+  useEffect(() => {
+    const handleOutsideClick = (event) => {
+      if (
+        profileRef.current &&
+        !profileRef.current.contains(event.target)
+      ) {
+        setIsProfileOpen(false);
+      }
+    };
+
+    document.addEventListener(
+      "mousedown",
+      handleOutsideClick
+    );
+
+    return () => {
+      document.removeEventListener(
+        "mousedown",
+        handleOutsideClick
+      );
+    };
+  }, []);
+
+  // =========================================================
+  // MARK SINGLE NOTIFICATION AS READ
+  // =========================================================
 
   const markAsRead = (id) => {
-
     setNotifications(
       (previousNotifications) =>
-        previousNotifications.map(
-          (notification) =>
-            notification.id === id
-              ? {
-                  ...notification,
-                  read: true,
-                }
-              : notification
+        previousNotifications.map((notification) =>
+          notification.id === id
+            ? {
+                ...notification,
+                read: true,
+              }
+            : notification
         )
     );
-
   };
 
-
-  /*
-  =========================================================
-  MARK ALL AS READ
-  =========================================================
-  */
+  // =========================================================
+  // MARK ALL AS READ
+  // =========================================================
 
   const markAllAsRead = () => {
-
     setNotifications(
       (previousNotifications) =>
-        previousNotifications.map(
-          (notification) => ({
-            ...notification,
-            read: true,
-          })
-        )
+        previousNotifications.map((notification) => ({
+          ...notification,
+          read: true,
+        }))
     );
-
   };
 
-
-  /*
-  =========================================================
-  DELETE / DISMISS NOTIFICATION
-  =========================================================
-  */
+  // =========================================================
+  // REMOVE NOTIFICATION
+  // =========================================================
 
   const removeNotification = (id) => {
-
     setNotifications(
       (previousNotifications) =>
         previousNotifications.filter(
@@ -159,20 +184,42 @@ export default function Navbar({ toggleSidebar }) {
             notification.id !== id
         )
     );
-
   };
 
+  // =========================================================
+  // ACCOUNT SETTINGS
+  // =========================================================
+
+  const handleSettings = () => {
+    setIsProfileOpen(false);
+    navigate("/settings");
+  };
+
+  // =========================================================
+  // SIGN OUT
+  // =========================================================
+
+  const handleSignOut = () => {
+    // Remove login token
+    localStorage.removeItem("token");
+
+    // Close dropdown
+    setIsProfileOpen(false);
+
+    // Close notifications
+    setIsNotificationOpen(false);
+
+    // Return to login page
+    navigate("/");
+  };
 
   return (
-
     <>
-
       {/* =================================================
           NAVBAR
       ================================================= */}
 
       <header className="navbar">
-
 
         {/* =================================================
             LEFT SIDE
@@ -186,15 +233,16 @@ export default function Navbar({ toggleSidebar }) {
             type="button"
             aria-label="Toggle sidebar"
           >
-
             <img
-              src={isDarkMode ? menuWhite : menuIcon}
+              src={
+                isDarkMode
+                  ? menuWhite
+                  : menuIcon
+              }
               alt="Menu"
               className="menu-icon"
             />
-
           </button>
-
 
           <img
             src={dotrLogo}
@@ -202,43 +250,11 @@ export default function Navbar({ toggleSidebar }) {
             className="navbar-logo"
           />
 
-
           <h2 className="navbar-title">
-
             DOTr-Human Resource Information System
-
           </h2>
 
         </div>
-
-
-        {/* =================================================
-            SEARCH
-        ================================================= */}
-
-       {/* <div className="navbar-center">
-
-          <div className="search-box">
-
-            <Search
-              size={18}
-              className="search-icon"
-            />
-
-            <input
-              type="text"
-              required
-              placeholder=" "
-            />
-
-            <label>
-              Search Employee
-            </label>
-
-          </div>
-
-        </div> */}
-
 
         {/* =================================================
             RIGHT SIDE
@@ -246,112 +262,288 @@ export default function Navbar({ toggleSidebar }) {
 
         <div className="navbar-right">
 
+          {/* =================================================
+              NOTIFICATION
+          ================================================= */}
 
-  {/* =================================================
-      DARK / LIGHT MODE
-  ================================================= */}
+          <button
+            type="button"
+            className={`notification-button ${
+              isNotificationOpen
+                ? "notification-active"
+                : ""
+            }`}
+            onClick={toggleNotifications}
+            aria-label="Notifications"
+          >
+            <Bell size={21} />
 
-  <button
-    type="button"
-    className={`theme-toggle ${
-      isDarkMode
-        ? "theme-dark"
-        : "theme-light"
-    }`}
-    onClick={toggleTheme}
-    aria-label={
-      isDarkMode
-        ? "Switch to light mode"
-        : "Switch to dark mode"
-    }
-    title={
-      isDarkMode
-        ? "Switch to light mode"
-        : "Switch to dark mode"
-    }
-  >
+            {unreadCount > 0 && (
+              <span className="notification-badge">
+                {unreadCount > 9
+                  ? "9+"
+                  : unreadCount}
+              </span>
+            )}
+          </button>
 
-    <span className="theme-toggle-track">
+          {/* =================================================
+              PROFILE
+          ================================================= */}
 
-      <span className="theme-toggle-icon">
+          <div
+            className="profile-wrapper"
+            ref={profileRef}
+          >
 
-        {isDarkMode ? (
+            <button
+              type="button"
+              className={`profile-button ${
+                isProfileOpen
+                  ? "profile-active"
+                  : ""
+              }`}
+              onClick={toggleProfile}
+              aria-label="Open profile menu"
+              aria-expanded={isProfileOpen}
+            >
 
-          <Moon size={16} />
+              <span className="profile-avatar">
+                <User size={20} />
+              </span>
 
-        ) : (
+              <span className="profile-info">
+                <span className="profile-name">
+                  Admin
+                </span>
 
-          <Sun size={16} />
+                <span className="profile-role">
+                  Administrator
+                </span>
+              </span>
 
-        )}
+              <ChevronDown
+                size={16}
+                className={`profile-chevron ${
+                  isProfileOpen
+                    ? "profile-chevron-open"
+                    : ""
+                }`}
+              />
 
-      </span>
+            </button>
 
+            {/* =================================================
+                PROFILE DROPDOWN
+            ================================================= */}
+
+            {isProfileOpen && (
+              <div className="profile-dropdown">
+
+                {/* =================================================
+                    PROFILE HEADER
+                ================================================= */}
+
+                <div className="profile-dropdown-header">
+
+                  <div className="profile-dropdown-avatar">
+                    <User size={22} />
+                  </div>
+
+                  <div>
+                    <h4>
+                      Admin
+                    </h4>
+
+                    <p>
+                      Administrator
+                    </p>
+                  </div>
+
+                </div>
+
+                <div className="profile-divider" />
+
+                {/* =================================================
+                    MY PROFILE
+                ================================================= */}
+
+                <button
+                  type="button"
+                  className="profile-menu-item"
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    navigate("/profile");
+                  }}
+                >
+
+                  <span className="profile-menu-left">
+
+                    <span className="profile-menu-icon">
+                      <User size={17} />
+                    </span>
+
+                    <span>
+                      My Profile
+                    </span>
+
+                  </span>
+
+                </button>
+
+                {/* =================================================
+                    ACCOUNT SETTINGS
+                ================================================= */}
+
+                <button
+                  type="button"
+                  className="profile-menu-item"
+                  onClick={handleSettings}
+                >
+
+                  <span className="profile-menu-left">
+
+                    <span className="profile-menu-icon">
+                      <Settings size={17} />
+                    </span>
+
+                    <span>
+                      Account Settings
+                    </span>
+
+                  </span>
+
+                </button>
+
+                {/* =================================================
+                    BACKUP & RECOVERY
+                ================================================= */}
+
+              <button
+                 type="button"
+                 className="profile-menu-item"
+                 onClick={() => {
+                    setIsProfileOpen(false);
+                    navigate("/settings/backup-recovery");
+               }}
+>
+  <span className="profile-menu-left">
+
+    <span className="profile-menu-icon">
+      <DatabaseBackup size={17} />
     </span>
 
-  </button>
+    <span>
+      Backup & Recovery
+    </span>
 
-
-  {/* =================================================
-      NOTIFICATION
-  ================================================= */}
-
-  <button
-    type="button"
-    className={`notification-button ${
-      isNotificationOpen
-        ? "notification-active"
-        : ""
-    }`}
-    onClick={toggleNotifications}
-    aria-label="Notifications"
-  >
-
-    <Bell size={21} />
-
-    {unreadCount > 0 && (
-
-      <span className="notification-badge">
-
-        {unreadCount > 9
-          ? "9+"
-          : unreadCount}
-
-      </span>
-
-    )}
-
-  </button>
-
-
-  {/* =================================================
-      ADMIN
-  ================================================= */}
-
-  <span className="admin-text">
-    ADMIN
   </span>
+</button>
+
+                <div className="profile-divider" />
+
+                {/* =================================================
+                    DARK MODE
+                ================================================= */}
+
+                <div
+                  className="profile-menu-item theme-menu-item"
+                >
+
+                  <span className="profile-menu-left">
+
+                    <span className="profile-menu-icon">
+                      {isDarkMode ? (
+                        <Moon size={17} />
+                      ) : (
+                        <Sun size={17} />
+                      )}
+                    </span>
+
+                    <span>
+                      Dark Mode
+                    </span>
+
+                  </span>
+
+                  <button
+                    type="button"
+                    className={`dropdown-theme-toggle ${
+                      isDarkMode
+                        ? "dropdown-theme-dark"
+                        : "dropdown-theme-light"
+                    }`}
+                    onClick={toggleTheme}
+                    aria-label={
+                      isDarkMode
+                        ? "Switch to light mode"
+                        : "Switch to dark mode"
+                    }
+                  >
+
+                    <span className="dropdown-theme-track">
+
+                      <span className="dropdown-theme-thumb">
+                        {isDarkMode ? (
+                          <Moon size={12} />
+                        ) : (
+                          <Sun size={12} />
+                        )}
+                      </span>
+
+                    </span>
+
+                  </button>
+
+                </div>
+
+                <div className="profile-divider" />
+
+                {/* =================================================
+                    SIGN OUT
+                ================================================= */}
+
+                <button
+                  type="button"
+                  className="profile-menu-item signout-menu-item"
+                  onClick={handleSignOut}
+                >
+
+                  <span className="profile-menu-left">
+
+                    <span className="profile-menu-icon signout-icon">
+                      <LogOut size={17} />
+                    </span>
+
+                    <span>
+                      Sign out
+                    </span>
+
+                  </span>
+
+                </button>
+
+              </div>
+            )}
+
+          </div>
 
         </div>
 
       </header>
-
 
       {/* =====================================================
           NOTIFICATION OVERLAY
       ===================================================== */}
 
       {isNotificationOpen && (
-
         <div
           className="notification-overlay"
           onClick={() =>
             setIsNotificationOpen(false)
           }
         />
-
       )}
-
 
       {/* =====================================================
           NOTIFICATION SIDE PANEL
@@ -364,7 +556,6 @@ export default function Navbar({ toggleSidebar }) {
             : ""
         }`}
       >
-
 
         {/* =================================================
             PANEL HEADER
@@ -390,7 +581,6 @@ export default function Navbar({ toggleSidebar }) {
 
           </div>
 
-
           <button
             type="button"
             className="notification-close"
@@ -399,20 +589,16 @@ export default function Navbar({ toggleSidebar }) {
             }
             aria-label="Close notifications"
           >
-
             <X size={20} />
-
           </button>
 
         </div>
-
 
         {/* =================================================
             MARK ALL AS READ
         ================================================= */}
 
         {unreadCount > 0 && (
-
           <div className="notification-actions">
 
             <button
@@ -420,17 +606,12 @@ export default function Navbar({ toggleSidebar }) {
               onClick={markAllAsRead}
               className="mark-all-button"
             >
-
               <Check size={15} />
-
               Mark all as read
-
             </button>
 
           </div>
-
         )}
-
 
         {/* =================================================
             NOTIFICATION LIST
@@ -439,7 +620,6 @@ export default function Navbar({ toggleSidebar }) {
         <div className="notification-list">
 
           {notifications.length > 0 ? (
-
             notifications.map(
               (notification) => (
 
@@ -457,15 +637,9 @@ export default function Navbar({ toggleSidebar }) {
                   }
                 >
 
-
-                  {/* UNREAD DOT */}
-
                   {!notification.read && (
-
                     <span className="notification-unread-dot" />
-
                   )}
-
 
                   <div className="notification-content">
 
@@ -476,82 +650,63 @@ export default function Navbar({ toggleSidebar }) {
                       </h4>
 
                       {!notification.read && (
-
                         <span className="unread-label">
                           Unread
                         </span>
-
                       )}
 
                     </div>
-
 
                     <p>
                       {notification.message}
                     </p>
 
-
                     <span className="notification-time">
-
                       {notification.time}
-
                     </span>
 
                   </div>
 
-
-                  {/* MARK READ BUTTON */}
+                  {/* MARK READ */}
 
                   {!notification.read && (
-
                     <button
                       type="button"
                       className="mark-read-button"
                       onClick={(event) => {
-
                         event.stopPropagation();
 
                         markAsRead(
                           notification.id
                         );
-
                       }}
                       title="Mark as read"
                     >
-
                       <Check size={16} />
-
                     </button>
-
                   )}
 
-
-                  {/* REMOVE BUTTON */}
+                  {/* REMOVE */}
 
                   <button
                     type="button"
                     className="remove-notification-button"
                     onClick={(event) => {
-
                       event.stopPropagation();
 
                       removeNotification(
                         notification.id
                       );
-
                     }}
                     title="Remove notification"
                   >
-
                     <X size={14} />
-
                   </button>
 
                 </div>
 
               )
             )
-
           ) : (
 
             <div className="no-notifications">
@@ -573,9 +728,6 @@ export default function Navbar({ toggleSidebar }) {
         </div>
 
       </aside>
-
     </>
-
   );
-
 }
