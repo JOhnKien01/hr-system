@@ -692,6 +692,171 @@
     margin: 0;
 }
 
+/* ==========================================
+   BACK TO EMPLOYEES
+========================================== */
+
+.profile-back-button {
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    padding: 8px 16px;
+
+    margin-bottom: 20px;
+
+    background: transparent;
+
+    border: none;
+
+    color: var(--primary-color);
+
+    cursor: pointer;
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+
+    font-weight: 500;
+
+    border-radius: 6px;
+
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
+}
+
+
+.profile-back-button:hover {
+    background: var(--hover-bg);
+
+    color: var(--primary-hover);
+}
+
+
+/* ==========================================
+   SAVE CHANGES CONTAINER
+========================================== */
+
+.profile-save-container {
+    width: 100%;
+
+    display: flex;
+
+    justify-content: flex-end;
+
+    align-items: center;
+
+    margin-top: 25px;
+
+    padding-bottom: 10px;
+}
+
+
+/* ==========================================
+   SAVE CHANGES BUTTON
+========================================== */
+
+.profile-save-button {
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 8px;
+
+    min-width: 145px;
+
+    height: 42px;
+
+    padding: 0 20px;
+
+    border: none;
+
+    border-radius: 8px;
+
+    background: var(--primary-color);
+
+    color: #ffffff;
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        transform 0.15s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.profile-save-button:hover {
+    background: var(--primary-hover);
+
+    transform: translateY(-1px);
+
+    box-shadow:
+        0 4px 12px
+        rgba(
+            37,
+            99,
+            235,
+            0.20
+        );
+}
+
+
+.profile-save-button:active {
+    transform: scale(0.98);
+}
+
+
+.profile-save-button svg {
+    flex-shrink: 0;
+}
+
+
+/* ==========================================
+   EDITING BUTTON
+========================================== */
+
+.profile-btn.edit-btn.editing {
+    background: var(--primary-light);
+
+    color: var(--primary-color);
+
+    border-color: var(--primary-color);
+}
+
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 600px) {
+
+    .profile-save-container {
+        margin-top: 20px;
+
+        padding-bottom: 15px;
+    }
+
+
+    .profile-save-button {
+        width: 100%;
+
+        min-width: 0;
+    }
+
+}
+
 
 /* ==========================================
    DARK MODE STATUS ADJUSTMENTS

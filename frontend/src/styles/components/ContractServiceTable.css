@@ -1,0 +1,342 @@
+/* ==========================================
+   TABLE WRAPPER
+========================================== */
+
+.contract-service-table-wrapper {
+    width: 100%;
+
+    min-width: 0;
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 12px;
+
+    overflow: hidden;
+
+    font-family: Arial, sans-serif;
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease;
+}
+
+
+/* ==========================================
+   TABLE SCROLL
+========================================== */
+
+.contract-service-table-scroll {
+    width: 100%;
+
+    overflow-x: auto;
+    overflow-y: auto;
+
+    max-height: 600px;
+
+    scrollbar-width: thin;
+}
+
+
+/* ==========================================
+   TABLE
+========================================== */
+
+.contract-service-table {
+    width: 100%;
+
+    min-width: 1250px;
+
+    border-collapse: collapse;
+
+    color: var(--text-primary);
+
+    font-size: 14px;
+}
+
+
+/* ==========================================
+   TABLE HEADER
+========================================== */
+
+.contract-service-table thead {
+    position: sticky;
+
+    top: 0;
+
+    z-index: 2;
+
+    background: var(--bg-secondary);
+}
+
+.contract-service-table th {
+    height: 48px;
+
+    padding: 0 16px;
+
+    text-align: left;
+
+    white-space: nowrap;
+
+    color: var(--text-muted);
+
+    font-size: 12px;
+
+    font-weight: 700;
+
+    text-transform: uppercase;
+
+    letter-spacing: 0.03em;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+
+/* ==========================================
+   TABLE BODY
+========================================== */
+
+.contract-service-table td {
+    height: 58px;
+
+    padding: 10px 16px;
+
+    white-space: nowrap;
+
+    border-bottom: 1px solid var(--border-color);
+
+    color: var(--text-primary);
+
+    vertical-align: middle;
+}
+
+
+/* ==========================================
+   ROW
+========================================== */
+
+.contract-service-table-row {
+    transition:
+        background 0.15s ease;
+}
+
+.contract-service-table-row:hover {
+    background: var(--bg-hover);
+}
+
+.contract-service-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+
+/* ==========================================
+   NAME
+========================================== */
+
+.contract-service-name {
+    font-weight: 600;
+
+    color: var(--text-primary);
+}
+
+
+/* ==========================================
+   STATUS
+========================================== */
+
+.contract-service-status {
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    min-width: 72px;
+
+    padding: 5px 10px;
+
+    border-radius: 999px;
+
+    font-size: 12px;
+
+    font-weight: 700;
+
+    line-height: 1;
+}
+
+
+/* ==========================================
+   ACTIVE
+========================================== */
+
+.contract-service-status.active {
+    background: #eff6ff;
+
+    color: #185fa5;
+}
+
+
+/* ==========================================
+   EXPIRED
+========================================== */
+
+.contract-service-status.expired {
+    background: #fef2f2;
+
+    color: #dc2626;
+}
+
+
+/* ==========================================
+   OTHER STATUS
+========================================== */
+
+.contract-service-status.pending {
+    background: #fff7ed;
+
+    color: #c2410c;
+}
+
+
+/* ==========================================
+   ACTION
+========================================== */
+
+.contract-service-action-header {
+    width: 70px;
+
+    text-align: center;
+}
+
+.contract-service-action-cell {
+    width: 70px;
+
+    text-align: center;
+}
+
+
+/* ==========================================
+   DELETE BUTTON
+========================================== */
+
+.contract-service-delete-button {
+    width: 32px;
+    height: 32px;
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    border: none;
+
+    border-radius: 7px;
+
+    background: transparent;
+
+    color: var(--text-muted);
+
+    cursor: pointer;
+
+    opacity: 0;
+
+    transition:
+        opacity 0.15s ease,
+        background 0.15s ease,
+        color 0.15s ease;
+}
+
+.contract-service-table-row:hover
+.contract-service-delete-button {
+    opacity: 1;
+}
+
+.contract-service-delete-button:hover {
+    background: #fee2e2;
+
+    color: #dc2626;
+}
+
+
+/* ==========================================
+   EMPTY
+========================================== */
+
+.contract-service-empty {
+    height: 180px !important;
+
+    text-align: center !important;
+
+    color: var(--text-muted) !important;
+
+    font-size: 14px;
+}
+
+
+/* ==========================================
+   LOADING
+========================================== */
+
+.contract-service-table-loading {
+    min-height: 180px;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    color: var(--text-muted);
+
+    font-size: 14px;
+}
+
+
+/* ==========================================
+   DARK MODE STATUS
+========================================== */
+
+.contract-service-status.active {
+    background: #1e3a5f;
+
+    color: #93c5fd;
+}
+
+.contract-service-status.expired {
+    background: #3b1d1d;
+
+    color: #fca5a5;
+}
+
+.contract-service-status.pending {
+    background: #422006;
+
+    color: #fdba74;
+}
+
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 600px) {
+
+    .contract-service-table {
+        min-width: 1100px;
+
+        font-size: 13px;
+    }
+
+    .contract-service-table th {
+        height: 44px;
+
+        padding: 0 12px;
+
+        font-size: 11px;
+    }
+
+    .contract-service-table td {
+        height: 52px;
+
+        padding: 8px 12px;
+    }
+}

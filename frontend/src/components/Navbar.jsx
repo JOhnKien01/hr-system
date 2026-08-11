@@ -308,7 +308,7 @@ export default function Navbar({ toggleSidebar }) {
               aria-expanded={isProfileOpen}
             >
 
-              <span className="profile-avatar">
+              <span className="profile-av">
                 <User size={20} />
               </span>
 
