@@ -9,7 +9,8 @@
 - [x] Login page
 - [x] Logo
 - [x] Employee Page Scroll Orientation fix
-- 
+
+  
 - Final TODO for the Project 
 
 - 1. Login Page
