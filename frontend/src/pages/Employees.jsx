@@ -187,7 +187,7 @@ export default function EmployeesPage() {
 
     {
       key: "origin_appointment",
-      label: "Date of Appointment",
+      label: "Date of Appointment mm/dd/yyyy",
 
       render: (row) =>
         row.origin_appointment

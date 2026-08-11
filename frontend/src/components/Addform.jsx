@@ -508,19 +508,19 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
             <div className="form-row">
               <Field
-                label="Position"
+                label="Position Title"
                 name="positionTitle"
-                value={selectedItem ? `${selectedItem.position_code} — ${selectedItem.position_title}` : ""}
+                value={selectedItem ? ` ${selectedItem.position_title}` : ""}
                 readOnly
                 disabled
               />
             </div>
             <div className="form-row">
-              <Field label="Item Sequence" name="itemSequence" value={formData.itemSequence} readOnly disabled />
-              <Field label="Item Year" name="itemYear" value={formData.itemYear} readOnly disabled />
               <Field label="Salary Grade" name="salaryGrade" value={formData.salaryGrade} readOnly disabled />
+              <Field label="Step" name="step" value={formData.step} onChange={handleChange} error={fieldErrors.step} />
             </div>
             <div className="form-row">
+              <Field label ="Code" name="area_code" value={formData.area_code} readOnly disabled />
               <Field
                 label="Area Type"
                 name="areaTypeDisplay"
@@ -528,6 +528,8 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
                 readOnly
                 disabled
               />
+            </div>
+            <div className="form-row">
               <Field
                 label="Position Level"
                 name="positionLevelDisplay"
@@ -535,11 +537,6 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
                 readOnly
                 disabled
               />
-            </div>
-
-            <h4 className="form-subheading">Step</h4>
-            <div className="form-row">
-              <Field label="Step" name="step" value={formData.step} onChange={handleChange} error={fieldErrors.step} />
             </div>
 
             <h4 className="form-subheading">Unit Assignment</h4>
