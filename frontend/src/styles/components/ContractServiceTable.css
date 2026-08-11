@@ -353,6 +353,46 @@
     font-size: 14px;
 }
 
+/* =========================================================
+   CLICKABLE ROW
+========================================================= */
+
+.contract-service-clickable-row {
+    cursor: pointer;
+
+    transition:
+        background 0.18s ease;
+}
+
+
+/* Whole row highlights */
+
+.contract-service-clickable-row:hover {
+    background: #f4f8fc !important;
+}
+
+
+/* Remove special styling from name */
+
+.contract-service-table td {
+    color: var(--text-primary);
+}
+
+
+/* No underline / blue name */
+
+.contract-service-table td:nth-child(2) {
+    font-weight: 600;
+}
+
+
+/* Keep action area normal */
+
+.contract-service-table-actions {
+    cursor: default;
+}
+
+
 
 /* =========================================================
    MOBILE

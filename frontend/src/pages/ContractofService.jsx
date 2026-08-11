@@ -4,9 +4,9 @@ import { Plus } from "lucide-react";
 
 import ContractofServiceToolbar from "../components/ContractofServiceToolbar";
 import ContractofServiceTable from "../components/ContractofServiceTable";
+import ContractServiceAddForm from "../components/ContractServiceAddForm";
 
 import "../styles/pages/ContractOfService.css";
-
 
 // =========================================================
 // TEMPORARY CONTRACT DATA
@@ -27,14 +27,11 @@ const initialContracts = [
     place_of_birth: "Baguio City",
 
     tin_id: "123-456-789",
-    gsis_id: "1234567890",
-    philhealth_id: "12-345678901-2",
-    pagibig_id: "1234-5678-9012",
 
     email: "juan.delacruz@dotr.gov.ph",
     contact_number: "09123456789",
 
-    employment_status_name: "Active",
+    employment_status_name: "Expired",
 
     contract_no: "COS-2026-001",
     contract_start: "January 1, 2026",
@@ -55,9 +52,6 @@ const initialContracts = [
     place_of_birth: "Quezon City",
 
     tin_id: "987-654-321",
-    gsis_id: "9876543210",
-    philhealth_id: "98-765432109-8",
-    pagibig_id: "9876-5432-1098",
 
     email: "maria.santos@dotr.gov.ph",
     contact_number: "09987654321",
@@ -70,13 +64,18 @@ const initialContracts = [
   },
 ];
 
-
 // =========================================================
 // CONTRACT OF SERVICE PAGE
 // =========================================================
 
 export default function ContractOfService() {
   const [contracts, setContracts] = useState(initialContracts);
+
+  // =======================================================
+  // ADD FORM
+  // =======================================================
+
+  const [showAddForm, setShowAddForm] = useState(false);
 
   // =======================================================
   // SEARCH AND FILTERS
@@ -86,7 +85,6 @@ export default function ContractOfService() {
   const [status, setStatus] = useState("");
   const [sex, setSex] = useState("");
 
-
   // =======================================================
   // FILTER CONTRACTS
   // =======================================================
@@ -95,7 +93,6 @@ export default function ContractOfService() {
     const searchValue = search.toLowerCase().trim();
 
     return contracts.filter((contract) => {
-
       const matchesSearch =
         !searchValue ||
         contract.full_name
@@ -111,16 +108,13 @@ export default function ContractOfService() {
           ?.toLowerCase()
           .includes(searchValue);
 
-
       const matchesStatus =
         !status ||
         contract.employment_status_name === status;
 
-
       const matchesSex =
         !sex ||
         contract.sex === sex;
-
 
       return (
         matchesSearch &&
@@ -128,14 +122,12 @@ export default function ContractOfService() {
         matchesSex
       );
     });
-
   }, [
     contracts,
     search,
     status,
     sex,
   ]);
-
 
   // =======================================================
   // SEX OPTIONS
@@ -150,7 +142,6 @@ export default function ContractOfService() {
       ),
     ];
   }, [contracts]);
-
 
   // =======================================================
   // STATUS OPTIONS
@@ -173,7 +164,6 @@ export default function ContractOfService() {
     }));
   }, [contracts]);
 
-
   // =======================================================
   // DELETE
   // =======================================================
@@ -187,18 +177,44 @@ export default function ContractOfService() {
     );
   };
 
-
   // =======================================================
-  // ADD EMPLOYEE
+  // ADD EMPLOYEE BUTTON
   // =======================================================
 
   const handleAddEmployee = () => {
-    // Connect this to your Add Employee / Add Contract modal
-    // or navigate to your add employee page later.
-
-    console.log("Add Employee clicked");
+    setShowAddForm(true);
   };
 
+  // =======================================================
+  // CLOSE ADD FORM
+  // =======================================================
+
+  const handleCloseAddForm = () => {
+    setShowAddForm(false);
+  };
+
+  // =======================================================
+  // ADD NEW CONTRACT
+  // =======================================================
+
+  const handleAddContract = (newContract) => {
+    const newEmployee = {
+      ...newContract,
+
+      // Generate a simple temporary ID
+      // until the backend provides the real ID.
+      employee_id:
+        Date.now(),
+    };
+
+    setContracts((previous) => [
+      ...previous,
+      newEmployee,
+    ]);
+
+    // Close the form after saving
+    setShowAddForm(false);
+  };
 
   // =======================================================
   // STATISTICS
@@ -209,12 +225,10 @@ export default function ContractOfService() {
       contract.employment_status_name === "Active"
   ).length;
 
-
   const expiredContracts = contracts.filter(
     (contract) =>
       contract.employment_status_name === "Expired"
   ).length;
-
 
   // =======================================================
   // PAGE
@@ -227,7 +241,6 @@ export default function ContractOfService() {
           Contract of Service | DOTr Human Resource Information System
         </title>
       </Helmet>
-
 
       <div className="contract-service-page">
 
@@ -249,20 +262,26 @@ export default function ContractOfService() {
 
           </div>
 
-
-          {/* ADD EMPLOYEE BUTTON */}
+          {/* =================================================
+              ADD EMPLOYEE BUTTON
+          ================================================= */}
 
           <button
             type="button"
             className="contract-service-add-button"
             onClick={handleAddEmployee}
           >
-            <Plus size={17} strokeWidth={2.5} />
-            <span>Add Employee</span>
+            <Plus
+              size={17}
+              strokeWidth={2.5}
+            />
+
+            <span>
+              Add Contract of Service
+            </span>
           </button>
 
         </div>
-
 
         {/* =================================================
             STATISTICS
@@ -284,7 +303,6 @@ export default function ContractOfService() {
 
           </div>
 
-
           {/* ACTIVE */}
 
           <div className="contract-stat-chip contract-stat-active">
@@ -298,7 +316,6 @@ export default function ContractOfService() {
             </span>
 
           </div>
-
 
           {/* EXPIRED */}
 
@@ -315,7 +332,6 @@ export default function ContractOfService() {
           </div>
 
         </div>
-
 
         {/* =================================================
             CONTRACT SERVICE TOOLBAR
@@ -335,7 +351,6 @@ export default function ContractOfService() {
           sexOptions={sexOptions}
         />
 
-
         {/* =================================================
             CONTRACT SERVICE TABLE
         ================================================= */}
@@ -348,6 +363,18 @@ export default function ContractOfService() {
         />
 
       </div>
+
+      {/* =====================================================
+          ADD CONTRACT FORM
+      ===================================================== */}
+
+      {showAddForm && (
+        <ContractServiceAddForm
+          onClose={handleCloseAddForm}
+          onSubmit={handleAddContract}
+        />
+      )}
+
     </>
   );
 }
