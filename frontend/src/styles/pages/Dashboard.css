@@ -3,6 +3,7 @@
 ========================================== */
 
 .dashboard {
+    padding: 20px 24px;
 
     background: var(--bg-primary);
 

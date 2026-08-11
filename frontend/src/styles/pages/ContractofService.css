@@ -6,20 +6,13 @@
     width: 100%;
     min-width: 0;
     max-width: 100%;
-
     min-height: 100%;
-
     box-sizing: border-box;
-
     padding: 20px 24px;
-
     background: var(--bg-primary);
     color: var(--text-primary);
-
     font-family: Arial, sans-serif;
-
     overflow: hidden;
-
     transition:
         background 0.3s ease,
         color 0.3s ease;
@@ -68,7 +61,7 @@
 
     color: var(--text-primary);
 
-    font-size: 36px;
+    font-size: 30px;
 
     font-weight: 700;
 
@@ -135,7 +128,7 @@
 
     font-family: Arial, sans-serif;
 
-    font-size: 16px;
+    font-size: 12px;
 
     font-weight: 600;
 
@@ -581,7 +574,7 @@
 
         padding: 0 15px;
 
-        font-size: 14px;
+        font-size: 13px;
     }
 
 
@@ -733,4 +726,70 @@
 
 [data-theme="dark"] .contract-service-filter::after {
     border-color: #aab8c8;
+}
+
+/* =========================================================
+   ADD CONTRACT BUTTON
+========================================================= */
+
+.contract-service-add-button {
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    height: 48px;
+
+    padding: 0 22px;
+
+    border: none;
+
+    border-radius: 999px;
+
+    background: #1f68ad;
+
+    color: #ffffff;
+
+    font-family: Arial, sans-serif;
+
+    font-size: 15px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    white-space: nowrap;
+
+    transition:
+        background 0.2s ease,
+        transform 0.15s ease;
+}
+
+.contract-service-add-button:hover {
+    background: #185a97;
+}
+
+.contract-service-add-button:active {
+    transform: scale(0.98);
+}
+
+
+/* =========================================================
+   HEADER RESPONSIVE
+========================================================= */
+
+@media (max-width: 600px) {
+
+    .contract-service-page-header {
+        align-items: flex-start;
+
+        flex-direction: column;
+
+        gap: 12px;
+    }
+
+    .contract-service-add-button {
+        width: 100%;
+    }
 }
