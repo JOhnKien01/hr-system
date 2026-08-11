@@ -1,100 +1,84 @@
-import { useEffect, useMemo, useState } from "react";
-import EmployeeTable from "../components/EmployeeTable";
-import EmployeeToolbar from "../components/EmployeeToolbar";
+import { useMemo, useState } from "react";
+import { Helmet } from "react-helmet-async";
+
+import ContractofServiceToolbar from "../components/ContractofServiceToolbar";
+import ContractServiceTable from "../components/ContractofServiceTable";
+
 import "../styles/pages/ContractOfService.css";
 
-export default function ContractOfService() {
-  const [contracts, setContracts] = useState([]);
-  const [loading, setLoading] = useState(false);
+const initialContracts = [
+  {
+    employee_id: 1,
 
+    full_name: "Juan Dela Cruz",
+    first_name: "Juan",
+    middle_name: "Santos",
+    last_name: "Dela Cruz",
+
+    sex: "Male",
+    civil_status: "Single",
+    date_of_birth: "January 15, 1998",
+    place_of_birth: "Baguio City",
+
+    tin_id: "123-456-789",
+    gsis_id: "1234567890",
+    philhealth_id: "12-345678901-2",
+    pagibig_id: "1234-5678-9012",
+
+    email: "juan.delacruz@dotr.gov.ph",
+    contact_number: "09123456789",
+
+    employment_status_name: "Active",
+
+    contract_no: "COS-2026-001",
+    contract_start: "January 1, 2026",
+    contract_end: "December 31, 2026",
+  },
+
+  {
+    employee_id: 2,
+
+    full_name: "Maria Santos",
+    first_name: "Maria",
+    middle_name: "Cruz",
+    last_name: "Santos",
+
+    sex: "Female",
+    civil_status: "Married",
+    date_of_birth: "March 20, 1997",
+    place_of_birth: "Quezon City",
+
+    tin_id: "987-654-321",
+    gsis_id: "9876543210",
+    philhealth_id: "98-765432109-8",
+    pagibig_id: "9876-5432-1098",
+
+    email: "maria.santos@dotr.gov.ph",
+    contact_number: "09987654321",
+
+    employment_status_name: "Active",
+
+    contract_no: "COS-2026-002",
+    contract_start: "January 15, 2026",
+    contract_end: "December 31, 2026",
+  },
+];
+
+export default function ContractOfService() {
+  const [contracts, setContracts] = useState(initialContracts);
+
+  // Search and filters
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
-  const [placeOfAssignment, setPlaceOfAssignment] = useState("");
-  const [operatingUnit, setOperatingUnit] = useState("");
   const [sex, setSex] = useState("");
-
-  /*
-   * Temporary data structure.
-   *
-   * Replace this with your API call once your
-   * Contract of Service backend is ready.
-   */
-  useEffect(() => {
-    setLoading(false);
-
-    setContracts([
-      {
-        employee_id: 1,
-        full_name: "Juan Dela Cruz",
-        plantilla_item_no: "COS-001",
-        contract_no: "COS-2026-001",
-        position_title: "Administrative Assistant",
-        operating_unit_name: "Central Office",
-        place_name: "Manila",
-        contract_start: "January 1, 2026",
-        contract_end: "December 31, 2026",
-        employment_status_name: "Active",
-      },
-      {
-        employee_id: 2,
-        full_name: "Maria Santos",
-        plantilla_item_no: "COS-002",
-        contract_no: "COS-2026-002",
-        position_title: "Administrative Aide",
-        operating_unit_name: "Central Office",
-        place_name: "Quezon City",
-        contract_start: "January 15, 2026",
-        contract_end: "December 31, 2026",
-        employment_status_name: "Active",
-      },
-    ]);
-  }, []);
-
-  /*
-   * TABLE COLUMNS
-   */
-  const columns = [
-    {
-      key: "contract_no",
-      label: "Contract No.",
-    },
-    {
-      key: "full_name",
-      label: "Name",
-    },
-    {
-      key: "position_title",
-      label: "Position",
-    },
-    {
-      key: "operating_unit_name",
-      label: "Operating Unit",
-    },
-    {
-      key: "place_name",
-      label: "Place of Assignment",
-    },
-    {
-      key: "contract_start",
-      label: "Start Date",
-    },
-    {
-      key: "contract_end",
-      label: "End Date",
-    },
-    {
-      key: "employment_status_name",
-      label: "Status",
-    },
-  ];
 
   /*
    * FILTER CONTRACTS
    */
   const filteredContracts = useMemo(() => {
-    return contracts.filter((contract) => {
-      const searchValue = search.toLowerCase().trim();
+    const searchValue = search.toLowerCase().trim();
 
+    return contracts.filter((contract) => {
       const matchesSearch =
         !searchValue ||
         contract.full_name
@@ -103,73 +87,38 @@ export default function ContractOfService() {
         contract.contract_no
           ?.toLowerCase()
           .includes(searchValue) ||
-        contract.plantilla_item_no
+        contract.tin_id
+          ?.toLowerCase()
+          .includes(searchValue) ||
+        contract.email
           ?.toLowerCase()
           .includes(searchValue);
-
-      const matchesOperatingUnit =
-        !operatingUnit ||
-        contract.operating_unit_name === operatingUnit;
-
-      const matchesPlace =
-        !placeOfAssignment ||
-        contract.place_name === placeOfAssignment;
-
-      const matchesSex =
-        !sex ||
-        contract.sex === sex;
 
       const matchesStatus =
         !status ||
         contract.employment_status_name === status;
 
-      return (
-        matchesSearch &&
-        matchesOperatingUnit &&
-        matchesPlace &&
-        matchesSex &&
-        matchesStatus
-      );
+      const matchesSex =
+        !sex ||
+        contract.sex === sex;
+
+      return matchesSearch && matchesStatus && matchesSex;
     });
-  }, [
-    contracts,
-    search,
-    operatingUnit,
-    placeOfAssignment,
-    sex,
-    status,
-  ]);
+  }, [contracts, search, status, sex]);
 
   /*
-   * FILTER OPTIONS
+   * STATUS OPTIONS
    */
-  const operatingUnitOptions = useMemo(() => {
-    const values = [
+  const sexOptions = useMemo(
+    () => [
       ...new Set(
         contracts
-          .map((item) => item.operating_unit_name)
+          .map((item) => item.sex)
           .filter(Boolean)
       ),
-    ];
-
-    return values.map((value) => ({
-      operating_unit_name: value,
-    }));
-  }, [contracts]);
-
-  const placeOfAssignmentOptions = useMemo(() => {
-    const values = [
-      ...new Set(
-        contracts
-          .map((item) => item.place_name)
-          .filter(Boolean)
-      ),
-    ];
-
-    return values.map((value) => ({
-      place_name: value,
-    }));
-  }, [contracts]);
+    ],
+    [contracts]
+  );
 
   const statusOptions = useMemo(() => {
     const values = [
@@ -187,20 +136,17 @@ export default function ContractOfService() {
 
   /*
    * DELETE
-   *
-   * Connect this to your API later.
    */
   const handleDelete = (contractId) => {
     setContracts((previous) =>
       previous.filter(
-        (contract) =>
-          contract.employee_id !== contractId
+        (contract) => contract.employee_id !== contractId
       )
     );
   };
 
   /*
-   * STATS
+   * STATISTICS
    */
   const activeContracts = contracts.filter(
     (contract) =>
@@ -213,15 +159,20 @@ export default function ContractOfService() {
   ).length;
 
   return (
-    <div className="contract-service-page">
+    <>
+      <Helmet>
+        <title>
+          Contract of Service | DOTr Human Resource Information System
+        </title>
+      </Helmet>
 
-      {/* ==========================================
-          PAGE HEADER
-      ========================================== */}
+      <div className="contract-service-page">
 
-      <div className="contract-service-page-header">
+        {/* ==========================================
+            PAGE HEADER
+        ========================================== */}
 
-        <div>
+        <div className="contract-service-page-header">
           <div className="contract-service-title-row">
 
             <h1 className="contract-service-page-title">
@@ -233,102 +184,73 @@ export default function ContractOfService() {
             </span>
 
           </div>
-
-          <p className="contract-service-subtitle">
-            Manage and monitor Contract of Service records.
-          </p>
         </div>
+
+        {/* ==========================================
+            STATISTICS
+        ========================================== */}
+
+        <div className="contract-service-stats-row">
+
+          <div className="contract-stat-chip">
+            <span className="contract-stat-label">
+              Total
+            </span>
+
+            <span className="contract-stat-value">
+              {contracts.length}
+            </span>
+          </div>
+
+          <div className="contract-stat-chip contract-stat-active">
+            <span className="contract-stat-label">
+              Active
+            </span>
+
+            <span className="contract-stat-value">
+              {activeContracts}
+            </span>
+          </div>
+
+          <div className="contract-stat-chip contract-stat-expired">
+            <span className="contract-stat-label">
+              Expired
+            </span>
+
+            <span className="contract-stat-value">
+              {expiredContracts}
+            </span>
+          </div>
+
+        </div>
+
+        {/* ==========================================
+            CONTRACT SERVICE TOOLBAR
+        ========================================== */}
+
+        <ContractofServiceToolbar
+          search={search}
+          setSearch={setSearch}
+          status={status}
+          setStatus={setStatus}
+          sex={sex}
+          setSex={setSex}
+          statusOptions={statusOptions}
+          sexOptions={sexOptions}
+        />
+
+        {/* ==========================================
+            CONTRACT SERVICE TABLE
+        ========================================== */}
+
+        <ContractServiceTable
+          data={filteredContracts}
+          loading={false}
+          emptyMessage="No Contract of Service records found."
+          onDelete={handleDelete}
+        />
 
       </div>
-
-
-      {/* ==========================================
-          STATISTICS
-      ========================================== */}
-
-      <div className="contract-service-stats-row">
-
-        <div className="contract-stat-chip">
-          <span className="contract-stat-label">
-            Total
-          </span>
-
-          <span className="contract-stat-value">
-            {contracts.length}
-          </span>
-        </div>
-
-
-        <div className="contract-stat-chip contract-stat-active">
-          <span className="contract-stat-label">
-            Active
-          </span>
-
-          <span className="contract-stat-value">
-            {activeContracts}
-          </span>
-        </div>
-
-
-        <div className="contract-stat-chip contract-stat-expired">
-          <span className="contract-stat-label">
-            Expired
-          </span>
-
-          <span className="contract-stat-value">
-            {expiredContracts}
-          </span>
-        </div>
-
-      </div>
-
-
-      {/* ==========================================
-          TOOLBAR
-      ========================================== */}
-
-      <EmployeeToolbar
-        search={search}
-        setSearch={setSearch}
-
-        operatingUnit={operatingUnit}
-        setOperatingUnit={setOperatingUnit}
-
-        status={status}
-        setStatus={setStatus}
-
-        placeOfAssignment={placeOfAssignment}
-        setPlaceOfAssignment={setPlaceOfAssignment}
-
-        sex={sex}
-        setSex={setSex}
-
-        operatingUnitOptions={
-          operatingUnitOptions
-        }
-
-        statusOptions={
-          statusOptions
-        }
-
-        placeOfAssignmentOptions={
-          placeOfAssignmentOptions
-        }
-      />
-
-
-      {/* ==========================================
-          CONTRACT TABLE
-      ========================================== */}
-
-      <EmployeeTable
-        columns={columns}
-        data={filteredContracts}
-        loading={loading}
-        emptyMessage="No Contract of Service records found."
-        onDelete={handleDelete}
-      />
-
-    </div>
+    </>
   );
 }
