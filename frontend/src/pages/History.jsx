@@ -1,15 +1,10 @@
 import { useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import {
-  Clock3,
-  DatabaseBackup,
-  Download,
-  Filter,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  UserRound,
+  Clock3, DatabaseBackup, Filter, 
+  RefreshCw, Search, ShieldCheck, UserRound, 
 } from "lucide-react";
+
 import "../styles/pages/History.css";
 
 const historyLogs = [
@@ -131,10 +126,6 @@ export default function History() {
           </div>
 
           <div className="history-actions">
-            <button type="button" className="history-action-btn">
-              <Download size={16} />
-              {/*Export*/}
-            </button>
             <button type="button" className="history-action-btn history-action-btn-primary">
               <RefreshCw size={16} />
               Refresh
