@@ -3,9 +3,17 @@ import {
   Pencil,
 } from "lucide-react";
 
-export default function ProfileHeader({ employee }) {
+
+export default function ProfileHeader({
+  employee,
+  onEdit,
+  isEditing,
+}) {
+
   const getStatusClass = (status) => {
-    switch (status.toLowerCase()) {
+
+    switch (status?.toLowerCase()) {
+
       case "permanent":
         return "status permanent";
 
@@ -20,39 +28,56 @@ export default function ProfileHeader({ employee }) {
 
       default:
         return "status";
+
     }
+
   };
 
+
   return (
+
     <div className="profile-header">
 
-      {/* LEFT SIDE */}
+
+      {/* =================================================
+          LEFT SIDE
+      ================================================= */}
 
       <div className="profile-left">
 
         <div className="profile-avatar">
 
           {employee.photo ? (
+
             <img
               src={employee.photo}
               alt={employee.fullName}
             />
+
           ) : (
-            <span>{employee.initials}</span>
+
+            <span>
+              {employee.initials}
+            </span>
+
           )}
 
         </div>
 
+
         <div className="profile-details">
 
-          <h1>{employee.fullName}</h1>
+          <h1>
+            {employee.fullName}
+          </h1>
+
 
           <p className="profile-position">
             {employee.position}
           </p>
 
-          <div className="profile-meta">
 
+          <div className="profile-meta">
 
             <span>
               {employee.plantillaNo}
@@ -64,12 +89,20 @@ export default function ProfileHeader({ employee }) {
 
       </div>
 
-      {/* RIGHT SIDE */}
+
+      {/* =================================================
+          RIGHT SIDE
+      ================================================= */}
 
       <div className="profile-right">
 
 
-        <button className="profile-btn export-btn">
+        {/* EXPORT */}
+
+        <button
+          type="button"
+          className="profile-btn export-btn"
+        >
 
           <Download size={18} />
 
@@ -77,16 +110,32 @@ export default function ProfileHeader({ employee }) {
 
         </button>
 
-        <button className="profile-btn edit-btn">
+
+        {/* EDIT */}
+
+        <button
+          type="button"
+          className={`profile-btn edit-btn ${
+            isEditing
+              ? "editing"
+              : ""
+          }`}
+          onClick={onEdit}
+        >
 
           <Pencil size={18} />
 
-          Edit
+          {isEditing
+            ? "Editing"
+            : "Edit"}
 
         </button>
+
 
       </div>
 
     </div>
+
   );
+
 }

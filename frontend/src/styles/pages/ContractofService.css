@@ -1,333 +1,272 @@
-/* ==========================================
-   CONTRACT OF SERVICE PAGE
-========================================== */
+/* =========================================================
+   CONTRACT SERVICE TOOLBAR
+========================================================= */
 
-.contract-service-page {
+.contract-service-toolbar {
     width: 100%;
+
+    display: flex;
+    align-items: center;
+
+    gap: 14px;
+
+    margin: 18px 0 16px;
+
+    font-family: Arial, sans-serif;
+}
+
+
+/* =========================================================
+   SEARCH
+========================================================= */
+
+.contract-service-search {
+    flex: 1 1 auto;
+
     min-width: 0;
-    max-width: 100%;
+}
 
-    background: var(--bg-primary);
 
-    padding: 20px 24px;
+/* =========================================================
+   SEARCH INPUT
+========================================================= */
 
-    min-height: 100%;
+.contract-service-search-input {
+    width: 100%;
+    height: 48px;
 
+    box-sizing: border-box;
+
+    padding: 0 17px;
+
+    border: 1px solid #dbe4ee;
+    border-radius: 999px;
+
+    outline: none;
+
+    background: var(--bg-secondary);
     color: var(--text-primary);
 
     font-family: Arial, sans-serif;
-
-    overflow: hidden;
+    font-size: 16px;
 
     transition:
-        background 0.3s ease,
-        color 0.3s ease;
+        border-color 0.2s ease,
+        background-color 0.2s ease,
+        color 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
 
-/* ==========================================
-   PAGE HEADER
-========================================== */
+/* =========================================================
+   SEARCH PLACEHOLDER
+========================================================= */
 
-.contract-service-page-header {
-    display: flex;
+.contract-service-search-input::placeholder {
+    color: #58708a;
 
-    align-items: center;
-
-    justify-content: space-between;
-
-    gap: 16px;
-
-    margin-bottom: 10px;
+    opacity: 1;
 }
 
 
-/* ==========================================
-   TITLE ROW
-========================================== */
+/* =========================================================
+   SEARCH HOVER
+========================================================= */
 
-.contract-service-title-row {
-    display: flex;
-
-    align-items: center;
-
-    gap: 10px;
+.contract-service-search-input:hover {
+    border-color: #c4d3e2;
 }
 
 
-/* ==========================================
-   PAGE TITLE
-========================================== */
+/* =========================================================
+   SEARCH FOCUS
+========================================================= */
 
-.contract-service-page-title {
-    margin: 0;
+.contract-service-search-input:focus {
+    border-color: #9bb8d5;
 
+    box-shadow: 0 0 0 3px rgba(24, 95, 165, 0.08);
+}
+
+
+/* =========================================================
+   FILTER
+========================================================= */
+
+.contract-service-filter {
+    position: relative;
+
+    flex: 0 0 200px;
+
+    width: 200px;
+}
+
+
+/* =========================================================
+   FILTER SELECT
+========================================================= */
+
+.contract-service-filter-select {
+    width: 100%;
+    height: 48px;
+
+    box-sizing: border-box;
+
+    padding: 0 42px 0 17px;
+
+    border: 1px solid #dbe4ee;
+    border-radius: 999px;
+
+    outline: none;
+
+    appearance: none;
+    -webkit-appearance: none;
+
+    background-color: var(--bg-secondary);
     color: var(--text-primary);
-
-    font-size: 26px;
-
-    font-weight: 700;
-
-    line-height: 1.2;
-}
-
-
-/* ==========================================
-   TOTAL NUMBER
-========================================== */
-
-.contract-service-total-number {
-    display: inline-flex;
-
-    align-items: center;
-
-    justify-content: center;
-
-    min-width: 42px;
-
-    height: 28px;
-
-    padding: 0 9px;
-
-    border-radius: 999px;
-
-    background: #e6f1fb;
-
-    color: #185fa5;
-
-    font-size: 15px;
-
-    font-weight: 800;
-
-    line-height: 1;
-}
-
-
-/* ==========================================
-   SUBTITLE
-========================================== */
-
-.contract-service-subtitle {
-    margin: 6px 0 0;
-
-    color: var(--text-muted);
-
-    font-size: 14px;
-}
-
-
-/* ==========================================
-   STATS ROW
-========================================== */
-
-.contract-service-stats-row {
-    display: flex;
-
-    flex-wrap: wrap;
-
-    gap: 10px;
-
-    margin: 16px 0;
-}
-
-
-/* ==========================================
-   STAT CHIP
-========================================== */
-
-.contract-stat-chip {
-    display: inline-flex;
-
-    align-items: center;
-
-    gap: 8px;
-
-    padding: 8px 14px;
-
-    border-radius: 999px;
-
-    border: 1px solid var(--border-color);
-
-    background: var(--bg-secondary);
 
     font-family: Arial, sans-serif;
+    font-size: 16px;
 
-    font-size: 13px;
+    cursor: pointer;
 
     transition:
-        background 0.3s ease,
-        border-color 0.3s ease,
-        color 0.3s ease;
+        border-color 0.2s ease,
+        background-color 0.2s ease,
+        color 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
 
-/* ==========================================
-   STAT LABEL
-========================================== */
+/* =========================================================
+   FILTER HOVER
+========================================================= */
 
-.contract-stat-label {
-    color: var(--text-muted);
-
-    font-weight: 600;
+.contract-service-filter-select:hover {
+    border-color: #c4d3e2;
 }
 
 
-/* ==========================================
-   STAT VALUE
-========================================== */
+/* =========================================================
+   FILTER FOCUS
+========================================================= */
 
-.contract-stat-value {
-    color: var(--text-primary);
+.contract-service-filter-select:focus {
+    border-color: #9bb8d5;
 
-    font-weight: 800;
+    box-shadow: 0 0 0 3px rgba(24, 95, 165, 0.08);
 }
 
 
-/* ==========================================
-   ACTIVE
-========================================== */
+/* =========================================================
+   FILTER ARROW
+========================================================= */
 
-.contract-stat-active {
-    border-color: #bfdbfe;
+.contract-service-filter::after {
+    content: "";
 
-    background: #eff6ff;
-}
+    position: absolute;
 
-.contract-stat-active
-.contract-stat-value {
-    color: #185fa5;
-}
+    right: 19px;
+    top: 50%;
 
+    width: 8px;
+    height: 8px;
 
-/* ==========================================
-   EXPIRED
-========================================== */
+    border-right: 2px solid #526477;
+    border-bottom: 2px solid #526477;
 
-.contract-stat-expired {
-    border-color: #fecaca;
+    transform: translateY(-65%) rotate(45deg);
 
-    background: #fef2f2;
-}
-
-.contract-stat-expired
-.contract-stat-value {
-    color: #dc2626;
+    pointer-events: none;
 }
 
 
-/* ==========================================
-   DARK MODE
-========================================== */
+/* =========================================================
+   SELECT OPTIONS
+========================================================= */
 
-:root .contract-service-total-number {
-    background: #1e3a5f;
-
-    color: #93c5fd;
-}
-
-:root .contract-stat-chip {
-    border-color: var(--border-color);
-
+.contract-service-filter-select option {
     background: var(--bg-secondary);
+
+    color: var(--text-primary);
 }
 
-:root .contract-stat-active {
-    background: #1e293b;
+/* =========================================================
+   TABLET
+========================================================= */
 
-    border-color: #1e3a5f;
+@media (max-width: 1100px) {
+
+    .contract-service-toolbar {
+        flex-wrap: wrap;
+    }
+
+    .contract-service-search {
+        flex: 1 1 100%;
+    }
+
+    .contract-service-filter {
+        flex: 1 1 calc(25% - 11px);
+
+        width: auto;
+    }
 }
 
-:root .contract-stat-active
-.contract-stat-value {
-    color: #93c5fd;
-}
 
-:root .contract-stat-expired {
-    background: #3b1d1d;
-
-    border-color: #5f2525;
-}
-
-:root .contract-stat-expired
-.contract-stat-value {
-    color: #fca5a5;
-}
-
-
-/* ==========================================
-   RESPONSIVE
-========================================== */
+/* =========================================================
+   900px
+========================================================= */
 
 @media (max-width: 900px) {
 
-    .contract-service-page {
-        padding: 18px;
+    .contract-service-toolbar {
+        gap: 10px;
     }
 
-    .contract-service-page-title {
-        font-size: 23px;
-    }
+    .contract-service-filter {
+        flex: 1 1 calc(50% - 5px);
 
+        width: auto;
+    }
 }
 
 
-/* ==========================================
+/* =========================================================
    MOBILE
-========================================== */
+========================================================= */
 
 @media (max-width: 600px) {
 
-    .contract-service-page {
-        padding: 14px;
+    .contract-service-toolbar {
+        display: flex;
+
+        flex-direction: column;
+
+        align-items: stretch;
+
+        gap: 10px;
     }
 
-    .contract-service-page-header {
-        margin-bottom: 8px;
+    .contract-service-search {
+        width: 100%;
     }
 
-    .contract-service-page-title {
-        font-size: 20px;
+    .contract-service-search-input {
+        height: 46px;
+
+        font-size: 14px;
     }
 
-    .contract-service-subtitle {
-        font-size: 13px;
+    .contract-service-filter {
+        width: 100%;
+
+        flex: none;
     }
 
-    .contract-service-stats-row {
-        gap: 8px;
+    .contract-service-filter-select {
+        height: 46px;
+
+        font-size: 14px;
     }
-
-    .contract-stat-chip {
-        padding: 7px 12px;
-
-        font-size: 12px;
-    }
-
-}
-
-
-/* ==========================================
-   SMALL MOBILE
-========================================== */
-
-@media (max-width: 400px) {
-
-    .contract-service-page {
-        padding: 12px;
-    }
-
-    .contract-service-title-row {
-        gap: 8px;
-    }
-
-    .contract-service-total-number {
-        min-width: 27px;
-
-        height: 23px;
-
-        padding: 0 7px;
-
-        font-size: 12px;
-    }
-
 }
