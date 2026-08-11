@@ -79,5 +79,6 @@ router.get('/employees/', employeeController.getAllEmployees);
 router.get('/employees/dropdowns', employeeController.getDropdownOptions);
 router.get('/employees/:id', employeeController.getEmployeeById);
 router.get('/dashboard', employeeController.getDashboardStats);
+router.put('/employees/:id', employeeController.updateEmployee);
 
 module.exports = router;
