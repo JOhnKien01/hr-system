@@ -127,135 +127,109 @@ export default function ContractServiceTable({
 
                     <tbody>
 
-                        {data.map((employee) => (
+    {data.map((employee) => (
 
-                            <tr
-                                key={employee.employee_id}
-                                onClick={(event) =>
-                                    handleRowClick(
-                                        employee,
-                                        event
-                                    )
-                                }
-                            >
+        <tr
+            key={employee.employee_id}
+            onClick={() =>
+                handleViewProfile(employee)
+            }
+            className="contract-service-clickable-row"
+        >
 
-                                {/* CONTRACT NUMBER */}
-
-                                <td>
-                                    {employee.contract_no || "—"}
-                                </td>
+            <td>
+                {employee.contract_no || "—"}
+            </td>
 
 
-                                {/* NAME */}
-
-                                <td>
-                                    {employee.full_name || "—"}
-                                </td>
+            <td>
+                {employee.full_name || "—"}
+            </td>
 
 
-                                {/* SEX */}
-
-                                <td>
-                                    {employee.sex || "—"}
-                                </td>
+            <td>
+                {employee.sex || "—"}
+            </td>
 
 
-                                {/* CIVIL STATUS */}
-
-                                <td>
-                                    {employee.civil_status || "—"}
-                                </td>
+            <td>
+                {employee.civil_status || "—"}
+            </td>
 
 
-                                {/* DATE OF BIRTH */}
-
-                                <td>
-                                    {employee.date_of_birth || "—"}
-                                </td>
+            <td>
+                {employee.date_of_birth || "—"}
+            </td>
 
 
-                                {/* CONTRACT START */}
-
-                                <td>
-                                    {employee.contract_start || "—"}
-                                </td>
+            <td>
+                {employee.contract_start || "—"}
+            </td>
 
 
-                                {/* CONTRACT END */}
-
-                                <td>
-                                    {employee.contract_end || "—"}
-                                </td>
+            <td>
+                {employee.contract_end || "—"}
+            </td>
 
 
-                                {/* STATUS */}
+            <td>
 
-                                <td>
+                <span
+                    className={`contract-service-status ${
+                        employee.employment_status_name
+                            ?.toLowerCase()
+                            .replace(/\s+/g, "-")
+                    }`}
+                >
+                    {employee.employment_status_name || "—"}
+                </span>
 
-                                    <span
-                                        className={`contract-service-status ${
-                                            employee.employment_status_name
-                                                ?.toLowerCase()
-                                                .replace(/\s+/g, "-")
-                                        }`}
-                                    >
-                                        {employee.employment_status_name ||
-                                            "—"}
-                                    </span>
-
-                                </td>
+            </td>
 
 
-                                {/* ACTION */}
+            <td>
 
-                                <td>
+                <div
+                    className="contract-service-table-actions"
+                    onClick={(event) =>
+                        event.stopPropagation()
+                    }
+                >
 
-                                    <div className="contract-service-table-actions">
-
-                                        {/* VIEW */}
-
-                                        <button
-                                            type="button"
-                                            className="contract-service-view-button"
-                                            title="View Profile"
-                                            onClick={(event) => {
-                                                event.stopPropagation();
-
-                                                handleViewProfile(
-                                                    employee
-                                                );
-                                            }}
-                                        >
-                                            <Eye size={17} />
-                                        </button>
+                    <button
+                        type="button"
+                        className="contract-service-view-button"
+                        title="View Profile"
+                        onClick={() =>
+                            handleViewProfile(employee)
+                        }
+                    >
+                        <Eye size={17} />
+                    </button>
 
 
-                                        {/* DELETE */}
+                    <button
+                        type="button"
+                        className="contract-service-delete-button"
+                        title="Delete"
+                        onClick={() =>
+                            onDelete?.(
+                                employee.employee_id
+                            )
+                        }
+                    >
+                        <Trash2 size={17} />
+                    </button>
 
-                                        <button
-                                            type="button"
-                                            className="contract-service-delete-button"
-                                            title="Delete"
-                                            onClick={(event) => {
-                                                event.stopPropagation();
+                </div>
 
-                                                onDelete?.(
-                                                    employee.employee_id
-                                                );
-                                            }}
-                                        >
-                                            <Trash2 size={17} />
-                                        </button>
+            </td>
 
-                                    </div>
+        </tr>
 
-                                </td>
+    ))}
 
-                            </tr>
-
-                        ))}
-
-                    </tbody>
+</tbody>
 
                 </table>
 
