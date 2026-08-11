@@ -1,110 +1,267 @@
 import { useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import {
-  Clock3, DatabaseBackup, Filter, 
-  RefreshCw, Search, ShieldCheck, UserRound, 
+  Clock3,
+  DatabaseBackup,
+  RefreshCw,
+  Search,
+  Server,
+  UsersRound,
+  UserPlus,
+  UserCog,
+  UserMinus,
+  LogIn,
+  KeyRound,
+  RotateCcw,
 } from "lucide-react";
 
+import HistoryTabs from "../components/HistoryTabs";
 import "../styles/pages/History.css";
 
+// type: "system" | "employee"
 const historyLogs = [
   {
     id: 1,
+    type: "employee",
+    method: "PUT",
     title: "Employee profile updated",
     description: "Contact details and job title were revised for Maria Santos.",
     actor: "HR Admin",
     employee: "Maria Santos",
-    category: "Employee Update",
     severity: "info",
     timestamp: "2026-08-04 09:15",
   },
   {
     id: 2,
+    type: "employee",
+    method: "PUT",
     title: "Promotion approved",
     description: "A salary grade adjustment was approved for James Rivera.",
     actor: "Department Head",
     employee: "James Rivera",
-    category: "Promotion",
     severity: "success",
     timestamp: "2026-08-03 16:40",
   },
   {
     id: 3,
+    type: "system",
+    method: null,
     title: "Password reset requested",
     description: "A secure password reset was initiated for a user account.",
     actor: "System",
-    employee: "Security",
-    category: "Access",
     severity: "warning",
     timestamp: "2026-08-03 12:05",
   },
   {
     id: 4,
+    type: "system",
+    method: null,
     title: "Backup completed",
     description: "A full backup of HR records was completed successfully.",
     actor: "System",
-    employee: "System",
-    category: "System Action",
     severity: "success",
     timestamp: "2026-08-02 22:10",
   },
   {
     id: 5,
+    type: "employee",
+    method: "POST",
     title: "Employee record added",
     description: "A new employee was added to the directory and assigned a role.",
     actor: "HR Admin",
     employee: "Cynthia Gomez",
-    category: "Employee Update",
     severity: "info",
     timestamp: "2026-08-02 08:30",
   },
   {
     id: 6,
+    type: "system",
+    method: null,
     title: "Restore log generated",
     description: "A historical restore action was logged after a recovery request.",
     actor: "Administrator",
-    employee: "Backup Vault",
-    category: "Recovery",
     severity: "warning",
     timestamp: "2026-08-01 18:20",
   },
+  {
+    id: 7,
+    type: "system",
+    method: null,
+    title: "User logged in",
+    description: "Juan Dela Cruz signed in from a new device.",
+    actor: "Juan Dela Cruz",
+    severity: "info",
+    timestamp: "2026-08-01 07:52",
+  },
+  {
+    id: 8,
+    type: "employee",
+    method: "DELETE",
+    title: "Employee record removed",
+    description: "An employee record was soft-deleted from the directory.",
+    actor: "HR Admin",
+    employee: "Peter Alcaraz",
+    severity: "warning",
+    timestamp: "2026-07-31 14:02",
+  },
 ];
+
+const METHOD_COLORS = {
+  POST: "success",
+  PUT: "info",
+  DELETE: "danger",
+};
+
+// Picks one big friendly icon per log, based on method (employee logs)
+// or keywords in the title (system logs).
+function getLogIcon(log) {
+  if (log.type === "employee") {
+    if (log.method === "POST") return UserPlus;
+    if (log.method === "DELETE") return UserMinus;
+    return UserCog;
+  }
+
+  const title = log.title.toLowerCase();
+  if (title.includes("backup")) return DatabaseBackup;
+  if (title.includes("restore")) return RotateCcw;
+  if (title.includes("login") || title.includes("logged in")) return LogIn;
+  if (title.includes("password")) return KeyRound;
+  return Server;
+}
+
+function formatGroupLabel(dateStr) {
+  const date = new Date(dateStr);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+
+  const isSameDay = (a, b) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+
+  if (isSameDay(date, today)) return "Today";
+  if (isSameDay(date, yesterday)) return "Yesterday";
+
+  return date.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+}
+
+function groupByDate(logs) {
+  const groups = [];
+  let currentLabel = null;
+
+  logs
+    .slice()
+    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+    .forEach((log) => {
+      const label = formatGroupLabel(log.timestamp);
+      if (label !== currentLabel) {
+        groups.push({ label, items: [log] });
+        currentLabel = label;
+      } else {
+        groups[groups.length - 1].items.push(log);
+      }
+    });
+
+  return groups;
+}
+
+function LogFeed({ logs, emptyText }) {
+  const groups = groupByDate(logs);
+
+  if (groups.length === 0) {
+    return (
+      <div className="history-empty">
+        <p>{emptyText}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="history-groups">
+      {groups.map((group) => (
+        <div key={group.label} className="history-group">
+          <p className="history-group-label">{group.label}</p>
+          <div className="history-list">
+            {group.items.map((log) => {
+              const Icon = getLogIcon(log);
+
+              return (
+                <article key={log.id} className={`history-item history-item-${log.severity}`}>
+                  <div className={`history-item-icon history-icon-${log.severity}`}>
+                    <Icon size={22} />
+                  </div>
+
+                  <div className="history-item-body">
+                    <div className="history-item-top">
+                      <h3>{log.title}</h3>
+                      <span className="history-time">{log.timestamp.split(" ")[1]}</span>
+                    </div>
+
+                    <p className="history-item-desc">{log.description}</p>
+
+                    <div className="history-item-meta">
+                      <span className="history-meta-who">
+                        <strong>{log.actor}</strong>
+                        {log.employee && (
+                          <>
+                            <span className="history-meta-arrow">→</span>
+                            {log.employee}
+                          </>
+                        )}
+                      </span>
+
+                      {log.method && (
+                        <span className={`history-method-badge history-method-${METHOD_COLORS[log.method]}`}>
+                          {log.method}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function History() {
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [activeTab, setActiveTab] = useState("system");
 
-  const categories = ["All", ...new Set(historyLogs.map((log) => log.category))];
+  const matchesSearch = (log) => {
+    const haystack = `${log.title} ${log.description} ${log.actor} ${log.employee || ""}`.toLowerCase();
+    return haystack.includes(searchTerm.toLowerCase());
+  };
 
-  const filteredLogs = useMemo(() => {
-    return historyLogs.filter((log) => {
-      const haystack = `${log.title} ${log.description} ${log.actor} ${log.employee}`.toLowerCase();
-      const matchesSearch = haystack.includes(searchTerm.toLowerCase());
-      const matchesCategory = selectedCategory === "All" || log.category === selectedCategory;
+  const systemLogs = useMemo(
+    () => historyLogs.filter((log) => log.type === "system").filter(matchesSearch),
+    [searchTerm]
+  );
 
-      return matchesSearch && matchesCategory;
-    });
-  }, [searchTerm, selectedCategory]);
+  const employeeLogs = useMemo(
+    () => historyLogs.filter((log) => log.type === "employee").filter(matchesSearch),
+    [searchTerm]
+  );
+
+  const activeLogs = activeTab === "system" ? systemLogs : employeeLogs;
+  const activeEmptyText =
+    activeTab === "system"
+      ? "No system activity matches your search."
+      : "No employee changes match your search.";
 
   const summaryCards = [
-    {
-      label: "Total logs",
-      value: historyLogs.length,
-      icon: Clock3,
-    },
-    {
-      label: "Active users",
-      value: new Set(historyLogs.map((log) => log.actor)).size,
-      icon: UserRound,
-    },
-    {
-      label: "Secure actions",
-      value: historyLogs.filter((log) => log.severity !== "warning").length,
-      icon: ShieldCheck,
-    },
+    { label: "Total logs", value: historyLogs.length, icon: Clock3 },
+    { label: "System events", value: historyLogs.filter((l) => l.type === "system").length, icon: Server },
+    { label: "Employee changes", value: historyLogs.filter((l) => l.type === "employee").length, icon: UsersRound },
     {
       label: "Backup events",
-      value: historyLogs.filter((log) => log.category === "System Action" || log.category === "Recovery").length,
+      value: historyLogs.filter(
+        (l) => l.title.toLowerCase().includes("backup") || l.title.toLowerCase().includes("restore")
+      ).length,
       icon: DatabaseBackup,
     },
   ];
@@ -119,9 +276,9 @@ export default function History() {
         <div className="history-header">
           <div>
             <p className="history-eyebrow">Audit & monitoring center</p>
-            <h1 className="history-title">History Logs</h1>
+            <h1 className="history-title">History logs</h1>
             <p className="history-description">
-              Track past events, system actions, and employee changes with one shared timeline.
+              See what happened, who did it, and when — all in one place.
             </p>
           </div>
 
@@ -136,11 +293,10 @@ export default function History() {
         <div className="history-summary-grid">
           {summaryCards.map((card) => {
             const Icon = card.icon;
-
             return (
               <div key={card.label} className="history-metric-card">
                 <div className="history-metric-icon">
-                  <Icon size={18} />
+                  <Icon size={20} />
                 </div>
                 <div>
                   <p className="history-metric-value">{card.value}</p>
@@ -151,70 +307,25 @@ export default function History() {
           })}
         </div>
 
-        <div className="history-toolbar">
-          <label className="history-search">
-            <Search size={16} />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Search logs, users, or actions"
-            />
-          </label>
+        <label className="history-search history-search-full">
+          <Search size={16} />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            placeholder="Search across all logs"
+          />
+        </label>
 
-          <label className="history-filter">
-            <Filter size={16} />
-            <select value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)}>
-              {categories.map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        <HistoryTabs
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          counts={{ system: systemLogs.length, employee: employeeLogs.length }}
+        />
 
-        <div className="history-content-grid">
-          <section className="history-card history-feed">
-            <div className="history-card-header">
-              <div>
-                <h2>Recent activity</h2>
-                <p>Past events, system actions, and user changes with timestamps.</p>
-              </div>
-              <span className="history-chip">Live feed</span>
-            </div>
-
-            <div className="history-list">
-              {filteredLogs.length > 0 ? (
-                filteredLogs.map((log) => (
-                  <article key={log.id} className="history-item">
-                    <div className="history-item-main">
-                      <div className="history-item-top">
-                        <span className={`history-badge history-badge-${log.severity}`}>{log.category}</span>
-                        <span className="history-time">{log.timestamp}</span>
-                      </div>
-                      <h3>{log.title}</h3>
-                      <p>{log.description}</p>
-                    </div>
-
-                    <div className="history-item-meta">
-                      <span>
-                        <UserRound size={14} />
-                        {log.actor}
-                      </span>
-                      <span>{log.employee}</span>
-                    </div>
-                  </article>
-                ))
-              ) : (
-                <div className="history-empty">
-                  <p>No matching history entries found.</p>
-                </div>
-              )}
-            </div>
-          </section>
-
-        </div>
+        <section className="history-card">
+          <LogFeed logs={activeLogs} emptyText={activeEmptyText} />
+        </section>
       </div>
     </>
   );
