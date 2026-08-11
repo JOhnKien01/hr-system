@@ -13,6 +13,7 @@ import BackupRecoveryPage from "../pages/BackupRecoveryPage";
 import ContactItSupport from "../pages/ContactItSupport";
 import NotFound from "../pages/NotFound";
 import ContractOfService from "../pages/ContractofService";
+import ContractServiceProfile from "../pages/ContractServiceProfile";
 
 import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
@@ -79,7 +80,12 @@ export const router = createBrowserRouter([
           {
             path: "/contract-of-service",
             element: <ContractOfService />,
-},
+         },
+
+         {
+            path: "contract-of-service/profile/:employeeId",
+            element: <ContractServiceProfile />,
+          },
           // HISTORY
           {
             path: "/history",
