@@ -1,10 +1,16 @@
 import { useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
+import { Plus } from "lucide-react";
 
 import ContractofServiceToolbar from "../components/ContractofServiceToolbar";
-import ContractServiceTable from "../components/ContractofServiceTable";
+import ContractofServiceTable from "../components/ContractofServiceTable";
 
 import "../styles/pages/ContractOfService.css";
+
+
+// =========================================================
+// TEMPORARY CONTRACT DATA
+// =========================================================
 
 const initialContracts = [
   {
@@ -64,21 +70,32 @@ const initialContracts = [
   },
 ];
 
+
+// =========================================================
+// CONTRACT OF SERVICE PAGE
+// =========================================================
+
 export default function ContractOfService() {
   const [contracts, setContracts] = useState(initialContracts);
 
-  // Search and filters
+  // =======================================================
+  // SEARCH AND FILTERS
+  // =======================================================
+
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [sex, setSex] = useState("");
 
-  /*
-   * FILTER CONTRACTS
-   */
+
+  // =======================================================
+  // FILTER CONTRACTS
+  // =======================================================
+
   const filteredContracts = useMemo(() => {
     const searchValue = search.toLowerCase().trim();
 
     return contracts.filter((contract) => {
+
       const matchesSearch =
         !searchValue ||
         contract.full_name
@@ -94,37 +111,59 @@ export default function ContractOfService() {
           ?.toLowerCase()
           .includes(searchValue);
 
+
       const matchesStatus =
         !status ||
         contract.employment_status_name === status;
+
 
       const matchesSex =
         !sex ||
         contract.sex === sex;
 
-      return matchesSearch && matchesStatus && matchesSex;
-    });
-  }, [contracts, search, status, sex]);
 
-  /*
-   * STATUS OPTIONS
-   */
-  const sexOptions = useMemo(
-    () => [
+      return (
+        matchesSearch &&
+        matchesStatus &&
+        matchesSex
+      );
+    });
+
+  }, [
+    contracts,
+    search,
+    status,
+    sex,
+  ]);
+
+
+  // =======================================================
+  // SEX OPTIONS
+  // =======================================================
+
+  const sexOptions = useMemo(() => {
+    return [
       ...new Set(
         contracts
           .map((item) => item.sex)
           .filter(Boolean)
       ),
-    ],
-    [contracts]
-  );
+    ];
+  }, [contracts]);
+
+
+  // =======================================================
+  // STATUS OPTIONS
+  // =======================================================
 
   const statusOptions = useMemo(() => {
     const values = [
       ...new Set(
         contracts
-          .map((item) => item.employment_status_name)
+          .map(
+            (item) =>
+              item.employment_status_name
+          )
           .filter(Boolean)
       ),
     ];
@@ -134,29 +173,52 @@ export default function ContractOfService() {
     }));
   }, [contracts]);
 
-  /*
-   * DELETE
-   */
+
+  // =======================================================
+  // DELETE
+  // =======================================================
+
   const handleDelete = (contractId) => {
     setContracts((previous) =>
       previous.filter(
-        (contract) => contract.employee_id !== contractId
+        (contract) =>
+          contract.employee_id !== contractId
       )
     );
   };
 
-  /*
-   * STATISTICS
-   */
+
+  // =======================================================
+  // ADD EMPLOYEE
+  // =======================================================
+
+  const handleAddEmployee = () => {
+    // Connect this to your Add Employee / Add Contract modal
+    // or navigate to your add employee page later.
+
+    console.log("Add Employee clicked");
+  };
+
+
+  // =======================================================
+  // STATISTICS
+  // =======================================================
+
   const activeContracts = contracts.filter(
     (contract) =>
       contract.employment_status_name === "Active"
   ).length;
 
+
   const expiredContracts = contracts.filter(
     (contract) =>
       contract.employment_status_name === "Expired"
   ).length;
+
+
+  // =======================================================
+  // PAGE
+  // =======================================================
 
   return (
     <>
@@ -166,13 +228,15 @@ export default function ContractOfService() {
         </title>
       </Helmet>
 
+
       <div className="contract-service-page">
 
-        {/* ==========================================
+        {/* =================================================
             PAGE HEADER
-        ========================================== */}
+        ================================================= */}
 
         <div className="contract-service-page-header">
+
           <div className="contract-service-title-row">
 
             <h1 className="contract-service-page-title">
@@ -184,15 +248,32 @@ export default function ContractOfService() {
             </span>
 
           </div>
+
+
+          {/* ADD EMPLOYEE BUTTON */}
+
+          <button
+            type="button"
+            className="contract-service-add-button"
+            onClick={handleAddEmployee}
+          >
+            <Plus size={17} strokeWidth={2.5} />
+            <span>Add Employee</span>
+          </button>
+
         </div>
 
-        {/* ==========================================
+
+        {/* =================================================
             STATISTICS
-        ========================================== */}
+        ================================================= */}
 
         <div className="contract-service-stats-row">
 
+          {/* TOTAL */}
+
           <div className="contract-stat-chip">
+
             <span className="contract-stat-label">
               Total
             </span>
@@ -200,9 +281,14 @@ export default function ContractOfService() {
             <span className="contract-stat-value">
               {contracts.length}
             </span>
+
           </div>
 
+
+          {/* ACTIVE */}
+
           <div className="contract-stat-chip contract-stat-active">
+
             <span className="contract-stat-label">
               Active
             </span>
@@ -210,9 +296,14 @@ export default function ContractOfService() {
             <span className="contract-stat-value">
               {activeContracts}
             </span>
+
           </div>
 
+
+          {/* EXPIRED */}
+
           <div className="contract-stat-chip contract-stat-expired">
+
             <span className="contract-stat-label">
               Expired
             </span>
@@ -220,30 +311,36 @@ export default function ContractOfService() {
             <span className="contract-stat-value">
               {expiredContracts}
             </span>
+
           </div>
 
         </div>
 
-        {/* ==========================================
+
+        {/* =================================================
             CONTRACT SERVICE TOOLBAR
-        ========================================== */}
+        ================================================= */}
 
         <ContractofServiceToolbar
           search={search}
           setSearch={setSearch}
+
           status={status}
           setStatus={setStatus}
+
           sex={sex}
           setSex={setSex}
+
           statusOptions={statusOptions}
           sexOptions={sexOptions}
         />
 
-        {/* ==========================================
-            CONTRACT SERVICE TABLE
-        ========================================== */}
 
-        <ContractServiceTable
+        {/* =================================================
+            CONTRACT SERVICE TABLE
+        ================================================= */}
+
+        <ContractofServiceTable
           data={filteredContracts}
           loading={false}
           emptyMessage="No Contract of Service records found."
