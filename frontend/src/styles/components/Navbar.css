@@ -1067,7 +1067,7 @@
    PROFILE AVATAR
 ========================================== */
 
-.profile-avatar {
+.profile-av {
     width: 35px;
     height: 35px;
 
@@ -1084,7 +1084,7 @@
     flex-shrink: 0;
 }
 
-.profile-avatar svg {
+.profile-av svg {
     display: block;
 }
 
