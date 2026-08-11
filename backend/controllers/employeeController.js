@@ -1,4 +1,4 @@
-const pool = require('../config/db').pool;
+const pool = require("../config/db").pool;
 
 // Shared full-detail query, reused by getEmployeeById
 const BASE_EMPLOYEE_QUERY = `
@@ -85,46 +85,52 @@ exports.createEmployee = async (req, res) => {
       step,
       ppaAttribution,
       operatingUnit,
-      placeOfAssignment
+      placeOfAssignment,
     } = req.body;
 
     const [existingEmployee] = await connection.query(
       `SELECT employee_id FROM personal_information
        WHERE first_name = ?
        AND last_name = ?`,
-      [firstName, lastName]
+      [firstName, lastName],
     );
 
     if (existingEmployee.length > 0) {
-      return res.status(409).json({ error: 'This employee already exists' });
+      return res.status(409).json({ error: "This employee already exists" });
     }
 
     const [existingTin] = await connection.query(
-      'SELECT * FROM personal_information WHERE tin = ?',
-      [tin]
+      "SELECT * FROM personal_information WHERE tin = ?",
+      [tin],
     );
 
     if (existingTin.length > 0) {
-      return res.status(409).json({ error: 'An employee with this TIN already exists' });
+      return res
+        .status(409)
+        .json({ error: "An employee with this TIN already exists" });
     }
 
     if (emailAddress) {
       const [existingEmail] = await connection.query(
-        'SELECT * FROM contact_information WHERE email_address = ?',
-        [emailAddress]
+        "SELECT * FROM contact_information WHERE email_address = ?",
+        [emailAddress],
       );
       if (existingEmail.length > 0) {
-        return res.status(409).json({ error: 'An employee with this email address already exists' });
+        return res.status(409).json({
+          error: "An employee with this email address already exists",
+        });
       }
     }
 
     if (mobileNumber) {
       const [existingMobile] = await connection.query(
-        'SELECT * FROM contact_information WHERE mobile_number = ?',
-        [mobileNumber]
+        "SELECT * FROM contact_information WHERE mobile_number = ?",
+        [mobileNumber],
       );
       if (existingMobile.length > 0) {
-        return res.status(409).json({ error: 'An employee with this mobile number already exists' });
+        return res.status(409).json({
+          error: "An employee with this mobile number already exists",
+        });
       }
     }
 
@@ -134,11 +140,13 @@ exports.createEmployee = async (req, res) => {
       `SELECT plantilla_id, place_id, operating_unit_id
        FROM plantilla_information
        WHERE plantilla_id = ? AND employee_id IS NULL`,
-      [plantillaId]
+      [plantillaId],
     );
 
     if (plantillaRows.length === 0) {
-      return res.status(409).json({ error: 'That plantilla item is no longer vacant, or does not exist' });
+      return res.status(409).json({
+        error: "That plantilla item is no longer vacant, or does not exist",
+      });
     }
 
     const plantillaRow = plantillaRows[0];
@@ -171,8 +179,8 @@ exports.createEmployee = async (req, res) => {
         citizenship,
         dateOfBirth,
         tin,
-        eligibility
-      ]
+        eligibility,
+      ],
     );
 
     await connection.query(
@@ -182,12 +190,7 @@ exports.createEmployee = async (req, res) => {
         mobile_number,
         residential_address
       ) VALUES(?, ?, ?, ?)`,
-      [
-        employeeId,
-        emailAddress,
-        mobileNumber,
-        residentialAddress
-      ]
+      [employeeId, emailAddress, mobileNumber, residentialAddress],
     );
 
     await connection.query(
@@ -197,24 +200,21 @@ exports.createEmployee = async (req, res) => {
         last_promotion,
         employment_status_code
       ) VALUES(?, ?, ?, ?)`,
-      [
-        employeeId,
-        dateOriginalAppointment,
-        dateOfLastPromotion,
-        status
-      ]
+      [employeeId, dateOriginalAppointment, dateOfLastPromotion, status],
     );
 
     const [updateResult] = await connection.query(
       `UPDATE plantilla_information
        SET employee_id = ?, step = ?
        WHERE plantilla_id = ? AND employee_id IS NULL`,
-      [employeeId, step, plantillaId]
+      [employeeId, step, plantillaId],
     );
 
     if (updateResult.affectedRows === 0) {
-      const raceErr = new Error('That plantilla item was just filled by someone else. Please pick another.');
-      raceErr.code = 'ITEM_TAKEN';
+      const raceErr = new Error(
+        "That plantilla item was just filled by someone else. Please pick another.",
+      );
+      raceErr.code = "ITEM_TAKEN";
       throw raceErr;
     }
 
@@ -230,33 +230,32 @@ exports.createEmployee = async (req, res) => {
         operating_unit_id,
         p_pa_attribute
       ) VALUES(?, ?, ?, ?)`,
-      [
-        employeeId,
-        finalPlace,
-        finalOperatingUnit,
-        ppaAttribution
-      ]
+      [employeeId, finalPlace, finalOperatingUnit, ppaAttribution],
     );
 
     await connection.commit();
 
     res.status(201).json({
       message: "Employee created successfully",
-      employeeId
+      employeeId,
     });
-
   } catch (err) {
     if (connection) {
       await connection.rollback();
     }
-    if (err.code === 'ITEM_TAKEN') {
+    if (err.code === "ITEM_TAKEN") {
       return res.status(409).json({ error: err.message });
     }
-    if (err.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ error: 'Duplicate TIN, email, mobile number, or employee' });
+    if (err.code === "ER_DUP_ENTRY") {
+      return res
+        .status(409)
+        .json({ error: "Duplicate TIN, email, mobile number, or employee" });
     }
-    if (err.code === 'ER_NO_REFERENCED_ROW_2') {
-      return res.status(400).json({ error: 'One of the selected values (operating unit or place) does not exist' });
+    if (err.code === "ER_NO_REFERENCED_ROW_2") {
+      return res.status(400).json({
+        error:
+          "One of the selected values (operating unit or place) does not exist",
+      });
     }
     res.status(500).json({ error: err.message });
   } finally {
@@ -270,14 +269,16 @@ exports.deleteEmployee = async (req, res) => {
   try {
     const [result] = await pool.query(
       `UPDATE employees SET is_deleted = 1, deleted_at = NOW() WHERE employee_id = ? AND is_deleted = 0`,
-      [id]
+      [id],
     );
 
     if (result.affectedRows === 0) {
-      return res.status(404).json({ error: 'Employee not found or already deleted' });
+      return res
+        .status(404)
+        .json({ error: "Employee not found or already deleted" });
     }
 
-    res.status(200).json({ message: 'Employee deleted successfully' });
+    res.status(200).json({ message: "Employee deleted successfully" });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -333,11 +334,11 @@ exports.getEmployeeById = async (req, res) => {
   try {
     const [rows] = await pool.query(
       `${BASE_EMPLOYEE_QUERY} WHERE e.employee_id = ? AND e.is_deleted = 0`,
-      [id]
+      [id],
     );
 
     if (rows.length === 0) {
-      return res.status(404).json({ error: 'Employee not found' });
+      return res.status(404).json({ error: "Employee not found" });
     }
 
     res.status(200).json(rows[0]);
@@ -345,7 +346,6 @@ exports.getEmployeeById = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
-
 
 // GET /employees/dropdowns — fetches all lookup table options needed by the Add Employee form
 //
@@ -355,22 +355,22 @@ exports.getEmployeeById = async (req, res) => {
 exports.getDropdownOptions = async (req, res) => {
   try {
     const [positions] = await pool.query(
-      'SELECT position_id, position_code, position_title FROM positions'
+      "SELECT position_id, position_code, position_title FROM positions",
     );
     const [areaTypes] = await pool.query(
-      'SELECT area_type_code, area_type_name FROM area_types'
+      "SELECT area_type_code, area_type_name FROM area_types",
     );
     const [positionLevels] = await pool.query(
-      'SELECT position_level_code, position_level_name FROM position_levels'
+      "SELECT position_level_code, position_level_name FROM position_levels",
     );
     const [operatingUnits] = await pool.query(
-      'SELECT operating_unit_id, operating_unit_name FROM operating_units'
+      "SELECT operating_unit_id, operating_unit_name FROM operating_units",
     );
     const [placesOfAssignment] = await pool.query(
-      'SELECT place_id, place_name FROM places_of_assignment'
+      "SELECT place_id, place_name FROM places_of_assignment",
     );
     const [employmentStatuses] = await pool.query(
-      'SELECT employment_status_code, employment_status_name FROM employment_statuses'
+      "SELECT employment_status_code, employment_status_name FROM employment_statuses",
     );
     const [vacantPlantillaItems] = await pool.query(
       `SELECT
@@ -399,7 +399,7 @@ exports.getDropdownOptions = async (req, res) => {
        LEFT JOIN places_of_assignment poa ON poa.place_id = pl.place_id
        LEFT JOIN operating_units ou ON ou.operating_unit_id = pl.operating_unit_id
        WHERE pl.employee_id IS NULL
-       ORDER BY pl.item_number`
+       ORDER BY pl.item_number`,
     );
 
     res.status(200).json({
@@ -416,12 +416,12 @@ exports.getDropdownOptions = async (req, res) => {
   }
 };
 
-// GET /dashboard — aggregated stats for the Overview page
+//  GET /dashboard — aggregated stats for the Overview page
 exports.getDashboardStats = async (req, res) => {
   try {
     // ---- KPI cards ----
     const [[{ total }]] = await pool.query(
-      `SELECT COUNT(*) AS total FROM employees WHERE is_deleted = 0`
+      `SELECT COUNT(*) AS total FROM employees WHERE is_deleted = 0`,
     );
 
     const [[{ permanent }]] = await pool.query(
@@ -429,7 +429,7 @@ exports.getDashboardStats = async (req, res) => {
        FROM employees e
        JOIN appointment_information ai ON ai.employee_id = e.employee_id
        JOIN employment_statuses es ON es.employment_status_code = ai.employment_status_code
-       WHERE e.is_deleted = 0 AND LOWER(es.employment_status_name) LIKE '%perman%'`
+       WHERE e.is_deleted = 0 AND LOWER(es.employment_status_name) LIKE '%perman%'`,
     );
 
     const [[{ promotions }]] = await pool.query(
@@ -438,11 +438,11 @@ exports.getDashboardStats = async (req, res) => {
        JOIN appointment_information ai ON ai.employee_id = e.employee_id
        WHERE e.is_deleted = 0
          AND ai.last_promotion IS NOT NULL
-         AND YEAR(ai.last_promotion) = YEAR(CURDATE())`
+         AND YEAR(ai.last_promotion) = YEAR(CURDATE())`,
     );
 
     const [[{ vacantPlantilla }]] = await pool.query(
-      `SELECT COUNT(*) AS vacantPlantilla FROM plantilla_information WHERE employee_id IS NULL`
+      `SELECT COUNT(*) AS vacantPlantilla FROM plantilla_information WHERE employee_id IS NULL`,
     );
 
     // ---- Employee Status distribution ----
@@ -452,7 +452,7 @@ exports.getDashboardStats = async (req, res) => {
        JOIN appointment_information ai ON ai.employee_id = e.employee_id
        JOIN employment_statuses es ON es.employment_status_code = ai.employment_status_code
        WHERE e.is_deleted = 0
-       GROUP BY es.employment_status_name`
+       GROUP BY es.employment_status_name`,
     );
 
     // ---- Operating Units distribution ----
@@ -462,7 +462,7 @@ exports.getDashboardStats = async (req, res) => {
        JOIN assignment_information asg ON asg.employee_id = e.employee_id
        JOIN operating_units ou ON ou.operating_unit_id = asg.operating_unit_id
        WHERE e.is_deleted = 0
-       GROUP BY ou.operating_unit_name`
+       GROUP BY ou.operating_unit_name`,
     );
 
     // ---- Gender distribution ----
@@ -471,7 +471,7 @@ exports.getDashboardStats = async (req, res) => {
        FROM employees e
        JOIN personal_information pi ON pi.employee_id = e.employee_id
        WHERE e.is_deleted = 0
-       GROUP BY pi.sex`
+       GROUP BY pi.sex`,
     );
 
     // ---- Upcoming birthdays (next occurrence, wraps into next year) ----
@@ -494,7 +494,7 @@ exports.getDashboardStats = async (req, res) => {
          WHERE e.is_deleted = 0 AND pi.date_of_birth IS NOT NULL
        ) AS bdays
        ORDER BY next_birthday ASC
-       LIMIT 6`
+       LIMIT 6`,
     );
 
     // ---- Recent promotions ----
@@ -511,7 +511,7 @@ exports.getDashboardStats = async (req, res) => {
        JOIN positions pos ON pos.position_id = pl.position_id
        WHERE e.is_deleted = 0 AND ai.last_promotion IS NOT NULL
        ORDER BY ai.last_promotion DESC
-       LIMIT 6`
+       LIMIT 6`,
     );
 
     res.status(200).json({
@@ -531,3 +531,111 @@ exports.getDashboardStats = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
+exports.updateEmployee = async (req, res) => {
+  const { id } = req.params;
+  const connection = await pool.getConnection();
+
+  try {
+    const [existing] = await connection.query(
+      `SELECT employee_id FROM employees WHERE employee_id = ? AND is_deleted = 0`,
+      [id]
+    );
+
+    if (existing.length === 0) {
+      return res.status(404).json({ error: "Employee not found" });
+    }
+
+    const {
+      tin,
+      emailAddress,
+      mobileNumber,
+      lastName,
+      firstName,
+      middleName,
+      sex,
+      civilStatus,
+      citizenship,
+      dateOfBirth,
+      eligibility,
+      residentialAddress,
+      dateOriginalAppointment,
+      dateOfLastPromotion,
+      status,
+    } = req.body;
+
+    const [existingTin] = await connection.query(
+      `SELECT * FROM personal_information WHERE tin = ? AND employee_id != ?`,
+      [tin, id]
+    );
+    if (existingTin.length > 0) {
+      return res.status(409).json({ error: "An employee with this TIN already exists" });
+    }
+
+    const [existingEmail] = await connection.query(
+      `SELECT * FROM contact_information WHERE email_address = ? AND employee_id != ?`,
+      [emailAddress, id]
+    );
+    if (existingEmail.length > 0) {
+      return res.status(409).json({ error: "An employee with this email address already exists" });
+    }
+
+    const [existingMobile] = await connection.query(
+      `SELECT * FROM contact_information WHERE mobile_number = ? AND employee_id != ?`,
+      [mobileNumber, id]
+    );
+    if (existingMobile.length > 0) {
+      return res.status(409).json({ error: "An employee with this mobile number already exists" });
+    }
+
+    await connection.beginTransaction();
+
+    await connection.query(
+      `UPDATE personal_information SET
+        last_name = ?,
+        first_name = ?,
+        middle_name = ?,
+        sex = ?,
+        civil_status_code = ?,
+        citizenship_code = ?,
+        date_of_birth = ?,
+        tin = ?,
+        eligibility = ?
+       WHERE employee_id = ?`,
+      [lastName, firstName, middleName, sex, civilStatus, citizenship, dateOfBirth, tin, eligibility, id]
+    );
+
+    await connection.query(
+      `UPDATE contact_information SET
+        email_address = ?,
+        mobile_number = ?,
+        residential_address = ?
+       WHERE employee_id = ?`,
+      [emailAddress, mobileNumber, residentialAddress, id]
+    );
+
+    await connection.query(
+      `UPDATE appointment_information SET
+        origin_appointment = ?,
+        last_promotion = ?,
+        employment_status_code = ?
+       WHERE employee_id = ?`,
+      [dateOriginalAppointment, dateOfLastPromotion, status, id]
+    );
+
+    await connection.commit();
+
+    res.status(200).json({ message: "Employee updated successfully" });
+  } catch (err) {
+    if (connection) {
+      await connection.rollback();
+    }
+    if (err.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({ error: "Duplicate TIN, email, or mobile number" });
+    }
+    res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
+  }
+};
+

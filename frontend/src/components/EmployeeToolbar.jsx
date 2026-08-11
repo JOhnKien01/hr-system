@@ -1,3 +1,4 @@
+import "../styles/components/EmployeeToolbar.css";
 import FilterDropdown from "./FilterDropdown";
 
 export default function EmployeeToolbar({
@@ -15,85 +16,104 @@ export default function EmployeeToolbar({
   statusOptions = [],
   placeOfAssignmentOptions = [],
 }) {
+  const activeFilters = [
+    search && { key: "search", label: `"${search}"`, clear: () => setSearch("") },
+    operatingUnit && { key: "operatingUnit", label: operatingUnit, clear: () => setOperatingUnit("") },
+    placeOfAssignment && { key: "placeOfAssignment", label: placeOfAssignment, clear: () => setPlaceOfAssignment("") },
+    sex && { key: "sex", label: sex, clear: () => setSex("") },
+    status && { key: "status", label: status, clear: () => setStatus("") },
+  ].filter(Boolean);
+
+  const hasActiveFilters = activeFilters.length > 0;
+
+  function resetFilters() {
+    setSearch("");
+    setOperatingUnit("");
+    setStatus("");
+    setPlaceOfAssignment("");
+    setSex("");
+  }
+
   return (
+    <div className="employees-toolbar-wrapper">
+      <div className="employees-toolbar">
+        <div className="employees-search-wrap">
+          <input
+            type="text"
+            className="employees-search"
+            placeholder="Search by name or item number"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              className="employees-search-clear"
+              aria-label="Clear search"
+              onClick={() => setSearch("")}
+            >
+              ×
+            </button>
+          )}
+        </div>
 
-    <div className="employees-toolbar">
+        <FilterDropdown
+          label="Operating Unit"
+          value={operatingUnit}
+          onChange={setOperatingUnit}
+          options={operatingUnitOptions.map((option) => ({
+            value: option.operating_unit_name,
+            label: option.operating_unit_name,
+          }))}
+        />
 
-      {/* ==========================================
-          SEARCH
-      ========================================== */}
+        <FilterDropdown
+          label="Place of Assignment"
+          value={placeOfAssignment}
+          onChange={setPlaceOfAssignment}
+          options={placeOfAssignmentOptions.map((option) => ({
+            value: option.place_name,
+            label: option.place_name,
+          }))}
+        />
 
-      <input
-        type="text"
-        className="employees-search"
-        placeholder="Search by name or item number"
-        value={search}
-        onChange={(e) =>
-          setSearch(e.target.value)
-        }
-      />
+        <FilterDropdown
+          label="Sex"
+          value={sex}
+          onChange={setSex}
+          options={[
+            { value: "Male", label: "Male" },
+            { value: "Female", label: "Female" },
+          ]}
+        />
 
+        <FilterDropdown
+          label="Status"
+          value={status}
+          onChange={setStatus}
+          options={statusOptions.map((option) => ({
+            value: option.employment_status_name,
+            label: option.employment_status_name,
+          }))}
+        />
 
-      {/* ==========================================
-          OPERATING UNIT
-      ========================================== */}
+        {hasActiveFilters && (
+          <button type="button" className="employees-clear-all" onClick={resetFilters}>
+            Clear all ({activeFilters.length})
+          </button>
+        )}
+      </div>
 
-      <FilterDropdown
-        label="Operating Unit"
-        value={operatingUnit}
-        onChange={setOperatingUnit}
-        options={operatingUnitOptions.map((option) => ({
-          value: option.operating_unit_name,
-          label: option.operating_unit_name,
-        }))}
-      />
-
-
-      {/* ==========================================
-          PLACE OF ASSIGNMENT
-      ========================================== */}
-
-      <FilterDropdown
-        label="Place of Assignment"
-        value={placeOfAssignment}
-        onChange={setPlaceOfAssignment}
-        options={placeOfAssignmentOptions.map((option) => ({
-          value: option.place_name,
-          label: option.place_name,
-        }))}
-      />
-
-
-      {/* ==========================================
-          SEX
-      ========================================== */}
-
-      <FilterDropdown
-        label="Sex"
-        value={sex}
-        onChange={setSex}
-        options={[
-          { value: "Male", label: "Male" },
-          { value: "Female", label: "Female" },
-        ]}
-      />
-
-
-      {/* ==========================================
-          STATUS
-      ========================================== */}
-
-      <FilterDropdown
-        label="Status"
-        value={status}
-        onChange={setStatus}
-        options={statusOptions.map((option) => ({
-          value: option.employment_status_name,
-          label: option.employment_status_name,
-        }))}
-      />
-
+      {hasActiveFilters && (
+        <div className="employees-active-chips">
+          {activeFilters.map((f) => (
+            <button type="button" key={f.key} className="employees-chip" onClick={f.clear}>
+              {f.label}
+              <span className="employees-chip-x">×</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
-
   );
 }

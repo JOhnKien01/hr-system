@@ -105,3 +105,16 @@ export async function getDashboardStats() {
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
+
+export async function editEmployee(employeeId, employeeData) {
+  const response = await fetch(`${API_URL}/employees/${employeeId}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(employeeData),
+  });
+
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
