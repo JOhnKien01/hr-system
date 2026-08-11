@@ -14,23 +14,25 @@
 - Final TODO for the Project 
 
 - 1. Login Page
-- [ ] New User Registration
-    - [ ] Registration Page
-    - [ ] Style
-    - [ ] add the icon to the Login Page below the sign in button
+    - [ ] New User Registration
+        - [ ] Registration Page
+        - [ ] Style
+        - [ ] add the icon to the Login Page below the sign in button
 
-- [ ] Forgot Password
-    - [ ] verification of the email if it is valid 
-    - [ ] OTP page of where to place the otp
-    - [ ] Confirmation page if the otp is valid
-    - [ ] Type the new password and type again the new password
+    - [ ] Forgot Password
+        - [ ] verification of the email if it is valid 
+        - [ ] OTP page of where to place the otp
+        - [ ] Confirmation page if the otp is valid
+        - [ ] Type the new password and type again the new password
 
-- [ ] Contact IT Suport
-    - [ ]  change the whole layout of the page, make it simple and not the same to other website, make a changes for this part
+    - [ ] Contact IT Suport
+        - [ ]  change the whole layout of the page, make it simple and not the same to other website, make a changes for this part
 
 - 2. HR Overview
-    - [ ] 
-    - [ ] 
+    - [ ] there is a missing botton for the first part of the overview / under review for what would be place on it.
+    - [ ] Connect the overview to the database of the system. 
+    - [] change the part of the employees  by operating unit, change it to place of assignment part, then connect it to the database of the system. 
+    - [] make it clickable for the first part which will it may direct it to the employee page or can be a popup part of giving the total lists of it for that part. 
 
 - 3. Employee Page
     - [ ] fix the routes of it when edit it should automaticall go to the profiel of the employee and automatically it will open the details to be edited.
@@ -39,12 +41,17 @@
     - [] fix the profile icon for this part, ask if needed to have their picture or not,
     - [] fix the service record of each employee
     - [] add a input page on here which make it look like the addform page but here it should be based on the content of the service record
+    - [] On the Loginpage, maake the dark mode theme compatible to the system on add employee part and on the auto fill part, the code is on the last part of the css
     - [] 
 
 - 4. Contract of Service Page
     - [ ] Clarify what would be the content on here
     - [ ] Same page for the employee page part but remove the operating unit part of it. 
-    - [] 
+    - [] make it like google form like it will only view one line for the whole content and then there would have new button to have another to input. 
+    - [] the active and expired button, fix the dark mode of it,
+    - [] No Plantilla item no., title, ppa attribution, operating unit
+    - [] add a reason for separation
+        - choices (resignation, did not renew contract, termination) 
 
 
 - 5. History Page
