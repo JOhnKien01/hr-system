@@ -1,7 +1,11 @@
 /* ==========================================
    BACKUP & RECOVERY
 ========================================== */
-
+.page-shell {
+    width: 100%;
+    padding: 20px 24px;
+    box-sizing: border-box;
+}
 .backup-grid {
     display: grid;
     grid-template-columns: repeat(
