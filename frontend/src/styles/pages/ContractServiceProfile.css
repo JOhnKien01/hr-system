@@ -1,0 +1,510 @@
+/* =========================================================
+   CONTRACT SERVICE PROFILE PAGE
+========================================================= */
+
+.contract-profile-page {
+    width: 100%;
+
+    min-height: 100%;
+
+    box-sizing: border-box;
+
+    padding: 20px 24px;
+
+    background: var(--bg-primary);
+
+    color: var(--text-primary);
+
+    font-family: Arial, sans-serif;
+}
+
+
+/* =========================================================
+   BACK BUTTON
+========================================================= */
+
+.contract-profile-back {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    margin-bottom: 18px;
+
+    padding: 0;
+
+    border: none;
+
+    background: transparent;
+
+    color: var(--text-muted);
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+
+    cursor: pointer;
+}
+
+
+.contract-profile-back:hover {
+    color: #1767ad;
+}
+
+
+/* =========================================================
+   PROFILE HEADER
+========================================================= */
+
+.contract-profile-header {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 20px;
+
+    padding: 22px;
+
+    margin-bottom: 18px;
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 16px;
+
+    background: var(--bg-secondary);
+}
+
+
+/* =========================================================
+   HEADER INFO
+========================================================= */
+
+.contract-profile-header-info {
+    display: flex;
+
+    align-items: center;
+
+    gap: 16px;
+
+    min-width: 0;
+}
+
+
+/* =========================================================
+   AVATAR
+========================================================= */
+
+.contract-profile-avatar {
+    width: 64px;
+
+    height: 64px;
+
+    flex: 0 0 64px;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: #e6f1fb;
+
+    color: #1767ad;
+
+    font-size: 24px;
+
+    font-weight: 700;
+}
+
+
+/* =========================================================
+   NAME
+========================================================= */
+
+.contract-profile-name-row {
+    display: flex;
+
+    align-items: center;
+
+    flex-wrap: wrap;
+
+    gap: 10px;
+}
+
+
+.contract-profile-name-row h1 {
+    margin: 0;
+
+    color: var(--text-primary);
+
+    font-size: 28px;
+
+    font-weight: 700;
+}
+
+
+.contract-profile-header-info p {
+    margin: 6px 0 0;
+
+    color: var(--text-muted);
+
+    font-size: 14px;
+}
+
+
+/* =========================================================
+   STATUS
+========================================================= */
+
+.contract-profile-status {
+    display: inline-flex;
+
+    align-items: center;
+
+    padding: 6px 11px;
+
+    border-radius: 999px;
+
+    font-size: 12px;
+
+    font-weight: 700;
+}
+
+
+.contract-profile-status.active {
+    background: #e8f7ee;
+
+    color: #18864b;
+}
+
+
+.contract-profile-status.expired {
+    background: #fef0f0;
+
+    color: #dc2626;
+}
+
+
+/* =========================================================
+   EDIT BUTTON
+========================================================= */
+
+.contract-profile-edit-button {
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 7px;
+
+    height: 42px;
+
+    padding: 0 17px;
+
+    border: 1px solid #1767ad;
+
+    border-radius: 999px;
+
+    background: #1767ad;
+
+    color: #ffffff;
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    white-space: nowrap;
+}
+
+
+.contract-profile-edit-button:hover {
+    background: #145d9d;
+}
+
+
+/* =========================================================
+   SECTION
+========================================================= */
+
+.contract-profile-section {
+    margin-bottom: 18px;
+
+    padding: 22px;
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 16px;
+
+    background: var(--bg-secondary);
+}
+
+
+/* =========================================================
+   SECTION HEADER
+========================================================= */
+
+.contract-profile-section-header {
+    margin-bottom: 18px;
+
+    padding-bottom: 12px;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+
+.contract-profile-section-header h2 {
+    margin: 0;
+
+    color: var(--text-primary);
+
+    font-size: 18px;
+
+    font-weight: 700;
+}
+
+
+/* =========================================================
+   PROFILE GRID
+========================================================= */
+
+.contract-profile-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(3, minmax(0, 1fr));
+
+    gap: 18px 22px;
+}
+
+
+/* =========================================================
+   PROFILE FIELD
+========================================================= */
+
+.contract-profile-field {
+    min-width: 0;
+}
+
+
+.contract-profile-field-label {
+    display: block;
+
+    margin-bottom: 6px;
+
+    color: var(--text-muted);
+
+    font-size: 12px;
+
+    font-weight: 600;
+}
+
+
+.contract-profile-field-value {
+    display: block;
+
+    min-height: 42px;
+
+    box-sizing: border-box;
+
+    padding: 11px 13px;
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 9px;
+
+    background: var(--bg-primary);
+
+    color: var(--text-primary);
+
+    font-size: 14px;
+
+    overflow-wrap: anywhere;
+}
+
+
+/* =========================================================
+   NOT FOUND
+========================================================= */
+
+.contract-profile-not-found {
+    min-height: 60vh;
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+    justify-content: center;
+
+    text-align: center;
+}
+
+
+.contract-profile-not-found h2 {
+    margin: 0 0 8px;
+
+    font-size: 22px;
+}
+
+
+.contract-profile-not-found p {
+    margin: 0 0 18px;
+
+    color: var(--text-muted);
+}
+
+
+.contract-profile-not-found button {
+    height: 42px;
+
+    padding: 0 18px;
+
+    border: none;
+
+    border-radius: 999px;
+
+    background: #1767ad;
+
+    color: #ffffff;
+
+    font-family: Arial, sans-serif;
+
+    cursor: pointer;
+}
+
+
+/* =========================================================
+   TABLET
+========================================================= */
+
+@media (max-width: 900px) {
+
+    .contract-profile-page {
+        padding: 18px;
+    }
+
+
+    .contract-profile-grid {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+    }
+
+}
+
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+@media (max-width: 600px) {
+
+    .contract-profile-page {
+        padding: 14px;
+    }
+
+
+    .contract-profile-header {
+        align-items: flex-start;
+
+        flex-direction: column;
+
+        padding: 18px;
+    }
+
+
+    .contract-profile-header-info {
+        width: 100%;
+    }
+
+
+    .contract-profile-name-row h1 {
+        font-size: 22px;
+    }
+
+
+    .contract-profile-edit-button {
+        width: 100%;
+    }
+
+
+    .contract-profile-section {
+        padding: 17px;
+    }
+
+
+    .contract-profile-grid {
+        grid-template-columns: 1fr;
+
+        gap: 14px;
+    }
+
+}
+
+/* =========================================================
+   PROFILE TABS (adapted from employee profile)
+========================================================= */
+
+.contract-profile-tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--border-color);
+    margin-bottom: 24px;
+    background: var(--bg-secondary);
+    padding: 0 32px;
+    overflow-x: auto;
+}
+
+.contract-profile-tabs::-webkit-scrollbar {
+    height: 4px;
+}
+
+.contract-profile-tabs::-webkit-scrollbar-thumb {
+    background: var(--border-color);
+    border-radius: 10px;
+}
+
+.contract-tab-btn {
+    padding: 12px 16px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-muted);
+    border-bottom: 2px solid transparent;
+    transition: color 0.25s ease, border-color 0.25s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+.contract-tab-btn:hover {
+    color: var(--primary-color);
+}
+
+.contract-tab-btn.active {
+    color: var(--primary-color);
+    border-bottom-color: var(--primary-color);
+}
+
+/* =========================================================
+   INFO CARD (adapted)
+========================================================= */
+
+.contract-info-card {
+    background: var(--bg-secondary);
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    box-shadow: 0 2px 8px var(--card-shadow);
+    transition: background 0.3s ease, border-color 0.3s ease;
+}

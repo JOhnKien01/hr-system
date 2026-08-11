@@ -5,7 +5,7 @@ import {
   LayoutDashboard,
   Users,
   History,
-  UsersRound,
+  FileUser,
 } from "lucide-react";
 
 export default function Sidebar({ isOpen }) {
@@ -68,7 +68,7 @@ export default function Sidebar({ isOpen }) {
           }
         >
 
-          <UsersRound size={20} />
+          <FileUser size={20} />
 
           <span>
             Contract of Service
