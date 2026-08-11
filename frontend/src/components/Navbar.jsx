@@ -314,7 +314,7 @@ export default function Navbar({ toggleSidebar }) {
 
               <span className="profile-info">
                 <span className="profile-name">
-                  Admin
+                  John
                 </span>
 
                 <span className="profile-role">
@@ -352,7 +352,7 @@ export default function Navbar({ toggleSidebar }) {
 
                   <div>
                     <h4>
-                      Admin
+                      John 
                     </h4>
 
                     <p>

@@ -149,25 +149,18 @@
 }
 
 .field-label {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 14px;
-  color: #5F5E5A;
-  font-weight: 500;
-  pointer-events: none;
-  transition: all 0.2s ease;
-  background: #F7F8FA;
-  padding: 0 5px;
-
-  transition:
-  top 0.18s ease,
-  left 0.18s ease,
-  font-size 0.18s ease,
-  color 0.18s ease;
-
-  z-index: 1;
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    color: #5F5E5A;
+    font-weight: 500;
+    pointer-events: none;
+    transition: all 0.2s ease;
+    background: #FAFBFC;
+    padding: 0 5px;
+    z-index: 1;
 }
 
 .field input,
@@ -178,14 +171,13 @@
     padding: 20px 14px 8px;
     border-radius: 14px;
     border: 1.5px solid #D3D1C7;
-    background: #F7F8FA;
+    background: #FAFBFC;
     font-family: inherit;
     font-size: 14px;
     color: #2C2C2A;
     transition:
         border-color 0.18s ease,
-        box-shadow 0.18s ease,
-        background-color 0.18s ease;
+        box-shadow 0.18s ease;
 }
 
 .field input:focus,
@@ -193,7 +185,7 @@
   outline: none;
   border-color: #378ADD;
   box-shadow: 0 0 0 3px #E6F1FB;
-  background: #FFFFFF;
+  background: #FAFBFC;
 }
 
 .field input:focus + .field-label,
@@ -448,7 +440,7 @@
 /* Append this to frontend/src/styles/components/Addform.css and adjust to match your existing look */
 
 .field input[disabled] {
-  background: #f3f4f6;
+  background: #FAFBFC;
   color: #4b5563;
   cursor: not-allowed;
 }
@@ -522,7 +514,7 @@
   align-items: center;
   border-radius: 20px;
   border: 1px solid #D3D1C7;
-  background: #F7F8FA;
+  background: #FAFBFC;
   overflow: hidden;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
@@ -564,7 +556,8 @@
   top: 0;
   font-size: 13px;
   color: #185FA5;
-  background: #F7F8FA;
+  background: #d8e2f6;
+  border-radius: 6px;
   padding: 0 4px;
   transform: translateY(-50%);
   z-index: 1;
@@ -577,4 +570,18 @@
 
 .field-invalid .phone-input-group:focus-within {
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+}
+
+/* Remove browser autofill blue background */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--input-bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--input-bg) inset !important;
+
+  -webkit-text-fill-color: var(--text-color) !important;
+  caret-color: var(--text-color);
+
+  transition: background-color 9999s ease-in-out 0s;
 }
