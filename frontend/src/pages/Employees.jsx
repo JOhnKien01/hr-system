@@ -8,6 +8,7 @@ import EmployeeLoader from "../components/EmployeeLoader";
 import {
   getAllEmployees,
   getDropdownOptions,
+  deleteEmployee,
 } from "../api/employeeApi";
 
 import { Helmet } from "react-helmet-async";
@@ -42,6 +43,10 @@ export default function EmployeesPage() {
 
   const [error, setError] = useState(null);
 
+  // Employee IDs currently being deleted — lets the table/row disable or
+  // gray itself out mid-request instead of the click feeling like a no-op.
+  const [deletingIds, setDeletingIds] = useState(() => new Set());
+
   const [
     operatingUnitOptions,
     setOperatingUnitOptions,
@@ -60,33 +65,45 @@ export default function EmployeesPage() {
 
   // ==========================================
   // LOAD EMPLOYEES
+  //
+  // Reusable async loader — used both by the
+  // initial-load effect (with a cancellation guard,
+  // via isCancelled) and by handleEmployeeAdded,
+  // which calls it directly from an event handler
+  // where a cancellation guard isn't needed.
   // ==========================================
 
-  const loadEmployees = () => {
+  const fetchEmployees = async (
+    isCancelled = () => false
+  ) => {
+
+    await Promise.resolve(); // defer so setState below isn't sync w/ the effect call stack
 
     setLoading(true);
 
     setError(null);
 
-    getAllEmployees()
+    try {
 
-      .then((data) => {
+      const data = await getAllEmployees();
 
+      if (!isCancelled()) {
         setEmployees(data);
+      }
 
-      })
+    } catch (err) {
 
-      .catch((err) => {
-
+      if (!isCancelled()) {
         setError(err.message);
+      }
 
-      })
+    } finally {
 
-      .finally(() => {
-
+      if (!isCancelled()) {
         setLoading(false);
+      }
 
-      });
+    }
 
   };
 
@@ -97,11 +114,18 @@ export default function EmployeesPage() {
 
   useEffect(() => {
 
-    loadEmployees();
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchEmployees(() => cancelled);
 
-    getDropdownOptions()
 
-      .then((data) => {
+    async function loadFilterOptions() {
+
+      try {
+
+        const data = await getDropdownOptions();
+
+        if (cancelled) return;
 
         setOperatingUnitOptions(
           data.operatingUnits
@@ -115,36 +139,75 @@ export default function EmployeesPage() {
           data.placesOfAssignment
         );
 
-      })
+      } catch (err) {
 
-      .catch((err) => {
+        if (!cancelled) {
+          console.error(
+            "Failed to load filter options:",
+            err
+          );
+        }
 
-        console.error(
-          "Failed to load filter options:",
-          err
-        );
+      }
 
-      });
+    }
+
+    loadFilterOptions();
+
+
+    return () => {
+      cancelled = true;
+    };
 
   }, []);
 
 
   // ==========================================
-  // FRONTEND DELETE
+  // DELETE EMPLOYEE
+  //
+  // EmployeeTable already confirms with the user
+  // (window.confirm) before calling this. Here we
+  // actually hit the API — the employee is only
+  // removed from local state once the backend
+  // confirms the soft-delete succeeded.
   // ==========================================
 
-  const handleDeleteEmployee = (
+  const handleDeleteEmployee = async (
     employeeId
   ) => {
 
-    setEmployees(
-      (currentEmployees) =>
-        currentEmployees.filter(
-          (employee) =>
-            employee.employee_id !==
-            employeeId
-        )
+    setDeletingIds(
+      (prev) => new Set(prev).add(employeeId)
     );
+
+    try {
+
+      await deleteEmployee(employeeId);
+
+      setEmployees(
+        (currentEmployees) =>
+          currentEmployees.filter(
+            (employee) =>
+              employee.employee_id !==
+              employeeId
+          )
+      );
+
+    } catch (err) {
+
+      alert(
+        `Failed to delete employee: ${err.message}`
+      );
+
+    } finally {
+
+      setDeletingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(employeeId);
+        return next;
+      });
+
+    }
 
   };
 
@@ -339,7 +402,7 @@ export default function EmployeesPage() {
 
   const handleEmployeeAdded = () => {
 
-    loadEmployees();
+    fetchEmployees();
 
   };
 
@@ -525,6 +588,10 @@ export default function EmployeesPage() {
 
               onDelete={
                 handleDeleteEmployee
+              }
+
+              deletingIds={
+                deletingIds
               }
 
             />
