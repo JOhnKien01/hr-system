@@ -1,6 +1,9 @@
 const pool = require("../config/db").pool;
 
 // Shared full-detail query, reused by getEmployeeById
+// BEFORE
+// BEFORE (current state)
+// AFTER
 const BASE_EMPLOYEE_QUERY = `
   SELECT 
     e.employee_id,
@@ -28,6 +31,8 @@ const BASE_EMPLOYEE_QUERY = `
     pos.position_code,
     pos.position_title,
     sg.salary_grade_value AS salary_grade,
+    pl.area_code,
+    a.area_name,
     pl.area_type_code,
     at.area_type_name,
     pl.position_level_code,
@@ -45,13 +50,13 @@ const BASE_EMPLOYEE_QUERY = `
   JOIN plantilla_information pl ON pl.employee_id = e.employee_id
   JOIN positions pos ON pos.position_id = pl.position_id
   JOIN salary_grades sg ON sg.salary_grade_id = pl.salary_grade_id
+  LEFT JOIN areas a ON a.area_id = pl.area_code
   JOIN area_types at ON at.area_type_code = pl.area_type_code
   JOIN position_levels plv ON plv.position_level_code = pl.position_level_code
   JOIN assignment_information asg ON asg.employee_id = e.employee_id
   JOIN operating_units ou ON ou.operating_unit_id = asg.operating_unit_id
   JOIN places_of_assignment poa ON poa.place_id = asg.place_id
 `;
-
 // POST /employees
 //
 // Every hire fills an existing vacant plantilla_information row
@@ -373,33 +378,37 @@ exports.getDropdownOptions = async (req, res) => {
       "SELECT employment_status_code, employment_status_name FROM employment_statuses",
     );
     const [vacantPlantillaItems] = await pool.query(
-      `SELECT
-         pl.plantilla_id,
-         pl.office_code,
-         pl.item_number,
-         pl.plantilla_year,
-         pos.position_id,
-         pos.position_code,
-         pos.position_title,
-         sg.salary_grade_value,
-         pl.step,
-         pl.area_type_code,
-         at.area_type_name,
-         pl.position_level_code,
-         plv.position_level_name,
-         pl.place_id,
-         poa.place_name,
-         pl.operating_unit_id,
-         ou.operating_unit_name
-       FROM plantilla_information pl
-       JOIN positions pos ON pos.position_id = pl.position_id
-       JOIN salary_grades sg ON sg.salary_grade_id = pl.salary_grade_id
-       JOIN area_types at ON at.area_type_code = pl.area_type_code
-       JOIN position_levels plv ON plv.position_level_code = pl.position_level_code
-       LEFT JOIN places_of_assignment poa ON poa.place_id = pl.place_id
-       LEFT JOIN operating_units ou ON ou.operating_unit_id = pl.operating_unit_id
-       WHERE pl.employee_id IS NULL
-       ORDER BY pl.item_number`,
+      `-- AFTER (add pl.area_code, join areas, select a.area_name)
+SELECT
+          pl.plantilla_id,
+          pl.office_code,
+          pl.item_number,
+          pl.plantilla_year,
+          pos.position_id,
+          pos.position_code,
+          pos.position_title,
+          sg.salary_grade_value,
+          pl.step,
+          pl.area_code,
+          a.area_name,
+          pl.area_type_code,
+          at.area_type_name,
+          pl.position_level_code,
+          plv.position_level_name,
+          pl.place_id,
+          poa.place_name,
+          pl.operating_unit_id,
+          ou.operating_unit_name
+        FROM plantilla_information pl
+        JOIN positions pos ON pos.position_id = pl.position_id
+        JOIN salary_grades sg ON sg.salary_grade_id = pl.salary_grade_id
+        LEFT JOIN areas a ON a.area_id = pl.area_code
+        JOIN area_types at ON at.area_type_code = pl.area_type_code
+        JOIN position_levels plv ON plv.position_level_code = pl.position_level_code
+        LEFT JOIN places_of_assignment poa ON poa.place_id = pl.place_id
+        LEFT JOIN operating_units ou ON ou.operating_unit_id = pl.operating_unit_id
+        WHERE pl.employee_id IS NULL
+        ORDER BY pl.item_number`,
     );
 
     res.status(200).json({
@@ -539,7 +548,7 @@ exports.updateEmployee = async (req, res) => {
   try {
     const [existing] = await connection.query(
       `SELECT employee_id FROM employees WHERE employee_id = ? AND is_deleted = 0`,
-      [id]
+      [id],
     );
 
     if (existing.length === 0) {
@@ -566,26 +575,32 @@ exports.updateEmployee = async (req, res) => {
 
     const [existingTin] = await connection.query(
       `SELECT * FROM personal_information WHERE tin = ? AND employee_id != ?`,
-      [tin, id]
+      [tin, id],
     );
     if (existingTin.length > 0) {
-      return res.status(409).json({ error: "An employee with this TIN already exists" });
+      return res
+        .status(409)
+        .json({ error: "An employee with this TIN already exists" });
     }
 
     const [existingEmail] = await connection.query(
       `SELECT * FROM contact_information WHERE email_address = ? AND employee_id != ?`,
-      [emailAddress, id]
+      [emailAddress, id],
     );
     if (existingEmail.length > 0) {
-      return res.status(409).json({ error: "An employee with this email address already exists" });
+      return res
+        .status(409)
+        .json({ error: "An employee with this email address already exists" });
     }
 
     const [existingMobile] = await connection.query(
       `SELECT * FROM contact_information WHERE mobile_number = ? AND employee_id != ?`,
-      [mobileNumber, id]
+      [mobileNumber, id],
     );
     if (existingMobile.length > 0) {
-      return res.status(409).json({ error: "An employee with this mobile number already exists" });
+      return res
+        .status(409)
+        .json({ error: "An employee with this mobile number already exists" });
     }
 
     await connection.beginTransaction();
@@ -602,7 +617,18 @@ exports.updateEmployee = async (req, res) => {
         tin = ?,
         eligibility = ?
        WHERE employee_id = ?`,
-      [lastName, firstName, middleName, sex, civilStatus, citizenship, dateOfBirth, tin, eligibility, id]
+      [
+        lastName,
+        firstName,
+        middleName,
+        sex,
+        civilStatus,
+        citizenship,
+        dateOfBirth,
+        tin,
+        eligibility,
+        id,
+      ],
     );
 
     await connection.query(
@@ -611,7 +637,7 @@ exports.updateEmployee = async (req, res) => {
         mobile_number = ?,
         residential_address = ?
        WHERE employee_id = ?`,
-      [emailAddress, mobileNumber, residentialAddress, id]
+      [emailAddress, mobileNumber, residentialAddress, id],
     );
 
     await connection.query(
@@ -620,7 +646,7 @@ exports.updateEmployee = async (req, res) => {
         last_promotion = ?,
         employment_status_code = ?
        WHERE employee_id = ?`,
-      [dateOriginalAppointment, dateOfLastPromotion, status, id]
+      [dateOriginalAppointment, dateOfLastPromotion, status, id],
     );
 
     await connection.commit();
@@ -631,11 +657,12 @@ exports.updateEmployee = async (req, res) => {
       await connection.rollback();
     }
     if (err.code === "ER_DUP_ENTRY") {
-      return res.status(409).json({ error: "Duplicate TIN, email, or mobile number" });
+      return res
+        .status(409)
+        .json({ error: "Duplicate TIN, email, or mobile number" });
     }
     res.status(500).json({ error: err.message });
   } finally {
     connection.release();
   }
 };
-
