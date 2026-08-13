@@ -118,3 +118,4 @@ export async function editEmployee(employeeId, employeeData) {
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
+
