@@ -1,5 +1,5 @@
 import "../styles/components/Sidebar.css";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 
 import {
   LayoutDashboard,
@@ -10,7 +10,6 @@ import {
 
 export default function Sidebar({ isOpen }) {
   return (
-
     <aside
       className={`sidebar ${
         isOpen ? "open" : ""
@@ -23,6 +22,7 @@ export default function Sidebar({ isOpen }) {
 
       <nav className="sidebar-menu">
 
+        {/* OVERVIEW */}
         <NavLink
           to="/dashboard"
           className={({ isActive }) =>
@@ -31,16 +31,15 @@ export default function Sidebar({ isOpen }) {
               : "sidebar-item"
           }
         >
-
           <LayoutDashboard size={20} />
 
           <span>
             Overview
           </span>
-
         </NavLink>
 
 
+        {/* EMPLOYEES */}
         <NavLink
           to="/employees"
           className={({ isActive }) =>
@@ -49,34 +48,35 @@ export default function Sidebar({ isOpen }) {
               : "sidebar-item"
           }
         >
-
           <Users size={20} />
 
           <span>
             Employees
           </span>
-
         </NavLink>
 
 
+        {/* CONTRACT OF SERVICE / JOB ORDER */}
         <NavLink
           to="/contract-of-service"
           className={({ isActive }) =>
             isActive
-              ? "sidebar-item active"
-              : "sidebar-item"
+              ? "sidebar-item contract-service-item active"
+              : "sidebar-item contract-service-item"
           }
         >
 
           <FileUser size={20} />
 
-          <span>
-            Contract of Service
+          <span className="contract-service-text">
+            <span>Contract of Service /</span>
+            <span>Job Order</span>
           </span>
 
         </NavLink>
 
 
+        {/* HISTORY */}
         <NavLink
           to="/history"
           className={({ isActive }) =>
@@ -85,30 +85,24 @@ export default function Sidebar({ isOpen }) {
               : "sidebar-item"
           }
         >
-
           <History size={20} />
 
           <span>
             History
           </span>
-
         </NavLink>
 
       </nav>
 
 
       {/* =================================================
-          LOGOUT
+          FOOTER
       ================================================= */}
 
       <div className="sidebar-footer">
 
-
-
       </div>
 
     </aside>
-
   );
-
 }

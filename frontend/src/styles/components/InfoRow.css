@@ -1,0 +1,100 @@
+/* =========================================================
+   INFO ROW
+========================================================= */
+
+.info-row {
+    display: grid;
+
+    grid-template-columns: 40% 60%;
+
+    align-items: center;
+
+    min-height: 50px;
+
+    padding: 7px 0;
+
+    border-bottom: 1px solid #dfe6ee;
+
+    box-sizing: border-box;
+}
+
+.info-row:last-child {
+    border-bottom: none;
+}
+
+
+/* =========================================================
+   LABEL
+========================================================= */
+
+.info-label {
+    color: #58708d;
+
+    font-size: 14px;
+    font-weight: 400;
+
+    padding-right: 14px;
+
+    line-height: 1.4;
+}
+
+
+/* =========================================================
+   VALUE
+========================================================= */
+
+.info-value {
+    color: #0b1f3a;
+
+    font-size: 14px;
+    font-weight: 400;
+
+    line-height: 1.4;
+
+    word-break: break-word;
+}
+
+
+/* =========================================================
+   INPUT
+========================================================= */
+
+.info-input {
+    width: 100%;
+    height: 38px;
+
+    box-sizing: border-box;
+
+    padding: 0 11px;
+
+    border: 1px solid #d7e0ea;
+    border-radius: 7px;
+
+    background: #f7f9fc;
+
+    color: #0b1f3a;
+
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        background 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.info-input:focus {
+    border-color: #2563eb;
+
+    background: #ffffff;
+
+    box-shadow:
+        0 0 0 3px
+        rgba(37, 99, 235, 0.1);
+}
+
+select.info-input {
+    cursor: pointer;
+}
