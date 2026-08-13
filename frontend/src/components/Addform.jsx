@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import "../styles/components/Addform.css";
-import Logo from '../assets/Dotr_logo.png'
+import Logo from "../assets/Dotr_logo.png";
 import { X, AlertCircle } from "lucide-react";
 import { createEmployee, getDropdownOptions } from "../api/employeeApi";
 
@@ -9,7 +9,10 @@ import { createEmployee, getDropdownOptions } from "../api/employeeApi";
 // to control this field's width/flex within a form-row
 function Field({ label, error, wrapperStyle, ...props }) {
   return (
-    <label className={`field${error ? " field-invalid" : ""}`} style={wrapperStyle}>
+    <label
+      className={`field${error ? " field-invalid" : ""}`}
+      style={wrapperStyle}
+    >
       <input {...props} placeholder=" " />
       <span className="field-label">{label}</span>
       {error && (
@@ -37,7 +40,10 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
   };
 
   return (
-    <label className={`field phone-field${error ? " field-invalid" : ""}`} style={wrapperStyle}>
+    <label
+      className={`field phone-field${error ? " field-invalid" : ""}`}
+      style={wrapperStyle}
+    >
       <div className="phone-input-group">
         <span className="phone-prefix">+63</span>
         <input
@@ -64,7 +70,15 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
 // options: array of { value, label }
 // Uses a fully custom dropdown list (not native <datalist>) so it can be styled to match the app
 // Also accepts an optional `error` message and `wrapperStyle` (width/flex override)
-function ComboField({ label, name, options, value, onSelect, error, wrapperStyle }) {
+function ComboField({
+  label,
+  name,
+  options,
+  value,
+  onSelect,
+  error,
+  wrapperStyle,
+}) {
   const [query, setQuery] = useState(() => {
     const found = options.find((o) => String(o.value) === String(value));
     return found ? found.label : "";
@@ -81,7 +95,7 @@ function ComboField({ label, name, options, value, onSelect, error, wrapperStyle
   }, [value]);
 
   const filteredOptions = options.filter((o) =>
-    o.label.toLowerCase().includes(query.toLowerCase())
+    o.label.toLowerCase().includes(query.toLowerCase()),
   );
 
   useEffect(() => {
@@ -117,7 +131,7 @@ function ComboField({ label, name, options, value, onSelect, error, wrapperStyle
     setHighlightedIndex(-1);
 
     const match = options.find(
-      (o) => o.label.toLowerCase() === typed.toLowerCase()
+      (o) => o.label.toLowerCase() === typed.toLowerCase(),
     );
     onSelect(name, match ? match.value : "");
   };
@@ -127,7 +141,9 @@ function ComboField({ label, name, options, value, onSelect, error, wrapperStyle
 
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setHighlightedIndex((prev) => Math.min(prev + 1, filteredOptions.length - 1));
+      setHighlightedIndex((prev) =>
+        Math.min(prev + 1, filteredOptions.length - 1),
+      );
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setHighlightedIndex((prev) => Math.max(prev - 1, 0));
@@ -142,7 +158,11 @@ function ComboField({ label, name, options, value, onSelect, error, wrapperStyle
   };
 
   return (
-    <div className={`field combo-field${error ? " field-invalid" : ""}`} style={wrapperStyle} ref={wrapperRef}>
+    <div
+      className={`field combo-field${error ? " field-invalid" : ""}`}
+      style={wrapperStyle}
+      ref={wrapperRef}
+    >
       <input
         name={name}
         value={query}
@@ -178,7 +198,8 @@ function ComboField({ label, name, options, value, onSelect, error, wrapperStyle
             <li
               key={opt.value}
               className={
-                "combo-option" + (index === highlightedIndex ? " highlighted" : "")
+                "combo-option" +
+                (index === highlightedIndex ? " highlighted" : "")
               }
               onMouseDown={() => selectOption(opt)}
               onMouseEnter={() => setHighlightedIndex(index)}
@@ -224,13 +245,14 @@ const initialFormData = {
   positionId: "",
   itemSequence: "",
   itemYear: "",
+  area_code: "",
   salaryGrade: "",
   areaType: "",
   positionLevel: "",
 
   // User-entered — the item's pre-loaded step is just a starting default,
   // not necessarily what this hire starts at
-  step: "",
+  step: "1",
 
   // Entered manually — no longer auto-filled from the plantilla item
   ppaAttribution: "",
@@ -284,19 +306,20 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     // reset below, since `item` comes back undefined and every dependent
     // field is set from `item ? ... : ""`.
     const item = dropdowns?.vacantPlantillaItems?.find(
-      (v) => String(v.plantilla_id) === String(value)
+      (v) => String(v.plantilla_id) === String(value),
     );
 
     setFormData((prev) => ({
       ...prev,
       plantillaId: value,
-      positionId: item ? item.position_id : "",
-      itemSequence: item ? item.item_number : "",
-      itemYear: item ? item.plantilla_year : "",
-      salaryGrade: item ? item.salary_grade_value : "",
-      areaType: item ? item.area_type_code : "",
-      positionLevel: item ? item.position_level_code : "",
-      step: "",
+      positionId: item?.position_id ?? "",
+      itemSequence: item?.item_number ?? "",
+      itemYear: item?.plantilla_year ?? "",
+      area_code: item?.area_code ?? "",
+      salaryGrade: item?.salary_grade_value ?? "",
+      areaType: item?.area_type_code ?? "",
+      positionLevel: item?.position_level_code ?? "",
+      step: "1",
     }));
 
     if (fieldErrors.plantillaId) {
@@ -331,7 +354,10 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
   };
 
   const today = new Date().toLocaleDateString();
-  const currentTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const currentTime = new Date().toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
   if (!dropdowns) {
     return createPortal(
@@ -339,7 +365,12 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
         <div className="modal">
           <div className="modal-header">
             <div className="form-header">
-              <button type="button" className="close-btn" onClick={onClose} aria-label="Close">
+              <button
+                type="button"
+                className="close-btn"
+                onClick={onClose}
+                aria-label="Close"
+              >
                 <X />
               </button>
               <div className="logo-placeholder">
@@ -351,17 +382,15 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
               </div>
             </div>
           </div>
-          <p style={{ padding: 24 }}>
-            {error ? error : "Loading form…"}
-          </p>
+          <p style={{ padding: 24 }}>{error ? error : "Loading form…"}</p>
         </div>
       </div>,
-      document.body
+      document.body,
     );
   }
 
   const selectedItem = dropdowns.vacantPlantillaItems?.find(
-    (v) => String(v.plantilla_id) === String(formData.plantillaId)
+    (v) => String(v.plantilla_id) === String(formData.plantillaId),
   );
 
   return createPortal(
@@ -369,7 +398,12 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
       <div className="modal">
         <div className="modal-header">
           <div className="form-header">
-            <button type="button" className="close-btn" onClick={onClose} aria-label="Close">
+            <button
+              type="button"
+              className="close-btn"
+              onClick={onClose}
+              aria-label="Close"
+            >
               <X />
             </button>
             <div className="logo-placeholder">
@@ -389,9 +423,30 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
             <h4 className="form-subheading">Full Name</h4>
             <div className="form-row">
-              <Field label="Last Name" name="lastName" value={formData.lastName} onChange={handleChange} autoComplete="family-name" error={fieldErrors.lastName} />
-              <Field label="First Name" name="firstName" value={formData.firstName} onChange={handleChange} autoComplete="given-name" error={fieldErrors.firstName} />
-              <Field label="Middle Name" name="middleName" value={formData.middleName} onChange={handleChange} autoComplete="off" error={fieldErrors.middleName} />
+              <Field
+                label="Last Name"
+                name="lastName"
+                value={formData.lastName}
+                onChange={handleChange}
+                autoComplete="family-name"
+                error={fieldErrors.lastName}
+              />
+              <Field
+                label="First Name"
+                name="firstName"
+                value={formData.firstName}
+                onChange={handleChange}
+                autoComplete="given-name"
+                error={fieldErrors.firstName}
+              />
+              <Field
+                label="Middle Name"
+                name="middleName"
+                value={formData.middleName}
+                onChange={handleChange}
+                autoComplete="off"
+                error={fieldErrors.middleName}
+              />
             </div>
 
             <h4 className="form-subheading">Identity</h4>
@@ -435,8 +490,21 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
               />
             </div>
             <div className="form-row">
-              <Field label="Date of Birth" type="date" name="dateOfBirth" value={formData.dateOfBirth} onChange={handleChange} error={fieldErrors.dateOfBirth} />
-              <Field label="TIN" name="tin" value={formData.tin} onChange={handleChange} error={fieldErrors.tin} />
+              <Field
+                label="Date of Birth"
+                type="date"
+                name="dateOfBirth"
+                value={formData.dateOfBirth}
+                onChange={handleChange}
+                error={fieldErrors.dateOfBirth}
+              />
+              <Field
+                label="TIN"
+                name="tin"
+                value={formData.tin}
+                onChange={handleChange}
+                error={fieldErrors.tin}
+              />
             </div>
 
             <h4 className="form-subheading">Contact Information</h4>
@@ -459,16 +527,43 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
               />
             </div>
             <div className="form-row">
-              <Field label="Residential Address" name="residentialAddress" value={formData.residentialAddress} onChange={handleChange} autoComplete="street-address" error={fieldErrors.residentialAddress} />
+              <Field
+                label="Residential Address"
+                name="residentialAddress"
+                value={formData.residentialAddress}
+                onChange={handleChange}
+                autoComplete="street-address"
+                error={fieldErrors.residentialAddress}
+              />
             </div>
 
             <h4 className="form-subheading">Qualifications & History</h4>
             <div className="form-row">
-              <Field label="Eligibility" name="eligibility" value={formData.eligibility} onChange={handleChange} error={fieldErrors.eligibility} />
+              <Field
+                label="Eligibility"
+                name="eligibility"
+                value={formData.eligibility}
+                onChange={handleChange}
+                error={fieldErrors.eligibility}
+              />
             </div>
             <div className="form-row">
-              <Field label="Date of Original Appointment" type="date" name="dateOriginalAppointment" value={formData.dateOriginalAppointment} onChange={handleChange} error={fieldErrors.dateOriginalAppointment} />
-              <Field label="Date of Last Promotion" type="date" name="dateOfLastPromotion" value={formData.dateOfLastPromotion} onChange={handleChange} error={fieldErrors.dateOfLastPromotion} />
+              <Field
+                label="Date of Original Appointment"
+                type="date"
+                name="dateOriginalAppointment"
+                value={formData.dateOriginalAppointment}
+                onChange={handleChange}
+                error={fieldErrors.dateOriginalAppointment}
+              />
+              <Field
+                label="Date of Last Promotion"
+                type="date"
+                name="dateOfLastPromotion"
+                value={formData.dateOfLastPromotion}
+                onChange={handleChange}
+                error={fieldErrors.dateOfLastPromotion}
+              />
             </div>
 
             <h4 className="form-subheading">Status</h4>
@@ -516,15 +611,33 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
               />
             </div>
             <div className="form-row">
-              <Field label="Salary Grade" name="salaryGrade" value={formData.salaryGrade} readOnly disabled />
-              <Field label="Step" name="step" value={formData.step} onChange={handleChange} error={fieldErrors.step} />
+              <Field
+                label="Salary Grade"
+                name="salaryGrade"
+                value={formData.salaryGrade}
+                readOnly
+                disabled
+              />
+              <Field
+                label="Step"
+                name="step"
+                value={formData.step}
+                readOnly
+                disabled
+              />
             </div>
             <div className="form-row">
-              <Field label ="Code" name="area_code" value={formData.area_code} readOnly disabled />
+              <Field
+                label="Code"
+                name="areaCode"
+                value={selectedItem?.area_code ?? ""}
+                readOnly
+                disabled
+              />
               <Field
                 label="Area Type"
                 name="areaTypeDisplay"
-                value={selectedItem ? selectedItem.area_type_name : ""}
+                value={selectedItem?.area_type_name ?? ""}
                 readOnly
                 disabled
               />
@@ -541,7 +654,13 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
             <h4 className="form-subheading">Unit Assignment</h4>
             <div className="form-row">
-              <Field label="P/P/A Attribute" name="ppaAttribution" value={formData.ppaAttribution} onChange={handleChange} error={fieldErrors.ppaAttribution} />
+              <Field
+                label="P/P/A Attribute"
+                name="ppaAttribution"
+                value={formData.ppaAttribution}
+                onChange={handleChange}
+                error={fieldErrors.ppaAttribution}
+              />
               <ComboField
                 label="Operating Unit"
                 name="operatingUnit"
@@ -575,16 +694,25 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
           )}
 
           <div className="form-actions">
-            <button type="button" onClick={onClose} className="cancel-btn" disabled={isSubmitting}>
+            <button
+              type="button"
+              onClick={onClose}
+              className="cancel-btn"
+              disabled={isSubmitting}
+            >
               Cancel
             </button>
-            <button type="submit" className="submit-btn" disabled={isSubmitting}>
+            <button
+              type="submit"
+              className="submit-btn"
+              disabled={isSubmitting}
+            >
               {isSubmitting ? "Saving…" : "Submit"}
             </button>
           </div>
         </form>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }
