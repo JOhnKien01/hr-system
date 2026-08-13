@@ -10,6 +10,7 @@ export default function ProfileHeader({
   onEdit,
   isEditing,
   onPromote,
+  onDelete,
 }) {
 
   return (
@@ -75,11 +76,12 @@ export default function ProfileHeader({
       <div className="profile-right">
 
 
-        {/* EXPORT */}
+        {/* DELETE */}
 
         <button
           type="button"
           className="profile-btn delete-btn"
+          onClick={onDelete}
         >
 
           <Trash2 size={18} />
