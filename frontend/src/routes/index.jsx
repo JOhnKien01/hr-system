@@ -33,7 +33,7 @@ export const router = createBrowserRouter([
         path: "/",
         element: <LoginPage />,
       },
-
+      
       {
         path: "/register",
         element: <ServiceRecord />
