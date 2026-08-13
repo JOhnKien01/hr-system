@@ -1,6 +1,7 @@
 import {
   Download,
   Pencil,
+  ArrowUp,
 } from "lucide-react";
 
 
@@ -8,31 +9,8 @@ export default function ProfileHeader({
   employee,
   onEdit,
   isEditing,
+  onPromote,
 }) {
-
-  const getStatusClass = (status) => {
-
-    switch (status?.toLowerCase()) {
-
-      case "permanent":
-        return "status permanent";
-
-      case "casual":
-        return "status casual";
-
-      case "contractual":
-        return "status contractual";
-
-      case "job order":
-        return "status joborder";
-
-      default:
-        return "status";
-
-    }
-
-  };
-
 
   return (
 
@@ -106,7 +84,9 @@ export default function ProfileHeader({
 
           <Download size={18} />
 
-          Export
+          <span>
+            Export
+          </span>
 
         </button>
 
@@ -116,18 +96,35 @@ export default function ProfileHeader({
         <button
           type="button"
           className={`profile-btn edit-btn ${
-            isEditing
-              ? "editing"
-              : ""
+            isEditing ? "editing" : ""
           }`}
           onClick={onEdit}
         >
 
           <Pencil size={18} />
 
-          {isEditing
-            ? "Editing"
-            : "Edit"}
+          <span>
+            {isEditing
+              ? "Editing"
+              : "Edit"}
+          </span>
+
+        </button>
+
+
+        {/* PROMOTE */}
+
+        <button
+          type="button"
+          className="profile-promote-btn"
+          onClick={onPromote}
+        >
+
+          <ArrowUp size={17} />
+
+          <span>
+            Promote
+          </span>
 
         </button>
 

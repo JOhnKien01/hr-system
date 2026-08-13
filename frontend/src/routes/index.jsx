@@ -14,6 +14,9 @@ import ContactItSupport from "../pages/ContactItSupport";
 import NotFound from "../pages/NotFound";
 import ContractOfService from "../pages/ContractofService";
 import ContractServiceProfile from "../pages/ContractServiceProfile";
+import Register from "../pages/Register";
+
+import ServiceRecord from "../pages/ServiceRecord";
 
 import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
@@ -29,6 +32,11 @@ export const router = createBrowserRouter([
       {
         path: "/",
         element: <LoginPage />,
+      },
+
+      {
+        path: "/register",
+        element: <ServiceRecord />
       },
 
       {

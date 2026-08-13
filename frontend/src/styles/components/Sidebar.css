@@ -170,6 +170,53 @@
     position: relative;
 
     overflow: visible;
+
+    box-sizing: border-box;
+}
+
+
+/* ==========================================
+   CONTRACT OF SERVICE / JOB ORDER
+========================================== */
+
+.contract-service-item {
+    gap: 12px;
+}
+
+
+/* Text container */
+
+.contract-service-text {
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: flex-start;
+
+    justify-content: center;
+
+    line-height: 1.15;
+
+    white-space: nowrap;
+
+    min-width: 0;
+
+    flex: 1;
+
+    font-size: 14px;
+}
+
+
+/* Each line */
+
+.contract-service-text span {
+    display: block;
+
+    white-space: nowrap;
+
+    margin: 0;
+
+    padding: 0;
 }
 
 
@@ -199,7 +246,7 @@
    SIDEBAR TEXT
 ========================================== */
 
-.sidebar-item span {
+.sidebar-item > span:not(.contract-service-text) {
     opacity: 0;
 
     visibility: hidden;
@@ -214,11 +261,40 @@
 }
 
 
-.sidebar.open .sidebar-item span,
-.sidebar:hover .sidebar-item span {
+/* ==========================================
+   SHOW TEXT WHEN OPEN
+========================================== */
+
+.sidebar.open .sidebar-item > span:not(.contract-service-text),
+.sidebar:hover .sidebar-item > span:not(.contract-service-text) {
     opacity: 1;
 
     visibility: visible;
+}
+
+
+/* ==========================================
+   CONTRACT TEXT WHEN OPEN
+========================================== */
+
+.sidebar.open .contract-service-text,
+.sidebar:hover .contract-service-text {
+    opacity: 1;
+
+    visibility: visible;
+}
+
+
+/* ==========================================
+   CONTRACT TEXT WHEN COLLAPSED
+========================================== */
+
+.sidebar:not(.open):not(:hover) .contract-service-text {
+    display: none;
+
+    width: 0;
+
+    margin: 0;
 }
 
 
@@ -243,6 +319,19 @@
 }
 
 
+.sidebar:not(.open):not(:hover) .sidebar-item > span {
+    display: none;
+
+    width: 0;
+
+    margin: 0;
+}
+
+
+/* ==========================================
+   OPEN SIDEBAR ITEMS
+========================================== */
+
 .sidebar.open .sidebar-item,
 .sidebar:hover .sidebar-item {
     margin:
@@ -251,16 +340,25 @@
 
     padding:
         0
-        20px;
+        12px;
+
+    justify-content: flex-start;
 }
 
 
-.sidebar:not(.open):not(:hover) .sidebar-item span {
-    display: none;
+/* ==========================================
+   CONTRACT ITEM WHEN OPEN
+========================================== */
 
-    width: 0;
+.sidebar.open .contract-service-item,
+.sidebar:hover .contract-service-item {
+    padding:
+        0
+        12px;
 
-    margin: 0;
+    gap: 12px;
+
+    justify-content: flex-start;
 }
 
 
@@ -310,6 +408,15 @@
 
 
 /* ==========================================
+   ACTIVE CONTRACT TEXT
+========================================== */
+
+.sidebar-item.active .contract-service-text {
+    color: #ffffff;
+}
+
+
+/* ==========================================
    FOOTER
 ========================================== */
 
@@ -320,8 +427,6 @@
 
     flex-shrink: 0;
 }
-
-
 
 
 /* ==========================================
@@ -401,4 +506,20 @@
         gap: 18px;
     }
 
+
+    .sidebar.open .contract-service-item,
+    .sidebar:hover .contract-service-item {
+        padding:
+            0
+            10px;
+
+        gap: 10px;
+    }
+
+
+    .contract-service-text {
+        font-size: 13px;
+
+        line-height: 1.15;
+    }
 }

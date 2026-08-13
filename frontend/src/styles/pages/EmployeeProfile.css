@@ -1,44 +1,80 @@
-/* ==========================================
+/* =========================================================
    EMPLOYEE PROFILE
-========================================== */
+========================================================= */
 
 .employee-profile {
-    padding: 20px 24px;
-    max-width: 1400px;
+    width: 100%;
+    max-width: 1250px;
     margin: 0 auto;
-
+    padding: 24px 0;
     background: var(--bg-primary);
     color: var(--text-primary);
-
     font-family: Arial, sans-serif;
-
     transition:
         background 0.3s ease,
         color 0.3s ease;
 }
 
 
-/* ==========================================
+/* =========================================================
+   BACK TO EMPLOYEES
+========================================================= */
+
+.profile-back-button {
+    display: flex;
+    align-items: center;
+
+    gap: 7px;
+
+    padding: 6px 12px;
+
+    margin-bottom: 16px;
+
+    border: none;
+    border-radius: 6px;
+
+    background: transparent;
+    color: var(--primary-color);
+
+    font-family: Arial, sans-serif;
+
+    font-size: 13px;
+    font-weight: 500;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.profile-back-button:hover {
+    background: var(--hover-bg);
+    color: var(--primary-hover);
+}
+
+
+/* =========================================================
    PROFILE HEADER
-========================================== */
+========================================================= */
 
 .profile-header {
     display: flex;
-    justify-content: space-between;
     align-items: flex-start;
+    justify-content: space-between;
+
+    gap: 20px;
+
+    padding: 22px 24px;
+
+    margin-bottom: 22px;
 
     background: var(--bg-secondary);
 
-    padding: 32px;
-
-    border-radius: 12px;
-
     border: 1px solid var(--border-color);
+    border-radius: 10px;
 
-    box-shadow:
-        0 2px 8px var(--card-shadow);
-
-    margin-bottom: 32px;
+    box-shadow: 0 2px 8px var(--card-shadow);
 
     transition:
         background 0.3s ease,
@@ -47,50 +83,48 @@
 }
 
 
-/* ==========================================
+/* =========================================================
    PROFILE LEFT
-========================================== */
+========================================================= */
 
 .profile-left {
     display: flex;
-    gap: 24px;
     align-items: flex-start;
 
-    flex: 1;
+    gap: 18px;
 
+    flex: 1;
     min-width: 0;
 }
 
 
-/* ==========================================
+/* =========================================================
    PROFILE AVATAR
-========================================== */
+========================================================= */
 
 .profile-avatar {
-    width: 100px;
-    height: 100px;
-
-    border-radius: 12px;
-
-    background:
-        linear-gradient(
-            135deg,
-            #2563eb,
-            #3b82f6
-        );
-
     display: flex;
     align-items: center;
     justify-content: center;
 
-    color: white;
-
-    font-size: 36px;
-    font-weight: 700;
+    width: 82px;
+    height: 82px;
 
     flex-shrink: 0;
-
     overflow: hidden;
+
+    border-radius: 10px;
+
+    background: linear-gradient(
+        135deg,
+        #2563eb,
+        #3b82f6
+    );
+
+    color: #ffffff;
+
+    font-size: 30px;
+    font-weight: 700;
 }
 
 .profile-avatar img {
@@ -101,9 +135,9 @@
 }
 
 
-/* ==========================================
+/* =========================================================
    PROFILE DETAILS
-========================================== */
+========================================================= */
 
 .profile-details {
     flex: 1;
@@ -111,116 +145,101 @@
 }
 
 .profile-details h1 {
-    font-size: 28px;
-    font-weight: 700;
+    margin: 0 0 6px;
 
     color: var(--text-primary);
 
-    margin: 0 0 8px 0;
+    font-size: 24px;
+    font-weight: 700;
 
     word-break: break-word;
 }
 
 .profile-position {
-    font-size: 16px;
+    margin: 0 0 12px;
 
     color: var(--text-secondary);
 
-    margin: 0 0 16px 0;
-
+    font-size: 14px;
     font-weight: 500;
 }
 
 
-/* ==========================================
+/* =========================================================
    PROFILE META
-========================================== */
+========================================================= */
 
 .profile-meta {
     display: flex;
     flex-direction: column;
 
-    gap: 12px;
+    gap: 8px;
 }
 
 .profile-meta span {
     display: flex;
     align-items: center;
 
-    gap: 8px;
-
-    font-size: 14px;
+    gap: 7px;
 
     color: var(--text-muted);
+
+    font-size: 13px;
 }
 
 .profile-meta svg {
-    color: var(--primary-color);
-
     flex-shrink: 0;
+
+    color: var(--primary-color);
 }
 
 
-/* ==========================================
+/* =========================================================
    PROFILE RIGHT
-========================================== */
+========================================================= */
 
 .profile-right {
     display: flex;
     align-items: center;
 
-    gap: 12px;
+    gap: 9px;
 
     flex-shrink: 0;
 }
 
 
-/* ==========================================
+/* =========================================================
    STATUS
-========================================== */
+========================================================= */
 
 .status {
-    padding: 6px 14px;
+    padding: 5px 12px;
 
     border-radius: 20px;
 
-    font-size: 12px;
-
+    font-size: 11px;
     font-weight: 600;
 
+    letter-spacing: 0.4px;
     text-transform: uppercase;
-
-    letter-spacing: 0.5px;
 
     white-space: nowrap;
 }
-
-
-/* Permanent */
 
 .status.permanent {
     background: #dbeafe;
     color: #1e40af;
 }
 
-
-/* Casual */
-
 .status.casual {
     background: #fef3c7;
     color: #92400e;
 }
 
-
-/* Contractual */
-
 .status.contractual {
     background: #fecaca;
     color: #991b1b;
 }
-
-
-/* Job Order */
 
 .status.joborder {
     background: #d1d5db;
@@ -228,33 +247,31 @@
 }
 
 
-/* ==========================================
-   PROFILE BUTTON
-========================================== */
+/* =========================================================
+   PROFILE BUTTONS
+========================================================= */
 
 .profile-btn {
-    padding: 8px 16px;
-
-    border:
-        1px solid
-        var(--border-color);
-
-    background: var(--bg-secondary);
-
-    border-radius: 8px;
-
-    cursor: pointer;
-
-    font-size: 14px;
-
-    font-weight: 500;
-
     display: flex;
     align-items: center;
+    justify-content: center;
 
-    gap: 8px;
+    gap: 7px;
 
+    padding: 7px 13px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+
+    background: var(--bg-secondary);
     color: var(--text-secondary);
+
+    font-family: Arial, sans-serif;
+
+    font-size: 13px;
+    font-weight: 500;
+
+    cursor: pointer;
 
     transition:
         background 0.25s ease,
@@ -276,44 +293,95 @@
 }
 
 
-/* Export */
+/* =========================================================
+   EDIT BUTTON
+========================================================= */
 
-.export-btn:hover {
-    color: var(--primary-color);
-
-    border-color: var(--primary-color);
-}
-
-
-/* Edit */
-
-.edit-btn:hover {
-    color: var(--primary-color);
+.profile-btn.edit-btn.editing {
+    background: var(--primary-light);
 
     border-color: var(--primary-color);
+
+    color: var(--primary-color);
 }
 
+/* =========================================================
+   PROMOTE BUTTON
+========================================================= */
 
-/* ==========================================
+.profile-promote-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    height: 38px;
+    padding: 8px 16px;
+
+    box-sizing: border-box;
+
+    border: 1px solid #16a34a;
+    border-radius: 8px;
+
+    background: #16a34a;
+    color: #ffffff;
+
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+
+    cursor: pointer;
+
+    white-space: nowrap;
+
+    transition:
+        background 0.25s ease,
+        border-color 0.25s ease,
+        color 0.25s ease,
+        transform 0.25s ease,
+        box-shadow 0.25s ease;
+}
+
+.profile-promote-btn:hover {
+    background: #15803d;
+    border-color: #15803d;
+    color: #ffffff;
+
+    box-shadow:
+        0 4px 10px
+        rgba(22, 163, 74, 0.20);
+}
+
+.profile-promote-btn:active {
+    transform: scale(0.97);
+}
+
+.profile-promote-btn svg {
+    flex-shrink: 0;
+}
+
+/* =========================================================
    PROFILE TABS
-========================================== */
+========================================================= */
 
 .profile-tabs {
     display: flex;
 
     gap: 0;
 
-    border-bottom:
-        1px solid
-        var(--border-color);
+    margin-bottom: 18px;
 
-    margin-bottom: 24px;
+    padding: 0 20px;
+
+    overflow-x: auto;
 
     background: var(--bg-secondary);
 
-    padding: 0 32px;
+    border-bottom: 1px solid var(--border-color);
 
-    overflow-x: auto;
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease;
 }
 
 .profile-tabs::-webkit-scrollbar {
@@ -327,40 +395,37 @@
 }
 
 
-/* ==========================================
+/* =========================================================
    TAB BUTTON
-========================================== */
+========================================================= */
 
 .tab-btn {
-    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+
+    gap: 7px;
+
+    padding: 10px 14px;
 
     border: none;
 
+    border-bottom: 2px solid transparent;
+
     background: transparent;
+    color: var(--text-muted);
+
+    font-family: Arial, sans-serif;
+
+    font-size: 13px;
+    font-weight: 500;
 
     cursor: pointer;
 
-    font-size: 14px;
-
-    font-weight: 500;
-
-    color: var(--text-muted);
-
-    border-bottom:
-        2px solid
-        transparent;
+    white-space: nowrap;
 
     transition:
         color 0.25s ease,
         border-color 0.25s ease;
-
-    display: flex;
-
-    align-items: center;
-
-    gap: 8px;
-
-    white-space: nowrap;
 }
 
 .tab-btn:hover {
@@ -368,136 +433,15 @@
 }
 
 .tab-btn.active {
+    border-bottom-color: var(--primary-color);
+
     color: var(--primary-color);
-
-    border-bottom-color:
-        var(--primary-color);
 }
 
 
-/* ==========================================
-   INFO CARD
-========================================== */
-
-.info-card {
-    background: var(--bg-secondary);
-
-    border-radius: 12px;
-
-    overflow: hidden;
-
-    border:
-        1px solid
-        var(--border-color);
-
-    box-shadow:
-        0 2px 8px
-        var(--card-shadow);
-
-    transition:
-        background 0.3s ease,
-        border-color 0.3s ease;
-}
-
-
-/* ==========================================
-   INFO CARD HEADER
-========================================== */
-
-.info-card-header {
-    padding: 20px;
-
-    border-bottom:
-        1px solid
-        var(--border-color);
-
-    background: var(--bg-tertiary);
-}
-
-.info-card-header h3 {
-    font-size: 16px;
-
-    font-weight: 600;
-
-    color: var(--text-primary);
-
-    margin: 0;
-}
-
-
-/* ==========================================
-   INFO CARD BODY
-========================================== */
-
-.info-card-body {
-    padding: 20px;
-
-    display: flex;
-
-    flex-direction: column;
-
-    gap: 16px;
-}
-
-
-/* ==========================================
-   INFO ROW
-========================================== */
-
-.info-row {
-    display: grid;
-
-    grid-template-columns:
-        140px
-        minmax(0, 1fr);
-
-    gap: 16px;
-
-    align-items: baseline;
-
-    padding-bottom: 12px;
-}
-
-.info-row:not(:last-child) {
-    border-bottom:
-        1px solid
-        var(--border-color);
-
-    padding-bottom: 12px;
-}
-
-
-/* ==========================================
-   INFO LABEL
-========================================== */
-
-.info-label {
-    font-size: 14px;
-
-    font-weight: 500;
-
-    color: var(--text-muted);
-}
-
-
-/* ==========================================
-   INFO VALUE
-========================================== */
-
-.info-value {
-    font-size: 14px;
-
-    color: var(--text-primary);
-
-    font-weight: 500;
-
-    word-break: break-word;
-}
-
-
-/* ==========================================
+/* =========================================================
    PROFILE GRID
-========================================== */
+========================================================= */
 
 .profile-grid {
     display: grid;
@@ -505,41 +449,25 @@
     grid-template-columns:
         repeat(
             auto-fit,
-            minmax(
-                380px,
-                1fr
-            )
+            minmax(340px, 1fr)
         );
 
-    gap: 24px;
-
-    margin-top: 0;
+    gap: 18px;
 }
 
 
-/* ==========================================
-   HISTORY PANEL
-========================================== */
+/* =========================================================
+   INFO CARD
+========================================================= */
 
-.history-panel {
-    margin-top: 24px;
-}
+.info-card {
+    overflow: hidden;
 
-
-/* ==========================================
-   HISTORY CARD
-========================================== */
-
-.history-card {
     background: var(--bg-secondary);
 
-    border-radius: 12px;
+    border: 1px solid var(--border-color);
 
-    padding: 32px;
-
-    border:
-        1px solid
-        var(--border-color);
+    border-radius: 10px;
 
     box-shadow:
         0 2px 8px
@@ -547,255 +475,259 @@
 
     transition:
         background 0.3s ease,
-        border-color 0.3s ease;
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
 }
 
-.history-card h3 {
-    font-size: 18px;
 
-    font-weight: 600;
+/* =========================================================
+   INFO CARD HEADER
+========================================================= */
 
-    margin:
-        0 0 24px 0;
+.info-card-header {
+    padding: 14px 18px;
+
+    background: var(--bg-tertiary);
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+.info-card-header h3 {
+    margin: 0;
 
     color: var(--text-primary);
+
+    font-size: 15px;
+    font-weight: 600;
 }
 
 
-/* ==========================================
-   TIMELINE
-========================================== */
+/* =========================================================
+   INFO CARD BODY
+========================================================= */
 
-.timeline {
+.info-card-body {
     display: flex;
-
     flex-direction: column;
 
-    gap: 24px;
+    gap: 4px;
+
+    padding: 14px 18px;
 }
 
 
-/* ==========================================
-   TIMELINE ITEM
-========================================== */
+/* =========================================================
+   EDIT MODE
+========================================================= */
 
-.timeline-item {
-    display: flex;
+.profile-edit-field {
+    display: grid;
+    grid-template-columns: 42% 58%;
+    align-items: center;
 
-    gap: 20px;
+    min-height: 58px;
 
-    padding-left: 0;
+    padding: 6px 0;
 
-    position: relative;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.profile-edit-field:last-child {
+    border-bottom: none;
 }
 
 
-/* Timeline Dot */
+/* =========================================================
+   EDIT LABEL
+========================================================= */
 
-.timeline-item::before {
-    content: "";
+.profile-edit-field label {
+    color: var(--text-secondary);
 
-    position: absolute;
-
-    left: -20px;
-
-    top: 6px;
-
-    width: 12px;
-
-    height: 12px;
-
-    border-radius: 50%;
-
-    background: var(--primary-color);
-
-    border:
-        2px solid
-        var(--bg-secondary);
-
-    box-shadow:
-        0 0 0 2px
-        var(--primary-color);
-
-    flex-shrink: 0;
-}
-
-
-/* Timeline Line */
-
-.timeline-item:not(:last-child)::after {
-    content: "";
-
-    position: absolute;
-
-    left: -14px;
-
-    top: 18px;
-
-    width: 2px;
-
-    height:
-        calc(
-            100% + 24px
-        );
-
-    background:
-        var(--border-color);
-}
-
-
-/* ==========================================
-   TIMELINE DATE
-========================================== */
-
-.timeline-date {
-    font-size: 13px;
-
-    color: var(--text-muted);
-
-    font-weight: 500;
-
-    min-width: 120px;
-
-    flex-shrink: 0;
-}
-
-
-/* ==========================================
-   TIMELINE CONTENT
-========================================== */
-
-.timeline-content {
-    flex: 1;
-
-    min-width: 0;
-}
-
-.timeline-content h4 {
     font-size: 15px;
+    font-weight: 400;
 
-    font-weight: 600;
+    padding-right: 20px;
+}
 
+
+/* =========================================================
+   EDIT INPUTS
+========================================================= */
+
+.profile-edit-field input,
+.profile-edit-field select,
+.profile-edit-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+
+    background: var(--input-bg);
     color: var(--text-primary);
 
-    margin:
-        0 0 6px 0;
-}
-
-.timeline-content p {
+    font-family: Arial, sans-serif;
     font-size: 14px;
 
-    color: var(--text-secondary);
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        background-color 0.3s ease,
+        color 0.3s ease;
+}
+
+
+/* =========================================================
+   INPUT / SELECT
+========================================================= */
+
+.profile-edit-field input,
+.profile-edit-field select {
+    height: 40px;
+
+    padding: 0 12px;
+}
+
+
+/* =========================================================
+   TEXTAREA
+========================================================= */
+
+.profile-edit-field textarea {
+    min-height: 80px;
+
+    padding: 10px 12px;
 
     line-height: 1.5;
 
-    margin: 0;
+    resize: vertical;
 }
 
-/* ==========================================
-   BACK TO EMPLOYEES
-========================================== */
 
-.profile-back-button {
-    display: flex;
+/* =========================================================
+   INPUT FOCUS
+========================================================= */
 
-    align-items: center;
+.profile-edit-field input:focus,
+.profile-edit-field select:focus,
+.profile-edit-field textarea:focus {
+    border-color: var(--primary-color);
 
-    gap: 8px;
+    box-shadow:
+        0 0 0 3px
+        rgba(37, 99, 235, 0.12);
+}
 
-    padding: 8px 16px;
 
-    margin-bottom: 20px;
+/* =========================================================
+   SELECT
+========================================================= */
 
-    background: transparent;
-
-    border: none;
-
-    color: var(--primary-color);
+.profile-edit-field select {
+    padding-right: 35px;
 
     cursor: pointer;
 
-    font-family: Arial, sans-serif;
+    appearance: none;
 
-    font-size: 14px;
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%235F5E5A' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
 
-    font-weight: 500;
+    background-repeat: no-repeat;
 
-    border-radius: 6px;
-
-    transition:
-        background-color 0.2s ease,
-        color 0.2s ease;
+    background-position:
+        right 12px center;
 }
 
 
-.profile-back-button:hover {
-    background: var(--hover-bg);
+/* =========================================================
+   DATE INPUT
+========================================================= */
 
-    color: var(--primary-hover);
+.profile-edit-field input[type="date"] {
+    color-scheme: light;
 }
 
 
-/* ==========================================
-   SAVE CHANGES CONTAINER
-========================================== */
+/* =========================================================
+   EDITABLE CARD
+========================================================= */
+
+.info-card.editable-card {
+    border-color: var(--primary-color);
+}
+
+
+/* =========================================================
+   FIXED SAVE / CANCEL ACTIONS
+========================================================= */
 
 .profile-save-container {
-    width: 100%;
+    position: fixed;
+
+    right: 24px;
+    bottom: 24px;
+
+    z-index: 1000;
 
     display: flex;
-
+    align-items: center;
     justify-content: flex-end;
 
-    align-items: center;
+    gap: 10px;
 
-    margin-top: 25px;
+    margin: 0;
+    padding: 10px;
 
-    padding-bottom: 10px;
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+
+    box-shadow:
+        0 4px 16px
+        rgba(0, 0, 0, 0.12);
+}
+
+/* =========================================================
+   CANCEL BUTTON
+========================================================= */
+
+.profile-cancel-button {
+    border: 1px solid var(--border-color);
+
+    background: var(--bg-secondary);
+
+    color: var(--text-secondary);
+}
+
+.profile-cancel-button:hover {
+    background: var(--hover-bg);
+
+    color: var(--text-primary);
+}
+
+.profile-cancel-button:active {
+    transform: scale(0.98);
 }
 
 
-/* ==========================================
-   SAVE CHANGES BUTTON
-========================================== */
+/* =========================================================
+   SAVE BUTTON
+========================================================= */
 
 .profile-save-button {
-    display: inline-flex;
-
-    align-items: center;
-
-    justify-content: center;
-
-    gap: 8px;
-
-    min-width: 145px;
-
-    height: 42px;
-
-    padding: 0 20px;
+    min-width: 135px;
 
     border: none;
-
-    border-radius: 8px;
 
     background: var(--primary-color);
 
     color: #ffffff;
-
-    font-family: Arial, sans-serif;
-
-    font-size: 14px;
-
-    font-weight: 600;
-
-    cursor: pointer;
-
-    transition:
-        background-color 0.2s ease,
-        transform 0.15s ease,
-        box-shadow 0.2s ease;
 }
-
 
 .profile-save-button:hover {
     background: var(--primary-hover);
@@ -804,95 +736,493 @@
 
     box-shadow:
         0 4px 12px
-        rgba(
-            37,
-            99,
-            235,
-            0.20
-        );
+        rgba(37, 99, 235, 0.20);
 }
-
 
 .profile-save-button:active {
     transform: scale(0.98);
 }
 
-
-.profile-save-button svg {
+.profile-save-button svg,
+.profile-cancel-button svg {
     flex-shrink: 0;
 }
 
 
-/* ==========================================
-   EDITING BUTTON
-========================================== */
+/* =========================================================
+   PROMOTION MODAL OVERLAY
+========================================================= */
 
-.profile-btn.edit-btn.editing {
-    background: var(--primary-light);
+.promotion-overlay {
+    position: fixed;
 
-    color: var(--primary-color);
+    inset: 0;
 
+    z-index: 9999;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+
+    background: rgba(0, 0, 0, 0.45);
+
+    backdrop-filter: blur(2px);
+}
+
+
+/* =========================================================
+   PROMOTION MODAL
+========================================================= */
+
+.promotion-modal {
+    width: 100%;
+
+    max-width: 600px;
+    max-height: 90vh;
+
+    overflow-y: auto;
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 14px;
+
+    box-shadow:
+        0 20px 50px
+        rgba(0, 0, 0, 0.20);
+
+    animation:
+        promotionModalAppear
+        0.18s ease-out;
+
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
+}
+
+
+/* =========================================================
+   PROMOTION MODAL HEADER
+========================================================= */
+
+.promotion-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 16px;
+
+    padding: 20px 24px;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+.promotion-modal-header h2 {
+    margin: 0;
+
+    color: var(--text-primary);
+
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.promotion-modal-header p {
+    margin: 5px 0 0;
+
+    color: var(--text-muted);
+
+    font-size: 13px;
+}
+
+
+/* =========================================================
+   CLOSE PROMOTION BUTTON
+========================================================= */
+
+.promotion-close-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 34px;
+    height: 34px;
+
+    padding: 0;
+
+    border: none;
+    border-radius: 7px;
+
+    background: transparent;
+    color: var(--text-muted);
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease;
+}
+
+.promotion-close-btn:hover {
+    background: var(--hover-bg);
+
+    color: var(--text-primary);
+}
+
+
+/* =========================================================
+   PROMOTION FORM
+========================================================= */
+
+.promotion-form {
+    padding: 24px;
+}
+
+.promotion-form-section {
+    margin-bottom: 24px;
+}
+
+.promotion-form-section:last-child {
+    margin-bottom: 0;
+}
+
+.promotion-form-section h3 {
+    margin: 0 0 16px;
+
+    color: var(--text-primary);
+
+    font-size: 15px;
+    font-weight: 600;
+}
+
+
+/* =========================================================
+   PROMOTION FORM ROW
+========================================================= */
+
+.promotion-form-row {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap: 16px;
+
+    margin-bottom: 16px;
+}
+
+
+/* =========================================================
+   PROMOTION FIELD
+========================================================= */
+
+.promotion-field {
+    position: relative;
+
+    min-width: 0;
+}
+
+.promotion-field.full-width {
+    grid-column: 1 / -1;
+}
+
+.promotion-field label {
+    display: block;
+
+    margin-bottom: 7px;
+
+    color: var(--text-secondary);
+
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.promotion-field input,
+.promotion-field select {
+    width: 100%;
+
+    height: 42px;
+
+    box-sizing: border-box;
+
+    padding: 0 12px;
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 6px;
+
+    background: var(--input-bg);
+    color: var(--text-primary);
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.promotion-field input:focus,
+.promotion-field select:focus {
     border-color: var(--primary-color);
+
+    box-shadow:
+        0 0 0 3px
+        rgba(24, 95, 165, 0.12);
 }
 
 
-/* ==========================================
-   MOBILE
-========================================== */
+/* =========================================================
+   CURRENT EMPLOYEE INFORMATION
+========================================================= */
 
-@media (max-width: 600px) {
+.promotion-employee-info {
+    display: grid;
 
-    .profile-save-container {
-        margin-top: 20px;
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
 
-        padding-bottom: 15px;
-    }
+    gap: 12px;
 
+    padding: 16px;
 
-    .profile-save-button {
-        width: 100%;
+    margin-bottom: 24px;
 
-        min-width: 0;
-    }
+    background: var(--bg-tertiary);
 
+    border: 1px solid var(--border-color);
+
+    border-radius: 10px;
+}
+
+.promotion-employee-info-item {
+    min-width: 0;
+}
+
+.promotion-employee-info-label {
+    display: block;
+
+    margin-bottom: 4px;
+
+    color: var(--text-muted);
+
+    font-size: 11px;
+    font-weight: 600;
+
+    letter-spacing: 0.3px;
+
+    text-transform: uppercase;
+}
+
+.promotion-employee-info-value {
+    display: block;
+
+    color: var(--text-primary);
+
+    font-size: 14px;
+    font-weight: 600;
+
+    word-break: break-word;
 }
 
 
-/* ==========================================
-   DARK MODE STATUS ADJUSTMENTS
-========================================== */
+/* =========================================================
+   PROMOTION FORM ACTIONS
+========================================================= */
 
-:root[data-theme="dark"] .status.permanent {
+.promotion-form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 10px;
+
+    padding-top: 20px;
+
+    margin-top: 20px;
+
+    border-top: 1px solid var(--border-color);
+}
+
+.promotion-cancel-btn,
+.promotion-submit-btn {
+    height: 40px;
+
+    padding: 0 18px;
+
+    border-radius: 7px;
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        transform 0.15s ease,
+        box-shadow 0.2s ease;
+}
+
+
+/* =========================================================
+   PROMOTION CANCEL
+========================================================= */
+
+.promotion-cancel-btn {
+    border: 1px solid var(--border-color);
+
+    background: var(--bg-secondary);
+
+    color: var(--text-secondary);
+}
+
+.promotion-cancel-btn:hover {
+    background: var(--hover-bg);
+
+    color: var(--text-primary);
+}
+
+
+/* =========================================================
+   PROMOTION SUBMIT
+========================================================= */
+
+.promotion-submit-btn {
+    border: 1px solid var(--primary-color);
+
+    background: var(--primary-color);
+
+    color: #ffffff;
+}
+
+.promotion-submit-btn:hover {
+    background: var(--primary-hover);
+
+    border-color: var(--primary-hover);
+
+    transform: translateY(-1px);
+
+    box-shadow:
+        0 4px 12px
+        rgba(24, 95, 165, 0.20);
+}
+
+.promotion-cancel-btn:active,
+.promotion-submit-btn:active {
+    transform: scale(0.97);
+}
+
+
+/* =========================================================
+   PROMOTION FORM ERROR
+========================================================= */
+
+.promotion-form-error {
+    padding: 10px 12px;
+
+    margin-bottom: 16px;
+
+    border: 1px solid #fecaca;
+
+    border-radius: 7px;
+
+    background: #fef2f2;
+
+    color: #b91c1c;
+
+    font-size: 13px;
+}
+
+
+/* =========================================================
+   PROMOTION ANIMATION
+========================================================= */
+
+@keyframes promotionModalAppear {
+    from {
+        opacity: 0;
+
+        transform:
+            translateY(8px)
+            scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+
+        transform:
+            translateY(0)
+            scale(1);
+    }
+}
+
+
+/* =========================================================
+   DARK MODE - STATUS
+========================================================= */
+
+[data-theme="dark"] .status.permanent {
     background: #1e3a5f;
+
     color: #93c5fd;
 }
 
-:root[data-theme="dark"] .status.casual {
+[data-theme="dark"] .status.casual {
     background: #4a3b18;
+
     color: #fcd34d;
 }
 
-:root[data-theme="dark"] .status.contractual {
+[data-theme="dark"] .status.contractual {
     background: #4c1d1d;
+
     color: #fca5a5;
 }
 
-:root[data-theme="dark"] .status.joborder {
+[data-theme="dark"] .status.joborder {
     background: #374151;
+
     color: #d1d5db;
 }
 
 
-/* ==========================================
-   RESPONSIVE
-========================================== */
+/* =========================================================
+   DARK MODE - PROMOTION ERROR
+========================================================= */
+
+[data-theme="dark"] .promotion-form-error {
+    background: #3b1d1d;
+
+    border-color: #7f1d1d;
+
+    color: #fca5a5;
+}
+
+
+/* =========================================================
+   RESPONSIVE - 1024px
+========================================================= */
 
 @media (max-width: 1024px) {
+
+    .employee-profile {
+        max-width: 100%;
+    }
 
     .profile-header {
         flex-direction: column;
 
-        gap: 20px;
+        gap: 18px;
     }
 
     .profile-left {
@@ -903,91 +1233,157 @@
         width: 100%;
 
         justify-content: flex-start;
+
+        flex-wrap: wrap;
     }
 
     .profile-grid {
         grid-template-columns:
             repeat(
                 auto-fit,
-                minmax(
-                    320px,
-                    1fr
-                )
+                minmax(320px, 1fr)
             );
     }
 }
 
 
-/* ==========================================
-   TABLET / MOBILE
-========================================== */
+/* =========================================================
+   TABLET - 768px
+========================================================= */
 
 @media (max-width: 768px) {
 
     .employee-profile {
-        padding: 16px;
+        padding: 14px 16px;
     }
 
     .profile-header {
-        padding: 20px;
+        padding: 18px;
     }
 
     .profile-left {
-        gap: 16px;
+        gap: 14px;
     }
 
     .profile-avatar {
-        width: 80px;
+        width: 72px;
+        height: 72px;
 
-        height: 80px;
-
-        font-size: 28px;
+        font-size: 25px;
     }
 
     .profile-details h1 {
-        font-size: 22px;
+        font-size: 21px;
     }
 
     .profile-position {
-        font-size: 14px;
+        font-size: 13px;
     }
 
     .profile-grid {
         grid-template-columns: 1fr;
     }
 
-    .info-row {
-        grid-template-columns:
-            100px
-            minmax(0, 1fr);
-    }
-
     .profile-tabs {
-        padding: 0 16px;
+        padding: 0 14px;
     }
 
     .info-card {
         border-radius: 8px;
     }
 
-    .history-card {
-        padding: 20px;
+    .promotion-modal {
+        max-width: 95%;
+    }
+
+    .promotion-form-row {
+        grid-template-columns: 1fr;
+    }
+
+    .promotion-field.full-width {
+        grid-column: auto;
     }
 }
 
 
-/* ==========================================
-   SMALL MOBILE
-========================================== */
+/* =========================================================
+   MOBILE - 600px
+========================================================= */
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
 
     .employee-profile {
         padding: 12px;
     }
 
+    .profile-save-container {
+        flex-direction: column-reverse;
+
+        align-items: stretch;
+
+        margin-top: 18px;
+
+        padding-bottom: 12px;
+    }
+
+    .profile-cancel-button,
+    .profile-save-button {
+        width: 100%;
+    }
+
+    .promotion-overlay {
+        align-items: flex-start;
+
+        padding: 12px;
+    }
+
+    .promotion-modal {
+        max-height: calc(100vh - 24px);
+
+        border-radius: 10px;
+    }
+
+    .promotion-modal-header {
+        padding: 16px 18px;
+    }
+
+    .promotion-modal-header h2 {
+        font-size: 18px;
+    }
+
+    .promotion-form {
+        padding: 18px;
+    }
+
+    .promotion-employee-info {
+        grid-template-columns: 1fr;
+    }
+
+    .promotion-form-actions {
+        flex-direction: column-reverse;
+
+        align-items: stretch;
+    }
+
+    .promotion-cancel-btn,
+    .promotion-submit-btn {
+        width: 100%;
+    }
+}
+
+
+/* =========================================================
+   SMALL MOBILE - 480px
+========================================================= */
+
+@media (max-width: 480px) {
+
+    .employee-profile {
+        padding: 10px;
+    }
+
     .profile-header {
-        padding: 16px;
+        padding: 15px;
     }
 
     .profile-left {
@@ -1001,28 +1397,36 @@
     }
 
     .profile-avatar {
-        width: 72px;
-        height: 72px;
+        width: 68px;
+        height: 68px;
 
-        font-size: 24px;
+        font-size: 23px;
     }
 
     .profile-details h1 {
-        font-size: 20px;
+        font-size: 19px;
     }
 
     .profile-meta span {
-        font-size: 13px;
+        font-size: 12px;
+    }
+
+    .info-card-header {
+        padding: 12px 15px;
     }
 
     .info-card-body {
-        padding: 16px;
+        padding: 12px 15px;
     }
 
     .info-row {
         grid-template-columns: 1fr;
 
-        gap: 5px;
+        gap: 3px;
+
+        min-height: auto;
+
+        padding: 8px 0;
     }
 
     .info-label {
@@ -1030,46 +1434,14 @@
     }
 
     .info-value {
-        font-size: 14px;
+        font-size: 13px;
     }
 
-    .history-card {
+    .promotion-form {
         padding: 16px;
     }
 
-    .timeline-item {
-        gap: 12px;
+    .promotion-modal-header {
+        padding: 14px 16px;
     }
-
-    .timeline-date {
-        min-width: 90px;
-
-        font-size: 12px;
-    }
-
-    .timeline-content h4 {
-        font-size: 14px;
-    }
-
-    .timeline-content p {
-        font-size: 13px;
-    }
-}
-
-
-/* ==========================================
-   GLOBAL TRANSITIONS
-========================================== */
-
-.employee-profile,
-.profile-header,
-.info-card,
-.history-card,
-.profile-btn,
-.profile-tabs {
-    transition:
-        background 0.3s ease,
-        color 0.3s ease,
-        border-color 0.3s ease,
-        box-shadow 0.3s ease;
 }

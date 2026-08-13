@@ -1,82 +1,106 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+
 import {
   ArrowLeft,
   Save,
+  X,
 } from "lucide-react";
-
 
 import ProfileHeader from "../components/ProfileHeader";
 import ProfileTabs from "../components/ProfileTabs";
 import InfoCard from "../components/InfoCard";
 import InfoRow from "../components/InfoRow";
 import ServiceRecord from "./ServiceRecord";
-
+import Promote from "../components/Promote";
 
 import { getEmployeeById } from "../api/employeeApi";
 import { Helmet } from "react-helmet-async";
 
-
 import "../styles/pages/EmployeeProfile.css";
-
 
 export default function EmployeeProfile() {
 
-
-  /*
-  =========================================================
-  ROUTE
-  =========================================================
-  */
+  // =========================================================
+  // ROUTE
+  // =========================================================
 
   const { id } = useParams();
 
   const navigate = useNavigate();
 
 
-  /*
-  =========================================================
-  TAB STATE
-  =========================================================
-  */
+  // =========================================================
+  // TAB STATE
+  // =========================================================
 
   const [activeTab, setActiveTab] =
     useState("overview");
 
 
-  /*
-  =========================================================
-  EDIT STATE
-  =========================================================
-  */
+  // =========================================================
+  // EDIT STATE
+  // =========================================================
 
   const [isEditing, setIsEditing] =
     useState(false);
 
 
-  /*
-  =========================================================
-  EMPLOYEE STATE
-  =========================================================
-  */
+  // =========================================================
+  // PROMOTION FORM STATE
+  // =========================================================
+
+  const [showPromoteForm, setShowPromoteForm] =
+    useState(false);
+
+
+  // =========================================================
+  // EMPLOYEE STATE
+  // =========================================================
 
   const [employeeData, setEmployeeData] =
     useState(null);
 
-
   const [loading, setLoading] =
     useState(true);
-
 
   const [error, setError] =
     useState(null);
 
 
-  /*
-  =========================================================
-  LOAD EMPLOYEE
-  =========================================================
-  */
+  // =========================================================
+  // EDITABLE PERSONAL INFORMATION
+  // =========================================================
+
+  const [personalData, setPersonalData] =
+    useState({
+      first_name: "",
+      middle_name: "",
+      last_name: "",
+      sex: "",
+      date_of_birth: "",
+      civil_status_code: "",
+      citizenship_code: "",
+      tin: "",
+      eligibility: "",
+    });
+
+
+  // =========================================================
+  // EDITABLE CONTACT INFORMATION
+  // =========================================================
+
+  const [contactData, setContactData] =
+    useState({
+      email_address: "",
+      mobile_number: "",
+      residential_address: "",
+    });
+
+
+  // =========================================================
+  // LOAD EMPLOYEE
+  // =========================================================
 
   useEffect(() => {
 
@@ -86,7 +110,62 @@ export default function EmployeeProfile() {
 
     getEmployeeById(id)
 
-      .then(setEmployeeData)
+      .then((data) => {
+
+        setEmployeeData(data);
+
+        // -----------------------------------------
+        // PERSONAL INFORMATION
+        // -----------------------------------------
+
+        setPersonalData({
+          first_name:
+            data.first_name || "",
+
+          middle_name:
+            data.middle_name || "",
+
+          last_name:
+            data.last_name || "",
+
+          sex:
+            data.sex || "",
+
+          date_of_birth:
+            data.date_of_birth
+              ? data.date_of_birth.substring(0, 10)
+              : "",
+
+          civil_status_code:
+            data.civil_status_code || "",
+
+          citizenship_code:
+            data.citizenship_code || "",
+
+          tin:
+            data.tin || "",
+
+          eligibility:
+            data.eligibility || "",
+        });
+
+
+        // -----------------------------------------
+        // CONTACT INFORMATION
+        // -----------------------------------------
+
+        setContactData({
+          email_address:
+            data.email_address || "",
+
+          mobile_number:
+            data.mobile_number || "",
+
+          residential_address:
+            data.residential_address || "",
+        });
+
+      })
 
       .catch((err) => {
 
@@ -103,11 +182,43 @@ export default function EmployeeProfile() {
   }, [id]);
 
 
-  /*
-  =========================================================
-  EDIT BUTTON
-  =========================================================
-  */
+  // =========================================================
+  // HANDLE PERSONAL FIELD CHANGE
+  // =========================================================
+
+  const handlePersonalChange = (
+    field,
+    value
+  ) => {
+
+    setPersonalData((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+
+  };
+
+
+  // =========================================================
+  // HANDLE CONTACT FIELD CHANGE
+  // =========================================================
+
+  const handleContactChange = (
+    field,
+    value
+  ) => {
+
+    setContactData((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+
+  };
+
+
+  // =========================================================
+  // EDIT BUTTON
+  // =========================================================
 
   const handleEdit = () => {
 
@@ -118,46 +229,131 @@ export default function EmployeeProfile() {
   };
 
 
-  /*
-  =========================================================
-  SAVE CHANGES
-  =========================================================
-  */
+  // =========================================================
+  // SAVE PERSONAL + CONTACT
+  // =========================================================
 
   const handleSaveChanges = () => {
 
     /*
-      Temporary save function.
+      For now this only updates the local profile.
 
-      Later, this can be connected
-      to your update employee API.
+      Later, connect this section to your
+      update employee API.
     */
 
-    console.log(
-      "Saving changes for employee:",
-      employeeData
-    );
+    const updatedEmployee = {
+      ...employeeData,
 
+      ...personalData,
+
+      ...contactData,
+    };
+
+
+    setEmployeeData(updatedEmployee);
+
+    setIsEditing(false);
 
     alert(
-      "Changes saved successfully."
+      "Personal and contact information saved successfully."
     );
 
+  };
 
-    /*
-      Exit editing mode after saving.
-    */
+
+  // =========================================================
+  // CANCEL EDIT
+  // =========================================================
+
+  const handleCancelEdit = () => {
+
+    if (!employeeData) {
+      return;
+    }
+
+    setPersonalData({
+      first_name:
+        employeeData.first_name || "",
+
+      middle_name:
+        employeeData.middle_name || "",
+
+      last_name:
+        employeeData.last_name || "",
+
+      sex:
+        employeeData.sex || "",
+
+      date_of_birth:
+        employeeData.date_of_birth
+          ? employeeData.date_of_birth.substring(0, 10)
+          : "",
+
+      civil_status_code:
+        employeeData.civil_status_code || "",
+
+      citizenship_code:
+        employeeData.citizenship_code || "",
+
+      tin:
+        employeeData.tin || "",
+
+      eligibility:
+        employeeData.eligibility || "",
+    });
+
+
+    setContactData({
+      email_address:
+        employeeData.email_address || "",
+
+      mobile_number:
+        employeeData.mobile_number || "",
+
+      residential_address:
+        employeeData.residential_address || "",
+    });
+
 
     setIsEditing(false);
 
   };
 
 
-  /*
-  =========================================================
-  LOADING
-  =========================================================
-  */
+  // =========================================================
+  // PROMOTION SUCCESS
+  // =========================================================
+
+  const handlePromotion = (
+    promotionData
+  ) => {
+
+    console.log(
+      "Promotion submitted:",
+      promotionData
+    );
+
+    /*
+      Later connect this to your
+      promotion API.
+
+      Example:
+      promoteEmployee(id, promotionData)
+    */
+
+    setShowPromoteForm(false);
+
+    alert(
+      "Employee promotion recorded successfully."
+    );
+
+  };
+
+
+  // =========================================================
+  // LOADING
+  // =========================================================
 
   if (loading) {
 
@@ -170,9 +366,7 @@ export default function EmployeeProfile() {
             padding: 24,
           }}
         >
-
           Loading employee…
-
         </p>
 
       </div>
@@ -182,18 +376,15 @@ export default function EmployeeProfile() {
   }
 
 
-  /*
-  =========================================================
-  ERROR / NOT FOUND
-  =========================================================
-  */
+  // =========================================================
+  // ERROR / NOT FOUND
+  // =========================================================
 
   if (error || !employeeData) {
 
     return (
 
       <div className="employee-profile">
-
 
         <button
           onClick={() =>
@@ -221,7 +412,6 @@ export default function EmployeeProfile() {
 
         </p>
 
-
       </div>
 
     );
@@ -229,19 +419,17 @@ export default function EmployeeProfile() {
   }
 
 
-  /*
-  =========================================================
-  FULL NAME
-  =========================================================
-  */
+  // =========================================================
+  // FULL NAME
+  // =========================================================
 
   const fullName = [
 
-    employeeData.first_name,
+    personalData.first_name,
 
-    employeeData.middle_name,
+    personalData.middle_name,
 
-    employeeData.last_name,
+    personalData.last_name,
 
   ]
 
@@ -250,11 +438,9 @@ export default function EmployeeProfile() {
     .join(" ");
 
 
-  /*
-  =========================================================
-  EMPLOYEE OBJECT
-  =========================================================
-  */
+  // =========================================================
+  // EMPLOYEE OBJECT
+  // =========================================================
 
   const employee = {
 
@@ -268,6 +454,8 @@ export default function EmployeeProfile() {
     initials: fullName
 
       .split(" ")
+
+      .filter(Boolean)
 
       .map(
         (n) => n[0]
@@ -305,50 +493,45 @@ export default function EmployeeProfile() {
 
 
     sex:
-      employeeData.sex,
+      personalData.sex,
 
 
     birthDate:
-      employeeData.date_of_birth
-
+      personalData.date_of_birth
         ? new Date(
-            employeeData.date_of_birth
+            personalData.date_of_birth
           ).toLocaleDateString()
-
         : "N/A",
 
 
     civilStatus:
-      employeeData.civil_status_code ||
+      personalData.civil_status_code ||
       "N/A",
 
 
     citizenship:
-      employeeData.citizenship_code ||
+      personalData.citizenship_code ||
       "N/A",
 
 
     tin:
-      employeeData.tin,
+      personalData.tin ||
+      "N/A",
 
 
     originalAppointment:
       employeeData.origin_appointment
-
         ? new Date(
             employeeData.origin_appointment
           ).toLocaleDateString()
-
         : "N/A",
 
 
     lastPromotion:
       employeeData.last_promotion
-
         ? new Date(
             employeeData.last_promotion
           ).toLocaleDateString()
-
         : "N/A",
 
 
@@ -377,40 +560,34 @@ export default function EmployeeProfile() {
 
 
     email:
-      employeeData.email_address ||
+      contactData.email_address ||
       "N/A",
 
 
     contact:
-      employeeData.mobile_number ||
+      contactData.mobile_number ||
       "N/A",
 
 
     address:
-      employeeData.residential_address ||
+      contactData.residential_address ||
       "N/A",
 
 
     eligibility:
-      employeeData.eligibility,
+      personalData.eligibility ||
+      "N/A",
 
   };
 
 
-  /*
-  =========================================================
-  PAGE
-  =========================================================
-  */
+  // =========================================================
+  // PAGE
+  // =========================================================
 
   return (
 
     <>
-
-
-      {/* =================================================
-          PAGE TITLE
-      ================================================= */}
 
       <Helmet>
 
@@ -450,6 +627,9 @@ export default function EmployeeProfile() {
           employee={employee}
           onEdit={handleEdit}
           isEditing={isEditing}
+          onPromote={() =>
+            setShowPromoteForm(true)
+          }
         />
 
 
@@ -480,52 +660,271 @@ export default function EmployeeProfile() {
               title="Personal Information"
             >
 
-              <InfoRow
-                label="Full Name"
-                value={employee.fullName}
-              />
+              {isEditing ? (
+
+                <>
+
+                  <div className="profile-edit-field">
+
+                    <label>
+                      First Name
+                    </label>
+
+                    <input
+                      type="text"
+                      value={
+                        personalData.first_name
+                      }
+                      onChange={(e) =>
+                        handlePersonalChange(
+                          "first_name",
+                          e.target.value
+                        )
+                      }
+                    />
+
+                  </div>
 
 
-              <InfoRow
-                label="Sex"
-                value={employee.sex}
-              />
+                  <div className="profile-edit-field">
+
+                    <label>
+                      Middle Name
+                    </label>
+
+                    <input
+                      type="text"
+                      value={
+                        personalData.middle_name
+                      }
+                      onChange={(e) =>
+                        handlePersonalChange(
+                          "middle_name",
+                          e.target.value
+                        )
+                      }
+                    />
+
+                  </div>
 
 
-              <InfoRow
-                label="Date of Birth"
-                value={employee.birthDate}
-              />
+                  <div className="profile-edit-field">
+
+                    <label>
+                      Last Name
+                    </label>
+
+                    <input
+                      type="text"
+                      value={
+                        personalData.last_name
+                      }
+                      onChange={(e) =>
+                        handlePersonalChange(
+                          "last_name",
+                          e.target.value
+                        )
+                      }
+                    />
+
+                  </div>
 
 
-              <InfoRow
-                label="Civil Status"
-                value={employee.civilStatus}
-              />
+                  <div className="profile-edit-field">
+
+                    <label>
+                      Sex
+                    </label>
+
+                    <select
+                      value={
+                        personalData.sex
+                      }
+                      onChange={(e) =>
+                        handlePersonalChange(
+                          "sex",
+                          e.target.value
+                        )
+                      }
+                    >
+
+                      <option value="">
+                        Select Sex
+                      </option>
+
+                      <option value="Male">
+                        Male
+                      </option>
+
+                      <option value="Female">
+                        Female
+                      </option>
+
+                    </select>
+
+                  </div>
 
 
-              <InfoRow
-                label="Citizenship"
-                value={employee.citizenship}
-              />
+                  <div className="profile-edit-field">
+
+                    <label>
+                      Date of Birth
+                    </label>
+
+                    <input
+                      type="date"
+                      value={
+                        personalData.date_of_birth
+                      }
+                      onChange={(e) =>
+                        handlePersonalChange(
+                          "date_of_birth",
+                          e.target.value
+                        )
+                      }
+                    />
+
+                  </div>
 
 
-              <InfoRow
-                label="TIN Number"
-                value={employee.tin}
-              />
+                  <div className="profile-edit-field">
+
+                    <label>
+                      Civil Status
+                    </label>
+
+                    <input
+                      type="text"
+                      value={
+                        personalData.civil_status_code
+                      }
+                      onChange={(e) =>
+                        handlePersonalChange(
+                          "civil_status_code",
+                          e.target.value
+                        )
+                      }
+                    />
+
+                  </div>
 
 
-              <InfoRow
-                label="Eligibility"
-                value={employee.eligibility}
-              />
+                  <div className="profile-edit-field">
+
+                    <label>
+                      Citizenship
+                    </label>
+
+                    <input
+                      type="text"
+                      value={
+                        personalData.citizenship_code
+                      }
+                      onChange={(e) =>
+                        handlePersonalChange(
+                          "citizenship_code",
+                          e.target.value
+                        )
+                      }
+                    />
+
+                  </div>
+
+
+                  <div className="profile-edit-field">
+
+                    <label>
+                      TIN Number
+                    </label>
+
+                    <input
+                      type="text"
+                      value={
+                        personalData.tin
+                      }
+                      onChange={(e) =>
+                        handlePersonalChange(
+                          "tin",
+                          e.target.value
+                        )
+                      }
+                    />
+
+                  </div>
+
+
+                  <div className="profile-edit-field">
+
+                    <label>
+                      Eligibility
+                    </label>
+
+                    <input
+                      type="text"
+                      value={
+                        personalData.eligibility
+                      }
+                      onChange={(e) =>
+                        handlePersonalChange(
+                          "eligibility",
+                          e.target.value
+                        )
+                      }
+                    />
+
+                  </div>
+
+                </>
+
+              ) : (
+
+                <>
+
+                  <InfoRow
+                    label="Full Name"
+                    value={employee.fullName}
+                  />
+
+                  <InfoRow
+                    label="Sex"
+                    value={employee.sex}
+                  />
+
+                  <InfoRow
+                    label="Date of Birth"
+                    value={employee.birthDate}
+                  />
+
+                  <InfoRow
+                    label="Civil Status"
+                    value={employee.civilStatus}
+                  />
+
+                  <InfoRow
+                    label="Citizenship"
+                    value={employee.citizenship}
+                  />
+
+                  <InfoRow
+                    label="TIN Number"
+                    value={employee.tin}
+                  />
+
+                  <InfoRow
+                    label="Eligibility"
+                    value={employee.eligibility}
+                  />
+
+                </>
+
+              )}
 
             </InfoCard>
 
 
             {/* =================================================
                 PLANTILLA INFORMATION
+                READ ONLY
             ================================================= */}
 
             <InfoCard
@@ -537,30 +936,25 @@ export default function EmployeeProfile() {
                 value={employee.plantillaNo}
               />
 
-
               <InfoRow
                 label="Position Title"
                 value={employee.position}
               />
-
 
               <InfoRow
                 label="Salary Grade"
                 value={employee.salaryGrade}
               />
 
-
               <InfoRow
                 label="Step"
                 value={employee.step}
               />
 
-
               <InfoRow
                 label="Type"
                 value={employee.type}
               />
-
 
               <InfoRow
                 label="Level"
@@ -572,6 +966,7 @@ export default function EmployeeProfile() {
 
             {/* =================================================
                 APPOINTMENT INFORMATION
+                READ ONLY
             ================================================= */}
 
             <InfoCard
@@ -583,12 +978,10 @@ export default function EmployeeProfile() {
                 value={employee.originalAppointment}
               />
 
-
               <InfoRow
                 label="Last Promotion"
                 value={employee.lastPromotion}
               />
-
 
               <InfoRow
                 label="Employment Status"
@@ -600,6 +993,7 @@ export default function EmployeeProfile() {
 
             {/* =================================================
                 ASSIGNMENT
+                READ ONLY
             ================================================= */}
 
             <InfoCard
@@ -611,12 +1005,10 @@ export default function EmployeeProfile() {
                 value={employee.assignment}
               />
 
-
               <InfoRow
                 label="Operating Unit"
                 value={employee.operatingUnit}
               />
-
 
               <InfoRow
                 label="P/P/A Attribution"
@@ -634,22 +1026,99 @@ export default function EmployeeProfile() {
               title="Contact Information"
             >
 
-              <InfoRow
-                label="Email Address"
-                value={employee.email}
-              />
+              {isEditing ? (
+
+                <>
+
+                  <div className="profile-edit-field">
+
+                    <label>
+                      Email Address
+                    </label>
+
+                    <input
+                      type="email"
+                      value={
+                        contactData.email_address
+                      }
+                      onChange={(e) =>
+                        handleContactChange(
+                          "email_address",
+                          e.target.value
+                        )
+                      }
+                    />
+
+                  </div>
 
 
-              <InfoRow
-                label="Mobile Number"
-                value={employee.contact}
-              />
+                  <div className="profile-edit-field">
+
+                    <label>
+                      Mobile Number
+                    </label>
+
+                    <input
+                      type="text"
+                      value={
+                        contactData.mobile_number
+                      }
+                      onChange={(e) =>
+                        handleContactChange(
+                          "mobile_number",
+                          e.target.value
+                        )
+                      }
+                    />
+
+                  </div>
 
 
-              <InfoRow
-                label="Residential Address"
-                value={employee.address}
-              />
+                  <div className="profile-edit-field">
+
+                    <label>
+                      Residential Address
+                    </label>
+
+                    <textarea
+                      value={
+                        contactData.residential_address
+                      }
+                      onChange={(e) =>
+                        handleContactChange(
+                          "residential_address",
+                          e.target.value
+                        )
+                      }
+                      rows={3}
+                    />
+
+                  </div>
+
+                </>
+
+              ) : (
+
+                <>
+
+                  <InfoRow
+                    label="Email Address"
+                    value={employee.email}
+                  />
+
+                  <InfoRow
+                    label="Mobile Number"
+                    value={employee.contact}
+                  />
+
+                  <InfoRow
+                    label="Residential Address"
+                    value={employee.address}
+                  />
+
+                </>
+
+              )}
 
             </InfoCard>
 
@@ -666,15 +1135,14 @@ export default function EmployeeProfile() {
         {activeTab === "history" && (
 
           <ServiceRecord
-            records={employee.serviceRecord}
+            records={employee.serviceRecord || []}
           />
 
         )}
 
 
         {/* =================================================
-            SAVE CHANGES
-            ONLY VISIBLE WHEN EDITING
+            EDIT BUTTONS
         ================================================= */}
 
         {isEditing && (
@@ -683,12 +1151,20 @@ export default function EmployeeProfile() {
 
             <button
               type="button"
+              className="profile-cancel-button"
+              onClick={handleCancelEdit}
+            >
+
+              Cancel
+
+            </button>
+
+
+            <button
+              type="button"
               className="profile-save-button"
               onClick={handleSaveChanges}
             >
-
-              <Save size={18} />
-
               <span>
                 Save Changes
               </span>
@@ -701,6 +1177,23 @@ export default function EmployeeProfile() {
 
 
       </div>
+
+
+      {/* =====================================================
+          PROMOTION FORM
+      ===================================================== */}
+
+      {showPromoteForm && (
+
+        <Promote
+          employee={employee}
+          onClose={() =>
+            setShowPromoteForm(false)
+          }
+          onSubmit={handlePromotion}
+        />
+
+      )}
 
     </>
 

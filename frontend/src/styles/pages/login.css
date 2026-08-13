@@ -455,6 +455,55 @@
         scale(0.99);
 }
 
+/* ==========================================
+   REGISTER ROW
+========================================== */
+
+.login-register-row {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 5px;
+
+    margin-top: 20px;
+
+    font-size: 14px;
+
+    color: #64748b !important;
+
+    text-align: center;
+}
+
+
+.login-register-row button {
+    padding: 0;
+
+    border: none;
+
+    background: transparent;
+
+    color: #0f172a !important;
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+
+.login-register-row button:hover {
+    color: #0038a8 !important;
+
+    text-decoration: underline;
+}
+
+
 
 /* ==========================================
    IT SUPPORT
