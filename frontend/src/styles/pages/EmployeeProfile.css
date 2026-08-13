@@ -202,7 +202,7 @@
     display: flex;
     align-items: center;
 
-    gap: 9px;
+    gap: 20px;
 
     flex-shrink: 0;
 }
@@ -510,7 +510,7 @@
     display: flex;
     flex-direction: column;
 
-    gap: 4px;
+    gap: 1px;
 
     padding: 14px 18px;
 }
@@ -544,7 +544,7 @@
 .profile-edit-field label {
     color: var(--text-secondary);
 
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 400;
 
     padding-right: 20px;
@@ -661,53 +661,73 @@
 }
 
 
-/* =========================================================
-   FIXED SAVE / CANCEL ACTIONS
-========================================================= */
+/* ==========================================
+   SAVE CONTAINER
+========================================== */
 
 .profile-save-container {
     position: fixed;
 
-    right: 24px;
-    bottom: 24px;
+    right: 35px;
+
+    bottom: 35px;
 
     z-index: 1000;
 
     display: flex;
-    align-items: center;
+
     justify-content: flex-end;
 
-    gap: 10px;
+    align-items: center;
+
+    gap: 15px;
 
     margin: 0;
-    padding: 10px;
 
-    background: var(--bg-secondary);
-
-    border: 1px solid var(--border-color);
-    border-radius: 10px;
-
-    box-shadow:
-        0 4px 16px
-        rgba(0, 0, 0, 0.12);
+    padding: 0;
 }
 
-/* =========================================================
+
+/* ==========================================
    CANCEL BUTTON
-========================================================= */
+========================================== */
 
 .profile-cancel-button {
-    border: 1px solid var(--border-color);
+    height: 42px;
+
+    padding: 0 20px;
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 8px;
 
     background: var(--bg-secondary);
 
     color: var(--text-secondary);
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.15s ease;
 }
 
 .profile-cancel-button:hover {
     background: var(--hover-bg);
 
     color: var(--text-primary);
+
+    border-color: var(--border-color);
 }
 
 .profile-cancel-button:active {
@@ -715,39 +735,50 @@
 }
 
 
-/* =========================================================
+/* ==========================================
    SAVE BUTTON
-========================================================= */
+========================================== */
 
 .profile-save-button {
-    min-width: 135px;
+    height: 42px;
 
-    border: none;
+    padding: 0 22px;
+
+    border: 1px solid var(--primary-color);
+
+    border-radius: 8px;
 
     background: var(--primary-color);
 
     color: #ffffff;
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        transform 0.15s ease,
+        box-shadow 0.2s ease;
 }
 
 .profile-save-button:hover {
-    background: var(--primary-hover);
-
-    transform: translateY(-1px);
+    opacity: 0.92;
 
     box-shadow:
         0 4px 12px
-        rgba(37, 99, 235, 0.20);
+        rgba(37, 99, 235, 0.2);
+
+    transform: translateY(-1px);
 }
 
 .profile-save-button:active {
     transform: scale(0.98);
 }
-
-.profile-save-button svg,
-.profile-cancel-button svg {
-    flex-shrink: 0;
-}
-
 
 /* =========================================================
    PROMOTION MODAL OVERLAY
