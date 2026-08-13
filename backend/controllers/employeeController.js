@@ -555,52 +555,59 @@ exports.updateEmployee = async (req, res) => {
       return res.status(404).json({ error: "Employee not found" });
     }
 
+    // Matches the fields the EmployeeProfile edit form actually collects
+    // (personalData + contactData) — snake_case, same as the DB columns.
+    // Appointment info (origin_appointment, last_promotion, status) is
+    // read-only in that UI, so it's intentionally not handled here.
     const {
-      tin,
-      emailAddress,
-      mobileNumber,
-      lastName,
-      firstName,
-      middleName,
+      first_name: firstName,
+      middle_name: middleName,
+      last_name: lastName,
       sex,
-      civilStatus,
-      citizenship,
-      dateOfBirth,
+      date_of_birth: dateOfBirth,
+      civil_status_code: civilStatus,
+      citizenship_code: citizenship,
+      tin,
       eligibility,
-      residentialAddress,
-      dateOriginalAppointment,
-      dateOfLastPromotion,
-      status,
+      email_address: emailAddress,
+      mobile_number: mobileNumber,
+      residential_address: residentialAddress,
     } = req.body;
 
-    const [existingTin] = await connection.query(
-      `SELECT * FROM personal_information WHERE tin = ? AND employee_id != ?`,
-      [tin, id],
-    );
-    if (existingTin.length > 0) {
-      return res
-        .status(409)
-        .json({ error: "An employee with this TIN already exists" });
+    if (tin) {
+      const [existingTin] = await connection.query(
+        `SELECT * FROM personal_information WHERE tin = ? AND employee_id != ?`,
+        [tin, id],
+      );
+      if (existingTin.length > 0) {
+        return res
+          .status(409)
+          .json({ error: "An employee with this TIN already exists" });
+      }
     }
 
-    const [existingEmail] = await connection.query(
-      `SELECT * FROM contact_information WHERE email_address = ? AND employee_id != ?`,
-      [emailAddress, id],
-    );
-    if (existingEmail.length > 0) {
-      return res
-        .status(409)
-        .json({ error: "An employee with this email address already exists" });
+    if (emailAddress) {
+      const [existingEmail] = await connection.query(
+        `SELECT * FROM contact_information WHERE email_address = ? AND employee_id != ?`,
+        [emailAddress, id],
+      );
+      if (existingEmail.length > 0) {
+        return res.status(409).json({
+          error: "An employee with this email address already exists",
+        });
+      }
     }
 
-    const [existingMobile] = await connection.query(
-      `SELECT * FROM contact_information WHERE mobile_number = ? AND employee_id != ?`,
-      [mobileNumber, id],
-    );
-    if (existingMobile.length > 0) {
-      return res
-        .status(409)
-        .json({ error: "An employee with this mobile number already exists" });
+    if (mobileNumber) {
+      const [existingMobile] = await connection.query(
+        `SELECT * FROM contact_information WHERE mobile_number = ? AND employee_id != ?`,
+        [mobileNumber, id],
+      );
+      if (existingMobile.length > 0) {
+        return res.status(409).json({
+          error: "An employee with this mobile number already exists",
+        });
+      }
     }
 
     await connection.beginTransaction();
@@ -631,22 +638,17 @@ exports.updateEmployee = async (req, res) => {
       ],
     );
 
+    // contact_information may not have a row yet (it's a LEFT JOIN in
+    // BASE_EMPLOYEE_QUERY), so upsert instead of assuming UPDATE will hit a row.
     await connection.query(
-      `UPDATE contact_information SET
-        email_address = ?,
-        mobile_number = ?,
-        residential_address = ?
-       WHERE employee_id = ?`,
-      [emailAddress, mobileNumber, residentialAddress, id],
-    );
-
-    await connection.query(
-      `UPDATE appointment_information SET
-        origin_appointment = ?,
-        last_promotion = ?,
-        employment_status_code = ?
-       WHERE employee_id = ?`,
-      [dateOriginalAppointment, dateOfLastPromotion, status, id],
+      `INSERT INTO contact_information
+        (employee_id, email_address, mobile_number, residential_address)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+        email_address = VALUES(email_address),
+        mobile_number = VALUES(mobile_number),
+        residential_address = VALUES(residential_address)`,
+      [id, emailAddress, mobileNumber, residentialAddress],
     );
 
     await connection.commit();
