@@ -109,13 +109,19 @@ export default function EmployeeProfile() {
 
   useEffect(() => {
 
-    setLoading(true);
+    let cancelled = false;
 
-    setError(null);
+    async function loadEmployee() {
 
-    getEmployeeById(id)
+      setLoading(true);
 
-      .then((data) => {
+      setError(null);
+
+      try {
+
+        const data = await getEmployeeById(id);
+
+        if (cancelled) return;
 
         setEmployeeData(data);
 
@@ -170,19 +176,27 @@ export default function EmployeeProfile() {
             data.residential_address || "",
         });
 
-      })
+      } catch (err) {
 
-      .catch((err) => {
+        if (!cancelled) {
+          setError(err.message);
+        }
 
-        setError(err.message);
+      } finally {
 
-      })
+        if (!cancelled) {
+          setLoading(false);
+        }
 
-      .finally(() => {
+      }
 
-        setLoading(false);
+    }
 
-      });
+    loadEmployee();
+
+    return () => {
+      cancelled = true;
+    };
 
   }, [id]);
 

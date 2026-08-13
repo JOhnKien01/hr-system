@@ -11,6 +11,7 @@ export default function EmployeeTable({
   loading = false,
   emptyMessage = "No employee records found.",
   onDelete,
+  deletingIds,
 }) {
 
   const navigate = useNavigate();
@@ -121,6 +122,16 @@ export default function EmployeeTable({
     }
 
 
+    // Already mid-delete (e.g. the confirm dialog was
+    // somehow triggered twice, or a stale context menu
+    // click) — ignore instead of firing a second request.
+    if (
+      deletingIds?.has(employee.employee_id)
+    ) {
+      return;
+    }
+
+
     const employeeName =
       employee.full_name ||
       employee.name ||
@@ -138,12 +149,6 @@ export default function EmployeeTable({
       return;
     }
 
-
-    /*
-      FRONTEND ONLY.
-
-      No API request is made yet.
-    */
 
     onDelete?.(
       employee.employee_id
@@ -365,6 +370,12 @@ export default function EmployeeTable({
 
                     onDelete={
                       handleDelete
+                    }
+
+                    isDeleting={
+                      deletingIds?.has(
+                        row.employee_id
+                      ) || false
                     }
                   />
 

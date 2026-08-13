@@ -7,6 +7,7 @@ export default function EmployeeRow({
   columns,
   onContextMenu,
   onDelete,
+  isDeleting = false,
 }) {
 
   const navigate = useNavigate();
@@ -17,6 +18,10 @@ export default function EmployeeRow({
   // ==========================================
 
   const handleRowClick = () => {
+
+    if (isDeleting) {
+      return;
+    }
 
     navigate(
       `/employee/${row.employee_id}`
@@ -34,6 +39,10 @@ export default function EmployeeRow({
     event.preventDefault();
 
     event.stopPropagation();
+
+    if (isDeleting) {
+      return;
+    }
 
     onContextMenu(
       event,
@@ -53,6 +62,10 @@ export default function EmployeeRow({
 
     event.stopPropagation();
 
+    if (isDeleting) {
+      return;
+    }
+
     onDelete(row);
 
   };
@@ -61,9 +74,13 @@ export default function EmployeeRow({
   return (
 
     <tr
-      className="employee-row"
+      className={
+        "employee-row" +
+        (isDeleting ? " employee-row-deleting" : "")
+      }
       onClick={handleRowClick}
       onContextMenu={handleRightClick}
+      aria-busy={isDeleting}
     >
 
       {/* ========================================
@@ -94,7 +111,13 @@ export default function EmployeeRow({
         <button
           type="button"
           className="employee-delete-btn"
-          title="Delete employee"
+          title={
+            isDeleting
+              ? "Deleting…"
+              : "Delete employee"
+          }
+
+          disabled={isDeleting}
 
           onClick={
             handleDeleteClick
