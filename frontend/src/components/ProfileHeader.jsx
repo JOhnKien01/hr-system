@@ -1,5 +1,5 @@
 import {
-  Download,
+  Trash2,
   Pencil,
   ArrowUp,
 } from "lucide-react";
@@ -73,6 +73,23 @@ export default function ProfileHeader({
       ================================================= */}
 
       <div className="profile-right">
+
+
+        {/* EXPORT */}
+
+        <button
+          type="button"
+          className="profile-btn delete-btn"
+        >
+
+          <Trash2 size={18} />
+
+          <span>
+            Delete
+          </span>
+
+        </button>
+
 
         {/* EDIT */}
 
