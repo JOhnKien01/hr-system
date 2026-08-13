@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { getEmployeeById, editEmployee } from "../api/employeeApi";
+import { getEmployeeById, editEmployee, deleteEmployee } from "../api/employeeApi";
 import {
   ArrowLeft,
 } from "lucide-react";
@@ -50,7 +50,17 @@ export default function EmployeeProfile() {
 
   const [savingChanges, setSavingChanges] =
     useState(false);
-    
+
+  // =========================================================
+  // DELETE CONFIRMATION STATE
+  // =========================================================
+
+  const [showDeleteConfirm, setShowDeleteConfirm] =
+    useState(false);
+
+  const [deletingEmployee, setDeletingEmployee] =
+    useState(false);
+
   // =========================================================
   // PROMOTION FORM STATE
   // =========================================================
@@ -347,6 +357,48 @@ export default function EmployeeProfile() {
 
 
     setIsEditing(false);
+
+  };
+
+
+  // =========================================================
+  // DELETE EMPLOYEE
+  //
+  // Mirrors the save-confirmation flow: clicking Delete opens
+  // a ConfirmDialog first, the actual API call only fires once
+  // the user confirms. On success we navigate back to the list
+  // since this profile no longer has anything to show; on
+  // failure we reset so the user can retry.
+  // =========================================================
+
+  const handleDelete = () => {
+
+    setShowDeleteConfirm(true);
+
+  };
+
+
+  const confirmDelete = async () => {
+
+    setDeletingEmployee(true);
+
+    try {
+
+      await deleteEmployee(id);
+
+      navigate("/employees");
+
+    } catch (err) {
+
+      alert(
+        `Failed to delete employee: ${err.message}`
+      );
+
+      setDeletingEmployee(false);
+
+      setShowDeleteConfirm(false);
+
+    }
 
   };
 
@@ -660,6 +712,7 @@ export default function EmployeeProfile() {
           onPromote={() =>
             setShowPromoteForm(true)
           }
+          onDelete={handleDelete}
         />
 
 
@@ -1222,6 +1275,22 @@ export default function EmployeeProfile() {
         busy={savingChanges}
         onConfirm={confirmSaveChanges}
         onCancel={() => setShowSaveConfirm(false)}
+      />
+
+      {/* =====================================================
+          DELETE CONFIRMATION
+      ===================================================== */}
+
+      <ConfirmDialog
+        open={showDeleteConfirm}
+        title="Delete this employee?"
+        message="This will remove the employee from active records. This action can be undone by an administrator."
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        danger={true}
+        busy={deletingEmployee}
+        onConfirm={confirmDelete}
+        onCancel={() => setShowDeleteConfirm(false)}
       />
 
       {/* =====================================================
