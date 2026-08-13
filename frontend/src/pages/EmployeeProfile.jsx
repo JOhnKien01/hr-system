@@ -4,7 +4,7 @@ import { getEmployeeById, editEmployee } from "../api/employeeApi";
 import {
   ArrowLeft,
 } from "lucide-react";
-
+import ConfirmDialog from "../components/ConfirmDialog";
 import ProfileHeader from "../components/ProfileHeader";
 import ProfileTabs from "../components/ProfileTabs";
 import InfoCard from "../components/InfoCard";
@@ -41,7 +41,16 @@ export default function EmployeeProfile() {
   const [isEditing, setIsEditing] =
     useState(false);
 
+  // =========================================================
+  // SAVE CONFIRMATION STATE
+  // =========================================================
 
+  const [showSaveConfirm, setShowSaveConfirm] =
+    useState(false);
+
+  const [savingChanges, setSavingChanges] =
+    useState(false);
+    
   // =========================================================
   // PROMOTION FORM STATE
   // =========================================================
@@ -229,7 +238,16 @@ export default function EmployeeProfile() {
   // SAVE PERSONAL + CONTACT
   // =========================================================
 
-  const handleSaveChanges = async () => {
+   const handleSaveChanges = () => {
+
+    setShowSaveConfirm(true);
+
+  };
+
+
+  const confirmSaveChanges = async () => {
+
+    setSavingChanges(true);
 
     try {
 
@@ -244,9 +262,7 @@ export default function EmployeeProfile() {
 
       setIsEditing(false);
 
-      alert(
-        "Personal and contact information saved successfully."
-      );
+      setShowSaveConfirm(false);
 
     } catch (err) {
 
@@ -254,10 +270,13 @@ export default function EmployeeProfile() {
         `Failed to save changes: ${err.message}`
       );
 
+    } finally {
+
+      setSavingChanges(false);
+
     }
 
   };
-
 
   // =========================================================
   // CANCEL EDIT
@@ -1175,6 +1194,21 @@ export default function EmployeeProfile() {
 
       </div>
 
+    {/* =====================================================
+          SAVE CONFIRMATION
+      ===================================================== */}
+
+      <ConfirmDialog
+        open={showSaveConfirm}
+        title="Save changes?"
+        message="This will update this employee's personal and contact information."
+        confirmLabel="Save"
+        cancelLabel="Cancel"
+        danger={false}
+        busy={savingChanges}
+        onConfirm={confirmSaveChanges}
+        onCancel={() => setShowSaveConfirm(false)}
+      />
 
       {/* =====================================================
           PROMOTION FORM
