@@ -9,8 +9,7 @@
 - [x] Login page
 - [x] Logo
 - [x] Employee Page Scroll Orientation fix
-
-  
+- 
 - Final TODO for the Project 
 
 - 1. Login Page
@@ -38,7 +37,7 @@
     - [ ] fix the routes of it when edit it should automaticall go to the profiel of the employee and automatically it will open the details to be edited.
     - [ ]  on the profile page fit the export part of it, 
     - [ ] fix the edit part on here
-    - [] fix the profile icon for this part, ask if needed to have their picture or not,
+    - [x] fix the profile icon for this part, ask if needed to have their picture or not,
     - [] fix the service record of each employee
     - [] add a input page on here which make it look like the addform page but here it should be based on the content of the service record
     - [] On the Loginpage, maake the dark mode theme compatible to the system on add employee part and on the auto fill part, the code is on the last part of the css

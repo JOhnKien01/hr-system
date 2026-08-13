@@ -1,0 +1,490 @@
+/* ==========================================
+   PROMOTION OVERLAY
+========================================== */
+
+.promote-overlay {
+    position: fixed;
+
+    inset: 0;
+
+    z-index: 9999;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    padding: 20px;
+
+    background:
+        rgba(
+            15,
+            23,
+            42,
+            0.45
+        );
+
+    backdrop-filter: blur(3px);
+}
+
+
+/* ==========================================
+   PROMOTION MODAL
+========================================== */
+
+.promote-modal {
+    width: min(
+        100%,
+        560px
+    );
+
+    max-height: 90vh;
+
+    overflow-y: auto;
+
+    background: var(--bg-secondary);
+    border-radius: 20px;
+
+    box-shadow:
+        0 20px 50px
+        rgba(
+            0,
+            0,
+            0,
+            0.20
+        );
+
+    font-family: Arial, sans-serif;
+}
+
+
+/* ==========================================
+   HEADER
+========================================== */
+
+.promote-header {
+    display: flex;
+
+    align-items: flex-start;
+
+    justify-content: space-between;
+
+    gap: 20px;
+
+    padding: 24px;
+
+    border-bottom:
+        1px solid
+        var(--border-color);
+}
+
+
+.promote-header h2 {
+    margin: 0 0 6px;
+
+    color: var(--text-primary);
+
+    font-size: 21px;
+
+    font-weight: 700;
+}
+
+
+.promote-header p {
+    margin: 0;
+
+    color: var(--text-muted);
+
+    font-size: 13px;
+
+    line-height: 1.5;
+}
+
+
+/* ==========================================
+   CLOSE BUTTON
+========================================== */
+
+.promote-close-button {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    width: 34px;
+
+    height: 34px;
+
+    padding: 0;
+
+    border: none;
+
+    border-radius: 8px;
+
+    background: transparent;
+
+    color: var(--text-muted);
+
+    cursor: pointer;
+
+    flex-shrink: 0;
+}
+
+
+.promote-close-button:hover {
+    background: var(--hover-bg);
+
+    color: var(--text-primary);
+}
+
+
+/* ==========================================
+   EMPLOYEE
+========================================== */
+
+.promote-employee {
+    display: flex;
+
+    align-items: center;
+
+    gap: 12px;
+
+    margin: 20px 24px 14px;
+
+    padding: 14px;
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 10px;
+
+    background: var(--bg-tertiary);
+}
+
+
+.promote-employee-icon {
+    width: 42px;
+
+    height: 42px;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: var(--primary-light);
+
+    color: var(--primary-color);
+
+    flex-shrink: 0;
+}
+
+
+.promote-employee span {
+    display: block;
+
+    margin-bottom: 3px;
+
+    color: var(--text-muted);
+
+    font-size: 12px;
+}
+
+
+.promote-employee strong {
+    display: block;
+
+    color: var(--text-primary);
+
+    font-size: 15px;
+}
+
+
+/* ==========================================
+   CURRENT INFORMATION
+========================================== */
+
+.promote-current {
+    display: grid;
+
+    grid-template-columns:
+        1fr
+        1fr;
+
+    gap: 12px;
+
+    padding: 0 24px 20px;
+}
+
+
+.promote-current > div {
+    padding: 12px;
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 9px;
+
+    background: var(--bg-secondary);
+}
+
+
+.promote-current span {
+    display: block;
+
+    margin-bottom: 5px;
+
+    color: var(--text-muted);
+
+    font-size: 11px;
+}
+
+
+.promote-current strong {
+    color: var(--text-primary);
+
+    font-size: 14px;
+}
+
+
+/* ==========================================
+   FORM
+========================================== */
+
+.promote-form {
+    padding: 0 24px 24px;
+}
+
+
+/* ==========================================
+   FIELD
+========================================== */
+
+.promote-field {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 7px;
+
+    margin-bottom: 16px;
+}
+
+
+.promote-field label {
+    color: var(--text-secondary);
+
+    font-size: 13px;
+
+    font-weight: 600;
+}
+
+
+.promote-field input,
+.promote-field select {
+    width: 100%;
+
+    box-sizing: border-box;
+
+    padding: 10px 12px;
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 8px;
+
+    background: var(--input-bg);
+
+    color: var(--text-primary);
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.promote-field input:focus,
+.promote-field select:focus {
+    border-color:
+        var(--primary-color);
+
+    box-shadow:
+        0 0 0 3px
+        rgba(
+            37,
+            99,
+            235,
+            0.12
+        );
+}
+
+
+/* ==========================================
+   ACTIONS
+========================================== */
+
+.promote-actions {
+    display: flex;
+
+    justify-content: flex-end;
+
+    gap: 10px;
+
+    padding-top: 8px;
+}
+
+
+/* ==========================================
+   CANCEL
+========================================== */
+
+.promote-cancel {
+    height: 40px;
+
+    padding: 0 18px;
+
+    border:
+        1px solid
+        var(--border-color);
+
+    border-radius: 8px;
+
+    background: var(--bg-secondary);
+
+    color: var(--text-secondary);
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+
+    font-weight: 500;
+
+    cursor: pointer;
+}
+
+
+.promote-cancel:hover {
+    background: var(--hover-bg);
+
+    color: var(--text-primary);
+}
+
+
+/* ==========================================
+   PROMOTE BUTTON
+========================================== */
+
+.promote-submit {
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 8px;
+
+    height: 40px;
+
+    padding: 0 18px;
+
+    border: none;
+
+    border-radius: 8px;
+
+    background: var(--primary-color);
+
+    color: #ffffff;
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        transform 0.15s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.promote-submit:hover {
+    background: var(--primary-hover);
+
+    transform: translateY(-1px);
+
+    box-shadow:
+        0 5px 14px
+        rgba(
+            37,
+            99,
+            235,
+            0.20
+        );
+}
+
+
+.promote-submit:active {
+    transform: scale(0.98);
+}
+
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 600px) {
+
+    .promote-overlay {
+        padding: 12px;
+    }
+
+
+    .promote-header {
+        padding: 20px;
+    }
+
+
+    .promote-current {
+        grid-template-columns: 1fr;
+
+        padding-left: 20px;
+
+        padding-right: 20px;
+    }
+
+
+    .promote-form {
+        padding-left: 20px;
+
+        padding-right: 20px;
+    }
+
+
+    .promote-actions {
+        flex-direction: column-reverse;
+    }
+
+
+    .promote-cancel,
+    .promote-submit {
+        width: 100%;
+    }
+
+}

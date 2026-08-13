@@ -1,0 +1,893 @@
+/* =========================================================
+   REGISTER PAGE
+   ALWAYS LIGHT MODE
+========================================================= */
+
+.register-page {
+    min-height: 100vh;
+
+    width: 100%;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    background-color: #e1ebf5 !important;
+
+    color: #0f172a !important;
+
+    color-scheme: light;
+
+    padding: 20px;
+
+    box-sizing: border-box;
+}
+
+
+/* =========================================================
+   WRAPPER
+========================================================= */
+
+.register-wrapper {
+    width: 100%;
+
+    max-width: 440px;
+
+    margin: 0 auto;
+}
+
+
+/* =========================================================
+   CARD
+========================================================= */
+
+.register-card {
+    width: 100%;
+
+    background-color: #ffffff !important;
+
+    color: #0f172a !important;
+
+    border-radius: 12px;
+
+    box-shadow:
+        0 4px 6px -1px rgba(0, 0, 0, 0.08);
+
+    border: 1px solid #e2e8f0;
+
+    padding: clamp(28px, 4vw, 40px);
+
+    box-sizing: border-box;
+}
+
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.register-header {
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+
+    margin-bottom: 28px;
+}
+
+
+/* =========================================================
+   LOGO
+========================================================= */
+
+.register-icon-badge {
+    width: clamp(60px, 10vw, 82px);
+
+    height: clamp(60px, 10vw, 82px);
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    margin-bottom: 14px;
+
+    background-color: transparent !important;
+}
+
+
+.register-logo {
+    width: 100%;
+
+    height: 100%;
+
+    object-fit: contain;
+}
+
+
+/* =========================================================
+   TITLE
+========================================================= */
+
+.register-title {
+    font-size: clamp(
+        20px,
+        2vw,
+        25px
+    );
+
+    font-weight: 600;
+
+    color: #0f172a !important;
+
+    text-align: center;
+
+    max-width: 100%;
+
+    line-height: 1.35;
+}
+
+
+/* =========================================================
+   SUBTITLE
+========================================================= */
+
+.register-subtitle {
+    font-size: 14px;
+
+    color: #64748b !important;
+
+    margin-top: 14px;
+
+    text-align: center;
+
+    line-height: 1.45;
+}
+
+
+/* =========================================================
+   FORM
+========================================================= */
+
+.register-form {
+    width: 100%;
+}
+
+
+/* =========================================================
+   ERROR
+========================================================= */
+
+.register-error {
+    margin-bottom: 16px;
+
+    padding: 9px 12px;
+
+    border-radius: 6px;
+
+    background-color: #fef2f2 !important;
+
+    border: 1px solid #fecaca;
+
+    color: #dc2626 !important;
+
+    font-size: 14px;
+
+    line-height: 1.4;
+}
+
+
+/* =========================================================
+   SUCCESS
+========================================================= */
+
+.register-success {
+    margin-bottom: 16px;
+
+    padding: 9px 12px;
+
+    border-radius: 6px;
+
+    background-color: #f0fdf4 !important;
+
+    border: 1px solid #bbf7d0;
+
+    color: #15803d !important;
+
+    font-size: 14px;
+
+    line-height: 1.4;
+}
+
+
+/* =========================================================
+   FIELD
+========================================================= */
+
+.register-field {
+    margin-bottom: 16px;
+
+    width: 100%;
+}
+
+
+/* =========================================================
+   INPUT GROUP
+========================================================= */
+
+.register-input-group {
+    position: relative;
+
+    display: flex;
+
+    align-items: center;
+
+    border: 1px solid #cbd5e1;
+
+    border-radius: 8px;
+
+    padding: 10px 12px;
+
+    background-color: #ffffff !important;
+
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+
+    box-sizing: border-box;
+
+    min-height: 46px;
+}
+
+
+.register-input-group:focus-within {
+    border-color: #0038a8;
+
+    box-shadow:
+        0 0 0 3px
+        rgba(
+            0,
+            56,
+            168,
+            0.12
+        );
+}
+
+
+/* =========================================================
+   INPUT ICON
+========================================================= */
+
+.register-input-icon {
+    color: #94a3b8 !important;
+
+    margin-right: 8px;
+
+    flex-shrink: 0;
+}
+
+
+/* =========================================================
+   INPUT
+========================================================= */
+
+.register-input {
+    width: 100%;
+
+    outline: none;
+
+    border: none;
+
+    font-size: 14px;
+
+    color: #0f172a !important;
+
+    background-color: transparent !important;
+
+    box-shadow: none !important;
+
+    padding: 0;
+
+    min-width: 0;
+
+    height: 24px;
+}
+
+
+.register-input::placeholder {
+    color: #94a3b8 !important;
+}
+
+
+/* =========================================================
+   FLOATING INPUT
+========================================================= */
+
+.floating-input {
+    position: relative;
+}
+
+
+/* =========================================================
+   FLOATING LABEL
+========================================================= */
+
+.register-floating-label {
+    position: absolute;
+
+    left: 38px;
+
+    top: 50%;
+
+    transform:
+        translateY(-50%);
+
+    color: #94a3b8 !important;
+
+    font-size: 14px;
+
+    pointer-events: none;
+
+    transition:
+        0.25s ease;
+
+    background-color: #ffffff !important;
+
+    padding: 0 4px;
+
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   FLOATING LABEL ACTIVE
+========================================================= */
+
+.register-input:focus
++ .register-floating-label,
+
+.register-input:not(:placeholder-shown)
++ .register-floating-label {
+
+    top: 0;
+
+    font-size: 12px;
+
+    color: #0038a8 !important;
+
+    background-color: #ffffff !important;
+}
+
+
+/* =========================================================
+   PASSWORD FIELD
+========================================================= */
+
+.register-password-group {
+    position: relative;
+
+    padding-right: 48px;
+}
+
+
+/* =========================================================
+   PASSWORD TOGGLE
+========================================================= */
+
+.register-password-toggle {
+    position: absolute;
+
+    right: 10px;
+
+    top: 50%;
+
+    transform:
+        translateY(-50%);
+
+    width: 32px;
+
+    height: 32px;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    padding: 0;
+
+    border: none;
+
+    background: transparent;
+
+    color: #94a3b8;
+
+    cursor: pointer;
+
+    border-radius: 6px;
+
+    transition:
+        color 0.2s ease,
+        background-color 0.2s ease;
+}
+
+
+.register-password-toggle:hover {
+    color: #64748b;
+
+    background-color: #f1f5f9;
+}
+
+
+/* =========================================================
+   PASSWORD STRENGTH
+========================================================= */
+
+.register-password-strength {
+    margin-top: 10px;
+
+    width: 100%;
+}
+
+
+/* =========================================================
+   STRENGTH HEADER
+========================================================= */
+
+.register-strength-header {
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    margin-bottom: 7px;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    color: #64748b;
+}
+
+
+.register-strength-text {
+    font-weight: 700;
+}
+
+
+/* =========================================================
+   STRENGTH TEXT COLORS
+========================================================= */
+
+.strength-weak {
+    color: #dc2626;
+}
+
+
+.strength-medium {
+    color: #d97706;
+}
+
+
+.strength-strong {
+    color: #16a34a;
+}
+
+
+/* =========================================================
+   STRENGTH BAR
+========================================================= */
+
+.register-strength-bar {
+    width: 100%;
+
+    height: 5px;
+
+    background-color: #e2e8f0;
+
+    border-radius: 999px;
+
+    overflow: hidden;
+
+    margin-bottom: 14px;
+}
+
+
+.register-strength-progress {
+    height: 100%;
+
+    border-radius: 999px;
+
+    transition:
+        width 0.25s ease,
+        background-color 0.25s ease;
+}
+
+
+/* =========================================================
+   WEAK
+========================================================= */
+
+.progress-weak {
+    background-color: #dc2626;
+}
+
+
+/* =========================================================
+   MEDIUM
+========================================================= */
+
+.progress-medium {
+    background-color: #d97706;
+}
+
+
+/* =========================================================
+   STRONG
+========================================================= */
+
+.progress-strong {
+    background-color: #16a34a;
+}
+
+
+/* =========================================================
+   PASSWORD REQUIREMENTS
+========================================================= */
+
+.register-password-requirements {
+    display: flex;
+
+    align-items: center;
+
+    flex-wrap: wrap;
+
+    gap: 9px 14px;
+}
+
+
+/* =========================================================
+   REQUIREMENT ITEM
+========================================================= */
+
+.register-password-requirement {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 5px;
+
+    color: #9b5565;
+
+    font-size: 13px;
+
+    white-space: nowrap;
+
+    transition:
+        color 0.2s ease;
+}
+
+
+.register-password-requirement svg {
+    flex-shrink: 0;
+}
+
+
+/* =========================================================
+   VALID REQUIREMENT
+========================================================= */
+
+.register-password-requirement.requirement-valid {
+    color: #22a65a;
+}
+
+
+.register-password-requirement.requirement-valid svg {
+    color: #22a65a;
+}
+
+
+/* =========================================================
+   PASSWORD BORDER COLORS
+========================================================= */
+
+.register-password-group.password-weak {
+    border-color: #dc2626;
+}
+
+
+.register-password-group.password-medium {
+    border-color: #d97706;
+}
+
+
+.register-password-group.password-strong {
+    border-color: #22a65a;
+}
+
+
+/* =========================================================
+   CONFIRM PASSWORD
+========================================================= */
+
+.register-confirm-field {
+    margin-top: 4px;
+}
+
+
+.confirm-password-error {
+    border-color: #dc2626 !important;
+}
+
+
+.confirm-password-error:focus-within {
+    box-shadow:
+        0 0 0 3px
+        rgba(
+            220,
+            38,
+            38,
+            0.10
+        );
+}
+
+
+.confirm-password-valid {
+    border-color: #22a65a !important;
+}
+
+
+.confirm-password-valid:focus-within {
+    box-shadow:
+        0 0 0 3px
+        rgba(
+            34,
+            166,
+            90,
+            0.10
+        );
+}
+
+
+/* =========================================================
+   CONFIRM PASSWORD MESSAGE
+========================================================= */
+
+.register-confirm-message {
+    margin-top: 6px;
+
+    padding-left: 2px;
+
+    font-size: 12px;
+
+    font-weight: 500;
+}
+
+
+.confirm-valid {
+    color: #16a34a;
+}
+
+
+.confirm-error {
+    color: #dc2626;
+}
+
+
+/* =========================================================
+   REGISTER BUTTON
+========================================================= */
+
+.register-button {
+    width: 100%;
+
+    min-height: 44px;
+
+    margin-top: 4px;
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    border: none;
+
+    border-radius: 35px;
+
+    background-color: #0038a8 !important;
+
+    color: #ffffff !important;
+
+    font-family: Arial, sans-serif;
+
+    font-size: 17px;
+
+    font-weight: 500;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.15s ease,
+        transform 0.1s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.register-button:hover {
+    background-color: #0038a8 !important;
+
+    transform:
+        translateY(-1px);
+
+    box-shadow:
+        0 10px 35px 0
+        rgba(
+            92,
+            154,
+            246,
+            0.45
+        );
+}
+
+
+.register-button:active {
+    transform:
+        scale(0.99);
+}
+
+
+/* =========================================================
+   LOGIN LINK
+========================================================= */
+
+.register-login {
+    width: 100%;
+
+    margin: 20px 0 0;
+
+    text-align: center;
+
+    font-size: 14px;
+
+    line-height: 1.5;
+
+    color: #64748b !important;
+}
+
+
+.register-login a {
+    color: #0f172a !important;
+
+    font-weight: 500;
+
+    text-decoration: none;
+
+    transition:
+        color 0.2s ease,
+        text-decoration 0.2s ease;
+}
+
+
+.register-login a:hover {
+    color: #0038a8 !important;
+
+    text-decoration: underline;
+}
+
+
+/* =========================================================
+   LIGHT MODE
+========================================================= */
+
+.register-page,
+.register-page *,
+.register-page input,
+.register-page button,
+.register-page label {
+
+    color-scheme: light;
+}
+
+
+/* =========================================================
+   FORCE LIGHT ELEMENTS
+========================================================= */
+
+.register-page .register-card,
+.register-page .register-input-group,
+.register-page .register-input,
+.register-page .register-floating-label {
+
+    background-color: #ffffff !important;
+}
+
+
+/* =========================================================
+   FORCE TEXT COLORS
+========================================================= */
+
+.register-page .register-title {
+    color: #0f172a !important;
+}
+
+
+.register-page .register-subtitle {
+    color: #64748b !important;
+}
+
+
+.register-page .register-input {
+    color: #0f172a !important;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 600px) {
+
+    .register-page {
+        padding: 16px;
+    }
+
+
+    .register-card {
+        padding: 28px 24px;
+    }
+
+
+    .register-title {
+        font-size: 21px;
+    }
+
+
+    .register-subtitle {
+        font-size: 14px;
+    }
+
+
+    .register-password-requirements {
+        gap: 8px 12px;
+    }
+
+
+    .register-password-requirement {
+        font-size: 12px;
+    }
+
+}
+
+
+@media (max-width: 400px) {
+
+    .register-page {
+        padding: 12px;
+    }
+
+
+    .register-card {
+        padding: 24px 18px;
+    }
+
+
+    .register-title {
+        font-size: 20px;
+    }
+
+
+    .register-subtitle {
+        font-size: 13px;
+    }
+
+
+    .register-password-requirements {
+        gap: 8px 10px;
+    }
+
+}

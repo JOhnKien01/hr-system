@@ -87,10 +87,6 @@ export default function ContractServiceTable({
                         <tr>
 
                             <th>
-                                Contract No.
-                            </th>
-
-                            <th>
                                 Name
                             </th>
 
@@ -103,15 +99,11 @@ export default function ContractServiceTable({
                             </th>
 
                             <th>
-                                Date of Birth
+                                Date of Engagement
                             </th>
 
                             <th>
-                                Contract Start
-                            </th>
-
-                            <th>
-                                Contract End
+                                Date of Separation
                             </th>
 
                             <th>
@@ -137,9 +129,6 @@ export default function ContractServiceTable({
             className="contract-service-clickable-row"
         >
 
-            <td>
-                {employee.contract_no || "—"}
-            </td>
 
 
             <td>
@@ -158,17 +147,12 @@ export default function ContractServiceTable({
 
 
             <td>
-                {employee.date_of_birth || "—"}
+                {employee.engagement_date || "—"}
             </td>
 
 
             <td>
-                {employee.contract_start || "—"}
-            </td>
-
-
-            <td>
-                {employee.contract_end || "—"}
+                {employee.separation_date || "—"}
             </td>
 
 
