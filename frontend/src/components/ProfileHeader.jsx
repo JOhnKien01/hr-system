@@ -74,23 +74,6 @@ export default function ProfileHeader({
 
       <div className="profile-right">
 
-
-        {/* EXPORT */}
-
-        <button
-          type="button"
-          className="profile-btn export-btn"
-        >
-
-          <Download size={18} />
-
-          <span>
-            Export
-          </span>
-
-        </button>
-
-
         {/* EDIT */}
 
         <button
