@@ -33,9 +33,8 @@ const initialContracts = [
 
     employment_status_name: "Expired",
 
-    contract_no: "COS-2026-001",
-    contract_start: "January 1, 2026",
-    contract_end: "December 31, 2026",
+    engagement_date: "January 1, 2026",
+    separation_date: "December 31, 2026",
   },
 
   {
@@ -58,9 +57,8 @@ const initialContracts = [
 
     employment_status_name: "Active",
 
-    contract_no: "COS-2026-002",
-    contract_start: "January 15, 2026",
-    contract_end: "December 31, 2026",
+    engagement_date: "January 15, 2026",
+    separation_date: "December 31, 2026",
   },
 ];
 

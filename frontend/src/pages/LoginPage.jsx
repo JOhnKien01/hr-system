@@ -123,7 +123,18 @@ export default function EmployeeLogin() {
 
           {/* Login button */}
           <div className="login-button" onClick={handleLogin}>
-            <p>Sign In</p>
+              <p>Sign In</p>
+          </div>
+
+          <div className="login-register-row">
+              <span>Don't have an account?</span>
+
+                  <button
+                    type="button"
+                    onClick={() => navigate("/register")}
+                >
+                      Register
+                  </button>
           </div>
         </div>
 

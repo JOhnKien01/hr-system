@@ -1,371 +1,462 @@
-import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 import { Helmet } from "react-helmet-async";
+
+import ContractInfoRow from "../components/ContractInfoRow";
+import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
 
 import "../styles/pages/ContractServiceProfile.css";
 
-
 export default function ContractServiceProfile() {
-
-    const navigate = useNavigate();
-
-    const { employeeId } = useParams();
-
-    const location = useLocation();
-
-
-    // =====================================================
-    // GET EMPLOYEE DATA
-    // =====================================================
-
-    const employee = location.state?.employee;
-
-
-    // =====================================================
-    // IF DATA IS NOT AVAILABLE
-    // =====================================================
-
-    if (!employee) {
-        return (
-            <div className="contract-profile-page">
-
-                <div className="contract-profile-not-found">
-
-                    <h2>
-                        Contract record not found
-                    </h2>
-
-                    <p>
-                        The Contract of Service record
-                        could not be loaded.
-                    </p>
-
-                    <button
-                        type="button"
-                        onClick={() =>
-                            navigate("/contract-of-service")
-                        }
-                    >
-                        Back to Contract of Service
-                    </button>
-
-                </div>
-
-            </div>
-        );
-    }
-
-
-    // =====================================================
-    // EDIT
-    // =====================================================
-
-    const handleEdit = () => {
-        console.log(
-            "Edit Contract of Service:",
-            employeeId
-        );
-
-        // Connect this later to your edit form.
-    };
-
-
-    return (
-        <>
-            <Helmet>
-
-                <title>
-                    {employee.full_name} | Contract of Service
-                </title>
-
-            </Helmet>
-
-
-            <div className="contract-profile-page">
-
-                {/* =================================================
-                    BACK
-                ================================================= */}
-
-                <button
-                    type="button"
-                    className="contract-profile-back"
-                    onClick={() =>
-                        navigate("/contract-of-service")
-                    }
-                >
-                    <ArrowLeft size={18} />
-
-                    <span>
-                        Contract of Service
-                    </span>
-                </button>
-
-
-                {/* =================================================
-                    PROFILE HEADER
-                ================================================= */}
-
-                <div className="contract-profile-header">
-
-                    <div className="contract-profile-header-info">
-
-                        <div className="contract-profile-avatar">
-                            {employee.first_name
-                                ?.charAt(0)
-                                .toUpperCase()}
-                        </div>
-
-
-                        <div>
-
-                            <div className="contract-profile-name-row">
-
-                                <h1>
-                                    {employee.full_name}
-                                </h1>
-
-                                <span
-                                    className={`contract-profile-status ${
-                                        employee.employment_status_name
-                                            ?.toLowerCase()
-                                    }`}
-                                >
-                                    {employee.employment_status_name}
-                                </span>
-
-                            </div>
-
-
-                            <p>
-                                Contract No.{" "}
-                                <strong>
-                                    {employee.contract_no}
-                                </strong>
-                            </p>
-
-                        </div>
-
-                    </div>
-
-
-                    {/* EDIT BUTTON */}
-
-                    <button
-                        type="button"
-                        className="contract-profile-edit-button"
-                        onClick={handleEdit}
-                    >
-                        <Pencil size={16} />
-
-                        <span>
-                            Edit
-                        </span>
-                    </button>
-
-                </div>
-
-
-                {/* =================================================
-                    PERSONAL INFORMATION
-                ================================================= */}
-
-                <section className="contract-profile-section">
-
-                    <div className="contract-profile-section-header">
-
-                        <h2>
-                            Personal Information
-                        </h2>
-
-                    </div>
-
-
-                    <div className="contract-profile-grid">
-
-                        <ProfileField
-                            label="First Name"
-                            value={employee.first_name}
-                        />
-
-                        <ProfileField
-                            label="Middle Name"
-                            value={employee.middle_name}
-                        />
-
-                        <ProfileField
-                            label="Last Name"
-                            value={employee.last_name}
-                        />
-
-                        <ProfileField
-                            label="Sex"
-                            value={employee.sex}
-                        />
-
-                        <ProfileField
-                            label="Civil Status"
-                            value={employee.civil_status}
-                        />
-
-                        <ProfileField
-                            label="Date of Birth"
-                            value={employee.date_of_birth}
-                        />
-
-                        <ProfileField
-                            label="Place of Birth"
-                            value={employee.place_of_birth}
-                        />
-
-                    </div>
-
-                </section>
-
-
-                {/* =================================================
-                    GOVERNMENT IDENTIFICATION
-                ================================================= */}
-
-                <section className="contract-profile-section">
-
-                    <div className="contract-profile-section-header">
-
-                        <h2>
-                            Government Identification
-                        </h2>
-
-                    </div>
-
-
-                    <div className="contract-profile-grid">
-
-                        <ProfileField
-                            label="TIN ID"
-                            value={employee.tin_id}
-                        />
-
-                        <ProfileField
-                            label="GSIS ID"
-                            value={employee.gsis_id}
-                        />
-
-                        <ProfileField
-                            label="PhilHealth ID"
-                            value={employee.philhealth_id}
-                        />
-
-                        <ProfileField
-                            label="Pag-IBIG ID"
-                            value={employee.pagibig_id}
-                        />
-
-                    </div>
-
-                </section>
-
-
-                {/* =================================================
-                    CONTACT INFORMATION
-                ================================================= */}
-
-                <section className="contract-profile-section">
-
-                    <div className="contract-profile-section-header">
-
-                        <h2>
-                            Contact Information
-                        </h2>
-
-                    </div>
-
-
-                    <div className="contract-profile-grid">
-
-                        <ProfileField
-                            label="Email"
-                            value={employee.email}
-                        />
-
-                        <ProfileField
-                            label="Contact Number"
-                            value={employee.contact_number}
-                        />
-
-                    </div>
-
-                </section>
-
-
-                {/* =================================================
-                    CONTRACT INFORMATION
-                ================================================= */}
-
-                <section className="contract-profile-section">
-
-                    <div className="contract-profile-section-header">
-
-                        <h2>
-                            Contract Information
-                        </h2>
-
-                    </div>
-
-
-                    <div className="contract-profile-grid">
-
-                        <ProfileField
-                            label="Contract Number"
-                            value={employee.contract_no}
-                        />
-
-                        <ProfileField
-                            label="Contract Start"
-                            value={employee.contract_start}
-                        />
-
-                        <ProfileField
-                            label="Contract End"
-                            value={employee.contract_end}
-                        />
-
-                        <ProfileField
-                            label="Employment Status"
-                            value={
-                                employee.employment_status_name
-                            }
-                        />
-
-                    </div>
-
-                </section>
-
-            </div>
-        </>
+  const navigate = useNavigate();
+
+  /*
+  =========================================================
+  EDIT MODE
+  =========================================================
+  */
+
+  const [isEditing, setIsEditing] = useState(false);
+
+  /*
+  =========================================================
+  EMPLOYEE DATA
+  =========================================================
+  */
+
+  const [employee, setEmployee] = useState({
+    firstName: "Maria",
+    middleName: "Santos",
+    lastName: "Cruz",
+
+    sex: "Female",
+    dateOfBirth: "1998-05-12",
+    civilStatus: "Single",
+
+    tin: "123-456-789",
+
+    engagementDate: "2025-01-15",
+    separationDate: "2025-12-31",
+
+    status: "Job Order",
+    eligibility: "N/A",
+
+    reasonForSeparation: "Did Not Renew Contract",
+
+    email: "maria.cruz@example.com",
+    phoneNumber: "09123456789",
+  });
+
+  /*
+  =========================================================
+  TEMPORARY EDIT DATA
+  =========================================================
+  */
+
+  const [editedEmployee, setEditedEmployee] =
+    useState(employee);
+
+  /*
+  =========================================================
+  FULL NAME
+  =========================================================
+  */
+
+  const fullName = [
+    employee.firstName,
+    employee.middleName,
+    employee.lastName,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  /*
+  =========================================================
+  EDIT
+  =========================================================
+  */
+
+  const handleEdit = () => {
+    setEditedEmployee(employee);
+    setIsEditing(true);
+  };
+
+  /*
+  =========================================================
+  CANCEL
+  =========================================================
+  */
+
+  const handleCancel = () => {
+    setEditedEmployee(employee);
+    setIsEditing(false);
+  };
+
+  /*
+  =========================================================
+  HANDLE INPUT
+  =========================================================
+  */
+
+  const handleChange = (field, value) => {
+    setEditedEmployee((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+  };
+
+  /*
+  =========================================================
+  SAVE CHANGES
+  =========================================================
+  */
+
+  const handleSave = () => {
+    setEmployee(editedEmployee);
+    setIsEditing(false);
+
+    console.log(
+      "Saved Contract of Service employee:",
+      editedEmployee
     );
-}
+  };
 
+  /*
+  =========================================================
+  DISPLAY VALUE
+  =========================================================
+  */
 
-// =========================================================
-// PROFILE FIELD
-// =========================================================
+  const displayValue = (field) => {
+    const value = isEditing
+      ? editedEmployee[field]
+      : employee[field];
 
-function ProfileField({
-    label,
-    value,
-}) {
+    return value || "N/A";
+  };
 
-    return (
-        <div className="contract-profile-field">
+  /*
+  =========================================================
+  INPUT
+  =========================================================
+  */
 
-            <span className="contract-profile-field-label">
-                {label}
-            </span>
+  const renderInput = (
+    field,
+    type = "text"
+  ) => (
+    <input
+      type={type}
+      value={editedEmployee[field] || ""}
+      onChange={(event) =>
+        handleChange(
+          field,
+          event.target.value
+        )
+      }
+      className="contract-profile-input"
+    />
+  );
 
-            <span className="contract-profile-field-value">
-                {value || "—"}
-            </span>
+  /*
+  =========================================================
+  SELECT
+  =========================================================
+  */
+
+  const renderSelect = (
+    field,
+    options
+  ) => (
+    <select
+      value={editedEmployee[field] || ""}
+      onChange={(event) =>
+        handleChange(
+          field,
+          event.target.value
+        )
+      }
+      className="contract-profile-input"
+    >
+      <option value="">
+        Select
+      </option>
+
+      {options.map((option) => (
+        <option
+          key={option}
+          value={option}
+        >
+          {option}
+        </option>
+      ))}
+    </select>
+  );
+
+  return (
+    <>
+      <Helmet>
+        <title>
+          Contract of Service Profile | DOTr Human Resource Information System
+        </title>
+      </Helmet>
+
+      <div className="contract-service-profile">
+
+        {/* =================================================
+            BACK BUTTON
+        ================================================= */}
+
+        <button
+          type="button"
+          className="contract-back-button"
+          onClick={() =>
+            navigate("/contract-of-service")
+          }
+        >
+          <ArrowLeft size={18} />
+
+          Back to Contract of Service
+        </button>
+
+        {/* =================================================
+            PROFILE HEADER
+        ================================================= */}
+
+        <ContractServiceProfileHeader
+          employee={{
+            ...employee,
+            fullName,
+          }}
+          isEditing={isEditing}
+          onEdit={handleEdit}
+          onCancel={handleCancel}
+        />
+
+        {/* =================================================
+            PROFILE INFORMATION
+        ================================================= */}
+
+        <div className="contract-profile-grid">
+
+          {/* =================================================
+              PERSONAL INFORMATION
+          ================================================= */}
+
+          <section className="contract-info-card">
+
+            <div className="contract-card-header">
+              <h2>
+                Personal Information
+              </h2>
+            </div>
+
+            <div className="contract-card-body">
+
+              <ContractInfoRow
+                label="Last Name"
+                field="lastName"
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderInput={renderInput}
+              />
+
+              <ContractInfoRow
+                label="First Name"
+                field="firstName"
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderInput={renderInput}
+              />
+
+              <ContractInfoRow
+                label="Middle Name"
+                field="middleName"
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderInput={renderInput}
+              />
+
+              <ContractInfoRow
+                label="Sex"
+                field="sex"
+                options={[
+                  "Male",
+                  "Female",
+                ]}
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderSelect={renderSelect}
+              />
+
+              <ContractInfoRow
+                label="Date of Birth"
+                field="dateOfBirth"
+                type="date"
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderInput={renderInput}
+              />
+
+              <ContractInfoRow
+                label="Civil Status"
+                field="civilStatus"
+                options={[
+                  "Single",
+                  "Married",
+                  "Widowed",
+                  "Separated",
+                ]}
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderSelect={renderSelect}
+              />
+
+              <ContractInfoRow
+                label="TIN ID"
+                field="tin"
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderInput={renderInput}
+              />
+
+              <ContractInfoRow
+                label="Eligibility"
+                field="eligibility"
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderInput={renderInput}
+              />
+
+            </div>
+          </section>
+
+          {/* =================================================
+              CONTRACT INFORMATION
+          ================================================= */}
+
+          <section className="contract-info-card">
+
+            <div className="contract-card-header">
+              <h2>
+                Contract Information
+              </h2>
+            </div>
+
+            <div className="contract-card-body">
+
+              <ContractInfoRow
+                label="Date of Engagement"
+                field="engagementDate"
+                type="date"
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderInput={renderInput}
+              />
+
+              <ContractInfoRow
+                label="Date of Separation"
+                field="separationDate"
+                type="date"
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderInput={renderInput}
+              />
+
+              <ContractInfoRow
+                label="Status"
+                field="status"
+                options={[
+                  "Job Order",
+                  "Contract of Service",
+                ]}
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderSelect={renderSelect}
+              />
+
+              <ContractInfoRow
+                label="Reason for Separation"
+                field="reasonForSeparation"
+                options={[
+                  "Resignation",
+                  "Did Not Renew Contract",
+                  "Termination",
+                ]}
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderSelect={renderSelect}
+              />
+
+            </div>
+          </section>
+
+          {/* =================================================
+              CONTACT INFORMATION
+          ================================================= */}
+
+          <section className="contract-info-card">
+
+            <div className="contract-card-header">
+              <h2>
+                Contact Information
+              </h2>
+            </div>
+
+            <div className="contract-card-body">
+
+              <ContractInfoRow
+                label="Email"
+                field="email"
+                type="email"
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderInput={renderInput}
+              />
+
+              <ContractInfoRow
+                label="Phone Number"
+                field="phoneNumber"
+                type="tel"
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderInput={renderInput}
+              />
+
+            </div>
+          </section>
 
         </div>
-    );
+
+        {/* =================================================
+            SAVE / CANCEL
+            ONLY VISIBLE IN EDIT MODE
+        ================================================= */}
+
+        {isEditing && (
+          <div className="contract-save-container">
+
+            <button
+              type="button"
+              className="contract-cancel-button"
+              onClick={handleCancel}
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              className="contract-save-button"
+              onClick={handleSave}
+            >
+              Save Changes
+            </button>
+
+          </div>
+        )}
+
+      </div>
+    </>
+  );
 }
