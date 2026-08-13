@@ -1,10 +1,8 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-
+import { getEmployeeById, editEmployee } from "../api/employeeApi";
 import {
   ArrowLeft,
-  Save,
-  X,
 } from "lucide-react";
 
 import ProfileHeader from "../components/ProfileHeader";
@@ -13,8 +11,6 @@ import InfoCard from "../components/InfoCard";
 import InfoRow from "../components/InfoRow";
 import ServiceRecord from "./ServiceRecord";
 import Promote from "../components/Promote";
-
-import { getEmployeeById } from "../api/employeeApi";
 import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/EmployeeProfile.css";
@@ -233,31 +229,32 @@ export default function EmployeeProfile() {
   // SAVE PERSONAL + CONTACT
   // =========================================================
 
-  const handleSaveChanges = () => {
+  const handleSaveChanges = async () => {
 
-    /*
-      For now this only updates the local profile.
+    try {
 
-      Later, connect this section to your
-      update employee API.
-    */
+      await editEmployee(id, {
+        ...personalData,
+        ...contactData,
+      });
 
-    const updatedEmployee = {
-      ...employeeData,
+      const refreshed = await getEmployeeById(id);
 
-      ...personalData,
+      setEmployeeData(refreshed);
 
-      ...contactData,
-    };
+      setIsEditing(false);
 
+      alert(
+        "Personal and contact information saved successfully."
+      );
 
-    setEmployeeData(updatedEmployee);
+    } catch (err) {
 
-    setIsEditing(false);
+      alert(
+        `Failed to save changes: ${err.message}`
+      );
 
-    alert(
-      "Personal and contact information saved successfully."
-    );
+    }
 
   };
 
