@@ -75,7 +75,7 @@ export default function ProfileHeader({
       <div className="profile-right">
 
 
-        {/* EXPORT */}
+        {/* Delete */}
 
         <button
           type="button"
