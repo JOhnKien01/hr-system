@@ -287,18 +287,18 @@
 
 
 /* ==========================================
-   EXPORT
+   Delete
 ========================================== */
 
-.export-btn {
-    background: transparent;
+.delete-btn {
+    background: var(--bg-secondary);
 
     border: 1px solid var(--border-color);
 
     color: var(--text-secondary);
 }
 
-.export-btn:hover {
+.delete-btn:hover {
     background: var(--hover-bg);
 
     color: var(--text-primary);
