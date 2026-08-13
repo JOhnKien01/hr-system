@@ -87,12 +87,17 @@ function ComboField({
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const wrapperRef = useRef(null);
 
-  // Keep the displayed text in sync if the underlying value changes from outside
-  useEffect(() => {
+  // Keep the displayed text in sync if the underlying `value` prop changes
+  // from outside (e.g. handlePlantillaSelect resetting a field). Done
+  // during render (not in a useEffect) to avoid an extra render pass and
+  // a synchronous setState-in-effect warning — React re-renders
+  // immediately when state changes mid-render, before anything is painted.
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
     const found = options.find((o) => String(o.value) === String(value));
     setQuery(found ? found.label : "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
+  }
 
   const filteredOptions = options.filter((o) =>
     o.label.toLowerCase().includes(query.toLowerCase()),
@@ -268,9 +273,26 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
   const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
-    getDropdownOptions()
-      .then(setDropdowns)
-      .catch((err) => setError("Failed to load form options: " + err.message));
+    let cancelled = false;
+
+    async function loadDropdowns() {
+      try {
+        const options = await getDropdownOptions();
+        if (!cancelled) {
+          setDropdowns(options);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError("Failed to load form options: " + err.message);
+        }
+      }
+    }
+
+    loadDropdowns();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleChange = (e) => {
