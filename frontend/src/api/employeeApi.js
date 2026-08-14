@@ -1,9 +1,17 @@
-const API_URL = import.meta.env.VITE_API_URL?.trim() || 'http://localhost:5000/api';
+
+const API_URL = import.meta.env.VITE_API_URL?.trim(); // was REACT_APP_API_URL — wrong prefix for Vite
+
+// --- DEBUG: confirms whether Vite is injecting env vars at build time ---
+if (import.meta.env.DEV) {
+  console.log('[env debug] All import.meta.env keys:', import.meta.env);
+  console.log('[env debug] VITE_API_URL raw value:', import.meta.env.VITE_API_URL);
+  console.log('[env debug] Resolved API_URL:', API_URL);
+}
+// --- end debug ---
 
 if (!API_URL) {
   throw new Error('VITE_API_URL is not set. Check your .env file.');
 }
-
 // Shared helper — extracts a readable error from any of your backend's response shapes,
 // and returns a full Error object (not just a string) so field-level validation errors
 // can travel with it. err.message is always a display-ready string; err.fields is either
