@@ -10,6 +10,8 @@ const app = express();
 const allowedOrigins = [
     "http://localhost:5173",
     "http://192.168.1.65:5173",
+    "http://192.168.137.85:5173",
+    "http://192.168.137.1:5173"
 ];
 
 app.use(cors({
