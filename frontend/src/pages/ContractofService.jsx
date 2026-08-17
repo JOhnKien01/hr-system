@@ -31,7 +31,7 @@ const initialContracts = [
     email: "juan.delacruz@dotr.gov.ph",
     contact_number: "09123456789",
 
-    employment_status_name: "Expired",
+    employment_status_name: "Job Order",
 
     engagement_date: "January 1, 2026",
     separation_date: "December 31, 2026",
@@ -55,7 +55,7 @@ const initialContracts = [
     email: "maria.santos@dotr.gov.ph",
     contact_number: "09987654321",
 
-    employment_status_name: "Active",
+    employment_status_name: "Contract of Service",
 
     engagement_date: "January 15, 2026",
     separation_date: "December 31, 2026",
@@ -220,12 +220,12 @@ export default function ContractOfService() {
 
   const activeContracts = contracts.filter(
     (contract) =>
-      contract.employment_status_name === "Active"
+      contract.employment_status_name === "Job Order"
   ).length;
 
   const expiredContracts = contracts.filter(
     (contract) =>
-      contract.employment_status_name === "Expired"
+      contract.employment_status_name === "Contract of Service"
   ).length;
 
   // =======================================================
@@ -306,7 +306,7 @@ export default function ContractOfService() {
           <div className="contract-stat-chip contract-stat-active">
 
             <span className="contract-stat-label">
-              Active
+              Job Order
             </span>
 
             <span className="contract-stat-value">
@@ -320,7 +320,7 @@ export default function ContractOfService() {
           <div className="contract-stat-chip contract-stat-expired">
 
             <span className="contract-stat-label">
-              Expired
+              Contract of Service
             </span>
 
             <span className="contract-stat-value">

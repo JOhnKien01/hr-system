@@ -347,7 +347,7 @@ export default function ContractServiceProfile() {
             <div className="contract-card-body">
 
               <ContractInfoRow
-                label="Date of Engagement"
+                label="Date Hired"
                 field="engagementDate"
                 type="date"
                 isEditing={isEditing}

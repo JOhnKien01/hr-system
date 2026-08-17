@@ -96,16 +96,16 @@ export default function ContractServiceProfileHeader({
           RIGHT SIDE
       ================================================= */}
 
-      <div className="contract-profile-right">
+     <div className="contract-profile-right">
 
-        <button
+{/*       <button
           type="button"
           className="contract-profile-btn export-btn"
         >
           <Download size={18} />
 
           Export
-        </button>
+        </button>*/}
 
 
         {!isEditing ? (
