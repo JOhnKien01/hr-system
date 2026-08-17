@@ -99,7 +99,7 @@ export default function ContractServiceTable({
                             </th>
 
                             <th>
-                                Date of Engagement
+                                Date Hired
                             </th>
 
                             <th>
@@ -107,7 +107,7 @@ export default function ContractServiceTable({
                             </th>
 
                             <th>
-                                Status
+                                Employment Status
                             </th>
 
                             <th>
