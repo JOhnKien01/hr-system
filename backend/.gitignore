@@ -1,2 +1,4 @@
 /node_modules
-.env
+.env.local
+.env.aiven
+.ca_file_aivenHost.pem
