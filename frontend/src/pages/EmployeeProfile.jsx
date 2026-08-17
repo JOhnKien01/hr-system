@@ -97,6 +97,16 @@ export default function EmployeeProfile() {
   });
 
   // =========================================================
+  // EDITABLE SUSPENSION INFORMATION
+  // =========================================================
+
+  const [suspensionData, setSuspensionData] = useState({
+    start_date: "",
+    end_date: "",
+    remarks: "",
+  });
+
+  // =========================================================
   // LOAD EMPLOYEE
   // =========================================================
 
@@ -152,6 +162,23 @@ export default function EmployeeProfile() {
 
           residential_address: data.residential_address || "",
         });
+
+        // -----------------------------------------
+        // SUSPENSION INFORMATION
+        // -----------------------------------------
+
+        const susp =
+          (Array.isArray(data.suspension) && data.suspension.length > 0
+            ? data.suspension[0]
+            : data.suspension) || {};
+
+        setSuspensionData({
+          start_date: susp.start_date || susp.startDate || susp.from_date || susp.fromDate || "",
+
+          end_date: susp.end_date || susp.endDate || susp.to_date || susp.toDate || "",
+
+          remarks: susp.remarks || "",
+        });
       } catch (err) {
         if (!cancelled) {
           setError(err.message);
@@ -193,6 +220,17 @@ export default function EmployeeProfile() {
   };
 
   // =========================================================
+  // HANDLE SUSPENSION FIELD CHANGE
+  // =========================================================
+
+  const handleSuspensionChange = (field, value) => {
+    setSuspensionData((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+  };
+
+  // =========================================================
   // EDIT BUTTON
   // =========================================================
 
@@ -215,6 +253,9 @@ export default function EmployeeProfile() {
       await editEmployee(id, {
         ...personalData,
         ...contactData,
+        start_date: suspensionData.start_date,
+        end_date: suspensionData.end_date,
+        suspension_remarks: suspensionData.remarks,
       });
 
       const refreshed = await getEmployeeById(id);
@@ -268,6 +309,19 @@ export default function EmployeeProfile() {
       mobile_number: employeeData.mobile_number || "",
 
       residential_address: employeeData.residential_address || "",
+    });
+
+    const susp =
+      (Array.isArray(employeeData.suspension) && employeeData.suspension.length > 0
+        ? employeeData.suspension[0]
+        : employeeData.suspension) || {};
+
+    setSuspensionData({
+      start_date: susp.start_date || susp.startDate || susp.from_date || susp.fromDate || "",
+
+      end_date: susp.end_date || susp.endDate || susp.to_date || susp.toDate || "",
+
+      remarks: susp.remarks || "",
     });
 
     setIsEditing(false);
@@ -704,6 +758,75 @@ export default function EmployeeProfile() {
                 label="Employment Status"
                 value={employee.appointmentStatus}
               />
+
+              {/* Suspension Information */}
+
+              <div className="suspension-section">
+                <div className="suspension-duration-label">Suspension Duration</div>
+                {isEditing ? (
+                  <>
+                    <div className="profile-edit-field">
+                      <label>Start Date</label>
+
+                      <input
+                        type="date"
+                        value={suspensionData.start_date}
+                        onChange={(e) =>
+                          handleSuspensionChange("start_date", e.target.value)
+                        }
+                      />
+                    </div>
+
+                    <div className="profile-edit-field">
+                      <label>End Date</label>
+
+                      <input
+                        type="date"
+                        value={suspensionData.end_date}
+                        onChange={(e) =>
+                          handleSuspensionChange("end_date", e.target.value)
+                        }
+                      />
+                    </div>
+
+                    <div className="profile-edit-field">
+                      <label>Remarks</label>
+
+                      <textarea
+                        value={suspensionData.remarks}
+                        onChange={(e) =>
+                          handleSuspensionChange("remarks", e.target.value)
+                        }
+                        rows={3}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <InfoRow
+                      label="Start Date"
+                      value={formatDateValue(
+                        suspension.start_date ||
+                          suspension.startDate ||
+                          suspension.from_date ||
+                          suspension.fromDate,
+                      )}
+                    />
+
+                    <InfoRow
+                      label="End Date"
+                      value={formatDateValue(
+                        suspension.end_date ||
+                          suspension.endDate ||
+                          suspension.to_date ||
+                          suspension.toDate,
+                      )}
+                    />
+
+                    <InfoRow label="Remarks" value={suspension.remarks || "N/A"} />
+                  </>
+                )}
+              </div>
             </InfoCard>
 
             {/* =================================================
@@ -780,34 +903,6 @@ export default function EmployeeProfile() {
                   />
                 </>
               )}
-            </InfoCard>
-
-            {/* Suspension */}
-
-            <InfoCard title="Suspension Information">
-              <div className="suspension-duration-label">Duration</div>
-
-              <InfoRow
-                label="Start Date"
-                value={formatDateValue(
-                  suspension.start_date ||
-                    suspension.startDate ||
-                    suspension.from_date ||
-                    suspension.fromDate,
-                )}
-              />
-
-              <InfoRow
-                label="End Date"
-                value={formatDateValue(
-                  suspension.end_date ||
-                    suspension.endDate ||
-                    suspension.to_date ||
-                    suspension.toDate,
-                )}
-              />
-
-              <InfoRow label="Remarks" value={suspension.remarks || "N/A"} />
             </InfoCard>
           </div>
         )}

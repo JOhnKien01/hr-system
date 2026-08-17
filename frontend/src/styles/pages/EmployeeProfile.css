@@ -198,8 +198,16 @@
     color: var(--primary-color);
 }
 
+.suspension-section {
+    margin-top: 16px;
+}
+
 .suspension-duration-label {
-    margin: 0 0 12px;
+    margin: -14px -18px 12px -18px;
+    padding: 12px 18px;
+
+    background: var(--bg-tertiary);
+    border-bottom: 1px solid var(--border-color);
 
     color: var(--text-primary);
 
