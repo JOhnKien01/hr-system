@@ -18,7 +18,7 @@ export default function PromoteForm({
   const [error, setError] = useState(null);
 
   const [promotionType, setPromotionType] =
-    useState("same-position");
+    useState("new-position");
 
   /* =========================================================
      HELPERS
@@ -768,11 +768,6 @@ export default function PromoteForm({
               Promote Employee
             </h2>
 
-            <p>
-              Update the employee's position,
-              plantilla, assignment, and
-              appointment information.
-            </p>
 
           </div>
 
@@ -869,68 +864,7 @@ export default function PromoteForm({
 
           </div>
 
-          {/* PROMOTION TYPE */}
 
-          <div className="promote-section">
-
-            <div className="promote-section-header">
-
-              <div>
-                <h3>
-                  Promotion Type
-                </h3>
-
-                <p className="promote-section-description">
-                  Choose whether the employee
-                  will remain in the same
-                  position or move to another
-                  plantilla position.
-                </p>
-              </div>
-
-            </div>
-
-            <div className="promote-type-buttons">
-
-              <button
-                type="button"
-                className={`promote-type-button ${
-                  promotionType ===
-                  "same-position"
-                    ? "active"
-                    : ""
-                }`}
-                onClick={() =>
-                  handlePromotionTypeChange(
-                    "same-position"
-                  )
-                }
-                disabled={isSubmitting}
-              >
-                Promote in Same Position
-              </button>
-
-              <button
-                type="button"
-                className={`promote-type-button ${
-                  promotionType ===
-                  "new-position"
-                    ? "active"
-                    : ""
-                }`}
-                onClick={() =>
-                  handlePromotionTypeChange(
-                    "new-position"
-                  )
-                }
-                disabled={isSubmitting}
-              >
-                Promote to New Position
-              </button>
-
-            </div>
-
-          </div>
 
           {/* FORM */}
 
@@ -938,186 +872,6 @@ export default function PromoteForm({
             className="promote-form"
             onSubmit={handleSubmit}
           >
-
-            {/* =================================================
-                SAME POSITION
-            ================================================= */}
-
-            {promotionType ===
-              "same-position" && (
-              <>
-
-                <div className="promote-section">
-
-                  <div className="promote-section-header">
-
-                    <div>
-                      <h3>
-                        Promotion Information
-                      </h3>
-
-                      <p className="promote-section-description">
-                        The employee will remain
-                        under the same Plantilla
-                        Item Number. Only the
-                        Step and Date of Last
-                        Promotion will change.
-                      </p>
-                    </div>
-
-                  </div>
-
-                  <div className="promote-grid">
-
-                    <div className="promote-field">
-
-                      <label>
-                        Plantilla Item Number
-                      </label>
-
-                      <input
-                        type="text"
-                        value={
-                          currentPlantillaItem
-                        }
-                        readOnly
-                      />
-
-                    </div>
-
-                    <div className="promote-field">
-
-                      <label>
-                        Position Title
-                      </label>
-
-                      <input
-                        type="text"
-                        value={
-                          currentPosition
-                        }
-                        readOnly
-                      />
-
-                    </div>
-
-                    <div className="promote-field">
-
-                      <label>
-                        New Step
-                      </label>
-
-                      <input
-                        type="number"
-                        min="1"
-                        max="8"
-                        value={
-                          formData.step
-                        }
-                        onChange={(e) =>
-                          handleChange(
-                            "step",
-                            e.target.value
-                          )
-                        }
-                        required
-                      />
-
-                    </div>
-
-                    <div className="promote-field">
-
-                      <label>
-                        Date of Promotion
-                      </label>
-
-                      <input
-                        type="date"
-                        value={
-                          formData.originalAppointmentDate ||
-                          ""
-                        }
-                        onChange={(e) =>
-                          handleChange(
-                            "originalAppointmentDate",
-                            e.target.value
-                          )
-                        }
-                        required
-                      />
-
-                    </div>
-
-                    <div className="promote-field">
-
-                      <label>
-                        Date of Last Promotion
-                      </label>
-
-                      <input
-                        type="date"
-                        value={
-                          formData.lastPromotionDate
-                        }
-                        onChange={(e) =>
-                          handleChange(
-                            "lastPromotionDate",
-                            e.target.value
-                          )
-                        }
-                        required
-                      />
-
-                    </div>
-
-                    <div className="promote-field">
-
-                      <label>
-                        Employment Status
-                      </label>
-
-                      <select
-                        value={
-                          formData.employmentStatus ||
-                          ""
-                        }
-                        onChange={(e) =>
-                          handleChange(
-                            "employmentStatus",
-                            e.target.value
-                          )
-                        }
-                        required
-                      >
-                        <option value="">
-                          Select Employment Status
-                        </option>
-                        {(dropdowns?.employmentStatuses || []).map(
-                          (status) => (
-                            <option
-                              key={
-                                status.employment_status_code
-                              }
-                              value={
-                                status.employment_status_name
-                              }
-                            >
-                              {
-                                status.employment_status_name
-                              }
-                            </option>
-                          )
-                        )}
-                      </select>
-
-                    </div>
-
-                  </div>
-
-                </div>
-
-              </>
-            )}
 
             {/* =================================================
                 NEW POSITION
@@ -1197,11 +951,6 @@ export default function PromoteForm({
 
                     </select>
 
-                    <small>
-                      Selecting a Plantilla Item
-                      automatically determines
-                      its position and assignment.
-                    </small>
 
                   </div>
 
@@ -1262,11 +1011,6 @@ export default function PromoteForm({
                         readOnly
                       />
 
-                      <small>
-                        New positions automatically
-                        start at Step 1.
-                      </small>
-
                     </div>
 
                     <div className="promote-field">
@@ -1324,11 +1068,7 @@ export default function PromoteForm({
                         Assignment
                       </h3>
 
-                      <p className="promote-section-description">
-                        Assignment information is
-                        connected to the selected
-                        Plantilla Item Number.
-                      </p>
+
                     </div>
 
                   </div>
@@ -1449,30 +1189,7 @@ export default function PromoteForm({
                     <div className="promote-field">
 
                       <label>
-                        Date of Original Appointment
-                      </label>
-
-                      <input
-                        type="date"
-                        value={
-                          formData.originalAppointmentDate ||
-                          ""
-                        }
-                        onChange={(e) =>
-                          handleChange(
-                            "originalAppointmentDate",
-                            e.target.value
-                          )
-                        }
-                        required
-                      />
-
-                    </div>
-
-                    <div className="promote-field">
-
-                      <label>
-                        Date of Last Promotion
+                        Date of Promotion
                       </label>
 
                       <input
