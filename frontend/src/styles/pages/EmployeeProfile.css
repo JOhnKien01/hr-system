@@ -198,6 +198,17 @@
     color: var(--primary-color);
 }
 
+.suspension-duration-label {
+    margin: 0 0 12px;
+
+    color: var(--text-primary);
+
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
 
 /* =========================================================
    PROFILE RIGHT

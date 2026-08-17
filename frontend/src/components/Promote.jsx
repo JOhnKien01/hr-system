@@ -951,11 +951,6 @@ export default function PromoteForm({
 
                     </select>
 
-                    <small>
-                      Selecting a Plantilla Item
-                      automatically determines
-                      its position and assignment.
-                    </small>
 
                   </div>
 
@@ -1016,11 +1011,6 @@ export default function PromoteForm({
                         readOnly
                       />
 
-                      <small>
-                        New positions automatically
-                        start at Step 1.
-                      </small>
-
                     </div>
 
                     <div className="promote-field">
@@ -1078,11 +1068,7 @@ export default function PromoteForm({
                         Assignment
                       </h3>
 
-                      <p className="promote-section-description">
-                        Assignment information is
-                        connected to the selected
-                        Plantilla Item Number.
-                      </p>
+
                     </div>
 
                   </div>
