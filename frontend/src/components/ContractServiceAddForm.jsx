@@ -78,13 +78,6 @@ export default function ContractServiceAddForm({
     return (
         <div
             className="contract-service-form-overlay"
-            onMouseDown={(event) => {
-                if (
-                    event.target === event.currentTarget
-                ) {
-                    onClose();
-                }
-            }}
         >
             <div className="contract-service-form-modal">
 
