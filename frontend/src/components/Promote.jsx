@@ -1028,7 +1028,7 @@ export default function PromoteForm({
                     <div className="promote-field">
 
                       <label>
-                        Date of Original Appointment
+                        Date of Promotion
                       </label>
 
                       <input

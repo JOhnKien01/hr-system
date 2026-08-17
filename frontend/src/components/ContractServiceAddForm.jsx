@@ -15,7 +15,6 @@ export default function ContractServiceAddForm({
         sex: "",
         civil_status: "",
         date_of_birth: "",
-        place_of_birth: "",
 
         tin_id: "",
 
@@ -25,7 +24,7 @@ export default function ContractServiceAddForm({
         contract_no: "",
         contract_start: "",
         contract_end: "",
-        employment_status_name: "Active",
+        employment_status_name: "Job Order",
     });
 
     const [error, setError] = useState("");
@@ -268,21 +267,6 @@ export default function ContractServiceAddForm({
                                 </label>
                             </div>
 
-
-                            <div className="contract-service-field">
-                                <input
-                                    type="text"
-                                    name="place_of_birth"
-                                    value={formData.place_of_birth}
-                                    onChange={handleChange}
-                                    placeholder=" "
-                                />
-
-                                <label>
-                                    Place of Birth
-                                </label>
-                            </div>
-
                         </div>
 
                     </section>
@@ -380,20 +364,6 @@ export default function ContractServiceAddForm({
 
                         <div className="contract-service-form-row">
 
-                            <div className="contract-service-field">
-                                <input
-                                    type="text"
-                                    name="contract_no"
-                                    value={formData.contract_no}
-                                    onChange={handleChange}
-                                    placeholder=" "
-                                />
-
-                                <label>
-                                    Contract No.
-                                </label>
-                            </div>
-
 
                             <div className="contract-service-field">
                                 <select
@@ -403,17 +373,17 @@ export default function ContractServiceAddForm({
                                     }
                                     onChange={handleChange}
                                 >
-                                    <option value="Active">
-                                        Active
+                                    <option value="Job Order">
+                                        Job Order
                                     </option>
 
-                                    <option value="Expired">
-                                        Expired
+                                    <option value="Contract of Service">
+                                       Contract of Service
                                     </option>
                                 </select>
 
                                 <label className="select-label">
-                                    Status
+                                   Empolyment Status
                                 </label>
                             </div>
 
