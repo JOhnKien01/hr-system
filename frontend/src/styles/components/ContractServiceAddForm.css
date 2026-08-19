@@ -10,13 +10,16 @@
 
     background: rgba(34, 39, 43, 0.55);
 
-    overflow-y: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 
     padding: 40px 20px;
 
     backdrop-filter: blur(5px);
 
     box-sizing: border-box;
+    overflow: hidden;
 }
 
 
@@ -27,6 +30,8 @@
 .contract-service-form-modal {
     width: min(700px, 100%);
 
+    max-height: calc(100vh - 80px);
+
     margin: 0 auto;
 
     background: #ffffff;
@@ -36,6 +41,9 @@
     border-radius: 14px;
 
     overflow: hidden;
+
+    display: flex;
+    flex-direction: column;
 
     box-shadow:
         0 20px 50px rgba(0, 0, 0, 0.18);
@@ -133,6 +141,8 @@
 
 .contract-service-form {
     padding: 24px;
+    overflow-y: auto;
+    flex: 1;
 }
 
 
