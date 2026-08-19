@@ -1,4 +1,4 @@
 /node_modules
 .env.local
 .env.aiven
-.ca_file_aivenHost.pem
+.certs

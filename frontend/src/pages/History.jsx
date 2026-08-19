@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import {
-  Clock3,
   DatabaseBackup,
   RefreshCw,
   Search,
@@ -18,7 +17,6 @@ import {
 import HistoryTabs from "../components/HistoryTabs";
 import "../styles/pages/History.css";
 
-// type: "system" | "employee"
 const historyLogs = [
   {
     id: 1,
@@ -106,14 +104,6 @@ const historyLogs = [
   },
 ];
 
-const METHOD_COLORS = {
-  POST: "success",
-  PUT: "info",
-  DELETE: "danger",
-};
-
-// Picks one big friendly icon per log, based on method (employee logs)
-// or keywords in the title (system logs).
 function getLogIcon(log) {
   if (log.type === "employee") {
     if (log.method === "POST") return UserPlus;
@@ -143,7 +133,20 @@ function formatGroupLabel(dateStr) {
   if (isSameDay(date, today)) return "Today";
   if (isSameDay(date, yesterday)) return "Yesterday";
 
-  return date.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+  return date.toLocaleDateString(undefined, {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatTimestamp(ts) {
+  const date = new Date(ts);
+  return date.toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
 }
 
 function groupByDate(logs) {
@@ -172,53 +175,66 @@ function LogFeed({ logs, emptyText }) {
   if (groups.length === 0) {
     return (
       <div className="history-empty">
+        <Search size={40} strokeWidth={1.5} />
         <p>{emptyText}</p>
       </div>
     );
   }
 
   return (
-    <div className="history-groups">
+    <div className="history-feed">
       {groups.map((group) => (
         <div key={group.label} className="history-group">
-          <p className="history-group-label">{group.label}</p>
-          <div className="history-list">
-            {group.items.map((log) => {
+          <div className="history-group-header">
+            <span className="history-group-label">{group.label}</span>
+            <span className="history-group-count">{group.items.length} events</span>
+          </div>
+
+          <div className="history-timeline">
+            {group.items.map((log, index) => {
               const Icon = getLogIcon(log);
+              const isLast = index === group.items.length - 1;
 
               return (
-                <article key={log.id} className={`history-item history-item-${log.severity}`}>
-                  <div className={`history-item-icon history-icon-${log.severity}`}>
-                    <Icon size={22} />
+                <div key={log.id} className="history-entry">
+                  <div className="history-timeline-track">
+                    <div className={`history-dot history-dot-${log.severity}`}>
+                      <Icon size={14} />
+                    </div>
+                    {!isLast && <div className="history-line" />}
                   </div>
 
-                  <div className="history-item-body">
-                    <div className="history-item-top">
-                      <h3>{log.title}</h3>
-                      <span className="history-time">{log.timestamp.split(" ")[1]}</span>
+                  <div className={`history-entry-card history-entry-${log.severity}`}>
+                    <div className="history-entry-header">
+                      <h3 className="history-entry-title">{log.title}</h3>
+                      <span className="history-entry-time">
+                        {formatTimestamp(log.timestamp)}
+                      </span>
                     </div>
 
-                    <p className="history-item-desc">{log.description}</p>
+                    <p className="history-entry-desc">{log.description}</p>
 
-                    <div className="history-item-meta">
-                      <span className="history-meta-who">
-                        <strong>{log.actor}</strong>
-                        {log.employee && (
+                    <div className="history-entry-footer">
+                      <span className="history-entry-actor">
+                        {log.employee ? (
                           <>
-                            <span className="history-meta-arrow">→</span>
-                            {log.employee}
+                            <strong>{log.actor}</strong>
+                            <span className="history-arrow">&rarr;</span>
+                            <span>{log.employee}</span>
                           </>
+                        ) : (
+                          <strong>{log.actor}</strong>
                         )}
                       </span>
 
                       {log.method && (
-                        <span className={`history-method-badge history-method-${METHOD_COLORS[log.method]}`}>
+                        <span className={`history-badge history-badge-${log.method.toLowerCase()}`}>
                           {log.method}
                         </span>
                       )}
                     </div>
                   </div>
-                </article>
+                </div>
               );
             })}
           </div>
@@ -253,19 +269,6 @@ export default function History() {
       ? "No system activity matches your search."
       : "No employee changes match your search.";
 
-  const summaryCards = [
-    { label: "Total logs", value: historyLogs.length, icon: Clock3 },
-    { label: "System events", value: historyLogs.filter((l) => l.type === "system").length, icon: Server },
-    { label: "Employee changes", value: historyLogs.filter((l) => l.type === "employee").length, icon: UsersRound },
-    {
-      label: "Backup events",
-      value: historyLogs.filter(
-        (l) => l.title.toLowerCase().includes("backup") || l.title.toLowerCase().includes("restore")
-      ).length,
-      icon: DatabaseBackup,
-    },
-  ];
-
   return (
     <>
       <Helmet>
@@ -274,58 +277,41 @@ export default function History() {
 
       <div className="history-page">
         <div className="history-header">
-          <div>
-            <p className="history-eyebrow">Audit & monitoring center</p>
-            <h1 className="history-title">History logs</h1>
+          <div className="history-header-text">
+            <p className="history-eyebrow">Audit & Monitoring Center</p>
+            <h1 className="history-title">History Logs</h1>
             <p className="history-description">
-              See what happened, who did it, and when — all in one place.
+              Track all system activity and employee changes in one place.
             </p>
           </div>
 
           <div className="history-actions">
-            <button type="button" className="history-action-btn history-action-btn-primary">
-              <RefreshCw size={16} />
+            <button type="button" className="history-btn history-btn-outline">
+              <RefreshCw size={15} />
               Refresh
             </button>
           </div>
         </div>
 
-        <div className="history-summary-grid">
-          {summaryCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <div key={card.label} className="history-metric-card">
-                <div className="history-metric-icon">
-                  <Icon size={20} />
-                </div>
-                <div>
-                  <p className="history-metric-value">{card.value}</p>
-                  <p className="history-metric-label">{card.label}</p>
-                </div>
-              </div>
-            );
-          })}
+        <div className="history-toolbar">
+          <label className="history-search">
+            <Search size={15} />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search logs..."
+            />
+          </label>
+
+          <HistoryTabs
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            counts={{ system: systemLogs.length, employee: employeeLogs.length }}
+          />
         </div>
 
-        <label className="history-search history-search-full">
-          <Search size={16} />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
-            placeholder="Search across all logs"
-          />
-        </label>
-
-        <HistoryTabs
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          counts={{ system: systemLogs.length, employee: employeeLogs.length }}
-        />
-
-        <section className="history-card">
-          <LogFeed logs={activeLogs} emptyText={activeEmptyText} />
-        </section>
+        <LogFeed logs={activeLogs} emptyText={activeEmptyText} />
       </div>
     </>
   );
