@@ -148,7 +148,7 @@ Example employee fields include:
 * Qualification
 * TIN Number
 
-[Open Interactive Database Diagram](./docs/hr_database_diagram.html)
+[Open Interactive Database Diagram](./docs/hrism_diagram.svg)
 
 ---
 
