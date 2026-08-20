@@ -392,7 +392,7 @@ export default function Navbar({ toggleSidebar }) {
                 </button>
 
                 {/* =================================================
-                    ACCOUNT SETTINGS
+                    SETTINGS
                 ================================================= */}
 
                 <button
@@ -408,7 +408,7 @@ export default function Navbar({ toggleSidebar }) {
                     </span>
 
                     <span>
-                      Account Settings
+                      Settings
                     </span>
 
                   </span>

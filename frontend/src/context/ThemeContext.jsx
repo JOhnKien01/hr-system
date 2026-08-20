@@ -5,118 +5,43 @@ import {
   useState,
 } from "react";
 
-
-/*
-=========================================================
-CREATE THEME CONTEXT
-=========================================================
-*/
-
 const ThemeContext = createContext();
 
-
-/*
-=========================================================
-THEME PROVIDER
-=========================================================
-*/
+const themes = ["light", "dark", "blue", "midnight", "forest", "royal"];
 
 export function ThemeProvider({ children }) {
 
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-
-    const savedTheme =
-      localStorage.getItem("dotr-theme");
-
-    return savedTheme === "dark";
-
+  const [theme, setTheme] = useState(() => {
+    return localStorage.getItem("dotr-theme") || "light";
   });
 
-
-  /*
-  ========================================================
-  APPLY THEME TO ENTIRE SYSTEM
-  ========================================================
-  */
-
   useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-theme", theme);
+    localStorage.setItem("dotr-theme", theme);
+  }, [theme]);
 
-    const root =
-      document.documentElement;
-
-
-    if (isDarkMode) {
-
-      root.setAttribute(
-        "data-theme",
-        "dark"
-      );
-
-      localStorage.setItem(
-        "dotr-theme",
-        "dark"
-      );
-
-    } else {
-
-      root.setAttribute(
-        "data-theme",
-        "light"
-      );
-
-      localStorage.setItem(
-        "dotr-theme",
-        "light"
-      );
-
+  const setThemeByName = (name) => {
+    if (themes.includes(name)) {
+      setTheme(name);
     }
-
-  }, [isDarkMode]);
-
-
-  /*
-  ========================================================
-  TOGGLE THEME
-  ========================================================
-  */
-
-  const toggleTheme = () => {
-
-    setIsDarkMode(
-      (previous) => !previous
-    );
-
   };
 
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
+
+  const isDarkMode = ["dark", "midnight"].includes(theme);
 
   return (
-
     <ThemeContext.Provider
-      value={{
-        isDarkMode,
-        toggleTheme,
-      }}
+      value={{ theme, setTheme: setThemeByName, toggleTheme, isDarkMode }}
     >
-
       {children}
-
     </ThemeContext.Provider>
-
   );
-
 }
 
-
-/*
-=========================================================
-CUSTOM HOOK
-=========================================================
-*/
-
 export function useTheme() {
-
-  return useContext(
-    ThemeContext
-  );
-
+  return useContext(ThemeContext);
 }

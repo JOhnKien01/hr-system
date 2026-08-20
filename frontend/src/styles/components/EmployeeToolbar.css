@@ -90,3 +90,44 @@
   font-size: 14px;
   line-height: 1;
 }
+
+/* ==========================================
+   RESPONSIVE — NARROW DESKTOP
+   Filters go 2-per-row, search stays full width
+========================================== */
+
+@media (max-width: 1100px) {
+  .employees-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .employees-search-wrap {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .employees-toolbar .filter-dropdown {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 140px;
+  }
+
+  .employees-clear-all {
+    flex-shrink: 0;
+  }
+}
+
+/* ==========================================
+   RESPONSIVE — TABLET
+   Everything stacks vertically
+========================================== */
+
+@media (max-width: 768px) {
+  .employees-toolbar {
+    gap: 8px;
+  }
+
+  .employees-toolbar .filter-dropdown {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
