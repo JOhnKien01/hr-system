@@ -305,6 +305,18 @@ export default function EmployeeTable({
 
           <table className="employees-table">
 
+            <colgroup>
+              <col className="col-plantilla" />
+              <col className="col-position" />
+              <col className="col-name" />
+              <col className="col-opunit" />
+              <col className="col-place" />
+              <col className="col-sex" />
+              <col className="col-date" />
+              <col className="col-status" />
+              <col className="col-action" />
+            </colgroup>
+
             {/* ==================================
                 TABLE HEADER
             ================================== */}
