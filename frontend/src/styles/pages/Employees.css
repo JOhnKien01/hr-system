@@ -11,7 +11,7 @@
 
     background: var(--bg-primary);
 
-    padding: 20px;
+    padding: 16px 20px;
 
     min-height: 100%;
 
@@ -290,15 +290,13 @@
 
     max-width: 100%;
 
-    height: calc(100vh - 250px);
+    height: calc(100vh - 240px);
 
     min-height: 300px;
 
-    max-height: 650px;
-
     overflow-y: auto;
 
-    overflow-x: hidden;
+    overflow-x: auto;
 
     background: var(--bg-secondary);
 
@@ -333,6 +331,18 @@
     border-collapse: collapse;
 
     table-layout: fixed;
+
+    /* Column width distribution (9 cols: 8 data + 1 action) */
+    /* Plantilla | Position | Name | OpUnit | Place | Sex | Date | Status | Action */
+    colgroup .col-plantilla   { width: 11%; }
+    colgroup .col-position    { width: 16%; }
+    colgroup .col-name        { width: 17%; }
+    colgroup .col-opunit      { width: 13%; }
+    colgroup .col-place       { width: 13%; }
+    colgroup .col-sex         { width: 6%;  }
+    colgroup .col-date        { width: 12%; }
+    colgroup .col-status      { width: 8%;  }
+    colgroup .col-action      { width: 4%;  }
 }
 
 
@@ -350,7 +360,11 @@
     background: var(--bg-tertiary);
 
     border-bottom:
-        1px solid
+        2px solid
+        var(--border-color);
+
+    box-shadow:
+        0 1px 0
         var(--border-color);
 }
 
@@ -377,6 +391,10 @@
     overflow-wrap: break-word;
 
     word-break: break-word;
+
+    border-bottom:
+        2px solid
+        var(--border-color);
 }
 
 
@@ -409,6 +427,15 @@
         border-color 0.2s ease;
 }
 
+/* Constrain text so it can't overflow the cell horizontally.
+   For names (multi-word) wrap at spaces; for codes/IDs that
+   have no spaces, break inside the word as a last resort. */
+.employees-table td > *,
+.employees-table th > * {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
 
 /* ==========================================
    EMPLOYEE ROW
@@ -429,6 +456,20 @@
 
 .employees-table tbody tr:last-child td {
     border-bottom: none;
+}
+
+
+/* ==========================================
+   PLANTILLA COLUMN — keep codes inside cell
+   Long item numbers break within the word so
+   the full text stays visible but never overflows
+   into the adjacent column.
+========================================== */
+
+.employees-table th:nth-child(1),
+.employees-table td:nth-child(1) {
+    word-break: break-all;
+    overflow-wrap: anywhere;
 }
 
 
@@ -763,13 +804,19 @@
 
 
 /* ==========================================
-   RESPONSIVE
+   RESPONSIVE — TABLET / NARROW DESKTOP
 ========================================== */
 
 @media (max-width: 900px) {
 
     .employees-page {
         padding: 18px;
+    }
+
+
+    .employees-page-header {
+        flex-wrap: wrap;
+        gap: 10px;
     }
 
 
@@ -786,7 +833,8 @@
 
 
     .employees-filter {
-        flex: 1;
+        flex: 1 1 calc(50% - 6px);
+        min-width: 140px;
     }
 
 
@@ -798,7 +846,7 @@
     .employees-table-wrapper {
         height:
             calc(
-                100vh - 330px
+                100vh - 310px
             );
 
         min-height: 280px;
@@ -841,7 +889,7 @@
     .employees-table-wrapper {
         height:
             calc(
-                100vh - 430px
+                100vh - 400px
             );
 
         min-height: 250px;
@@ -943,8 +991,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
 .employees-page-header .page-title {
@@ -957,6 +1005,7 @@
 
 .filter-dropdown {
     position: relative;
+    min-width: 0;
 }
 
 
@@ -1108,9 +1157,9 @@
 .employees-stats-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 16px;
-    padding: 0 24px;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 0 20px;
 }
 
 
@@ -1119,9 +1168,9 @@
 
     align-items: center;
 
-    gap: 8px;
+    gap: 6px;
 
-    padding: 8px 14px;
+    padding: 6px 12px;
 
     border-radius: 999px;
 
@@ -1131,12 +1180,34 @@
 
     font-family: Arial, sans-serif;
 
-    font-size: 13px;
+    font-size: 12px;
+
+    cursor: pointer;
 
     transition:
-        background 0.3s ease,
-        border-color 0.3s ease,
-        color 0.3s ease;
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        transform 0.15s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.stat-chip:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+
+.stat-chip:active {
+    transform: scale(0.97);
+}
+
+
+.stat-chip-active {
+    border-color: var(--primary-color);
+    background: var(--primary-light);
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
 }
 
 
@@ -1203,6 +1274,18 @@
     border-color: var(--border-color);
 
     background: var(--bg-secondary);
+}
+
+
+:root[data-theme="dark"] .stat-chip:hover {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+
+:root[data-theme="dark"] .stat-chip-active {
+    border-color: var(--primary-color);
+    background: var(--primary-light);
+    box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.2);
 }
 
 
