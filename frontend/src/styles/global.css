@@ -5,6 +5,14 @@
 :root {
 
     /* ==========================================
+       FONT
+    ========================================== */
+
+    --font-family: Arial, sans-serif;
+
+    --font-size: 14px;
+
+    /* ==========================================
        BACKGROUNDS
     ========================================== */
 
@@ -344,6 +352,234 @@
 
     --notification-unread: #26364d;
 
+}
+
+
+/* ==========================================
+   BLUE THEME
+========================================== */
+
+:root[data-theme="blue"] {
+
+    --bg-primary: #f0f5ff;
+    --bg-secondary: #ffffff;
+    --bg-tertiary: #e8f0fe;
+
+    --text-primary: #0c1b3a;
+    --text-secondary: #3b5998;
+    --text-muted: #6b83b8;
+
+    --border-color: #c7d7f5;
+    --border-light: #d5e1f7;
+
+    --card-shadow: 0 8px 20px rgba(30, 64, 175, 0.06);
+    --card-shadow-hover: 0 14px 30px rgba(30, 64, 175, 0.10);
+
+    --hover-bg: #e0ecff;
+
+    --input-bg: #f5f8ff;
+    --input-border: #b8ceed;
+    --input-placeholder: #8da4cc;
+
+    --primary-color: #2563eb;
+    --primary-hover: #1d4ed8;
+    --primary-light: #dbeafe;
+
+    --sidebar-bg: #e6eefc;
+    --sidebar-text: #3b5998;
+    --sidebar-hover: #d4e2f8;
+    --sidebar-shadow: rgba(30, 64, 175, 0.05);
+
+    --logout-color: #dc2626;
+    --logout-hover: #b91c1c;
+
+    --scrollbar-track: #e8f0fe;
+    --scrollbar-thumb: #b8ceed;
+    --scrollbar-thumb-hover: #8da4cc;
+
+    --success-color: #16a34a;
+    --success-bg: #dcfce7;
+    --warning-color: #d97706;
+    --warning-bg: #fef3c7;
+    --danger-color: #dc2626;
+    --danger-bg: #fee2e2;
+    --info-color: #2563eb;
+    --info-bg: #dbeafe;
+
+    --overlay-bg: rgba(12, 27, 58, 0.18);
+    --notification-badge: #dc2626;
+    --notification-unread: #e0ecff;
+}
+
+
+/* ==========================================
+   MIDNIGHT THEME
+========================================== */
+
+:root[data-theme="midnight"] {
+
+    --bg-primary: #0a0e1a;
+    --bg-secondary: #111827;
+    --bg-tertiary: #1a2236;
+
+    --text-primary: #e2e8f0;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+
+    --border-color: #1e2d4a;
+    --border-light: #253352;
+
+    --card-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    --card-shadow-hover: 0 14px 30px rgba(0, 0, 0, 0.50);
+
+    --hover-bg: #1e2d4a;
+
+    --input-bg: #111827;
+    --input-border: #2a3a5c;
+    --input-placeholder: #64748b;
+
+    --primary-color: #818cf8;
+    --primary-hover: #6366f1;
+    --primary-light: #1e1b4b;
+
+    --sidebar-bg: #0d1220;
+    --sidebar-text: #94a3b8;
+    --sidebar-hover: #1a2540;
+    --sidebar-shadow: rgba(0, 0, 0, 0.35);
+
+    --logout-color: #f87171;
+    --logout-hover: #ef4444;
+
+    --scrollbar-track: #0d1220;
+    --scrollbar-thumb: #2a3a5c;
+    --scrollbar-thumb-hover: #3b5078;
+
+    --success-color: #4ade80;
+    --success-bg: #052e16;
+    --warning-color: #fbbf24;
+    --warning-bg: #713f12;
+    --danger-color: #f87171;
+    --danger-bg: #450a0a;
+    --info-color: #818cf8;
+    --info-bg: #1e1b4b;
+
+    --overlay-bg: rgba(0, 0, 0, 0.60);
+    --notification-badge: #ef4444;
+    --notification-unread: #1a2540;
+}
+
+
+/* ==========================================
+   FOREST THEME
+========================================== */
+
+:root[data-theme="forest"] {
+
+    --bg-primary: #f0faf4;
+    --bg-secondary: #ffffff;
+    --bg-tertiary: #e6f5ec;
+
+    --text-primary: #0a2e1c;
+    --text-secondary: #3d6b52;
+    --text-muted: #5f8f74;
+
+    --border-color: #c1e0cd;
+    --border-light: #d0ebda;
+
+    --card-shadow: 0 8px 20px rgba(22, 101, 52, 0.06);
+    --card-shadow-hover: 0 14px 30px rgba(22, 101, 52, 0.10);
+
+    --hover-bg: #d4f0de;
+
+    --input-bg: #f4faf7;
+    --input-border: #b0d4c0;
+    --input-placeholder: #7aaa92;
+
+    --primary-color: #16a34a;
+    --primary-hover: #15803d;
+    --primary-light: #dcfce7;
+
+    --sidebar-bg: #e2f3e8;
+    --sidebar-text: #3d6b52;
+    --sidebar-hover: #d0ebda;
+    --sidebar-shadow: rgba(22, 101, 52, 0.05);
+
+    --logout-color: #dc2626;
+    --logout-hover: #b91c1c;
+
+    --scrollbar-track: #e6f5ec;
+    --scrollbar-thumb: #b0d4c0;
+    --scrollbar-thumb-hover: #7aaa92;
+
+    --success-color: #16a34a;
+    --success-bg: #dcfce7;
+    --warning-color: #d97706;
+    --warning-bg: #fef3c7;
+    --danger-color: #dc2626;
+    --danger-bg: #fee2e2;
+    --info-color: #16a34a;
+    --info-bg: #dcfce7;
+
+    --overlay-bg: rgba(10, 46, 28, 0.18);
+    --notification-badge: #dc2626;
+    --notification-unread: #d4f0de;
+}
+
+
+/* ==========================================
+   ROYAL THEME
+========================================== */
+
+:root[data-theme="royal"] {
+
+    --bg-primary: #f5f0ff;
+    --bg-secondary: #ffffff;
+    --bg-tertiary: #ede5ff;
+
+    --text-primary: #1a0a3e;
+    --text-secondary: #5b4a8a;
+    --text-muted: #7e6daa;
+
+    --border-color: #d4c5f0;
+    --border-light: #e0d4f5;
+
+    --card-shadow: 0 8px 20px rgba(91, 58, 201, 0.06);
+    --card-shadow-hover: 0 14px 30px rgba(91, 58, 201, 0.10);
+
+    --hover-bg: #e8deff;
+
+    --input-bg: #f8f4ff;
+    --input-border: #c7b5e8;
+    --input-placeholder: #9a88c0;
+
+    --primary-color: #7c3aed;
+    --primary-hover: #6d28d9;
+    --primary-light: #ede9fe;
+
+    --sidebar-bg: #ede5ff;
+    --sidebar-text: #5b4a8a;
+    --sidebar-hover: #ddd2f7;
+    --sidebar-shadow: rgba(91, 58, 201, 0.05);
+
+    --logout-color: #dc2626;
+    --logout-hover: #b91c1c;
+
+    --scrollbar-track: #ede5ff;
+    --scrollbar-thumb: #c7b5e8;
+    --scrollbar-thumb-hover: #9a88c0;
+
+    --success-color: #16a34a;
+    --success-bg: #dcfce7;
+    --warning-color: #d97706;
+    --warning-bg: #fef3c7;
+    --danger-color: #dc2626;
+    --danger-bg: #fee2e2;
+    --info-color: #7c3aed;
+    --info-bg: #ede9fe;
+
+    --overlay-bg: rgba(26, 10, 62, 0.18);
+    --notification-badge: #dc2626;
+    --notification-unread: #e8deff;
 }
 
 
