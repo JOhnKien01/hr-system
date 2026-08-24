@@ -107,6 +107,7 @@ export const router = createBrowserRouter([
             element: <Settings />,
           },
 
+          // BACKUP & RECOVERY
           {
             path: "/settings/profile-settings",
             element: <ProfileSetting />,
