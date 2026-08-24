@@ -460,9 +460,18 @@ export default function EmployeesPage() {
 
         <div className="employees-stats-row">
 
-          <div
-            className="stat-chip stat-chip-male"
-            title="Male employees"
+          <button
+            type="button"
+            className={
+              "stat-chip stat-chip-male" +
+              (sex === "Male" ? " stat-chip-active" : "")
+            }
+            title={
+              sex === "Male"
+                ? "Click to remove Male filter"
+                : "Filter by Male"
+            }
+            onClick={() => setSex(sex === "Male" ? "" : "Male")}
           >
             <span className="stat-chip-label">
               Male
@@ -470,11 +479,20 @@ export default function EmployeesPage() {
             <span className="stat-chip-value">
               {employeeStats.bySex.Male}
             </span>
-          </div>
+          </button>
 
-          <div
-            className="stat-chip stat-chip-female"
-            title="Female employees"
+          <button
+            type="button"
+            className={
+              "stat-chip stat-chip-female" +
+              (sex === "Female" ? " stat-chip-active" : "")
+            }
+            title={
+              sex === "Female"
+                ? "Click to remove Female filter"
+                : "Filter by Female"
+            }
+            onClick={() => setSex(sex === "Female" ? "" : "Female")}
           >
             <span className="stat-chip-label">
               Female
@@ -482,14 +500,23 @@ export default function EmployeesPage() {
             <span className="stat-chip-value">
               {employeeStats.bySex.Female}
             </span>
-          </div>
+          </button>
 
           {statusStats.map((stat) => (
 
-            <div
-              className="stat-chip stat-chip-status"
+            <button
+              type="button"
+              className={
+                "stat-chip stat-chip-status" +
+                (status === stat.label ? " stat-chip-active" : "")
+              }
               key={stat.label}
-              title={`${stat.label} employees`}
+              title={
+                status === stat.label
+                  ? `Click to remove ${stat.label} filter`
+                  : `Filter by ${stat.label}`
+              }
+              onClick={() => setStatus(status === stat.label ? "" : stat.label)}
             >
               <span className="stat-chip-label">
                 {stat.label}
@@ -497,7 +524,7 @@ export default function EmployeesPage() {
               <span className="stat-chip-value">
                 {stat.count}
               </span>
-            </div>
+            </button>
 
           ))}
 

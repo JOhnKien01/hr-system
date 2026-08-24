@@ -366,6 +366,34 @@ export default function Navbar({ toggleSidebar }) {
 
                 {/* =================================================
                     ACCOUNT SETTINGS
+                    MY PROFILE
+                ================================================= */}
+
+                <button
+                  type="button"
+                  className="profile-menu-item"
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    navigate("/profile");
+                  }}
+                >
+
+                  <span className="profile-menu-left">
+
+                    <span className="profile-menu-icon">
+                      <User size={17} />
+                    </span>
+
+                    <span>
+                      My Profile
+                    </span>
+
+                  </span>
+
+                </button>
+
+                {/* =================================================
+                    SETTINGS
                 ================================================= */}
 
                 <button
@@ -381,7 +409,7 @@ export default function Navbar({ toggleSidebar }) {
                     </span>
 
                     <span>
-                      Account Settings
+                      Settings
                     </span>
 
                   </span>
