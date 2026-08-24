@@ -8,6 +8,8 @@ import History from "../pages/History";
 import Settings from "../pages/Settings";
 import UnderMaintenance from "../pages/UnderMaintenance";
 import ResetPassword from "../pages/ResetPassword";
+import ProfileSetting from "../pages/ProfileSetting";
+import DisplaySettings from "../pages/DisplaySettings";
 import BackupRecoveryPage from "../pages/BackupRecoveryPage";
 import ContactItSupport from "../pages/ContactItSupport";
 import NotFound from "../pages/NotFound";
@@ -106,6 +108,16 @@ export const router = createBrowserRouter([
           },
 
           // BACKUP & RECOVERY
+          {
+            path: "/settings/profile-settings",
+            element: <ProfileSetting />,
+          },
+
+          {
+            path: "/settings/display",
+            element: <DisplaySettings />,
+          },
+
           {
             path: "/settings/backup-recovery",
             element: <BackupRecoveryPage />,

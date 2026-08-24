@@ -148,6 +148,8 @@ Example employee fields include:
 * Qualification
 * TIN Number
 
+[Open Interactive Database Diagram](./docs/hrism_diagram.svg)
+
 ---
 
 # CRUD Operations
