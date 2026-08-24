@@ -8,7 +8,6 @@ import History from "../pages/History";
 import Settings from "../pages/Settings";
 import UnderMaintenance from "../pages/UnderMaintenance";
 import ResetPassword from "../pages/ResetPassword";
-import ProfileSetting from "../pages/ProfileSetting";
 import BackupRecoveryPage from "../pages/BackupRecoveryPage";
 import ContactItSupport from "../pages/ContactItSupport";
 import NotFound from "../pages/NotFound";
@@ -104,27 +103,12 @@ export const router = createBrowserRouter([
           {
             path: "/settings",
             element: <Settings />,
-            children: [
-              {
-                index: true,
-                element: (
-                  <Navigate
-                    to="profile-settings"
-                    replace
-                  />
-                ),
-              },
+          },
 
-              {
-                path: "profile-settings",
-                element: <ProfileSetting />,
-              },
-
-              {
-                path: "backup-recovery",
-                element: <BackupRecoveryPage />,
-              },
-            ],
+          // BACKUP & RECOVERY
+          {
+            path: "/settings/backup-recovery",
+            element: <BackupRecoveryPage />,
           },
 
           // UNDER MAINTENANCE

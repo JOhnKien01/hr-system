@@ -365,33 +365,6 @@ export default function Navbar({ toggleSidebar }) {
                 <div className="profile-divider" />
 
                 {/* =================================================
-                    MY PROFILE
-                ================================================= */}
-
-                <button
-                  type="button"
-                  className="profile-menu-item"
-                  onClick={() => {
-                    setIsProfileOpen(false);
-                    navigate("/profile");
-                  }}
-                >
-
-                  <span className="profile-menu-left">
-
-                    <span className="profile-menu-icon">
-                      <User size={17} />
-                    </span>
-
-                    <span>
-                      My Profile
-                    </span>
-
-                  </span>
-
-                </button>
-
-                {/* =================================================
                     ACCOUNT SETTINGS
                 ================================================= */}
 
