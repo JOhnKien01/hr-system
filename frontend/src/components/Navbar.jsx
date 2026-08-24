@@ -365,6 +365,7 @@ export default function Navbar({ toggleSidebar }) {
                 <div className="profile-divider" />
 
                 {/* =================================================
+                    ACCOUNT SETTINGS
                     MY PROFILE
                 ================================================= */}
 
