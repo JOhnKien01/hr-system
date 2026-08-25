@@ -16,9 +16,7 @@ import { Helmet } from "react-helmet-async";
 import "../styles/pages/Employees.css";
 import "../styles/pages/Dashboard.css";
 
-
 export default function EmployeesPage() {
-
   // ==========================================
   // STATE
   // ==========================================
@@ -27,13 +25,11 @@ export default function EmployeesPage() {
 
   const [search, setSearch] = useState("");
 
-  const [operatingUnit, setOperatingUnit] =
-    useState("");
+  const [operatingUnit, setOperatingUnit] = useState("");
 
   const [status, setStatus] = useState("");
 
-  const [placeOfAssignment, setPlaceOfAssignment] =
-    useState("");
+  const [placeOfAssignment, setPlaceOfAssignment] = useState("");
 
   const [sex, setSex] = useState("");
 
@@ -47,21 +43,11 @@ export default function EmployeesPage() {
   // gray itself out mid-request instead of the click feeling like a no-op.
   const [deletingIds, setDeletingIds] = useState(() => new Set());
 
-  const [
-    operatingUnitOptions,
-    setOperatingUnitOptions,
-  ] = useState([]);
+  const [operatingUnitOptions, setOperatingUnitOptions] = useState([]);
 
-  const [
-    statusOptions,
-    setStatusOptions,
-  ] = useState([]);
+  const [statusOptions, setStatusOptions] = useState([]);
 
-  const [
-    placeOfAssignmentOptions,
-    setPlaceOfAssignmentOptions,
-  ] = useState([]);
-
+  const [placeOfAssignmentOptions, setPlaceOfAssignmentOptions] = useState([]);
 
   // ==========================================
   // LOAD EMPLOYEES
@@ -73,10 +59,7 @@ export default function EmployeesPage() {
   // where a cancellation guard isn't needed.
   // ==========================================
 
-  const fetchEmployees = async (
-    isCancelled = () => false
-  ) => {
-
+  const fetchEmployees = async (isCancelled = () => false) => {
     await Promise.resolve(); // defer so setState below isn't sync w/ the effect call stack
 
     setLoading(true);
@@ -84,83 +67,55 @@ export default function EmployeesPage() {
     setError(null);
 
     try {
-
       const data = await getAllEmployees();
 
       if (!isCancelled()) {
         setEmployees(data);
       }
-
     } catch (err) {
-
       if (!isCancelled()) {
         setError(err.message);
       }
-
     } finally {
-
       if (!isCancelled()) {
         setLoading(false);
       }
-
     }
-
   };
-
 
   // ==========================================
   // INITIAL LOAD
   // ==========================================
 
   useEffect(() => {
-
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchEmployees(() => cancelled);
 
-
     async function loadFilterOptions() {
-
       try {
-
         const data = await getDropdownOptions();
 
         if (cancelled) return;
 
-        setOperatingUnitOptions(
-          data.operatingUnits
-        );
+        setOperatingUnitOptions(data.operatingUnits);
 
-        setStatusOptions(
-          data.employmentStatuses
-        );
+        setStatusOptions(data.employmentStatuses);
 
-        setPlaceOfAssignmentOptions(
-          data.placesOfAssignment
-        );
-
+        setPlaceOfAssignmentOptions(data.placesOfAssignment);
       } catch (err) {
-
         if (!cancelled) {
-          console.error(
-            "Failed to load filter options:",
-            err
-          );
+          console.error("Failed to load filter options:", err);
         }
-
       }
-
     }
 
     loadFilterOptions();
 
-
     return () => {
       cancelled = true;
     };
-
   }, []);
-
 
   // ==========================================
   // DELETE EMPLOYEE
@@ -172,52 +127,33 @@ export default function EmployeesPage() {
   // confirms the soft-delete succeeded.
   // ==========================================
 
-  const handleDeleteEmployee = async (
-    employeeId
-  ) => {
-
-    setDeletingIds(
-      (prev) => new Set(prev).add(employeeId)
-    );
+  const handleDeleteEmployee = async (employeeId) => {
+    setDeletingIds((prev) => new Set(prev).add(employeeId));
 
     try {
-
       await deleteEmployee(employeeId);
 
-      setEmployees(
-        (currentEmployees) =>
-          currentEmployees.filter(
-            (employee) =>
-              employee.employee_id !==
-              employeeId
-          )
+      setEmployees((currentEmployees) =>
+        currentEmployees.filter(
+          (employee) => employee.employee_id !== employeeId,
+        ),
       );
-
     } catch (err) {
-
-      alert(
-        `Failed to delete employee: ${err.message}`
-      );
-
+      alert(`Failed to delete employee: ${err.message}`);
     } finally {
-
       setDeletingIds((prev) => {
         const next = new Set(prev);
         next.delete(employeeId);
         return next;
       });
-
     }
-
   };
-
 
   // ==========================================
   // TABLE COLUMNS
   // ==========================================
 
   const columns = [
-
     {
       key: "plantilla_item_no",
       label: "Plantilla Item Number",
@@ -254,9 +190,7 @@ export default function EmployeesPage() {
 
       render: (row) =>
         row.origin_appointment
-          ? new Date(
-              row.origin_appointment
-            ).toLocaleDateString()
+          ? new Date(row.origin_appointment).toLocaleDateString()
           : "—",
     },
 
@@ -264,64 +198,38 @@ export default function EmployeesPage() {
       key: "employment_status_name",
       label: "Status",
     },
-
   ];
-
 
   // ==========================================
   // FILTER EMPLOYEES
   // ==========================================
 
-  const filteredEmployees =
-    employees.filter((employee) => {
+  const filteredEmployees = employees.filter((employee) => {
+    const searchValue = search.toLowerCase();
 
-      const searchValue =
-        search.toLowerCase();
+    const matchesSearch =
+      !search ||
+      employee.full_name?.toLowerCase().includes(searchValue) ||
+      employee.plantilla_item_no?.toLowerCase().includes(searchValue);
 
+    const matchesOperatingUnit =
+      !operatingUnit || employee.operating_unit_name === operatingUnit;
 
-      const matchesSearch =
-        !search ||
-        employee.full_name
-          ?.toLowerCase()
-          .includes(searchValue) ||
-        employee.plantilla_item_no
-          ?.toLowerCase()
-          .includes(searchValue);
+    const matchesStatus = !status || employee.employment_status_name === status;
 
+    const matchesPlaceOfAssignment =
+      !placeOfAssignment || employee.place_name === placeOfAssignment;
 
-      const matchesOperatingUnit =
-        !operatingUnit ||
-        employee.operating_unit_name ===
-          operatingUnit;
+    const matchesSex = !sex || employee.sex === sex;
 
-
-      const matchesStatus =
-        !status ||
-        employee.employment_status_name ===
-          status;
-
-
-      const matchesPlaceOfAssignment =
-        !placeOfAssignment ||
-        employee.place_name ===
-          placeOfAssignment;
-
-
-      const matchesSex =
-        !sex ||
-        employee.sex === sex;
-
-
-      return (
-        matchesSearch &&
-        matchesOperatingUnit &&
-        matchesStatus &&
-        matchesPlaceOfAssignment &&
-        matchesSex
-      );
-
-    });
-
+    return (
+      matchesSearch &&
+      matchesOperatingUnit &&
+      matchesStatus &&
+      matchesPlaceOfAssignment &&
+      matchesSex
+    );
+  });
 
   // ==========================================
   // TOTAL EMPLOYEE COUNT
@@ -330,9 +238,7 @@ export default function EmployeesPage() {
   // not the filtered result.
   // ==========================================
 
-  const totalEmployees =
-    employees.length;
-
+  const totalEmployees = employees.length;
 
   // ==========================================
   // SEX & STATUS BREAKDOWN
@@ -342,39 +248,26 @@ export default function EmployeesPage() {
   // ==========================================
 
   const employeeStats = useMemo(() => {
-
     const bySex = { Male: 0, Female: 0 };
 
     const byStatus = {};
 
     employees.forEach((employee) => {
-
       if (employee.sex === "Male") {
-
         bySex.Male += 1;
-
       } else if (employee.sex === "Female") {
-
         bySex.Female += 1;
-
       }
 
-      const statusName =
-        employee.employment_status_name;
+      const statusName = employee.employment_status_name;
 
       if (statusName) {
-
-        byStatus[statusName] =
-          (byStatus[statusName] || 0) + 1;
-
+        byStatus[statusName] = (byStatus[statusName] || 0) + 1;
       }
-
     });
 
     return { bySex, byStatus };
-
   }, [employees]);
-
 
   // ==========================================
   // STATUS BREAKDOWN, ORDERED
@@ -385,272 +278,173 @@ export default function EmployeesPage() {
   // up instead of silently disappearing.
   // ==========================================
 
-  const statusStats = statusOptions.map(
-    (option) => ({
-      label: option.employment_status_name,
-      count:
-        employeeStats.byStatus[
-          option.employment_status_name
-        ] || 0,
-    })
-  );
-
+  const statusStats = statusOptions.map((option) => ({
+    label: option.employment_status_name,
+    count: employeeStats.byStatus[option.employment_status_name] || 0,
+  }));
 
   // ==========================================
   // EMPLOYEE ADDED
   // ==========================================
 
   const handleEmployeeAdded = () => {
-
     fetchEmployees();
-
   };
-
 
   // ==========================================
   // RENDER
   // ==========================================
 
   return (
-
     <>
-
       <Helmet>
-
-        <title>
-          Employees | DOTr Human Resource
-          Information System
-        </title>
-
+        <title>Employees | DOTr Human Resource Information System</title>
       </Helmet>
-
 
       {loading ? (
         <EmployeeLoader />
       ) : (
         <div className="employees-page-shell">
+          <div className="employees-page-header">
+            <h1 className="employees-page-title">
+              <span>Employees</span>
 
-        <div className="employees-page-header">
+              <span className="employees-total-number">{totalEmployees}</span>
+            </h1>
 
-          <h1 className="employees-page-title">
+            <button
+              type="button"
+              className="add-employee-btn"
+              onClick={() => setIsOpen(true)}
+            >
+              + Add Employee
+            </button>
+          </div>
 
-            <span>
-              Employees
-            </span>
-
-            <span className="employees-total-number">
-              {totalEmployees}
-            </span>
-
-          </h1>
-
-          <button
-            type="button"
-            className="add-employee-btn"
-            onClick={() => setIsOpen(true)}
-          >
-            + Add Employee
-          </button>
-
-        </div>
-
-        {/* ====================================
+          {/* ====================================
             SEX & STATUS STATS
         ==================================== */}
 
-        <div className="employees-stats-row">
-
-          <button
-            type="button"
-            className={
-              "stat-chip stat-chip-male" +
-              (sex === "Male" ? " stat-chip-active" : "")
-            }
-            title={
-              sex === "Male"
-                ? "Click to remove Male filter"
-                : "Filter by Male"
-            }
-            onClick={() => setSex(sex === "Male" ? "" : "Male")}
-          >
-            <span className="stat-chip-label">
-              Male
-            </span>
-            <span className="stat-chip-value">
-              {employeeStats.bySex.Male}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className={
-              "stat-chip stat-chip-female" +
-              (sex === "Female" ? " stat-chip-active" : "")
-            }
-            title={
-              sex === "Female"
-                ? "Click to remove Female filter"
-                : "Filter by Female"
-            }
-            onClick={() => setSex(sex === "Female" ? "" : "Female")}
-          >
-            <span className="stat-chip-label">
-              Female
-            </span>
-            <span className="stat-chip-value">
-              {employeeStats.bySex.Female}
-            </span>
-          </button>
-
-          {statusStats.map((stat) => (
+          <div className="employees-stats-row">
+            <button
+              type="button"
+              className={
+                "stat-chip stat-chip-male" +
+                (sex === "Male" ? " stat-chip-active" : "")
+              }
+              title={
+                sex === "Male"
+                  ? "Click to remove Male filter"
+                  : "Filter by Male"
+              }
+              onClick={() => setSex(sex === "Male" ? "" : "Male")}
+            >
+              <span className="stat-chip-label">Male</span>
+              <span className="stat-chip-value">
+                {employeeStats.bySex.Male}
+              </span>
+            </button>
 
             <button
               type="button"
               className={
-                "stat-chip stat-chip-status" +
-                (status === stat.label ? " stat-chip-active" : "")
+                "stat-chip stat-chip-female" +
+                (sex === "Female" ? " stat-chip-active" : "")
               }
-              key={stat.label}
               title={
-                status === stat.label
-                  ? `Click to remove ${stat.label} filter`
-                  : `Filter by ${stat.label}`
+                sex === "Female"
+                  ? "Click to remove Female filter"
+                  : "Filter by Female"
               }
-              onClick={() => setStatus(status === stat.label ? "" : stat.label)}
+              onClick={() => setSex(sex === "Female" ? "" : "Female")}
             >
-              <span className="stat-chip-label">
-                {stat.label}
-              </span>
+              <span className="stat-chip-label">Female</span>
               <span className="stat-chip-value">
-                {stat.count}
+                {employeeStats.bySex.Female}
               </span>
             </button>
 
-          ))}
+            {statusStats.map((stat) => (
+              <button
+                type="button"
+                className={
+                  "stat-chip stat-chip-status" +
+                  (status === stat.label ? " stat-chip-active" : "")
+                }
+                key={stat.label}
+                title={
+                  status === stat.label
+                    ? `Click to remove ${stat.label} filter`
+                    : `Filter by ${stat.label}`
+                }
+                onClick={() =>
+                  setStatus(status === stat.label ? "" : stat.label)
+                }
+              >
+                <span className="stat-chip-label">{stat.label}</span>
+                <span className="stat-chip-value">{stat.count}</span>
+              </button>
+            ))}
+          </div>
 
-        </div>
-
-        {/* ====================================
+          {/* ====================================
             EMPLOYEE PAGE
         ==================================== */}
 
-        <div className="employees-page">
+          <div className="employees-page">
+            <EmployeeToolbar
+              search={search}
+              setSearch={setSearch}
+              operatingUnit={operatingUnit}
+              setOperatingUnit={setOperatingUnit}
+              status={status}
+              setStatus={setStatus}
+              placeOfAssignment={placeOfAssignment}
+              setPlaceOfAssignment={setPlaceOfAssignment}
+              sex={sex}
+              setSex={setSex}
+              operatingUnitOptions={operatingUnitOptions}
+              statusOptions={statusOptions}
+              placeOfAssignmentOptions={placeOfAssignmentOptions}
+              onAddEmployee={() => setIsOpen(true)}
+            />
 
-          <EmployeeToolbar
-
-            search={search}
-
-            setSearch={setSearch}
-
-            operatingUnit={
-              operatingUnit
-            }
-
-            setOperatingUnit={
-              setOperatingUnit
-            }
-
-            status={status}
-
-            setStatus={
-              setStatus
-            }
-
-            placeOfAssignment={
-              placeOfAssignment
-            }
-
-            setPlaceOfAssignment={
-              setPlaceOfAssignment
-            }
-
-            sex={sex}
-
-            setSex={setSex}
-
-            operatingUnitOptions={
-              operatingUnitOptions
-            }
-
-            statusOptions={
-              statusOptions
-            }
-
-            placeOfAssignmentOptions={
-              placeOfAssignmentOptions
-            }
-
-            onAddEmployee={() =>
-              setIsOpen(true)
-            }
-
-          />
-
-
-          {/* ==================================
+            {/* ==================================
               ERROR
           ================================== */}
 
-          {error ? (
+            {error ? (
+              <p
+                className="no-data"
+                style={{
+                  padding: 24,
+                }}
+              >
+                Failed to load employees: {error}
+              </p>
+            ) : (
+              <EmployeeTable
+                columns={columns}
+                data={filteredEmployees}
+                loading={loading}
+                onDelete={handleDeleteEmployee}
+                deletingIds={deletingIds}
+              />
+            )}
 
-            <p
-              className="no-data"
-              style={{
-                padding: 24,
-              }}
-            >
-              Failed to load employees:{" "}
-              {error}
-            </p>
-
-          ) : (
-
-            <EmployeeTable
-
-              columns={columns}
-
-              data={filteredEmployees}
-
-              loading={loading}
-
-              onDelete={
-                handleDeleteEmployee
-              }
-
-              deletingIds={
-                deletingIds
-              }
-
-            />
-
-          )}
-
-
-          {/* ==================================
+            {/* ==================================
               ADD EMPLOYEE FORM
           ================================== */}
 
-          {isOpen && (
-
-            <AddForm
-
-              onClose={() =>
-                setIsOpen(false)
-              }
-
-              onEmployeeAdded={
-                handleEmployeeAdded
-              }
-
-            />
-
-          )}
-
+            {isOpen && (
+              <AddForm
+                onClose={() => setIsOpen(false)}
+                onEmployeeAdded={handleEmployeeAdded}
+              />
+            )}
+          </div>
         </div>
-
-      </div>
       )}
     </>
-
   );
 }
