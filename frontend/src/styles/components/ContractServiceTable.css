@@ -9,10 +9,8 @@
 
     max-width: 100%;
 
-    /* sizing similar to employees table for consistent layout */
-    height: calc(100vh - 250px);
-    min-height: 300px;
-    max-height: 650px;
+    flex: 1;
+    min-height: 0;
 
     overflow-y: auto;
     overflow-x: hidden;
@@ -409,4 +407,52 @@
         padding: 0 12px;
     }
 
+}
+
+.contract-service-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+}
+
+.contract-service-table th,
+.contract-service-table td {
+    box-sizing: border-box;
+}
+
+.contract-service-table th:nth-child(1),
+.contract-service-table td:nth-child(1) {
+    width: 20%;
+}
+
+.contract-service-table th:nth-child(2),
+.contract-service-table td:nth-child(2) {
+    width: 9%;
+}
+
+.contract-service-table th:nth-child(3),
+.contract-service-table td:nth-child(3) {
+    width: 14%;
+}
+
+.contract-service-table th:nth-child(4),
+.contract-service-table td:nth-child(4),
+.contract-service-table th:nth-child(5),
+.contract-service-table td:nth-child(5) {
+    width: 16%;
+}
+
+.contract-service-table th:nth-child(6),
+.contract-service-table td:nth-child(6) {
+    width: 15%;
+}
+
+.contract-service-table th:last-child,
+.contract-service-table td:last-child {
+    width: 5%;
+   
+}
+
+.contract-service-table-actions {
+    justify-content: flex-end;
 }

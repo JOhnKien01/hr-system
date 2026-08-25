@@ -9,7 +9,7 @@ import Settings from "../pages/Settings";
 import UnderMaintenance from "../pages/UnderMaintenance";
 import ResetPassword from "../pages/ResetPassword";
 import ProfileSetting from "../pages/ProfileSetting";
-import DisplaySettings from "../pages/DisplaySettings";
+import DisplaySettings from "../components/DisplaySettings";
 import BackupRecoveryPage from "../pages/BackupRecoveryPage";
 import ContactItSupport from "../pages/ContactItSupport";
 import NotFound from "../pages/NotFound";
@@ -37,7 +37,7 @@ export const router = createBrowserRouter([
       
       {
         path: "/register",
-        element: <ServiceRecord />
+        element: <Register />
       },
 
       {

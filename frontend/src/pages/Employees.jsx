@@ -428,11 +428,11 @@ export default function EmployeesPage() {
       {loading ? (
         <EmployeeLoader />
       ) : (
-        <div className="page-shell">
+        <div className="employees-page-shell">
 
         <div className="employees-page-header">
 
-          <h2 className="page-title employees-page-title">
+          <h1 className="employees-page-title">
 
             <span>
               Employees
@@ -442,7 +442,7 @@ export default function EmployeesPage() {
               {totalEmployees}
             </span>
 
-          </h2>
+          </h1>
 
           <button
             type="button"

@@ -1,8 +1,10 @@
 import {
+  Camera,
   Trash2,
   Pencil,
   ArrowUp,
 } from "lucide-react";
+import { useRef, useState } from "react";
 
 
 export default function ProfileHeader({
@@ -12,6 +14,21 @@ export default function ProfileHeader({
   onPromote,
   onDelete,
 }) {
+  const fileInputRef = useRef(null);
+  const [photo, setPhoto] = useState(employee.photo);
+
+  const getInitials = () => {
+    const nameParts = employee.fullName?.trim().split(/\s+/).filter(Boolean) || [];
+    return `${nameParts[0]?.[0] || ""}${nameParts[nameParts.length - 1]?.[0] || ""}`.toUpperCase();
+  };
+
+  const handlePhotoChange = (event) => {
+    const selectedFile = event.target.files?.[0];
+
+    if (selectedFile) {
+      setPhoto(URL.createObjectURL(selectedFile));
+    }
+  };
 
   return (
 
@@ -24,22 +41,43 @@ export default function ProfileHeader({
 
       <div className="profile-left">
 
-        <div className="profile-avatar">
+        <div className="profile-avatar-wrap">
+          <div className="profile-avatar">
 
-          {employee.photo ? (
+          {photo ? (
 
             <img
-              src={employee.photo}
-              alt={employee.fullName}
+              src={photo}
+              alt={`${employee.fullName} profile`}
             />
 
           ) : (
 
             <span>
-              {employee.initials}
+              {getInitials()}
             </span>
 
           )}
+
+          </div>
+
+          <button
+            type="button"
+            className="profile-photo-button"
+            aria-label="Change profile picture"
+            title="Change profile picture"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Camera size={16} />
+          </button>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="profile-photo-input"
+            onChange={handlePhotoChange}
+          />
 
         </div>
 
