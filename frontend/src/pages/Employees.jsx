@@ -7,8 +7,8 @@ import EmployeeLoader from "../components/EmployeeLoader";
 
 import {
   getAllEmployees,
-  getDropdownOptions,
-  deleteEmployee,
+  
+  
 } from "../api/employeeApi";
 
 import { Helmet } from "react-helmet-async";
@@ -47,20 +47,7 @@ export default function EmployeesPage() {
   // gray itself out mid-request instead of the click feeling like a no-op.
   const [deletingIds, setDeletingIds] = useState(() => new Set());
 
-  const [
-    operatingUnitOptions,
-    setOperatingUnitOptions,
-  ] = useState([]);
 
-  const [
-    statusOptions,
-    setStatusOptions,
-  ] = useState([]);
-
-  const [
-    placeOfAssignmentOptions,
-    setPlaceOfAssignmentOptions,
-  ] = useState([]);
 
 
   // ==========================================
@@ -121,34 +108,7 @@ export default function EmployeesPage() {
 
     async function loadFilterOptions() {
 
-      try {
-
-        const data = await getDropdownOptions();
-
-        if (cancelled) return;
-
-        setOperatingUnitOptions(
-          data.operatingUnits
-        );
-
-        setStatusOptions(
-          data.employmentStatuses
-        );
-
-        setPlaceOfAssignmentOptions(
-          data.placesOfAssignment
-        );
-
-      } catch (err) {
-
-        if (!cancelled) {
-          console.error(
-            "Failed to load filter options:",
-            err
-          );
-        }
-
-      }
+      
 
     }
 
@@ -182,16 +142,9 @@ export default function EmployeesPage() {
 
     try {
 
-      await deleteEmployee(employeeId);
+      true
 
-      setEmployees(
-        (currentEmployees) =>
-          currentEmployees.filter(
-            (employee) =>
-              employee.employee_id !==
-              employeeId
-          )
-      );
+     
 
     } catch (err) {
 
@@ -385,15 +338,7 @@ export default function EmployeesPage() {
   // up instead of silently disappearing.
   // ==========================================
 
-  const statusStats = statusOptions.map(
-    (option) => ({
-      label: option.employment_status_name,
-      count:
-        employeeStats.byStatus[
-          option.employment_status_name
-        ] || 0,
-    })
-  );
+
 
 
   // ==========================================
@@ -502,7 +447,7 @@ export default function EmployeesPage() {
             </span>
           </button>
 
-          {statusStats.map((stat) => (
+         
 
             <button
               type="button"
@@ -510,23 +455,18 @@ export default function EmployeesPage() {
                 "stat-chip stat-chip-status" +
                 (status === stat.label ? " stat-chip-active" : "")
               }
-              key={stat.label}
-              title={
-                status === stat.label
-                  ? `Click to remove ${stat.label} filter`
-                  : `Filter by ${stat.label}`
-              }
-              onClick={() => setStatus(status === stat.label ? "" : stat.label)}
+            
+            
             >
               <span className="stat-chip-label">
-                {stat.label}
+              
               </span>
               <span className="stat-chip-value">
-                {stat.count}
+               
               </span>
             </button>
 
-          ))}
+        
 
         </div>
 
@@ -568,17 +508,7 @@ export default function EmployeesPage() {
 
             setSex={setSex}
 
-            operatingUnitOptions={
-              operatingUnitOptions
-            }
-
-            statusOptions={
-              statusOptions
-            }
-
-            placeOfAssignmentOptions={
-              placeOfAssignmentOptions
-            }
+           
 
             onAddEmployee={() =>
               setIsOpen(true)
