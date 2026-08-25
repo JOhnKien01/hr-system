@@ -1,13 +1,8 @@
 import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import DashboardLoader from "../components/DashboardLoader"; 
+import DashboardLoader from "../components/DashboardLoader";
 
-import {
-  Users,
-  UserCheck,
-  Briefcase,
-  TrendingUp,
-} from "lucide-react";
+import { Users, UserCheck, Briefcase, TrendingUp } from "lucide-react";
 
 import {
   Chart as ChartJS,
@@ -21,10 +16,7 @@ import {
   Legend,
 } from "chart.js";
 
-import {
-  Bar,
-  Doughnut,
-} from "react-chartjs-2";
+import { Bar, Doughnut } from "react-chartjs-2";
 
 import { getDashboardStats } from "../api/employeeApi";
 
@@ -38,11 +30,10 @@ ChartJS.register(
   PointElement,
   LineElement,
   Tooltip,
-  Legend
+  Legend,
 );
 
 export default function Dashboard() {
-
   const [statistics, setStatistics] = useState({
     totalEmployees: 0,
     permanent: 0,
@@ -125,14 +116,14 @@ export default function Dashboard() {
         <div className="dashboard-header">
           <div>
             <h1>Human Resource Overview</h1>
-        
           </div>
         </div>
 
         {loading && (
-          <DashboardLoader 
-          title="Loading Dashboard..."
-          message="Loading employee information..." />
+          <DashboardLoader
+            title="Loading Dashboard..."
+            message="Loading employee information..."
+          />
         )}
 
         {error && <div className="dashboard-error">{error}</div>}
@@ -196,7 +187,10 @@ export default function Dashboard() {
                       plugins: {
                         legend: {
                           position: "bottom",
-                          labels: { font: { family: "Arial", size: 13 }, padding: 15 },
+                          labels: {
+                            font: { family: "Arial", size: 13 },
+                            padding: 15,
+                          },
                         },
                       },
                     }}
@@ -218,7 +212,10 @@ export default function Dashboard() {
                       plugins: { legend: { display: false } },
                       scales: {
                         x: { ticks: { font: { family: "Arial" } } },
-                        y: { beginAtZero: true, ticks: { font: { family: "Arial" } } },
+                        y: {
+                          beginAtZero: true,
+                          ticks: { font: { family: "Arial" } },
+                        },
                       },
                     }}
                   />
@@ -238,7 +235,9 @@ export default function Dashboard() {
                     options={{
                       responsive: true,
                       maintainAspectRatio: false,
-                      layout: { padding: { top: 10, bottom: 15, left: 10, right: 10 } },
+                      layout: {
+                        padding: { top: 10, bottom: 15, left: 10, right: 10 },
+                      },
                       plugins: {
                         legend: {
                           position: "bottom",
