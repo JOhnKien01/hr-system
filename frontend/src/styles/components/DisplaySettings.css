@@ -1,0 +1,174 @@
+/* ==========================================
+   DISPLAY SETTINGS
+========================================== */
+
+.display-settings-page {
+    max-width: 700px;
+}
+
+.display-header {
+    margin-bottom: 24px;
+}
+
+.display-header h1 {
+    margin: 0 0 6px 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.display-header p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--text-secondary);
+}
+
+/* ==========================================
+   DISPLAY CARD
+========================================== */
+
+.display-card {
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background: var(--bg-secondary);
+    padding: 20px 24px;
+    margin-bottom: 16px;
+    transition:
+        background 0.3s ease,
+        border-color 0.3s ease;
+}
+
+.display-card-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.display-card-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--primary-light);
+    color: var(--primary-color);
+    flex-shrink: 0;
+}
+
+.display-card-header h2 {
+    margin: 0 0 4px 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.display-card-header p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+/* ==========================================
+   THEME GRID
+========================================== */
+
+.theme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 12px;
+}
+
+.theme-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    border: 2px solid var(--border-color);
+    border-radius: 14px;
+    background: var(--bg-primary);
+    cursor: pointer;
+    transition:
+        border-color 0.2s ease,
+        transform 0.15s ease,
+        box-shadow 0.2s ease;
+}
+
+.theme-card:hover {
+    border-color: var(--primary-color);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.theme-card-active {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.theme-card-preview {
+    width: 100%;
+    height: 64px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+}
+
+.theme-card-mini-header {
+    height: 16px;
+    width: 100%;
+}
+
+.theme-card-mini-row {
+    display: flex;
+    flex: 1;
+    gap: 2px;
+    padding: 3px;
+}
+
+.theme-card-mini-sidebar {
+    width: 28%;
+    border-radius: 4px;
+}
+
+.theme-card-mini-content {
+    flex: 1;
+    border-radius: 4px;
+}
+
+.theme-card-info {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 600px) {
+
+    .theme-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+    }
+
+    .theme-card {
+        padding: 8px;
+    }
+
+    .theme-card-preview {
+        height: 50px;
+    }
+
+    .display-card {
+        padding: 16px;
+    }
+}

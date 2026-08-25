@@ -2,20 +2,23 @@
    CONTRACT OF SERVICE PAGE
 ========================================================= */
 
-.contract-service-page {
+.contract-service-page-shell {
+    height: calc(100vh - 70px);
+    min-height: 0;
     width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    min-height: 100%;
     box-sizing: border-box;
-    padding: 20px 24px;
+
+    padding: 20px 24px 12px;
+
+    display: flex;
+    flex-direction: column;
+
+    overflow: hidden;
+
     background: var(--bg-primary);
     color: var(--text-primary);
+
     font-family: Arial, sans-serif;
-    overflow: hidden;
-    transition:
-        background 0.3s ease,
-        color 0.3s ease;
 }
 
 
@@ -25,14 +28,13 @@
 
 .contract-service-page-header {
     width: 100%;
+    flex: 0 0 auto;
 
     display: flex;
-
     align-items: center;
     justify-content: space-between;
 
     gap: 16px;
-
     margin-bottom: 12px;
 }
 
@@ -43,11 +45,9 @@
 
 .contract-service-title-row {
     display: flex;
-
     align-items: center;
 
     gap: 10px;
-
     min-width: 0;
 }
 
@@ -61,12 +61,10 @@
 
     color: var(--text-primary);
 
-    font-size: 30px;
-
+    font-size: 25px;
     font-weight: 700;
 
     line-height: 1.2;
-
     letter-spacing: -0.5px;
 }
 
@@ -77,7 +75,6 @@
 
 .contract-service-total-number {
     display: inline-flex;
-
     align-items: center;
     justify-content: center;
 
@@ -85,17 +82,14 @@
     height: 36px;
 
     padding: 0 12px;
-
     box-sizing: border-box;
 
     border-radius: 999px;
 
     background: #e6f1fb;
-
     color: #185fa5;
 
     font-size: 18px;
-
     font-weight: 800;
 
     line-height: 1;
@@ -103,34 +97,27 @@
 
 
 /* =========================================================
-   ADD EMPLOYEE BUTTON
+   ADD CONTRACT BUTTON
 ========================================================= */
 
 .contract-service-add-button {
     display: inline-flex;
-
     align-items: center;
     justify-content: center;
 
     gap: 7px;
 
-    height: 48px;
+    padding: 10px 20px;
 
-    padding: 0 22px;
+    border: 1px solid #185fa5;
+    border-radius: 20px;
 
-    border: none;
-
-    border-radius: 999px;
-
-    background: #1767ad;
-
+    background: #185fa5;
     color: #ffffff;
 
     font-family: Arial, sans-serif;
-
-    font-size: 12px;
-
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 500;
 
     white-space: nowrap;
 
@@ -138,23 +125,22 @@
 
     transition:
         background 0.2s ease,
-        transform 0.15s ease,
+        border-color 0.2s ease,
+        transform 0.2s ease,
         box-shadow 0.2s ease;
 }
 
-
 .contract-service-add-button:hover {
-    background: #145d9d;
+    background: #0c447c;
+    border-color: #0c447c;
 
     box-shadow:
-        0 4px 12px rgba(23, 103, 173, 0.18);
+        0 5px 12px rgba(24, 95, 165, 0.25);
 }
-
 
 .contract-service-add-button:active {
-    transform: scale(0.98);
+    transform: scale(0.97);
 }
-
 
 .contract-service-add-button:focus-visible {
     outline: none;
@@ -169,13 +155,14 @@
 ========================================================= */
 
 .contract-service-stats-row {
-    display: flex;
+    flex: 0 0 auto;
 
+    display: flex;
     align-items: center;
 
     flex-wrap: wrap;
 
-    gap: 10px;
+    gap: 15px;
 
     margin: 10px 0 18px;
 }
@@ -190,16 +177,11 @@
 
     align-items: center;
 
-    gap: 9px;
+    gap: 6px;
 
-    min-height: 44px;
-
-    box-sizing: border-box;
-
-    padding: 0 17px;
+    padding: 6px 12px;
 
     border: 1px solid var(--border-color);
-
     border-radius: 999px;
 
     background: var(--bg-secondary);
@@ -207,13 +189,27 @@
     color: var(--text-primary);
 
     font-family: Arial, sans-serif;
+    font-size: 12px;
 
-    font-size: 14px;
+    cursor: pointer;
 
     transition:
-        background 0.3s ease,
-        border-color 0.3s ease,
-        color 0.3s ease;
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        transform 0.15s ease,
+        box-shadow 0.2s ease;
+}
+
+
+.contract-stat-chip:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+
+.contract-stat-chip:active {
+    transform: scale(0.97);
 }
 
 
@@ -223,7 +219,6 @@
 
 .contract-stat-label {
     color: var(--text-muted);
-
     font-weight: 600;
 }
 
@@ -234,21 +229,18 @@
 
 .contract-stat-value {
     color: var(--text-primary);
-
     font-weight: 800;
 }
 
 
 /* =========================================================
-   ACTIVE
+   JOB ORDER
 ========================================================= */
 
 .contract-stat-active {
     border-color: #bfdbfe;
-
     background: #f5f9ff;
 }
-
 
 .contract-stat-active .contract-stat-value {
     color: #185fa5;
@@ -256,18 +248,36 @@
 
 
 /* =========================================================
-   EXPIRED
+   CONTRACT OF SERVICE
 ========================================================= */
 
 .contract-stat-expired {
     border-color: #fecaca;
-
     background: #fff7f7;
 }
 
-
 .contract-stat-expired .contract-stat-value {
     color: #dc2626;
+}
+
+
+/* =========================================================
+   MAIN CONTENT AREA
+   Toolbar + Table
+========================================================= */
+
+.contract-service-content {
+    flex: 1 1 auto;
+
+    min-height: 0;
+    min-width: 0;
+
+    width: 100%;
+
+    display: flex;
+    flex-direction: column;
+
+    overflow: hidden;
 }
 
 
@@ -276,15 +286,16 @@
 ========================================================= */
 
 .contract-service-toolbar {
+    flex: 0 0 auto;
+
     width: 100%;
 
     display: flex;
-
     align-items: center;
 
     gap: 14px;
 
-    margin: 0 0 18px;
+    margin: 0 0 12px;
 
     font-family: Arial, sans-serif;
 }
@@ -296,7 +307,6 @@
 
 .contract-service-search {
     flex: 1 1 auto;
-
     min-width: 0;
 }
 
@@ -307,7 +317,6 @@
 
 .contract-service-search-input {
     width: 100%;
-
     height: 48px;
 
     box-sizing: border-box;
@@ -315,17 +324,14 @@
     padding: 0 19px;
 
     border: 1px solid #dbe4ee;
-
     border-radius: 999px;
 
     outline: none;
 
     background: var(--bg-secondary);
-
     color: var(--text-primary);
 
     font-family: Arial, sans-serif;
-
     font-size: 16px;
 
     transition:
@@ -342,7 +348,6 @@
 
 .contract-service-search-input::placeholder {
     color: #58708a;
-
     opacity: 1;
 }
 
@@ -387,7 +392,6 @@
 
 .contract-service-filter-select {
     width: 100%;
-
     height: 48px;
 
     box-sizing: border-box;
@@ -395,7 +399,6 @@
     padding: 0 44px 0 18px;
 
     border: 1px solid #dbe4ee;
-
     border-radius: 999px;
 
     outline: none;
@@ -404,11 +407,9 @@
     -webkit-appearance: none;
 
     background-color: var(--bg-secondary);
-
     color: var(--text-primary);
 
     font-family: Arial, sans-serif;
-
     font-size: 16px;
 
     cursor: pointer;
@@ -452,7 +453,6 @@
     position: absolute;
 
     right: 19px;
-
     top: 50%;
 
     width: 8px;
@@ -475,8 +475,70 @@
 
 .contract-service-filter-select option {
     background: var(--bg-secondary);
-
     color: var(--text-primary);
+}
+
+
+/* =========================================================
+   IMPORTANT:
+   TABLE AREA
+
+   The ContractofServiceTable component should have a wrapper
+   that can receive the remaining height.
+
+   This class targets common table wrappers inside the component.
+========================================================= */
+
+.contract-service-content > *:last-child {
+    flex: 1 1 auto;
+
+    min-height: 0;
+    min-width: 0;
+
+    width: 100%;
+}
+
+
+/* =========================================================
+   TABLE SCROLL CONTAINER
+
+   These selectors allow the table's internal container to
+   become the ONLY vertically scrollable section.
+========================================================= */
+
+.contract-service-content .table-container,
+.contract-service-content .contract-service-table-container,
+.contract-service-content .contract-table-container,
+.contract-service-content .table-wrapper,
+.contract-service-content .contract-service-table-wrapper {
+    flex: 1 1 auto;
+
+    min-height: 0;
+    min-width: 0;
+
+    height: 100%;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    padding-bottom: 8px;
+
+    box-sizing: border-box;
+
+    scrollbar-width: thin;
+}
+
+
+/* =========================================================
+   TABLE ITSELF
+========================================================= */
+
+.contract-service-content table {
+    width: 100%;
+    min-width: 0;
+
+    border-collapse: separate;
+    border-spacing: 0;
 }
 
 
@@ -486,27 +548,22 @@
 
 @media (max-width: 1100px) {
 
-    .contract-service-page {
-        padding: 18px;
+    .contract-service-page-shell {
+        padding: 18px 18px 10px;
     }
-
 
     .contract-service-toolbar {
         flex-wrap: wrap;
     }
 
-
     .contract-service-search {
         flex: 1 1 100%;
     }
 
-
     .contract-service-filter {
         flex: 1 1 calc(50% - 7px);
-
         width: auto;
     }
-
 }
 
 
@@ -517,21 +574,17 @@
 @media (max-width: 900px) {
 
     .contract-service-page-title {
-        font-size: 30px;
+        font-size: 25px;
     }
-
 
     .contract-service-toolbar {
         gap: 10px;
     }
 
-
     .contract-service-filter {
         flex: 1 1 calc(50% - 5px);
-
         width: auto;
     }
-
 }
 
 
@@ -541,26 +594,25 @@
 
 @media (max-width: 600px) {
 
-    .contract-service-page {
-        padding: 14px;
-    }
+    .contract-service-page-shell {
+        height: calc(100vh - 95px);
 
+        padding: 14px 14px 8px;
+    }
 
     .contract-service-page-header {
         align-items: flex-start;
+        flex-direction: column;
 
         gap: 12px;
     }
-
 
     .contract-service-page-title {
         font-size: 24px;
     }
 
-
     .contract-service-total-number {
         min-width: 32px;
-
         height: 30px;
 
         padding: 0 9px;
@@ -568,72 +620,49 @@
         font-size: 15px;
     }
 
-
     .contract-service-add-button {
-        height: 42px;
-
-        padding: 0 15px;
-
-        font-size: 13px;
+        width: 100%;
+        justify-content: center;
     }
-
-
-    .contract-service-add-button svg {
-        width: 15px;
-        height: 15px;
-    }
-
 
     .contract-service-stats-row {
-        gap: 8px;
-
+        gap: 15px;
         margin-bottom: 14px;
     }
 
-
     .contract-stat-chip {
-        min-height: 40px;
+        padding: 7px 12px;
 
-        padding: 0 13px;
-
-        font-size: 13px;
+        font-size: 12px;
     }
-
 
     .contract-service-toolbar {
         flex-direction: column;
-
         align-items: stretch;
 
         gap: 10px;
-    }
 
+        margin-bottom: 10px;
+    }
 
     .contract-service-search {
         width: 100%;
     }
 
-
     .contract-service-search-input {
         height: 46px;
-
         font-size: 14px;
     }
-
 
     .contract-service-filter {
         width: 100%;
-
         flex: none;
     }
 
-
     .contract-service-filter-select {
         height: 46px;
-
         font-size: 14px;
     }
-
 }
 
 
@@ -643,43 +672,31 @@
 
 @media (max-width: 400px) {
 
-    .contract-service-page {
-        padding: 12px;
+    .contract-service-page-shell {
+        padding: 12px 12px 7px;
     }
-
 
     .contract-service-page-header {
         flex-direction: column;
-
         align-items: stretch;
     }
-
 
     .contract-service-title-row {
         gap: 8px;
     }
 
-
     .contract-service-page-title {
         font-size: 22px;
     }
 
-
-    .contract-service-add-button {
-        width: 100%;
-    }
-
-
     .contract-service-total-number {
         min-width: 29px;
-
         height: 27px;
 
         padding: 0 8px;
 
         font-size: 13px;
     }
-
 }
 
 
@@ -689,14 +706,12 @@
 
 [data-theme="dark"] .contract-service-total-number {
     background: #1e3a5f;
-
     color: #93c5fd;
 }
 
 
 [data-theme="dark"] .contract-stat-active {
     background: #1e293b;
-
     border-color: #1e3a5f;
 }
 
@@ -708,7 +723,6 @@
 
 [data-theme="dark"] .contract-stat-expired {
     background: #3b1d1d;
-
     border-color: #5f2525;
 }
 
@@ -728,68 +742,134 @@
     border-color: #aab8c8;
 }
 
-/* =========================================================
-   ADD CONTRACT BUTTON
-========================================================= */
+/* Match the Employees page layout and toolbar rhythm. */
+.contract-service-page-shell {
+    padding: 20px 24px;
+}
 
-.contract-service-add-button {
-    display: inline-flex;
+.contract-service-page-header {
+    gap: 12px;
+    margin-bottom: 12px;
+}
 
-    align-items: center;
+.contract-service-title-row {
+    gap: 10px;
+}
 
-    justify-content: center;
+.contract-service-page-title {
+    letter-spacing: 0;
+}
 
-    height: 48px;
+.contract-service-total-number {
+    min-width: 50px;
+    height: 30px;
+    padding: 0 9px;
+    font-size: 20px;
+}
 
-    padding: 0 22px;
+.contract-service-stats-row {
+    gap: 15px;
+    margin: 0 0 12px;
+}
 
+.contract-service-content {
+    padding: 16px 0;
+    box-sizing: border-box;
+}
+
+.contract-service-toolbar {
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.contract-service-search {
+    min-width: 200px;
+}
+
+.contract-service-search-input {
+    height: auto;
+    padding: 10px 14px;
+    font-size: 14px;
+}
+
+.contract-service-filter {
+    flex: 0 0 auto;
+    width: auto;
+}
+
+.contract-service-filter-select {
+    height: auto;
+    padding: 10px 34px 10px 14px;
+    font-size: 14px;
+}
+
+.contract-service-table {
+    min-width: 0;
+}
+
+.contract-service-table th {
+    padding: 15px;
+}
+
+.contract-service-table td {
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.contract-service-view-button {
+    display: none;
+}
+
+.contract-service-delete-button {
+    width: 32px;
+    height: 32px;
+    padding: 0;
     border: none;
-
-    border-radius: 999px;
-
-    background: #1f68ad;
-
-    color: #ffffff;
-
-    font-family: Arial, sans-serif;
-
-    font-size: 15px;
-
-    font-weight: 600;
-
-    cursor: pointer;
-
-    white-space: nowrap;
-
-    transition:
-        background 0.2s ease,
-        transform 0.15s ease;
+    border-radius: 7px;
+    background: transparent;
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.85);
 }
 
-.contract-service-add-button:hover {
-    background: #185a97;
+.contract-service-clickable-row:hover .contract-service-delete-button {
+    opacity: 1;
+    visibility: visible;
+    transform: scale(1);
 }
 
-.contract-service-add-button:active {
-    transform: scale(0.98);
+.contract-service-delete-button:active {
+    transform: scale(0.92);
 }
 
-
-/* =========================================================
-   HEADER RESPONSIVE
-========================================================= */
-
-@media (max-width: 600px) {
-
-    .contract-service-page-header {
-        align-items: flex-start;
-
-        flex-direction: column;
-
-        gap: 12px;
+@media (max-width: 1100px) {
+    .contract-service-page-shell {
+        padding: 20px 18px;
     }
 
-    .contract-service-add-button {
-        width: 100%;
+    .contract-service-search {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .contract-service-filter {
+        flex: 1 1 calc(50% - 6px);
+        min-width: 140px;
+    }
+}
+
+@media (max-width: 768px) {
+    .contract-service-page-shell {
+        padding: 20px 14px;
+    }
+
+    .contract-service-toolbar {
+        gap: 8px;
+    }
+
+    .contract-service-filter {
+        flex: 1 1 100%;
+        min-width: 0;
     }
 }

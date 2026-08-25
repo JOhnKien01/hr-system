@@ -1,8 +1,9 @@
 import {
-  Download,
+  Camera,
   Pencil,
   X,
 } from "lucide-react";
+import { useRef, useState } from "react";
 
 export default function ContractServiceProfileHeader({
   employee,
@@ -10,6 +11,28 @@ export default function ContractServiceProfileHeader({
   onEdit,
   onCancel,
 }) {
+  const fileInputRef = useRef(null);
+  const [photo, setPhoto] = useState(employee.photo);
+
+  const getInitials = () => {
+    const firstName = employee.firstName?.trim();
+    const lastName = employee.lastName?.trim();
+
+    if (firstName || lastName) {
+      return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase();
+    }
+
+    const nameParts = employee.fullName?.trim().split(/\s+/).filter(Boolean) || [];
+    return `${nameParts[0]?.[0] || ""}${nameParts.at(-1)?.[0] || ""}`.toUpperCase();
+  };
+
+  const handlePhotoChange = (event) => {
+    const selectedFile = event.target.files?.[0];
+
+    if (selectedFile) {
+      setPhoto(URL.createObjectURL(selectedFile));
+    }
+  };
 
   const getStatusClass = (status) => {
     switch (
@@ -36,28 +59,37 @@ export default function ContractServiceProfileHeader({
 
       <div className="contract-profile-left">
 
-        <div className="contract-profile-avatar">
+        <div className="contract-profile-avatar-wrap">
+          <div className="contract-profile-avatar">
 
-          {employee.photo ? (
+          {photo ? (
             <img
-              src={employee.photo}
-              alt={employee.fullName}
+              src={photo}
+              alt={`${employee.fullName} profile`}
             />
           ) : (
-            <span>
-              {employee.fullName
-                ?.split(" ")
-                .filter(Boolean)
-                .map(
-                  (name) =>
-                    name[0]
-                )
-                .join("")
-                .slice(0, 2)
-                .toUpperCase()}
-            </span>
+            <span>{getInitials()}</span>
           )}
 
+          </div>
+
+          <button
+            type="button"
+            className="contract-profile-photo-button"
+            aria-label="Change profile picture"
+            title="Change profile picture"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Camera size={15} />
+          </button>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="contract-profile-photo-input"
+            onChange={handlePhotoChange}
+          />
         </div>
 
 
@@ -97,16 +129,6 @@ export default function ContractServiceProfileHeader({
       ================================================= */}
 
      <div className="contract-profile-right">
-
-{/*       <button
-          type="button"
-          className="contract-profile-btn export-btn"
-        >
-          <Download size={18} />
-
-          Export
-        </button>*/}
-
 
         {!isEditing ? (
           <button

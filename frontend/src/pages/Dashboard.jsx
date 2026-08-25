@@ -51,7 +51,7 @@ export default function Dashboard() {
   });
 
   const [employeeStatus, setEmployeeStatus] = useState([]);
-  const [operatingUnits, setOperatingUnits] = useState([]);
+  const [placesOfAssignment, setPlacesOfAssignment] = useState([]);
   const [gender, setGender] = useState([]);
   const [upcomingBirthdays, setUpcomingBirthdays] = useState([]);
   const [recentPromotions, setRecentPromotions] = useState([]);
@@ -65,9 +65,9 @@ export default function Dashboard() {
         const data = await getDashboardStats();
 
         setStatistics(data.statistics);
-        setEmployeeStatus(data.employeeStatus);
-        setOperatingUnits(data.operatingUnits);
-        setGender(data.gender);
+        setEmployeeStatus(data.employeeStatus ?? []);
+        setPlacesOfAssignment(data.placesOfAssignment ?? []);
+        setGender(data.gender ?? []);
         setUpcomingBirthdays(data.upcomingBirthdays);
         setRecentPromotions(data.recentPromotions);
       } catch (error) {
@@ -92,12 +92,12 @@ export default function Dashboard() {
     ],
   };
 
-  const operatingUnitChart = {
-    labels: operatingUnits.map((item) => item.label),
+  const placeOfAssignmentChart = {
+    labels: placesOfAssignment.map((item) => item.label),
     datasets: [
       {
         label: "Employees",
-        data: operatingUnits.map((item) => item.count),
+        data: placesOfAssignment.map((item) => item.count),
         backgroundColor: "#2563eb",
         borderRadius: 8,
       },
@@ -206,12 +206,12 @@ export default function Dashboard() {
 
               <div className="dashboard-card">
                 <div className="card-header">
-                  <h3>Employees by Operating Unit</h3>
+                  <h3>Employees by Place of Assignment</h3>
                   <span>Current Workforce</span>
                 </div>
                 <div className="chart-container">
                   <Bar
-                    data={operatingUnitChart}
+                    data={placeOfAssignmentChart}
                     options={{
                       responsive: true,
                       maintainAspectRatio: false,

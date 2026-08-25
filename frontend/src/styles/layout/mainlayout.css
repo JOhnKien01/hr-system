@@ -1,13 +1,24 @@
 /* ===========================
    GLOBAL FONT
+   Base size is set once on <html>;
+   everything else inherits from it.
+   Components control their own sizes.
 =========================== */
 
-html,
-body,
-#root,
-* {
+html {
     font-family: var(--font-family);
     font-size: var(--font-size);
+}
+
+body {
+    margin: 0;
+    font-family: inherit;
+    font-size: inherit;
+}
+
+#root {
+    font-family: inherit;
+    font-size: inherit;
 }
 
 
