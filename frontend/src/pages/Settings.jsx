@@ -1,7 +1,6 @@
 import { Helmet } from "react-helmet-async";
 import ProfileSetting from "./ProfileSetting";
 import { useNavigate } from "react-router-dom";
-import { Helmet } from "react-helmet-async";
 import { User, Monitor, DatabaseBackup, Shield } from "lucide-react";
 import "../styles/pages/Settings.css";
 

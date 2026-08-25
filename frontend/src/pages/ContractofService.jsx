@@ -6,7 +6,7 @@ import ContractofServiceToolbar from "../components/ContractofServiceToolbar";
 import ContractofServiceTable from "../components/ContractofServiceTable";
 import ContractServiceAddForm from "../components/ContractServiceAddForm";
 
-import "../styles/pages/ContractOfService.css";
+import "../styles/pages/ContractofService.css";
 
 // =========================================================
 // TEMPORARY CONTRACT DATA
@@ -240,7 +240,7 @@ export default function ContractOfService() {
         </title>
       </Helmet>
 
-      <div className="contract-service-page">
+      <div className="contract-service-page-shell">
 
         {/* =================================================
             PAGE HEADER
@@ -275,7 +275,7 @@ export default function ContractOfService() {
             />
 
             <span>
-              Add Contract of Service
+              Add Contract of Service / Job Order
             </span>
           </button>
 
@@ -287,21 +287,8 @@ export default function ContractOfService() {
 
         <div className="contract-service-stats-row">
 
-          {/* TOTAL */}
 
-          <div className="contract-stat-chip">
-
-            <span className="contract-stat-label">
-              Total
-            </span>
-
-            <span className="contract-stat-value">
-              {contracts.length}
-            </span>
-
-          </div>
-
-          {/* ACTIVE */}
+          {/* joborder */}
 
           <div className="contract-stat-chip contract-stat-active">
 
@@ -315,7 +302,7 @@ export default function ContractOfService() {
 
           </div>
 
-          {/* EXPIRED */}
+          {/* contractofservie */}
 
           <div className="contract-stat-chip contract-stat-expired">
 
@@ -332,10 +319,12 @@ export default function ContractOfService() {
         </div>
 
         {/* =================================================
-            CONTRACT SERVICE TOOLBAR
+            SCROLLABLE CONTENT (toolbar + table)
         ================================================= */}
 
-        <ContractofServiceToolbar
+        <div className="contract-service-content">
+
+          <ContractofServiceToolbar
           search={search}
           setSearch={setSearch}
 
@@ -359,6 +348,8 @@ export default function ContractOfService() {
           emptyMessage="No Contract of Service records found."
           onDelete={handleDelete}
         />
+
+        </div>
 
       </div>
 

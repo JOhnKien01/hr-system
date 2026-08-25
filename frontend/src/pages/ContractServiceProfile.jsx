@@ -39,10 +39,12 @@ export default function ContractServiceProfile() {
     engagementDate: "2025-01-15",
     separationDate: "2025-12-31",
 
-    status: "Job Order",
+    status: "Contract of Service",
     eligibility: "N/A",
 
     reasonForSeparation: "Did Not Renew Contract",
+
+    remark: "",
 
     email: "maria.cruz@example.com",
     phoneNumber: "09123456789",
@@ -145,19 +147,34 @@ export default function ContractServiceProfile() {
   const renderInput = (
     field,
     type = "text"
-  ) => (
-    <input
-      type={type}
-      value={editedEmployee[field] || ""}
-      onChange={(event) =>
-        handleChange(
-          field,
-          event.target.value
-        )
-      }
-      className="contract-profile-input"
-    />
-  );
+  ) => {
+    if (type === "textarea") {
+      return (
+        <textarea
+          value={editedEmployee[field] || ""}
+          onChange={(event) =>
+            handleChange(field, event.target.value)
+          }
+          className="contract-profile-textarea"
+          rows={4}
+        />
+      );
+    }
+
+    return (
+      <input
+        type={type}
+        value={editedEmployee[field] || ""}
+        onChange={(event) =>
+          handleChange(
+            field,
+            event.target.value
+          )
+        }
+        className="contract-profile-input"
+      />
+    );
+  };
 
   /*
   =========================================================
@@ -387,6 +404,15 @@ export default function ContractServiceProfile() {
                 isEditing={isEditing}
                 displayValue={displayValue}
                 renderSelect={renderSelect}
+              />
+
+              <ContractInfoRow
+                label="Remark"
+                field="remark"
+                type="textarea"
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderInput={renderInput}
               />
 
             </div>
