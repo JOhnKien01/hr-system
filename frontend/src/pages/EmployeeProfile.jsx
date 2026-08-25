@@ -36,7 +36,8 @@ export default function EmployeeProfile() {
   // EDIT STATE
   // =========================================================
 
-  const [isEditing, setIsEditing] = useState(false);
+  const [editingSection, setEditingSection] = useState(null); // "personal" | "plantilla" | "suspension" | "contact" | null
+  const isEditing = Boolean(editingSection);
 
   // =========================================================
   // SAVE CONFIRMATION STATE
@@ -96,6 +97,12 @@ export default function EmployeeProfile() {
     residential_address: "",
   });
 
+
+  const [plantillaData, setPlantillaData] = useState ({
+    step: "",
+  });
+
+
   // =========================================================
   // EDITABLE SUSPENSION INFORMATION
   // =========================================================
@@ -151,6 +158,10 @@ export default function EmployeeProfile() {
           eligibility: data.eligibility || "",
         });
 
+        setPlantillaData({
+          step: data.step || ""
+        });
+
         // -----------------------------------------
         // CONTACT INFORMATION
         // -----------------------------------------
@@ -197,12 +208,22 @@ export default function EmployeeProfile() {
     };
   }, [id]);
 
+
+
   // =========================================================
   // HANDLE PERSONAL FIELD CHANGE
   // =========================================================
 
   const handlePersonalChange = (field, value) => {
     setPersonalData((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+  };
+
+
+   const handlePlantillaChange = (field, value) => {
+    setPlantillaData((previous) => ({
       ...previous,
       [field]: value,
     }));
@@ -234,8 +255,8 @@ export default function EmployeeProfile() {
   // EDIT BUTTON
   // =========================================================
 
-  const handleEdit = () => {
-    setIsEditing((previous) => !previous);
+  const handleEdit = (section) => {
+    setEditingSection(section);
   };
 
   // =========================================================
@@ -253,6 +274,7 @@ export default function EmployeeProfile() {
       await editEmployee(id, {
         ...personalData,
         ...contactData,
+        ...plantillaData,
         start_date: suspensionData.start_date,
         end_date: suspensionData.end_date,
         suspension_remarks: suspensionData.remarks,
@@ -262,7 +284,7 @@ export default function EmployeeProfile() {
 
       setEmployeeData(refreshed);
 
-      setIsEditing(false);
+      setEditingSection(null);
 
       setShowSaveConfirm(false);
     } catch (err) {
@@ -303,6 +325,11 @@ export default function EmployeeProfile() {
       eligibility: employeeData.eligibility || "",
     });
 
+    setPlantillaData({
+      step: employeeData.step || "",
+    });
+
+
     setContactData({
       email_address: employeeData.email_address || "",
 
@@ -324,7 +351,7 @@ export default function EmployeeProfile() {
       remarks: susp.remarks || "",
     });
 
-    setIsEditing(false);
+    setEditingSection(null);
   };
 
   // =========================================================
@@ -483,7 +510,7 @@ export default function EmployeeProfile() {
 
     salaryGrade: employeeData.salary_grade,
 
-    step: employeeData.step,
+    step: plantillaData.step,
 
     plantillaNo: employeeData.plantilla_item_no,
 
@@ -560,7 +587,7 @@ export default function EmployeeProfile() {
         <ProfileHeader
           employee={employee}
           onEdit={handleEdit}
-          isEditing={isEditing}
+          editingSection={editingSection}
           onPromote={() => setShowPromoteForm(true)}
           onDelete={handleDelete}
         />
@@ -582,7 +609,7 @@ export default function EmployeeProfile() {
             ================================================= */}
 
             <InfoCard title="Personal Information">
-              {isEditing ? (
+              {editingSection === "personal" ? (
                 <>
                   <div className="profile-edit-field">
                     <label>First Name</label>
@@ -725,21 +752,26 @@ export default function EmployeeProfile() {
             ================================================= */}
 
             <InfoCard title="Plantilla Information">
-              <InfoRow
-                label="Plantilla Item No."
-                value={employee.plantillaNo}
-              />
+  <InfoRow label="Plantilla Item No." value={employee.plantillaNo} />
+  <InfoRow label="Position Title" value={employee.position} />
+  <InfoRow label="Salary Grade" value={employee.salaryGrade} />
 
-              <InfoRow label="Position Title" value={employee.position} />
+  {editingSection === "plantilla" ? (
+    <div className="profile-edit-field">
+      <label>Step</label>
+      <input
+        type="text"
+        value={plantillaData.step}
+        onChange={(e) => handlePlantillaChange("step", e.target.value)}
+      />
+    </div>
+  ) : (
+    <InfoRow label="Step" value={employee.step} />
+  )}
 
-              <InfoRow label="Salary Grade" value={employee.salaryGrade} />
-
-              <InfoRow label="Step" value={employee.step} />
-
-              <InfoRow label="Type" value={employee.type} />
-
-              <InfoRow label="Level" value={employee.level} />
-            </InfoCard>
+  <InfoRow label="Type" value={employee.type} />
+  <InfoRow label="Level" value={employee.level} />
+</InfoCard>
 
             {/* =================================================
                 APPOINTMENT INFORMATION
@@ -763,7 +795,7 @@ export default function EmployeeProfile() {
 
               <div className="suspension-section">
                 <div className="suspension-duration-label">Suspension Duration</div>
-                {isEditing ? (
+                {editingSection == "suspension" ? (
                   <>
                     <div className="profile-edit-field">
                       <label>Start Date</label>
@@ -850,7 +882,7 @@ export default function EmployeeProfile() {
             ================================================= */}
 
             <InfoCard title="Contact Information">
-              {isEditing ? (
+              {editingSection === "contact" ? (
                 <>
                   <div className="profile-edit-field">
                     <label>Email Address</label>
