@@ -6,245 +6,416 @@
     padding: 20px 24px;
     box-sizing: border-box;
 }
+
+/* ==========================================
+   PAGE HEADER
+========================================== */
+
+.backup-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.backup-page-header .page-title {
+    margin-bottom: 4px;
+}
+
+.backup-page-header .page-description {
+    margin: 0;
+}
+
+/* ==========================================
+   CREATE BUTTON
+========================================== */
+
+.backup-create-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 10px 20px;
+
+    border: 1px solid #185fa5;
+    border-radius: 20px;
+
+    background: #185fa5;
+    color: #ffffff;
+
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.2s ease,
+        opacity 0.2s ease;
+}
+
+.backup-create-btn:hover:not(:disabled) {
+    background: #0c447c;
+    border-color: #0c447c;
+    box-shadow: 0 5px 12px rgba(24, 95, 165, 0.25);
+}
+
+.backup-create-btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+.backup-create-btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+/* ==========================================
+   STATS ROW
+========================================== */
+
+.backup-stats-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.backup-stat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 7px 14px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--bg-secondary);
+
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+}
+
+.backup-stat-label {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.backup-stat-value {
+    color: var(--text-primary);
+    font-weight: 800;
+}
+
+/* ==========================================
+   CARD GRID
+========================================== */
+
 .backup-grid {
     display: grid;
-    grid-template-columns: repeat(
-        auto-fit,
-        minmax(480px, 1fr)
-    );
-
-    gap: 24px;
-    margin-top: 24px;
-
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 20px;
     width: 100%;
 }
 
-
 /* ==========================================
-   BACKUP CARD
+   CARD
 ========================================== */
 
 .backup-card {
-    width: 100%;
+    display: flex;
+    flex-direction: column;
     min-width: 0;
 
     background: var(--bg-secondary);
-
     border: 1px solid var(--border-color);
     border-radius: 14px;
 
     overflow: hidden;
 
-    box-shadow: var(--card-shadow);
-
     transition:
-        background-color 0.3s ease,
+        background 0.3s ease,
         border-color 0.3s ease,
         box-shadow 0.3s ease;
 }
 
 .backup-card:hover {
-    box-shadow: var(--card-shadow-hover);
+    box-shadow: var(--card-shadow);
 }
 
-
 /* ==========================================
-   HEADER
+   CARD HEADER (icon + title + action)
 ========================================== */
 
-.backup-header {
+.backup-card-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 14px;
 
-    min-height: 64px;
-
-    padding: 16px 20px;
-
-    background: var(--bg-secondary);
+    padding: 18px 20px;
 
     border-bottom: 1px solid var(--border-color);
 }
 
-.backup-header h2,
-.backup-header h3 {
-    margin: 0;
+.backup-card-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
 
-    color: var(--text-primary);
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
 
-    font-size: 16px;
-    font-weight: 600;
+    background: var(--primary-light);
+    color: var(--primary-color);
 
-    line-height: 1.4;
+    flex-shrink: 0;
 }
 
+.backup-card-heading {
+    flex: 1;
+    min-width: 0;
+}
+
+.backup-card-heading h3 {
+    margin: 0 0 2px 0;
+    color: var(--text-primary);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.backup-card-heading p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 12px;
+}
 
 /* ==========================================
-   HEADER BUTTON
+   ICON BUTTON (refresh)
 ========================================== */
 
-.backup-header button {
+.backup-icon-btn {
     display: flex;
     align-items: center;
     justify-content: center;
 
     width: 34px;
     height: 34px;
-
     padding: 0;
 
     border: none;
-    border-radius: 8px;
-
+    border-radius: 9px;
     background: transparent;
 
     color: var(--text-secondary);
-
     cursor: pointer;
 
+    flex-shrink: 0;
+
     transition:
-        background-color 0.2s ease,
+        background 0.2s ease,
         color 0.2s ease;
 }
 
-.backup-header button:hover {
+.backup-icon-btn:hover {
     background: var(--hover-bg);
     color: var(--primary-color);
 }
 
-
-/* ==========================================
-   TABLE WRAPPER
-========================================== */
-
-.backup-card table {
-    width: 100%;
-
-    border-collapse: collapse;
-    border-spacing: 0;
-
-    table-layout: auto;
+.spin {
+    animation: backupSpin 0.8s linear infinite;
 }
 
+@keyframes backupSpin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+}
 
 /* ==========================================
-   TABLE HEADER
+   TABLE
 ========================================== */
 
-.backup-card th {
-    padding: 13px 16px;
+.backup-table-wrapper {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    overflow-x: auto;
+}
+
+.backup-table {
+    width: 100%;
+    border-collapse: collapse;
+    border-spacing: 0;
+}
+
+.backup-table th {
+    padding: 12px 16px;
 
     background: var(--bg-tertiary);
-
     color: var(--text-secondary);
 
-    font-size: 12px;
-    font-weight: 600;
-
+    font-size: 11px;
+    font-weight: 700;
     text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
     white-space: nowrap;
 
     border-bottom: 1px solid var(--border-color);
 }
 
-
-/* ==========================================
-   TABLE BODY
-========================================== */
-
-.backup-card td {
-    padding: 14px 16px;
+.backup-table td {
+    padding: 13px 16px;
 
     color: var(--text-primary);
-
-    font-size: 14px;
-
+    font-size: 13px;
     text-align: left;
-
     vertical-align: middle;
+    white-space: nowrap;
 
     border-top: 1px solid var(--border-light);
 }
 
-
-/* ==========================================
-   TABLE ROW
-========================================== */
-
-.backup-card tbody tr {
-    transition: background-color 0.2s ease;
+.backup-table tbody tr:first-child td {
+    border-top: none;
 }
 
-.backup-card tbody tr:hover {
+.backup-table tbody tr {
+    transition: background 0.2s ease;
+}
+
+.backup-table tbody tr:hover {
     background: var(--hover-bg);
 }
 
-
-/* ==========================================
-   ACTION COLUMN
-========================================== */
-
-.backup-card th:last-child,
-.backup-card td:last-child {
-    width: 70px;
-
-    text-align: center;
+.backup-id-cell {
+    font-weight: 700;
+    color: var(--text-primary) !important;
 }
 
-
 /* ==========================================
-   ACTION BUTTON
+   STATUS PILLS
 ========================================== */
 
-.backup-card tbody button {
+.status-pill {
     display: inline-flex;
+    align-items: center;
 
+    padding: 3px 10px;
+
+    border-radius: 999px;
+
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+
+.status-pill.status-success {
+    background: var(--success-bg);
+    color: var(--success-color);
+}
+
+/* ==========================================
+   ROW ACTIONS
+========================================== */
+
+.backup-actions {
+    display: inline-flex;
+    gap: 6px;
+}
+
+.backup-action-btn {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
 
-    width: 34px;
-    height: 34px;
-
+    width: 30px;
+    height: 30px;
     padding: 0;
 
     border: none;
     border-radius: 8px;
-
     background: transparent;
-
-    color: var(--primary-color);
-
     cursor: pointer;
 
+    opacity: 0;
+
     transition:
-        background-color 0.2s ease,
-        color 0.2s ease,
+        opacity 0.15s ease,
+        background 0.15s ease,
+        color 0.15s ease,
         transform 0.15s ease;
 }
 
-.backup-card tbody button:hover {
+.backup-table tbody tr:hover .backup-action-btn,
+.backup-action-btn:focus-visible {
+    opacity: 1;
+}
+
+.backup-action-btn.restore {
+    color: var(--primary-color);
+}
+
+.backup-action-btn.restore:hover {
     background: var(--primary-light);
-
     color: var(--primary-hover);
-
     transform: translateY(-1px);
 }
 
+.backup-action-btn.delete {
+    color: var(--danger-color);
+}
+
+.backup-action-btn.delete:hover {
+    background: var(--danger-bg);
+    color: #b91c1c;
+    transform: translateY(-1px);
+}
+
+.backup-action-btn:active {
+    transform: scale(0.92);
+}
 
 /* ==========================================
    EMPTY STATE
 ========================================== */
 
-.empty {
-    padding: 32px 20px;
+.backup-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
 
+    padding: 36px 20px !important;
+
+    color: var(--text-muted) !important;
+    font-size: 13px;
+    font-style: italic;
     text-align: center;
-
-    color: var(--text-muted);
-
-    font-size: 14px;
+    white-space: normal !important;
 }
 
+/* ==========================================
+   DARK MODE
+========================================== */
+
+:root[data-theme="dark"] .backup-create-btn {
+    border-color: #2563eb;
+    background: #2563eb;
+}
+
+:root[data-theme="dark"] .backup-create-btn:hover:not(:disabled) {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+}
+
+:root[data-theme="dark"] .backup-action-btn.delete:hover {
+    background: #3b1d1d;
+    color: #fca5a5;
+}
 
 /* ==========================================
    RESPONSIVE
@@ -258,31 +429,29 @@
 
 }
 
-
 @media (max-width: 600px) {
 
-    .backup-grid {
-        grid-template-columns: 1fr;
+    .backup-page-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
 
+    .backup-create-btn {
+        justify-content: center;
+    }
+
+    .backup-grid {
         gap: 16px;
     }
 
-    .backup-header {
-        min-height: 58px;
-
+    .backup-card-header {
         padding: 14px 16px;
     }
 
-    .backup-card {
-        border-radius: 12px;
-    }
-
-    .backup-card {
-        overflow-x: auto;
-    }
-
-    .backup-card table {
-        min-width: 600px;
+    .backup-table th,
+    .backup-table td {
+        padding-left: 12px;
+        padding-right: 12px;
     }
 
 }

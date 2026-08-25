@@ -111,7 +111,7 @@ export default function ContractServiceTable({
                             </th>
 
                             <th>
-                                Action
+                                
                             </th>
 
                         </tr>

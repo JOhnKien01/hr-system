@@ -62,7 +62,7 @@
 
     gap: 24px;
 
-    padding: 22px 24px;
+    padding: 28px 30px;
     margin-bottom: 20px;
 
     border: 1px solid var(--border-color);
@@ -90,16 +90,21 @@
     gap: 16px;
 }
 
+.contract-profile-avatar-wrap {
+    position: relative;
+    flex: 0 0 84px;
+}
+
 
 /* =========================================================
    AVATAR
 ========================================================= */
 
 .contract-profile-avatar {
-    width: 68px;
-    height: 68px;
+    width: 84px;
+    height: 84px;
 
-    flex: 0 0 68px;
+    flex: 0 0 84px;
 
     display: flex;
     align-items: center;
@@ -107,13 +112,41 @@
 
     overflow: hidden;
 
-    border-radius: 50%;
+    border-radius: 999px;
 
     background: #e6f1fb;
     color: #1767ad;
 
     font-size: 23px;
     font-weight: 700;
+}
+
+.contract-profile-photo-button {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 2px solid var(--bg-secondary);
+    border-radius: 50%;
+    background: #1767ad;
+    color: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.contract-profile-photo-button:hover {
+    background: #0c447c;
+    transform: scale(1.06);
+}
+
+.contract-profile-photo-input {
+    display: none;
 }
 
 .contract-profile-avatar img {
@@ -137,7 +170,7 @@
 
     color: var(--text-primary);
 
-    font-size: 25px;
+    font-size: 30px;
     font-weight: 700;
 
     line-height: 1.25;
@@ -501,6 +534,54 @@ select.contract-profile-input {
 
 
 /* =========================================================
+   TEXTAREA
+========================================================= */
+
+.contract-profile-textarea {
+    width: 100%;
+    min-height: 120px;
+
+    box-sizing: border-box;
+
+    padding: 10px 11px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+
+    outline: none;
+
+    background: var(--bg-primary);
+    color: var(--text-primary);
+
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+
+    resize: vertical;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        background 0.2s ease;
+}
+
+.contract-profile-textarea:focus {
+    border-color: #1767ad;
+    box-shadow:
+        0 0 0 3px rgba(23, 103, 173, 0.10);
+}
+
+.contract-profile-textarea::placeholder {
+    color: var(--text-muted);
+}
+
+.contract-info-row:has(.contract-profile-textarea) {
+    align-items: start;
+    padding-top: 14px;
+}
+
+
+/* =========================================================
    SAVE CONTAINER
 ========================================================= */
 
@@ -623,7 +704,7 @@ select.contract-profile-input {
     }
 
     .contract-profile-header {
-        padding: 20px;
+        padding: 24px;
     }
 
     .contract-profile-grid {
@@ -666,12 +747,16 @@ select.contract-profile-input {
 
 
     .contract-profile-avatar {
-        width: 58px;
-        height: 58px;
+        width: 72px;
+        height: 72px;
 
-        flex-basis: 58px;
+        flex-basis: 72px;
 
-        font-size: 20px;
+        font-size: 22px;
+    }
+
+    .contract-profile-avatar-wrap {
+        flex-basis: 72px;
     }
 
 
@@ -775,12 +860,16 @@ select.contract-profile-input {
 
 
     .contract-profile-avatar {
-        width: 52px;
-        height: 52px;
+        width: 64px;
+        height: 64px;
 
-        flex-basis: 52px;
+        flex-basis: 64px;
 
-        font-size: 18px;
+        font-size: 20px;
+    }
+
+    .contract-profile-avatar-wrap {
+        flex-basis: 64px;
     }
 
 
