@@ -87,7 +87,7 @@ export default function ContractServiceTable({
                         <tr>
 
                             <th>
-                                Name
+                                Full Name
                             </th>
 
                             <th>

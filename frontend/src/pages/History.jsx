@@ -105,7 +105,8 @@ const historyLogs = [
     employeeCategory: "official",
     method: "POST",
     title: "Employee record added",
-    description: "A new employee was added to the directory and assigned a role.",
+    description:
+      "A new employee was added to the directory and assigned a role.",
     actor: "HR Admin",
     employee: "Cynthia Gomez",
     severity: "info",
@@ -121,7 +122,8 @@ const historyLogs = [
     type: "system",
     method: null,
     title: "Restore log generated",
-    description: "A historical restore action was logged after a recovery request.",
+    description:
+      "A historical restore action was logged after a recovery request.",
     actor: "Administrator",
     severity: "warning",
     timestamp: "2026-08-01 18:20",
@@ -170,13 +172,20 @@ const historyLogs = [
     employeeCategory: "contract",
     method: "POST",
     title: "Contract of Service added",
-    description: "A new Contract of Service employee was added with an active contract.",
+    description:
+      "A new Contract of Service employee was added with an active contract.",
     actor: "HR Admin",
     employee: "Roberto Cruz",
     severity: "info",
     timestamp: "2026-08-04 11:20",
     details: {
-      fields: ["Full Name", "Contract No.", "Contract Start", "Contract End", "Designation"],
+      fields: [
+        "Full Name",
+        "Contract No.",
+        "Contract Start",
+        "Contract End",
+        "Designation",
+      ],
       ip: "192.168.1.45",
       module: "Contract of Service",
     },
@@ -204,7 +213,8 @@ const historyLogs = [
     employeeCategory: "contract",
     method: "PUT",
     title: "Contract profile updated",
-    description: "Designation and station assignment were revised for Mark Velasco.",
+    description:
+      "Designation and station assignment were revised for Mark Velasco.",
     actor: "HR Admin",
     employee: "Mark Velasco",
     severity: "info",
@@ -221,7 +231,8 @@ const historyLogs = [
     employeeCategory: "contract",
     method: "DELETE",
     title: "Contract ended",
-    description: "Contract of Service ended for Pauline Reyes and was archived.",
+    description:
+      "Contract of Service ended for Pauline Reyes and was archived.",
     actor: "System",
     employee: "Pauline Reyes",
     severity: "warning",
@@ -328,7 +339,18 @@ function groupByDate(logs) {
 }
 
 function exportToCSV(logs) {
-  const headers = ["ID", "Type", "Category", "Method", "Title", "Description", "Actor", "Employee", "Severity", "Timestamp"];
+  const headers = [
+    "ID",
+    "Type",
+    "Category",
+    "Method",
+    "Title",
+    "Description",
+    "Actor",
+    "Employee",
+    "Severity",
+    "Timestamp",
+  ];
   const rows = logs.map((log) => [
     log.id,
     log.type,
@@ -361,8 +383,18 @@ function SummaryCards({ logs }) {
   const cards = [
     { label: "Total Events", value: total, icon: Activity, color: "primary" },
     { label: "Informational", value: infoCount, icon: Server, color: "info" },
-    { label: "Success", value: successCount, icon: ShieldCheck, color: "success" },
-    { label: "Warnings", value: warningCount, icon: AlertTriangle, color: "warning" },
+    {
+      label: "Success",
+      value: successCount,
+      icon: ShieldCheck,
+      color: "success",
+    },
+    {
+      label: "Warnings",
+      value: warningCount,
+      icon: AlertTriangle,
+      color: "warning",
+    },
   ];
 
   return (
@@ -370,7 +402,10 @@ function SummaryCards({ logs }) {
       {cards.map((card) => {
         const Icon = card.icon;
         return (
-          <div key={card.label} className={`history-summary-card history-summary-${card.color}`}>
+          <div
+            key={card.label}
+            className={`history-summary-card history-summary-${card.color}`}
+          >
             <div className="history-summary-icon">
               <Icon size={20} />
             </div>
@@ -432,17 +467,25 @@ function LogEntry({ log }) {
 
               <div className="history-entry-meta">
                 {log.employeeCategory && (
-                  <span className={`history-badge history-badge-category history-badge-${log.employeeCategory}`}>
+                  <span
+                    className={`history-badge history-badge-category history-badge-${log.employeeCategory}`}
+                  >
                     {CATEGORY_LABELS[log.employeeCategory]}
                   </span>
                 )}
                 {log.method && (
-                  <span className={`history-badge history-badge-${log.method.toLowerCase()}`}>
+                  <span
+                    className={`history-badge history-badge-${log.method.toLowerCase()}`}
+                  >
                     {log.method}
                   </span>
                 )}
                 <span className="history-expand-icon">
-                  {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  {expanded ? (
+                    <ChevronUp size={14} />
+                  ) : (
+                    <ChevronDown size={14} />
+                  )}
                 </span>
               </div>
             </div>
@@ -458,16 +501,22 @@ function LogEntry({ log }) {
               </div>
               <div className="history-detail-item">
                 <span className="history-detail-label">Module</span>
-                <span className="history-detail-value">{log.details?.module || "N/A"}</span>
+                <span className="history-detail-value">
+                  {log.details?.module || "N/A"}
+                </span>
               </div>
               <div className="history-detail-item">
                 <span className="history-detail-label">IP Address</span>
-                <span className="history-detail-value">{log.details?.ip || "N/A"}</span>
+                <span className="history-detail-value">
+                  {log.details?.ip || "N/A"}
+                </span>
               </div>
               {log.details?.device && (
                 <div className="history-detail-item">
                   <span className="history-detail-label">Device</span>
-                  <span className="history-detail-value">{log.details.device}</span>
+                  <span className="history-detail-value">
+                    {log.details.device}
+                  </span>
                 </div>
               )}
               {log.details?.fields && log.details.fields.length > 0 && (
@@ -475,7 +524,9 @@ function LogEntry({ log }) {
                   <span className="history-detail-label">Affected Fields</span>
                   <div className="history-detail-tags">
                     {log.details.fields.map((field) => (
-                      <span key={field} className="history-detail-tag">{field}</span>
+                      <span key={field} className="history-detail-tag">
+                        {field}
+                      </span>
                     ))}
                   </div>
                 </div>
@@ -509,7 +560,9 @@ function LogFeed({ logs, emptyText }) {
         <div key={group.label} className="history-group">
           <div className="history-group-header">
             <span className="history-group-label">{group.label}</span>
-            <span className="history-group-count">{group.items.length} events</span>
+            <span className="history-group-count">
+              {group.items.length} events
+            </span>
           </div>
 
           <div className="history-timeline">
@@ -533,10 +586,11 @@ export default function History() {
   const matchesSearch = useCallback(
     (log) => {
       if (!searchTerm) return true;
-      const haystack = `${log.title} ${log.description} ${log.actor} ${log.employee || ""} ${log.details?.module || ""} ${log.employeeCategory || ""}`.toLowerCase();
+      const haystack =
+        `${log.title} ${log.description} ${log.actor} ${log.employee || ""} ${log.details?.module || ""} ${log.employeeCategory || ""}`.toLowerCase();
       return haystack.includes(searchTerm.toLowerCase());
     },
-    [searchTerm]
+    [searchTerm],
   );
 
   const filteredLogs = useMemo(() => {
@@ -546,7 +600,8 @@ export default function History() {
       result = result.filter((log) => log.type === "system");
     } else if (activeTab === "employee") {
       result = result.filter(
-        (log) => log.type === "employee" && log.employeeCategory === activeSubTab
+        (log) =>
+          log.type === "employee" && log.employeeCategory === activeSubTab,
       );
     }
 
@@ -562,7 +617,7 @@ export default function History() {
   const totalPages = Math.max(1, Math.ceil(filteredLogs.length / PAGE_SIZE));
   const paginatedLogs = filteredLogs.slice(
     (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE
+    currentPage * PAGE_SIZE,
   );
 
   const handleTabChange = (tab) => {
@@ -586,7 +641,9 @@ export default function History() {
   };
 
   const hasActiveFilters =
-    searchTerm || severityFilter !== "all" || activeTab !== "all" ||
+    searchTerm ||
+    severityFilter !== "all" ||
+    activeTab !== "all" ||
     (activeTab === "employee" && activeSubTab !== "official");
 
   const clearFilters = () => {
@@ -699,15 +756,22 @@ export default function History() {
               all: historyLogs.length,
               system: historyLogs.filter((l) => l.type === "system").length,
               employee: historyLogs.filter((l) => l.type === "employee").length,
-              official: historyLogs.filter((l) => l.type === "employee" && l.employeeCategory === "official").length,
-              contract: historyLogs.filter((l) => l.type === "employee" && l.employeeCategory === "contract").length,
+              official: historyLogs.filter(
+                (l) =>
+                  l.type === "employee" && l.employeeCategory === "official",
+              ).length,
+              contract: historyLogs.filter(
+                (l) =>
+                  l.type === "employee" && l.employeeCategory === "contract",
+              ).length,
             }}
           />
         </div>
 
         <div className="history-results-info">
           <span className="history-results-count">
-            {filteredLogs.length} {filteredLogs.length === 1 ? "result" : "results"}
+            {filteredLogs.length}{" "}
+            {filteredLogs.length === 1 ? "result" : "results"}
           </span>
         </div>
 
@@ -725,16 +789,18 @@ export default function History() {
             </button>
 
             <div className="history-page-numbers">
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                <button
-                  key={page}
-                  type="button"
-                  className={`history-page-num ${page === currentPage ? "active" : ""}`}
-                  onClick={() => setCurrentPage(page)}
-                >
-                  {page}
-                </button>
-              ))}
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                (page) => (
+                  <button
+                    key={page}
+                    type="button"
+                    className={`history-page-num ${page === currentPage ? "active" : ""}`}
+                    onClick={() => setCurrentPage(page)}
+                  >
+                    {page}
+                  </button>
+                ),
+              )}
             </div>
 
             <button
