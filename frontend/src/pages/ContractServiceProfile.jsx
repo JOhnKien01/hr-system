@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 
@@ -10,6 +10,7 @@ import "../styles/pages/ContractServiceProfile.css";
 
 export default function ContractServiceProfile() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   /*
   =========================================================
@@ -21,34 +22,34 @@ export default function ContractServiceProfile() {
 
   /*
   =========================================================
-  EMPLOYEE DATA
+  EMPLOYEE DATA — read from route state, fallback to defaults
   =========================================================
   */
 
-  const [employee, setEmployee] = useState({
-    firstName: "Maria",
-    middleName: "Santos",
-    lastName: "Cruz",
+  const incoming = location.state?.employee || {};
 
-    sex: "Female",
-    dateOfBirth: "1998-05-12",
-    civilStatus: "Single",
+  const get = (source, ...keys) =>
+    keys.reduce((val, key) => val || source[key] || "", "");
 
-    tin: "123-456-789",
-
-    engagementDate: "2025-01-15",
-    separationDate: "2025-12-31",
-
-    status: "Contract of Service",
+  const defaultEmployee = {
+    firstName: get(incoming, "firstName", "first_name"),
+    middleName: get(incoming, "middleName", "middle_name"),
+    lastName: get(incoming, "lastName", "last_name"),
+    sex: get(incoming, "sex"),
+    dateOfBirth: get(incoming, "dateOfBirth", "date_of_birth"),
+    civilStatus: get(incoming, "civilStatus", "civil_status"),
+    tin: get(incoming, "tin", "tin_id"),
+    engagementDate: get(incoming, "engagementDate", "engagement_date"),
+    separationDate: get(incoming, "separationDate", "separation_date"),
+    status: get(incoming, "status", "employment_status_name"),
     eligibility: "N/A",
-
     reasonForSeparation: "Did Not Renew Contract",
-
     remark: "",
+    email: get(incoming, "email"),
+    phoneNumber: get(incoming, "phoneNumber", "contact_number"),
+  };
 
-    email: "maria.cruz@example.com",
-    phoneNumber: "09123456789",
-  });
+  const [employee, setEmployee] = useState(defaultEmployee);
 
   /*
   =========================================================
@@ -56,8 +57,7 @@ export default function ContractServiceProfile() {
   =========================================================
   */
 
-  const [editedEmployee, setEditedEmployee] =
-    useState(employee);
+  const [editedEmployee, setEditedEmployee] = useState(employee);
 
   /*
   =========================================================
@@ -65,11 +65,7 @@ export default function ContractServiceProfile() {
   =========================================================
   */
 
-  const fullName = [
-    employee.firstName,
-    employee.middleName,
-    employee.lastName,
-  ]
+  const fullName = [employee.firstName, employee.middleName, employee.lastName]
     .filter(Boolean)
     .join(" ");
 
@@ -118,10 +114,7 @@ export default function ContractServiceProfile() {
     setEmployee(editedEmployee);
     setIsEditing(false);
 
-    console.log(
-      "Saved Contract of Service employee:",
-      editedEmployee
-    );
+    console.log("Saved Contract of Service employee:", editedEmployee);
   };
 
   /*
@@ -131,9 +124,7 @@ export default function ContractServiceProfile() {
   */
 
   const displayValue = (field) => {
-    const value = isEditing
-      ? editedEmployee[field]
-      : employee[field];
+    const value = isEditing ? editedEmployee[field] : employee[field];
 
     return value || "N/A";
   };
@@ -144,17 +135,12 @@ export default function ContractServiceProfile() {
   =========================================================
   */
 
-  const renderInput = (
-    field,
-    type = "text"
-  ) => {
+  const renderInput = (field, type = "text") => {
     if (type === "textarea") {
       return (
         <textarea
           value={editedEmployee[field] || ""}
-          onChange={(event) =>
-            handleChange(field, event.target.value)
-          }
+          onChange={(event) => handleChange(field, event.target.value)}
           className="contract-profile-textarea"
           rows={4}
         />
@@ -165,12 +151,7 @@ export default function ContractServiceProfile() {
       <input
         type={type}
         value={editedEmployee[field] || ""}
-        onChange={(event) =>
-          handleChange(
-            field,
-            event.target.value
-          )
-        }
+        onChange={(event) => handleChange(field, event.target.value)}
         className="contract-profile-input"
       />
     );
@@ -182,29 +163,16 @@ export default function ContractServiceProfile() {
   =========================================================
   */
 
-  const renderSelect = (
-    field,
-    options
-  ) => (
+  const renderSelect = (field, options) => (
     <select
       value={editedEmployee[field] || ""}
-      onChange={(event) =>
-        handleChange(
-          field,
-          event.target.value
-        )
-      }
+      onChange={(event) => handleChange(field, event.target.value)}
       className="contract-profile-input"
     >
-      <option value="">
-        Select
-      </option>
+      <option value="">Select</option>
 
       {options.map((option) => (
-        <option
-          key={option}
-          value={option}
-        >
+        <option key={option} value={option}>
           {option}
         </option>
       ))}
@@ -220,7 +188,6 @@ export default function ContractServiceProfile() {
       </Helmet>
 
       <div className="contract-service-profile">
-
         {/* =================================================
             BACK BUTTON
         ================================================= */}
@@ -228,12 +195,9 @@ export default function ContractServiceProfile() {
         <button
           type="button"
           className="contract-back-button"
-          onClick={() =>
-            navigate("/contract-of-service")
-          }
+          onClick={() => navigate("/contract-of-service")}
         >
           <ArrowLeft size={18} />
-
           Back to Contract of Service
         </button>
 
@@ -256,52 +220,55 @@ export default function ContractServiceProfile() {
         ================================================= */}
 
         <div className="contract-profile-grid">
-
           {/* =================================================
               PERSONAL INFORMATION
           ================================================= */}
 
           <section className="contract-info-card">
-
             <div className="contract-card-header">
-              <h2>
-                Personal Information
-              </h2>
+              <h2>Personal Information</h2>
             </div>
 
             <div className="contract-card-body">
+              {!isEditing ? (
+                <ContractInfoRow
+                  label="Full Name"
+                  field="fullName"
+                  isEditing={isEditing}
+                  displayValue={(field) => fullName || "N/A"}
+                  renderInput={renderInput}
+                />
+              ) : (
+                <>
+                  <ContractInfoRow
+                    label="First Name"
+                    field="firstName"
+                    isEditing={isEditing}
+                    displayValue={displayValue}
+                    renderInput={renderInput}
+                  />
 
-              <ContractInfoRow
-                label="Last Name"
-                field="lastName"
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderInput={renderInput}
-              />
-
-              <ContractInfoRow
-                label="First Name"
-                field="firstName"
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderInput={renderInput}
-              />
-
-              <ContractInfoRow
-                label="Middle Name"
-                field="middleName"
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderInput={renderInput}
-              />
+                  <ContractInfoRow
+                    label="Middle Name"
+                    field="middleName"
+                    isEditing={isEditing}
+                    displayValue={displayValue}
+                    renderInput={renderInput}
+                  />
+                  <ContractInfoRow
+                    label="Last Name"
+                    field="lastName"
+                    isEditing={isEditing}
+                    displayValue={displayValue}
+                    renderInput={renderInput}
+                  />
+                </>
+              )}
 
               <ContractInfoRow
                 label="Sex"
                 field="sex"
-                options={[
-                  "Male",
-                  "Female",
-                ]}
+                options={["Male", "Female"]}
                 isEditing={isEditing}
                 displayValue={displayValue}
                 renderSelect={renderSelect}
@@ -319,12 +286,7 @@ export default function ContractServiceProfile() {
               <ContractInfoRow
                 label="Civil Status"
                 field="civilStatus"
-                options={[
-                  "Single",
-                  "Married",
-                  "Widowed",
-                  "Separated",
-                ]}
+                options={["Single", "Married", "Widowed", "Separated"]}
                 isEditing={isEditing}
                 displayValue={displayValue}
                 renderSelect={renderSelect}
@@ -345,7 +307,6 @@ export default function ContractServiceProfile() {
                 displayValue={displayValue}
                 renderInput={renderInput}
               />
-
             </div>
           </section>
 
@@ -354,15 +315,11 @@ export default function ContractServiceProfile() {
           ================================================= */}
 
           <section className="contract-info-card">
-
             <div className="contract-card-header">
-              <h2>
-                Contract Information
-              </h2>
+              <h2>Contract Information</h2>
             </div>
 
             <div className="contract-card-body">
-
               <ContractInfoRow
                 label="Date Hired"
                 field="engagementDate"
@@ -384,10 +341,7 @@ export default function ContractServiceProfile() {
               <ContractInfoRow
                 label="Status"
                 field="status"
-                options={[
-                  "Job Order",
-                  "Contract of Service",
-                ]}
+                options={["Job Order", "Contract of Service"]}
                 isEditing={isEditing}
                 displayValue={displayValue}
                 renderSelect={renderSelect}
@@ -414,7 +368,6 @@ export default function ContractServiceProfile() {
                 displayValue={displayValue}
                 renderInput={renderInput}
               />
-
             </div>
           </section>
 
@@ -423,15 +376,11 @@ export default function ContractServiceProfile() {
           ================================================= */}
 
           <section className="contract-info-card">
-
             <div className="contract-card-header">
-              <h2>
-                Contact Information
-              </h2>
+              <h2>Contact Information</h2>
             </div>
 
             <div className="contract-card-body">
-
               <ContractInfoRow
                 label="Email"
                 field="email"
@@ -449,10 +398,8 @@ export default function ContractServiceProfile() {
                 displayValue={displayValue}
                 renderInput={renderInput}
               />
-
             </div>
           </section>
-
         </div>
 
         {/* =================================================
@@ -462,7 +409,6 @@ export default function ContractServiceProfile() {
 
         {isEditing && (
           <div className="contract-save-container">
-
             <button
               type="button"
               className="contract-cancel-button"
@@ -478,10 +424,8 @@ export default function ContractServiceProfile() {
             >
               Save Changes
             </button>
-
           </div>
         )}
-
       </div>
     </>
   );
