@@ -78,6 +78,8 @@
     box-shadow:
         0 2px 8px var(--card-shadow);
 
+    position: relative;
+
     transition:
         background 0.3s ease,
         border-color 0.3s ease,
@@ -853,6 +855,112 @@
     border-color: var(--primary-color);
 }
 
+.section-picker-overlay {
+    position: absolute;
+    top: 66px;
+    right: 24px;
+  display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    z-index: 20;
+}
+
+.section-picker-modal {
+    width: 250px;
+    max-width: min(250px, calc(100vw - 32px));
+    padding: 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-secondary);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+    animation: section-picker-in 0.16s ease-out;
+}
+
+@keyframes section-picker-in {
+    from {
+        opacity: 0;
+        transform: translateY(-5px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.section-picker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px 8px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.section-picker-header h3 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.section-picker-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.section-picker-close:hover {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+}
+
+.section-picker-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.section-picker-option {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: Arial, sans-serif;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.section-picker-option:hover {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+@media (max-width: 650px) {
+    .section-picker-overlay {
+        top: 58px;
+        right: 18px;
+        left: 18px;
+    }
+
+    .section-picker-modal {
+        width: 100%;
+        max-width: none;
+    }
+}
 
 /* =========================================================
    FIXED SAVE CONTAINER

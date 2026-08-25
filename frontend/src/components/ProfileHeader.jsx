@@ -3,24 +3,36 @@ import {
   Trash2,
   Pencil,
   ArrowUp,
+  X,
 } from "lucide-react";
 import { useRef, useState } from "react";
 
+const EDIT_SECTIONS = [
+  { key: "personal", label: "PERSONAL INFORMATION" },
+  { key: "plantilla", label: "STEP" },
+  { key: "suspension", label: "SUSPENSION" },
+  { key: "contact", label: "CONTACT INFORMATION" },
+];
 
 export default function ProfileHeader({
   employee,
   onEdit,
-  isEditing,
+  editingSection,
   onPromote,
   onDelete,
 }) {
   const fileInputRef = useRef(null);
   const [photo, setPhoto] = useState(employee.photo);
+  const [showSectionPicker, setShowSectionPicker] = useState(false);
+
+  const isEditing = Boolean(editingSection);
+
 
   const getInitials = () => {
     const nameParts = employee.fullName?.trim().split(/\s+/).filter(Boolean) || [];
     return `${nameParts[0]?.[0] || ""}${nameParts[nameParts.length - 1]?.[0] || ""}`.toUpperCase();
   };
+
 
   const handlePhotoChange = (event) => {
     const selectedFile = event.target.files?.[0];
@@ -28,6 +40,20 @@ export default function ProfileHeader({
     if (selectedFile) {
       setPhoto(URL.createObjectURL(selectedFile));
     }
+  };
+
+  const handleUpdateClick = () => {
+    if (isEditing) {
+      // already editing something -> cancel it
+      onEdit(null);
+    } else {
+      setShowSectionPicker(true);
+    }
+  };
+
+  const handlePickSection = (sectionKey) => {
+    onEdit(sectionKey);
+    setShowSectionPicker(false);
   };
 
   return (
@@ -131,23 +157,18 @@ export default function ProfileHeader({
         </button>
 
 
-        {/* EDIT */}
+        {/* update */}
 
         <button
           type="button"
           className={`profile-btn edit-btn ${
             isEditing ? "editing" : ""
           }`}
-          onClick={onEdit}
+          onClick={handleUpdateClick}
         >
 
           <Pencil size={18} />
-
-          <span>
-            {isEditing
-              ? "Editing"
-              : "Edit"}
-          </span>
+          <span>{isEditing ? "Cancel Update" : "Update"}</span>
 
         </button>
 
@@ -170,6 +191,41 @@ export default function ProfileHeader({
 
 
       </div>
+
+{/* =================================================
+          SECTION PICKER POPUP
+      ================================================= */}
+      {showSectionPicker && (
+        <div className="section-picker-overlay" onClick={() => setShowSectionPicker(false)}>
+          <div className="section-picker-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="section-picker-header">
+              <h3>What do you want to Update?</h3>
+              <button
+                type="button"
+                className="section-picker-close"
+                onClick={() => setShowSectionPicker(false)}
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="section-picker-list">
+              {EDIT_SECTIONS.map((section) => (
+                <button
+                  key={section.key}
+                  type="button"
+                  className="section-picker-option"
+                  onClick={() => handlePickSection(section.key)}
+                >
+                  {section.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
 
     </div>
 
