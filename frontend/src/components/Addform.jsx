@@ -420,7 +420,7 @@ const initialFormData = {
   // Entered manually — no longer auto-filled from the plantilla item
   ppaAttribution: "",
   operatingUnit: "",
-  placeOfAssignment: "",
+  placeOfAssignmentId: "",
 };
 
 export default function AddForm({ onClose, onEmployeeAdded }) {
@@ -518,7 +518,10 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     setIsSubmitting(true);
 
     try {
-      const savedEmployee = await createEmployee(formData);
+      const savedEmployee = await createEmployee({
+        ...formData,
+        employmentType: "Official",
+      });
       if (onEmployeeAdded) onEmployeeAdded(savedEmployee);
       onClose();
     } catch (err) {
@@ -750,13 +753,13 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
             <div className="form-row">
               <ComboField
                 label="Employment Status"
-                name="status"
-                value={formData.status}
+                name="employmentStatusId"
+                value={formData.employmentStatusId}
                 onSelect={handleComboSelect}
-                error={fieldErrors.status}
+                error={fieldErrors.employmentStatusId}
                 wrapperStyle={{ flex: "0 1 260px" }}
                 options={dropdowns.employmentStatuses.map((s) => ({
-                  value: s.employment_status_code,
+                  value: s.employment_status_id,
                   label: s.employment_status_name,
                 }))}
               />
@@ -858,8 +861,8 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
               />
               <ComboField
                 label="Place of Assignment"
-                name="placeOfAssignment"
-                value={formData.placeOfAssignment}
+                name="placeOfAssignmentId"
+                value={formData.placeOfAssignmentId}
                 onSelect={handleComboSelect}
                 error={fieldErrors.placeOfAssignment}
                 options={dropdowns.placesOfAssignment.map((p) => ({
