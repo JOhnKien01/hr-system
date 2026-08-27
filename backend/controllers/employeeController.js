@@ -1,346 +1,176 @@
 const pool = require("../config/db").pool;
 
-// Shared full-detail query, reused by getEmployeeById
-// BEFORE
-// BEFORE (current state)
-// AFTER
-const BASE_EMPLOYEE_QUERY = `
-  SELECT 
-    e.employee_id,
-    pi.last_name,
-    pi.first_name,
-    pi.middle_name,
-    pi.sex,
-    pi.civil_status_code,
-    pi.citizenship_code,
-    pi.date_of_birth,
-    pi.tin,
-    pi.eligibility,
-    ci.email_address,
-    ci.mobile_number,
-    ci.residential_address,
-    ai.origin_appointment,
-    ai.last_promotion,
-    ai.employment_status_code,
-    es.employment_status_name,
-    CONCAT(pl.office_code, '-', pos.position_code, '-', pl.item_number, '-', pl.plantilla_year) AS plantilla_item_no,
-    pl.office_code,
-    pl.plantilla_year,
-    pl.step,
-    pl.position_id,
-    pos.position_code,
-    pos.position_title,
-    sg.salary_grade_value AS salary_grade,
-    pl.area_code,
-    a.area_name,
-    pl.area_type_code,
-    at.area_type_name,
-    pl.position_level_code,
-    plv.position_level_name,
-    asg.p_pa_attribute,
-    asg.operating_unit_id,
-    ou.operating_unit_name,
-    asg.place_id,
-    poa.place_name
-  FROM employees e
-  JOIN personal_information pi ON pi.employee_id = e.employee_id
-  LEFT JOIN contact_information ci ON ci.employee_id = e.employee_id
-  JOIN appointment_information ai ON ai.employee_id = e.employee_id
-  JOIN employment_statuses es ON es.employment_status_code = ai.employment_status_code
-  JOIN plantilla_information pl ON pl.employee_id = e.employee_id
-  JOIN positions pos ON pos.position_id = pl.position_id
-  JOIN salary_grades sg ON sg.salary_grade_id = pl.salary_grade_id
-  LEFT JOIN areas a ON a.area_id = pl.area_code
-  JOIN area_types at ON at.area_type_code = pl.area_type_code
-  JOIN position_levels plv ON plv.position_level_code = pl.position_level_code
-  JOIN assignment_information asg ON asg.employee_id = e.employee_id
-  JOIN operating_units ou ON ou.operating_unit_id = asg.operating_unit_id
-  JOIN places_of_assignment poa ON poa.place_id = asg.place_id
-`;
-// POST /employees
-//
-// Every hire fills an existing vacant plantilla_information row
-// (employee_id IS NULL) — there's no "create a brand-new item" path.
-// step is user-entered at hire time (the item's pre-loaded step from the
-// plantilla import is just a starting default, not necessarily what the new
-// hire starts at), so it gets written into plantilla_information here too.
-// operatingUnit / placeOfAssignment are optional overrides for
-// assignment_information — if omitted, the item's own home location is used.
-exports.createEmployee = async (req, res) => {
-  const connection = await pool.getConnection();
-
-  try {
-    const {
-      lastName,
-      firstName,
-      middleName,
-      sex,
-      civilStatus,
-      citizenship,
-      dateOfBirth,
-      tin,
-      eligibility,
-      emailAddress,
-      mobileNumber,
-      residentialAddress,
-      dateOriginalAppointment,
-      dateOfLastPromotion,
-      status,
-      plantillaId,
-      step,
-      ppaAttribution,
-      operatingUnit,
-      placeOfAssignment,
-    } = req.body;
-
-    const [existingEmployee] = await connection.query(
-      `SELECT employee_id FROM personal_information
-       WHERE first_name = ?
-       AND last_name = ?`,
-      [firstName, lastName],
-    );
-
-    if (existingEmployee.length > 0) {
-      return res.status(409).json({ error: "This employee already exists" });
-    }
-
-    const [existingTin] = await connection.query(
-      "SELECT * FROM personal_information WHERE tin = ?",
-      [tin],
-    );
-
-    if (existingTin.length > 0) {
-      return res
-        .status(409)
-        .json({ error: "An employee with this TIN already exists" });
-    }
-
-    if (emailAddress) {
-      const [existingEmail] = await connection.query(
-        "SELECT * FROM contact_information WHERE email_address = ?",
-        [emailAddress],
-      );
-      if (existingEmail.length > 0) {
-        return res.status(409).json({
-          error: "An employee with this email address already exists",
-        });
-      }
-    }
-
-    if (mobileNumber) {
-      const [existingMobile] = await connection.query(
-        "SELECT * FROM contact_information WHERE mobile_number = ?",
-        [mobileNumber],
-      );
-      if (existingMobile.length > 0) {
-        return res.status(409).json({
-          error: "An employee with this mobile number already exists",
-        });
-      }
-    }
-
-    // Confirm the item is still vacant before opening the transaction. Also
-    // re-checked with an UPDATE guard below to close the race window.
-    const [plantillaRows] = await connection.query(
-      `SELECT plantilla_id, place_id, operating_unit_id
-       FROM plantilla_information
-       WHERE plantilla_id = ? AND employee_id IS NULL`,
-      [plantillaId],
-    );
-
-    if (plantillaRows.length === 0) {
-      return res.status(409).json({
-        error: "That plantilla item is no longer vacant, or does not exist",
-      });
-    }
-
-    const plantillaRow = plantillaRows[0];
-
-    await connection.beginTransaction();
-
-    const [result] = await connection.query(`INSERT INTO employees VALUES()`);
-    const employeeId = result.insertId;
-
-    await connection.query(
-      `INSERT INTO personal_information (
-        employee_id,
-        last_name,
-        first_name,
-        middle_name,
-        sex,
-        civil_status_code,
-        citizenship_code,
-        date_of_birth,
-        tin,
-        eligibility
-      ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        employeeId,
-        lastName,
-        firstName,
-        middleName,
-        sex,
-        civilStatus,
-        citizenship,
-        dateOfBirth,
-        tin,
-        eligibility,
-      ],
-    );
-
-    await connection.query(
-      `INSERT INTO contact_information (
-        employee_id,
-        email_address,
-        mobile_number,
-        residential_address
-      ) VALUES(?, ?, ?, ?)`,
-      [employeeId, emailAddress, mobileNumber, residentialAddress],
-    );
-
-    await connection.query(
-      `INSERT INTO appointment_information(
-        employee_id,
-        origin_appointment,
-        last_promotion,
-        employment_status_code
-      ) VALUES(?, ?, ?, ?)`,
-      [employeeId, dateOriginalAppointment, dateOfLastPromotion, status],
-    );
-
-    const [updateResult] = await connection.query(
-      `UPDATE plantilla_information
-       SET employee_id = ?, step = ?
-       WHERE plantilla_id = ? AND employee_id IS NULL`,
-      [employeeId, step, plantillaId],
-    );
-
-    if (updateResult.affectedRows === 0) {
-      const raceErr = new Error(
-        "That plantilla item was just filled by someone else. Please pick another.",
-      );
-      raceErr.code = "ITEM_TAKEN";
-      throw raceErr;
-    }
-
-    // Default the employee's assignment location to the item's own home
-    // location unless the form explicitly overrode it (e.g. a detail assignment)
-    const finalOperatingUnit = operatingUnit || plantillaRow.operating_unit_id;
-    const finalPlace = placeOfAssignment || plantillaRow.place_id;
-
-    await connection.query(
-      `INSERT INTO assignment_information(
-        employee_id,
-        place_id,
-        operating_unit_id,
-        p_pa_attribute
-      ) VALUES(?, ?, ?, ?)`,
-      [employeeId, finalPlace, finalOperatingUnit, ppaAttribution],
-    );
-
-    await connection.commit();
-
-    res.status(201).json({
-      message: "Employee created successfully",
-      employeeId,
-    });
-  } catch (err) {
-    if (connection) {
-      await connection.rollback();
-    }
-    if (err.code === "ITEM_TAKEN") {
-      return res.status(409).json({ error: err.message });
-    }
-    if (err.code === "ER_DUP_ENTRY") {
-      return res
-        .status(409)
-        .json({ error: "Duplicate TIN, email, mobile number, or employee" });
-    }
-    if (err.code === "ER_NO_REFERENCED_ROW_2") {
-      return res.status(400).json({
-        error:
-          "One of the selected values (operating unit or place) does not exist",
-      });
-    }
-    res.status(500).json({ error: err.message });
-  } finally {
-    connection.release();
-  }
-};
-
-exports.deleteEmployee = async (req, res) => {
-  const { id } = req.params;
-
-  try {
-    const [result] = await pool.query(
-      `UPDATE employees SET is_deleted = 1, deleted_at = NOW() WHERE employee_id = ? AND is_deleted = 0`,
-      [id],
-    );
-
-    if (result.affectedRows === 0) {
-      return res
-        .status(404)
-        .json({ error: "Employee not found or already deleted" });
-    }
-
-    res.status(200).json({ message: "Employee deleted successfully" });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-};
-
-// GET /employees — trimmed list, with optional ?lastName= search
+// Get all employees (Official + Contract) — simple list for the Employees page
 exports.getAllEmployees = async (req, res) => {
-  const { lastName } = req.query;
-
   try {
-    let query = `
-      SELECT 
-        e.employee_id,
-        CONCAT(pl.office_code, '-', pos.position_code, '-', pl.item_number, '-', pl.plantilla_year) AS plantilla_item_no,
-        pos.position_title,
-        CONCAT(pi.first_name, ' ', 
-               COALESCE(CONCAT(pi.middle_name, ' '), ''), 
-               pi.last_name) AS full_name,
-        ou.operating_unit_name,
-        poa.place_name,
-        pi.sex,
-        ai.origin_appointment,
-        es.employment_status_name
-      FROM employees e
-      JOIN personal_information pi ON pi.employee_id = e.employee_id
-      JOIN appointment_information ai ON ai.employee_id = e.employee_id
-      JOIN employment_statuses es ON es.employment_status_code = ai.employment_status_code
-      JOIN plantilla_information pl ON pl.employee_id = e.employee_id
-      JOIN positions pos ON pos.position_id = pl.position_id
-      JOIN assignment_information asg ON asg.employee_id = e.employee_id
-      JOIN operating_units ou ON ou.operating_unit_id = asg.operating_unit_id
-      JOIN places_of_assignment poa ON poa.place_id = asg.place_id
-      WHERE e.is_deleted = 0
-    `;
-    const params = [];
-
-    if (lastName) {
-      query += ` AND pi.last_name LIKE ?`;
-      params.push(`%${lastName}%`);
-    }
-
-    const [rows] = await pool.query(query, params);
+    const [rows] = await pool.query(`
+      SELECT
+        p.personnel_id AS employee_id,
+        CONCAT(p.first_name, ' ', IFNULL(CONCAT(p.middle_name, ' '), ''), p.last_name) AS full_name,
+        p.sex,
+        COALESCE(CONCAT_WS('-', 'OSEC', pos.position_code, pl.item_number, pl.plantilla_year), '—') AS plantilla_item_no,
+        COALESCE(pos.position_title, '—') AS position_title,
+        COALESCE(ou.operating_unit_name, '—') AS operating_unit_name,
+        COALESCE(pa.place_name, '—') AS place_name,
+        ai.original_appointment AS origin_appointment,
+        COALESCE(es.status_name, '—') AS employment_status_name
+      FROM personnel p
+      LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+      LEFT JOIN appointment_information ai ON ai.appointment_id = oe.appointment_id
+      LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+      LEFT JOIN positions pos ON pos.position_id = pl.position_id
+      LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
+      LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
+        AND sr.service_record_id = (
+          SELECT MAX(service_record_id) FROM service_record
+          WHERE official_employment_id = oe.official_employment_id
+        )
+      LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
+      LEFT JOIN place_assignment pa ON pa.place_assignment_id = sr.place_of_assignment_id
+      LEFT JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
+      LEFT JOIN contract_information con ON con.contract_information_id = ce.contract_information_id
+      WHERE p.deleted_at IS NULL
+      ORDER BY p.last_name, p.first_name
+    `);
     res.status(200).json(rows);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 };
 
-// GET /employees/:id — full detail for one employee
-exports.getEmployeeById = async (req, res) => {
-  const { id } = req.params;
-
+// Get all Official employees with their plantilla/position info
+exports.getAllOfficialEmployees = async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      `${BASE_EMPLOYEE_QUERY} WHERE e.employee_id = ? AND e.is_deleted = 0`,
-      [id],
-    );
+    const [rows] = await pool.query(`
+      SELECT
+        p.personnel_id,
+        p.first_name,
+        p.middle_name,
+        p.last_name,
+        p.sex,
+        pos.position_code,
+        pos.position_title,
+        pl.salary_grade,
+        oe.step,
+        sr.designation,
+        es.status_name AS employment_status,
+        sr.salary,
+        pa.place_name AS place_of_assignment,
+        sr.separation_date
+      FROM personnel p
+      JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+      JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+      JOIN positions pos ON pos.position_id = pl.position_id
+      LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
+        AND sr.service_record_id = (
+          SELECT MAX(service_record_id) FROM service_record 
+          WHERE official_employment_id = oe.official_employment_id
+        )
+      LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
+      LEFT JOIN place_assignment pa ON pa.place_assignment_id = sr.place_of_assignment_id
+      WHERE p.employment_type = 'Official' AND p.deleted_at IS NULL
+      ORDER BY p.last_name, p.first_name
+    `);
+    res.status(200).json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Get all Contract employees with their contract info
+exports.getAllContractEmployees = async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT
+        p.personnel_id,
+        p.first_name,
+        p.middle_name,
+        p.last_name,
+        p.sex,
+        ci.date_hired,
+        ci.date_of_separation,
+        ci.separation_cause
+      FROM personnel p
+      JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
+      JOIN contract_information ci ON ci.contract_information_id = ce.contract_information_id
+      WHERE p.employment_type = 'Contract' AND p.deleted_at IS NULL
+      ORDER BY p.last_name, p.first_name
+    `);
+    res.status(200).json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// Get one employee by ID (handles both Official and Contract)
+exports.getEmployeeById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const [rows] = await pool.query(`
+      SELECT
+        p.personnel_id AS employee_id,
+        p.first_name,
+        p.middle_name,
+        p.last_name,
+        p.sex,
+        p.date_of_birth,
+        p.civil_status AS civil_status_code,
+        p.citizenship AS citizenship_code,
+        p.tin_number AS tin,
+        el.eligibility_name AS eligibility,
+        p.employment_type,
+        CASE
+          WHEN p.employment_type = 'Official' THEN oe.official_employment_id
+          ELSE ce.contract_employment_id
+        END AS employment_id,
+        pos.position_id,
+        pos.position_code,
+        pos.position_title,
+        pl.plantilla_id,
+        pl.salary_grade,
+        oe.step,
+        sr.designation,
+        es.status_name AS employment_status_name,
+        sr.salary,
+        pa.place_name,
+        CONCAT_WS('-', 'OSEC', pos.position_code, pl.item_number, pl.plantilla_year) AS plantilla_item_no,
+        ou.operating_unit_name,
+        plv.position_level_name,
+        atc.area_type_name,
+        pa2.attribute_value AS p_pa_attribute,
+        ai.original_appointment AS origin_appointment,
+        sr.separation_date,
+        sr.separation_cause,
+        cinfo.email_address,
+        cinfo.mobile_number,
+        cinfo.address AS residential_address,
+        ci.date_hired,
+        ci.date_of_separation,
+        ci.separation_cause AS contract_separation_cause
+      FROM personnel p
+      LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+      LEFT JOIN appointment_information ai ON ai.appointment_id = oe.appointment_id
+      LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+      LEFT JOIN positions pos ON pos.position_id = pl.position_id
+      LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
+      LEFT JOIN position_level plv ON plv.position_level_id = pl.position_level_id
+      LEFT JOIN area_type_code atc ON atc.area_type_id = pl.area_type_id
+      LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
+        AND sr.service_record_id = (
+          SELECT MAX(service_record_id) FROM service_record
+          WHERE official_employment_id = oe.official_employment_id
+        )
+      LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
+      LEFT JOIN place_assignment pa ON pa.place_assignment_id = sr.place_of_assignment_id
+      LEFT JOIN ppa_attribution pa2 ON pa2.ppa_attribution_id = pl.ppa_attribution_id
+      LEFT JOIN personnel_eligibility pe ON pe.personnel_id = p.personnel_id
+      LEFT JOIN eligibility el ON el.eligibility_id = pe.eligibility_id
+      LEFT JOIN contact_information cinfo ON cinfo.personnel_id = p.personnel_id
+      LEFT JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
+      LEFT JOIN contract_information ci ON ci.contract_information_id = ce.contract_information_id
+      WHERE p.personnel_id = ?
+    `, [id]);
 
     if (rows.length === 0) {
       return res.status(404).json({ error: "Employee not found" });
@@ -352,72 +182,165 @@ exports.getEmployeeById = async (req, res) => {
   }
 };
 
-// GET /employees/dropdowns — fetches all lookup table options needed by the Add Employee form
-//
-// vacantPlantillaItems is the list a user picks from — every plantilla_information
-// row with employee_id IS NULL — with everything needed to auto-fill the rest
-// of the form (position, salary grade, area type, level, home location).
-exports.getDropdownOptions = async (req, res) => {
+// Create a new employee (Official or Contract)
+exports.createEmployee = async (req, res) => {
+  const connection = await pool.getConnection();
+  
   try {
-    const [positions] = await pool.query(
-      "SELECT position_id, position_code, position_title FROM positions",
+    const {
+      firstName,
+      middleName,
+      lastName,
+      sex,
+      dateOfBirth,
+      civilStatus,
+      citizenship,
+      tinNumber,
+      emailAddress,
+      mobileNumber,
+      residentialAddress,
+      employmentType,
+      eligibility,
+      // Official-only
+      plantillaId,
+      step,
+      designation,
+      employmentStatusId,
+      placeOfAssignmentId,
+      salary,
+      // Contract-only
+      dateHired,
+    } = req.body;
+
+    await connection.beginTransaction();
+
+    // Create personnel record
+    const [personnelResult] = await connection.query(
+      `INSERT INTO personnel (first_name, middle_name, last_name, sex, date_of_birth, civil_status, citizenship, tin_number, employment_type)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [firstName, middleName, lastName, sex, dateOfBirth, civilStatus, citizenship, tinNumber, employmentType]
     );
-    const [areaTypes] = await pool.query(
-      "SELECT area_type_code, area_type_name FROM area_types",
-    );
-    const [positionLevels] = await pool.query(
-      "SELECT position_level_code, position_level_name FROM position_levels",
-    );
-    const [operatingUnits] = await pool.query(
-      "SELECT operating_unit_id, operating_unit_name FROM operating_units",
-    );
-    const [placesOfAssignment] = await pool.query(
-      "SELECT place_id, place_name FROM places_of_assignment",
-    );
-    const [employmentStatuses] = await pool.query(
-      "SELECT employment_status_code, employment_status_name FROM employment_statuses",
-    );
-    const [vacantPlantillaItems] = await pool.query(
-      `-- AFTER (add pl.area_code, join areas, select a.area_name)
-SELECT
-          pl.plantilla_id,
-          pl.office_code,
-          pl.item_number,
-          pl.plantilla_year,
-          pos.position_id,
-          pos.position_code,
-          pos.position_title,
-          sg.salary_grade_value,
-          pl.step,
-          pl.area_code,
-          a.area_name,
-          pl.area_type_code,
-          at.area_type_name,
-          pl.position_level_code,
-          plv.position_level_name,
-          pl.place_id,
-          poa.place_name,
-          pl.operating_unit_id,
-          ou.operating_unit_name
-        FROM plantilla_information pl
-        JOIN positions pos ON pos.position_id = pl.position_id
-        JOIN salary_grades sg ON sg.salary_grade_id = pl.salary_grade_id
-        LEFT JOIN areas a ON a.area_id = pl.area_code
-        JOIN area_types at ON at.area_type_code = pl.area_type_code
-        JOIN position_levels plv ON plv.position_level_code = pl.position_level_code
-        LEFT JOIN places_of_assignment poa ON poa.place_id = pl.place_id
-        LEFT JOIN operating_units ou ON ou.operating_unit_id = pl.operating_unit_id
-        WHERE pl.employee_id IS NULL
-        ORDER BY pl.item_number`,
+    const personnelId = personnelResult.insertId;
+
+    // Always create contact info row
+    await connection.query(
+      `INSERT INTO contact_information (personnel_id, email_address, mobile_number, address)
+       VALUES (?, ?, ?, ?)`,
+      [personnelId, emailAddress || null, mobileNumber || null, residentialAddress || null]
     );
 
+    // Save eligibility if provided
+    if (eligibility) {
+      const [existing] = await connection.query(
+        `SELECT eligibility_id FROM eligibility WHERE eligibility_name = ?`,
+        [eligibility]
+      );
+      let eligibilityId;
+      if (existing.length > 0) {
+        eligibilityId = existing[0].eligibility_id;
+      } else {
+        const [newEl] = await connection.query(
+          `INSERT INTO eligibility (eligibility_name) VALUES (?)`,
+          [eligibility]
+        );
+        eligibilityId = newEl.insertId;
+      }
+      await connection.query(
+        `INSERT INTO personnel_eligibility (personnel_id, eligibility_id)
+         VALUES (?, ?)`,
+        [personnelId, eligibilityId]
+      );
+    }
+
+    if (employmentType === 'Official') {
+      // Create appointment record
+      const [apptResult] = await connection.query(
+        `INSERT INTO appointment_information (original_appointment)
+         VALUES (CURDATE())`
+      );
+
+      // Create official employment + service record
+      const [oeResult] = await connection.query(
+        `INSERT INTO official_employment (personnel_id, plantilla_id, appointment_id, step)
+         VALUES (?, ?, ?, ?)`,
+        [personnelId, plantillaId, apptResult.insertId, step]
+      );
+      const officialEmploymentId = oeResult.insertId;
+
+      await connection.query(
+        `INSERT INTO service_record (official_employment_id, date_from, designation, employment_status_id, salary, place_of_assignment_id)
+         VALUES (?, CURDATE(), ?, ?, ?, ?)`,
+        [officialEmploymentId, designation, employmentStatusId, salary || null, placeOfAssignmentId]
+      );
+    } else {
+      // Create contract employment + contract info
+      const [ciResult] = await connection.query(
+        `INSERT INTO contract_information (date_hired)
+         VALUES (?)`,
+        [dateHired]
+      );
+
+      await connection.query(
+        `INSERT INTO contract_employment (personnel_id, contract_information_id)
+         VALUES (?, ?)`,
+        [personnelId, ciResult.insertId]
+      );
+    }
+
+    await connection.commit();
+    res.status(201).json({ message: "Employee created successfully", personnelId });
+  } catch (err) {
+    await connection.rollback();
+    res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
+  }
+};
+
+// GET /employees/dropdowns — options needed by the Add Employee form
+exports.getDropdownOptions = async (req, res) => {
+  try {
+    const [employmentStatuses] = await pool.query(
+      `SELECT employment_status_id, status_name AS employment_status_name FROM employment_statuses`
+    );
+
+    const [operatingUnits] = await pool.query(
+      `SELECT operating_unit_id, operating_unit_name FROM operating_unit`
+    );
+
+    const [placesOfAssignment] = await pool.query(
+      `SELECT place_assignment_id AS place_id, place_name FROM place_assignment`
+    );
+
+    // Only plantilla items not already assigned to an official employee
+    const [vacantPlantillaItems] = await pool.query(`
+      SELECT 
+        pl.plantilla_id,
+        pos.position_id,
+        pos.position_code,
+        pos.position_title,
+        pl.item_number,
+        pl.plantilla_year,
+        pl.salary_grade AS salary_grade_value,
+        ac.area_code_number AS area_code,
+        atc.area_initial AS area_type_code,
+        atc.area_type_name,
+        plv.position_level_initial AS position_level_code,
+        plv.position_level_name,
+        'OSEC-DOTrB' AS office_code
+      FROM plantilla_information pl
+      JOIN positions pos ON pos.position_id = pl.position_id
+      LEFT JOIN area_code ac ON ac.area_id = pl.area_id
+      LEFT JOIN area_type_code atc ON atc.area_type_id = pl.area_type_id
+      LEFT JOIN position_level plv ON plv.position_level_id = pl.position_level_id
+      WHERE pl.plantilla_id NOT IN (SELECT plantilla_id FROM official_employment)
+      ORDER BY pos.position_code, pl.item_number
+    `);
+
     res.status(200).json({
-      positions,
-      areaTypes,
-      positionLevels,
+      employmentStatuses,
       operatingUnits,
       placesOfAssignment,
-      employmentStatuses,
       vacantPlantillaItems,
     });
   } catch (err) {
@@ -425,246 +348,146 @@ SELECT
   }
 };
 
-//  GET /dashboard — aggregated stats for the Overview page
-exports.getDashboardStats = async (req, res) => {
+// DELETE /employees/:id — soft delete
+exports.deleteEmployee = async (req, res) => {
   try {
-    // ---- KPI cards ----
-    const [[{ total }]] = await pool.query(
-      `SELECT COUNT(*) AS total FROM employees WHERE is_deleted = 0`,
+    const { id } = req.params;
+
+    const [rows] = await pool.query(
+      `SELECT deleted_at FROM personnel WHERE personnel_id = ?`,
+      [id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: "Employee not found" });
+    }
+    if (rows[0].deleted_at) {
+      return res.status(400).json({ error: "Employee is already deleted" });
+    }
+
+    await pool.query(
+      `UPDATE personnel SET deleted_at = NOW() WHERE personnel_id = ?`,
+      [id]
     );
 
-    const [[{ permanent }]] = await pool.query(
-      `SELECT COUNT(*) AS permanent
-       FROM employees e
-       JOIN appointment_information ai ON ai.employee_id = e.employee_id
-       JOIN employment_statuses es ON es.employment_status_code = ai.employment_status_code
-       WHERE e.is_deleted = 0 AND LOWER(es.employment_status_name) LIKE '%perman%'`,
-    );
-
-    const [[{ promotions }]] = await pool.query(
-      `SELECT COUNT(*) AS promotions
-       FROM employees e
-       JOIN appointment_information ai ON ai.employee_id = e.employee_id
-       WHERE e.is_deleted = 0
-         AND ai.last_promotion IS NOT NULL
-         AND YEAR(ai.last_promotion) = YEAR(CURDATE())`,
-    );
-
-    const [[{ vacantPlantilla }]] = await pool.query(
-      `SELECT COUNT(*) AS vacantPlantilla FROM plantilla_information WHERE employee_id IS NULL`,
-    );
-
-    // ---- Employee Status distribution ----
-    const [employeeStatus] = await pool.query(
-      `SELECT es.employment_status_name AS label, COUNT(*) AS count
-       FROM employees e
-       JOIN appointment_information ai ON ai.employee_id = e.employee_id
-       JOIN employment_statuses es ON es.employment_status_code = ai.employment_status_code
-       WHERE e.is_deleted = 0
-       GROUP BY es.employment_status_name`,
-    );
-
-    // ---- Operating Units distribution ----
-    const [operatingUnits] = await pool.query(
-      `SELECT ou.operating_unit_name AS label, COUNT(*) AS count
-       FROM employees e
-       JOIN assignment_information asg ON asg.employee_id = e.employee_id
-       JOIN operating_units ou ON ou.operating_unit_id = asg.operating_unit_id
-       WHERE e.is_deleted = 0
-       GROUP BY ou.operating_unit_name`,
-    );
-
-    // ---- Gender distribution ----
-    const [gender] = await pool.query(
-      `SELECT pi.sex AS label, COUNT(*) AS count
-       FROM employees e
-       JOIN personal_information pi ON pi.employee_id = e.employee_id
-       WHERE e.is_deleted = 0
-       GROUP BY pi.sex`,
-    );
-
-    // ---- Upcoming birthdays (next occurrence, wraps into next year) ----
-    const [upcomingBirthdays] = await pool.query(
-      `SELECT id, name, position, DATE_FORMAT(next_birthday, '%b %d') AS date
-       FROM (
-         SELECT
-           e.employee_id AS id,
-           CONCAT(pi.first_name, ' ', pi.last_name) AS name,
-           pos.position_title AS position,
-           CASE
-             WHEN DATE_ADD(pi.date_of_birth, INTERVAL (YEAR(CURDATE()) - YEAR(pi.date_of_birth)) YEAR) < CURDATE()
-               THEN DATE_ADD(pi.date_of_birth, INTERVAL (YEAR(CURDATE()) - YEAR(pi.date_of_birth) + 1) YEAR)
-             ELSE DATE_ADD(pi.date_of_birth, INTERVAL (YEAR(CURDATE()) - YEAR(pi.date_of_birth)) YEAR)
-           END AS next_birthday
-         FROM employees e
-         JOIN personal_information pi ON pi.employee_id = e.employee_id
-         JOIN plantilla_information pl ON pl.employee_id = e.employee_id
-         JOIN positions pos ON pos.position_id = pl.position_id
-         WHERE e.is_deleted = 0 AND pi.date_of_birth IS NOT NULL
-       ) AS bdays
-       ORDER BY next_birthday ASC
-       LIMIT 6`,
-    );
-
-    // ---- Recent promotions ----
-    const [recentPromotions] = await pool.query(
-      `SELECT
-         e.employee_id AS id,
-         CONCAT(pi.first_name, ' ', pi.last_name) AS name,
-         pos.position_title AS position,
-         DATE_FORMAT(ai.last_promotion, '%b %d') AS date
-       FROM employees e
-       JOIN personal_information pi ON pi.employee_id = e.employee_id
-       JOIN appointment_information ai ON ai.employee_id = e.employee_id
-       JOIN plantilla_information pl ON pl.employee_id = e.employee_id
-       JOIN positions pos ON pos.position_id = pl.position_id
-       WHERE e.is_deleted = 0 AND ai.last_promotion IS NOT NULL
-       ORDER BY ai.last_promotion DESC
-       LIMIT 6`,
-    );
-
-    res.status(200).json({
-      statistics: {
-        totalEmployees: total,
-        permanent,
-        vacantPlantilla,
-        promotions,
-      },
-      employeeStatus,
-      operatingUnits,
-      gender,
-      upcomingBirthdays,
-      recentPromotions,
-    });
+    res.status(200).json({ message: "Employee deleted successfully" });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 };
 
+// PUT /employees/:id
 exports.updateEmployee = async (req, res) => {
-  const { id } = req.params;
   const connection = await pool.getConnection();
-
   try {
-    const [existing] = await connection.query(
-      `SELECT employee_id FROM employees WHERE employee_id = ? AND is_deleted = 0`,
-      [id],
-    );
-
-    if (existing.length === 0) {
-      return res.status(404).json({ error: "Employee not found" });
-    }
-
-    // Matches the fields the EmployeeProfile edit form actually collects
-    // (personalData + contactData) — snake_case, same as the DB columns.
-    // Appointment info (origin_appointment, last_promotion, status) is
-    // read-only in that UI, so it's intentionally not handled here.
+    const { id } = req.params;
     const {
-      first_name: firstName,
-      middle_name: middleName,
-      last_name: lastName,
+      first_name,
+      middle_name,
+      last_name,
       sex,
-      date_of_birth: dateOfBirth,
-      civil_status_code: civilStatus,
-      citizenship_code: citizenship,
+      date_of_birth,
+      civil_status_code,
+      citizenship_code,
       tin,
       eligibility,
-      email_address: emailAddress,
-      mobile_number: mobileNumber,
-      residential_address: residentialAddress,
+      email_address,
+      mobile_number,
+      residential_address,
+      start_date,
+      end_date,
+      suspension_remarks,
     } = req.body;
 
-    if (tin) {
-      const [existingTin] = await connection.query(
-        `SELECT * FROM personal_information WHERE tin = ? AND employee_id != ?`,
-        [tin, id],
-      );
-      if (existingTin.length > 0) {
-        return res
-          .status(409)
-          .json({ error: "An employee with this TIN already exists" });
-      }
-    }
-
-    if (emailAddress) {
-      const [existingEmail] = await connection.query(
-        `SELECT * FROM contact_information WHERE email_address = ? AND employee_id != ?`,
-        [emailAddress, id],
-      );
-      if (existingEmail.length > 0) {
-        return res.status(409).json({
-          error: "An employee with this email address already exists",
-        });
-      }
-    }
-
-    if (mobileNumber) {
-      const [existingMobile] = await connection.query(
-        `SELECT * FROM contact_information WHERE mobile_number = ? AND employee_id != ?`,
-        [mobileNumber, id],
-      );
-      if (existingMobile.length > 0) {
-        return res.status(409).json({
-          error: "An employee with this mobile number already exists",
-        });
-      }
+    const [existing] = await connection.query(
+      `SELECT personnel_id FROM personnel WHERE personnel_id = ?`,
+      [id]
+    );
+    if (existing.length === 0) {
+      return res.status(404).json({ error: "Employee not found" });
     }
 
     await connection.beginTransaction();
 
     await connection.query(
-      `UPDATE personal_information SET
-        last_name = ?,
-        first_name = ?,
-        middle_name = ?,
-        sex = ?,
-        civil_status_code = ?,
-        citizenship_code = ?,
-        date_of_birth = ?,
-        tin = ?,
-        eligibility = ?
-       WHERE employee_id = ?`,
-      [
-        lastName,
-        firstName,
-        middleName,
-        sex,
-        civilStatus,
-        citizenship,
-        dateOfBirth,
-        tin,
-        eligibility,
-        id,
-      ],
+      `UPDATE personnel
+       SET first_name = ?, middle_name = ?, last_name = ?, sex = ?,
+           date_of_birth = ?, civil_status = ?, citizenship = ?, tin_number = ?
+       WHERE personnel_id = ?`,
+      [first_name, middle_name, last_name, sex, date_of_birth, civil_status_code, citizenship_code, tin, id]
     );
 
-    // contact_information may not have a row yet (it's a LEFT JOIN in
-    // BASE_EMPLOYEE_QUERY), so upsert instead of assuming UPDATE will hit a row.
-    await connection.query(
-      `INSERT INTO contact_information
-        (employee_id, email_address, mobile_number, residential_address)
-       VALUES (?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-        email_address = VALUES(email_address),
-        mobile_number = VALUES(mobile_number),
-        residential_address = VALUES(residential_address)`,
-      [id, emailAddress, mobileNumber, residentialAddress],
+    const [ci] = await connection.query(
+      `SELECT contact_id FROM contact_information WHERE personnel_id = ?`,
+      [id]
     );
+    if (ci.length) {
+      await connection.query(
+        `UPDATE contact_information
+         SET email_address = ?, mobile_number = ?, address = ?
+         WHERE personnel_id = ?`,
+        [email_address, mobile_number, residential_address, id]
+      );
+    } else if (email_address || mobile_number || residential_address) {
+      await connection.query(
+        `INSERT INTO contact_information (personnel_id, email_address, mobile_number, address)
+         VALUES (?, ?, ?, ?)`,
+        [id, email_address, mobile_number, residential_address]
+      );
+    }
+
+    // Update eligibility
+    await connection.query(
+      `DELETE FROM personnel_eligibility WHERE personnel_id = ?`,
+      [id]
+    );
+    if (eligibility) {
+      const [existing] = await connection.query(
+        `SELECT eligibility_id FROM eligibility WHERE eligibility_name = ?`,
+        [eligibility]
+      );
+      let eligibilityId;
+      if (existing.length > 0) {
+        eligibilityId = existing[0].eligibility_id;
+      } else {
+        const [newEl] = await connection.query(
+          `INSERT INTO eligibility (eligibility_name) VALUES (?)`,
+          [eligibility]
+        );
+        eligibilityId = newEl.insertId;
+      }
+      await connection.query(
+        `INSERT INTO personnel_eligibility (personnel_id, eligibility_id)
+         VALUES (?, ?)`,
+        [id, eligibilityId]
+      );
+    }
 
     await connection.commit();
-
     res.status(200).json({ message: "Employee updated successfully" });
   } catch (err) {
-    if (connection) {
-      await connection.rollback();
-    }
-    if (err.code === "ER_DUP_ENTRY") {
-      return res
-        .status(409)
-        .json({ error: "Duplicate TIN, email, or mobile number" });
-    }
+    await connection.rollback();
     res.status(500).json({ error: err.message });
   } finally {
     connection.release();
+  }
+};
+
+exports.getDashboardStats = async (req, res) => {
+  try {
+    const [[{ totalEmployees }]] = await pool.query(`SELECT COUNT(*) as totalEmployees FROM personnel WHERE deleted_at IS NULL`);
+    const [[{ permanent }]] = await pool.query(`SELECT COUNT(*) as permanent FROM personnel p JOIN official_employment oe ON p.personnel_id = oe.personnel_id WHERE p.deleted_at IS NULL`);
+    const [[{ vacantPlantilla }]] = await pool.query(`SELECT COUNT(*) as vacantPlantilla FROM plantilla_information WHERE plantilla_id NOT IN (SELECT plantilla_id FROM official_employment)`);
+    const [[{ promotions }]] = await pool.query(`SELECT COUNT(*) as promotions FROM service_record sr JOIN official_employment oe ON sr.official_employment_id = oe.official_employment_id JOIN personnel p ON p.personnel_id = oe.personnel_id WHERE sr.date_from >= DATE_FORMAT(NOW(), '%Y-01-01') AND p.deleted_at IS NULL`);
+
+    res.status(200).json({
+      statistics: { totalEmployees, permanent, vacantPlantilla, promotions },
+      employeeStatus: [],
+      placesOfAssignment: [],
+      gender: [],
+      upcomingBirthdays: [],
+      recentPromotions: []
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 };
