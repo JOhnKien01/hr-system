@@ -139,13 +139,13 @@ export default function ProfileHeader({
 
       <div className="profile-right">
 
-
         {/* DELETE */}
 
         <button
           type="button"
           className="profile-btn delete-btn"
           onClick={onDelete}
+          disabled={showSectionPicker || isEditing}
         >
 
           <Trash2 size={18} />
@@ -179,6 +179,7 @@ export default function ProfileHeader({
           type="button"
           className="profile-promote-btn"
           onClick={onPromote}
+          disabled={showSectionPicker || isEditing}
         >
 
           <ArrowUp size={17} />
