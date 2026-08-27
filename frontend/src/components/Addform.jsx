@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import "../styles/components/Addform.css";
+import DatePicker from "../components/DatePicker";
+
 import Logo from "../assets/Dotr_logo.png";
 import { X, AlertCircle } from "lucide-react";
 import { createEmployee, getDropdownOptions } from "../api/employeeApi";
@@ -673,7 +675,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
               />
             </div>
             <div className="form-row">
-              <Field
+              <DatePicker
                 label="Date of Birth"
                 type="date"
                 name="dateOfBirth"
@@ -731,7 +733,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
               />
             </div>
             <div className="form-row">
-              <Field
+              <DatePicker
                 label="Date of Original Appointment"
                 type="date"
                 name="dateOriginalAppointment"
@@ -739,7 +741,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
                 onChange={handleChange}
                 error={fieldErrors.dateOriginalAppointment}
               />
-              <Field
+              <DatePicker
                 label="Date of Last Promotion"
                 type="date"
                 name="dateOfLastPromotion"

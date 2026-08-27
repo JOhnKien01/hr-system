@@ -4,6 +4,7 @@ import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
 import EmployeeToolbar from "../components/EmployeeToolbar";
 import EmployeeLoader from "../components/EmployeeLoader";
+import ConfirmDialog from "../components/ConfirmDialog";
 
 import {
   getAllEmployees,
@@ -42,6 +43,9 @@ export default function EmployeesPage() {
   // Employee IDs currently being deleted — lets the table/row disable or
   // gray itself out mid-request instead of the click feeling like a no-op.
   const [deletingIds, setDeletingIds] = useState(() => new Set());
+
+  // Employee pending deletion — shown in ConfirmDialog
+  const [employeeToDelete, setEmployeeToDelete] = useState(null);
 
   const [operatingUnitOptions, setOperatingUnitOptions] = useState([]);
 
@@ -120,11 +124,9 @@ export default function EmployeesPage() {
   // ==========================================
   // DELETE EMPLOYEE
   //
-  // EmployeeTable already confirms with the user
-  // (window.confirm) before calling this. Here we
-  // actually hit the API — the employee is only
-  // removed from local state once the backend
-  // confirms the soft-delete succeeded.
+  // The table calls onDelete(employeeObj) which
+  // opens the ConfirmDialog. Only the confirm
+  // handler hits the API.
   // ==========================================
 
   const handleDeleteEmployee = async (employeeId) => {
@@ -427,7 +429,7 @@ export default function EmployeesPage() {
                 columns={columns}
                 data={filteredEmployees}
                 loading={loading}
-                onDelete={handleDeleteEmployee}
+                onDelete={(employee) => setEmployeeToDelete(employee)}
                 deletingIds={deletingIds}
               />
             )}
@@ -442,6 +444,25 @@ export default function EmployeesPage() {
                 onEmployeeAdded={handleEmployeeAdded}
               />
             )}
+
+            <ConfirmDialog
+              open={Boolean(employeeToDelete)}
+              title="Delete Employee"
+              message={
+                employeeToDelete
+                  ? `Are you sure you want to delete ${employeeToDelete.full_name}? This action cannot be undone.`
+                  : ""
+              }
+              confirmLabel="Delete"
+              busy={employeeToDelete && deletingIds.has(employeeToDelete.employee_id)}
+              onConfirm={() => {
+                if (employeeToDelete) {
+                  handleDeleteEmployee(employeeToDelete.employee_id);
+                  setEmployeeToDelete(null);
+                }
+              }}
+              onCancel={() => setEmployeeToDelete(null)}
+            />
           </div>
         </div>
       )}
