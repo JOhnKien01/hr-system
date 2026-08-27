@@ -420,6 +420,20 @@
 
 
 /* =========================================================
+   DISABLED STATE (locked when Update popup is open)
+========================================================= */
+
+.profile-btn.delete-btn:disabled,
+.profile-promote-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+    transform: none;
+    box-shadow: none;
+}
+
+
+/* =========================================================
    STATUS
 ========================================================= */
 
