@@ -4,9 +4,11 @@ import {
   getEmployeeById,
   editEmployee,
   deleteEmployee,
+  appendServiceRecord,
 } from "../api/employeeApi";
 import { ArrowLeft } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog";
+import SuccessModal from "../components/SuccessModal";
 import ProfileHeader from "../components/ProfileHeader";
 import ProfileTabs from "../components/ProfileTabs";
 import InfoCard from "../components/InfoCard";
@@ -60,6 +62,18 @@ export default function EmployeeProfile() {
   // =========================================================
 
   const [showPromoteForm, setShowPromoteForm] = useState(false);
+  const [showPromoteConfirm, setShowPromoteConfirm] = useState(false);
+  const [pendingPromotionData, setPendingPromotionData] = useState(null);
+const [promoting, setPromoting] = useState(false);
+  const [promotionError, setPromotionError] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // =========================================================
+  // SHARED SUCCESS MODAL STATE
+  // =========================================================
+
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successConfig, setSuccessConfig] = useState({ title: "", message: "", onClose: null });
 
   // =========================================================
   // EMPLOYEE STATE
@@ -288,6 +302,12 @@ export default function EmployeeProfile() {
       setEditingSection(null);
 
       setShowSaveConfirm(false);
+
+      setSuccessConfig({
+        title: "Changes Saved",
+        message: "The employee information has been updated successfully.",
+      });
+      setShowSuccessModal(true);
     } catch (err) {
       alert(`Failed to save changes: ${err.message}`);
     } finally {
@@ -381,7 +401,16 @@ export default function EmployeeProfile() {
     try {
       await deleteEmployee(id);
 
-      navigate("/employees");
+      // Close the delete confirmation, then show a success message;
+      // navigating back to the list happens once the modal closes.
+      setShowDeleteConfirm(false);
+
+      setSuccessConfig({
+        title: "Employee Deleted",
+        message: "The employee record has been deleted successfully.",
+        onClose: () => navigate("/employees"),
+      });
+      setShowSuccessModal(true);
     } catch (err) {
       alert(`Failed to delete employee: ${err.message}`);
 
@@ -396,19 +425,41 @@ export default function EmployeeProfile() {
   // =========================================================
 
   const handlePromotion = (promotionData) => {
-    console.log("Promotion submitted:", promotionData);
+    setPendingPromotionData(promotionData);
+    setPromotionError(null);
+    setShowPromoteConfirm(true);
+  };
 
-    /*
-      Later connect this to your
-      promotion API.
+  const confirmPromotion = async () => {
+    setPromoting(true);
+    setPromotionError(null);
+    try {
+      await appendServiceRecord(id, {
+        employmentStatusName: pendingPromotionData.employmentStatus,
+        salary: pendingPromotionData.salaryGrade || undefined,
+        dateFrom: pendingPromotionData.promotionDate,
+        plantillaId: pendingPromotionData.plantillaId || undefined,
+        step: pendingPromotionData.step,
+      });
 
-      Example:
-      promoteEmployee(id, promotionData)
-    */
+      setShowPromoteConfirm(false);
+      setShowPromoteForm(false);
 
-    setShowPromoteForm(false);
+      // Refresh employee data + service record history
+      const refreshed = await getEmployeeById(id);
+      setEmployeeData(refreshed);
+      setRefreshKey((k) => k + 1);
 
-    alert("Employee promotion recorded successfully.");
+      setSuccessConfig({
+        title: "Promotion Recorded",
+        message: `${employee.fullName}'s promotion has been successfully recorded.`,
+      });
+      setShowSuccessModal(true);
+    } catch (err) {
+      setPromotionError(err.message);
+    } finally {
+      setPromoting(false);
+    }
   };
 
   // =========================================================
@@ -485,6 +536,18 @@ export default function EmployeeProfile() {
     return parsed.toLocaleDateString();
   };
 
+  const formatTin = (value) => {
+    if (!value) return "N/A";
+    const digits = String(value).replace(/\D/g, "");
+    if (digits.length === 12) {
+      return digits.replace(
+        /(\d{3})(\d{3})(\d{3})(\d{3})/,
+        "$1-$2-$3-$4",
+      );
+    }
+    return String(value);
+  };
+
   const suspension =
     (Array.isArray(employeeData.suspension) &&
     employeeData.suspension.length > 0
@@ -534,7 +597,7 @@ export default function EmployeeProfile() {
 
     citizenship: personalData.citizenship_code || "N/A",
 
-    tin: personalData.tin || "N/A",
+    tin: formatTin(employeeData.tin),
 
     originalAppointment: employeeData.origin_appointment
       ? new Date(employeeData.origin_appointment).toLocaleDateString()
@@ -962,7 +1025,11 @@ export default function EmployeeProfile() {
         ================================================= */}
 
         {activeTab === "history" && (
-          <ServiceRecord records={employee.serviceRecord || []} />
+          <ServiceRecord
+            employeeId={id}
+            refreshKey={refreshKey}
+            onUpdated={() => setRefreshKey((k) => k + 1)}
+          />
         )}
 
         {/* =================================================
@@ -1033,6 +1100,37 @@ export default function EmployeeProfile() {
           onSubmit={handlePromotion}
         />
       )}
+
+      {/* =====================================================
+          PROMOTION CONFIRMATION
+      ===================================================== */}
+
+      <ConfirmDialog
+        open={showPromoteConfirm}
+        title={promotionError ? "Failed to record promotion" : "Record this promotion?"}
+        message={promotionError || "This will close the current service record and open a new one effective on the promotion date. This action cannot be undone."}
+        confirmLabel={promotionError ? "Try Again" : "Confirm Promotion"}
+        cancelLabel="Cancel"
+        danger={Boolean(promotionError)}
+        busy={promoting}
+        onConfirm={confirmPromotion}
+        onCancel={() => setShowPromoteConfirm(false)}
+      />
+
+      {/* =====================================================
+          SHARED SUCCESS MODAL
+      ===================================================== */}
+
+      <SuccessModal
+        open={showSuccessModal}
+        title={successConfig.title}
+        message={successConfig.message}
+        autoCloseMs={2000}
+        onClose={() => {
+          if (successConfig.onClose) successConfig.onClose();
+          setShowSuccessModal(false);
+        }}
+      />
     </>
   );
 }

@@ -127,3 +127,32 @@ export async function editEmployee(employeeId, employeeData) {
   return response.json();
 }
 
+// GET /employees/:id/service-record — full ordered service record history
+export async function getServiceRecordHistory(employeeId) {
+  const response = await fetch(`${API_URL}/employees/${employeeId}/service-record`);
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// POST /employees/:id/service-record — append a new service record entry (ledger-style)
+export async function appendServiceRecord(employeeId, recordData) {
+  const response = await fetch(`${API_URL}/employees/${employeeId}/service-record`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(recordData),
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// PUT /employees/:id/service-record/:srId — update a service record entry (e.g. separation fields)
+export async function updateServiceRecord(employeeId, srId, recordData) {
+  const response = await fetch(`${API_URL}/employees/${employeeId}/service-record/${srId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(recordData),
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
