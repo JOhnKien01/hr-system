@@ -1,5 +1,4 @@
 import { Helmet } from "react-helmet-async";
-import ProfileSetting from "./ProfileSetting";
 import { useNavigate } from "react-router-dom";
 import { User, Monitor, DatabaseBackup, Shield } from "lucide-react";
 import "../styles/pages/Settings.css";
@@ -44,7 +43,6 @@ export default function Settings() {
         <title>Settings | DOTr Human Resource Information System</title>
       </Helmet>
 
-      <ProfileSetting />
       <div className="page-shell">
 
         <div className="settings-landing-header">
