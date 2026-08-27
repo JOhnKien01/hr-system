@@ -132,26 +132,8 @@ export default function EmployeeTable({
     }
 
 
-    const employeeName =
-      employee.full_name ||
-      employee.name ||
-      employee.plantilla_item_no ||
-      "this employee";
-
-
-    const confirmed =
-      window.confirm(
-        `Are you sure you want to delete ${employeeName}?`
-      );
-
-
-    if (!confirmed) {
-      return;
-    }
-
-
     onDelete?.(
-      employee.employee_id
+      employee
     );
 
   };
