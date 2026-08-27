@@ -1234,7 +1234,7 @@ export default function PromoteForm({
                           (status) => (
                             <option
                               key={
-                                status.employment_status_code
+                                status.employment_status_id
                               }
                               value={
                                 status.employment_status_name

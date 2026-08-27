@@ -1,6 +1,41 @@
+import { useState } from "react";
 import "../styles/components/ServiceRecordTable.css";
+import { updateServiceRecord } from "../api/employeeApi";
 
-export default function ServiceRecordTable({ records = [] }) {
+export default function ServiceRecordTable({ records = [], employeeId, onUpdated }) {
+  const [editingSeparation, setEditingSeparation] = useState(null);
+  const [separationDate, setSeparationDate] = useState("");
+  const [separationCause, setSeparationCause] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const startEditSeparation = (record) => {
+    setEditingSeparation(record.service_record_id);
+    setSeparationDate(record.separation_date_raw || "");
+    setSeparationCause(record.separation_cause || "");
+  };
+
+  const cancelEditSeparation = () => {
+    setEditingSeparation(null);
+    setSeparationDate("");
+    setSeparationCause("");
+  };
+
+  const saveSeparation = async (srId) => {
+    setSaving(true);
+    try {
+      await updateServiceRecord(employeeId, srId, {
+        separation_date: separationDate || null,
+        separation_cause: separationCause || null,
+      });
+      setEditingSeparation(null);
+      if (onUpdated) onUpdated();
+    } catch (err) {
+      alert(`Failed to update separation: ${err.message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="service-table-wrapper">
       <table className="service-table">
@@ -43,14 +78,60 @@ export default function ServiceRecordTable({ records = [] }) {
           ) : (
             records.map((record, index) => (
               <tr key={index}>
-                <td>{record.from}</td>
-                <td>{record.to}</td>
+                <td>{record.date_from}</td>
+                <td>{record.date_to}</td>
                 <td>{record.designation}</td>
                 <td>{record.status}</td>
                 <td>{record.salary}</td>
                 <td>{record.station}</td>
-                <td>{record.leaveWithoutPay}</td>
-                <td>{record.separation}</td>
+                <td>{record.leave_without_pay}</td>
+                <td>
+                  {editingSeparation === record.service_record_id ? (
+                    <div className="separation-edit">
+                      <input
+                        type="date"
+                        value={separationDate}
+                        onChange={(e) => setSeparationDate(e.target.value)}
+                        className="separation-input"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Cause"
+                        value={separationCause}
+                        onChange={(e) => setSeparationCause(e.target.value)}
+                        className="separation-input"
+                      />
+                      <div className="separation-actions">
+                        <button
+                          type="button"
+                          className="separation-save"
+                          onClick={() => saveSeparation(record.service_record_id)}
+                          disabled={saving}
+                        >
+                          {saving ? "Saving…" : "Save"}
+                        </button>
+                        <button
+                          type="button"
+                          className="separation-cancel"
+                          onClick={cancelEditSeparation}
+                          disabled={saving}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <span
+                      className="separation-display"
+                      onClick={() => startEditSeparation(record)}
+                      title="Click to edit separation"
+                    >
+                      {record.separation_date && record.separation_cause
+                        ? `${record.separation_date} / ${record.separation_cause}`
+                        : record.separation_date || record.separation_cause || "—"}
+                    </span>
+                  )}
+                </td>
               </tr>
             ))
           )}
