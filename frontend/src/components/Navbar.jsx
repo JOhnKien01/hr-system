@@ -374,7 +374,7 @@ export default function Navbar({ toggleSidebar }) {
                   className="profile-menu-item"
                   onClick={() => {
                     setIsProfileOpen(false);
-                    navigate("/profile");
+                    navigate("/settings/profile-settings");
                   }}
                 >
 

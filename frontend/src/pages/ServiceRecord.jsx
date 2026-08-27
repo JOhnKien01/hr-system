@@ -1,324 +1,139 @@
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/ServiceRecord.css";
 
 import ServiceRecordTable from "../components/ServiceRecordTable";
 
+const sampleRecords = [
+  {
+    id: 1,
+    from: "Jan 15, 2018",
+    to: "Jan 14, 2019",
+    designation: "Administrative Aide VI",
+    status: "Permanent",
+    salary: "SG-6",
+    station: "Office of the Undersecretary for Administration",
+    leaveWithoutPay: "",
+    separation: "",
+  },
+  {
+    id: 2,
+    from: "Jan 15, 2019",
+    to: "Jan 14, 2020",
+    designation: "Administrative Aide VI",
+    status: "Permanent",
+    salary: "SG-6",
+    station: "Office of the Undersecretary for Administration",
+    leaveWithoutPay: "",
+    separation: "",
+  },
+  {
+    id: 3,
+    from: "Jan 15, 2020",
+    to: "Jan 14, 2021",
+    designation: "Administrative Assistant III",
+    status: "Permanent",
+    salary: "SG-8",
+    station: "Office of the Secretary",
+    leaveWithoutPay: "",
+    separation: "",
+  },
+  {
+    id: 4,
+    from: "Jan 15, 2021",
+    to: "Jan 14, 2022",
+    designation: "Administrative Assistant III",
+    status: "Permanent",
+    salary: "SG-8",
+    station: "Office of the Secretary",
+    leaveWithoutPay: "Jun 1 - Jun 15, 2021",
+    separation: "",
+  },
+  {
+    id: 5,
+    from: "Jan 15, 2022",
+    to: "Jan 14, 2023",
+    designation: "Administrative Officer II",
+    status: "Permanent",
+    salary: "SG-10",
+    station: "Department of Transportation",
+    leaveWithoutPay: "",
+    separation: "",
+  },
+  {
+    id: 6,
+    from: "Jan 15, 2023",
+    to: "Jan 14, 2024",
+    designation: "Administrative Officer II",
+    status: "Permanent",
+    salary: "SG-10",
+    station: "Department of Transportation",
+    leaveWithoutPay: "",
+    separation: "",
+  },
+  {
+    id: 7,
+    from: "Jan 15, 2024",
+    to: "Jan 14, 2025",
+    designation: "Administrative Officer III",
+    status: "Permanent",
+    salary: "SG-13",
+    station: "Department of Transportation",
+    leaveWithoutPay: "",
+    separation: "",
+  },
+  {
+    id: 8,
+    from: "Jan 15, 2025",
+    to: "Present",
+    designation: "Administrative Officer III",
+    status: "Permanent",
+    salary: "SG-13",
+    station: "Department of Transportation",
+    leaveWithoutPay: "",
+    separation: "",
+  },
+];
+
 export default function ServiceRecord() {
-    // =====================================================
-    // SERVICE RECORD DATA
-    // =====================================================
+  const [records] = useState(sampleRecords);
 
-    const [records, setRecords] = useState([]);
+  return (
+    <>
+      <Helmet>
+        <title>
+          Service Record | DOTr Human Resource Information System
+        </title>
+      </Helmet>
 
-    // =====================================================
-    // ADD FORM
-    // =====================================================
+      <div className="page-shell">
 
-    const [showAddForm, setShowAddForm] = useState(false);
+        <div className="service-record-header">
 
-    const [formData, setFormData] = useState({
-        position_title: "",
-        appointment_date: "",
-        employment_status: "",
-        remarks: "",
-    });
+          <div className="service-record-header-text">
 
-    // =====================================================
-    // HANDLE INPUT
-    // =====================================================
+            <h1 className="page-title">
+              Service Record
+            </h1>
 
-    const handleChange = (e) => {
-        const { name, value } = e.target;
+            <p className="page-description">
+              Displays the complete employment history and appointment records of the employee.
+            </p>
 
-        setFormData((previous) => ({
-            ...previous,
-            [name]: value,
-        }));
-    };
-
-    // =====================================================
-    // ADD RECORD
-    // =====================================================
-
-    const handleAddRecord = (e) => {
-        e.preventDefault();
-
-        // Simple validation
-        if (
-            !formData.position_title.trim() ||
-            !formData.appointment_date ||
-            !formData.employment_status
-        ) {
-            return;
-        }
-
-        const newRecord = {
-            id: Date.now(),
-
-            position_title: formData.position_title,
-
-            appointment_date: formData.appointment_date,
-
-            employment_status: formData.employment_status,
-
-            remarks: formData.remarks,
-        };
-
-        setRecords((previous) => [
-            ...previous,
-            newRecord,
-        ]);
-
-        // Clear form
-        setFormData({
-            position_title: "",
-            appointment_date: "",
-            employment_status: "",
-            remarks: "",
-        });
-
-        // Close form
-        setShowAddForm(false);
-    };
-
-    // =====================================================
-    // CANCEL FORM
-    // =====================================================
-
-    const handleCancel = () => {
-        setFormData({
-            position_title: "",
-            appointment_date: "",
-            employment_status: "",
-            remarks: "",
-        });
-
-        setShowAddForm(false);
-    };
-
-    // =====================================================
-    // PAGE
-    // =====================================================
-
-    return (
-        <div className="page-shell">
-
-            {/* =================================================
-                PAGE HEADER
-            ================================================= */}
-
-            <div className="page-header">
-
-                <div className="page-header-text">
-
-                    <h1 className="page-title">
-                        Service Record
-                    </h1>
-
-                    <p className="page-description">
-                        Displays the complete employment history and appointment records of the employee.
-                    </p>
-
-                </div>
-
-                {/* ADD BUTTON */}
-
-                <button
-                    type="button"
-                    className="service-record-add-button"
-                    onClick={() => setShowAddForm(true)}
-                >
-                    <Plus size={17} strokeWidth={2.5} />
-
-                    <span>
-                        Add Record
-                    </span>
-                </button>
-
-            </div>
-
-
-            {/* =================================================
-                ADD FORM
-            ================================================= */}
-
-            {showAddForm && (
-                <div className="service-record-form-card">
-
-                    {/* FORM HEADER */}
-
-                    <div className="service-record-form-header">
-
-                        <div>
-                            <h2>
-                                Add Service Record
-                            </h2>
-
-                            <p>
-                                Enter the employee's service record details.
-                            </p>
-                        </div>
-
-                        <button
-                            type="button"
-                            className="service-record-close-button"
-                            onClick={handleCancel}
-                            title="Close"
-                        >
-                            <X size={19} />
-                        </button>
-
-                    </div>
-
-
-                    {/* FORM */}
-
-                    <form
-                        className="service-record-form"
-                        onSubmit={handleAddRecord}
-                    >
-
-                        {/* POSITION */}
-
-                        <div className="service-record-form-field">
-
-                            <label>
-                                Position Title
-                            </label>
-
-                            <input
-                                type="text"
-                                name="position_title"
-                                value={formData.position_title}
-                                onChange={handleChange}
-                                placeholder="Enter position title"
-                                required
-                            />
-
-                        </div>
-
-
-                        {/* APPOINTMENT DATE */}
-
-                        <div className="service-record-form-field">
-
-                            <label>
-                                Appointment Date
-                            </label>
-
-                            <input
-                                type="date"
-                                name="appointment_date"
-                                value={formData.appointment_date}
-                                onChange={handleChange}
-                                required
-                            />
-
-                        </div>
-
-
-                        {/* EMPLOYMENT STATUS */}
-
-                        <div className="service-record-form-field">
-
-                            <label>
-                                Employment Status
-                            </label>
-
-                            <select
-                                name="employment_status"
-                                value={formData.employment_status}
-                                onChange={handleChange}
-                                required
-                            >
-                                <option value="">
-                                    Select status
-                                </option>
-
-                                <option value="Permanent">
-                                    Permanent
-                                </option>
-
-                                <option value="Temporary">
-                                    Temporary
-                                </option>
-
-                                <option value="Contract of Service">
-                                    Contract of Service
-                                </option>
-
-                                <option value="Job Order">
-                                    Job Order
-                                </option>
-                            </select>
-
-                        </div>
-
-
-                        {/* REMARKS */}
-
-                        <div className="service-record-form-field service-record-form-full">
-
-                            <label>
-                                Remarks
-                            </label>
-
-                            <textarea
-                                name="remarks"
-                                value={formData.remarks}
-                                onChange={handleChange}
-                                placeholder="Enter remarks"
-                                rows="3"
-                            />
-
-                        </div>
-
-
-                        {/* FORM ACTIONS */}
-
-                        <div className="service-record-form-actions">
-
-                            <button
-                                type="button"
-                                className="service-record-cancel-button"
-                                onClick={handleCancel}
-                            >
-                                Cancel
-                            </button>
-
-                            <button
-                                type="submit"
-                                className="service-record-save-button"
-                            >
-                                <Plus size={17} />
-
-                                <span>
-                                    Add Record
-                                </span>
-                            </button>
-
-                        </div>
-
-                    </form>
-
-                </div>
-            )}
-
-
-            {/* =================================================
-                SERVICE RECORD TABLE
-            ================================================= */}
-
-            <div className="service-record-card">
-
-                <ServiceRecordTable
-                    records={records}
-                />
-
-            </div>
+          </div>
 
         </div>
-    );
+
+        <div className="service-record-card">
+
+          <ServiceRecordTable
+            records={records}
+          />
+
+        </div>
+
+      </div>
+    </>
+  );
 }
