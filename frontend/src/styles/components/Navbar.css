@@ -30,7 +30,6 @@
     position: relative;
 }
 
-
 /* ==========================================
    LEFT SIDE
 ========================================== */
@@ -92,16 +91,13 @@
         transform 0.2s ease;
 }
 
-
 .menu-button:hover {
     background: var(--hover-bg);
 }
 
-
 .menu-button:active {
     transform: scale(0.94);
 }
-
 
 /* ==========================================
    MENU ICON
@@ -123,7 +119,6 @@
         transform 0.2s ease;
 }
 
-
 /* ==========================================
    LOGO
 ========================================== */
@@ -139,7 +134,6 @@
     flex-shrink: 0;
 }
 
-
 /* ==========================================
    TITLE
 ========================================== */
@@ -147,11 +141,7 @@
 .navbar-title {
     margin: 0;
 
-    font-size: clamp(
-        16px,
-        1.5vw,
-        22px
-    );
+    font-size: clamp(16px, 1.5vw, 22px);
 
     line-height: 1.2;
 
@@ -179,17 +169,10 @@
 
     justify-content: center;
 
-    padding:
-        0
-        clamp(
-            10px,
-            4vw,
-            60px
-        );
+    padding: 0 clamp(10px, 4vw, 60px);
 
     min-width: 0;
 }
-
 
 /* ==========================================
    SEARCH
@@ -198,23 +181,15 @@
 .search-box {
     position: relative;
 
-    width: min(
-        100%,
-        450px
-    );
+    width: min(100%, 450px);
 }
-
 
 .search-box input {
     width: 100%;
 
     height: 40px;
 
-    padding:
-        0
-        16px
-        0
-        44px;
+    padding: 0 16px 0 44px;
 
     font-size: 14px;
 
@@ -222,9 +197,7 @@
 
     background: var(--input-bg);
 
-    border:
-        1px solid
-        var(--border-color);
+    border: 1px solid var(--border-color);
 
     border-radius: 25px;
 
@@ -239,25 +212,15 @@
     box-sizing: border-box;
 }
 
-
 .search-box input::placeholder {
     color: var(--text-muted);
 }
 
-
 .search-box input:focus {
     border-color: var(--primary-color);
 
-    box-shadow:
-        0 0 0 3px
-        rgba(
-            96,
-            165,
-            250,
-            0.16
-        );
+    box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.16);
 }
-
 
 /* ==========================================
    SEARCH FLOATING LABEL
@@ -270,8 +233,7 @@
 
     top: 50%;
 
-    transform:
-        translateY(-50%);
+    transform: translateY(-50%);
 
     color: var(--text-muted);
 
@@ -287,19 +249,16 @@
     padding: 0 4px;
 }
 
-
 /* Move label when input is focused */
 
-.search-box input:focus + label,
-.search-box input:valid + label {
-
+.search-box input:focus+label,
+.search-box input:valid+label {
     top: 0;
 
     font-size: 12px;
 
     color: var(--primary-color);
 }
-
 
 /* ==========================================
    SEARCH ICON
@@ -312,8 +271,7 @@
 
     top: 50%;
 
-    transform:
-        translateY(-50%);
+    transform: translateY(-50%);
 
     color: var(--text-muted);
 
@@ -321,10 +279,8 @@
 
     z-index: 2;
 
-    transition:
-        color 0.3s ease;
+    transition: color 0.3s ease;
 }
-
 
 /* ==========================================
    RIGHT
@@ -342,17 +298,12 @@
     padding-right: 20px;
 }
 
-
 /* ==========================================
    ADMIN
 ========================================== */
 
 .admin-text {
-    font-size: clamp(
-        14px,
-        2vw,
-        18px
-    );
+    font-size: clamp(14px, 2vw, 18px);
 
     color: var(--text-secondary);
 
@@ -360,10 +311,8 @@
 
     white-space: nowrap;
 
-    transition:
-        color 0.3s ease;
+    transition: color 0.3s ease;
 }
-
 
 /* ==========================================
    NOTIFICATION BUTTON
@@ -398,18 +347,15 @@
         transform 0.2s ease;
 }
 
-
 .notification-button:hover {
     background: var(--hover-bg);
 
     color: var(--primary-color);
 }
 
-
 .notification-button:active {
     transform: scale(0.94);
 }
-
 
 /* Active notification */
 
@@ -418,7 +364,6 @@
 
     color: var(--primary-color);
 }
-
 
 /* ==========================================
    RED NOTIFICATION BADGE
@@ -441,9 +386,7 @@
 
     color: #ffffff;
 
-    border:
-        2px solid
-        var(--bg-secondary);
+    border: 2px solid var(--bg-secondary);
 
     border-radius: 999px;
 
@@ -460,7 +403,6 @@
     line-height: 1;
 }
 
-
 /* ==========================================
    NOTIFICATION OVERLAY
 ========================================== */
@@ -470,22 +412,12 @@
 
     inset: 0;
 
-    background:
-        rgba(
-            15,
-            23,
-            42,
-            0.18
-        );
+    background: rgba(15, 23, 42, 0.18);
 
     z-index: 1100;
 
-    animation:
-        fadeIn
-        0.2s
-        ease;
+    animation: fadeIn 0.2s ease;
 }
-
 
 /* ==========================================
    NOTIFICATION PANEL
@@ -510,38 +442,25 @@
 
     z-index: 1101;
 
-    box-shadow:
-        -8px 0 30px
-        rgba(
-            15,
-            23,
-            42,
-            0.18
-        );
+    box-shadow: -8px 0 30px rgba(15, 23, 42, 0.18);
 
     display: flex;
 
     flex-direction: column;
 
-    transform:
-        translateX(100%);
+    transform: translateX(100%);
 
     transition:
-        transform
-        0.3s
-        ease,
+        transform 0.3s ease,
         background 0.3s ease,
         color 0.3s ease;
 
     font-family: Arial, sans-serif;
 }
 
-
 .notification-panel-open {
-    transform:
-        translateX(0);
+    transform: translateX(0);
 }
-
 
 /* ==========================================
    NOTIFICATION HEADER
@@ -554,17 +473,12 @@
 
     align-items: center;
 
-    padding:
-        22px
-        20px;
+    padding: 22px 20px;
 
-    border-bottom:
-        1px solid
-        var(--border-color);
+    border-bottom: 1px solid var(--border-color);
 
     flex-shrink: 0;
 }
-
 
 .notification-header h3 {
     margin: 0;
@@ -576,18 +490,13 @@
     font-weight: 700;
 }
 
-
 .notification-header p {
-    margin:
-        5px
-        0
-        0;
+    margin: 5px 0 0;
 
     color: var(--text-muted);
 
     font-size: 13px;
 }
-
 
 /* ==========================================
    CLOSE BUTTON
@@ -619,13 +528,11 @@
         color 0.2s ease;
 }
 
-
 .notification-close:hover {
     background: var(--hover-bg);
 
     color: var(--text-primary);
 }
-
 
 /* ==========================================
    NOTIFICATION ACTIONS
@@ -636,17 +543,12 @@
 
     justify-content: flex-end;
 
-    padding:
-        10px
-        20px;
+    padding: 10px 20px;
 
-    border-bottom:
-        1px solid
-        var(--border-color);
+    border-bottom: 1px solid var(--border-color);
 
     flex-shrink: 0;
 }
-
 
 .mark-all-button {
     border: none;
@@ -676,11 +578,9 @@
         color 0.2s ease;
 }
 
-
 .mark-all-button:hover {
     background: var(--hover-bg);
 }
-
 
 /* ==========================================
    NOTIFICATION LIST
@@ -694,7 +594,6 @@
     padding: 12px;
 }
 
-
 /* ==========================================
    NOTIFICATION SCROLLBAR
 ========================================== */
@@ -703,11 +602,9 @@
     width: 6px;
 }
 
-
 .notification-list::-webkit-scrollbar-track {
     background: var(--bg-tertiary);
 }
-
 
 .notification-list::-webkit-scrollbar-thumb {
     background: var(--border-color);
@@ -715,11 +612,9 @@
     border-radius: 999px;
 }
 
-
 .notification-list::-webkit-scrollbar-thumb:hover {
     background: var(--text-muted);
 }
-
 
 /* ==========================================
    NOTIFICATION ITEM
@@ -734,15 +629,11 @@
 
     gap: 10px;
 
-    padding:
-        15px
-        12px;
+    padding: 15px 12px;
 
     margin-bottom: 8px;
 
-    border:
-        1px solid
-        var(--border-color);
+    border: 1px solid var(--border-color);
 
     border-radius: 12px;
 
@@ -758,7 +649,6 @@
         transform 0.2s ease;
 }
 
-
 .notification-item:hover {
     background: var(--hover-bg);
 
@@ -766,7 +656,6 @@
 
     transform: translateX(-2px);
 }
-
 
 /* ==========================================
    UNREAD NOTIFICATION
@@ -777,7 +666,6 @@
 
     border-color: var(--primary-color);
 }
-
 
 /* ==========================================
    UNREAD DOT
@@ -797,7 +685,6 @@
     margin-top: 7px;
 }
 
-
 /* ==========================================
    CONTENT
 ========================================== */
@@ -807,7 +694,6 @@
 
     min-width: 0;
 }
-
 
 .notification-item-header {
     display: flex;
@@ -819,7 +705,6 @@
     margin-bottom: 5px;
 }
 
-
 .notification-item h4 {
     margin: 0;
 
@@ -830,12 +715,8 @@
     font-weight: 700;
 }
 
-
 .notification-item p {
-    margin:
-        0
-        0
-        8px;
+    margin: 0 0 8px;
 
     color: var(--text-muted);
 
@@ -844,13 +725,11 @@
     line-height: 1.5;
 }
 
-
 .notification-time {
     color: var(--text-muted);
 
     font-size: 11px;
 }
-
 
 /* ==========================================
    UNREAD LABEL
@@ -861,9 +740,7 @@
 
     background: var(--hover-bg);
 
-    padding:
-        3px
-        7px;
+    padding: 3px 7px;
 
     border-radius: 999px;
 
@@ -873,7 +750,6 @@
 
     white-space: nowrap;
 }
-
 
 /* ==========================================
    MARK READ BUTTON
@@ -908,7 +784,6 @@
         transform 0.2s ease;
 }
 
-
 .mark-read-button:hover {
     background: var(--primary-color);
 
@@ -917,11 +792,9 @@
     transform: scale(1.05);
 }
 
-
 .mark-read-button:active {
     transform: scale(0.94);
 }
-
 
 /* ==========================================
    REMOVE BUTTON
@@ -955,13 +828,11 @@
         color 0.2s ease;
 }
 
-
 .remove-notification-button:hover {
     background: #fee2e2;
 
     color: #dc2626;
 }
-
 
 /* ==========================================
    NO NOTIFICATIONS
@@ -985,25 +856,19 @@
     color: var(--text-muted);
 }
 
-
 .no-notifications svg {
     margin-bottom: 15px;
 
     color: var(--border-color);
 }
 
-
 .no-notifications h4 {
-    margin:
-        0
-        0
-        5px;
+    margin: 0 0 5px;
 
     color: var(--text-secondary);
 
     font-size: 15px;
 }
-
 
 .no-notifications p {
     margin: 0;
@@ -1023,7 +888,6 @@
     display: flex;
     align-items: center;
 }
-
 
 /* ==========================================
    PROFILE BUTTON
@@ -1062,7 +926,6 @@
     border-color: var(--border-color);
 }
 
-
 /* ==========================================
    PROFILE AVATAR
 ========================================== */
@@ -1087,7 +950,6 @@
 .profile-av svg {
     display: block;
 }
-
 
 /* ==========================================
    PROFILE INFORMATION
@@ -1123,7 +985,6 @@
     color: var(--text-muted);
 }
 
-
 /* ==========================================
    PROFILE CHEVRON
 ========================================== */
@@ -1141,7 +1002,6 @@
 
     color: var(--primary-color);
 }
-
 
 /* ==========================================
    PROFILE DROPDOWN
@@ -1164,23 +1024,12 @@
 
     border-radius: 14px;
 
-    box-shadow:
-        0 12px 35px
-        rgba(
-            15,
-            23,
-            42,
-            0.16
-        );
+    box-shadow: 0 12px 35px rgba(15, 23, 42, 0.16);
 
     z-index: 1200;
 
-    animation:
-        profileDropdownIn
-        0.18s
-        ease;
+    animation: profileDropdownIn 0.18s ease;
 }
-
 
 /* ==========================================
    PROFILE DROPDOWN HEADER
@@ -1193,11 +1042,8 @@
 
     gap: 12px;
 
-    padding:
-        12px
-        10px;
+    padding: 12px 10px;
 }
-
 
 /* ==========================================
    DROPDOWN AVATAR
@@ -1220,7 +1066,6 @@
     flex-shrink: 0;
 }
 
-
 /* ==========================================
    DROPDOWN HEADER TEXT
 ========================================== */
@@ -1236,16 +1081,12 @@
 }
 
 .profile-dropdown-header p {
-    margin:
-        3px
-        0
-        0;
+    margin: 3px 0 0;
 
     font-size: 12px;
 
     color: var(--text-muted);
 }
-
 
 /* ==========================================
    DIVIDER
@@ -1258,11 +1099,8 @@
 
     background: var(--border-color);
 
-    margin:
-        4px
-        0;
+    margin: 4px 0;
 }
-
 
 /* ==========================================
    PROFILE MENU ITEM
@@ -1281,9 +1119,7 @@
 
     gap: 10px;
 
-    padding:
-        0
-        10px;
+    padding: 0 10px;
 
     box-sizing: border-box;
 
@@ -1310,7 +1146,6 @@
     color: var(--primary-color);
 }
 
-
 /* ==========================================
    LEFT SIDE OF MENU ITEM
 ========================================== */
@@ -1324,7 +1159,6 @@
 
     min-width: 0;
 }
-
 
 /* ==========================================
    MENU ICON
@@ -1358,7 +1192,6 @@
     color: var(--primary-color);
 }
 
-
 /* ==========================================
    MENU TEXT
 ========================================== */
@@ -1370,7 +1203,6 @@
 
     white-space: nowrap;
 }
-
 
 /* ==========================================
    THEME MENU ITEM
@@ -1389,7 +1221,6 @@
 
     color: var(--text-secondary);
 }
-
 
 /* ==========================================
    DROPDOWN THEME TOGGLE
@@ -1418,7 +1249,6 @@
     transform: scale(1.04);
 }
 
-
 /* ==========================================
    THEME TRACK
 ========================================== */
@@ -1435,7 +1265,6 @@
 
     box-sizing: border-box;
 }
-
 
 /* ==========================================
    THEME THUMB
@@ -1457,16 +1286,8 @@
         background 0.25s ease,
         color 0.25s ease;
 
-    box-shadow:
-        0 1px 4px
-        rgba(
-            15,
-            23,
-            42,
-            0.18
-        );
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
 }
-
 
 /* ==========================================
    LIGHT MODE
@@ -1485,7 +1306,6 @@
 
     color: #f59e0b;
 }
-
 
 /* ==========================================
    DARK MODE
@@ -1531,39 +1351,29 @@
     color: var(--logout-color) !important;
 }
 
-
-
 /* ==========================================
    DROPDOWN ANIMATION
 ========================================== */
 
 @keyframes profileDropdownIn {
-
     from {
         opacity: 0;
 
-        transform:
-            translateY(-5px)
-            scale(0.98);
+        transform: translateY(-5px) scale(0.98);
     }
 
     to {
         opacity: 1;
 
-        transform:
-            translateY(0)
-            scale(1);
+        transform: translateY(0) scale(1);
     }
-
 }
-
 
 /* ==========================================
    MOBILE PROFILE
 ========================================== */
 
 @media (max-width: 768px) {
-
     .profile-info {
         display: none;
     }
@@ -1586,17 +1396,13 @@
 
         width: 270px;
     }
-
 }
-
-
 
 /* ==========================================
    ANIMATION
 ========================================== */
 
 @keyframes fadeIn {
-
     from {
         opacity: 0;
     }
@@ -1604,35 +1410,27 @@
     to {
         opacity: 1;
     }
-
 }
-
 
 /* ==========================================
    TABLET
 ========================================== */
 
 @media (max-width: 900px) {
-
     .navbar-title {
         font-size: 17px;
     }
 
     .navbar-center {
-        padding:
-            0
-            20px;
+        padding: 0 20px;
     }
-
 }
-
 
 /* ==========================================
    MOBILE
 ========================================== */
 
 @media (max-width: 768px) {
-
     .navbar {
         height: 65px;
     }
@@ -1694,13 +1492,11 @@
     }
 }
 
-
 /* ==========================================
    SMALL MOBILE
 ========================================== */
 
 @media (max-width: 480px) {
-
     .navbar-left {
         padding-left: 6px;
         gap: 6px;

@@ -36,7 +36,8 @@ export default function EmployeeProfile() {
   // EDIT STATE
   // =========================================================
 
-  const [isEditing, setIsEditing] = useState(false);
+  const [editingSection, setEditingSection] = useState(null); // "personal" | "plantilla" | "suspension" | "contact" | null
+  const isEditing = Boolean(editingSection);
 
   // =========================================================
   // SAVE CONFIRMATION STATE
@@ -96,6 +97,10 @@ export default function EmployeeProfile() {
     residential_address: "",
   });
 
+  const [plantillaData, setPlantillaData] = useState({
+    step: "",
+  });
+
   // =========================================================
   // EDITABLE SUSPENSION INFORMATION
   // =========================================================
@@ -151,6 +156,10 @@ export default function EmployeeProfile() {
           eligibility: data.eligibility || "",
         });
 
+        setPlantillaData({
+          step: data.step || "",
+        });
+
         // -----------------------------------------
         // CONTACT INFORMATION
         // -----------------------------------------
@@ -173,9 +182,15 @@ export default function EmployeeProfile() {
             : data.suspension) || {};
 
         setSuspensionData({
-          start_date: susp.start_date || susp.startDate || susp.from_date || susp.fromDate || "",
+          start_date:
+            susp.start_date ||
+            susp.startDate ||
+            susp.from_date ||
+            susp.fromDate ||
+            "",
 
-          end_date: susp.end_date || susp.endDate || susp.to_date || susp.toDate || "",
+          end_date:
+            susp.end_date || susp.endDate || susp.to_date || susp.toDate || "",
 
           remarks: susp.remarks || "",
         });
@@ -208,6 +223,13 @@ export default function EmployeeProfile() {
     }));
   };
 
+  const handlePlantillaChange = (field, value) => {
+    setPlantillaData((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+  };
+
   // =========================================================
   // HANDLE CONTACT FIELD CHANGE
   // =========================================================
@@ -234,8 +256,8 @@ export default function EmployeeProfile() {
   // EDIT BUTTON
   // =========================================================
 
-  const handleEdit = () => {
-    setIsEditing((previous) => !previous);
+  const handleEdit = (section) => {
+    setEditingSection(section);
   };
 
   // =========================================================
@@ -253,6 +275,7 @@ export default function EmployeeProfile() {
       await editEmployee(id, {
         ...personalData,
         ...contactData,
+        ...plantillaData,
         start_date: suspensionData.start_date,
         end_date: suspensionData.end_date,
         suspension_remarks: suspensionData.remarks,
@@ -262,7 +285,7 @@ export default function EmployeeProfile() {
 
       setEmployeeData(refreshed);
 
-      setIsEditing(false);
+      setEditingSection(null);
 
       setShowSaveConfirm(false);
     } catch (err) {
@@ -303,6 +326,10 @@ export default function EmployeeProfile() {
       eligibility: employeeData.eligibility || "",
     });
 
+    setPlantillaData({
+      step: employeeData.step || "",
+    });
+
     setContactData({
       email_address: employeeData.email_address || "",
 
@@ -312,19 +339,26 @@ export default function EmployeeProfile() {
     });
 
     const susp =
-      (Array.isArray(employeeData.suspension) && employeeData.suspension.length > 0
+      (Array.isArray(employeeData.suspension) &&
+      employeeData.suspension.length > 0
         ? employeeData.suspension[0]
         : employeeData.suspension) || {};
 
     setSuspensionData({
-      start_date: susp.start_date || susp.startDate || susp.from_date || susp.fromDate || "",
+      start_date:
+        susp.start_date ||
+        susp.startDate ||
+        susp.from_date ||
+        susp.fromDate ||
+        "",
 
-      end_date: susp.end_date || susp.endDate || susp.to_date || susp.toDate || "",
+      end_date:
+        susp.end_date || susp.endDate || susp.to_date || susp.toDate || "",
 
       remarks: susp.remarks || "",
     });
 
-    setIsEditing(false);
+    setEditingSection(null);
   };
 
   // =========================================================
@@ -452,7 +486,8 @@ export default function EmployeeProfile() {
   };
 
   const suspension =
-    (Array.isArray(employeeData.suspension) && employeeData.suspension.length > 0
+    (Array.isArray(employeeData.suspension) &&
+    employeeData.suspension.length > 0
       ? employeeData.suspension[0]
       : employeeData.suspension) || {};
 
@@ -483,7 +518,7 @@ export default function EmployeeProfile() {
 
     salaryGrade: employeeData.salary_grade,
 
-    step: employeeData.step,
+    step: plantillaData.step,
 
     plantillaNo: employeeData.plantilla_item_no,
 
@@ -560,7 +595,7 @@ export default function EmployeeProfile() {
         <ProfileHeader
           employee={employee}
           onEdit={handleEdit}
-          isEditing={isEditing}
+          editingSection={editingSection}
           onPromote={() => setShowPromoteForm(true)}
           onDelete={handleDelete}
         />
@@ -582,7 +617,7 @@ export default function EmployeeProfile() {
             ================================================= */}
 
             <InfoCard title="Personal Information">
-              {isEditing ? (
+              {editingSection === "personal" ? (
                 <>
                   <div className="profile-edit-field">
                     <label>First Name</label>
@@ -729,15 +764,25 @@ export default function EmployeeProfile() {
                 label="Plantilla Item No."
                 value={employee.plantillaNo}
               />
-
               <InfoRow label="Position Title" value={employee.position} />
-
               <InfoRow label="Salary Grade" value={employee.salaryGrade} />
 
-              <InfoRow label="Step" value={employee.step} />
+              {editingSection === "plantilla" ? (
+                <div className="profile-edit-field">
+                  <label>Step</label>
+                  <input
+                    type="text"
+                    value={plantillaData.step}
+                    onChange={(e) =>
+                      handlePlantillaChange("step", e.target.value)
+                    }
+                  />
+                </div>
+              ) : (
+                <InfoRow label="Step" value={employee.step} />
+              )}
 
               <InfoRow label="Type" value={employee.type} />
-
               <InfoRow label="Level" value={employee.level} />
             </InfoCard>
 
@@ -762,8 +807,10 @@ export default function EmployeeProfile() {
               {/* Suspension Information */}
 
               <div className="suspension-section">
-                <div className="suspension-duration-label">Suspension Duration</div>
-                {isEditing ? (
+                <div className="suspension-duration-label">
+                  Suspension Duration
+                </div>
+                {editingSection == "suspension" ? (
                   <>
                     <div className="profile-edit-field">
                       <label>Start Date</label>
@@ -823,7 +870,10 @@ export default function EmployeeProfile() {
                       )}
                     />
 
-                    <InfoRow label="Remarks" value={suspension.remarks || "N/A"} />
+                    <InfoRow
+                      label="Remarks"
+                      value={suspension.remarks || "N/A"}
+                    />
                   </>
                 )}
               </div>
@@ -850,7 +900,7 @@ export default function EmployeeProfile() {
             ================================================= */}
 
             <InfoCard title="Contact Information">
-              {isEditing ? (
+              {editingSection === "contact" ? (
                 <>
                   <div className="profile-edit-field">
                     <label>Email Address</label>

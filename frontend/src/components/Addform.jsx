@@ -30,11 +30,12 @@ function Field({ label, error, wrapperStyle, ...props }) {
 // Internally stores/reports the full value as "+639XXXXXXXXX" via
 // onChange(name, fullValue) so it drops straight into formData.
 function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
+  // Strip the "+63" prefix (if present) to get just the digits typed
   const digits = value?.startsWith("+63") ? value.slice(3) : value || "";
 
   const handleInput = (e) => {
-    let typed = e.target.value.replace(/\D/g, "");
-    typed = typed.slice(0, 10);
+    let typed = e.target.value.replace(/\D/g, ""); // digits only
+    typed = typed.slice(0, 10); // 9XXXXXXXXX — 10 digits total
     onChange(name, typed ? `+63${typed}` : "");
   };
 
@@ -67,7 +68,11 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
 
 // Searchable combo field — click-only by default (typing disabled), resolves
 // back to the real underlying value/ID. Reused across every combo dropdown
-// EXCEPT Plantilla Item, which uses its own PlantillaComboField below.
+// EXCEPT Plantilla Item, which uses its own PlantillaComboField below so it
+// can stay a real type-to-filter search box without affecting this one.
+// options: array of { value, label }
+// Uses a fully custom dropdown list (not native <datalist>) so it can be styled to match the app
+// Also accepts an optional `error` message and `wrapperStyle` (width/flex override)
 function ComboField({
   label,
   name,
@@ -86,6 +91,11 @@ function ComboField({
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const wrapperRef = useRef(null);
 
+  // Keep the displayed text in sync if the underlying `value` prop changes
+  // from outside (e.g. handlePlantillaSelect resetting a field). Done
+  // during render (not in a useEffect) to avoid an extra render pass and
+  // a synchronous setState-in-effect warning — React re-renders
+  // immediately when state changes mid-render, before anything is painted.
   const [prevValue, setPrevValue] = useState(value);
   if (value !== prevValue) {
     setPrevValue(value);
@@ -220,7 +230,9 @@ function ComboField({
 }
 
 // Dedicated searchable combo field for Plantilla Item ONLY — always
-// typeable (type-to-filter).
+// typeable (type-to-filter). Kept as a fully separate component from
+// ComboField (rather than a prop toggle) so nothing here can ever affect
+// the other, click-only dropdowns that reuse ComboField above.
 function PlantillaComboField({
   label,
   name,
@@ -370,11 +382,6 @@ function PlantillaComboField({
   );
 }
 
-// This form only creates Official employees for now — Contract employees
-// (dateHired, no plantilla item) will get their own, simpler form later.
-// Fixed, not user-editable — always sent as-is to createEmployee().
-const EMPLOYMENT_TYPE = "Official";
-
 const initialFormData = {
   lastName: "",
   firstName: "",
@@ -383,11 +390,11 @@ const initialFormData = {
   civilStatus: "",
   citizenship: "",
   dateOfBirth: "",
-  tinNumber: "", // was "tin" — backend reads req.body.tinNumber
+  tin: "",
   eligibility: "",
   dateOriginalAppointment: "",
   dateOfLastPromotion: "",
-  employmentStatusId: "", // was "status" — backend reads req.body.employmentStatusId
+  status: "",
 
   // Contact information
   emailAddress: "",
@@ -397,10 +404,7 @@ const initialFormData = {
   // Selecting this drives everything below it
   plantillaId: "",
 
-  // Auto-filled from the selected plantilla item (display-only — not sent
-  // to createEmployee individually; the backend looks these up itself from
-  // plantillaId, they're just here so the read-only fields have something
-  // to show without re-deriving `selectedItem` everywhere)
+  // Auto-filled from the selected plantilla item (read-only)
   positionId: "",
   itemSequence: "",
   itemYear: "",
@@ -409,18 +413,14 @@ const initialFormData = {
   areaType: "",
   positionLevel: "",
 
-  // User-entered — the item's pre-loaded step is just a starting default
+  // User-entered — the item's pre-loaded step is just a starting default,
+  // not necessarily what this hire starts at
   step: "1",
 
-  // NEW — backend's service_record insert needs both of these and neither
-  // had an input before now
-  designation: "",
-  salary: "",
-
-  // Entered manually
+  // Entered manually — no longer auto-filled from the plantilla item
   ppaAttribution: "",
   operatingUnit: "",
-  placeOfAssignmentId: "", // was "placeOfAssignment" — backend reads req.body.placeOfAssignmentId
+  placeOfAssignmentId: "",
 };
 
 export default function AddForm({ onClose, onEmployeeAdded }) {
@@ -482,6 +482,9 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
   // item's row in the DB. Step is intentionally left blank for the
   // user to enter fresh.
   const handlePlantillaSelect = (name, value) => {
+    // Clearing the Plantilla Item (value === "") falls through to the same
+    // reset below, since `item` comes back undefined and every dependent
+    // field is set from `item ? ... : ""`.
     const item = dropdowns?.vacantPlantillaItems?.find(
       (v) => String(v.plantilla_id) === String(value),
     );
@@ -517,7 +520,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     try {
       const savedEmployee = await createEmployee({
         ...formData,
-        employmentType: EMPLOYMENT_TYPE,
+        employmentType: "Official",
       });
       if (onEmployeeAdded) onEmployeeAdded(savedEmployee);
       onClose();
@@ -680,10 +683,10 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
               />
               <Field
                 label="TIN"
-                name="tinNumber"
-                value={formData.tinNumber}
+                name="tin"
+                value={formData.tin}
                 onChange={handleChange}
-                error={fieldErrors.tinNumber}
+                error={fieldErrors.tin}
               />
             </div>
 
@@ -802,8 +805,8 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
                 label="Step"
                 name="step"
                 value={formData.step}
-                onChange={handleChange}
-                error={fieldErrors.step}
+                readOnly
+                disabled
               />
             </div>
             <div className="form-row">
@@ -829,25 +832,6 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
                 value={selectedItem ? selectedItem.position_level_name : ""}
                 readOnly
                 disabled
-              />
-            </div>
-
-            <h4 className="form-subheading">Assignment Details</h4>
-            <div className="form-row">
-              <Field
-                label="Designation"
-                name="designation"
-                value={formData.designation}
-                onChange={handleChange}
-                error={fieldErrors.designation}
-              />
-              <Field
-                label="Salary"
-                type="number"
-                name="salary"
-                value={formData.salary}
-                onChange={handleChange}
-                error={fieldErrors.salary}
               />
             </div>
 
@@ -880,7 +864,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
                 name="placeOfAssignmentId"
                 value={formData.placeOfAssignmentId}
                 onSelect={handleComboSelect}
-                error={fieldErrors.placeOfAssignmentId}
+                error={fieldErrors.placeOfAssignment}
                 options={dropdowns.placesOfAssignment.map((p) => ({
                   value: p.place_id,
                   label: p.place_name,
