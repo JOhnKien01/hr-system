@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, AlertCircle } from "lucide-react";
 import DatePicker from "../components/DatePicker";
@@ -77,12 +77,29 @@ export default function ContractServiceAddForm({ onClose, onSubmit }) {
     onSubmit(newContract);
   };
 
-  const today = new Date().toLocaleDateString();
-
-  const currentTime = new Date().toLocaleTimeString([], {
+const [currentTime, setCurrentTime] = useState(
+  new Date().toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
-  });
+    second: "2-digit",
+  }),
+);
+
+useEffect(() => {
+  const timer = setInterval(() => {
+    setCurrentTime(
+      new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      }),
+    );
+  }, 1000);
+
+  return () => clearInterval(timer);
+}, []);
+
+const today = new Date().toLocaleDateString();
 
   return createPortal(
     <div className="contract-service-overlay">

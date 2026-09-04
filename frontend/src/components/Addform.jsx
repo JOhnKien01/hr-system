@@ -538,11 +538,29 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     }
   };
 
-  const today = new Date().toLocaleDateString();
-  const currentTime = new Date().toLocaleTimeString([], {
+const [currentTime, setCurrentTime] = useState(
+  new Date().toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
-  });
+    second: "2-digit",
+  }),
+);
+
+useEffect(() => {
+  const timer = setInterval(() => {
+    setCurrentTime(
+      new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      }),
+    );
+  }, 1000);
+
+  return () => clearInterval(timer);
+}, []);
+
+const today = new Date().toLocaleDateString();
 
   if (!dropdowns) {
     return createPortal(
