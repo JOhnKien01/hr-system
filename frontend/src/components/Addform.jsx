@@ -421,7 +421,7 @@ const initialFormData = {
   // not necessarily what this hire starts at
   step: "",
 
-  // Entered manually — no longer auto-filled from the plantilla item
+  // Auto-filled from the selected plantilla item
   ppaAttribution: "",
   operatingUnit: "",
   placeOfAssignmentId: "",
@@ -503,6 +503,9 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
       salaryGrade: item?.salary_grade_value ?? "",
       areaType: item?.area_type_code ?? "",
       positionLevel: item?.position_level_code ?? "",
+      ppaAttribution: item?.p_pa_attribute ?? "",
+      operatingUnit: item?.operating_unit_id ?? "",
+      placeOfAssignmentId: item?.place_id ?? "",
       step: "1",
     }));
 
@@ -860,38 +863,29 @@ const today = new Date().toLocaleDateString();
 
             <h4 className="form-subheading">Unit Assignment</h4>
             <div className="form-row">
-              <ComboField
+              <Field
                 label="P/P/A Attribute"
                 name="ppaAttribution"
-                value={formData.ppaAttribution}
-                onSelect={handleComboSelect}
+                value={selectedItem?.p_pa_attribute ?? ""}
+                readOnly
+                disabled
                 error={fieldErrors.ppaAttribution}
-                options={[
-                  { value: "100000100001000", label: "100000100001000" },
-                  { value: "330100100001000", label: "330100100001000" },
-                ]}
               />
-              <ComboField
+              <Field
                 label="Operating Unit"
                 name="operatingUnit"
-                value={formData.operatingUnit}
-                onSelect={handleComboSelect}
+                value={selectedItem?.operating_unit_name ?? ""}
+                readOnly
+                disabled
                 error={fieldErrors.operatingUnit}
-                options={dropdowns.operatingUnits.map((o) => ({
-                  value: o.operating_unit_id,
-                  label: o.operating_unit_name,
-                }))}
               />
-              <ComboField
+              <Field
                 label="Place of Assignment"
                 name="placeOfAssignmentId"
-                value={formData.placeOfAssignmentId}
-                onSelect={handleComboSelect}
+                value={selectedItem?.plantilla_place_name ?? ""}
+                readOnly
+                disabled
                 error={fieldErrors.placeOfAssignment}
-                options={dropdowns.placesOfAssignment.map((p) => ({
-                  value: p.place_id,
-                  label: p.place_name,
-                }))}
               />
             </div>
           </section>
