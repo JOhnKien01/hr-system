@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronUp, ChevronDown, CalendarDays } from "lucide-react";
 import "../styles/components/DatePicker.css";
 
@@ -27,6 +27,7 @@ const YEARS = Array.from(
 
 // Minimum time between wheel-triggered steps
 const WHEEL_COOLDOWN_MS = 110;
+let activeDatePickerId = null;
 
 
 /* =========================================================
@@ -132,11 +133,12 @@ function daysInMonth(year, month) {
 ========================================================= */
 
 export default function DatePicker({
-    name,
+    label,
     value,
     onChange,
-    placeholder = "Select date",
+    placeholder = " ",
 }) {
+    const inputId = useId();
     const initialDate = parseDate(value);
 
     // Emits an event-shaped value (like a native <input>-style change)
@@ -172,6 +174,33 @@ export default function DatePicker({
 
     const pickerRef = useRef(null);
     const headerDateInputRef = useRef(null);
+
+    const openPicker = () => {
+        if (
+            activeDatePickerId &&
+            activeDatePickerId !== inputId
+        ) {
+            return false;
+        }
+
+        activeDatePickerId = inputId;
+        setIsOpen(true);
+        return true;
+    };
+
+    const closePicker = () => {
+        if (activeDatePickerId === inputId) {
+            activeDatePickerId = null;
+        }
+
+        setIsOpen(false);
+    };
+
+    useEffect(() => () => {
+        if (activeDatePickerId === inputId) {
+            activeDatePickerId = null;
+        }
+    }, [inputId]);
 
     // Roller elements -- wheel listeners are attached to
     // these natively (see effect below), not via JSX
@@ -487,19 +516,6 @@ export default function DatePicker({
     const moveYearRef = useRef(moveYear);
     moveYearRef.current = moveYear;
 
-    /* =========================================================
-       ROLLER WHEEL (native listeners)
-
-       Attached with addEventListener + { passive: false }
-       instead of React's onWheel. React's synthetic wheel
-       handler is registered as a passive listener, which
-       means calling event.preventDefault() inside a JSX
-       onWheel prop silently does nothing -- the page/modal
-       still scrolls underneath even while the roller value
-       also changes. A native, non-passive listener is the
-       only way to actually block that.
-    ========================================================= */
-
     useEffect(() => {
         if (!isOpen) return;
 
@@ -541,19 +557,6 @@ export default function DatePicker({
         return () => cleanups.forEach((cleanup) => cleanup());
     }, [isOpen]);
 
-    /* =========================================================
-       SCROLL THE PICKER FULLY INTO VIEW WHEN IT OPENS
-
-       Since the form scroll is locked while the picker is
-       open (see the effect below), the picker needs to be
-       fully visible the moment it appears -- otherwise
-       there'd be no way to reach the clipped part. This
-       measures the popup against the visible area of the
-       surrounding .contract-service-form and nudges the
-       form's scroll position just enough to fit the whole
-       popup, before the lock takes effect.
-    ========================================================= */
-
     useLayoutEffect(() => {
         if (!isOpen) return;
 
@@ -589,17 +592,6 @@ export default function DatePicker({
         }
     }, [isOpen]);
 
-    /* =========================================================
-       LOCK BACKGROUND SCROLL WHILE PICKER IS OPEN
-
-       Blocks wheel scrolling anywhere inside the popup that
-       isn't a roller (so the header/gaps don't leak scroll
-       to the modal), AND locks the surrounding
-       .contract-service-form modal entirely so it can't
-       scroll away while you're picking a date. Both unlock
-       automatically the moment the picker closes (Cancel,
-       Done, or isOpen otherwise becoming false).
-    ========================================================= */
 
     useEffect(() => {
         if (!isOpen) return;
@@ -687,23 +679,42 @@ export default function DatePicker({
             <div className="date-picker-input-wrapper">
 
                 <input
+                    id={inputId}
                     type="text"
                     value={inputValue}
                     placeholder={placeholder}
                     onChange={handleInputChange}
-                    onFocus={() => setIsOpen(true)}
+                    onFocus={(event) => {
+                        if (!openPicker()) {
+                            event.currentTarget.blur();
+                        }
+                    }}
                     className="date-picker-input"
                 />
+
+                {label && (
+                    <label
+                        htmlFor={inputId}
+                        className={`date-picker-label${
+                            label === "Date of Original Appointment"
+                                ? " date-picker-label-compact"
+                                : ""
+                        }`}
+                    >
+                        {label}
+                    </label>
+                )}
 
                 <button
                     type="button"
                     className="date-picker-icon"
-                    onClick={() =>
-                        setIsOpen(
-                            (previous) =>
-                                !previous
-                        )
-                    }
+                    onClick={() => {
+                        if (isOpen) {
+                            closePicker();
+                        } else {
+                            openPicker();
+                        }
+                    }}
                     aria-label="Open date picker"
                 >
                     <CalendarDays size={18} />
@@ -733,19 +744,6 @@ export default function DatePicker({
                             <span className="date-picker-header-label">
                                 SELECT DATE
                             </span>
-
-                            <input
-                                ref={headerDateInputRef}
-                                type="text"
-                                value={headerDateValue}
-                                onChange={handleHeaderDateChange}
-                                onBlur={handleHeaderDateBlur}
-                                onKeyDown={handleHeaderDateKeyDown}
-                                className="date-picker-header-input"
-                                aria-label="Selected date"
-                                spellCheck="false"
-                            />
-
                         </div>
 
 
@@ -978,9 +976,7 @@ export default function DatePicker({
                         <button
                             type="button"
                             className="date-picker-cancel"
-                            onClick={() =>
-                                setIsOpen(false)
-                            }
+                            onClick={closePicker}
                         >
                             Cancel
                         </button>
@@ -989,7 +985,7 @@ export default function DatePicker({
                         <button
                             type="button"
                             className="date-picker-done"
-                            onClick={handleDone}
+                            onClick={closePicker}
                         >
                             Done
                         </button>

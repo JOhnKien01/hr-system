@@ -136,7 +136,7 @@
 
 .form-row {
   display: flex;
-  gap: 20px;
+  gap: 10px;
   margin-bottom: 20px;
 }
 
@@ -510,6 +510,7 @@
 }
 
 .phone-input-group {
+  position: relative;
   display: flex;
   align-items: center;
   border-radius: 20px;
@@ -552,15 +553,30 @@
 
 .phone-field-label {
   position: absolute;
-  left: 14px;
+  left: 50px;
+  top: 50%;
+  font-size: 14px;
+  color: #5F5E5A;
+  background: #FAFBFC;
+  font-weight: 500;
+  pointer-events: none;
+  transition: all 0.2s ease;
+  padding: 0 5px;
+  transform: translateY(-50%);
+  z-index: 1;
+}
+
+.phone-field:focus-within .phone-field-label,
+.phone-field.phone-field-filled .phone-field-label {
   top: 0;
+  left: 20px;
   font-size: 13px;
+  font-weight: 500;
   color: #185FA5;
   background: #d8e2f6;
   border-radius: 6px;
-  padding: 0 4px;
+  padding: 1px 5px;
   transform: translateY(-50%);
-  z-index: 1;
 }
 
 .field-invalid .phone-input-group {
