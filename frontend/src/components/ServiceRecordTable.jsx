@@ -1,6 +1,7 @@
 import { useState } from "react";
 import "../styles/components/ServiceRecordTable.css";
 import { updateServiceRecord } from "../api/employeeApi";
+import DatePicker from "../components/DatePicker";
 
 export default function ServiceRecordTable({ records = [], employeeId, onUpdated }) {
   const [editingSeparation, setEditingSeparation] = useState(null);
@@ -88,7 +89,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                 <td>
                   {editingSeparation === record.service_record_id ? (
                     <div className="separation-edit">
-                      <input
+                      <DatePicker
                         type="date"
                         value={separationDate}
                         onChange={(e) => setSeparationDate(e.target.value)}
