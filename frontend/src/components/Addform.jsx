@@ -399,7 +399,6 @@ const initialFormData = {
   eligibility: "",
   dateOriginalAppointment: "",
   dateOfLastPromotion: "",
-  status: "",
 
   // Contact information
   emailAddress: "",
