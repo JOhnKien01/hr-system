@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import "../styles/components/Addform.css";
 import DatePicker from "../components/DatePicker";
+import SexRadio from "../components/SexRadio";
 
 import Logo from "../assets/Dotr_logo.png";
 import { X, AlertCircle } from "lucide-react";
@@ -43,7 +44,9 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
 
   return (
     <label
-      className={`field phone-field${error ? " field-invalid" : ""}`}
+      className={`field phone-field${
+        error ? " field-invalid" : ""
+      }${digits ? " phone-field-filled" : ""}`}
       style={wrapperStyle}
     >
       <div className="phone-input-group">
@@ -417,7 +420,7 @@ const initialFormData = {
 
   // User-entered — the item's pre-loaded step is just a starting default,
   // not necessarily what this hire starts at
-  step: "1",
+  step: "",
 
   // Entered manually — no longer auto-filled from the plantilla item
   ppaAttribution: "",
@@ -654,7 +657,7 @@ const today = new Date().toLocaleDateString();
 
             <h4 className="form-subheading">Identity</h4>
             <div className="form-row">
-              <ComboField
+              <SexRadio 
                 label="Sex"
                 name="sex"
                 value={formData.sex}
@@ -692,6 +695,7 @@ const today = new Date().toLocaleDateString();
                 ]}
               />
             </div>
+  
             <div className="form-row">
               <DatePicker
                 label="Date of Birth"
