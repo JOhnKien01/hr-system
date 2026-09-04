@@ -43,6 +43,17 @@ function formatDate(date) {
     });
 }
 
+// DB-friendly YYYY-MM-DD, used as the value sent to onChange
+function isoDate(date) {
+    if (!date) return "";
+
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+}
+
 
 /* =========================================================
    DATE PARSING
@@ -121,11 +132,22 @@ function daysInMonth(year, month) {
 ========================================================= */
 
 export default function DatePicker({
+    name,
     value,
     onChange,
     placeholder = "Select date",
 }) {
     const initialDate = parseDate(value);
+
+    // Emits an event-shaped value (like a native <input>-style change)
+    // so consumers that call onChange={handleChange} and read
+    // e.target.name / e.target.value work unchanged. The payload uses a
+    // DB-friendly YYYY-MM-DD date.
+    const emitChange = (date) => {
+        onChange?.({
+            target: { name, value: isoDate(date) },
+        });
+    };
 
     const [isOpen, setIsOpen] = useState(false);
 
@@ -184,9 +206,6 @@ export default function DatePicker({
             setSelectedDate(newDate);
             setInputValue(formatDate(newDate));
             setHeaderDateValue(formatDate(newDate));
-        } else if (!value) {
-            setInputValue("");
-            setHeaderDateValue(formatDate(selectedDate));
         }
     }, [value]);
 
@@ -208,7 +227,7 @@ export default function DatePicker({
 
         setHeaderDateValue(formatDate(newDate));
 
-        onChange?.(formatDate(newDate));
+        emitChange(newDate);
     };
 
 
@@ -227,7 +246,7 @@ export default function DatePicker({
             setSelectedDate(parsed);
             setHeaderDateValue(formatDate(parsed));
 
-            onChange?.(formatDate(parsed));
+            emitChange(parsed);
         }
     };
 
@@ -260,7 +279,7 @@ export default function DatePicker({
 
         setHeaderDateValue(formatDate(parsed));
 
-        onChange?.(formatDate(parsed));
+        emitChange(parsed);
     };
 
 
@@ -340,7 +359,7 @@ export default function DatePicker({
         setInputValue(formatDate(finalDate));
         setHeaderDateValue(formatDate(finalDate));
 
-        onChange?.(formatDate(finalDate));
+        emitChange(finalDate);
     };
 
     /* =========================================================
@@ -386,7 +405,7 @@ export default function DatePicker({
         setInputValue(formatDate(newDate));
         setHeaderDateValue(formatDate(newDate));
 
-        onChange?.(formatDate(newDate));
+        emitChange(newDate);
     };
 
     /* =========================================================
@@ -424,7 +443,7 @@ export default function DatePicker({
         setInputValue(formatDate(newDate));
         setHeaderDateValue(formatDate(newDate));
 
-        onChange?.(formatDate(newDate));
+        emitChange(newDate);
     };
 
     /* =========================================================
@@ -440,7 +459,14 @@ export default function DatePicker({
 
         setHeaderDateValue(formatDate(today));
 
-        onChange?.(formatDate(today));
+        emitChange(today);
+    };
+
+    const handleDone = () => {
+        setInputValue(formatDate(selectedDate));
+        setHeaderDateValue(formatDate(selectedDate));
+        emitChange(selectedDate);
+        setIsOpen(false);
     };
 
     /*
@@ -963,9 +989,7 @@ export default function DatePicker({
                         <button
                             type="button"
                             className="date-picker-done"
-                            onClick={() =>
-                                setIsOpen(false)
-                            }
+                            onClick={handleDone}
                         >
                             Done
                         </button>
