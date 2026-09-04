@@ -7,12 +7,19 @@
  *   ALTER TABLE plantilla_information
  *   ADD UNIQUE KEY unique_plantilla_item (position_id, item_number, plantilla_year);
  *
- * This replaces the old single-column UNIQUE on item_number (which broke,
- * since raw sequence numbers like "98" are legitimately reused across
+ *   ALTER TABLE plantilla_information
+ *     ADD COLUMN place_assignment_id INT DEFAULT NULL AFTER area_type_id;
+ *   ALTER TABLE plantilla_information
+ *     ADD CONSTRAINT plantilla_information_ibfk_7
+ *     FOREIGN KEY (place_assignment_id) REFERENCES place_assignment (place_assignment_id);
+ *
+ * The first pair replaces the old single-column UNIQUE on item_number (which
+ * broke, since raw sequence numbers like "98" are legitimately reused across
  * different position codes) with a composite unique key on
  * (position_id, item_number, plantilla_year) — matching what actually
  * makes a plantilla item unique in the real OSEC-DOTrB-{code}-{seq}-{year}
- * format.
+ * format. The second pair adds a place_assignment_id column so plantilla
+ * rows can carry their office/section, not just their province/district.
  *
  * Usage:
  *   1. Place `plantilla_import.csv` in the same folder as this script.
@@ -22,16 +29,20 @@
  * CSV columns expected:
  *   position_code, position_title, item_sequence, plantilla_year,
  *   salary_grade, area_code, area_type, level, ppa_attribution,
- *   operating_unit
+ *   operating_unit, place_of_assignment
  *
  * What it does:
- *   - Loads area_code, area_type_code, position_level, and operating_unit
- *     lookup tables into memory (these are reference tables already seeded
- *     in your DB) and maps the spreadsheet's raw codes to their FK ids.
+ *   - Loads area_code, area_type_code, position_level, operating_unit, and
+ *     place_assignment lookup tables into memory (these are reference tables
+ *     already seeded in your DB) and maps the spreadsheet's raw codes to
+ *     their FK ids.
  *   - Rows whose area_code isn't found in `area_code` get area_id = NULL
  *     rather than being forced/rejected (per your call — known gaps: 96, 194).
  *   - Rows whose operating_unit isn't found in `operating_unit` get
  *     operating_unit_id = NULL rather than being forced/rejected.
+ *   - Rows whose place_of_assignment isn't found in `place_assignment` (or
+ *     is blank in the CSV) get place_assignment_id = NULL rather than being
+ *     forced/rejected.
  *   - For each unique ppa_attribution value in the CSV, inserts it into
  *     `ppa_attribution` (or reuses the existing row if already present)
  *     and uses that id.
@@ -41,9 +52,9 @@
  *   - For every row, UPSERTs into `plantilla_information` keyed on
  *     (position_id, item_number, plantilla_year): if a matching row
  *     already exists, its salary_grade, ppa_attribution_id, area_id,
- *     area_type_id, position_level_id, and operating_unit_id are
- *     OVERWRITTEN with the CSV's current values; otherwise a new row is
- *     inserted.
+ *     area_type_id, place_assignment_id, position_level_id, and
+ *     operating_unit_id are OVERWRITTEN with the CSV's current values;
+ *     otherwise a new row is inserted.
  */
 
 const fs = require("fs");
@@ -108,9 +119,17 @@ async function main() {
       operatingUnitRows.map((r) => [r.operating_unit_initial.trim(), r.operating_unit_id])
     );
 
+    const [placeAssignmentRows] = await connection.query(
+      `SELECT place_assignment_id, place_name FROM place_assignment`
+    );
+    const placeAssignmentMap = new Map(
+      placeAssignmentRows.map((r) => [r.place_name.trim(), r.place_assignment_id])
+    );
+
     console.log(
       `Loaded lookups: ${areaCodeMap.size} area codes, ${areaTypeMap.size} area types, ` +
-      `${levelMap.size} position levels, ${operatingUnitMap.size} operating units.`
+      `${levelMap.size} position levels, ${operatingUnitMap.size} operating units, ` +
+      `${placeAssignmentMap.size} place assignments.`
     );
 
     // --- Step 1: resolve / insert ppa_attribution values ---
@@ -175,12 +194,13 @@ async function main() {
     // Existing rows from a previous import may already have position_id,
     // item_number, and plantilla_year set. For those, we UPDATE and overwrite
     // salary_grade, ppa_attribution_id, area_id, area_type_id,
-    // position_level_id, and operating_unit_id unconditionally with the
-    // values from this CSV.
+    // place_assignment_id, position_level_id, and operating_unit_id
+    // unconditionally with the values from this CSV.
     let inserted = 0;
     let updated = 0;
     const unmatchedAreaCodes = new Set();
     const unmatchedOperatingUnits = new Set();
+    const unmatchedPlaceAssignments = new Set();
 
     for (const row of rows) {
       const key = `${row.position_code}||${row.position_title}`;
@@ -212,6 +232,16 @@ async function main() {
         }
       }
 
+      let placeAssignmentId = null;
+      if (row.place_of_assignment) {
+        const placeKey = row.place_of_assignment.trim();
+        if (placeAssignmentMap.has(placeKey)) {
+          placeAssignmentId = placeAssignmentMap.get(placeKey);
+        } else {
+          unmatchedPlaceAssignments.add(row.place_of_assignment);
+        }
+      }
+
       const [existing] = await connection.query(
         `SELECT plantilla_id FROM plantilla_information
          WHERE position_id = ? AND item_number = ? AND plantilla_year = ?`,
@@ -225,6 +255,7 @@ async function main() {
                ppa_attribution_id = ?,
                area_id = ?,
                area_type_id = ?,
+               place_assignment_id = ?,
                position_level_id = ?,
                operating_unit_id = ?
            WHERE plantilla_id = ?`,
@@ -233,6 +264,7 @@ async function main() {
             ppaAttributionId,
             areaId,
             areaTypeId,
+            placeAssignmentId,
             positionLevelId,
             operatingUnitId,
             existing[0].plantilla_id,
@@ -245,8 +277,9 @@ async function main() {
       await connection.query(
         `INSERT INTO plantilla_information
           (position_id, item_number, plantilla_year, salary_grade,
-           ppa_attribution_id, area_id, area_type_id, position_level_id, operating_unit_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           ppa_attribution_id, area_id, area_type_id, place_assignment_id,
+           position_level_id, operating_unit_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           positionId,
           row.item_sequence,
@@ -255,6 +288,7 @@ async function main() {
           ppaAttributionId,
           areaId,
           areaTypeId,
+          placeAssignmentId,
           positionLevelId,
           operatingUnitId,
         ]
@@ -275,6 +309,11 @@ async function main() {
     if (unmatchedOperatingUnits.size > 0) {
       console.log(
         `Note: operating_unit value(s) [${[...unmatchedOperatingUnits].join(", ")}] had no match in operating_unit table — operating_unit_id left NULL for those rows.`
+      );
+    }
+    if (unmatchedPlaceAssignments.size > 0) {
+      console.log(
+        `Note: place_of_assignment value(s) [${[...unmatchedPlaceAssignments].join(", ")}] had no match in place_assignment table — place_assignment_id left NULL for those rows.`
       );
     }
   } catch (err) {

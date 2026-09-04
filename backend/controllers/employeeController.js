@@ -123,10 +123,15 @@ exports.getDropdownOptions = async (req, res) => {
       pool.query('SELECT place_assignment_id AS place_id, place_name FROM place_assignment'),
       pool.query(`SELECT pl.plantilla_id, pos.position_id, pos.position_code, pos.position_title, pl.item_number, pl.plantilla_year, pl.salary_grade AS salary_grade_value,
         ac.area_code_number AS area_code, atc.area_initial AS area_type_code, atc.area_type_name, plv.position_level_initial AS position_level_code, plv.position_level_name,
-        ppa.attribute_value AS p_pa_attribute, 'OSEC-DOTrB' AS office_code
+        ppa.ppa_attribution_id, ppa.attribute_value AS p_pa_attribute,
+        pl.operating_unit_id, ou.operating_unit_name,
+        pl.place_assignment_id AS place_id, pa2.place_name AS plantilla_place_name,
+        'OSEC-DOTrB' AS office_code
         FROM plantilla_information pl JOIN positions pos ON pos.position_id = pl.position_id
         LEFT JOIN area_code ac ON ac.area_id = pl.area_id LEFT JOIN area_type_code atc ON atc.area_type_id = pl.area_type_id
         LEFT JOIN position_level plv ON plv.position_level_id = pl.position_level_id LEFT JOIN ppa_attribution ppa ON ppa.ppa_attribution_id = pl.ppa_attribution_id
+        LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
+        LEFT JOIN place_assignment pa2 ON pa2.place_assignment_id = pl.place_assignment_id
         WHERE pl.plantilla_id NOT IN (SELECT plantilla_id FROM official_employment) ORDER BY pos.position_code, pl.item_number`),
     ]);
     res.json({ employmentStatuses, operatingUnits, placesOfAssignment, vacantPlantillaItems });
