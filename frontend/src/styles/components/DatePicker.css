@@ -73,23 +73,40 @@
 
 .date-picker-label {
   position: absolute;
-
   left: 14px;
-  top: 2px;
-
+  top: 50%;
   transform: translateY(-50%);
-
-  padding: 1px 5px;
-
-  border-radius: 6px;
-
-  background: var(--primary-light);
-  color: var(--primary-color);
-
-  font-size: 13px;
-  font-weight: 600;
-
+  font-size: 14px;
+  color: #5F5E5A;
+  font-weight: 500;
   pointer-events: none;
+  transition: all 0.2s ease;
+  background: #FAFBFC;
+  padding: 0 5px;
+  z-index: 1;
+}
+
+.date-picker-input:focus + .date-picker-label,
+.date-picker-input:not(:placeholder-shown) + .date-picker-label {
+  top: 2px;
+  left: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #185FA5;
+  background: #d8e2f6;
+  border-radius: 6px;
+  padding: 1px 5px;
+  transform: translateY(-50%);
+}
+
+.date-picker-label-compact {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.date-picker-input:focus + .date-picker-label-compact,
+.date-picker-input:not(:placeholder-shown) + .date-picker-label-compact {
+  font-size: 11px;
 }
 
 /* =========================================================
@@ -99,7 +116,7 @@
 .date-picker-icon {
   position: absolute;
 
-  right: 7px;
+  right: 1px;
   top: 50%;
 
   transform: translateY(-50%);
