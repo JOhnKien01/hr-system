@@ -18,6 +18,7 @@ import Promote from "../components/Promote";
 import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/EmployeeProfile.css";
+import DatePicker from "../components/DatePicker";
 
 export default function EmployeeProfile() {
   // =========================================================
@@ -738,7 +739,7 @@ const [promoting, setPromoting] = useState(false);
                   <div className="profile-edit-field">
                     <label>Date of Birth</label>
 
-                    <input
+                    <DatePicker
                       type="date"
                       value={personalData.date_of_birth}
                       onChange={(e) =>
@@ -878,7 +879,7 @@ const [promoting, setPromoting] = useState(false);
                     <div className="profile-edit-field">
                       <label>Start Date</label>
 
-                      <input
+                      <DatePicker
                         type="date"
                         value={suspensionData.start_date}
                         onChange={(e) =>
@@ -890,7 +891,7 @@ const [promoting, setPromoting] = useState(false);
                     <div className="profile-edit-field">
                       <label>End Date</label>
 
-                      <input
+                      <DatePicker
                         type="date"
                         value={suspensionData.end_date}
                         onChange={(e) =>

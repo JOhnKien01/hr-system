@@ -5,6 +5,7 @@ import { Helmet } from "react-helmet-async";
 
 import ContractInfoRow from "../components/ContractInfoRow";
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
+import DatePicker from "../components/DatePicker";
 
 import "../styles/pages/ContractServiceProfile.css";
 
@@ -135,27 +136,36 @@ export default function ContractServiceProfile() {
   =========================================================
   */
 
-  const renderInput = (field, type = "text") => {
-    if (type === "textarea") {
-      return (
-        <textarea
-          value={editedEmployee[field] || ""}
-          onChange={(event) => handleChange(field, event.target.value)}
-          className="contract-profile-textarea"
-          rows={4}
-        />
-      );
-    }
-
+const renderInput = (field, type = "text") => {
+  if (type === "date") {
     return (
-      <input
-        type={type}
+      <DatePicker
         value={editedEmployee[field] || ""}
-        onChange={(event) => handleChange(field, event.target.value)}
-        className="contract-profile-input"
+        onChange={(value) => handleChange(field, value)}
       />
     );
-  };
+  }
+
+  if (type === "textarea") {
+    return (
+      <textarea
+        value={editedEmployee[field] || ""}
+        onChange={(event) => handleChange(field, event.target.value)}
+        className="contract-profile-textarea"
+        rows={4}
+      />
+    );
+  }
+
+  return (
+    <input
+      type={type}
+      value={editedEmployee[field] || ""}
+      onChange={(event) => handleChange(field, event.target.value)}
+      className="contract-profile-input"
+    />
+  );
+};
 
   /*
   =========================================================

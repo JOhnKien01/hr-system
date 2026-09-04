@@ -7,6 +7,7 @@ import {
 
 import "../styles/components/Promote.css";
 import { getDropdownOptions } from "../api/employeeApi";
+import DatePicker from "../components/DatePicker";
 
 export default function PromoteForm({
   employee,
@@ -1192,7 +1193,7 @@ export default function PromoteForm({
                         Date of Promotion
                       </label>
 
-                      <input
+                      <DatePicker
                         type="date"
                         value={
                           formData.lastPromotionDate
