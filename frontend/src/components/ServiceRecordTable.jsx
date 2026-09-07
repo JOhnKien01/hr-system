@@ -49,6 +49,18 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
     });
   };
 
+  const formatDateTo = (value) => {
+    if (!value) return "Present";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleDateString("en-US", {
+      timeZone: "UTC",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  };
+
   const formatSalary = (value) => {
     if (value === null || value === undefined || value === "") return "—";
     const num = Number(value);
@@ -102,7 +114,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
             records.map((record, index) => (
               <tr key={index}>
                 <td>{formatDate(record.date_from)}</td>
-                <td>{formatDate(record.date_to)}</td>
+                <td>{formatDateTo(record.date_to)}</td>
                 <td>{record.designation}</td>
                 <td>{record.status}</td>
                 <td>{formatSalary(record.salary)}</td>
