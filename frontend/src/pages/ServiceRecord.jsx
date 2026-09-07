@@ -47,9 +47,6 @@ export default function ServiceRecord({ employeeId, refreshKey }) {
               Service Record
             </h1>
 
-            <p className="page-description">
-              Displays the complete employment history and appointment records of the employee.
-            </p>
 
           </div>
 
