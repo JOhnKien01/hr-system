@@ -522,6 +522,13 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     e.preventDefault();
     setError(null);
     setFieldErrors({});
+
+    if (!formData.dateOriginalAppointment) {
+      setFieldErrors({ dateOriginalAppointment: "Original appointment date is required" });
+      setError("Please select the original appointment date.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {

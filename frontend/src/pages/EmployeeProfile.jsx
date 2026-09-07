@@ -600,13 +600,9 @@ const [promoting, setPromoting] = useState(false);
 
     tin: formatTin(employeeData.tin),
 
-    originalAppointment: employeeData.origin_appointment
-      ? new Date(employeeData.origin_appointment).toLocaleDateString()
-      : "N/A",
+    originalAppointment: employeeData.origin_appointment || "N/A",
 
-    lastPromotion: employeeData.last_promotion
-      ? new Date(employeeData.last_promotion).toLocaleDateString()
-      : "N/A",
+    lastPromotion: employeeData.last_promotion || "N/A",
 
     appointmentStatus: employeeData.employment_status_name,
 

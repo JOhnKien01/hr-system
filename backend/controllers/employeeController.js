@@ -15,8 +15,21 @@ const employeeQuery = `
     pos.position_id, pos.position_code, pos.position_title,
     ou.operating_unit_id, ou.operating_unit_name,
     pa.place_assignment_id AS place_id, pa.place_name,
-    ai.original_appointment AS origin_appointment,
-    sr.date_from AS last_promotion,
+    DATE_FORMAT(ai.original_appointment, '%Y-%m-%d') AS origin_appointment,
+    (
+  SELECT DATE_FORMAT(MAX(sr_hist.date_to), '%Y-%m-%d')
+  FROM service_record sr_hist
+  WHERE sr_hist.official_employment_id = oe.official_employment_id
+) AS last_promotion,
+(
+  SELECT sr_hist.designation
+  FROM service_record sr_hist
+  WHERE sr_hist.official_employment_id = oe.official_employment_id
+    AND sr_hist.date_to = (
+      SELECT MAX(date_to) FROM service_record WHERE official_employment_id = oe.official_employment_id
+    )
+  LIMIT 1
+) AS last_promotion_designation,
     es.employment_status_id, es.status_name AS employment_status_name,
     sr.designation, sr.salary, sr.separation_date, sr.separation_cause,
     ac.area_code_number AS area_code, ac.area_name,
@@ -102,16 +115,24 @@ exports.createEmployee = async (req, res) => {
       const [contract] = await connection.query('INSERT INTO contract_information (date_hired) VALUES (?)', [b.dateHired || null]);
       await connection.query('INSERT INTO contract_employment (personnel_id, contract_information_id, contract_employment_type_id) VALUES (?, ?, ?)', [personnelId, contract.insertId, b.contractEmploymentTypeId || null]);
     } else {
-      const [appointment] = await connection.query('INSERT INTO appointment_information (original_appointment) VALUES (?)', [nullableDate(b.dateOriginalAppointment)]);
+      const originalAppointment = nullableDate(b.dateOriginalAppointment);
+      if (!originalAppointment) {
+        throw new Error('Original appointment date is required for official employees');
+      }
+      const [appointment] = await connection.query('INSERT INTO appointment_information (original_appointment) VALUES (?)', [originalAppointment]);
       await connection.query('INSERT INTO official_employment (personnel_id, plantilla_id, appointment_id, step) VALUES (?, ?, ?, ?)', [personnelId, b.plantillaId, appointment.insertId, b.step || 1]);
       await connection.query(`INSERT INTO service_record (official_employment_id, date_from, designation, employment_status_id, salary, place_of_assignment_id)
         SELECT official_employment_id, ?, pos.position_title, ?, pl.salary_grade, ?
         FROM official_employment oe JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id JOIN positions pos ON pos.position_id = pl.position_id
-        WHERE oe.personnel_id = ?`, [nullableDate(b.dateOriginalAppointment), b.employmentStatusId || 1, b.placeOfAssignmentId || null, personnelId]);
+        WHERE oe.personnel_id = ?`, [originalAppointment, b.employmentStatusId || 1, b.placeOfAssignmentId || null, personnelId]);
     }
     await connection.commit();
     res.status(201).json({ message: 'Employee created successfully', personnelId });
-  } catch (err) { await connection.rollback(); res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    await connection.rollback();
+    const status = err.message === 'Original appointment date is required for official employees' ? 400 : 500;
+    res.status(status).json({ error: err.message });
+  }
   finally { connection.release(); }
 };
 
@@ -170,15 +191,88 @@ exports.appendServiceRecord = async (req, res) => {
   const connection = await pool.getConnection();
   try {
     const b = req.body;
-    const [[employment]] = await connection.query('SELECT official_employment_id FROM official_employment WHERE personnel_id = ?', [req.params.id]);
+    const dateFrom = b.dateFrom && String(b.dateFrom).trim();
+    if (!dateFrom) return res.status(400).json({ error: 'Date from is required' });
+
+    const [[employment]] = await connection.query(
+      'SELECT official_employment_id FROM official_employment WHERE personnel_id = ?',
+      [req.params.id]
+    );
     if (!employment) return res.status(400).json({ error: 'Employee has no official employment record' });
+
     await connection.beginTransaction();
-    await connection.query('UPDATE service_record SET date_to = DATE_SUB(?, INTERVAL 1 DAY) WHERE official_employment_id = ? AND date_to IS NULL', [b.dateFrom || new Date(), employment.official_employment_id]);
-    await connection.query(`INSERT INTO service_record (official_employment_id, date_from, designation, employment_status_id, salary, place_of_assignment_id, leave_without_pay, separation_date, separation_cause) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [employment.official_employment_id, b.dateFrom || new Date(), b.designation || null, b.employmentStatusId || null, b.salary || null, b.placeOfAssignmentId || null, b.leaveWithoutPay || 'None', b.separationDate || null, b.separationCause || null]);
+
+    let employmentStatusId = b.employmentStatusId || null;
+    if (!employmentStatusId && b.employmentStatusName) {
+      const [[status]] = await connection.query(
+        'SELECT employment_status_id FROM employment_statuses WHERE status_name = ?',
+        [b.employmentStatusName]
+      );
+      employmentStatusId = status?.employment_status_id || null;
+    }
+
+    let designation = b.designation || null;
+    let salary = b.salary || null;
+    let placeOfAssignmentId = b.placeOfAssignmentId || null;
+
+    if (b.plantillaId) {
+      const [[plantilla]] = await connection.query(
+        `SELECT pos.position_title, pl.salary_grade, pl.place_assignment_id
+         FROM plantilla_information pl
+         JOIN positions pos ON pos.position_id = pl.position_id
+         WHERE pl.plantilla_id = ?`,
+        [b.plantillaId]
+      );
+      if (plantilla) {
+        designation = designation || plantilla.position_title;
+        salary = salary || plantilla.salary_grade;
+        placeOfAssignmentId = placeOfAssignmentId || plantilla.place_assignment_id;
+      }
+
+      await connection.query(
+        'UPDATE official_employment SET plantilla_id = ?, step = ? WHERE official_employment_id = ?',
+        [b.plantillaId, b.step || 1, employment.official_employment_id]
+      );
+    } else if (b.step) {
+      await connection.query(
+        'UPDATE official_employment SET step = ? WHERE official_employment_id = ?',
+        [b.step, employment.official_employment_id]
+      );
+    }
+
+    const [[openRecord]] = await connection.query(
+      `SELECT service_record_id
+       FROM service_record
+       WHERE official_employment_id = ? AND date_to IS NULL
+       ORDER BY date_from DESC, service_record_id DESC
+       LIMIT 1 FOR UPDATE`,
+      [employment.official_employment_id]
+    );
+    if (!openRecord) {
+      await connection.rollback();
+      return res.status(400).json({ error: 'Employee has no open service record to close' });
+    }
+
+    await connection.query(
+      'UPDATE service_record SET date_to = DATE_SUB(?, INTERVAL 1 DAY) WHERE service_record_id = ?',
+      [dateFrom, openRecord.service_record_id]
+    );
+
+    await connection.query(
+      `INSERT INTO service_record
+       (official_employment_id, date_from, date_to, designation, employment_status_id, salary, place_of_assignment_id, leave_without_pay, separation_date, separation_cause)
+       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
+      [employment.official_employment_id, dateFrom, designation, employmentStatusId, salary, placeOfAssignmentId, b.leaveWithoutPay || 'None', b.separationDate || null, b.separationCause || null]
+    );
+
     await connection.commit();
     res.status(201).json({ message: 'Service record appended successfully' });
-  } catch (err) { await connection.rollback(); res.status(500).json({ error: err.message }); }
-  finally { connection.release(); }
+  } catch (err) {
+    await connection.rollback();
+    res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
+  }
 };
 
 exports.updateServiceRecord = async (req, res) => {
