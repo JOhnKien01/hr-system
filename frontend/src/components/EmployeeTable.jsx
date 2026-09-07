@@ -295,7 +295,6 @@ export default function EmployeeTable({
               <col className="col-place" />
               <col className="col-sex" />
               <col className="col-date" />
-              <col className="col-status" />
               <col className="col-action" />
             </colgroup>
 

@@ -12,16 +12,16 @@ export default function ProfileTabs({
 
       <button
         className={`tab-btn ${
-          activeTab === "overview"
+          activeTab === "personal"
             ? "active"
             : ""
         }`}
         onClick={() =>
-          setActiveTab("overview")
+          setActiveTab("personal")
         }
       >
         <User size={18} />
-        Overview
+        Personal Information
       </button>
 
       <button

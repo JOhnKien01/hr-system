@@ -77,11 +77,11 @@
   top: 50%;
   transform: translateY(-50%);
   font-size: 14px;
-  color: #5F5E5A;
+  color: var(--text-secondary);
   font-weight: 500;
   pointer-events: none;
   transition: all 0.2s ease;
-  background: #FAFBFC;
+  background: var(--input-bg);
   padding: 0 5px;
   z-index: 1;
 }
@@ -92,8 +92,8 @@
   left: 20px;
   font-size: 13px;
   font-weight: 500;
-  color: #185FA5;
-  background: #d8e2f6;
+  color: var(--primary-color);
+  background: var(--bg-secondary);
   border-radius: 6px;
   padding: 1px 5px;
   transform: translateY(-50%);

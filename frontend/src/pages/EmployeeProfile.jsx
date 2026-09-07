@@ -33,7 +33,7 @@ export default function EmployeeProfile() {
   // TAB STATE
   // =========================================================
 
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState("personal"); // "personal" | "history"
 
   // =========================================================
   // EDIT STATE
@@ -632,7 +632,7 @@ const [promoting, setPromoting] = useState(false);
   return (
     <>
       <Helmet>
-        <title>Employee Profile | DOTr Human Resource Information System</title>
+        <title>Personal Information | DOTr Human Resource Information System</title>
       </Helmet>
 
       <div className="employee-profile">
@@ -670,7 +670,7 @@ const [promoting, setPromoting] = useState(false);
             OVERVIEW
         ================================================= */}
 
-        {activeTab === "overview" && (
+        {activeTab === "personal" && (
           <div className="profile-grid">
             {/* =================================================
                 PERSONAL INFORMATION
