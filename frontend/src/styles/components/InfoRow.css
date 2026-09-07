@@ -13,7 +13,7 @@
 
     padding: 7px 0;
 
-    border-bottom: 1px solid #dfe6ee;
+    border-bottom: 1px solid var(--border-color);
 
     box-sizing: border-box;
 }
@@ -28,7 +28,7 @@
 ========================================================= */
 
 .info-label {
-    color: #58708d;
+    color: var(--text-secondary);
 
     font-size: 14px;
     font-weight: 400;
@@ -44,7 +44,7 @@
 ========================================================= */
 
 .info-value {
-    color: #0b1f3a;
+    color: var(--text-primary);
 
     font-size: 14px;
     font-weight: 400;
@@ -67,12 +67,12 @@
 
     padding: 0 11px;
 
-    border: 1px solid #d7e0ea;
+    border: 1px solid var(--input-border);
     border-radius: 7px;
 
-    background: #f7f9fc;
+    background: var(--input-bg);
 
-    color: #0b1f3a;
+    color: var(--text-primary);
 
     font-family: Arial, sans-serif;
     font-size: 14px;
@@ -86,9 +86,9 @@
 }
 
 .info-input:focus {
-    border-color: #2563eb;
+    border-color: var(--primary-color);
 
-    background: #ffffff;
+    background: var(--bg-secondary);
 
     box-shadow:
         0 0 0 3px

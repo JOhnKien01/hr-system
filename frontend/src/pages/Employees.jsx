@@ -186,15 +186,6 @@ export default function EmployeesPage() {
       label: "Sex",
     },
 
-    {
-      key: "origin_appointment",
-      label: "Date of Appointment mm/dd/yyyy",
-
-      render: (row) =>
-        row.origin_appointment
-          ? new Date(row.origin_appointment).toLocaleDateString()
-          : "—",
-    },
 
     {
       key: "employment_status_name",
