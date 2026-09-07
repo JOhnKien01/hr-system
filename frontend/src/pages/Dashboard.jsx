@@ -156,7 +156,7 @@ export default function Dashboard() {
                   <Briefcase size={30} />
                 </div>
                 <div>
-                  <span></span>
+                  <span>Vacant Positions</span>
                   <h2>{statistics.vacantPlantilla}</h2>
                 </div>
               </div>

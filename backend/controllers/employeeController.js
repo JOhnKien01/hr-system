@@ -286,10 +286,101 @@ exports.updateServiceRecord = async (req, res) => {
 
 exports.getDashboardStats = async (req, res) => {
   try {
-    const [[{ totalEmployees }]] = await pool.query("SELECT COUNT(*) AS totalEmployees FROM personnel WHERE deleted_at IS NULL");
-    const [[{ permanent }]] = await pool.query("SELECT COUNT(*) AS permanent FROM personnel WHERE employment_type = 'Official' AND deleted_at IS NULL");
-    const [[{ vacantPlantilla }]] = await pool.query('SELECT COUNT(*) AS vacantPlantilla FROM plantilla_information WHERE plantilla_id NOT IN (SELECT plantilla_id FROM official_employment)');
-    const [[{ promotions }]] = await pool.query("SELECT COUNT(*) AS promotions FROM service_record WHERE date_from >= DATE_FORMAT(NOW(), '%Y-01-01')");
-    res.json({ statistics: { totalEmployees, permanent, vacantPlantilla, promotions }, employeeStatus: [], placesOfAssignment: [], gender: [], upcomingBirthdays: [], recentPromotions: [] });
+    const [
+      [[{ totalEmployees }]],
+      [[{ permanent }]],
+      [[{ vacantPlantilla }]],
+      [[{ promotions }]],
+      [employeeStatus],
+      [placesOfAssignment],
+      [gender],
+      [upcomingBirthdays],
+      [recentPromotions],
+    ] = await Promise.all([
+      pool.query("SELECT COUNT(*) AS totalEmployees FROM personnel WHERE deleted_at IS NULL"),
+      pool.query("SELECT COUNT(*) AS permanent FROM personnel WHERE employment_type = 'Official' AND deleted_at IS NULL"),
+      pool.query('SELECT COUNT(*) AS vacantPlantilla FROM plantilla_information WHERE plantilla_id NOT IN (SELECT plantilla_id FROM official_employment)'),
+      pool.query("SELECT COUNT(*) AS promotions FROM service_record WHERE date_from >= DATE_FORMAT(NOW(), '%Y-01-01')"),
+      pool.query(`
+        SELECT COALESCE(es.status_name, 'Unspecified') AS label, COUNT(DISTINCT p.personnel_id) AS count
+        FROM personnel p
+        LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+        LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
+          AND sr.service_record_id = (
+            SELECT MAX(sr_latest.service_record_id)
+            FROM service_record sr_latest
+            WHERE sr_latest.official_employment_id = oe.official_employment_id
+          )
+        LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
+        WHERE p.deleted_at IS NULL
+        GROUP BY COALESCE(es.status_name, 'Unspecified')
+        ORDER BY count DESC, label
+      `),
+      pool.query(`
+        SELECT COALESCE(pa.place_name, 'Unassigned') AS label, COUNT(DISTINCT p.personnel_id) AS count
+        FROM personnel p
+        LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+        LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
+          AND sr.service_record_id = (
+            SELECT MAX(sr_latest.service_record_id)
+            FROM service_record sr_latest
+            WHERE sr_latest.official_employment_id = oe.official_employment_id
+          )
+        LEFT JOIN place_assignment pa ON pa.place_assignment_id = sr.place_of_assignment_id
+        WHERE p.deleted_at IS NULL
+        GROUP BY COALESCE(pa.place_name, 'Unassigned')
+        ORDER BY count DESC, label
+      `),
+      pool.query(`
+        SELECT COALESCE(NULLIF(p.sex, ''), 'Unspecified') AS label, COUNT(*) AS count
+        FROM personnel p
+        WHERE p.deleted_at IS NULL
+        GROUP BY COALESCE(NULLIF(p.sex, ''), 'Unspecified')
+        ORDER BY count DESC, label
+      `),
+      pool.query(`
+        SELECT
+          p.personnel_id AS id,
+          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
+          COALESCE(pos.position_title, '—') AS position,
+          DATE_FORMAT(p.date_of_birth, '%M %e') AS date
+        FROM personnel p
+        LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+        LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+        LEFT JOIN positions pos ON pos.position_id = pl.position_id
+        WHERE p.deleted_at IS NULL AND p.date_of_birth IS NOT NULL
+        ORDER BY
+          CASE
+            WHEN STR_TO_DATE(CONCAT(YEAR(CURDATE()), '-', DATE_FORMAT(p.date_of_birth, '%m-%d')), '%Y-%m-%d') >= CURDATE() THEN 0
+            ELSE 1
+          END,
+          STR_TO_DATE(CONCAT(YEAR(CURDATE()), '-', DATE_FORMAT(p.date_of_birth, '%m-%d')), '%Y-%m-%d')
+        LIMIT 6
+      `),
+      pool.query(`
+        SELECT
+          sr.service_record_id AS id,
+          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
+          COALESCE(sr.designation, pos.position_title, '—') AS position,
+          DATE_FORMAT(sr.date_from, '%M %e, %Y') AS date
+        FROM service_record sr
+        JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+        JOIN personnel p ON p.personnel_id = oe.personnel_id
+        LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+        LEFT JOIN positions pos ON pos.position_id = pl.position_id
+        WHERE p.deleted_at IS NULL
+        ORDER BY sr.date_from DESC, sr.service_record_id DESC
+        LIMIT 5
+      `),
+    ]);
+
+    res.json({
+      statistics: { totalEmployees, permanent, vacantPlantilla, promotions },
+      employeeStatus,
+      placesOfAssignment,
+      gender,
+      upcomingBirthdays,
+      recentPromotions,
+    });
   } catch (err) { res.status(500).json({ error: err.message }); }
 };
