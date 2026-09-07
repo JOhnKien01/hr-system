@@ -9,43 +9,91 @@ export default function SexRadio({
   error,
 }) {
   const options = [
-    { value: "Male", label: "Male", Icon: Mars },
-    { value: "Female", label: "Female", Icon: Venus },
+    {
+      value: "Male",
+      label: "Male",
+      Icon: Mars,
+    },
+    {
+      value: "Female",
+      label: "Female",
+      Icon: Venus,
+    },
   ];
 
+  const selectedIndex = options.findIndex(
+    (option) => option.value === value
+  );
+
+  const selectedOption =
+    selectedIndex !== -1 ? options[selectedIndex] : null;
+
+  const SelectedIcon = selectedOption?.Icon;
+
   return (
-    <div className="sex-radio-field">
+    <div className="sex-toggle-field">
+
       {/* LABEL */}
-      <span className="sex-radio-label">
-        <span>{label}</span>
+      <span className="sex-toggle-label">
+        {label}
       </span>
 
-      {/* OPTIONS */}
-      <div className="sex-radio-group">
-        {options.map((option) => {
-          const isSelected = value === option.value;
-          const Icon = option.Icon;
+      {/* TOGGLE */}
+      <div
+        className={`sex-toggle-track ${
+          error ? "field-invalid" : ""
+        }`}
+        data-selected={
+          selectedOption
+            ? selectedOption.value.toLowerCase()
+            : "none"
+        }
+      >
 
-          return (
-            <button
-              key={option.value}
-              type="button"
-              className={`sex-radio-option ${
-                isSelected ? "selected" : ""
-              } sex-radio-${option.value.toLowerCase()}`}
-              onClick={() => onSelect(name, option.value)}
-              aria-pressed={isSelected}
-              aria-label={`Select ${option.label}`}
-            >
-              <span className="sex-radio-icon">
-                <Icon size={18} strokeWidth={2} aria-hidden="true" />
-              </span>
-              <span className="sex-radio-text">{option.label}</span>
-            </button>
-          );
-        })}
+        {/* MOVING CIRCLE */}
+        {selectedOption && (
+          <span className="sex-toggle-thumb">
+            <span className="sex-toggle-thumb-icon">
+              <SelectedIcon
+                size={18}
+                strokeWidth={2.2}
+                aria-hidden="true"
+              />
+            </span>
+          </span>
+        )}
+
+        {/* MALE */}
+        <button
+          type="button"
+          className={`sex-toggle-option sex-toggle-male ${
+            value === "Male" ? "selected" : ""
+          }`}
+          onClick={() => onSelect(name, "Male")}
+          aria-pressed={value === "Male"}
+        >
+          <span className="sex-toggle-text">
+            Male
+          </span>
+        </button>
+
+        {/* FEMALE */}
+        <button
+          type="button"
+          className={`sex-toggle-option sex-toggle-female ${
+            value === "Female" ? "selected" : ""
+          }`}
+          onClick={() => onSelect(name, "Female")}
+          aria-pressed={value === "Female"}
+        >
+          <span className="sex-toggle-text">
+            Female
+          </span>
+        </button>
+
       </div>
 
+      {/* ERROR */}
       {error && (
         <span className="field-error">
           {error}
@@ -53,5 +101,4 @@ export default function SexRadio({
       )}
     </div>
   );
-};
-
+}

@@ -138,6 +138,7 @@ export default function DatePicker({
     value,
     onChange,
     placeholder = " ",
+    defaultDate = new Date(),
 }) {
     const inputId = useId();
     const initialDate = parseDate(value);
@@ -155,12 +156,18 @@ export default function DatePicker({
     const [isOpen, setIsOpen] = useState(false);
 
     const [selectedDate, setSelectedDate] = useState(
-        initialDate || new Date()
+        initialDate || defaultDate
     );
 
     const [inputValue, setInputValue] = useState(
         initialDate ? formatDate(initialDate) : ""
     );
+
+const handleSelectDefault = () => {
+    setInputValue(formatDate(selectedDate));
+    setHeaderDateValue(formatDate(selectedDate));
+    emitChange(selectedDate);
+};
 
     /*
      * Separate editable value for the large date
@@ -170,7 +177,7 @@ export default function DatePicker({
      * without the input being immediately reformatted.
      */
     const [headerDateValue, setHeaderDateValue] = useState(
-        initialDate ? formatDate(initialDate) : formatDate(new Date())
+        initialDate ? formatDate(initialDate) : formatDate(defaultDate)
     );
 
     const pickerRef = useRef(null);
@@ -713,7 +720,10 @@ export default function DatePicker({
                         if (isOpen) {
                             closePicker();
                         } else {
-                            openPicker();
+                            const opened = openPicker();
+                            if (opened && !inputValue) {
+                                handleSelectDefault();
+                            }
                         }
                     }}
                     aria-label="Open date picker"

@@ -134,7 +134,7 @@ function ComboField({
     e.stopPropagation();
     setQuery("");
     onSelect(name, "");
-    setIsOpen(false);
+    setIsOpen(true);
     setHighlightedIndex(-1);
   };
 
@@ -713,6 +713,7 @@ const today = new Date().toLocaleDateString();
                 value={formData.dateOfBirth}
                 onChange={handleChange}
                 error={fieldErrors.dateOfBirth}
+                defaultDate={new Date("1990, 1, 1")}
               />
               <Field
                 label="TIN"
