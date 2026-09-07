@@ -134,6 +134,7 @@ function daysInMonth(year, month) {
 
 export default function DatePicker({
     label,
+    name,
     value,
     onChange,
     placeholder = " ",

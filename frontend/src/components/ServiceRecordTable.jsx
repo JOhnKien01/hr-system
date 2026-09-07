@@ -37,6 +37,28 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
     }
   };
 
+  const formatDate = (value) => {
+    if (!value) return "—";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleDateString("en-US", {
+      timeZone: "UTC",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  };
+
+  const formatSalary = (value) => {
+    if (value === null || value === undefined || value === "") return "—";
+    const num = Number(value);
+    if (Number.isNaN(num)) return value;
+    return num.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  };
+
   return (
     <div className="service-table-wrapper">
       <table className="service-table">
@@ -79,11 +101,11 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
           ) : (
             records.map((record, index) => (
               <tr key={index}>
-                <td>{record.date_from}</td>
-                <td>{record.date_to}</td>
+                <td>{formatDate(record.date_from)}</td>
+                <td>{formatDate(record.date_to)}</td>
                 <td>{record.designation}</td>
                 <td>{record.status}</td>
-                <td>{record.salary}</td>
+                <td>{formatSalary(record.salary)}</td>
                 <td>{record.station}</td>
                 <td>{record.leave_without_pay}</td>
                 <td>
@@ -128,8 +150,10 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                       title="Click to edit separation"
                     >
                       {record.separation_date && record.separation_cause
-                        ? `${record.separation_date} / ${record.separation_cause}`
-                        : record.separation_date || record.separation_cause || "—"}
+                        ? `${formatDate(record.separation_date)} / ${record.separation_cause}`
+                        : record.separation_date
+                        ? formatDate(record.separation_date)
+                        : record.separation_cause || "—"}
                     </span>
                   )}
                 </td>
