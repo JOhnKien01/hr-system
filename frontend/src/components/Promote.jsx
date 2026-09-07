@@ -223,69 +223,21 @@ export default function PromoteForm({
   ========================================================= */
 
   const createInitialFormData = () => ({
-    plantillaId: getEmployeePlantillaId(),
-
-    positionId: getValue(
-      employee?.position_id,
-      employee?.positionId
-    ),
-
-    itemSequence:
-      getEmployeePlantillaItemNumber(),
-
-    itemYear: getValue(
-      employee?.item_year,
-      employee?.plantilla_year
-    ),
-
-    areaCode: getValue(
-      employee?.area_code
-    ),
-
-    salaryGrade:
-      getEmployeeSalaryGrade(),
-
-    areaType: getValue(
-      employee?.area_type_name,
-      employee?.area_type,
-      employee?.area_type_code,
-      employee?.areaType
-    ),
-
-    positionLevel: getValue(
-      employee?.position_level_name,
-      employee?.position_level,
-      employee?.position_level_code,
-      employee?.positionLevel
-    ),
-
-    step:
-      getEmployeeStep(),
-
-    ppaAttribution:
-      getEmployeePpaAttribution(),
-
-    operatingUnit:
-      getValue(
-        employee?.operating_unit_id,
-        employee?.operatingUnit
-      ),
-
-    placeOfAssignment:
-      getValue(
-        employee?.place_id,
-        employee?.place_of_assignment_id,
-        employee?.placeOfAssignment
-      ),
-
-    originalAppointmentDate:
-      getEmployeeOriginalAppointmentDate(),
-
-    lastPromotionDate:
-      getEmployeeLastPromotionDate(),
-
-    employmentStatus:
-      getEmployeeEmploymentStatus(),
+    plantillaId: "",
+    positionId: "",
+    itemSequence: "",
+    itemYear: "",
+    areaCode: "",
+    salaryGrade: "",
+    areaType: "",
+    positionLevel: "",
+    step: "",
+    ppaAttribution: getEmployeePpaAttribution(),
+    operatingUnit: "",
+    placeOfAssignment: "",
+    originalAppointmentDate: getEmployeeOriginalAppointmentDate(),
+    lastPromotionDate: "",
+    employmentStatus: getEmployeeEmploymentStatus(),
   });
 
   const [formData, setFormData] =
