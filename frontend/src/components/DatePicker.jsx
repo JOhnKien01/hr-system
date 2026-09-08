@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronUp, ChevronDown, CalendarDays } from "lucide-react";
+import { createPortal } from "react-dom";
 import "../styles/components/DatePicker.css";
 
 const MONTHS = [
@@ -181,7 +182,12 @@ const handleSelectDefault = () => {
     );
 
     const pickerRef = useRef(null);
+    const inputWrapperRef = useRef(null);
     const headerDateInputRef = useRef(null);
+    const [popupPosition, setPopupPosition] = useState({
+        top: 0,
+        left: 0,
+    });
 
     const openPicker = () => {
         if (
@@ -566,38 +572,43 @@ const handleSelectDefault = () => {
     }, [isOpen]);
 
     useLayoutEffect(() => {
-        if (!isOpen) return;
+        if (!isOpen) return undefined;
 
-        const popup = pickerRef.current;
+        const positionPopup = () => {
+            const anchor = inputWrapperRef.current;
+            const popup = pickerRef.current;
 
-        if (!popup) return;
+            if (!anchor || !popup) return;
 
-        const formBody = popup.closest(".contract-service-form");
+            const anchorRect = anchor.getBoundingClientRect();
+            const popupRect = popup.getBoundingClientRect();
+            const viewportPadding = 12;
+            const gap = 8;
+            const spaceBelow = window.innerHeight - anchorRect.bottom - gap;
+            const spaceAbove = anchorRect.top - gap;
+            const canOpenAbove = spaceAbove >= popupRect.height || spaceAbove > spaceBelow;
+            const top = canOpenAbove
+                ? Math.max(viewportPadding, anchorRect.top - popupRect.height - gap)
+                : Math.min(
+                    anchorRect.bottom + gap,
+                    Math.max(viewportPadding, window.innerHeight - popupRect.height - viewportPadding),
+                );
+            const left = Math.min(
+                Math.max(viewportPadding, anchorRect.left),
+                Math.max(viewportPadding, window.innerWidth - popupRect.width - viewportPadding),
+            );
 
-        if (!formBody) {
-            popup.scrollIntoView({ behavior: "smooth", block: "nearest" });
-            return;
-        }
+            setPopupPosition({ top, left });
+        };
 
-        const formRect = formBody.getBoundingClientRect();
-        const popupRect = popup.getBoundingClientRect();
+        positionPopup();
+        window.addEventListener("resize", positionPopup);
+        window.addEventListener("scroll", positionPopup, true);
 
-        const PADDING = 16;
-
-        const overflowBottom = popupRect.bottom - formRect.bottom;
-        const overflowTop = formRect.top - popupRect.top;
-
-        if (overflowBottom > 0) {
-            formBody.scrollBy({
-                top: overflowBottom + PADDING,
-                behavior: "smooth",
-            });
-        } else if (overflowTop > 0) {
-            formBody.scrollBy({
-                top: -(overflowTop + PADDING),
-                behavior: "smooth",
-            });
-        }
+        return () => {
+            window.removeEventListener("resize", positionPopup);
+            window.removeEventListener("scroll", positionPopup, true);
+        };
     }, [isOpen]);
 
 
@@ -684,7 +695,7 @@ const handleSelectDefault = () => {
                 MAIN INPUT
             ================================================= */}
 
-            <div className="date-picker-input-wrapper">
+                <div ref={inputWrapperRef} className="date-picker-input-wrapper">
 
                 <input
                     id={inputId}
@@ -738,10 +749,11 @@ const handleSelectDefault = () => {
                 PICKER
             ================================================= */}
 
-            {isOpen && (
+            {isOpen && createPortal(
                 <div
                     ref={pickerRef}
                     className="date-picker-popup"
+                    style={{ top: popupPosition.top, left: popupPosition.left }}
                 >
 
                     {/* =========================================
@@ -1003,7 +1015,8 @@ const handleSelectDefault = () => {
 
                     </div>
 
-                </div>
+                </div>,
+                document.body,
             )}
 
         </div>
