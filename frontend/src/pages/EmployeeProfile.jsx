@@ -492,7 +492,7 @@ const [promoting, setPromoting] = useState(false);
           onClick={() => navigate("/employees")}
           className="profile-back-button"
         >
-          <ArrowLeft size={18} />
+          <ArrowLeft size={22} />
           Back to Employees
         </button>
 
@@ -644,7 +644,7 @@ const [promoting, setPromoting] = useState(false);
           onClick={() => navigate("/employees")}
           className="profile-back-button"
         >
-          <ArrowLeft size={18} />
+          <ArrowLeft size={22} />
           Back to Employees
         </button>
 

@@ -5,6 +5,58 @@ import DatePicker from "../components/DatePicker";
 import Logo from "../assets/Dotr_logo.png";
 import "../styles/components/ContractServiceAddForm.css";
 
+function ContractServiceSelect({ label, name, value, options, onChange }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const selectedOption = options.find((option) => option.value === value);
+
+  const selectOption = (option) => {
+    onChange({ target: { name, value: option.value } });
+    setIsOpen(false);
+  };
+
+  return (
+    <div className="contract-service-field contract-service-combo-field">
+      <button
+        type="button"
+        className={`contract-service-select-trigger${
+          value ? " contract-service-select-filled" : ""
+        }`}
+        onClick={() => setIsOpen((open) => !open)}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+      >
+        {value ? selectedOption?.label : ""}
+      </button>
+
+      <span
+        className={`contract-service-field-label${
+          isOpen || value ? " contract-service-field-label-floating" : ""
+        }`}
+      >
+        {label}
+      </span>
+
+      {isOpen && (
+        <ul className="contract-service-combo-dropdown" role="listbox">
+          {options.map((option) => (
+            <li
+              key={option.value}
+              className={`contract-service-combo-option${
+                option.value === value ? " highlighted" : ""
+              }`}
+              onClick={() => selectOption(option)}
+              role="option"
+              aria-selected={option.value === value}
+            >
+              {option.label}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function ContractServiceAddForm({ onClose, onSubmit }) {
   const [formData, setFormData] = useState({
     first_name: "",
@@ -24,7 +76,7 @@ export default function ContractServiceAddForm({ onClose, onSubmit }) {
     contract_start: "",
     contract_end: "",
 
-    employment_status_name: "Job Order",
+    employment_status_name: "",
   });
 
   const [error, setError] = useState("");
@@ -197,33 +249,31 @@ const today = new Date().toLocaleDateString();
             <h4 className="contract-service-form-subheading">Identity</h4>
 
             <div className="contract-service-form-row">
-              <div className="contract-service-field">
-                <select name="sex" value={formData.sex} onChange={handleChange}>
-                  <option value="">Select Sex</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                </select>
+              <ContractServiceSelect
+                label="Sex"
+                name="sex"
+                value={formData.sex}
+                onChange={handleChange}
+                options={[
+                  { value: "", label: "Select Sex" },
+                  { value: "Male", label: "Male" },
+                  { value: "Female", label: "Female" },
+                ]}
+              />
 
-                <span className="contract-service-field-label">Sex</span>
-              </div>
-
-              <div className="contract-service-field">
-                <select
-                  name="civil_status"
-                  value={formData.civil_status}
-                  onChange={handleChange}
-                >
-                  <option value="">Select Civil Status</option>
-                  <option value="Single">Single</option>
-                  <option value="Married">Married</option>
-                  <option value="Widowed">Widowed</option>
-                  <option value="Separated">Separated</option>
-                </select>
-
-                <span className="contract-service-field-label">
-                  Civil Status
-                </span>
-              </div>
+              <ContractServiceSelect
+                label="Civil Status"
+                name="civil_status"
+                value={formData.civil_status}
+                onChange={handleChange}
+                options={[
+                  { value: "", label: "Select Civil Status" },
+                  { value: "Single", label: "Single" },
+                  { value: "Married", label: "Married" },
+                  { value: "Widowed", label: "Widowed" },
+                  { value: "Separated", label: "Separated" },
+                ]}
+              />
             </div>
 
             {/* DATE OF BIRTH */}
@@ -319,23 +369,20 @@ const today = new Date().toLocaleDateString();
             </div>
 
             <div className="contract-service-form-row">
-              <div className="contract-service-field">
-                <select
-                  name="employment_status_name"
-                  value={formData.employment_status_name}
-                  onChange={handleChange}
-                >
-                  <option value="Job Order">Job Order</option>
-
-                  <option value="Contract of Service">
-                    Contract of Service
-                  </option>
-                </select>
-
-                <span className="contract-service-field-label">
-                  Employment Status
-                </span>
-              </div>
+              <ContractServiceSelect
+                label="Employment Status"
+                name="employment_status_name"
+                value={formData.employment_status_name}
+                onChange={handleChange}
+                options={[
+                  { value: "", label: "Select Employment Status" },
+                  { value: "Job Order", label: "Job Order" },
+                  {
+                    value: "Contract of Service",
+                    label: "Contract of Service",
+                  },
+                ]}
+              />
             </div>
 
             {/* CONTRACT DATES */}
