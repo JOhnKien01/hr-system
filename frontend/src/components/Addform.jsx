@@ -58,7 +58,7 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
           autoComplete="tel-national"
           value={digits}
           onChange={handleInput}
-          placeholder=""
+          placeholder="912 345 6789"
         />
       </div>
       <span className="field-label phone-field-label">{label}</span>
@@ -477,7 +477,7 @@ const today = new Date().toLocaleDateString();
               <span className="time-today">Time: {currentTime}</span>
             </div>
           </div>
-          <h2 className="form-title">Employee Assignment Form</h2>
+          <h2 className="form-title">Employee Add Form</h2>
         </div>
 
         <form onSubmit={handleSubmit} className="modal-body">
@@ -649,7 +649,7 @@ const today = new Date().toLocaleDateString();
           </section>
 
           <section className="form-section">
-            <h3>Position Information</h3>
+            <h3>Plantilla Information</h3>
 
             <h4 className="form-subheading">Plantilla Item</h4>
             <div className="form-row">

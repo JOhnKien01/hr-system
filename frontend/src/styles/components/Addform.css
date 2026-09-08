@@ -103,7 +103,7 @@
 }
 
 .form-section {
-    padding:24px;
+    padding:0 24px;
     margin-bottom:20px;
     background:#FAFBFC;
     border:1px solid #E8EDF3;
@@ -549,6 +549,11 @@
 
 .phone-input-group input:focus {
   outline: none;
+}
+
+.phone-input-group input::placeholder {
+  color: #9A9890;
+  opacity: 1;
 }
 
 .phone-field-label {

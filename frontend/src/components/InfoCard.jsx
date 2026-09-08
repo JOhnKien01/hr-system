@@ -1,6 +1,6 @@
-export default function InfoCard({ title, children }) {
+export default function InfoCard({ title, children, className = "" }) {
   return (
-    <div className="info-card">
+    <div className={`info-card ${className}`.trim()}>
 
       <div className="info-card-header">
         <h3>{title}</h3>
