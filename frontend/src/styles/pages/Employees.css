@@ -321,19 +321,19 @@
   /* Column width distribution (9 cols: 8 data + 1 action) */
   /* Plantilla | Position | Name | OpUnit | Place | Sex | Date | Status | Action */
   colgroup .col-plantilla {
-    width: 11%;
+    width: 14%;
   }
 
   colgroup .col-position {
-    width: 18%;
+    width: 19%;
   }
 
   colgroup .col-name {
-    width: 16%;
+    width: 17%;
   }
 
   colgroup .col-opunit {
-    width: 16%;
+    width: 17%;
   }
 
   colgroup .col-place {
@@ -341,15 +341,15 @@
   }
 
   colgroup .col-sex {
-    width: 9%;
+    width: 6%;
   }
 
   colgroup .col-status {
-    width: 10%;
+    width: 5%;
   }
 
   colgroup .col-action {
-    width: 4%;
+    width: 3%;
   }
 }
 
