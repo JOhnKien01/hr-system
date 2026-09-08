@@ -6,7 +6,6 @@ import "../styles/pages/ServiceRecord.css";
 import ServiceRecordTable from "../components/ServiceRecordTable";
 import PreviousServiceForm from "../components/PreviousServiceForm";
 import { addPreviousServiceRecord, getServiceRecordHistory } from "../api/employeeApi";
-import { Plus } from "lucide-react";
 
 export default function ServiceRecord({ employeeId, refreshKey }) {
   const [records, setRecords] = useState([]);
@@ -53,28 +52,6 @@ export default function ServiceRecord({ employeeId, refreshKey }) {
 
       <div className="page-shell service-record-page-shell">
 
-        <div className="service-record-header">
-
-          <div className="service-record-header-text">
-
-            <h1 className="page-title">
-              Service Record
-            </h1>
-
-
-          </div>
-
-          <button
-            type="button"
-            className="service-record-add-button"
-            onClick={() => setShowPreviousServiceForm(true)}
-          >
-            <Plus size={17} />
-            Add Service Record
-          </button>
-
-        </div>
-
         <div className="service-record-card">
 
           {loading ? (
@@ -87,6 +64,7 @@ export default function ServiceRecord({ employeeId, refreshKey }) {
               employeeId={employeeId}
               onUpdated={() => loadRecords(employeeId)}
               onDeleted={handleRecordDeleted}
+              onAdd={() => setShowPreviousServiceForm(true)}
             />
           )}
 
