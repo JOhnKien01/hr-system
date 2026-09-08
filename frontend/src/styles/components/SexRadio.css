@@ -87,7 +87,7 @@
     box-shadow 0.25s ease;
 }
 
-.sex-toggle-track[data-selected="none"] {
+/*.sex-toggle-track[data-selected="none"] {
   background: linear-gradient(
     90deg,
     #43a4f4 0%,
@@ -106,7 +106,7 @@
   color: #ffffff;
   font-weight: 600;
 }
-
+*/
 
 /* =================================================
    FOCUS

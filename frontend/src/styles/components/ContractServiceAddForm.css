@@ -30,7 +30,7 @@
 
   border-radius: 12px;
 
-  width: 600px;
+  width: 700px;
 
   margin: 0 auto;
 }
@@ -331,6 +331,97 @@
   cursor: pointer;
 }
 
+.contract-service-combo-field {
+  position: relative;
+}
+
+.contract-service-select-trigger {
+  box-sizing: border-box;
+  width: 100%;
+  height: 56px;
+  padding: 20px 40px 8px 14px;
+  border-radius: 14px;
+  border: 1.5px solid #D3D1C7;
+  background: #FAFBFC;
+  color: #2C2C2A;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.contract-service-select-trigger::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  top: 22px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid #185FA5;
+  border-bottom: 2px solid #185FA5;
+  transform: rotate(45deg);
+}
+
+.contract-service-select-trigger:focus,
+.contract-service-select-trigger[aria-expanded="true"] {
+  outline: none;
+  border-color: #378ADD;
+  box-shadow: 0 0 0 3px #E6F1FB;
+  background: #FAFBFC;
+}
+
+.contract-service-select-trigger[aria-expanded="true"]::after {
+  top: 26px;
+  transform: rotate(225deg);
+}
+
+.contract-service-combo-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: #FFFFFF;
+  border: 1px solid #185FA5;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(24, 95, 165, 0.18);
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  z-index: 100000;
+}
+
+.contract-service-combo-option {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #2C2C2A;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.contract-service-combo-option.highlighted,
+.contract-service-combo-option:hover {
+  background: #E6F1FB;
+  color: #185FA5;
+}
+
+.contract-service-combo-dropdown::-webkit-scrollbar {
+  width: 8px;
+}
+
+.contract-service-combo-dropdown::-webkit-scrollbar-thumb {
+  background: #C7D9EA;
+  border-radius: 8px;
+}
+
+.contract-service-combo-dropdown::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 
 /* =========================================================
    FIELD LABEL
@@ -360,6 +451,18 @@
   padding: 0 5px;
 
   z-index: 1;
+}
+
+.contract-service-field-label-floating {
+  top: 2px;
+  left: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #185FA5;
+  background: #d8e2f6;
+  border-radius: 6px;
+  padding: 1px 5px;
+  transform: translateY(-50%);
 }
 
 
