@@ -21,7 +21,7 @@ export default function ContractofServiceToolbar({
         <input
           type="text"
           className="contract-service-search-input"
-          placeholder="Search by name or contract number"
+          placeholder="Search by Name "
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
