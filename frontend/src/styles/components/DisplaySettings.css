@@ -3,7 +3,9 @@
 ========================================== */
 
 .display-settings-page {
-    max-width: 700px;
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
 }
 
 .display-header {
