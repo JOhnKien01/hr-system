@@ -151,10 +151,8 @@
 ========================================================= */
 
 .date-picker-popup {
-  position: absolute;
-  z-index: 9999;
-  top: calc(100% + 8px);
-  left: 20px;
+  position: fixed;
+  z-index: 100000;
   width: 260px;
   box-sizing: border-box;
   padding: 15px;
@@ -162,6 +160,8 @@
   order: 1px solid var(--border-color);
   border-radius: 13px;
   box-shadow: 0 14px 35px rgba(15, 23, 42, 0.15);
+  max-height: calc(100vh - 24px);
+  overflow: visible;
   color: var(--text-primary);
   font-family: Arial, sans-serif;
   transition:

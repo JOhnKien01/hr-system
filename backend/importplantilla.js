@@ -66,7 +66,7 @@ const mysql = require("mysql2/promise");
 const DB_CONFIG = {
   host: "localhost",
   user: "root",
-  password: "fsOYpaH1A3D3ndTK",
+  password: process.env.local.HRIS_DB_PASSWORD,
   database: "hris",
 };
 

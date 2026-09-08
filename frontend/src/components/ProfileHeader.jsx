@@ -9,7 +9,7 @@ import { useRef, useState } from "react";
 
 const EDIT_SECTIONS = [
   { key: "personal", label: "PERSONAL INFORMATION" },
-  { key: "plantilla", label: "STEP" },
+  { key: "plantilla", label: "PLANTILLA ITEM INFO" },
   { key: "suspension", label: "SUSPENSION" },
   { key: "contact", label: "CONTACT INFORMATION" },
 ];
@@ -18,6 +18,7 @@ export default function ProfileHeader({
   employee,
   onEdit,
   editingSection,
+  activeTab,
   onPromote,
   onDelete,
 }) {
@@ -139,56 +140,37 @@ export default function ProfileHeader({
 
       <div className="profile-right">
 
-        {/* DELETE */}
+        {activeTab === "personal" && (
+          <>
+            <button
+              type="button"
+              className="profile-btn delete-btn"
+              onClick={onDelete}
+              disabled={showSectionPicker || isEditing}
+            >
+              <Trash2 size={18} />
+              <span>Delete</span>
+            </button>
 
-        <button
-          type="button"
-          className="profile-btn delete-btn"
-          onClick={onDelete}
-          disabled={showSectionPicker || isEditing}
-        >
+            <button
+              type="button"
+              className={`profile-btn edit-btn ${isEditing ? "editing" : ""}`}
+              onClick={handleUpdateClick}
+            >
+              <Pencil size={18} />
+              <span>{isEditing ? "Cancel Update" : "Update"}</span>
+            </button>
 
-          <Trash2 size={18} />
-
-          <span>
-            Delete
-          </span>
-
-        </button>
-
-
-        {/* update */}
-
-        <button
-          type="button"
-          className={`profile-btn edit-btn ${
-            isEditing ? "editing" : ""
-          }`}
-          onClick={handleUpdateClick}
-        >
-
-          <Pencil size={18} />
-          <span>{isEditing ? "Cancel Update" : "Update"}</span>
-
-        </button>
-
-
-        {/* PROMOTE */}
-
-        <button
-          type="button"
-          className="profile-promote-btn"
-          onClick={onPromote}
-          disabled={showSectionPicker || isEditing}
-        >
-
-          <ArrowUp size={17} />
-
-          <span>
-            Promote
-          </span>
-
-        </button>
+            <button
+              type="button"
+              className="profile-promote-btn"
+              onClick={onPromote}
+            >
+              <ArrowUp size={17} />
+              <span>Promote</span>
+            </button>
+          </>
+        )}
 
 
       </div>

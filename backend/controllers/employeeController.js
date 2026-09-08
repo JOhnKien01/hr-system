@@ -1,5 +1,13 @@
 const pool = require('../config/db').pool;
 
+function nullableSalary(value) {
+  if (value === undefined || value === null || String(value).trim() === '') return null;
+  const normalized = String(value).replace(/,/g, '').trim();
+  const numericValue = Number(normalized);
+  if (!Number.isFinite(numericValue)) throw new Error('Salary must be a valid numeric value');
+  return numericValue;
+}
+
 function nullableDate(value) {
   return value && String(value).trim() ? value : null;
 }
@@ -138,12 +146,12 @@ exports.createEmployee = async (req, res) => {
 
 exports.getDropdownOptions = async (req, res) => {
   try {
-    const [[employmentStatuses], [operatingUnits], [placesOfAssignment], [vacantPlantillaItems]] = await Promise.all([
+    const [[employmentStatuses], [operatingUnits], [placesOfAssignment], [vacantPlantillaItems], [plantillaItems]] = await Promise.all([
       pool.query('SELECT employment_status_id, status_initial, status_name AS employment_status_name FROM employment_statuses'),
       pool.query('SELECT operating_unit_id, operating_unit_initial, operating_unit_name FROM operating_unit'),
       pool.query('SELECT place_assignment_id AS place_id, place_name FROM place_assignment'),
       pool.query(`SELECT pl.plantilla_id, pos.position_id, pos.position_code, pos.position_title, pl.item_number, pl.plantilla_year, pl.salary_grade AS salary_grade_value,
-        ac.area_code_number AS area_code, atc.area_initial AS area_type_code, atc.area_type_name, plv.position_level_initial AS position_level_code, plv.position_level_name,
+        ac.area_code_number AS area_code, ac.area_name, atc.area_initial AS area_type_code, atc.area_type_name, plv.position_level_initial AS position_level_code, plv.position_level_name,
         ppa.ppa_attribution_id, ppa.attribute_value AS p_pa_attribute,
         pl.operating_unit_id, ou.operating_unit_name,
         pl.place_assignment_id AS place_id, pa2.place_name AS plantilla_place_name,
@@ -154,8 +162,20 @@ exports.getDropdownOptions = async (req, res) => {
         LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
         LEFT JOIN place_assignment pa2 ON pa2.place_assignment_id = pl.place_assignment_id
         WHERE pl.plantilla_id NOT IN (SELECT plantilla_id FROM official_employment) ORDER BY pos.position_code, pl.item_number`),
+        pool.query(`SELECT pl.plantilla_id, pos.position_id, pos.position_code, pos.position_title, pl.item_number, pl.plantilla_year, pl.salary_grade AS salary_grade_value,
+        ac.area_code_number AS area_code, ac.area_name, atc.area_initial AS area_type_code, atc.area_type_name, plv.position_level_initial AS position_level_code, plv.position_level_name,
+        ppa.ppa_attribution_id, ppa.attribute_value AS p_pa_attribute,
+        pl.operating_unit_id, ou.operating_unit_name,
+        pl.place_assignment_id AS place_id, pa2.place_name AS plantilla_place_name,
+        'OSEC-DOTrB' AS office_code
+        FROM plantilla_information pl JOIN positions pos ON pos.position_id = pl.position_id
+        LEFT JOIN area_code ac ON ac.area_id = pl.area_id LEFT JOIN area_type_code atc ON atc.area_type_id = pl.area_type_id
+        LEFT JOIN position_level plv ON plv.position_level_id = pl.position_level_id LEFT JOIN ppa_attribution ppa ON ppa.ppa_attribution_id = pl.ppa_attribution_id
+        LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
+        LEFT JOIN place_assignment pa2 ON pa2.place_assignment_id = pl.place_assignment_id
+        ORDER BY pos.position_code, pl.item_number`),
     ]);
-    res.json({ employmentStatuses, operatingUnits, placesOfAssignment, vacantPlantillaItems });
+      res.json({ employmentStatuses, operatingUnits, placesOfAssignment, vacantPlantillaItems, plantillaItems });
   } catch (err) { res.status(500).json({ error: err.message }); }
 };
 
@@ -172,6 +192,19 @@ exports.updateEmployee = async (req, res) => {
     const b = req.body;
     const [result] = await pool.query(`UPDATE personnel SET first_name = ?, middle_name = ?, last_name = ?, sex = ?, date_of_birth = ?, civil_status = ?, citizenship = ?, tin_number = ? WHERE personnel_id = ?`, [b.first_name, b.middle_name || null, b.last_name, b.sex, b.date_of_birth, b.civil_status_code || null, b.citizenship_code || null, b.tin || null, req.params.id]);
     if (!result.affectedRows) return res.status(404).json({ error: 'Employee not found' });
+    if (b.plantillaId) {
+      const [[plantilla]] = await pool.query(
+        'SELECT plantilla_id FROM plantilla_information WHERE plantilla_id = ?',
+        [b.plantillaId]
+      );
+      if (!plantilla) return res.status(400).json({ error: 'Selected Plantilla Item not found' });
+
+      const [employmentResult] = await pool.query(
+        'UPDATE official_employment SET plantilla_id = ? WHERE personnel_id = ?',
+        [b.plantillaId, req.params.id]
+      );
+      if (!employmentResult.affectedRows) return res.status(400).json({ error: 'Employee has no official employment record' });
+    }
     res.json({ message: 'Employee updated successfully' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 };
@@ -275,21 +308,222 @@ exports.appendServiceRecord = async (req, res) => {
   }
 };
 
+exports.addPreviousServiceRecord = async (req, res) => {
+  const connection = await pool.getConnection();
+  let transactionStarted = false;
+  try {
+    const records = Array.isArray(req.body.records) ? req.body.records : [];
+    if (!records.length) return res.status(400).json({ error: 'At least one previous service record is required' });
+
+    const normalizedRecords = records.map((record) => ({
+      ...record,
+      dateFrom: record.dateFrom && String(record.dateFrom).trim(),
+      dateTo: record.dateTo && String(record.dateTo).trim(),
+    }));
+
+    const invalidRow = normalizedRecords.find((record) => !record.dateFrom || !record.designation);
+    if (invalidRow) return res.status(400).json({ error: 'Date from and designation are required for every record' });
+
+    const invalidSalary = normalizedRecords.find((record) => {
+      if (record.salary === undefined || record.salary === null || String(record.salary).trim() === '') return false;
+      return !Number.isFinite(Number(String(record.salary).replace(/,/g, '').trim()));
+    });
+    if (invalidSalary) return res.status(400).json({ error: 'Salary must be a valid numeric value' });
+
+    const invalidDateRange = normalizedRecords.find((record) => record.dateTo && record.dateTo < record.dateFrom);
+    if (invalidDateRange) {
+      return res.status(400).json({ error: 'Date to cannot be earlier than date from' });
+    }
+
+    const [[employment]] = await connection.query(
+      'SELECT official_employment_id FROM official_employment WHERE personnel_id = ?',
+      [req.params.id]
+    );
+    if (!employment) return res.status(400).json({ error: 'Employee has no official employment record' });
+
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const insertedIds = [];
+    for (const record of normalizedRecords) {
+      let employmentStatusId = record.employmentStatusId || null;
+      if (!employmentStatusId && record.employmentStatusName) {
+        const [[status]] = await connection.query(
+          'SELECT employment_status_id FROM employment_statuses WHERE status_name = ?',
+          [record.employmentStatusName]
+        );
+        employmentStatusId = status?.employment_status_id || null;
+      }
+
+      const [result] = await connection.query(
+        `INSERT INTO service_record
+         (official_employment_id, date_from, date_to, designation, employment_status_id, salary, place_of_assignment_id, leave_without_pay, separation_date, separation_cause)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          employment.official_employment_id,
+          record.dateFrom,
+          record.dateTo || null,
+          record.designation,
+          employmentStatusId,
+          nullableSalary(record.salary),
+          record.placeOfAssignmentId || null,
+          record.leaveWithoutPay || 'None',
+          record.separationDate || null,
+          record.separationCause || null,
+        ]
+      );
+      insertedIds.push(result.insertId);
+    }
+
+    await connection.commit();
+    res.status(201).json({ message: 'Previous service records added successfully', serviceRecordIds: insertedIds });
+  } catch (err) {
+    if (transactionStarted) await connection.rollback();
+    res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
+  }
+};
+
 exports.updateServiceRecord = async (req, res) => {
   try {
     const b = req.body;
-    const [result] = await pool.query('UPDATE service_record SET separation_date = ?, separation_cause = ?, leave_without_pay = ? WHERE service_record_id = ?', [b.separation_date || null, b.separation_cause || null, b.leave_without_pay || 'None', req.params.srId]);
+    const [result] = await pool.query(
+      `UPDATE service_record sr
+       JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+       SET sr.date_from = ?, sr.date_to = ?, sr.designation = ?, sr.employment_status_id = ?,
+           sr.salary = ?, sr.place_of_assignment_id = ?, sr.leave_without_pay = ?,
+           sr.separation_date = ?, sr.separation_cause = ?
+       WHERE sr.service_record_id = ? AND oe.personnel_id = ?`,
+      [
+        b.date_from,
+        b.date_to || null,
+        b.designation || null,
+        b.employment_status_id || null,
+        nullableSalary(b.salary),
+        b.place_of_assignment_id || null,
+        b.leave_without_pay || 'None',
+        b.separation_date || null,
+        b.separation_cause || null,
+        req.params.srId,
+        req.params.id,
+      ]
+    );
     if (!result.affectedRows) return res.status(404).json({ error: 'Service record entry not found' });
     res.json({ message: 'Service record updated successfully' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 };
 
+exports.deleteServiceRecord = async (req, res) => {
+  try {
+    const [result] = await pool.query(
+      `DELETE sr FROM service_record sr
+       JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+       WHERE sr.service_record_id = ? AND oe.personnel_id = ?`,
+      [req.params.srId, req.params.id]
+    );
+    if (!result.affectedRows) return res.status(404).json({ error: 'Service record entry not found' });
+    res.json({ message: 'Service record deleted successfully' });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+};
+
 exports.getDashboardStats = async (req, res) => {
   try {
-    const [[{ totalEmployees }]] = await pool.query("SELECT COUNT(*) AS totalEmployees FROM personnel WHERE deleted_at IS NULL");
-    const [[{ permanent }]] = await pool.query("SELECT COUNT(*) AS permanent FROM personnel WHERE employment_type = 'Official' AND deleted_at IS NULL");
-    const [[{ vacantPlantilla }]] = await pool.query('SELECT COUNT(*) AS vacantPlantilla FROM plantilla_information WHERE plantilla_id NOT IN (SELECT plantilla_id FROM official_employment)');
-    const [[{ promotions }]] = await pool.query("SELECT COUNT(*) AS promotions FROM service_record WHERE date_from >= DATE_FORMAT(NOW(), '%Y-01-01')");
-    res.json({ statistics: { totalEmployees, permanent, vacantPlantilla, promotions }, employeeStatus: [], placesOfAssignment: [], gender: [], upcomingBirthdays: [], recentPromotions: [] });
+    const [
+      [[{ totalEmployees }]],
+      [[{ permanent }]],
+      [[{ vacantPlantilla }]],
+      [[{ promotions }]],
+      [employeeStatus],
+      [placesOfAssignment],
+      [gender],
+      [upcomingBirthdays],
+      [recentPromotions],
+    ] = await Promise.all([
+      pool.query("SELECT COUNT(*) AS totalEmployees FROM personnel WHERE deleted_at IS NULL"),
+      pool.query("SELECT COUNT(*) AS permanent FROM personnel WHERE employment_type = 'Official' AND deleted_at IS NULL"),
+      pool.query('SELECT COUNT(*) AS vacantPlantilla FROM plantilla_information WHERE plantilla_id NOT IN (SELECT plantilla_id FROM official_employment)'),
+      pool.query("SELECT COUNT(*) AS promotions FROM service_record WHERE date_from >= DATE_FORMAT(NOW(), '%Y-01-01')"),
+      pool.query(`
+        SELECT COALESCE(es.status_name, 'Unspecified') AS label, COUNT(DISTINCT p.personnel_id) AS count
+        FROM personnel p
+        LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+        LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
+          AND sr.service_record_id = (
+            SELECT MAX(sr_latest.service_record_id)
+            FROM service_record sr_latest
+            WHERE sr_latest.official_employment_id = oe.official_employment_id
+          )
+        LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
+        WHERE p.deleted_at IS NULL
+        GROUP BY COALESCE(es.status_name, 'Unspecified')
+        ORDER BY count DESC, label
+      `),
+      pool.query(`
+        SELECT COALESCE(pa.place_name, 'Unassigned') AS label, COUNT(DISTINCT p.personnel_id) AS count
+        FROM personnel p
+        LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+        LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
+          AND sr.service_record_id = (
+            SELECT MAX(sr_latest.service_record_id)
+            FROM service_record sr_latest
+            WHERE sr_latest.official_employment_id = oe.official_employment_id
+          )
+        LEFT JOIN place_assignment pa ON pa.place_assignment_id = sr.place_of_assignment_id
+        WHERE p.deleted_at IS NULL
+        GROUP BY COALESCE(pa.place_name, 'Unassigned')
+        ORDER BY count DESC, label
+      `),
+      pool.query(`
+        SELECT COALESCE(NULLIF(p.sex, ''), 'Unspecified') AS label, COUNT(*) AS count
+        FROM personnel p
+        WHERE p.deleted_at IS NULL
+        GROUP BY COALESCE(NULLIF(p.sex, ''), 'Unspecified')
+        ORDER BY count DESC, label
+      `),
+      pool.query(`
+        SELECT
+          p.personnel_id AS id,
+          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
+          COALESCE(pos.position_title, '—') AS position,
+          DATE_FORMAT(p.date_of_birth, '%M %e') AS date
+        FROM personnel p
+        LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+        LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+        LEFT JOIN positions pos ON pos.position_id = pl.position_id
+        WHERE p.deleted_at IS NULL AND p.date_of_birth IS NOT NULL
+        ORDER BY
+          CASE
+            WHEN STR_TO_DATE(CONCAT(YEAR(CURDATE()), '-', DATE_FORMAT(p.date_of_birth, '%m-%d')), '%Y-%m-%d') >= CURDATE() THEN 0
+            ELSE 1
+          END,
+          STR_TO_DATE(CONCAT(YEAR(CURDATE()), '-', DATE_FORMAT(p.date_of_birth, '%m-%d')), '%Y-%m-%d')
+        LIMIT 6
+      `),
+      pool.query(`
+        SELECT
+          sr.service_record_id AS id,
+          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
+          COALESCE(sr.designation, pos.position_title, '—') AS position,
+          DATE_FORMAT(sr.date_from, '%M %e, %Y') AS date
+        FROM service_record sr
+        JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+        JOIN personnel p ON p.personnel_id = oe.personnel_id
+        LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+        LEFT JOIN positions pos ON pos.position_id = pl.position_id
+        WHERE p.deleted_at IS NULL
+        ORDER BY sr.date_from DESC, sr.service_record_id DESC
+        LIMIT 5
+      `),
+    ]);
+
+    res.json({
+      statistics: { totalEmployees, permanent, vacantPlantilla, promotions },
+      employeeStatus,
+      placesOfAssignment,
+      gender,
+      upcomingBirthdays,
+      recentPromotions,
+    });
   } catch (err) { res.status(500).json({ error: err.message }); }
 };
