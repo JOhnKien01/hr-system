@@ -465,6 +465,12 @@
   transform: translateY(-50%);
 }
 
+.contract-service-modal-body .date-picker-input:focus + .date-picker-label,
+.contract-service-modal-body .date-picker-input:not(:placeholder-shown) + .date-picker-label {
+  color: #185FA5;
+  background: #d8e2f6;
+}
+
 
 /* =========================================================
    FLOATING LABEL

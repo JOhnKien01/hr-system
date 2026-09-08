@@ -55,7 +55,7 @@ export default function SexRadio({
           <span className="sex-toggle-thumb">
             <span className="sex-toggle-thumb-icon">
               <SelectedIcon
-                size={18}
+                size={20}
                 strokeWidth={2.2}
                 aria-hidden="true"
               />

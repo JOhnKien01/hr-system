@@ -1,5 +1,6 @@
 /* =================================================
    SEX TOGGLE FIELD
+   ISOLATED / SELF-CONTAINED
 ================================================= */
 
 .sex-toggle-field {
@@ -9,10 +10,11 @@
   flex-direction: column;
   justify-content: center;
 
-  flex: 1 1 0;
-  width: 100%;
+  flex: 1;
   min-width: 0;
-  height: 56px;
+
+  box-sizing: border-box;
+
   font-family: Arial, sans-serif;
 }
 
@@ -24,20 +26,20 @@
 .sex-toggle-label {
   position: absolute;
 
-  left: 12px;
-  top: 0;
+  left: 20px;
+  top: 2px;
 
-  z-index: 20;
+  z-index: 30;
 
-  padding: 2px 7px;
+  padding: 1px 5px;
 
   border-radius: 7px;
 
-  background: var(--bg-tertiary, #dce8f8);
-  color: #1769c2;
+  background: #d8e2f6;
+  color: #185fa5;
 
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
 
   transform: translateY(-50%);
 
@@ -54,8 +56,7 @@
 ================================================= */
 
 .sex-toggle-track {
-  --sex-male-radius: 20px;
-  --sex-female-radius: 20px;
+  --sex-radius: 28px;
 
   position: relative;
 
@@ -63,50 +64,28 @@
   align-items: center;
 
   width: 100%;
-  min-width: 0;
   height: 56px;
 
-  padding: 2px;
+  padding: 3px;
 
   box-sizing: border-box;
 
-  border: 1px solid #c9cdd3;
+  border: 1.5px solid #D3D1C7;
 
-  border-radius: 14px;
+  border-radius: 16px;
 
-  background: linear-gradient(180deg, #ffffff 0%, #f2f3f5 100%);
-
-  box-shadow:
-    inset 0 2px 8px rgba(15, 23, 42, 0.05),
-    0 2px 4px rgba(15, 23, 42, 0.06);
+  background: #ffffff;
 
   overflow: hidden;
+
+  box-shadow:
+    0 1px 4px rgba(15, 23, 42, 0.08);
 
   transition:
     border-color 0.25s ease,
     box-shadow 0.25s ease;
 }
 
-/*.sex-toggle-track[data-selected="none"] {
-  background: linear-gradient(
-    90deg,
-    #43a4f4 0%,
-    #2389e8 50%,
-    #f65eae 50%,
-    #e72f93 100%
-  );
-}
-
-.sex-toggle-track[data-selected="none"] .sex-toggle-male {
-  color: #ffffff;
-  font-weight: 600;
-}
-
-.sex-toggle-track[data-selected="none"] .sex-toggle-female {
-  color: #ffffff;
-  font-weight: 600;
-}
-*/
 
 /* =================================================
    FOCUS
@@ -130,61 +109,66 @@
   z-index: 3;
 
   width: 50%;
-  min-width: 0;
-  height: 100%;
+  height: 40px;
 
   flex: 0 0 50%;
 
   display: flex;
   align-items: center;
 
+  min-width: 0;
+
   box-sizing: border-box;
 
   border: none;
-
-  background: transparent;
 
   cursor: pointer;
 
   font-family: Arial, sans-serif;
 
+  font-size: 15px;
+  font-weight: 600;
+
   overflow: hidden;
-
-  font-size: 13px;
-  font-weight: 500;
-
-  color: #666666;
 
   transition:
     color 0.25s ease,
-    background 0.30s ease,
+    background 0.3s ease,
     transform 0.15s ease;
 }
 
 
 /* =================================================
-   MALE BUTTON
+   MALE
 ================================================= */
 
 .sex-toggle-male {
   justify-content: center;
 
-  padding: 0 5px 0 20px;
+  padding: 0 5px 0 40px;
 
-  border-radius: 14px;
+  border-radius: var(--sex-radius);
+
+  background: #edf7ff;
+
+  color: #666666;
 }
 
 
 /* =================================================
-   FEMALE BUTTON
+   FEMALE
 ================================================= */
 
 .sex-toggle-female {
   justify-content: center;
 
-  padding: 0 4px 0 10px;
+  padding: 0 40px 0 5px;
 
-  border-radius: 14px;
+  border-radius: var(--sex-radius);
+
+  background:transparent;
+
+  
 }
 
 
@@ -192,16 +176,36 @@
    MALE SELECTED
 ================================================= */
 
+.sex-toggle-track[data-selected="none"] .sex-toggle-male {
+  justify-content: flex-end;
+  padding-right: 30px;
+  background: #edf7ff;
+  color: #666666;
+}
+
+.sex-toggle-track[data-selected="none"] .sex-toggle-female {
+  padding-left: 40px;
+  background: #fff1f8;
+  color: #666666;
+}
+
+/* =================================================
+   MALE SELECTED
+================================================= */
+
 .sex-toggle-track[data-selected="male"]
 .sex-toggle-male {
-  background: linear-gradient(135deg, #43a4f4 0%, #2389e8 100%);
+  background: linear-gradient(
+    135deg,
+    #43a4f4 0%,
+    #2389e8 100%
+  );
 
-  border-radius: var(--sex-male-radius);
-  height: 38px;
-  align-self: center;
   color: #ffffff;
 
   font-weight: 600;
+
+  border-radius: var(--sex-radius);
 }
 
 
@@ -211,38 +215,62 @@
 
 .sex-toggle-track[data-selected="female"]
 .sex-toggle-female {
-  justify-content: center;
-  padding: 0 4px 0 28px;
-  height: 38px;
-  align-self: center;
-  background: linear-gradient(135deg, #f65eae 0%, #e72f93 100%);
-
-  border-radius: var(--sex-female-radius);
+  background: linear-gradient(
+    135deg,
+    #f65eae 0%,
+    #e72f93 100%
+  );
 
   color: #ffffff;
 
   font-weight: 600;
+
+  border-radius: var(--sex-radius);
+}
+
+.sex-toggle-track[data-selected="male"] .sex-toggle-male,
+.sex-toggle-track[data-selected="female"] .sex-toggle-female {
+  width: 60%;
+  flex-basis: 60%;
+}
+
+.sex-toggle-track[data-selected="male"] .sex-toggle-female,
+.sex-toggle-track[data-selected="female"] .sex-toggle-male {
+  width: 40%;
+  flex-basis: 40%;
+}
+
+.sex-toggle-track[data-selected="male"] .sex-toggle-female {
+  justify-content: flex-end;
+  padding-right: 10px;
+}
+
+.sex-toggle-track[data-selected="female"] .sex-toggle-male {
+  justify-content: flex-start;
+  padding-left: 15px;
 }
 
 
 /* =================================================
-   MOVING WHITE CIRCLE
+   WHITE ICON CIRCLE
 ================================================= */
 
 .sex-toggle-thumb {
   position: absolute;
 
   top: 13px;
-  left: 5px;
+  left: 4px;
 
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
 
   border-radius: 50%;
 
   display: flex;
   align-items: center;
   justify-content: center;
+
+  box-sizing: border-box;
 
   background: #ffffff;
 
@@ -251,8 +279,7 @@
   pointer-events: none;
 
   box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.14),
-    0 0 0 1px rgba(255, 255, 255, 0.8);
+    0 2px 5px rgba(15, 23, 42, 0.14);
 
   transition:
     left 0.35s cubic-bezier(0.4, 0, 0.2, 1),
@@ -261,31 +288,30 @@
 
 
 /* =================================================
-   MALE CIRCLE
-   LEFT EDGE
+   MALE ICON CIRCLE
 ================================================= */
 
 .sex-toggle-track[data-selected="male"]
 .sex-toggle-thumb {
-  left: 5px;
+  left: 10px;
   right: auto;
 }
 
 
 /* =================================================
-   FEMALE CIRCLE
-   RIGHT EDGE
+   FEMALE ICON CIRCLE
+   FAR RIGHT
 ================================================= */
 
 .sex-toggle-track[data-selected="female"]
 .sex-toggle-thumb {
-  left: calc(50% + 3px); 
-  right: auto;
+  left: auto;
+  right: 10px;
 }
 
 
 /* =================================================
-   ICON INSIDE WHITE CIRCLE
+   ICON
 ================================================= */
 
 .sex-toggle-thumb-icon {
@@ -294,23 +320,13 @@
   align-items: center;
   justify-content: center;
 
-  transform: translateY(0px);
+  width: 100%;
+  height: 100%;
 
   background: transparent;
 
-  color: #8a8d91;
-
   transition:
-    color 0.25s ease,
-    transform 0.25s ease;
-}
-
-.sex-toggle-track[data-selected="male"] .sex-toggle-thumb-icon {
-  color: #2386e5;
-}
-
-.sex-toggle-track[data-selected="female"] .sex-toggle-thumb-icon {
-  color: #e72f93;
+    color 0.25s ease;
 }
 
 
@@ -320,7 +336,7 @@
 
 .sex-toggle-track[data-selected="male"]
 .sex-toggle-thumb-icon {
-  color: #368fe9;
+  color: #2389e8;
 }
 
 
@@ -330,7 +346,7 @@
 
 .sex-toggle-track[data-selected="female"]
 .sex-toggle-thumb-icon {
-  color: #ed3d9f;
+  color: #e72f93;
 }
 
 
@@ -355,25 +371,38 @@
 
 
 /* =================================================
-   UNSELECTED TEXT
+   UNSELECTED MALE
 ================================================= */
 
-.sex-toggle-option:not(.selected) {
+.sex-toggle-track[data-selected="female"]
+.sex-toggle-male {
+  background: transparent;
   color: #666666;
 }
 
 
 /* =================================================
-   UNSELECTED HOVER
+   UNSELECTED FEMALE
 ================================================= */
 
-.sex-toggle-option:not(.selected):hover {
-  color: #444444;
+.sex-toggle-track[data-selected="male"]
+.sex-toggle-female {
+  background: transparent;
+  color: #666666;
 }
 
 
 /* =================================================
-   CLICK EFFECT
+   HOVER
+================================================= */
+
+.sex-toggle-option:not(.selected):hover {
+  filter: brightness(0.97);
+}
+
+
+/* =================================================
+   CLICK
 ================================================= */
 
 .sex-toggle-option:active {
@@ -390,8 +419,6 @@
 
   box-shadow:
     inset 0 0 0 2px rgba(55, 138, 221, 0.25);
-
-  border-radius: 30px;
 }
 
 
@@ -425,13 +452,17 @@
 }
 
 [data-theme="dark"]
-.sex-toggle-option:not(.selected) {
+.sex-toggle-track[data-selected="female"]
+.sex-toggle-male {
+  background: rgba(55, 138, 221, 0.12);
   color: var(--text-secondary);
 }
 
 [data-theme="dark"]
-.sex-toggle-option:not(.selected):hover {
-  color: var(--primary-color);
+.sex-toggle-track[data-selected="male"]
+.sex-toggle-female {
+  background: rgba(237, 61, 159, 0.12);
+  color: var(--text-secondary);
 }
 
 
@@ -441,31 +472,33 @@
 
 @media (max-width: 600px) {
 
+  .sex-toggle-field {
+    width: auto;
+  }
+
   .sex-toggle-track {
-    height: 56px;
+    height: 46px;
   }
 
   .sex-toggle-thumb {
-    width: 28px;
-    height: 28px;
-    top: 13px;
+    top: 5px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .sex-toggle-track[data-selected="male"] .sex-toggle-thumb {
+    left: 5px;
+  }
+
+  .sex-toggle-track[data-selected="female"] .sex-toggle-thumb {
+    right: 5px;
   }
 
   .sex-toggle-male {
-    padding-left: 60px;
-    padding-right: 5px;
+    padding-left: 32px;
   }
 
   .sex-toggle-female {
-    padding-left: 5px;
-    padding-right: 60px;
-  }
-
-  .sex-toggle-option {
-    font-size: 16px;
-  }
-
-  .sex-toggle-label {
-    font-size: 14px;
+    padding-right: 32px;
   }
 }
