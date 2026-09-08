@@ -28,6 +28,10 @@
 .service-table {
     width: 100%;
 
+    min-width: 1405px;
+
+    table-layout: fixed;
+
     border-collapse: collapse;
 
     background: var(--bg-secondary);
@@ -62,6 +66,190 @@
         background 0.3s ease,
         color 0.3s ease,
         border-color 0.3s ease;
+}
+
+.service-actions-header,
+.service-record-actions {
+    width: 44px;
+    white-space: nowrap;
+}
+
+.service-col-date { width: 170px; }
+.service-col-designation { width: 185px; }
+.service-col-status { width: 145px; }
+.service-col-salary { width: 145px; }
+.service-col-station { width: 200px; }
+.service-col-leave { width: 120px; }
+.service-col-separation { width: 220px; }
+.service-col-actions { width: 44px; }
+
+.service-record-actions {
+    vertical-align: middle;
+    padding: 5px 4px !important;
+}
+
+.service-row-menu-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.service-row-menu-trigger:hover,
+.service-row-menu-trigger[aria-expanded="true"] {
+    border-color: var(--border-color);
+    background: var(--hover-bg);
+    color: var(--primary-color);
+}
+
+.service-row-action-menu {
+    position: fixed;
+    z-index: 100002;
+    display: flex;
+    flex-direction: column;
+    min-width: 132px;
+    padding: 5px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-secondary);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+}
+
+.service-row-action-menu button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 32px;
+    padding: 6px 9px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-primary);
+    font: 600 12px Arial, sans-serif;
+    text-align: left;
+    cursor: pointer;
+}
+
+.service-row-action-menu button:hover {
+    background: var(--hover-bg);
+    color: var(--primary-color);
+}
+
+.service-row-action-menu .service-row-action-delete {
+    color: #b42318;
+}
+
+.service-salary-display {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+
+.service-salary-period {
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+
+.service-record-editing td {
+    background: var(--hover-bg);
+}
+
+.service-record-editing input,
+.service-record-editing select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: 36px;
+    box-sizing: border-box;
+    padding: 0 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font: inherit;
+}
+
+.service-record-editing .date-picker-field,
+.service-record-editing .date-picker-input-wrapper {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.service-record-editing .date-picker-input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: 36px;
+    padding: 0 34px 0 8px;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.service-record-editing .date-picker-icon {
+    width: 32px;
+    height: 32px;
+}
+
+.service-separation-edit-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.service-record-row-actions,
+.service-record-edit-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+.service-record-row-actions button,
+.service-record-edit-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.service-action-edit,
+.service-action-save {
+    border: 1px solid #1767ad;
+    background: #1767ad;
+    color: #fff;
+}
+
+.service-action-delete,
+.service-action-cancel {
+    border: 1px solid var(--border-color);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+}
+
+.service-action-delete {
+    color: #b42318;
 }
 
 
@@ -151,7 +339,7 @@
 @media (max-width: 768px) {
 
     .service-table {
-        min-width: 700px;
+        min-width: 1405px;
     }
 
     .service-table th,
@@ -167,7 +355,7 @@
 @media (max-width: 480px) {
 
     .service-table {
-        min-width: 650px;
+        min-width: 1405px;
     }
 
     .service-table th,

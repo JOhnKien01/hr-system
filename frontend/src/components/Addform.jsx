@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import "../styles/components/Addform.css";
 import DatePicker from "../components/DatePicker";
 import SexRadio from "../components/SexRadio";
+import PlantillaComboField from "../components/PlantillaComboField";
 
 import Logo from "../assets/Dotr_logo.png";
 import { X, AlertCircle } from "lucide-react";
@@ -73,8 +74,8 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
 
 // Searchable combo field — click-only by default (typing disabled), resolves
 // back to the real underlying value/ID. Reused across every combo dropdown
-// EXCEPT Plantilla Item, which uses its own PlantillaComboField below so it
-// can stay a real type-to-filter search box without affecting this one.
+// EXCEPT Plantilla Item, which uses the shared PlantillaComboField so it can
+// stay a real type-to-filter search box without affecting this one.
 // options: array of { value, label }
 // Uses a fully custom dropdown list (not native <datalist>) so it can be styled to match the app
 // Also accepts an optional `error` message and `wrapperStyle` (width/flex override)
@@ -186,159 +187,6 @@ function ComboField({
         autoComplete="off"
         placeholder=" "
         readOnly={readOnly}
-      />
-      <span className="field-label">{label}</span>
-      {query && (
-        <button
-          type="button"
-          className="combo-clear-btn"
-          onClick={handleClear}
-          onMouseDown={(e) => e.preventDefault()}
-          aria-label={`Clear ${label}`}
-          tabIndex={-1}
-        >
-          <X size={14} />
-        </button>
-      )}
-      {error && (
-        <span className="field-error-icon" tabIndex={0}>
-          <AlertCircle size={16} />
-          <span className="field-error-tooltip">{error}</span>
-        </span>
-      )}
-
-      {isOpen && filteredOptions.length > 0 && (
-        <ul className="combo-dropdown">
-          {filteredOptions.map((opt, index) => (
-            <li
-              key={opt.value}
-              className={
-                "combo-option" +
-                (index === highlightedIndex ? " highlighted" : "")
-              }
-              onMouseDown={() => selectOption(opt)}
-              onMouseEnter={() => setHighlightedIndex(index)}
-            >
-              {opt.label}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {isOpen && filteredOptions.length === 0 && (
-        <ul className="combo-dropdown">
-          <li className="combo-option combo-empty">No matches found</li>
-        </ul>
-      )}
-    </div>
-  );
-}
-
-// Dedicated searchable combo field for Plantilla Item ONLY — always
-// typeable (type-to-filter). Kept as a fully separate component from
-// ComboField (rather than a prop toggle) so nothing here can ever affect
-// the other, click-only dropdowns that reuse ComboField above.
-function PlantillaComboField({
-  label,
-  name,
-  options,
-  value,
-  onSelect,
-  error,
-  wrapperStyle,
-}) {
-  const [query, setQuery] = useState(() => {
-    const found = options.find((o) => String(o.value) === String(value));
-    return found ? found.label : "";
-  });
-  const [isOpen, setIsOpen] = useState(false);
-  const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const wrapperRef = useRef(null);
-
-  const [prevValue, setPrevValue] = useState(value);
-  if (value !== prevValue) {
-    setPrevValue(value);
-    const found = options.find((o) => String(o.value) === String(value));
-    setQuery(found ? found.label : "");
-  }
-
-  const filteredOptions = options.filter((o) =>
-    o.label.toLowerCase().includes(query.toLowerCase()),
-  );
-
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const selectOption = (opt) => {
-    setQuery(opt.label);
-    onSelect(name, opt.value);
-    setIsOpen(false);
-    setHighlightedIndex(-1);
-  };
-
-  const handleClear = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setQuery("");
-    onSelect(name, "");
-    setIsOpen(false);
-    setHighlightedIndex(-1);
-  };
-
-  const handleInputChange = (e) => {
-    const typed = e.target.value;
-    setQuery(typed);
-    setIsOpen(true);
-    setHighlightedIndex(-1);
-
-    const match = options.find(
-      (o) => o.label.toLowerCase() === typed.toLowerCase(),
-    );
-    onSelect(name, match ? match.value : "");
-  };
-
-  const handleKeyDown = (e) => {
-    if (!isOpen) return;
-
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setHighlightedIndex((prev) =>
-        Math.min(prev + 1, filteredOptions.length - 1),
-      );
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setHighlightedIndex((prev) => Math.max(prev - 1, 0));
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      if (highlightedIndex >= 0 && filteredOptions[highlightedIndex]) {
-        selectOption(filteredOptions[highlightedIndex]);
-      }
-    } else if (e.key === "Escape") {
-      setIsOpen(false);
-    }
-  };
-
-  return (
-    <div
-      className={`field combo-field${error ? " field-invalid" : ""}`}
-      style={wrapperStyle}
-      ref={wrapperRef}
-    >
-      <input
-        name={name}
-        value={query}
-        onChange={handleInputChange}
-        onFocus={() => setIsOpen(true)}
-        onKeyDown={handleKeyDown}
-        autoComplete="off"
-        placeholder=" "
       />
       <span className="field-label">{label}</span>
       {query && (

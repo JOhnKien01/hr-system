@@ -19,6 +19,10 @@
         color 0.3s ease;
 }
 
+.page-shell.service-record-page-shell {
+    padding: 12px 0;
+}
+
 
 /* ==========================================
    PAGE HEADER
@@ -517,6 +521,14 @@
         color 0.3s ease,
         border-color 0.3s ease,
         box-shadow 0.3s ease;
+}
+
+.page-shell.service-record-page-shell .service-record-card {
+    padding: 14px 0;
+}
+
+.service-record-page-shell .service-table-wrapper {
+    margin-top: 8px;
 }
 
 
