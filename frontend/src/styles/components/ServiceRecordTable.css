@@ -5,7 +5,9 @@
 .service-table-wrapper {
     width: 100%;
 
-    overflow-x: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    max-height: calc(100vh - 220px);
 
     margin-top: 20px;
 
@@ -20,6 +22,23 @@
     scrollbar-width: thin;
 }
 
+.service-table-titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0 0 14px;
+}
+
+.service-table-titlebar .page-title {
+    margin: 0;
+    padding-left: 16px;
+}
+
+.service-table-titlebar .service-record-add-button {
+    margin-right: 16px;
+}
+
 
 /* ==========================================
    SERVICE TABLE
@@ -28,7 +47,7 @@
 .service-table {
     width: 100%;
 
-    min-width: 1405px;
+    min-width: 0;
 
     table-layout: fixed;
 
@@ -257,6 +276,12 @@
    TABLE HEADER
 ========================================== */
 
+.service-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
 .service-table thead th {
     background: var(--bg-tertiary);
 
@@ -339,7 +364,7 @@
 @media (max-width: 768px) {
 
     .service-table {
-        min-width: 1405px;
+        min-width: 0;
     }
 
     .service-table th,
@@ -355,7 +380,7 @@
 @media (max-width: 480px) {
 
     .service-table {
-        min-width: 1405px;
+        min-width: 0;
     }
 
     .service-table th,

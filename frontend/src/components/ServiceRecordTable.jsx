@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, MoreVertical, Pencil, Trash2, X } from "lucide-react";
+import { Check, MoreVertical, Pencil, Plus, Trash2, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import { deleteServiceRecord, getDropdownOptions, updateServiceRecord } from "../api/employeeApi";
 import ConfirmDialog from "./ConfirmDialog";
@@ -33,7 +33,7 @@ function normalizeSalary(value) {
   return Number.isFinite(numericValue) ? numericValue : value;
 }
 
-export default function ServiceRecordTable({ records = [], employeeId, onUpdated, onDeleted }) {
+export default function ServiceRecordTable({ records = [], employeeId, onUpdated, onDeleted, onAdd }) {
   const [editingId, setEditingId] = useState(null);
   const [editValues, setEditValues] = useState(null);
   const [editingSeparation, setEditingSeparation] = useState(null);
@@ -216,6 +216,18 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
   return (
     <>
       <div className="service-table-wrapper">
+        <div className="service-table-titlebar">
+          <h1 className="page-title">Service Record</h1>
+          <button
+            type="button"
+            className="service-record-add-button"
+            onClick={onAdd}
+          >
+            <Plus size={17} />
+            Add Service Record
+          </button>
+        </div>
+
         <table className="service-table">
           <colgroup>
             <col className="service-col-date" />

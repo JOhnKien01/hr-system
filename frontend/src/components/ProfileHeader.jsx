@@ -9,7 +9,7 @@ import { useRef, useState } from "react";
 
 const EDIT_SECTIONS = [
   { key: "personal", label: "PERSONAL INFORMATION" },
-  { key: "plantilla", label: "PLANTILLA ITEM INFO" },
+  { key: "plantilla", label: "PLANTILLA INFORMATION" },
   { key: "suspension", label: "SUSPENSION" },
   { key: "contact", label: "CONTACT INFORMATION" },
 ];
@@ -165,6 +165,7 @@ export default function ProfileHeader({
               type="button"
               className="profile-promote-btn"
               onClick={onPromote}
+              disabled={showSectionPicker || isEditing}
             >
               <ArrowUp size={17} />
               <span>Promote</span>

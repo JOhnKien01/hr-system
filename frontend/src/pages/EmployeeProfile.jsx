@@ -345,6 +345,7 @@ const [promoting, setPromoting] = useState(false);
         ...personalData,
         ...contactData,
         plantillaId: plantillaData.plantillaId,
+        step: plantillaData.step,
         start_date: suspensionData.start_date,
         end_date: suspensionData.end_date,
         suspension_remarks: suspensionData.remarks,
@@ -675,7 +676,12 @@ const [promoting, setPromoting] = useState(false);
 
     operatingUnit: employeeData.operating_unit_name,
 
-    assignment: employeeData.place_name,
+    assignment:
+      employeeData.place_name ||
+      plantillaItems.find(
+        (item) => String(item.plantilla_id) === String(plantillaData.plantillaId),
+      )?.plantilla_place_name ||
+      plantillaData.placeOfAssignment,
 
     attribution: employeeData.p_pa_attribute,
 
@@ -886,8 +892,9 @@ const [promoting, setPromoting] = useState(false);
             <InfoCard title="Plantilla Information">
               {editingSection === "plantilla" ? (
                 <div className="profile-edit-field plantilla-item-edit-field">
+                  <label htmlFor="plantillaId">Plantilla Item No.</label>
                   <PlantillaComboField
-                    label="Plantilla Item No."
+                    label=""
                     name="plantillaId"
                     value={plantillaData.plantillaId}
                     onSelect={(_, value) => handlePlantillaSelect(value)}
@@ -902,9 +909,34 @@ const [promoting, setPromoting] = useState(false);
               <InfoRow label="Area" value={editingSection === "plantilla" ? plantillaData.area : employeeData.area_name} />
               <InfoRow label="Area Type" value={editingSection === "plantilla" ? plantillaData.areaType : employee.type} />
               <InfoRow label="Position Level" value={editingSection === "plantilla" ? plantillaData.positionLevel : employee.level} />
-              <InfoRow label="Step" value={employee.step} />
+              {editingSection === "plantilla" ? (
+                <div className="profile-edit-field">
+                  <label htmlFor="plantilla-step">Step</label>
+                  <input
+                    id="plantilla-step"
+                    type="number"
+                    min="1"
+                    value={plantillaData.step}
+                    onChange={(event) =>
+                      setPlantillaData((previous) => ({
+                        ...previous,
+                        step: event.target.value,
+                      }))
+                    }
+                  />
+                </div>
+              ) : (
+                <InfoRow label="Step" value={employee.step} />
+              )}
               <InfoRow label="Operating Unit" value={editingSection === "plantilla" ? plantillaData.operatingUnit : employee.operatingUnit} />
-              <InfoRow label="Place of Assignment" value={editingSection === "plantilla" ? plantillaData.placeOfAssignment : employee.assignment} />
+              <InfoRow
+                label="Place of Assignment"
+                value={
+                  editingSection === "plantilla"
+                    ? plantillaData.placeOfAssignment || employee.assignment
+                    : employee.assignment
+                }
+              />
             </InfoCard>
 
             {/* =================================================

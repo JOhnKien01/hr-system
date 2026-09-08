@@ -669,12 +669,55 @@
 }
 
 .plantilla-item-edit-field {
-    grid-template-columns: 30% 70%;
+    grid-template-columns: 42% 58%;
 }
 
 .plantilla-item-edit-field .combo-field {
     width: 100%;
-    min-width: 280px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.plantilla-item-edit-field .combo-field .field-label {
+    display: none;
+}
+
+.plantilla-item-edit-field .combo-field input {
+    width: 100%;
+    max-width: 100%;
+    height: 38px;
+    box-sizing: border-box;
+    padding: 0 13px;
+    border: 1px solid var(--input-border);
+    border-bottom: 2.5px solid var(--primary-color);
+    border-radius: 8px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.plantilla-item-edit-field .combo-field input:hover {
+    border-color: var(--primary-color);
+    background: var(--hover-bg);
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.08);
+}
+
+.plantilla-item-edit-field .combo-field input:focus {
+    border-color: var(--primary-color);
+    border-left-color: var(--primary-hover);
+    background: var(--bg-secondary);
+    box-shadow:
+        0 0 0 3px rgba(37, 99, 235, 0.12),
+        0 4px 10px rgba(37, 99, 235, 0.08);
+    transform: translateY(-1px);
+}
+
+.plantilla-item-edit-field .combo-field .field-label {
+    color: var(--text-secondary);
+    background: var(--input-bg);
 }
 
 
