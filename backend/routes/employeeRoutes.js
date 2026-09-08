@@ -12,7 +12,9 @@ router.put('/employees/:id', employeeController.updateEmployee);
 router.delete('/employees/:id', employeeController.deleteEmployee);
 router.get('/employees/:id/service-record', employeeController.getServiceRecordHistory);
 router.post('/employees/:id/service-record', employeeController.appendServiceRecord);
+router.post('/employees/:id/service-record/previous', employeeController.addPreviousServiceRecord);
 router.put('/employees/:id/service-record/:srId', employeeController.updateServiceRecord);
+router.delete('/employees/:id/service-record/:srId', employeeController.deleteServiceRecord);
 router.get('/employees/:id', employeeController.getEmployeeById);
 
 module.exports = router;

@@ -5,6 +5,7 @@ import {
   editEmployee,
   deleteEmployee,
   appendServiceRecord,
+  getDropdownOptions,
 } from "../api/employeeApi";
 import { ArrowLeft } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -15,6 +16,7 @@ import InfoCard from "../components/InfoCard";
 import InfoRow from "../components/InfoRow";
 import ServiceRecord from "./ServiceRecord";
 import Promote from "../components/Promote";
+import PlantillaComboField from "../components/PlantillaComboField";
 import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/EmployeeProfile.css";
@@ -113,8 +115,18 @@ const [promoting, setPromoting] = useState(false);
   });
 
   const [plantillaData, setPlantillaData] = useState({
+    plantillaId: "",
     step: "",
+    positionTitle: "",
+    salaryGrade: "",
+    area: "",
+    areaType: "",
+    positionLevel: "",
+    ppaAttribution: "",
+    operatingUnit: "",
+    placeOfAssignment: "",
   });
+  const [plantillaItems, setPlantillaItems] = useState([]);
 
   // =========================================================
   // EDITABLE SUSPENSION INFORMATION
@@ -125,6 +137,20 @@ const [promoting, setPromoting] = useState(false);
     end_date: "",
     remarks: "",
   });
+
+  useEffect(() => {
+    let cancelled = false;
+    getDropdownOptions()
+      .then((options) => {
+        if (!cancelled) setPlantillaItems(options.plantillaItems || []);
+      })
+      .catch(() => {
+        if (!cancelled) setPlantillaItems([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // =========================================================
   // LOAD EMPLOYEE
@@ -172,7 +198,16 @@ const [promoting, setPromoting] = useState(false);
         });
 
         setPlantillaData({
+          plantillaId: data.plantilla_id || "",
           step: data.step || "",
+          positionTitle: data.position_title || "",
+          salaryGrade: data.salary_grade || "",
+          area: data.area_name || "",
+          areaType: data.area_type_name || "",
+          positionLevel: data.position_level_name || "",
+          ppaAttribution: data.p_pa_attribute || "",
+          operatingUnit: data.operating_unit_name || "",
+          placeOfAssignment: data.place_name || "",
         });
 
         // -----------------------------------------
@@ -238,12 +273,31 @@ const [promoting, setPromoting] = useState(false);
     }));
   };
 
-  const handlePlantillaChange = (field, value) => {
+  const handlePlantillaSelect = (value) => {
+    const item = plantillaItems.find((candidate) => String(candidate.plantilla_id) === String(value));
+    if (!item) {
+      setPlantillaData((previous) => ({ ...previous, plantillaId: "" }));
+      return;
+    }
+
     setPlantillaData((previous) => ({
       ...previous,
-      [field]: value,
+      plantillaId: item.plantilla_id,
+      positionTitle: item.position_title || "",
+      salaryGrade: item.salary_grade_value || "",
+      area: item.area_name || item.area_code || "",
+      areaType: item.area_type_name || item.area_type_code || "",
+      positionLevel: item.position_level_name || item.position_level_code || "",
+      ppaAttribution: item.p_pa_attribute || "",
+      operatingUnit: item.operating_unit_name || "",
+      placeOfAssignment: item.plantilla_place_name || item.place_name || "",
     }));
   };
+
+  const plantillaLookupOptions = plantillaItems.map((item) => ({
+    value: item.plantilla_id,
+    label: `${item.office_code}-${item.position_code}-${item.item_number}-${item.plantilla_year}`,
+  }));
 
   // =========================================================
   // HANDLE CONTACT FIELD CHANGE
@@ -290,7 +344,7 @@ const [promoting, setPromoting] = useState(false);
       await editEmployee(id, {
         ...personalData,
         ...contactData,
-        ...plantillaData,
+        plantillaId: plantillaData.plantillaId,
         start_date: suspensionData.start_date,
         end_date: suspensionData.end_date,
         suspension_remarks: suspensionData.remarks,
@@ -348,7 +402,16 @@ const [promoting, setPromoting] = useState(false);
     });
 
     setPlantillaData({
+      plantillaId: employeeData.plantilla_id || "",
       step: employeeData.step || "",
+      positionTitle: employeeData.position_title || "",
+      salaryGrade: employeeData.salary_grade || "",
+      area: employeeData.area_name || "",
+      areaType: employeeData.area_type_name || "",
+      positionLevel: employeeData.position_level_name || "",
+      ppaAttribution: employeeData.p_pa_attribute || "",
+      operatingUnit: employeeData.operating_unit_name || "",
+      placeOfAssignment: employeeData.place_name || "",
     });
 
     setContactData({
@@ -654,6 +717,7 @@ const [promoting, setPromoting] = useState(false);
 
         <ProfileHeader
           employee={employee}
+          activeTab={activeTab}
           onEdit={handleEdit}
           editingSection={editingSection}
           onPromote={() => setShowPromoteForm(true)}
@@ -820,30 +884,27 @@ const [promoting, setPromoting] = useState(false);
             ================================================= */}
 
             <InfoCard title="Plantilla Information">
-              <InfoRow
-                label="Plantilla Item No."
-                value={employee.plantillaNo}
-              />
-              <InfoRow label="Position Title" value={employee.position} />
-              <InfoRow label="Salary Grade" value={employee.salaryGrade} />
-
               {editingSection === "plantilla" ? (
-                <div className="profile-edit-field">
-                  <label>Step</label>
-                  <input
-                    type="text"
-                    value={plantillaData.step}
-                    onChange={(e) =>
-                      handlePlantillaChange("step", e.target.value)
-                    }
+                <div className="profile-edit-field plantilla-item-edit-field">
+                  <PlantillaComboField
+                    label="Plantilla Item No."
+                    name="plantillaId"
+                    value={plantillaData.plantillaId}
+                    onSelect={(_, value) => handlePlantillaSelect(value)}
+                    options={plantillaLookupOptions}
                   />
                 </div>
               ) : (
-                <InfoRow label="Step" value={employee.step} />
+                <InfoRow label="Plantilla Item No." value={employee.plantillaNo} />
               )}
-
-              <InfoRow label="Type" value={employee.type} />
-              <InfoRow label="Level" value={employee.level} />
+              <InfoRow label="Position Title" value={editingSection === "plantilla" ? plantillaData.positionTitle : employee.position} />
+              <InfoRow label="Salary Grade" value={editingSection === "plantilla" ? plantillaData.salaryGrade : employee.salaryGrade} />
+              <InfoRow label="Area" value={editingSection === "plantilla" ? plantillaData.area : employeeData.area_name} />
+              <InfoRow label="Area Type" value={editingSection === "plantilla" ? plantillaData.areaType : employee.type} />
+              <InfoRow label="Position Level" value={editingSection === "plantilla" ? plantillaData.positionLevel : employee.level} />
+              <InfoRow label="Step" value={employee.step} />
+              <InfoRow label="Operating Unit" value={editingSection === "plantilla" ? plantillaData.operatingUnit : employee.operatingUnit} />
+              <InfoRow label="Place of Assignment" value={editingSection === "plantilla" ? plantillaData.placeOfAssignment : employee.assignment} />
             </InfoCard>
 
             {/* =================================================

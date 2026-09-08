@@ -4,9 +4,9 @@
 
 .employee-profile {
     width: 100%;
-    max-width: 1250px;
+    max-width: none;
 
-    margin: 0 auto;
+    margin: 0;
     padding: 24px 0;
 
     background: var(--bg-primary);
@@ -656,6 +656,15 @@
 
 .profile-edit-field:last-child {
     border-bottom: none;
+}
+
+.plantilla-item-edit-field {
+    grid-template-columns: 30% 70%;
+}
+
+.plantilla-item-edit-field .combo-field {
+    width: 100%;
+    min-width: 280px;
 }
 
 
@@ -1650,6 +1659,10 @@
 
     .profile-grid {
         grid-template-columns: 1fr;
+    }
+
+    .plantilla-item-edit-field .combo-field {
+        min-width: 0;
     }
 
     .profile-tabs {

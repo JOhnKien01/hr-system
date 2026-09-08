@@ -66,6 +66,12 @@ export async function getEmployeeById(employeeId) {
   return response.json();
 }
 
+export async function getDropdownOptions() {
+  const response = await fetch(`${API_URL}/employees/dropdowns`);
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 // POST /employees — matches employeeController.createEmployee
 // Body:
 // {
@@ -96,12 +102,6 @@ export async function deleteEmployee(employeeId) {
     method: "DELETE",
   });
 
-  if (!response.ok) throw await extractError(response);
-  return response.json();
-}
-
-export async function getDropdownOptions() {
-  const response = await fetch(`${API_URL}/employees/dropdowns`);
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
@@ -145,12 +145,46 @@ export async function appendServiceRecord(employeeId, recordData) {
   return response.json();
 }
 
-// PUT /employees/:id/service-record/:srId — update a service record entry (e.g. separation fields)
+// POST /employees/:id/service-record/previous — add existing historical entries
+export async function addPreviousServiceRecord(employeeId, recordData) {
+  const records = (recordData.records || []).map((record) => ({
+    ...record,
+    salary: normalizeSalaryValue(record.salary),
+  }));
+  const response = await fetch(`${API_URL}/employees/${employeeId}/service-record/previous`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...recordData, records }),
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// PUT /employees/:id/service-record/:srId — update one service record entry
 export async function updateServiceRecord(employeeId, srId, recordData) {
+  const payload = {
+    ...recordData,
+    salary: normalizeSalaryValue(recordData.salary),
+  };
   const response = await fetch(`${API_URL}/employees/${employeeId}/service-record/${srId}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(recordData),
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+function normalizeSalaryValue(value) {
+  if (value === null || value === undefined || String(value).trim() === "") return null;
+  const numericValue = Number(String(value).replace(/,/g, "").trim());
+  return Number.isFinite(numericValue) ? numericValue : value;
+}
+
+// DELETE /employees/:id/service-record/:srId — delete one service record entry
+export async function deleteServiceRecord(employeeId, srId) {
+  const response = await fetch(`${API_URL}/employees/${employeeId}/service-record/${srId}`, {
+    method: "DELETE",
   });
   if (!response.ok) throw await extractError(response);
   return response.json();

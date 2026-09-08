@@ -4,12 +4,15 @@ import { Helmet } from "react-helmet-async";
 import "../styles/pages/ServiceRecord.css";
 
 import ServiceRecordTable from "../components/ServiceRecordTable";
-import { getServiceRecordHistory } from "../api/employeeApi";
+import PreviousServiceForm from "../components/PreviousServiceForm";
+import { addPreviousServiceRecord, getServiceRecordHistory } from "../api/employeeApi";
+import { Plus } from "lucide-react";
 
 export default function ServiceRecord({ employeeId, refreshKey }) {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [showPreviousServiceForm, setShowPreviousServiceForm] = useState(false);
 
   const loadRecords = useCallback(async (id) => {
     setLoading(true);
@@ -29,6 +32,17 @@ export default function ServiceRecord({ employeeId, refreshKey }) {
     loadRecords(employeeId);
   }, [employeeId, refreshKey, loadRecords]);
 
+  const handlePreviousServiceSubmit = async (recordData) => {
+    await addPreviousServiceRecord(employeeId, recordData);
+    await loadRecords(employeeId);
+  };
+
+  const handleRecordDeleted = (serviceRecordId) => {
+    setRecords((previous) => previous.filter(
+      (record) => record.service_record_id !== serviceRecordId,
+    ));
+  };
+
   return (
     <>
       <Helmet>
@@ -37,7 +51,7 @@ export default function ServiceRecord({ employeeId, refreshKey }) {
         </title>
       </Helmet>
 
-      <div className="page-shell">
+      <div className="page-shell service-record-page-shell">
 
         <div className="service-record-header">
 
@@ -49,6 +63,15 @@ export default function ServiceRecord({ employeeId, refreshKey }) {
 
 
           </div>
+
+          <button
+            type="button"
+            className="service-record-add-button"
+            onClick={() => setShowPreviousServiceForm(true)}
+          >
+            <Plus size={17} />
+            Add Service Record
+          </button>
 
         </div>
 
@@ -63,12 +86,20 @@ export default function ServiceRecord({ employeeId, refreshKey }) {
               records={records}
               employeeId={employeeId}
               onUpdated={() => loadRecords(employeeId)}
+              onDeleted={handleRecordDeleted}
             />
           )}
 
         </div>
 
       </div>
+
+      {showPreviousServiceForm && (
+        <PreviousServiceForm
+          onClose={() => setShowPreviousServiceForm(false)}
+          onSubmit={handlePreviousServiceSubmit}
+        />
+      )}
     </>
   );
 }
