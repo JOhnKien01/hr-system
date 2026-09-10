@@ -3,14 +3,24 @@ import { createPortal } from "react-dom";
 import { X, AlertCircle } from "lucide-react";
 import DatePicker from "../components/DatePicker";
 import Logo from "../assets/Dotr_logo.png";
+import SexRadio from "../components/SexRadio";
 import "../styles/components/ContractServiceAddForm.css";
 
 function ContractServiceSelect({ label, name, value, options, onChange }) {
   const [isOpen, setIsOpen] = useState(false);
-  const selectedOption = options.find((option) => option.value === value);
+
+  const selectedOption = options.find(
+    (option) => option.value === value
+  );
 
   const selectOption = (option) => {
-    onChange({ target: { name, value: option.value } });
+    onChange({
+      target: {
+        name,
+        value: option.value,
+      },
+    });
+
     setIsOpen(false);
   };
 
@@ -30,14 +40,19 @@ function ContractServiceSelect({ label, name, value, options, onChange }) {
 
       <span
         className={`contract-service-field-label${
-          isOpen || value ? " contract-service-field-label-floating" : ""
+          isOpen || value
+            ? " contract-service-field-label-floating"
+            : ""
         }`}
       >
         {label}
       </span>
 
       {isOpen && (
-        <ul className="contract-service-combo-dropdown" role="listbox">
+        <ul
+          className="contract-service-combo-dropdown"
+          role="listbox"
+        >
           {options.map((option) => (
             <li
               key={option.value}
@@ -57,7 +72,10 @@ function ContractServiceSelect({ label, name, value, options, onChange }) {
   );
 }
 
-export default function ContractServiceAddForm({ onClose, onSubmit }) {
+export default function ContractServiceAddForm({
+  onClose,
+  onSubmit,
+}) {
   const [formData, setFormData] = useState({
     first_name: "",
     middle_name: "",
@@ -65,6 +83,7 @@ export default function ContractServiceAddForm({ onClose, onSubmit }) {
 
     sex: "",
     civil_status: "",
+    citizenship: "",
     date_of_birth: "",
 
     tin_id: "",
@@ -81,6 +100,9 @@ export default function ContractServiceAddForm({ onClose, onSubmit }) {
 
   const [error, setError] = useState("");
 
+  // ============================================================
+  // NORMAL INPUT CHANGE
+  // ============================================================
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -90,6 +112,20 @@ export default function ContractServiceAddForm({ onClose, onSubmit }) {
     }));
   };
 
+  // ============================================================
+  // CUSTOM COMPONENT CHANGE
+  // Used by SexRadio
+  // ============================================================
+  const handleComboSelect = (name, value) => {
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  // ============================================================
+  // SUBMIT
+  // ============================================================
   const handleSubmit = (event) => {
     event.preventDefault();
 
@@ -129,38 +165,46 @@ export default function ContractServiceAddForm({ onClose, onSubmit }) {
     onSubmit(newContract);
   };
 
-const [currentTime, setCurrentTime] = useState(
-  new Date().toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }),
-);
+  // ============================================================
+  // CURRENT TIME
+  // ============================================================
+  const [currentTime, setCurrentTime] = useState(
+    new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })
+  );
 
-useEffect(() => {
-  const timer = setInterval(() => {
-    setCurrentTime(
-      new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      }),
-    );
-  }, 1000);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTime(
+        new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        })
+      );
+    }, 1000);
 
-  return () => clearInterval(timer);
-}, []);
+    return () => clearInterval(timer);
+  }, []);
 
-const today = new Date().toLocaleDateString();
+  const today = new Date().toLocaleDateString();
 
+  // ============================================================
+  // FORM
+  // ============================================================
   return createPortal(
     <div className="contract-service-overlay">
       <div className="contract-service-modal">
-        {/* =================================================
+
+        {/* =====================================================
             HEADER
-        ================================================= */}
+        ===================================================== */}
         <div className="contract-service-modal-header">
           <div className="contract-service-form-header">
+
             <button
               type="button"
               className="contract-service-close-btn"
@@ -171,11 +215,16 @@ const today = new Date().toLocaleDateString();
             </button>
 
             <div className="contract-service-logo-placeholder">
-              <img src={Logo} alt="Department of Transportation Logo" />
+              <img
+                src={Logo}
+                alt="Department of Transportation Logo"
+              />
             </div>
 
             <div className="contract-service-date-time-block">
-              <span className="contract-service-date-today">Date: {today}</span>
+              <span className="contract-service-date-today">
+                Date: {today}
+              </span>
 
               <span className="contract-service-time-today">
                 Time: {currentTime}
@@ -187,22 +236,32 @@ const today = new Date().toLocaleDateString();
             Contract of Service / Job Order
           </h2>
 
-          <h2 className="contract-service-form-title">Assignment Form</h2>
+          <h2 className="contract-service-form-title">
+            Assignment Form
+          </h2>
         </div>
 
-        {/* =================================================
+        {/* =====================================================
             FORM
-        ================================================= */}
-        <form onSubmit={handleSubmit} className="contract-service-modal-body">
-          {/* =================================================
+        ===================================================== */}
+        <form
+          onSubmit={handleSubmit}
+          className="contract-service-modal-body"
+        >
+
+          {/* ===================================================
               PERSONAL INFORMATION
-          ================================================= */}
+          =================================================== */}
           <section className="contract-service-form-section">
             <h3>Personal Information</h3>
 
-            <h4 className="contract-service-form-subheading">Full Name</h4>
+            <h4 className="contract-service-form-subheading">
+              Full Name
+            </h4>
 
             <div className="contract-service-form-row">
+
+              {/* FIRST NAME */}
               <div className="contract-service-field">
                 <input
                   type="text"
@@ -213,9 +272,12 @@ const today = new Date().toLocaleDateString();
                   placeholder=" "
                 />
 
-                <span className="contract-service-field-label">First Name</span>
+                <span className="contract-service-field-label">
+                  First Name
+                </span>
               </div>
 
+              {/* MIDDLE NAME */}
               <div className="contract-service-field">
                 <input
                   type="text"
@@ -231,6 +293,7 @@ const today = new Date().toLocaleDateString();
                 </span>
               </div>
 
+              {/* LAST NAME */}
               <div className="contract-service-field">
                 <input
                   type="text"
@@ -241,43 +304,109 @@ const today = new Date().toLocaleDateString();
                   placeholder=" "
                 />
 
-                <span className="contract-service-field-label">Last Name</span>
+                <span className="contract-service-field-label">
+                  Last Name
+                </span>
               </div>
+
             </div>
 
-            {/* IDENTITY */}
-            <h4 className="contract-service-form-subheading">Identity</h4>
+            {/* =================================================
+    IDENTITY
+================================================= */}
 
+<h4 className="contract-service-form-subheading">
+  Identity
+</h4>
+
+<div className="contract-service-form-row">
+
+  {/* SEX */}
+  <SexRadio
+    label="Sex"
+    name="sex"
+    value={formData.sex}
+    onSelect={handleComboSelect}
+    error={null}
+    options={[
+      {
+        value: "Male",
+        label: "Male",
+      },
+      {
+        value: "Female",
+        label: "Female",
+      },
+    ]}
+  />
+
+  {/* CIVIL STATUS */}
+  <ContractServiceSelect
+    label="Civil Status"
+    name="civil_status"
+    value={formData.civil_status}
+    onChange={handleChange}
+    options={[
+      {
+        value: "",
+        label: "Select Civil Status",
+      },
+      {
+        value: "Single",
+        label: "Single",
+      },
+      {
+        value: "Married",
+        label: "Married",
+      },
+      {
+        value: "Widowed",
+        label: "Widowed",
+      },
+      {
+        value: "Separated",
+        label: "Separated",
+      },
+      {
+        value: "Divorced",
+        label: "Divorced",
+      },
+    ]}
+  />
+
+  {/* CITIZENSHIP */}
+  <ContractServiceSelect
+    label="Citizenship"
+    name="citizenship"
+    value={formData.citizenship}
+    onChange={handleChange}
+    options={[
+      {
+        value: "",
+        label: "Select Citizenship",
+      },
+      {
+        value: "Filipino",
+        label: "Filipino",
+      },
+      {
+        value: "Dual Citizen",
+        label: "Dual Citizen",
+      },
+      {
+        value: "Foreign National",
+        label: "Foreign National",
+      },
+    ]}
+  />
+
+</div>
+
+            {/* =================================================
+                DATE OF BIRTH
+            ================================================= */}
             <div className="contract-service-form-row">
-              <ContractServiceSelect
-                label="Sex"
-                name="sex"
-                value={formData.sex}
-                onChange={handleChange}
-                options={[
-                  { value: "", label: "Select Sex" },
-                  { value: "Male", label: "Male" },
-                  { value: "Female", label: "Female" },
-                ]}
-              />
 
-              <ContractServiceSelect
-                label="Civil Status"
-                name="civil_status"
-                value={formData.civil_status}
-                onChange={handleChange}
-                options={[
-                  { value: "", label: "Select Civil Status" },
-                  { value: "Single", label: "Single" },
-                  { value: "Married", label: "Married" },
-                  { value: "Widowed", label: "Widowed" },
-                  { value: "Separated", label: "Separated" },
-                ]}
-              />
-            </div>
-
-            {/* DATE OF BIRTH */}
-            <div className="contract-service-form-row">
               <DatePicker
                 label="Date of Birth"
                 type="date"
@@ -286,16 +415,18 @@ const today = new Date().toLocaleDateString();
                 onChange={handleChange}
                 error={null}
               />
+
             </div>
           </section>
 
-          {/* =================================================
+          {/* ===================================================
               IDENTIFICATION
-          ================================================= */}
+          =================================================== */}
           <section className="contract-service-form-section">
             <h3>Identification</h3>
 
             <div className="contract-service-form-row">
+
               <div className="contract-service-field">
                 <input
                   type="text"
@@ -305,18 +436,23 @@ const today = new Date().toLocaleDateString();
                   placeholder=" "
                 />
 
-                <span className="contract-service-field-label">TIN ID</span>
+                <span className="contract-service-field-label">
+                  TIN ID
+                </span>
               </div>
+
             </div>
           </section>
 
-          {/* =================================================
+          {/* ===================================================
               CONTACT INFORMATION
-          ================================================= */}
+          =================================================== */}
           <section className="contract-service-form-section">
             <h3>Contact Information</h3>
 
             <div className="contract-service-form-row">
+
+              {/* EMAIL */}
               <div className="contract-service-field">
                 <input
                   type="email"
@@ -327,9 +463,12 @@ const today = new Date().toLocaleDateString();
                   placeholder=" "
                 />
 
-                <span className="contract-service-field-label">Email</span>
+                <span className="contract-service-field-label">
+                  Email
+                </span>
               </div>
 
+              {/* CONTACT NUMBER */}
               <div className="contract-service-field">
                 <input
                   type="text"
@@ -343,16 +482,19 @@ const today = new Date().toLocaleDateString();
                   Contact Number
                 </span>
               </div>
+
             </div>
           </section>
 
-          {/* =================================================
+          {/* ===================================================
               CONTRACT INFORMATION
-          ================================================= */}
+          =================================================== */}
           <section className="contract-service-form-section">
             <h3>Contract Information</h3>
 
+            {/* CONTRACT NUMBER */}
             <div className="contract-service-form-row">
+
               <div className="contract-service-field">
                 <input
                   type="text"
@@ -366,27 +508,38 @@ const today = new Date().toLocaleDateString();
                   Contract No.
                 </span>
               </div>
+
             </div>
 
+            {/* EMPLOYMENT STATUS */}
             <div className="contract-service-form-row">
+
               <ContractServiceSelect
                 label="Employment Status"
                 name="employment_status_name"
                 value={formData.employment_status_name}
                 onChange={handleChange}
                 options={[
-                  { value: "", label: "Select Employment Status" },
-                  { value: "Job Order", label: "Job Order" },
+                  {
+                    value: "",
+                    label: "Select Employment Status",
+                  },
+                  {
+                    value: "Job Order",
+                    label: "Job Order",
+                  },
                   {
                     value: "Contract of Service",
                     label: "Contract of Service",
                   },
                 ]}
               />
+
             </div>
 
             {/* CONTRACT DATES */}
             <div className="contract-service-form-row">
+
               <DatePicker
                 label="Contract Start"
                 type="date"
@@ -404,24 +557,28 @@ const today = new Date().toLocaleDateString();
                 onChange={handleChange}
                 error={null}
               />
+
             </div>
           </section>
 
-          {/* =================================================
+          {/* ===================================================
               ERROR
-          ================================================= */}
+          =================================================== */}
           {error && (
             <div className="contract-service-form-error">
               <AlertCircle size={18} />
 
-              <span>{error}</span>
+              <span>
+                {error}
+              </span>
             </div>
           )}
 
-          {/* =================================================
+          {/* ===================================================
               ACTIONS
-          ================================================= */}
+          =================================================== */}
           <div className="contract-service-form-actions">
+
             <button
               type="button"
               onClick={onClose}
@@ -430,13 +587,18 @@ const today = new Date().toLocaleDateString();
               Cancel
             </button>
 
-            <button type="submit" className="contract-service-submit-btn">
+            <button
+              type="submit"
+              className="contract-service-submit-btn"
+            >
               Add Contract
             </button>
+
           </div>
+
         </form>
       </div>
     </div>,
-    document.body,
+    document.body
   );
 }
