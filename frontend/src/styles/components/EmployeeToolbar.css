@@ -91,6 +91,11 @@
   line-height: 1;
 }
 
+.employees-toolbar .filter-dropdown:last-of-type .filter-dropdown-menu {
+  left: auto;
+  right: -10px;
+}
+
 /* ==========================================
    RESPONSIVE — NARROW DESKTOP
    Filters go 2-per-row, search stays full width
