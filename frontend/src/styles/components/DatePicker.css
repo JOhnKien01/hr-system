@@ -1,5 +1,6 @@
 /* =========================================================
    CUSTOM DATE FIELD
+   LIGHT MODE ONLY
 ========================================================= */
 
 .date-picker-field {
@@ -9,6 +10,7 @@
   min-width: 0;
 }
 
+
 /* =========================================================
    INPUT WRAPPER
 ========================================================= */
@@ -17,6 +19,7 @@
   position: relative;
   width: 100%;
 }
+
 
 /* =========================================================
    INPUT
@@ -30,13 +33,13 @@
 
   padding: 20px 48px 8px 14px;
 
-  border: 1.5px solid var(--input-border);
+  border: 1.5px solid #d3d7dc;
   border-radius: 14px;
 
   outline: none;
 
-  background: var(--input-bg);
-  color: var(--text-primary);
+  background: #ffffff;
+  color: #333333;
 
   font-family: Arial, sans-serif;
   font-size: 14px;
@@ -52,20 +55,21 @@
 }
 
 .date-picker-input:hover {
-  border-color: var(--primary-color);
+  border-color: #378add;
 }
 
 .date-picker-input:focus {
-  border-color: var(--primary-color);
+  border-color: #378add;
 
-  box-shadow: 0 0 0 3px var(--primary-light);
+  box-shadow: 0 0 0 3px #e6f1fb;
 
-  background: var(--bg-secondary);
+  background: #ffffff;
 }
 
 .date-picker-input::placeholder {
-  color: var(--input-placeholder);
+  color: #9ca3af;
 }
+
 
 /* =========================================================
    LABEL
@@ -73,16 +77,24 @@
 
 .date-picker-label {
   position: absolute;
+
   left: 14px;
   top: 50%;
+
   transform: translateY(-50%);
+
   font-size: 14px;
-  color: var(--text-secondary);
+  color: #666666;
   font-weight: 500;
+
   pointer-events: none;
+
   transition: all 0.2s ease;
-  background: var(--input-bg);
+
+  background: #ffffff;
+
   padding: 0 5px;
+
   z-index: 1;
 }
 
@@ -90,14 +102,25 @@
 .date-picker-input:not(:placeholder-shown) + .date-picker-label {
   top: 2px;
   left: 20px;
+
   font-size: 13px;
   font-weight: 500;
-  color: #185FA5;
+
+  color: #185fa5;
+
   background: #d8e2f6;
+
   border-radius: 6px;
+
   padding: 1px 5px;
+
   transform: translateY(-50%);
 }
+
+
+/* =========================================================
+   COMPACT LABEL
+========================================================= */
 
 .date-picker-label-compact {
   font-size: 12px;
@@ -108,6 +131,7 @@
 .date-picker-input:not(:placeholder-shown) + .date-picker-label-compact {
   font-size: 11px;
 }
+
 
 /* =========================================================
    CALENDAR ICON
@@ -132,7 +156,7 @@
   border-radius: 9px;
 
   background: transparent;
-  color: var(--text-secondary);
+  color: #666666;
 
   cursor: pointer;
 
@@ -142,34 +166,44 @@
 }
 
 .date-picker-icon:hover {
-  background: var(--primary-light);
-  color: var(--primary-color);
+  background: #e6f1fb;
+  color: #2389e8;
 }
 
+
 /* =========================================================
-   DATE PICKER
+   DATE PICKER POPUP
 ========================================================= */
 
 .date-picker-popup {
   position: fixed;
+
   z-index: 100000;
+
   width: 260px;
+
   box-sizing: border-box;
+
   padding: 15px;
-  background: var(--bg-secondary);
-  order: 1px solid var(--border-color);
+
+  background: #ffffff;
+
+  border: 1px solid #e5e7eb;
+
   border-radius: 13px;
-  box-shadow: 0 14px 35px rgba(15, 23, 42, 0.15);
+
+  box-shadow:
+    0 14px 35px rgba(15, 23, 42, 0.15);
+
   max-height: calc(100vh - 24px);
+
   overflow: visible;
-  color: var(--text-primary);
+
+  color: #333333;
+
   font-family: Arial, sans-serif;
-  transition:
-    background-color 0.3s ease,
-    color 0.3s ease,
-    border-color 0.3s ease,
-    box-shadow 0.3s ease;
 }
+
 
 /* =========================================================
    HEADER
@@ -177,12 +211,16 @@
 
 .date-picker-header {
   display: flex;
+
   align-items: center;
   justify-content: space-between;
+
   gap: 30px;
+
   padding-bottom: 12px;
   padding-top: 10px;
-  border-bottom: 1px solid var(--border-light);
+
+  border-bottom: 1px solid #e5e7eb;
 }
 
 .date-picker-header > div {
@@ -196,7 +234,7 @@
 }
 
 .date-picker-header-label {
-  color: var(--text-muted);
+  color: #9ca3af;
 
   font-size: 10px;
   font-weight: 700;
@@ -205,7 +243,7 @@
 }
 
 .date-picker-header strong {
-  color: var(--text-primary);
+  color: #333333;
 
   font-size: 21px;
   font-weight: 700;
@@ -214,6 +252,7 @@
 
   white-space: nowrap;
 }
+
 
 /* =========================================================
    TODAY
@@ -224,13 +263,16 @@
 
   padding: 7px 13px;
 
-  border: 1px solid var(--primary-light);
+  border: 1px solid #d8e2f6;
+
   border-radius: 999px;
 
-  background: var(--input-bg);
-  color: var(--primary-color);
+  background: #ffffff;
+
+  color: #2389e8;
 
   font-family: Arial, sans-serif;
+
   font-size: 12px;
   font-weight: 600;
 
@@ -243,8 +285,9 @@
 }
 
 .date-picker-today:hover {
-  background: var(--primary-light);
+  background: #e6f1fb;
 }
+
 
 /* =========================================================
    COLUMN LABELS
@@ -267,13 +310,14 @@
 }
 
 .date-picker-column-labels span {
-  color: var(--text-muted);
+  color: #9ca3af;
 
   font-size: 10px;
   font-weight: 700;
 
   letter-spacing: 0.5px;
 }
+
 
 /* =========================================================
    DATE COLUMNS
@@ -292,6 +336,7 @@
   height: 148px;
 }
 
+
 /* =========================================================
    INDIVIDUAL COLUMN
 ========================================================= */
@@ -306,15 +351,17 @@
 
   overflow: hidden;
 
-  border: 1px solid var(--border-color);
+  border: 1px solid #e5e7eb;
+
   border-radius: 11px;
 
-  background: var(--bg-tertiary);
+  background: #f8fafc;
 
   transition:
     background-color 0.3s ease,
     border-color 0.3s ease;
 }
+
 
 /* =========================================================
    ARROWS
@@ -330,8 +377,8 @@
 
   border: none;
 
-  background: var(--bg-secondary);
-  color: var(--text-muted);
+  background: #ffffff;
+  color: #9ca3af;
 
   cursor: pointer;
 
@@ -343,15 +390,64 @@
 }
 
 .date-picker-arrow:hover {
-  background: var(--hover-bg);
-  color: var(--primary-color);
+  background: #f2f3f5;
+  color: #2389e8;
 }
 
-/* Hide scrollbar for Chrome/Safari/Opera */
+
+/* =========================================================
+   ROLLER
+========================================================= */
+
+.date-picker-roller {
+  position: relative;
+
+  flex: 1;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  /*
+    Mouse wheel is handled by React.
+    No visible scrollbar is required.
+  */
+  overflow: hidden;
+
+  padding: 0 5px;
+
+  /*
+    Completely hide scrollbar.
+  */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  /*
+    Indicates that this area responds to
+    vertical mouse-wheel movement.
+  */
+  cursor: ns-resize;
+
+  /*
+    Prevent accidental text selection
+    while using the roller.
+  */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+
+/* =========================================================
+   HIDE SCROLLBAR
+========================================================= */
 
 .date-picker-roller::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
 }
+
 
 /* =========================================================
    FIXED CENTER HIGHLIGHT
@@ -371,9 +467,10 @@
 
   border-radius: 10px;
 
-  background: var(--primary-color);
+  background: #2389e8;
 
-  box-shadow: 0 4px 9px rgba(31, 104, 170, 0.18);
+  box-shadow:
+    0 4px 9px rgba(31, 104, 170, 0.18);
 
   pointer-events: none;
 
@@ -384,8 +481,9 @@
     box-shadow 0.3s ease;
 }
 
+
 /* =========================================================
-   ROLLER VALUES
+   ROLLER BUTTONS
 ========================================================= */
 
 .date-picker-roller button {
@@ -403,19 +501,24 @@
   border: none;
 
   background: transparent;
-  color: var(--text-secondary);
+
+  color: #666666;
 
   font-family: Arial, sans-serif;
 
   font-size: 14px;
   font-weight: 500;
 
-  cursor: pointer;
+  cursor: ns-resize;
+
+  user-select: none;
+  -webkit-user-select: none;
 
   transition:
     color 0.12s ease,
     transform 0.12s ease;
 }
+
 
 /* =========================================================
    SELECTED CENTER
@@ -430,6 +533,7 @@
   font-weight: 700;
 }
 
+
 /* =========================================================
    OUTER VALUES
 ========================================================= */
@@ -439,8 +543,9 @@
 }
 
 .date-picker-roller button:not(.selected):hover {
-  color: var(--primary-color);
+  color: #2389e8;
 }
+
 
 /* =========================================================
    ACTIONS
@@ -457,22 +562,29 @@
 
   padding-top: 11px;
 
-  border-top: 1px solid var(--border-light);
+  border-top: 1px solid #e5e7eb;
 
-  transition: border-color 0.3s ease;
+  transition:
+    border-color 0.3s ease;
 }
 
+
 /* =========================================================
-   CANCEL
+   CANCEL BUTTON
 ========================================================= */
 
-.date-picker-cancel,
-.date-picker-done {
+.date-picker-cancel {
   min-width: 82px;
 
   padding: 8px 17px;
 
+  border: 1px solid #e5e7eb;
+
   border-radius: 999px;
+
+  background: #f2f3f5;
+
+  color: #666666;
 
   font-family: Arial, sans-serif;
 
@@ -480,13 +592,6 @@
   font-weight: 600;
 
   cursor: pointer;
-}
-
-.date-picker-cancel {
-  border: 1px solid var(--border-color);
-
-  background: var(--hover-bg);
-  color: var(--text-secondary);
 
   transition:
     background 0.15s ease,
@@ -495,22 +600,37 @@
 }
 
 .date-picker-cancel:hover {
-  background: var(--danger-bg);
+  background: #fef2f2;
 
-  color: var(--danger-color);
+  color: #dc3545;
 
-  border-color: var(--danger-color);
+  border-color: #dc3545;
 }
 
+
 /* =========================================================
-   DONE
+   DONE BUTTON
 ========================================================= */
 
 .date-picker-done {
-  border: 1px solid var(--primary-color);
+  min-width: 82px;
 
-  background: var(--primary-color);
+  padding: 8px 17px;
+
+  border: 1px solid #2389e8;
+
+  border-radius: 999px;
+
+  background: #2389e8;
+
   color: #ffffff;
+
+  font-family: Arial, sans-serif;
+
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
 
   transition:
     background 0.15s ease,
@@ -518,16 +638,67 @@
 }
 
 .date-picker-done:hover {
-  background: var(--primary-hover);
+  background: #1b76c9;
 
-  border-color: var(--primary-hover);
+  border-color: #1b76c9;
 }
+
+
+/* =========================================================
+   HEADER INPUT
+========================================================= */
+
+.date-picker-header-input {
+  width: 100%;
+
+  padding: 7px;
+
+  margin: 0;
+
+  border: 1.5px solid #e5e7eb;
+
+  border-radius: 7px;
+
+  outline: none;
+
+  background: #ffffff;
+
+  color: #333333;
+
+  font-family: Arial, sans-serif;
+
+  font-size: 15px;
+  font-weight: 700;
+
+  line-height: 1.2;
+
+  cursor: text;
+
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.date-picker-header-input:hover {
+  border-color: #378add;
+}
+
+.date-picker-header-input:focus {
+  outline: none;
+
+  border-color: #378add;
+
+  box-shadow:
+    0 0 0 3px #e6f1fb;
+}
+
 
 /* =========================================================
    MOBILE
 ========================================================= */
 
 @media (max-width: 600px) {
+
   .date-picker-popup {
     width: min(350px, calc(100vw - 28px));
 
@@ -549,148 +720,4 @@
   .date-picker-roller button.selected {
     font-size: 13px;
   }
-}
-
-.date-picker-header-input {
-  width: 100%;
-  padding: 7px 7px;
-  margin: 0;
-
-  border: 1.5px solid var(--border-color);
-  border-radius: 7px;
-  outline: none;
-
-  background: transparent;
-  color: var(--text-primary);
-
-  font-family: Arial, sans-serif;
-  font-size: 15px;
-  font-weight: 700;
-
-  line-height: 1.2;
-
-  cursor: text;
-
-  transition:
-    border-color 0.18s ease,
-    box-shadow 0.18s ease;
-}
-
-.date-picker-header-input:hover {
-  border-color: var(--primary-color);
-}
-
-.date-picker-header-input:focus {
-  outline: none;
-  border-color: var(--primary-color);
-  box-shadow: 0 0 0 3px var(--primary-light);
-}
-
-/* =========================================================
-   ROLLER
-========================================================= */
-
-.date-picker-roller {
-  position: relative;
-
-  flex: 1;
-  min-height: 0;
-
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-
-  /*
-     * We handle the mouse wheel ourselves in React.
-     * No visible scrollbar is required.
-     */
-  overflow: hidden;
-
-  padding: 0 5px;
-
-  /*
-     * Completely hide scrollbar
-     */
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-
-  /*
-     * Shows that this area responds to
-     * vertical mouse-wheel movement.
-     */
-  cursor: ns-resize;
-
-  /*
-     * Prevent accidental text selection
-     * while using the roller.
-     */
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* Chrome / Edge / Safari / Opera */
-
-.date-picker-roller::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-  display: none;
-}
-
-/* =========================================================
-   ROLLER BUTTONS
-========================================================= */
-
-.date-picker-roller button {
-  position: relative;
-  z-index: 1;
-
-  width: 100%;
-  height: 28px;
-
-  flex-shrink: 0;
-
-  padding: 0;
-
-  border: none;
-  background: transparent;
-
-  color: var(--text-secondary);
-
-  font-family: Arial, sans-serif;
-  font-size: 14px;
-  font-weight: 500;
-
-  cursor: ns-resize;
-
-  user-select: none;
-  -webkit-user-select: none;
-
-  transition:
-    color 0.12s ease,
-    transform 0.12s ease;
-}
-
-/* =========================================================
-   SELECTED CENTER
-========================================================= */
-
-.date-picker-roller button.selected {
-  height: 36px;
-
-  color: #ffffff;
-
-  font-size: 14px;
-  font-weight: 700;
-}
-
-/* =========================================================
-   OUTER VALUES
-========================================================= */
-
-.date-picker-roller button:not(.selected) {
-  opacity: 0.95;
-}
-
-.date-picker-roller button:not(.selected):hover {
-  color: var(--primary-color);
 }
