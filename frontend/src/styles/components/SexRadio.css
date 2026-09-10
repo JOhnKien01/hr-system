@@ -39,7 +39,7 @@
   color: #185fa5;
 
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 200;
 
   transform: translateY(-50%);
 
@@ -126,8 +126,8 @@
 
   font-family: Arial, sans-serif;
 
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 200;
 
   overflow: hidden;
 
@@ -436,33 +436,6 @@
   color: #dc3545;
 
   font-size: 12px;
-}
-
-
-/* =================================================
-   DARK MODE
-================================================= */
-
-[data-theme="dark"] .sex-toggle-track {
-  background: var(--input-bg);
-}
-
-[data-theme="dark"] .sex-toggle-label {
-  background: var(--input-bg);
-}
-
-[data-theme="dark"]
-.sex-toggle-track[data-selected="female"]
-.sex-toggle-male {
-  background: rgba(55, 138, 221, 0.12);
-  color: var(--text-secondary);
-}
-
-[data-theme="dark"]
-.sex-toggle-track[data-selected="male"]
-.sex-toggle-female {
-  background: rgba(237, 61, 159, 0.12);
-  color: var(--text-secondary);
 }
 
 
