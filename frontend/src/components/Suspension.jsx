@@ -10,6 +10,7 @@ export default function Suspension({
   onEditToggle,
   hasSuspension,
   suspensionHistory = [],
+  onRemove,
 }) {
   /*
    * ----------------------------------------------------
@@ -113,6 +114,15 @@ export default function Suspension({
           </div>
 
           <div className="suspension-record-actions">
+            {hasSuspension && onRemove && (
+              <button
+                type="button"
+                className="suspension-remove-button"
+                onClick={onRemove}
+              >
+                Remove Suspension
+              </button>
+            )}
             {onEditToggle && (
               <button
                 type="button"

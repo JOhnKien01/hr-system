@@ -23,6 +23,33 @@ import { Helmet } from "react-helmet-async";
 import "../styles/pages/EmployeeProfile.css";
 import DatePicker from "../components/DatePicker";
 
+const SUSPENSION_STORAGE_KEY = "hr-system:suspensions";
+
+function hasSuspensionValues(value) {
+  return Boolean(
+    value?.start_date ||
+      value?.startDate ||
+      value?.from_date ||
+      value?.fromDate ||
+      value?.end_date ||
+      value?.endDate ||
+      value?.to_date ||
+      value?.toDate ||
+      value?.remarks,
+  );
+}
+
+function getStoredSuspension(employeeId) {
+  try {
+    const storedSuspensions = JSON.parse(
+      localStorage.getItem(SUSPENSION_STORAGE_KEY) || "{}",
+    );
+    return storedSuspensions[employeeId] || null;
+  } catch {
+    return null;
+  }
+}
+
 export default function EmployeeProfile() {
   // =========================================================
   // ROUTE
@@ -50,6 +77,9 @@ export default function EmployeeProfile() {
   // =========================================================
 
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
+
+  const [showAddSuspensionConfirm, setShowAddSuspensionConfirm] =
+    useState(false);
 
   const [savingChanges, setSavingChanges] = useState(false);
 
@@ -141,6 +171,9 @@ const [promoting, setPromoting] = useState(false);
     remarks: "",
   });
 
+  const [showSuspensionDeleteConfirm, setShowSuspensionDeleteConfirm] =
+    useState(false);
+
   const normalizeSuspensionHistory = (value) => {
     if (Array.isArray(value)) {
       return value.filter(Boolean);
@@ -184,8 +217,10 @@ const [promoting, setPromoting] = useState(false);
 
         if (cancelled) return;
 
-        setEmployeeData(data);
-        setSuspensionHistory(normalizeSuspensionHistory(data.suspension));
+        const suspension = data.suspension || getStoredSuspension(id) || [];
+
+        setEmployeeData({ ...data, suspension });
+        setSuspensionHistory(normalizeSuspensionHistory(suspension));
 
         // -----------------------------------------
         // PERSONAL INFORMATION
@@ -243,9 +278,9 @@ const [promoting, setPromoting] = useState(false);
         // -----------------------------------------
 
         const susp =
-          (Array.isArray(data.suspension) && data.suspension.length > 0
-            ? data.suspension[0]
-            : data.suspension) || {};
+          (Array.isArray(suspension) && suspension.length > 0
+            ? suspension[0]
+            : suspension) || {};
 
         setSuspensionData({
           start_date:
@@ -337,6 +372,38 @@ const [promoting, setPromoting] = useState(false);
     }));
   };
 
+  const handleRemoveSuspension = () => {
+    setShowSuspensionDeleteConfirm(true);
+  };
+
+  const confirmRemoveSuspension = () => {
+    const storedSuspensions = JSON.parse(
+      localStorage.getItem(SUSPENSION_STORAGE_KEY) || "{}",
+    );
+    delete storedSuspensions[id];
+    localStorage.setItem(
+      SUSPENSION_STORAGE_KEY,
+      JSON.stringify(storedSuspensions),
+    );
+
+    setSuspensionHistory([]);
+    setSuspensionData({
+      start_date: "",
+      end_date: "",
+      remarks: "",
+    });
+    setEmployeeData((previous) =>
+      previous
+        ? {
+            ...previous,
+            suspension: [],
+          }
+        : previous,
+    );
+    setEditingSection(null);
+    setShowSuspensionDeleteConfirm(false);
+  };
+
   // =========================================================
   // EDIT BUTTON
   // =========================================================
@@ -350,6 +417,15 @@ const [promoting, setPromoting] = useState(false);
   // =========================================================
 
   const handleSaveChanges = () => {
+    if (
+      editingSection === "suspension" &&
+      !suspensionHistory.some(hasSuspensionValues) &&
+      !hasSuspensionValues(suspension)
+    ) {
+      setShowAddSuspensionConfirm(true);
+      return;
+    }
+
     setShowSaveConfirm(true);
   };
 
@@ -390,6 +466,17 @@ const [promoting, setPromoting] = useState(false);
               }
             : previous,
         );
+
+        const storedSuspensions = JSON.parse(
+          localStorage.getItem(SUSPENSION_STORAGE_KEY) || "{}",
+        );
+        localStorage.setItem(
+          SUSPENSION_STORAGE_KEY,
+          JSON.stringify({
+            ...storedSuspensions,
+            [id]: nextHistory,
+          }),
+        );
       }
 
       const refreshed = await getEmployeeById(id);
@@ -400,6 +487,7 @@ const [promoting, setPromoting] = useState(false);
       setEditingSection(null);
 
       setShowSaveConfirm(false);
+      setShowAddSuspensionConfirm(false);
 
       setSuccessConfig({
         title: "Changes Saved",
@@ -663,17 +751,15 @@ const [promoting, setPromoting] = useState(false);
 
   const suspensionBadgeText =
     activeTab === "suspension"
-      ? Boolean(
-          suspension.start_date ||
-            suspension.startDate ||
-            suspension.from_date ||
-            suspension.fromDate ||
-            suspension.end_date ||
-            suspension.endDate ||
-            suspension.to_date ||
-            suspension.toDate ||
-            suspension.remarks,
-        )
+      ? (suspension.start_date ||
+          suspension.startDate ||
+          suspension.from_date ||
+          suspension.fromDate ||
+          suspension.end_date ||
+          suspension.endDate ||
+          suspension.to_date ||
+          suspension.toDate ||
+          suspension.remarks)
         ? "Recorded"
         : "No Record"
       : null;
@@ -1108,17 +1194,10 @@ const [promoting, setPromoting] = useState(false);
             onChange={handleSuspensionChange}
             formatDateValue={formatDateValue}
             hasSuspension={Boolean(
-              suspension.start_date ||
-                suspension.startDate ||
-                suspension.from_date ||
-                suspension.fromDate ||
-                suspension.end_date ||
-                suspension.endDate ||
-                suspension.to_date ||
-                suspension.toDate ||
-                suspension.remarks
+              hasSuspensionValues(suspension)
             )}
             suspensionHistory={suspensionHistory}
+              onRemove={handleRemoveSuspension}
             onEditToggle={() =>
               setEditingSection((current) =>
                 current === "suspension" ? null : "suspension",
@@ -1176,6 +1255,18 @@ const [promoting, setPromoting] = useState(false);
         onCancel={() => setShowSaveConfirm(false)}
       />
 
+      <ConfirmDialog
+        open={showAddSuspensionConfirm}
+        title="Add suspension?"
+        message="This will add a new suspension record to this employee's profile."
+        confirmLabel="Add Suspension"
+        cancelLabel="Cancel"
+        danger={false}
+        busy={savingChanges}
+        onConfirm={confirmSaveChanges}
+        onCancel={() => setShowAddSuspensionConfirm(false)}
+      />
+
       {/* =====================================================
           DELETE CONFIRMATION
       ===================================================== */}
@@ -1190,6 +1281,17 @@ const [promoting, setPromoting] = useState(false);
         busy={deletingEmployee}
         onConfirm={confirmDelete}
         onCancel={() => setShowDeleteConfirm(false)}
+      />
+
+      <ConfirmDialog
+        open={showSuspensionDeleteConfirm}
+        title="Remove suspension?"
+        message="This will remove the suspension from this profile and the employee list."
+        confirmLabel="Remove"
+        cancelLabel="Cancel"
+        danger={true}
+        onConfirm={confirmRemoveSuspension}
+        onCancel={() => setShowSuspensionDeleteConfirm(false)}
       />
 
       {/* =====================================================
