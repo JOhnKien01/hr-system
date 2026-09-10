@@ -93,7 +93,7 @@
 
 .employees-toolbar .filter-dropdown:last-of-type .filter-dropdown-menu {
   left: auto;
-  right: -10px;
+  right: 10px;
 }
 
 /* ==========================================
