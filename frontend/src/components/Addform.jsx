@@ -245,7 +245,6 @@ const initialFormData = {
   dateOfBirth: "",
   tin: "",
   eligibility: "",
-  
 
   // Contact information
   emailAddress: "",
@@ -369,8 +368,6 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     e.preventDefault();
     setError(null);
     setFieldErrors({});
-
-    
 
     setIsSubmitting(true);
 
