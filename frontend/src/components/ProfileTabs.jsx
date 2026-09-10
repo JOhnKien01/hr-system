@@ -1,6 +1,7 @@
 import {
   User,
   History,
+  BookAlert,
 } from "lucide-react";
 
 export default function ProfileTabs({
@@ -36,6 +37,20 @@ export default function ProfileTabs({
       >
         <History size={18} />
         Service Records
+      </button>
+
+         <button
+        className={`tab-btn ${
+          activeTab === "suspension"
+            ? "active"
+            : ""
+        }`}
+        onClick={() =>
+          setActiveTab("suspension")
+        }
+      >
+        <BookAlert size={18} />
+        Suspension Records
       </button>
 
     </div>
