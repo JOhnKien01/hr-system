@@ -12,6 +12,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
 import ProfileHeader from "../components/ProfileHeader";
 import ProfileTabs from "../components/ProfileTabs";
+import Suspension from "../components/Suspension";
 import InfoCard from "../components/InfoCard";
 import InfoRow from "../components/InfoRow";
 import ServiceRecord from "./ServiceRecord";
@@ -35,7 +36,7 @@ export default function EmployeeProfile() {
   // TAB STATE
   // =========================================================
 
-  const [activeTab, setActiveTab] = useState("personal"); // "personal" | "history"
+  const [activeTab, setActiveTab] = useState("personal"); // "personal" | "suspension" | "history"
 
   // =========================================================
   // EDIT STATE
@@ -83,6 +84,8 @@ const [promoting, setPromoting] = useState(false);
   // =========================================================
 
   const [employeeData, setEmployeeData] = useState(null);
+
+  const [suspensionHistory, setSuspensionHistory] = useState([]);
 
   const [loading, setLoading] = useState(true);
 
@@ -138,6 +141,18 @@ const [promoting, setPromoting] = useState(false);
     remarks: "",
   });
 
+  const normalizeSuspensionHistory = (value) => {
+    if (Array.isArray(value)) {
+      return value.filter(Boolean);
+    }
+
+    if (value && typeof value === "object") {
+      return [value];
+    }
+
+    return [];
+  };
+
   useEffect(() => {
     let cancelled = false;
     getDropdownOptions()
@@ -170,6 +185,7 @@ const [promoting, setPromoting] = useState(false);
         if (cancelled) return;
 
         setEmployeeData(data);
+        setSuspensionHistory(normalizeSuspensionHistory(data.suspension));
 
         // -----------------------------------------
         // PERSONAL INFORMATION
@@ -341,7 +357,7 @@ const [promoting, setPromoting] = useState(false);
     setSavingChanges(true);
 
     try {
-      await editEmployee(id, {
+      const payload = {
         ...personalData,
         ...contactData,
         plantillaId: plantillaData.plantillaId,
@@ -349,11 +365,37 @@ const [promoting, setPromoting] = useState(false);
         start_date: suspensionData.start_date,
         end_date: suspensionData.end_date,
         suspension_remarks: suspensionData.remarks,
-      });
+      };
+
+      await editEmployee(id, payload);
+
+      if (editingSection === "suspension") {
+        const nextSuspensionEntry = {
+          start_date: suspensionData.start_date || null,
+          end_date: suspensionData.end_date || null,
+          remarks: suspensionData.remarks || "",
+        };
+
+        const nextHistory = [
+          nextSuspensionEntry,
+          ...suspensionHistory.filter(Boolean),
+        ];
+
+        setSuspensionHistory(nextHistory);
+        setEmployeeData((previous) =>
+          previous
+            ? {
+                ...previous,
+                suspension: nextHistory,
+              }
+            : previous,
+        );
+      }
 
       const refreshed = await getEmployeeById(id);
 
       setEmployeeData(refreshed);
+      setSuspensionHistory(normalizeSuspensionHistory(refreshed.suspension));
 
       setEditingSection(null);
 
@@ -619,6 +661,23 @@ const [promoting, setPromoting] = useState(false);
       ? employeeData.suspension[0]
       : employeeData.suspension) || {};
 
+  const suspensionBadgeText =
+    activeTab === "suspension"
+      ? Boolean(
+          suspension.start_date ||
+            suspension.startDate ||
+            suspension.from_date ||
+            suspension.fromDate ||
+            suspension.end_date ||
+            suspension.endDate ||
+            suspension.to_date ||
+            suspension.toDate ||
+            suspension.remarks,
+        )
+        ? "Recorded"
+        : "No Record"
+      : null;
+
   // =========================================================
   // EMPLOYEE OBJECT
   // =========================================================
@@ -728,6 +787,7 @@ const [promoting, setPromoting] = useState(false);
           editingSection={editingSection}
           onPromote={() => setShowPromoteForm(true)}
           onDelete={handleDelete}
+          suspensionBadgeText={suspensionBadgeText}
         />
 
         {/* =================================================
@@ -957,81 +1017,7 @@ const [promoting, setPromoting] = useState(false);
                 value={employee.appointmentStatus}
               />
 
-              {/* Suspension Information */}
-
-              <div className="suspension-section">
-                <div className="suspension-duration-label">
-                  Suspension Duration
-                </div>
-                {editingSection == "suspension" ? (
-                  <>
-                    <div className="profile-edit-field">
-                      <label>Start Date</label>
-
-                      <DatePicker
-                        type="date"
-                        value={suspensionData.start_date}
-                        onChange={(e) =>
-                          handleSuspensionChange("start_date", e.target.value)
-                        }
-                      />
-                    </div>
-
-                    <div className="profile-edit-field">
-                      <label>End Date</label>
-
-                      <DatePicker
-                        type="date"
-                        value={suspensionData.end_date}
-                        onChange={(e) =>
-                          handleSuspensionChange("end_date", e.target.value)
-                        }
-                      />
-                    </div>
-
-                    <div className="profile-edit-field">
-                      <label>Remarks</label>
-
-                      <textarea
-                        value={suspensionData.remarks}
-                        onChange={(e) =>
-                          handleSuspensionChange("remarks", e.target.value)
-                        }
-                        rows={3}
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <InfoRow
-                      label="Start Date"
-                      value={formatDateValue(
-                        suspension.start_date ||
-                          suspension.startDate ||
-                          suspension.from_date ||
-                          suspension.fromDate,
-                      )}
-                    />
-
-                    <InfoRow
-                      label="End Date"
-                      value={formatDateValue(
-                        suspension.end_date ||
-                          suspension.endDate ||
-                          suspension.to_date ||
-                          suspension.toDate,
-                      )}
-                    />
-
-                    <InfoRow
-                      label="Remarks"
-                      value={suspension.remarks || "N/A"}
-                    />
-                  </>
-                )}
-              </div>
-            </InfoCard>
-
+           </InfoCard>
             {/* =================================================
                 ASSIGNMENT
                 READ ONLY
@@ -1113,6 +1099,33 @@ const [promoting, setPromoting] = useState(false);
         {/* =================================================
             SERVICE HISTORY
         ================================================= */}
+
+        {activeTab === "suspension" && (
+          <Suspension
+            suspension={suspension}
+            suspensionData={suspensionData}
+            editing={editingSection === "suspension"}
+            onChange={handleSuspensionChange}
+            formatDateValue={formatDateValue}
+            hasSuspension={Boolean(
+              suspension.start_date ||
+                suspension.startDate ||
+                suspension.from_date ||
+                suspension.fromDate ||
+                suspension.end_date ||
+                suspension.endDate ||
+                suspension.to_date ||
+                suspension.toDate ||
+                suspension.remarks
+            )}
+            suspensionHistory={suspensionHistory}
+            onEditToggle={() =>
+              setEditingSection((current) =>
+                current === "suspension" ? null : "suspension",
+              )
+            }
+          />
+        )}
 
         {activeTab === "history" && (
           <ServiceRecord
