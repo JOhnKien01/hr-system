@@ -245,8 +245,6 @@ const initialFormData = {
   dateOfBirth: "",
   tin: "",
   eligibility: "",
-  dateOriginalAppointment: "",
-  dateOfLastPromotion: "",
 
   // Contact information
   emailAddress: "",
@@ -370,12 +368,6 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     e.preventDefault();
     setError(null);
     setFieldErrors({});
-
-    if (!formData.dateOriginalAppointment) {
-      setFieldErrors({ dateOriginalAppointment: "Original appointment date is required" });
-      setError("Please select the original appointment date.");
-      return;
-    }
 
     setIsSubmitting(true);
 
@@ -610,24 +602,6 @@ const today = new Date().toLocaleDateString();
                 value={formData.eligibility}
                 onChange={handleChange}
                 error={fieldErrors.eligibility}
-              />
-            </div>
-            <div className="form-row">
-              <DatePicker
-                label="Date of Original Appointment"
-                type="date"
-                name="dateOriginalAppointment"
-                value={formData.dateOriginalAppointment}
-                onChange={handleChange}
-                error={fieldErrors.dateOriginalAppointment}
-              />
-              <DatePicker
-                label="Date of Last Promotion"
-                type="date"
-                name="dateOfLastPromotion"
-                value={formData.dateOfLastPromotion}
-                onChange={handleChange}
-                error={fieldErrors.dateOfLastPromotion}
               />
             </div>
 
