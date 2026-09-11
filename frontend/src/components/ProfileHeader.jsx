@@ -21,6 +21,7 @@ export default function ProfileHeader({
   activeTab,
   onPromote,
   onDelete,
+  suspensionBadgeText,
 }) {
   const fileInputRef = useRef(null);
   const [photo, setPhoto] = useState(employee.photo);
@@ -140,6 +141,10 @@ export default function ProfileHeader({
 
       <div className="profile-right">
 
+        {activeTab === "suspension" && suspensionBadgeText && (
+          <span className="profile-suspension-badge">{suspensionBadgeText}</span>
+        )}
+
         {activeTab === "personal" && (
           <>
             <button
@@ -172,7 +177,6 @@ export default function ProfileHeader({
             </button>
           </>
         )}
-
 
       </div>
 

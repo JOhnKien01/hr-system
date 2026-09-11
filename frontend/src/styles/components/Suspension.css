@@ -1,0 +1,497 @@
+.suspension-records-panel {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px var(--card-shadow);
+    padding: 20px;
+    margin-top: 8px;
+}
+
+.suspension-record-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 18px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.suspension-record-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.suspension-record-label {
+    margin: 0 0 6px;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.suspension-record-header h3 {
+    margin: 0;
+    color: var(--text-primary);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.suspension-record-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.profile-suspension-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: #f3f4f6;
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.suspension-action-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 14px;
+    border: 1px solid #2563eb;
+    border-radius: 8px;
+    background: transparent;
+    color: #2563eb;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.suspension-action-button:hover {
+    background: #2563eb;
+    color: #ffffff;
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
+}
+
+.suspension-remove-button {
+    padding: 8px 14px;
+    border: 1px solid #c2410c;
+    border-radius: 8px;
+    background: transparent;
+    color: #c2410c;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.suspension-remove-button:hover {
+    background: #fff7ed;
+}
+
+
+/* =========================
+   DATE CARDS
+   ========================= */
+
+.suspension-record-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.suspension-field-card,
+.suspension-remarks-card {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 16px;
+    box-sizing: border-box;
+}
+
+.suspension-field-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.suspension-field-label {
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.suspension-field-card strong {
+    color: var(--text-primary);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+
+/* =========================
+   REMARKS
+   ========================= */
+
+.suspension-remarks-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.suspension-remarks-card p {
+    margin: 0;
+    color: var(--text-primary);
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+
+/* =========================
+   EDITING DATE PICKER
+   ========================= */
+
+.suspension-field-card .date-picker-field {
+    width: 100%;
+    margin: 0;
+}
+
+.suspension-field-card .date-picker-input-wrapper {
+    width: 100%;
+}
+
+.suspension-field-card .date-picker-input {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+
+/* =========================
+   REMARKS TEXTAREA
+   ========================= */
+
+.suspension-remarks-input {
+    width: 100%;
+    min-height: 100px;
+    padding: 12px 14px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+
+    resize: vertical;
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.suspension-remarks-input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.suspension-remarks-input::placeholder {
+    color: var(--text-muted);
+}
+
+/* =========================================================
+   SUSPENSION WRAPPER
+   ========================================================= */
+
+.suspension-records-wrapper {
+    width: 100%;
+}
+
+
+/* =========================================================
+   HISTORY PANEL
+   ========================================================= */
+
+.suspension-history-panel {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    box-shadow: 0 2px 8px var(--card-shadow);
+    padding: 20px;
+    margin-top: 18px;
+}
+
+
+/* =========================================================
+   HISTORY HEADER
+   ========================================================= */
+
+.suspension-history-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+
+    padding-bottom: 16px;
+    margin-bottom: 16px;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+.suspension-history-header h3 {
+    margin: 0 0 5px;
+
+    color: var(--text-primary);
+
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.suspension-history-header p {
+    margin: 0;
+
+    color: var(--text-muted);
+
+    font-size: 12px;
+}
+
+
+/* =========================================================
+   HISTORY COUNT
+   ========================================================= */
+
+.suspension-history-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 7px 12px;
+
+    border-radius: 999px;
+
+    background: #dbeafe;
+    color: #1d4ed8;
+
+    font-size: 11px;
+    font-weight: 700;
+
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   HISTORY EMPTY
+   ========================================================= */
+
+.suspension-history-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 90px;
+
+    border: 1px dashed var(--border-color);
+    border-radius: 10px;
+
+    background: var(--bg-tertiary);
+
+    color: var(--text-muted);
+
+    font-size: 13px;
+}
+
+
+/* =========================================================
+   TABLE WRAPPER
+   ========================================================= */
+
+.suspension-history-table-wrapper {
+    width: 100%;
+
+    overflow-x: auto;
+
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+}
+
+
+/* =========================================================
+   TABLE
+   ========================================================= */
+
+.suspension-history-table {
+    width: 100%;
+
+    border-collapse: collapse;
+
+    min-width: 700px;
+}
+
+
+/* =========================================================
+   TABLE HEADER
+   ========================================================= */
+
+.suspension-history-table thead {
+    background: var(--bg-tertiary);
+}
+
+.suspension-history-table th {
+    padding: 13px 14px;
+
+    color: var(--text-muted);
+
+    font-size: 11px;
+    font-weight: 700;
+
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+
+    text-align: left;
+
+    border-bottom: 1px solid var(--border-color);
+
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   TABLE BODY
+   ========================================================= */
+
+.suspension-history-table td {
+    padding: 14px;
+
+    color: var(--text-primary);
+
+    font-size: 13px;
+
+    border-bottom: 1px solid var(--border-color);
+
+    vertical-align: middle;
+}
+
+.suspension-history-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.suspension-history-table tbody tr {
+    transition: background 0.2s ease;
+}
+
+.suspension-history-table tbody tr:hover {
+    background: var(--bg-tertiary);
+}
+
+
+/* =========================================================
+   REMARKS COLUMN
+   ========================================================= */
+
+.suspension-history-remarks {
+    max-width: 350px;
+
+    line-height: 1.5;
+
+    white-space: normal;
+}
+
+
+/* =========================================================
+   STATUS BADGES
+   ========================================================= */
+
+.suspension-status {
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    padding: 5px 10px;
+
+    border-radius: 999px;
+
+    font-size: 10px;
+    font-weight: 700;
+
+    text-transform: uppercase;
+
+    white-space: nowrap;
+}
+
+
+/* ONGOING */
+
+.suspension-status-ongoing {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+
+/* COMPLETED */
+
+.suspension-status-completed {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+
+/* NO RECORD */
+
+.suspension-status-no-record {
+    background: #f3f4f6;
+    color: #6b7280;
+}
+
+
+/* =========================
+   RESPONSIVE
+   ========================= */
+
+@media (max-width: 700px) {
+    .suspension-record-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .suspension-record-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+
+    .suspension-record-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .suspension-history-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .suspension-history-count {
+        align-self: flex-start;
+    }
+}
