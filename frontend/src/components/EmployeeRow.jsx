@@ -76,6 +76,7 @@ export default function EmployeeRow({
     <tr
       className={
         "employee-row" +
+        (row.is_currently_suspended ? " employee-row-suspended" : "") +
         (isDeleting ? " employee-row-deleting" : "")
       }
       onClick={handleRowClick}

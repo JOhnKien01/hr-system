@@ -456,6 +456,15 @@
   background: var(--hover-bg);
 }
 
+.employee-row-suspended td {
+  background: #fde5e5;
+}
+
+
+.employee-row-suspended:hover td {
+  background: #ff8b8b;
+}
+
 .employees-table tbody tr:last-child td {
   border-bottom: none;
 }

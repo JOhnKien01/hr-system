@@ -17,6 +17,42 @@ import { Helmet } from "react-helmet-async";
 import "../styles/pages/Employees.css";
 import "../styles/pages/Dashboard.css";
 
+const SUSPENSION_STORAGE_KEY = "hr-system:suspensions";
+
+function getStoredSuspensions() {
+  try {
+    return JSON.parse(localStorage.getItem(SUSPENSION_STORAGE_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function hasCurrentSuspension(employee) {
+  const employmentStatus = String(employee.employment_status_name || "").toLowerCase();
+
+  if (employmentStatus.includes("suspend")) {
+    return true;
+  }
+
+  const suspension = Array.isArray(employee.suspension)
+    ? employee.suspension[0]
+    : employee.suspension;
+
+  if (!suspension) {
+    return false;
+  }
+
+  const start = suspension.start_date || suspension.startDate || suspension.from_date;
+  const end = suspension.end_date || suspension.endDate || suspension.to_date;
+  const today = new Date();
+
+  if (!start || new Date(start) > today) {
+    return false;
+  }
+
+  return !end || new Date(end) >= today;
+}
+
 export default function EmployeesPage() {
   // ==========================================
   // STATE
@@ -72,9 +108,24 @@ export default function EmployeesPage() {
 
     try {
       const data = await getAllEmployees();
+      const storedSuspensions = getStoredSuspensions();
+      const employeesWithSuspensions = data.map((employee) => {
+        const employeeWithSuspension = {
+          ...employee,
+          suspension:
+            employee.suspension ||
+            storedSuspensions[employee.employee_id] ||
+            null,
+        };
+
+        return {
+          ...employeeWithSuspension,
+          is_currently_suspended: hasCurrentSuspension(employeeWithSuspension),
+        };
+      });
 
       if (!isCancelled()) {
-        setEmployees(data);
+        setEmployees(employeesWithSuspensions);
       }
     } catch (err) {
       if (!isCancelled()) {
@@ -190,6 +241,7 @@ export default function EmployeesPage() {
     {
       key: "employment_status_name",
       label: "Status",
+      render: (employee) => employee.employment_status_name || "N/A",
     },
   ];
 
