@@ -91,6 +91,21 @@
     box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
 }
 
+.suspension-remove-button {
+    padding: 8px 14px;
+    border: 1px solid #c2410c;
+    border-radius: 8px;
+    background: transparent;
+    color: #c2410c;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.suspension-remove-button:hover {
+    background: #fff7ed;
+}
+
 
 /* =========================
    DATE CARDS
