@@ -37,6 +37,14 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
   // Strip the "+63" prefix (if present) to get just the digits typed
   const digits = value?.startsWith("+63") ? value.slice(3) : value || "";
 
+  const formatDisplay = (raw) => {
+  // raw = digits only, e.g. "9123456789"
+  const part1 = raw.slice(0, 3);
+  const part2 = raw.slice(3, 6);
+  const part3 = raw.slice(6, 10);
+  return [part1, part2, part3].filter(Boolean).join(" ");
+};
+
   const handleInput = (e) => {
     let typed = e.target.value.replace(/\D/g, ""); // digits only
     typed = typed.slice(0, 10); // 9XXXXXXXXX — 10 digits total
@@ -56,7 +64,7 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
           type="tel"
           inputMode="numeric"
           autoComplete="tel-national"
-          value={digits}
+          value={formatDisplay(digits)}
           onChange={handleInput}
           placeholder="912 345 6789"
         />

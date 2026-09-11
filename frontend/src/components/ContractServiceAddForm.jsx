@@ -6,6 +6,55 @@ import Logo from "../assets/Dotr_logo.png";
 import SexRadio from "../components/SexRadio";
 import "../styles/components/ContractServiceAddForm.css";
 
+
+function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
+  // Strip the "+63" prefix (if present) to get just the digits typed
+  const digits = value?.startsWith("+63") ? value.slice(3) : value || "";
+
+  const formatDisplay = (raw) => {
+  // raw = digits only, e.g. "9123456789"
+  const part1 = raw.slice(0, 3);
+  const part2 = raw.slice(3, 6);
+  const part3 = raw.slice(6, 10);
+  return [part1, part2, part3].filter(Boolean).join(" ");
+};
+
+  const handleInput = (e) => {
+    let typed = e.target.value.replace(/\D/g, ""); // digits only
+    typed = typed.slice(0, 10); // 9XXXXXXXXX — 10 digits total
+    onChange(name, typed ? `+63${typed}` : "");
+  };
+
+  return (
+    <label
+      className={`field phone-field${
+        error ? " field-invalid" : ""
+      }${digits ? " phone-field-filled" : ""}`}
+      style={wrapperStyle}
+    >
+      <div className="phone-input-group">
+        <span className="phone-prefix">+63</span>
+        <input
+          type="tel"
+          inputMode="numeric"
+          autoComplete="tel-national"
+          value={formatDisplay(digits)}
+          onChange={handleInput}
+          placeholder="912 345 6789"
+        />
+      </div>
+      <span className="field-label phone-field-label">{label}</span>
+      {error && (
+        <span className="field-error-icon" tabIndex={0}>
+          <AlertCircle size={16} />
+          <span className="field-error-tooltip">{error}</span>
+        </span>
+      )}
+    </label>
+  );
+}
+
+
 function ContractServiceSelect({ label, name, value, options, onChange }) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -111,6 +160,7 @@ export default function ContractServiceAddForm({
       [name]: value,
     }));
   };
+
 
   // ============================================================
   // CUSTOM COMPONENT CHANGE
@@ -237,7 +287,7 @@ export default function ContractServiceAddForm({
           </h2>
 
           <h2 className="contract-service-form-title">
-            Assignment Form
+            Add Form
           </h2>
         </div>
 
@@ -407,25 +457,16 @@ export default function ContractServiceAddForm({
             ================================================= */}
             <div className="contract-service-form-row">
 
-              <DatePicker
-                label="Date of Birth"
-                type="date"
-                name="date_of_birth"
-                value={formData.date_of_birth}
-                onChange={handleChange}
-                error={null}
-              />
-
-            </div>
-          </section>
-
-          {/* ===================================================
-              IDENTIFICATION
-          =================================================== */}
-          <section className="contract-service-form-section">
-            <h3>Identification</h3>
-
-            <div className="contract-service-form-row">
+              <div className="contract-service-dob-field">
+                <DatePicker
+                  label="Date of Birth"
+                  type="date"
+                  name="date_of_birth"
+                  value={formData.date_of_birth}
+                  onChange={handleChange}
+                  error={null}
+                />
+              </div>
 
               <div className="contract-service-field">
                 <input
@@ -442,17 +483,12 @@ export default function ContractServiceAddForm({
               </div>
 
             </div>
-          </section>
 
-          {/* ===================================================
-              CONTACT INFORMATION
-          =================================================== */}
-          <section className="contract-service-form-section">
-            <h3>Contact Information</h3>
-
+            {/* =================================================
+                CONTACT INFORMATION
+            ================================================= */}
             <div className="contract-service-form-row">
 
-              {/* EMAIL */}
               <div className="contract-service-field">
                 <input
                   type="email"
@@ -470,46 +506,25 @@ export default function ContractServiceAddForm({
 
               {/* CONTACT NUMBER */}
               <div className="contract-service-field">
-                <input
-                  type="text"
+                <PhoneField
+                  label="Mobile Number"
                   name="contact_number"
                   value={formData.contact_number}
-                  onChange={handleChange}
-                  placeholder=" "
+                  onChange={handleComboSelect}
+                  error={null}
                 />
-
-                <span className="contract-service-field-label">
-                  Contact Number
-                </span>
               </div>
 
             </div>
           </section>
 
+
+  
           {/* ===================================================
               CONTRACT INFORMATION
           =================================================== */}
           <section className="contract-service-form-section">
             <h3>Contract Information</h3>
-
-            {/* CONTRACT NUMBER */}
-            <div className="contract-service-form-row">
-
-              <div className="contract-service-field">
-                <input
-                  type="text"
-                  name="contract_no"
-                  value={formData.contract_no}
-                  onChange={handleChange}
-                  placeholder=" "
-                />
-
-                <span className="contract-service-field-label">
-                  Contract No.
-                </span>
-              </div>
-
-            </div>
 
             {/* EMPLOYMENT STATUS */}
             <div className="contract-service-form-row">
