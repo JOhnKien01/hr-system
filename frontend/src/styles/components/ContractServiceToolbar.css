@@ -5,16 +5,11 @@
 .contract-service-toolbar {
     width: 100%;
 
-    display: grid;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
 
-    grid-template-columns:
-        minmax(300px, 1fr)
-        200px
-        220px
-        220px
-        200px;
-
-    gap: 10px;
+    gap: 12px;
 
     margin-bottom: 18px;
 
@@ -29,28 +24,13 @@
 .contract-service-search {
     position: relative;
 
+    flex: 1 1 280px;
+    min-width: 200px;
+
     height: 48px;
 
     display: flex;
     align-items: center;
-
-    background: var(--bg-secondary);
-
-    border: 1px solid var(--border-color);
-
-    border-radius: 24px;
-
-    transition:
-        background 0.2s ease,
-        border-color 0.2s ease,
-        box-shadow 0.2s ease;
-}
-
-.contract-service-search:focus-within {
-    border-color: #9bb9d8;
-
-    box-shadow:
-        0 0 0 3px rgba(59, 130, 246, 0.08);
 }
 
 
@@ -140,6 +120,9 @@
 .contract-service-filter {
     position: relative;
 
+    flex: 0 1 180px;
+    min-width: 140px;
+
     height: 48px;
 
     background: var(--bg-secondary);
@@ -216,60 +199,107 @@
 
 
 /* ==========================================
+   DATE FILTER (Date Hired From / To)
+========================================== */
+
+.contract-service-date-filter {
+    display: flex;
+    align-items: center;
+
+    flex: 0 1 170px;
+    min-width: 150px;
+    width: auto;
+    height: 48px;
+    border-radius: 24px;
+}
+
+.contract-service-date-filter::after {
+    display: none;
+}
+
+.contract-service-date-filter .date-picker-field,
+.contract-service-date-filter .date-picker-input-wrapper {
+    width: 100%;
+}
+
+.contract-service-date-filter .date-picker-input {
+    height: 48px;
+    padding: 0 42px 0 18px;
+    border: none;
+    border-radius: 24px;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: Arial, sans-serif;
+    font-size: 16px;
+}
+
+.contract-service-date-filter .date-picker-label {
+    display: block;
+    left: 18px;
+    color: var(--text-muted);
+    background: var(--bg-secondary);
+}
+
+.contract-service-date-filter .date-picker-input:focus + .date-picker-label,
+.contract-service-date-filter .date-picker-input:not(:placeholder-shown) + .date-picker-label {
+    left: 18px;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+}
+
+.contract-service-date-filter .date-picker-input:focus {
+    border: none;
+    box-shadow: none;
+    background: transparent;
+}
+
+
+/* ==========================================
    RESPONSIVE
 ========================================== */
 
-@media (max-width: 1200px) {
+@media (max-width: 1100px) {
 
     .contract-service-toolbar {
-        grid-template-columns:
-            minmax(260px, 1fr)
-            repeat(2, minmax(170px, 1fr));
-
-        gap: 10px;
+        align-items: stretch;
     }
 
     .contract-service-search {
-        grid-column: 1 / -1;
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .contract-service-filter,
+    .contract-service-date-filter {
+        flex: 1 1 calc(50% - 6px);
+        min-width: 140px;
     }
 }
 
 
-@media (max-width: 800px) {
+@media (max-width: 600px) {
 
     .contract-service-toolbar {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .contract-service-search {
-        grid-column: 1 / -1;
-    }
-
-    .contract-service-filter {
-        width: 100%;
-    }
-}
-
-
-@media (max-width: 500px) {
-
-    .contract-service-toolbar {
-        grid-template-columns: 1fr;
-
         gap: 8px;
     }
 
-    .contract-service-search {
-        grid-column: auto;
+    .contract-service-filter,
+    .contract-service-date-filter {
+        flex: 1 1 100%;
+        min-width: 0;
     }
 
     .contract-service-search,
-    .contract-service-filter {
+    .contract-service-filter,
+    .contract-service-date-filter {
         height: 44px;
     }
 
-    .contract-service-search-input,
     .contract-service-filter select {
+        font-size: 14px;
+    }
+
+    .contract-service-date-filter .date-picker-input {
         font-size: 14px;
     }
 }
