@@ -14,220 +14,124 @@ import "../styles/pages/ContractofService.css";
 
 const initialContracts = [
   {
-    employee_id: 1,
+    employee_id: 2,
 
-    full_name: "Juan Santos Dela Cruz",
-    first_name: "Juan",
-    middle_name: "Santos",
-    last_name: "Dela Cruz",
+    full_name: "Patricia Morales Vergara",
+    first_name: "Patricia",
+    middle_name: "Morales",
+    last_name: "Vergara",
 
-    sex: "Male",
-    civil_status: "Single",
-    date_of_birth: "January 15, 1998",
-    place_of_birth: "Baguio City",
+    sex: "Female",
+    civil_status: "Divorced",
+    date_of_birth: "February 14, 1994",
+    place_of_birth: "Iloilo City",
 
-    tin_id: "123-456-789",
+    tin_id: "852-963-741",
 
-    email: "juan.delacruz@dotr.gov.ph",
-    contact_number: "09123456789",
+    email: "patricia.vergara@dotr.gov.ph",
+    contact_number: "09891234567",
 
     employment_status_name: "Job Order",
 
-    engagement_date: "January 1, 2026",
-    separation_date: "December 31, 2026",
-  },
-
-  {
-    employee_id: 2,
-
-    full_name: "Maria Cruz Santos",
-    first_name: "Maria",
-    middle_name: "Cruz",
-    last_name: "Santos",
-
-    sex: "Female",
-    civil_status: "Married",
-    date_of_birth: "March 20, 1997",
-    place_of_birth: "Quezon City",
-
-    tin_id: "987-654-321",
-
-    email: "maria.santos@dotr.gov.ph",
-    contact_number: "09987654321",
-
-    employment_status_name: "Contract of Service",
-
-    engagement_date: "January 15, 2026",
+    engagement_date: "July 1, 2026",
     separation_date: "December 31, 2026",
   },
 
   {
     employee_id: 3,
 
-    full_name: "Carlos Lopez Reyes",
-    first_name: "Carlos",
-    middle_name: "Lopez",
-    last_name: "Reyes",
+    full_name: "Joshua Del Rosario Fernandez",
+    first_name: "Joshua",
+    middle_name: "Del Rosario",
+    last_name: "Fernandez",
 
     sex: "Male",
     civil_status: "Single",
-    date_of_birth: "July 8, 1995",
-    place_of_birth: "Cebu City",
+    date_of_birth: "May 27, 2000",
+    place_of_birth: "Zamboanga City",
 
-    tin_id: "456-789-012",
+    tin_id: "159-357-486",
 
-    email: "carlos.reyes@dotr.gov.ph",
-    contact_number: "09187654321",
+    email: "joshua.fernandez@dotr.gov.ph",
+    contact_number: "09912345678",
 
-    employment_status_name: "Job Order",
+    employment_status_name: "Contract of Service",
 
-    engagement_date: "March 1, 2026",
-    separation_date: "August 31, 2026",
+    engagement_date: "March 15, 2026",
+    separation_date: "March 14, 2027",
   },
 
   {
     employee_id: 4,
 
-    full_name: "Ana Garcia Villanueva",
-    first_name: "Ana",
-    middle_name: "Garcia",
-    last_name: "Villanueva",
+    full_name: "Christine Bautista Ocampo",
+    first_name: "Christine",
+    middle_name: "Bautista",
+    last_name: "Ocampo",
 
     sex: "Female",
-    civil_status: "Single",
-    date_of_birth: "November 12, 1999",
-    place_of_birth: "Davao City",
+    civil_status: "Married",
+    date_of_birth: "October 9, 1992",
+    place_of_birth: "Bacolod City",
 
-    tin_id: "321-654-987",
+    tin_id: "753-951-486",
 
-    email: "ana.villanueva@dotr.gov.ph",
-    contact_number: "09234567891",
+    email: "christine.ocampo@dotr.gov.ph",
+    contact_number: "09923456781",
 
-    employment_status_name: "Contract of Service",
+    employment_status_name: "Job Order",
 
-    engagement_date: "February 15, 2026",
-    separation_date: "February 14, 2027",
+    engagement_date: "February 1, 2026",
+    separation_date: "July 31, 2026",
   },
 
   {
     employee_id: 5,
 
-    full_name: "Miguel Ramos Torres",
-    first_name: "Miguel",
-    middle_name: "Ramos",
-    last_name: "Torres",
+    full_name: "Ricardo Domingo Salazar",
+    first_name: "Ricardo",
+    middle_name: "Domingo",
+    last_name: "Salazar",
 
     sex: "Male",
-    civil_status: "Married",
-    date_of_birth: "April 3, 1990",
-    place_of_birth: "Makati City",
+    civil_status: "Widowed",
+    date_of_birth: "January 3, 1985",
+    place_of_birth: "Cagayan de Oro City",
 
-    tin_id: "654-321-098",
+    tin_id: "486-159-753",
 
-    email: "miguel.torres@dotr.gov.ph",
-    contact_number: "09345678912",
-
-    employment_status_name: "Job Order",
-
-    engagement_date: "January 1, 2026",
-    separation_date: "June 30, 2026",
-  },
-
-  {
-    employee_id: 6,
-
-    full_name: "Isabelle Flores Mendoza",
-    first_name: "Isabelle",
-    middle_name: "Flores",
-    last_name: "Mendoza",
-
-    sex: "Female",
-    civil_status: "Single",
-    date_of_birth: "September 22, 1996",
-    place_of_birth: "Pasig City",
-
-    tin_id: "147-258-369",
-
-    email: "isabelle.mendoza@dotr.gov.ph",
-    contact_number: "09456789123",
+    email: "ricardo.salazar@dotr.gov.ph",
+    contact_number: "09934567812",
 
     employment_status_name: "Contract of Service",
-
-    engagement_date: "April 1, 2026",
-    separation_date: "March 31, 2027",
-  },
-
-  {
-    employee_id: 7,
-
-    full_name: "Rafael Gonzales Bautista",
-    first_name: "Rafael",
-    middle_name: "Gonzales",
-    last_name: "Bautista",
-
-    sex: "Male",
-    civil_status: "Married",
-    date_of_birth: "June 17, 1988",
-    place_of_birth: "Manila",
-
-    tin_id: "258-369-147",
-
-    email: "rafael.bautista@dotr.gov.ph",
-    contact_number: "09567891234",
-
-    employment_status_name: "Job Order",
 
     engagement_date: "January 1, 2026",
     separation_date: "December 31, 2026",
   },
 
   {
-    employee_id: 8,
+    employee_id: 6,
 
-    full_name: "Sofia Cruz Navarro",
-    first_name: "Sofia",
-    middle_name: "Cruz",
-    last_name: "Navarro",
+    full_name: "Angelica Reyes Castillo",
+    first_name: "Angelica",
+    middle_name: "Reyes",
+    last_name: "Castillo",
 
     sex: "Female",
-    civil_status: "Widowed",
-    date_of_birth: "December 5, 1993",
-    place_of_birth: "Quezon City",
-
-    tin_id: "369-147-258",
-
-    email: "sofia.navarro@dotr.gov.ph",
-    contact_number: "09678912345",
-
-    employment_status_name: "Contract of Service",
-
-    engagement_date: "May 1, 2026",
-    separation_date: "October 31, 2026",
-  },
-
-  {
-    employee_id: 9,
-
-    full_name: "Daniel Santiago Aquino",
-    first_name: "Daniel",
-    middle_name: "Santiago",
-    last_name: "Aquino",
-
-    sex: "Male",
     civil_status: "Single",
-    date_of_birth: "August 30, 2001",
-    place_of_birth: "Taguig City",
+    date_of_birth: "June 18, 1999",
+    place_of_birth: "Tacloban City",
 
-    tin_id: "741-852-963",
+    tin_id: "357-486-159",
 
-    email: "daniel.aquino@dotr.gov.ph",
-    contact_number: "09789123456",
+    email: "angelica.castillo@dotr.gov.ph",
+    contact_number: "09945678123",
 
     employment_status_name: "Job Order",
 
-    engagement_date: "June 1, 2026",
-    separation_date: "November 30, 2026",
-  },
+    engagement_date: "August 1, 2026",
+    separation_date: "January 31, 2027",
+  }
 ];
 
 // =========================================================
@@ -250,6 +154,8 @@ export default function ContractOfService() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [sex, setSex] = useState("");
+  const [dateHiredFrom, setDateHiredFrom] = useState("");
+  const [dateHiredTo, setDateHiredTo] = useState("");
 
   // =======================================================
   // FILTER CONTRACTS
@@ -282,10 +188,28 @@ export default function ContractOfService() {
         !sex ||
         contract.sex === sex;
 
+      // engagement_date is stored as a readable string
+      // (e.g. "January 1, 2026"), so convert before comparing
+      const engagementDate = contract.engagement_date
+        ? new Date(contract.engagement_date)
+        : null;
+
+      const matchesDateFrom =
+        !dateHiredFrom ||
+        (engagementDate &&
+          engagementDate >= new Date(dateHiredFrom));
+
+      const matchesDateTo =
+        !dateHiredTo ||
+        (engagementDate &&
+          engagementDate <= new Date(dateHiredTo));
+
       return (
         matchesSearch &&
         matchesStatus &&
-        matchesSex
+        matchesSex &&
+        matchesDateFrom &&
+        matchesDateTo
       );
     });
   }, [
@@ -293,6 +217,8 @@ export default function ContractOfService() {
     search,
     status,
     sex,
+    dateHiredFrom,
+    dateHiredTo,
   ]);
 
   // =======================================================
@@ -501,6 +427,12 @@ export default function ContractOfService() {
 
           sex={sex}
           setSex={setSex}
+
+          dateHiredFrom={dateHiredFrom}
+          setDateHiredFrom={setDateHiredFrom}
+
+          dateHiredTo={dateHiredTo}
+          setDateHiredTo={setDateHiredTo}
 
           statusOptions={statusOptions}
           sexOptions={sexOptions}
