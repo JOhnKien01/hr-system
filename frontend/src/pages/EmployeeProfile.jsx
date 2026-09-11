@@ -668,7 +668,7 @@ const [promoting, setPromoting] = useState(false);
 
     lastPromotion: employeeData.last_promotion || "N/A",
 
-    appointmentStatus: employeeData.employment_status_name,
+    appointmentStatus: employeeData.employment_status_name || "N/A",
 
     level: employeeData.position_level_name,
 
