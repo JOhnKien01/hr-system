@@ -1,4 +1,6 @@
 import "../styles/pages/ContractOfService.css";
+import "../styles/components/ContractServiceToolbar.css";
+import DatePicker from "../components/DatePicker";
 
 export default function ContractofServiceToolbar({
   search,
@@ -7,6 +9,10 @@ export default function ContractofServiceToolbar({
   setStatus,
   sex,
   setSex,
+  dateHiredFrom,
+  setDateHiredFrom,
+  dateHiredTo,
+  setDateHiredTo,
   statusOptions = [],
   sexOptions = [],
 }) {
@@ -47,7 +53,6 @@ export default function ContractofServiceToolbar({
         </select>
       </div>
 
-
       {/* ==========================================
           STATUS FILTER
       ========================================== */}
@@ -58,7 +63,7 @@ export default function ContractofServiceToolbar({
           onChange={(e) => setStatus(e.target.value)}
           className="contract-service-filter-select"
         >
-          <option value="">Status</option>
+          <option value="">Employment Status</option>
           {statusOptions.map((item) => (
             <option
               key={item.employment_status_name}
@@ -68,6 +73,36 @@ export default function ContractofServiceToolbar({
             </option>
           ))}
         </select>
+      </div>
+
+
+      {/* ==========================================
+          DATE HIRED FROM
+      ========================================== */}
+
+      <div className="contract-service-filter contract-service-date-filter">
+        <DatePicker
+          type="date"
+          className="contract-service-date-input"
+          value={dateHiredFrom}
+          onChange={(e) => setDateHiredFrom(e.target.value)}
+          label="Date Hired From"
+        />
+      </div>
+
+
+      {/* ==========================================
+          DATE HIRED TO
+      ========================================== */}
+
+      <div className="contract-service-filter contract-service-date-filter">
+        <DatePicker
+          type="date"
+          className="contract-service-date-input"
+          value={dateHiredTo}
+          onChange={(e) => setDateHiredTo(e.target.value)}
+          label="Date Hired To"
+        />
       </div>
 
     </div>
