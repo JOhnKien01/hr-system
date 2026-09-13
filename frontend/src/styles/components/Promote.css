@@ -424,6 +424,12 @@
 }
 
 
+/* Keep the Plantilla selector visually separated from Position Title. */
+.promote-section  .promote-full-width {
+    margin-bottom: 14px;
+}
+
+
 /* =========================================================
    FIELD
 ========================================================= */
@@ -526,6 +532,444 @@
     font-size: 11px;
 
     line-height: 1.4;
+}
+
+
+/* =========================================================
+   SEARCHABLE COMBO FIELD (Plantilla Item Number, and the
+   shared style for Date of Promotion)
+========================================================= */
+
+.promote-combo-field {
+    position: relative;
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 6px;
+}
+
+
+.promote-combo-field label {
+    color: var(--text-secondary);
+
+    font-size: 12px;
+    font-weight: 600;
+}
+
+
+.promote-combo-input-wrap {
+    position: relative;
+}
+
+
+/* Base style shared by the text input (Plantilla search) and the
+   DatePicker's inner input */
+.promote-combo-input-wrap input,
+.promote-combo-input-wrap select {
+    width: 100%;
+    min-width: 0;
+
+    height: 40px;
+
+    box-sizing: border-box;
+
+    padding: 0 32px 0 11px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    background: var(--input-bg);
+    color: var(--text-primary);
+
+    font-family: Arial, sans-serif;
+    font-size: 13px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        background 0.2s ease;
+}
+
+
+.promote-combo-input-wrap select {
+    cursor: pointer;
+
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%235F5E5A' stroke-width='1.6'%3e%3cpath d='M5 7l5 5 5-5' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 14px;
+}
+
+
+.promote-combo-input-wrap input:focus,
+.promote-combo-input-wrap select:focus {
+    border-color: var(--primary-color);
+
+    box-shadow:
+        0 0 0 3px rgba(37, 99, 235, 0.10);
+}
+
+
+.promote-combo-input-wrap > input,
+.promote-combo-input-wrap input[type="date"],
+.promote-combo-input-wrap input[type="text"] {
+    padding-right: 11px;
+}
+
+
+.promote-combo-clear-btn {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 20px;
+    height: 20px;
+
+    padding: 0;
+
+    border: none;
+    border-radius: 50%;
+
+    background: transparent;
+    color: var(--text-muted);
+
+    cursor: pointer;
+
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+
+.promote-combo-clear-btn:hover {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+}
+
+
+.promote-combo-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--primary-color);
+    border-radius: 10px;
+
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+
+    list-style: none;
+
+    margin: 0;
+    padding: 6px;
+
+    max-height: 220px;
+    overflow-y: auto;
+
+    z-index: 100000;
+}
+
+
+.promote-combo-option {
+    padding: 9px 12px;
+
+    border-radius: 8px;
+
+    font-size: 13px;
+    color: var(--text-primary);
+
+    cursor: pointer;
+
+    transition: background 0.12s ease;
+}
+
+
+.promote-combo-option.highlighted,
+.promote-combo-option:hover {
+    background: var(--primary-light);
+    color: var(--primary-color);
+}
+
+
+.promote-combo-option.promote-combo-empty {
+    color: var(--text-muted);
+    cursor: default;
+    font-style: italic;
+}
+
+
+.promote-combo-option.promote-combo-empty:hover {
+    background: transparent;
+    color: var(--text-muted);
+}
+
+
+.promote-combo-dropdown::-webkit-scrollbar {
+    width: 7px;
+}
+
+
+.promote-combo-dropdown::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+
+.promote-combo-dropdown::-webkit-scrollbar-thumb {
+    background: var(--border-color);
+    border-radius: 999px;
+}
+
+
+/* =========================================================
+   EMPLOYMENT STATUS — copied 1:1 from AddForm's Employment
+   Status field styling (Addform.css: .field / .field-label /
+   .combo-field / .combo-dropdown / .combo-option), scoped
+   under a "promote-af-" prefix so it doesn't collide with
+   AddForm's own global class names.
+========================================================= */
+
+.promote-af-field {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+
+
+.promote-af-field-label {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    color: #5F5E5A;
+    font-weight: 500;
+    pointer-events: none;
+    transition: all 0.2s ease;
+    background: #FAFBFC;
+    padding: 0 5px;
+    z-index: 1;
+}
+
+
+.promote-af-field input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 56px;
+    padding: 20px 14px 8px;
+    border-radius: 14px;
+    border: 1.5px solid #D3D1C7;
+    background: #FAFBFC;
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    color: #2C2C2A;
+    transition:
+        border-color 0.18s ease,
+        box-shadow 0.18s ease;
+}
+
+
+.promote-af-field input:focus {
+    outline: none;
+    border-color: #378ADD;
+    box-shadow: 0 0 0 3px #E6F1FB;
+    background: #FAFBFC;
+}
+
+
+.promote-af-field input:focus + .promote-af-field-label,
+.promote-af-field input:not(:placeholder-shown) + .promote-af-field-label {
+    top: 2px;
+    left: 20px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #185FA5;
+    background: #d8e2f6;
+    border-radius: 6px;
+    padding: 1px 5px;
+    transform: translateY(-50%);
+}
+
+
+.promote-af-field input:focus + .promote-af-field-label.promote-af-field-label-empty {
+    top: 50%;
+    left: 14px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #5F5E5A;
+    background: #FAFBFC;
+    border-radius: 0;
+    padding: 0 5px;
+    transform: translateY(-50%);
+}
+
+
+.promote-af-field-label.promote-af-field-label-filled {
+    top: 2px;
+    left: 20px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #185FA5;
+    background: #d8e2f6;
+    border-radius: 6px;
+    padding: 1px 5px;
+    transform: translateY(-50%);
+}
+
+
+.promote-af-combo-field {
+    position: relative;
+    cursor: pointer;
+}
+
+
+.promote-af-input-shell {
+    position: relative;
+    height: 56px;
+}
+
+
+.promote-af-combo-field input {
+    cursor: pointer;
+    caret-color: transparent;
+}
+
+
+.promote-af-combo-dropdown {
+    position: static;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 6px;
+
+    background: #FFFFFF;
+    border: 1px solid #185FA5;
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(24, 95, 165, 0.18);
+    list-style: none;
+    padding: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+
+.promote-af-combo-option {
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    color: #2C2C2A;
+    cursor: pointer;
+    transition: background 0.12s ease;
+}
+
+
+.promote-af-combo-option.highlighted,
+.promote-af-combo-option:hover {
+    background: #E6F1FB;
+    color: #185FA5;
+}
+
+
+.promote-af-combo-dropdown::-webkit-scrollbar {
+    width: 8px;
+}
+
+
+.promote-af-combo-dropdown::-webkit-scrollbar-thumb {
+    background: #C7D9EA;
+    border-radius: 8px;
+}
+
+
+.promote-af-combo-dropdown::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+
+/* =========================================================
+   DATE OF PROMOTION
+   DatePicker uses its shared component classes, so scope the
+   AddForm date-field treatment to this Promote form.
+========================================================= */
+
+.promote-date-field .date-picker-field {
+    width: 100%;
+}
+
+
+.promote-date-field .date-picker-input {
+    height: 56px;
+
+    padding: 20px 48px 8px 14px;
+
+    border: 1.5px solid #D3D1C7;
+    border-radius: 14px;
+
+    background: #FAFBFC;
+    color: #2C2C2A;
+
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+}
+
+
+.promote-date-field .date-picker-input:hover,
+.promote-date-field .date-picker-input:focus {
+    border-color: #378ADD;
+}
+
+
+.promote-date-field .date-picker-input:focus {
+    box-shadow: 0 0 0 3px #E6F1FB;
+    background: #FAFBFC;
+}
+
+
+.promote-date-field .date-picker-label {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+
+    padding: 0 5px;
+
+    border-radius: 0;
+
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    background: #FAFBFC;
+    color: #5F5E5A;
+}
+
+
+.promote-date-field .date-picker-input:focus + .date-picker-label,
+.promote-date-field .date-picker-input:not(:placeholder-shown) + .date-picker-label {
+    top: 2px;
+    left: 20px;
+
+    padding: 1px 5px;
+
+    border-radius: 6px;
+
+    font-size: 13px;
+    font-weight: 500;
+    color: #185FA5;
+    background: #d8e2f6;
 }
 
 
@@ -707,6 +1151,11 @@
 }
 
 
+[data-theme="dark"] .promote-combo-input-wrap select {
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23AEB4BF' stroke-width='1.6'%3e%3cpath d='M5 7l5 5 5-5' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
+}
+
+
 /* =========================================================
    TABLET
 ========================================================= */
@@ -852,4 +1301,40 @@
         padding-left: 12px;
         padding-right: 12px;
     }
+}
+
+
+.promote-af-field input {
+    padding-right: 42px;
+}
+
+
+.promote-af-clear-btn {
+    position: absolute;
+    top: 28px;
+    right: 9px;
+    transform: translateY(-50%);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 20px;
+    height: 20px;
+    padding: 0;
+
+    border: none;
+    border-radius: 50%;
+
+    background: transparent;
+    color: #9ca3af;
+
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+
+.promote-af-clear-btn:hover {
+    background: #e5e7eb;
+    color: #374151;
 }
