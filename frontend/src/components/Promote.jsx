@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   X,
   UserRound,
@@ -8,6 +8,317 @@ import {
 import "../styles/components/Promote.css";
 import { getDropdownOptions } from "../api/employeeApi";
 import DatePicker from "../components/DatePicker";
+
+// Type-to-filter searchable combo field for Plantilla Item Number — mirrors
+// the search behavior of PlantillaComboField used in AddForm, restyled to
+// match Promote's own field/theme classes instead of AddForm's floating
+// label style.
+function PlantillaSearchField({
+  label,
+  value,
+  onSelect,
+  options,
+  placeholder = "Search Plantilla Item Number",
+  required = false,
+}) {
+  const [query, setQuery] = useState(() => {
+    const found = options.find((o) => String(o.value) === String(value));
+    return found ? found.label : "";
+  });
+  const [isOpen, setIsOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const wrapperRef = useRef(null);
+
+  // Keep displayed text in sync if `value` changes from outside (e.g. when
+  // promotion type is switched and the form resets).
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    const found = options.find((o) => String(o.value) === String(value));
+    setQuery(found ? found.label : "");
+  }
+
+  const filteredOptions = options.filter((o) =>
+    o.label.toLowerCase().includes(query.toLowerCase())
+  );
+
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const selectOption = (opt) => {
+    setQuery(opt.label);
+    onSelect(opt.value);
+    setIsOpen(false);
+    setHighlightedIndex(-1);
+  };
+
+  const handleClear = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setQuery("");
+    onSelect("");
+    setIsOpen(true);
+    setHighlightedIndex(-1);
+  };
+
+  const handleInputChange = (e) => {
+    const typed = e.target.value;
+    setQuery(typed);
+    setIsOpen(true);
+    setHighlightedIndex(-1);
+
+    const match = options.find(
+      (o) => o.label.toLowerCase() === typed.toLowerCase()
+    );
+    if (match) {
+      onSelect(match.value);
+    } else if (value) {
+      // Typed value no longer matches the currently selected item — clear
+      // the underlying selection until a new match/click happens.
+      onSelect("");
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (!isOpen) return;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setHighlightedIndex((prev) =>
+        Math.min(prev + 1, filteredOptions.length - 1)
+      );
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setHighlightedIndex((prev) => Math.max(prev - 1, 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (highlightedIndex >= 0 && filteredOptions[highlightedIndex]) {
+        selectOption(filteredOptions[highlightedIndex]);
+      }
+    } else if (e.key === "Escape") {
+      setIsOpen(false);
+    }
+  };
+
+  return (
+    <div className="promote-combo-field" ref={wrapperRef}>
+      <label>{label}</label>
+      <div className="promote-combo-input-wrap">
+        <input
+          type="text"
+          value={query}
+          onChange={handleInputChange}
+          onFocus={() => setIsOpen(true)}
+          onKeyDown={handleKeyDown}
+          autoComplete="off"
+          placeholder={placeholder}
+          required={required}
+        />
+        {query && (
+          <button
+            type="button"
+            className="promote-combo-clear-btn"
+            onClick={handleClear}
+            onMouseDown={(e) => e.preventDefault()}
+            aria-label={`Clear ${label}`}
+            tabIndex={-1}
+          >
+            <X size={14} />
+          </button>
+        )}
+      </div>
+
+      {isOpen && filteredOptions.length > 0 && (
+        <ul className="promote-combo-dropdown">
+          {filteredOptions.map((opt, index) => (
+            <li
+              key={opt.value}
+              className={
+                "promote-combo-option" +
+                (index === highlightedIndex ? " highlighted" : "")
+              }
+              onMouseDown={() => selectOption(opt)}
+              onMouseEnter={() => setHighlightedIndex(index)}
+            >
+              {opt.label}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {isOpen && query && filteredOptions.length === 0 && (
+        <ul className="promote-combo-dropdown">
+          <li className="promote-combo-option promote-combo-empty">
+            No matches found
+          </li>
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// Searchable combo field with a floating label, matching AddForm's field
+// styling while allowing the employment status to be typed or selected.
+function EmploymentStatusField({
+  label,
+  value,
+  onSelect,
+  options,
+  required = false,
+}) {
+  const [query, setQuery] = useState(() => {
+    const found = options.find((o) => String(o.value) === String(value));
+    return found ? found.label : "";
+  });
+  const [isOpen, setIsOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const wrapperRef = useRef(null);
+  const dropdownRef = useRef(null);
+
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    const found = options.find((o) => String(o.value) === String(value));
+    setQuery(found ? found.label : "");
+  }
+
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      dropdownRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }
+  }, [isOpen]);
+
+  const selectOption = (opt) => {
+    setQuery(opt.label);
+    onSelect(opt.value);
+    setIsOpen(false);
+    setHighlightedIndex(-1);
+  };
+
+  const handleClear = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setQuery("");
+    onSelect("");
+    setIsOpen(false);
+    setHighlightedIndex(-1);
+    wrapperRef.current?.querySelector("input")?.blur();
+  };
+
+  const handleKeyDown = (e) => {
+    if (!isOpen) return;
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setHighlightedIndex((prev) => Math.min(prev + 1, options.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setHighlightedIndex((prev) => Math.max(prev - 1, 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (highlightedIndex >= 0 && options[highlightedIndex]) {
+        selectOption(options[highlightedIndex]);
+      }
+    } else if (e.key === "Escape") {
+      setIsOpen(false);
+    }
+  };
+
+  const handleInputChange = (e) => {
+    const typed = e.target.value;
+    setQuery(typed);
+    setIsOpen(true);
+    setHighlightedIndex(-1);
+
+    const match = options.find(
+      (option) => option.label.toLowerCase() === typed.toLowerCase()
+    );
+    onSelect(match ? match.value : "");
+  };
+
+  const filteredOptions = options.filter((option) =>
+    option.label.toLowerCase().includes(query.toLowerCase())
+  );
+
+  return (
+    <label
+      className="promote-af-field promote-af-combo-field"
+      ref={wrapperRef}
+    >
+      <div className="promote-af-input-shell">
+        <input
+          value={query}
+          onChange={handleInputChange}
+          onFocus={() => setIsOpen(true)}
+          onKeyDown={handleKeyDown}
+          placeholder=" "
+          autoComplete="off"
+          required={required}
+        />
+        <span
+          className={`promote-af-field-label ${
+            query
+              ? "promote-af-field-label-filled"
+              : "promote-af-field-label-empty"
+          }`}
+        >
+          {label}
+        </span>
+
+        {query && (
+          <button
+            type="button"
+            className="promote-af-clear-btn"
+            onClick={handleClear}
+            onMouseDown={(event) => event.preventDefault()}
+            aria-label={`Clear ${label}`}
+            tabIndex={-1}
+          >
+            <X size={14} />
+          </button>
+        )}
+      </div>
+
+      {isOpen && filteredOptions.length > 0 && (
+        <ul ref={dropdownRef} className="promote-af-combo-dropdown">
+          {filteredOptions.map((opt, index) => (
+            <li
+              key={opt.value}
+              className={
+                "promote-af-combo-option" +
+                (index === highlightedIndex ? " highlighted" : "")
+              }
+              onMouseDown={() => selectOption(opt)}
+              onMouseEnter={() => setHighlightedIndex(index)}
+            >
+              {opt.label}
+            </li>
+          ))}
+        </ul>
+      )}
+    </label>
+  );
+}
 
 export default function PromoteForm({
   employee,
@@ -218,6 +529,15 @@ export default function PromoteForm({
       item?.operatingUnit
     );
 
+  // P/P/A Attribution now comes straight from the selected plantilla item —
+  // same auto-fill behavior as AddForm — instead of being user-selected.
+  const getPlantillaPpaAttribution = (item) =>
+    getValue(
+      item?.p_pa_attribute,
+      item?.ppa_attribution,
+      item?.p_p_a_attribution
+    );
+
   /* =========================================================
      FORM DATA
   ========================================================= */
@@ -281,6 +601,32 @@ export default function PromoteForm({
 
   const plantillaItems =
     dropdowns?.vacantPlantillaItems || [];
+
+  const plantillaOptions = useMemo(
+    () =>
+      plantillaItems.map((item) => ({
+        value: getPlantillaId(item),
+        label:
+          [
+            item?.office_code,
+            item?.position_code,
+            item?.item_number,
+            item?.plantilla_year,
+          ]
+            .filter(Boolean)
+            .join("-") || getPlantillaItemNumber(item),
+      })),
+    [plantillaItems]
+  );
+
+  const employmentStatusOptions = useMemo(
+    () =>
+      (dropdowns?.employmentStatuses || []).map((s) => ({
+        value: s.employment_status_name,
+        label: s.employment_status_name,
+      })),
+    [dropdowns]
+  );
 
   /* =========================================================
      SELECTED PLANTILLA
@@ -475,8 +821,12 @@ export default function PromoteForm({
           selectedItem?.operating_unit_id
         ),
 
+      // Auto-filled from the selected plantilla item, same as AddForm —
+      // no longer a user-selected dropdown value.
       ppaAttribution:
-        getEmployeePpaAttribution(),
+        getPlantillaPpaAttribution(
+          selectedItem
+        ),
     }));
 
     setError(null);
@@ -767,7 +1117,7 @@ export default function PromoteForm({
 
             <div className="promote-section-header">
               <h3>
-                Current Information
+                Current Employee Information
               </h3>
             </div>
 
@@ -846,9 +1196,9 @@ export default function PromoteForm({
                       </h3>
 
                       <p className="promote-section-description">
-                        Select the Plantilla Item
-                        Number. The connected
-                        position information will
+                        Type to search by Plantilla Item Number, then select from the dropdown. 
+                        The connected
+                        Plantilla information will
                         automatically be filled.
                       </p>
                     </div>
@@ -857,53 +1207,13 @@ export default function PromoteForm({
 
                   <div className="promote-field promote-full-width">
 
-                    <label>
-                      Plantilla Item Number
-                    </label>
-
-                    <select
-                      value={
-                        formData.plantillaId
-                      }
-                      onChange={(e) =>
-                        handlePlantillaSelect(
-                          e.target.value
-                        )
-                      }
+                    <PlantillaSearchField
+                      label="Plantilla Item Number"
+                      value={formData.plantillaId}
+                      onSelect={handlePlantillaSelect}
+                      options={plantillaOptions}
                       required
-                    >
-
-                      <option value="">
-                        Select Plantilla Item Number
-                      </option>
-
-                      {plantillaItems.map(
-                        (item) => (
-                          <option
-                            key={
-                              getPlantillaId(item)
-                            }
-                            value={
-                              getPlantillaId(item)
-                            }
-                          >
-                            {[
-                              item?.office_code,
-                              item?.position_code,
-                              item?.item_number,
-                              item?.plantilla_year,
-                            ]
-                              .filter(Boolean)
-                              .join("-") ||
-                              getPlantillaItemNumber(
-                                item
-                              )}
-                          </option>
-                        )
-                      )}
-
-                    </select>
-
+                    />
 
                   </div>
 
@@ -924,7 +1234,6 @@ export default function PromoteForm({
                               ) || "—"
                             : "—"
                         }
-                        placeholder="Select a Plantilla Item Number"
                         readOnly
                       />
 
@@ -1072,50 +1381,26 @@ export default function PromoteForm({
 
                     </div>
 
+                    {/* P/P/A ATTRIBUTION — auto-filled, read-only,
+                        same as AddForm (no more dropdown) */}
+
                     <div className="promote-field">
 
                       <label>
                         P/P/A Attribution
                       </label>
 
-                      <select
+                      <input
+                        type="text"
                         value={
-                          formData.ppaAttribution ||
-                          ""
+                          selectedPlantilla
+                            ? getPlantillaPpaAttribution(
+                                selectedPlantilla
+                              ) || "—"
+                            : formData.ppaAttribution || "—"
                         }
-                        onChange={(e) =>
-                          handleChange(
-                            "ppaAttribution",
-                            e.target.value
-                          )
-                        }
-                        required
-                      >
-                        <option value="">
-                          Select P/P/A Attribution
-                        </option>
-                        {[
-                          {
-                            value:
-                              "100000100001000",
-                            label:
-                              "100000100001000",
-                          },
-                          {
-                            value:
-                              "330100100001000",
-                            label:
-                              "330100100001000",
-                          },
-                        ].map((option) => (
-                          <option
-                            key={option.value}
-                            value={option.value}
-                          >
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                        readOnly
+                      />
 
                     </div>
 
@@ -1139,67 +1424,43 @@ export default function PromoteForm({
 
                   <div className="promote-grid">
 
-                    <div className="promote-field">
-
-                      <label>
-                        Date of Promotion
-                      </label>
+                    <div className="promote-combo-field promote-date-field">
 
                       <DatePicker
-                        type="date"
-                        value={
-                          formData.lastPromotionDate
-                        }
-                        onChange={(e) =>
-                          handleChange(
-                            "lastPromotionDate",
-                            e.target.value
-                          )
-                        }
-                        required
+                          label="Date of Promotion"
+                          type="date"
+                          value={
+                            formData.lastPromotionDate
+                          }
+                          onChange={(e) =>
+                            handleChange(
+                              "lastPromotionDate",
+                              e.target.value
+                            )
+                          }
+                          required
                       />
 
                     </div>
 
+                    {/* EMPLOYMENT STATUS — restyled to match AddForm's
+                        Employment Status field (click-to-select combo
+                        with floating label) instead of a native select */}
+
                     <div className="promote-field">
 
-                      <label>
-                        Employment Status
-                      </label>
-
-                      <select
-                        value={
-                          formData.employmentStatus ||
-                          ""
-                        }
-                        onChange={(e) =>
+                      <EmploymentStatusField
+                        label="Employment Status"
+                        value={formData.employmentStatus}
+                        onSelect={(val) =>
                           handleChange(
                             "employmentStatus",
-                            e.target.value
+                            val
                           )
                         }
+                        options={employmentStatusOptions}
                         required
-                      >
-                        <option value="">
-                          Select Employment Status
-                        </option>
-                        {(dropdowns?.employmentStatuses || []).map(
-                          (status) => (
-                            <option
-                              key={
-                                status.employment_status_id
-                              }
-                              value={
-                                status.employment_status_name
-                              }
-                            >
-                              {
-                                status.employment_status_name
-                              }
-                            </option>
-                          )
-                        )}
-                      </select>
+                      />
 
                     </div>
 
