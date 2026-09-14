@@ -66,7 +66,7 @@ const employeeQuery = `
       WHERE official_employment_id = oe.official_employment_id
     )
   LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
-  LEFT JOIN place_assignment pa ON pa.place_assignment_id = sr.place_of_assignment_id
+  LEFT JOIN place_assignment pa ON pa.place_assignment_id = pl.place_assignment_id
   LEFT JOIN area_code ac ON ac.area_id = pl.area_id
   LEFT JOIN area_type_code atc ON atc.area_type_id = pl.area_type_id
   LEFT JOIN position_level plv ON plv.position_level_id = pl.position_level_id
@@ -629,7 +629,7 @@ exports.getDashboardStats = async (req, res) => {
             FROM service_record sr_latest
             WHERE sr_latest.official_employment_id = oe.official_employment_id
           )
-        LEFT JOIN place_assignment pa ON pa.place_assignment_id = sr.place_of_assignment_id
+LEFT JOIN place_assignment pa ON pa.place_assignment_id = sr.place_of_assignment_id
         WHERE p.deleted_at IS NULL
         GROUP BY COALESCE(pa.place_name, 'Unassigned')
         ORDER BY count DESC, label
