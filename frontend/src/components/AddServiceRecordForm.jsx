@@ -3,7 +3,7 @@ import { Plus, Trash2, X } from "lucide-react";
 
 import { getDropdownOptions } from "../api/employeeApi";
 import DatePicker from "./DatePicker";
-import "../styles/components/PreviousServiceForm.css";
+import "../styles/components/AddServiceRecordForm.css";
 
 const createEmptyRow = () => ({
   dateFrom: "",
@@ -94,6 +94,9 @@ export default function PreviousServiceForm({ onClose, onSubmit }) {
 
   const statuses = dropdowns?.employmentStatuses || [];
   const places = dropdowns?.placesOfAssignment || [];
+  const designationOptions = [...new Set(
+    (dropdowns?.plantillaItems || []).map((item) => item.position_title).filter(Boolean),
+  )];
 
   return (
     <div className="previous-service-overlay" role="presentation">
@@ -147,7 +150,12 @@ export default function PreviousServiceForm({ onClose, onSubmit }) {
                       <DatePicker type="date" value={row.dateTo} onChange={(event) => updateCell(rowIndex, "dateTo", event.target.value)} />
                     </td>
                     <td>
-                      <input type="text" value={row.designation} onChange={(event) => updateCell(rowIndex, "designation", event.target.value)} aria-label={`Designation for record ${rowIndex + 1}`} />
+                      <select value={row.designation} onChange={(event) => updateCell(rowIndex, "designation", event.target.value)} disabled={loadingOptions} aria-label={`Designation for record ${rowIndex + 1}`}>
+                        <option value="">Select</option>
+                        {designationOptions.map((title) => (
+                          <option key={title} value={title}>{title}</option>
+                        ))}
+                      </select>
                     </td>
                     <td>
                       <select value={row.employmentStatusId} onChange={(event) => updateCell(rowIndex, "employmentStatusId", event.target.value)} disabled={loadingOptions} aria-label={`Status for record ${rowIndex + 1}`}>

@@ -4,7 +4,7 @@ import { Helmet } from "react-helmet-async";
 import "../styles/pages/ServiceRecord.css";
 
 import ServiceRecordTable from "../components/ServiceRecordTable";
-import PreviousServiceForm from "../components/PreviousServiceForm";
+import AddServiceRecordForm from "../components/AddServiceRecordForm";
 import { addPreviousServiceRecord, getServiceRecordHistory } from "../api/employeeApi";
 
 export default function ServiceRecord({ employeeId, refreshKey }) {
@@ -73,7 +73,7 @@ export default function ServiceRecord({ employeeId, refreshKey }) {
       </div>
 
       {showPreviousServiceForm && (
-        <PreviousServiceForm
+        <AddServiceRecordForm
           onClose={() => setShowPreviousServiceForm(false)}
           onSubmit={handlePreviousServiceSubmit}
         />
