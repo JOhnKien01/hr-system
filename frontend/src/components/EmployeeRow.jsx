@@ -8,6 +8,8 @@ export default function EmployeeRow({
   onContextMenu,
   onDelete,
   isDeleting = false,
+  isSelected = false,
+  onToggleSelect,
 }) {
 
   const navigate = useNavigate();
@@ -71,18 +73,68 @@ export default function EmployeeRow({
   };
 
 
+  // ==========================================
+  // SELECT CHECKBOX
+  //
+  // Lives in its own cell so clicking it never
+  // opens the profile — the cell stops the click
+  // before the row handler sees it.
+  // ==========================================
+
+  const handleSelectClick = (event) => {
+
+    event.stopPropagation();
+
+  };
+
+
+  const handleSelectChange = () => {
+
+    if (isDeleting) {
+      return;
+    }
+
+    onToggleSelect?.(row.employee_id);
+
+  };
+
+
   return (
 
     <tr
       className={
         "employee-row" +
         (row.is_currently_suspended ? " employee-row-suspended" : "") +
-        (isDeleting ? " employee-row-deleting" : "")
+        (isDeleting ? " employee-row-deleting" : "") +
+        (isSelected ? " employee-row-selected" : "")
       }
       onClick={handleRowClick}
       onContextMenu={handleRightClick}
       aria-busy={isDeleting}
+      aria-selected={isSelected}
     >
+
+      {/* ========================================
+          SELECT
+      ======================================== */}
+
+      <td
+        className="employee-select-cell"
+        onClick={handleSelectClick}
+        onContextMenu={(event) => event.stopPropagation()}
+      >
+
+        <input
+          type="checkbox"
+          className="employee-checkbox"
+          checked={isSelected}
+          disabled={isDeleting}
+          onChange={handleSelectChange}
+          aria-label={`Select ${row.full_name || "employee"}`}
+        />
+
+      </td>
+
 
       {/* ========================================
           EMPLOYEE DATA
@@ -114,8 +166,8 @@ export default function EmployeeRow({
           className="employee-delete-btn"
           title={
             isDeleting
-              ? "Deleting…"
-              : "Delete employee"
+              ? "Archiving…"
+              : "Archive employee"
           }
 
           disabled={isDeleting}
