@@ -434,7 +434,7 @@
 }
 
 .previous-service-combo-dropdown.opens-upward {
-  transform: translateY(-100%);
+  transform: translateY(20%);
 }
 
 .previous-service-combo-dropdown li {
