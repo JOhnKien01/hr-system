@@ -116,6 +116,139 @@
 }
 
 /* ==========================================
+   BULK ARCHIVE BAR
+   Appears only while rows are selected, so the
+   default page layout stays untouched.
+========================================== */
+
+.employees-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  flex-wrap: wrap;
+
+  gap: 12px;
+
+  padding: 10px 16px;
+
+  margin-bottom: 12px;
+
+  border: 1px solid var(--primary-color);
+
+  border-radius: 12px;
+
+  background: var(--primary-light, #e6f1fb);
+
+  animation: employeesBulkBarIn 0.16s ease-out;
+}
+
+@keyframes employeesBulkBarIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.employees-bulk-count {
+  color: var(--primary-color, #185fa5);
+
+  font-family: Arial, sans-serif;
+
+  font-size: 14px;
+
+  font-weight: 700;
+}
+
+.employees-bulk-actions {
+  display: flex;
+
+  align-items: center;
+
+  gap: 8px;
+}
+
+.employees-bulk-clear,
+.employees-bulk-archive {
+  display: inline-flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 7px;
+
+  height: 36px;
+
+  padding: 0 16px;
+
+  border-radius: 20px;
+
+  font-family: Arial, sans-serif;
+
+  font-size: 13px;
+
+  font-weight: 600;
+
+  cursor: pointer;
+
+  white-space: nowrap;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s ease;
+}
+
+.employees-bulk-clear {
+  border: 1px solid var(--border-color);
+
+  background: var(--bg-secondary);
+
+  color: var(--text-secondary);
+}
+
+.employees-bulk-clear:hover:not(:disabled) {
+  border-color: var(--primary-color);
+
+  color: var(--text-primary);
+}
+
+.employees-bulk-archive {
+  border: 1px solid #dc2626;
+
+  background: #dc2626;
+
+  color: #ffffff;
+}
+
+.employees-bulk-archive:hover:not(:disabled) {
+  background: #b91c1c;
+
+  border-color: #b91c1c;
+
+  box-shadow: 0 5px 12px rgba(220, 38, 38, 0.22);
+}
+
+.employees-bulk-archive:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.employees-bulk-clear:disabled,
+.employees-bulk-archive:disabled {
+  opacity: 0.6;
+
+  cursor: not-allowed;
+}
+
+/* ==========================================
    SEARCH
 ========================================== */
 
@@ -318,14 +451,18 @@
 
   table-layout: auto;
 
-  /* Column width distribution (9 cols: 8 data + 1 action) */
-  /* Plantilla | Position | Name | OpUnit | Place | Sex | Date | Status | Action */
+  /* Column width distribution (9 cols: select + 7 data + 1 action) */
+  /* Select | Plantilla | Position | Name | OpUnit | Place | Sex | Status | Action */
+  colgroup .col-select {
+    width: 3%;
+  }
+
   colgroup .col-plantilla {
-    width: 14%;
+    width: 13%;
   }
 
   colgroup .col-position {
-    width: 19%;
+    width: 18%;
   }
 
   colgroup .col-name {
@@ -333,11 +470,11 @@
   }
 
   colgroup .col-opunit {
-    width: 17%;
+    width: 16%;
   }
 
   colgroup .col-place {
-    width: 16%;
+    width: 15%;
   }
 
   colgroup .col-sex {
@@ -443,6 +580,43 @@
 }
 
 /* ==========================================
+   SELECT COLUMN
+========================================== */
+
+.employee-select-header,
+.employee-select-cell {
+  width: 44px;
+
+  padding-left: 12px !important;
+
+  padding-right: 4px !important;
+
+  text-align: center;
+
+  vertical-align: middle;
+}
+
+.employee-checkbox {
+  width: 16px;
+
+  height: 16px;
+
+  margin: 0;
+
+  accent-color: var(--primary-color, #185fa5);
+
+  cursor: pointer;
+
+  vertical-align: middle;
+}
+
+.employee-checkbox:disabled {
+  cursor: not-allowed;
+
+  opacity: 0.5;
+}
+
+/* ==========================================
    EMPLOYEE ROW
 ========================================== */
 
@@ -456,6 +630,14 @@
   background: var(--hover-bg);
 }
 
+.employee-row-selected td {
+  background: var(--primary-light, #e6f1fb);
+}
+
+.employee-row-selected:hover td {
+  background: var(--primary-light, #dbeafe);
+}
+
 .employee-row-suspended td {
   background: #fde5e5;
 }
@@ -463,6 +645,10 @@
 
 .employee-row-suspended:hover td {
   background: #ff8b8b;
+}
+
+.employee-row-deleting td {
+  opacity: 0.55;
 }
 
 .employees-table tbody tr:last-child td {
@@ -477,7 +663,7 @@
 ========================================== */
 
 /* Keep codes inside body cells — headers stay unbroken */
-.employees-table td:nth-child(1) {
+.employees-table td:nth-child(2) {
   word-break: break-all;
   overflow-wrap: break-word;
   max-width: 100px;
@@ -766,6 +952,36 @@
   color: #fca5a5;
 }
 
+:root[data-theme="dark"] .employees-bulk-bar {
+  border-color: var(--primary-color);
+
+  background: #1e293b;
+}
+
+:root[data-theme="dark"] .employees-bulk-count {
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .employees-bulk-archive {
+  border-color: #ef4444;
+
+  background: #ef4444;
+}
+
+:root[data-theme="dark"] .employees-bulk-archive:hover:not(:disabled) {
+  background: #dc2626;
+
+  border-color: #dc2626;
+}
+
+:root[data-theme="dark"] .employee-row-selected td {
+  background: #1e3a5f;
+}
+
+:root[data-theme="dark"] .employee-row-selected:hover td {
+  background: #24466e;
+}
+
 /* ==========================================
    RESPONSIVE — TABLET / NARROW DESKTOP
 ========================================== */
@@ -825,6 +1041,23 @@
     width: 100%;
   }
 
+  .employees-bulk-bar {
+    flex-direction: column;
+
+    align-items: stretch;
+
+    gap: 10px;
+  }
+
+  .employees-bulk-actions {
+    width: 100%;
+  }
+
+  .employees-bulk-clear,
+  .employees-bulk-archive {
+    flex: 1;
+  }
+
   .employees-table-wrapper {
     border-radius: 10px;
   }
@@ -839,6 +1072,15 @@
     padding: 12px 10px;
 
     font-size: 12px;
+  }
+
+  .employee-select-header,
+  .employee-select-cell {
+    width: 36px;
+
+    padding-left: 6px !important;
+
+    padding-right: 2px !important;
   }
 
   .employee-action-header {
