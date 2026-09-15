@@ -52,13 +52,21 @@ function ServiceComboField({ value, options, onSelect, ariaLabel, disabled, inva
     textareaRef.current.style.height = `${Math.max(34, textareaRef.current.scrollHeight)}px`;
   }, [query]);
 
+  const DROPDOWN_MAX_HEIGHT = 360;
+
   const updateDropdownPosition = () => {
     if (!wrapperRef.current) return;
     const bounds = wrapperRef.current.getBoundingClientRect();
+    const gap = 7;
+    const spaceBelow = window.innerHeight - bounds.bottom - gap;
+    const spaceAbove = bounds.top - gap;
+    const openUpward = spaceBelow < DROPDOWN_MAX_HEIGHT && spaceAbove > spaceBelow;
     setDropdownPosition({
       left: bounds.left,
-      top: bounds.bottom + 7,
+      top: openUpward ? bounds.bottom - gap : bounds.bottom + gap,
       width: Math.max(bounds.width, 300),
+      maxHeight: Math.max(120, openUpward ? spaceAbove : spaceBelow),
+      openUpward,
     });
   };
 
@@ -91,6 +99,11 @@ function ServiceComboField({ value, options, onSelect, ariaLabel, disabled, inva
     dropdownRef.current.style.left = `${dropdownPosition.left}px`;
     dropdownRef.current.style.top = `${dropdownPosition.top}px`;
     dropdownRef.current.style.width = `${dropdownPosition.width}px`;
+    dropdownRef.current.style.maxHeight = `${dropdownPosition.maxHeight}px`;
+    dropdownRef.current.classList.toggle(
+      "opens-upward",
+      !!dropdownPosition.openUpward,
+    );
   }, [dropdownPosition]);
 
   const selectOption = (option) => {
@@ -333,7 +346,9 @@ export default function PreviousServiceForm({ onClose, onSubmit }) {
 
   const statuses = dropdowns?.employmentStatuses || [];
   const designationOptions = [...new Set(
-    (dropdowns?.plantillaItems || []).map((item) => item.position_title).filter(Boolean),
+    (dropdowns?.positions || [])
+      .map((item) => item.position_title)
+      .filter(Boolean),
   )].map((title) => ({ value: title, label: title }));
   const statusOptions = statuses.map((status) => ({
     value: status.employment_status_id,
