@@ -17,6 +17,35 @@ function nullableDate(value) {
   return value && String(value).trim() ? value : null;
 }
 
+// Resolves a place-of-assignment value (free text or existing id) to a
+// place_assignment row id. If the name already exists it is reused; otherwise
+// a new row is inserted so the typed value is persisted.
+async function resolvePlaceOfAssignment(connection, value) {
+  if (value === undefined || value === null || String(value).trim() === '') return null;
+  const name = String(value).trim();
+
+  // Allow passing an existing numeric id directly (used by other callers).
+  if (/^\d+$/.test(name)) {
+    const [[existingById]] = await connection.query(
+      'SELECT place_assignment_id FROM place_assignment WHERE place_assignment_id = ?',
+      [Number(name)]
+    );
+    if (existingById) return existingById.place_assignment_id;
+  }
+
+  const [[existingByName]] = await connection.query(
+    'SELECT place_assignment_id FROM place_assignment WHERE place_name = ?',
+    [name]
+  );
+  if (existingByName) return existingByName.place_assignment_id;
+
+  const [created] = await connection.query(
+    'INSERT INTO place_assignment (place_name) VALUES (?)',
+    [name]
+  );
+  return created.insertId;
+}
+
 // Shared SELECT that joins a personnel row with employment, plantilla,
 // latest service record, eligibility, and contact details.
 const employeeQuery = `
@@ -475,6 +504,11 @@ exports.addPreviousServiceRecord = async (req, res) => {
     // Insert each historical record sequentially inside the transaction.
     const insertedIds = [];
     for (const record of normalizedRecords) {
+      const placeOfAssignmentId = await resolvePlaceOfAssignment(
+        connection,
+        record.placeOfAssignment ?? record.placeOfAssignmentId
+      );
+
       // Resolve employment status by id or by matching name.
       let employmentStatusId = record.employmentStatusId || null;
       if (!employmentStatusId && record.employmentStatusName) {
@@ -497,7 +531,7 @@ exports.addPreviousServiceRecord = async (req, res) => {
           record.designation,
           employmentStatusId,
           nullableSalary(record.salary),
-          record.placeOfAssignmentId || null,
+          placeOfAssignmentId,
           record.leaveWithoutPay || 'None',
           record.separationDate || null,
           record.separationCause || null,
@@ -521,10 +555,17 @@ exports.addPreviousServiceRecord = async (req, res) => {
 // =========================================================================
 
 exports.updateServiceRecord = async (req, res) => {
+  const connection = await pool.getConnection();
   try {
     const b = req.body;
-    // Ensure the row belongs to the given employee, then update all fields.
-    const [result] = await pool.query(
+    await connection.beginTransaction();
+
+    const placeOfAssignmentId = await resolvePlaceOfAssignment(
+      connection,
+      b.place_of_assignment_id ?? b.place_name
+    );
+
+    const [result] = await connection.query(
       `UPDATE service_record sr
        JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
        SET sr.date_from = ?,
@@ -543,7 +584,7 @@ exports.updateServiceRecord = async (req, res) => {
         b.designation || null,
         b.employment_status_id || null,
         nullableSalary(b.salary),
-        b.place_of_assignment_id || null,
+        placeOfAssignmentId,
         b.leave_without_pay || 'None',
         b.separation_date || null,
         b.separation_cause || null,
@@ -551,9 +592,20 @@ exports.updateServiceRecord = async (req, res) => {
         req.params.id,
       ]
     );
-    if (!result.affectedRows) return res.status(404).json({ error: 'Service record entry not found' });
+
+    if (!result.affectedRows) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Service record entry not found' });
+    }
+
+    await connection.commit();
     res.json({ message: 'Service record updated successfully' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    await connection.rollback();
+    res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
+  }
 };
 
 // =========================================================================

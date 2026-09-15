@@ -11,7 +11,7 @@ const createEmptyRow = () => ({
   designation: "",
   employmentStatusId: "",
   salary: "",
-  placeOfAssignmentId: "",
+  station: "",
   leaveWithoutPay: "None",
   separationDate: "",
   separationCause: "",
@@ -59,6 +59,14 @@ export default function PreviousServiceForm({ onClose, onSubmit }) {
     setError(null);
   };
 
+  const extractSalary = (input) => {
+    if (!input || typeof input !== 'string') return null;
+    const cleanInput = input.replace(/,/g, '');
+    const matches = cleanInput.match(/\d+(?:\.\d+)?/g);
+    if (!matches) return null;
+    return Number(matches[matches.length - 1]);
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (rows.some((row) => !row.dateFrom || !row.designation)) {
@@ -70,15 +78,23 @@ export default function PreviousServiceForm({ onClose, onSubmit }) {
       return;
     }
 
+    // Validate salary
+    for (const row of rows) {
+      if (row.salary && extractSalary(row.salary) === null) {
+        setError(`Invalid salary value: "${row.salary}"`);
+        return;
+      }
+    }
+
     setSaving(true);
     setError(null);
     try {
       await onSubmit({
         records: rows.map((row) => ({
           ...row,
-          salary: row.salary.trim() ? Number(row.salary.replace(/,/g, "")) : null,
+          salary: row.salary.trim() ? extractSalary(row.salary) : null,
+          placeOfAssignment: row.station.trim() || null,
           employmentStatusId: row.employmentStatusId || null,
-          placeOfAssignmentId: row.placeOfAssignmentId || null,
           dateTo: row.dateTo || null,
           separationDate: row.separationDate || null,
           separationCause: row.separationCause || null,
@@ -93,7 +109,6 @@ export default function PreviousServiceForm({ onClose, onSubmit }) {
   };
 
   const statuses = dropdowns?.employmentStatuses || [];
-  const places = dropdowns?.placesOfAssignment || [];
   const designationOptions = [...new Set(
     (dropdowns?.plantillaItems || []).map((item) => item.position_title).filter(Boolean),
   )];
@@ -169,12 +184,7 @@ export default function PreviousServiceForm({ onClose, onSubmit }) {
                       <input type="text" value={row.salary} onChange={(event) => updateCell(rowIndex, "salary", event.target.value)} aria-label={`Salary for record ${rowIndex + 1}`} />
                     </td>
                     <td>
-                      <select value={row.placeOfAssignmentId} onChange={(event) => updateCell(rowIndex, "placeOfAssignmentId", event.target.value)} disabled={loadingOptions} aria-label={`Station for record ${rowIndex + 1}`}>
-                        <option value="">Select</option>
-                        {places.map((place) => (
-                          <option key={place.place_id} value={place.place_id}>{place.place_name}</option>
-                        ))}
-                      </select>
+                      <input type="text" value={row.station} onChange={(event) => updateCell(rowIndex, "station", event.target.value)} aria-label={`Station for record ${rowIndex + 1}`} placeholder="Type station" />
                     </td>
                     <td>
                       <input type="text" value={row.leaveWithoutPay} onChange={(event) => updateCell(rowIndex, "leaveWithoutPay", event.target.value)} aria-label={`Leave without pay for record ${rowIndex + 1}`} />
