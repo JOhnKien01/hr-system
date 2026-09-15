@@ -11,7 +11,9 @@
 }
 
 .previous-service-modal {
-  width: min(100%, 1480px);
+  /* Fixed desktop width, responsive only when the screen is smaller. */
+  width: 1480px;
+  max-width: calc(100vw - 36px);
   max-height: 90vh;
   overflow-y: auto;
   overflow-x: hidden;
@@ -146,26 +148,50 @@
 }
 
 /* ==========================================
-   COLUMN WIDTHS
-   Defined once via <colgroup> so both header
-   rows (colspan row + subheader row) line up
-   with the body — nth-child can't do this
-   reliably once the two header rows have a
-   different number of cells.
+   FIXED COLUMN WIDTHS
+
+   Widths remain fixed.
+   Height is allowed to grow based on content.
 ========================================== */
 
-.ps-col-num       { width: 40px; }
-.ps-col-date      { width: 168px; }
-.ps-col-designation { width: 170px; }
-.ps-col-status    { width: 130px; }
-.ps-col-salary    { width: 110px; }
-.ps-col-station   { width: 190px; }
-.ps-col-leave     { width: 90px; }
-.ps-col-cause     { width: 150px; }
-.ps-col-actions   { width: 48px; }
+.ps-col-num {
+  width: 30px;
+}
+
+.ps-col-date {
+  width: 185px;
+}
+
+.ps-col-designation {
+  width: 170px;
+}
+
+.ps-col-status {
+  width: 130px;
+}
+
+.ps-col-salary {
+  width: 110px;
+}
+
+.ps-col-station {
+  width: 190px;
+}
+
+.ps-col-leave {
+  width: 90px;
+}
+
+.ps-col-cause {
+  width: 150px;
+}
+
+.ps-col-actions {
+  width: 48px;
+}
 
 /* ==========================================
-   HEADER — GROUPED, TWO ROWS
+   HEADER
 ========================================== */
 
 .previous-service-table thead th {
@@ -224,6 +250,14 @@
    BODY
 ========================================== */
 
+/*
+ * IMPORTANT:
+ * Do NOT set a fixed height on tbody rows/cells.
+ *
+ * The tallest content in the row determines the row
+ * height automatically.
+ */
+
 .previous-service-table tbody td {
   padding: 8px;
   text-align: center;
@@ -248,22 +282,32 @@
 
 /* ==========================================
    INPUTS
+
+   Width is always 100% of the fixed column.
+
+   Height is NOT max-limited because the JSX
+   automatically grows the textareas according
+   to their content.
 ========================================== */
 
 .previous-service-table input,
 .previous-service-table textarea,
 .previous-service-table select {
+  display: block;
   width: 100%;
-  height: 34px;
+  min-width: 0;
+  min-height: 34px;
   box-sizing: border-box;
-  padding: 0 8px;
+  margin: 0;
+  padding: 7px 8px;
   border: 1px solid transparent;
   border-radius: 6px;
   outline: none;
   background: transparent;
   color: var(--text-primary);
-  font: 13px Arial, sans-serif;
+  font: 13px/18px Arial, sans-serif;
   text-align: center;
+  vertical-align: middle;
   text-overflow: ellipsis;
   transition:
     background 0.15s ease,
@@ -271,8 +315,12 @@
     box-shadow 0.15s ease;
 }
 
-.previous-service-table select {
-  padding-right: 20px;
+.previous-service-table input::placeholder,
+.previous-service-table textarea::placeholder {
+  color: #9ca3af;
+  opacity: 1;
+  font: 13px/18px Arial, sans-serif;
+  text-align: center;
 }
 
 .previous-service-table input:hover,
@@ -302,10 +350,17 @@
   box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.14);
 }
 
-/* Custom combo dropdown, matching Addform's searchable field behavior. */
+/* ==========================================
+   SEARCHABLE COMBO
+
+   The wrapper has a minimum control height,
+   but the textarea itself is allowed to grow.
+========================================== */
+
 .previous-service-combo {
   position: relative;
   width: 100%;
+  min-height: 34px;
 }
 
 .previous-service-combo input {
@@ -314,9 +369,10 @@
 
 .previous-service-combo textarea,
 .previous-service-text-field {
+  width: 100%;
   min-height: 34px;
   height: 34px;
-  padding: 8px;
+  padding: 7px 8px;
   overflow: hidden;
   resize: none;
   line-height: 18px;
@@ -338,7 +394,7 @@
 
 .previous-service-combo-clear {
   position: absolute;
-  top: 50%;
+  top: 17px;
   right: 4px;
   display: flex;
   align-items: center;
@@ -358,6 +414,10 @@
   background: var(--hover-bg);
   color: var(--text-primary);
 }
+
+/* ==========================================
+   DROPDOWN
+========================================== */
 
 .previous-service-combo-dropdown {
   position: fixed;
@@ -412,13 +472,58 @@
   background: transparent;
 }
 
-.previous-service-table .date-picker-input {
+/* Replace the DATE PICKER section with this */
+
+.previous-service-table .date-picker-field {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
   height: 34px;
-  padding: 0 30px 0 8px;
+  min-height: 34px;
+  margin: 0;
+}
+
+.previous-service-table .date-picker-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  min-height: 34px;
+  margin: 0;
+}
+
+.previous-service-table .date-picker-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  min-height: 34px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 7px 30px 7px 6px;
+  border: 1px solid transparent;
   border-radius: 6px;
-  font-size: 13px;
+  outline: none;
   background: transparent;
-  border-color: transparent;
+  color: var(--text-primary);
+  font: 13px/18px Arial, sans-serif;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.previous-service-table .date-picker-input::placeholder {
+  color: #9ca3af;
+  opacity: 1;
+  font: 13px/18px Arial, sans-serif;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .previous-service-table .date-picker-input:hover,
@@ -427,24 +532,22 @@
   border-color: #1767ad;
 }
 
-.previous-service-table .date-picker-field,
-.previous-service-table .date-picker-input-wrapper {
-  width: 100%;
-}
-
-.previous-service-table .date-picker-field,
-.previous-service-table .date-picker-input-wrapper,
-.previous-service-table .date-picker-input {
-  height: 100%;
-  min-height: 34px;
-}
-
 .previous-service-table .date-picker-icon {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  right: 3px;
+  transform: translateY(-50%);
 }
+
+/* ==========================================
+   ROW NUMBER / ACTIONS
+========================================== */
 
 .previous-service-row-number {
   color: var(--text-muted);
@@ -459,9 +562,13 @@
   width: 30px;
   height: 30px;
   padding: 0;
-  color: #b42318;
   margin: 0 auto;
+  color: #b42318;
 }
+
+/* ==========================================
+   FOOTER ACTIONS
+========================================== */
 
 .previous-service-actions {
   position: sticky;
@@ -506,11 +613,31 @@
 }
 
 @media (max-width: 700px) {
-  .previous-service-overlay { padding: 8px; }
-  .previous-service-modal { max-height: 96vh; }
-  .previous-service-header { padding: 16px; }
-  .previous-service-form { padding: 12px; }
-  .previous-service-actions { flex-direction: column-reverse; margin: 0 -12px -12px; }
+  .previous-service-overlay {
+    padding: 8px;
+  }
+
+  .previous-service-modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: 96vh;
+  }
+
+  .previous-service-header {
+    padding: 16px;
+  }
+
+  .previous-service-form {
+    padding: 12px;
+  }
+
+  .previous-service-actions {
+    flex-direction: column-reverse;
+    margin: 0 -12px -12px;
+  }
+
   .previous-service-cancel,
-  .previous-service-save { width: 100%; }
+  .previous-service-save {
+    width: 100%;
+  }
 }
