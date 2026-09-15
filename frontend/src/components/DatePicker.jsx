@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronUp, ChevronDown, CalendarDays } from "lucide-react";
+import { ChevronUp, ChevronDown, CalendarDays, AlertCircle } from "lucide-react";
 import { createPortal } from "react-dom";
 import "../styles/components/DatePicker.css";
 
@@ -140,6 +140,7 @@ export default function DatePicker({
     onChange,
     placeholder = " ",
     defaultDate = new Date(),
+    error,
 }) {
     const inputId = useId();
     const initialDate = parseDate(value);
@@ -689,7 +690,11 @@ const handleSelectDefault = () => {
     ========================================================= */
 
     return (
-        <div className="date-picker-field">
+        <div
+            className={`date-picker-field${
+                error ? " date-picker-invalid" : ""
+            }`}
+        >
 
             {/* =================================================
                 MAIN INPUT
@@ -699,6 +704,7 @@ const handleSelectDefault = () => {
 
                 <input
                     id={inputId}
+                    name={name}
                     type="text"
                     value={inputValue}
                     placeholder={placeholder}
@@ -744,6 +750,12 @@ const handleSelectDefault = () => {
 
             </div>
 
+            {error && (
+                <span className="field-error-icon" tabIndex={0}>
+                    <AlertCircle size={16} />
+                    <span className="field-error-tooltip">{error}</span>
+                </span>
+            )}
 
             {/* =================================================
                 PICKER

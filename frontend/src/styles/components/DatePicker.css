@@ -694,6 +694,72 @@
 
 
 /* =========================================================
+   INVALID / ERROR STATE
+========================================================= */
+
+.date-picker-field.date-picker-invalid .date-picker-input {
+  border-color: #DC2626;
+  background: #f7f8fa;
+}
+
+.date-picker-field.date-picker-invalid .date-picker-input:focus {
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+}
+
+.date-picker-field .field-error-icon {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  background: #FFFFFF;
+  border-radius: 50%;
+  color: #DC3545;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  z-index: 2;
+}
+
+.date-picker-field .field-error-tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: -8px;
+  background: #DC3545;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.date-picker-field .field-error-tooltip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 16px;
+  border: 5px solid transparent;
+  border-top-color: #DC3545;
+}
+
+.date-picker-field .field-error-icon:hover .field-error-tooltip,
+.date-picker-field .field-error-icon:focus .field-error-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+
+/* =========================================================
    MOBILE
 ========================================================= */
 
