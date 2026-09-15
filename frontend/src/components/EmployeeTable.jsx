@@ -12,6 +12,9 @@ export default function EmployeeTable({
   emptyMessage = "No employee records found.",
   onDelete,
   deletingIds,
+  selectedIds,
+  onToggleSelect,
+  onToggleSelectAll,
 }) {
 
   const navigate = useNavigate();
@@ -25,6 +28,42 @@ export default function EmployeeTable({
 
   const contextMenuRef =
     useRef(null);
+
+
+  const selectAllRef = useRef(null);
+
+
+  // ==========================================
+  // SELECTION SUMMARY
+  //
+  // Based on the CURRENTLY VISIBLE rows, so the
+  // header checkbox reflects what the user can
+  // actually see after filtering.
+  // ==========================================
+
+  const selectableRows = data.filter(
+    (row) => !deletingIds?.has(row.employee_id)
+  );
+
+  const selectedVisibleCount = selectableRows.filter(
+    (row) => selectedIds?.has(row.employee_id)
+  ).length;
+
+  const allVisibleSelected =
+    selectableRows.length > 0 &&
+    selectedVisibleCount === selectableRows.length;
+
+  const someVisibleSelected =
+    selectedVisibleCount > 0 && !allVisibleSelected;
+
+
+  useEffect(() => {
+
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someVisibleSelected;
+    }
+
+  }, [someVisibleSelected]);
 
 
   // ==========================================
@@ -190,6 +229,31 @@ export default function EmployeeTable({
 
 
   // ==========================================
+  // SELECT FROM CONTEXT MENU
+  // ==========================================
+
+  const handleContextSelect = () => {
+
+    const employee =
+      contextMenu?.employee;
+
+
+    setContextMenu(null);
+
+
+    if (!employee) {
+      return;
+    }
+
+
+    onToggleSelect?.(
+      employee.employee_id
+    );
+
+  };
+
+
+  // ==========================================
   // DELETE FROM CONTEXT MENU
   // ==========================================
 
@@ -288,6 +352,7 @@ export default function EmployeeTable({
           <table className="employees-table">
 
             <colgroup>
+              <col className="col-select" />
               <col className="col-plantilla" />
               <col className="col-position" />
               <col className="col-name" />
@@ -305,6 +370,34 @@ export default function EmployeeTable({
             <thead>
 
               <tr>
+
+                <th className="employee-select-header">
+
+                  <input
+                    ref={selectAllRef}
+                    type="checkbox"
+                    className="employee-checkbox"
+                    checked={allVisibleSelected}
+                    disabled={selectableRows.length === 0}
+                    onChange={() =>
+                      onToggleSelectAll?.(
+                        !allVisibleSelected
+                      )
+                    }
+                    aria-label={
+                      allVisibleSelected
+                        ? "Clear selection"
+                        : "Select all employees"
+                    }
+                    title={
+                      allVisibleSelected
+                        ? "Clear selection"
+                        : "Select all"
+                    }
+                  />
+
+                </th>
+
 
                 {columns.map((column) => (
 
@@ -335,7 +428,7 @@ export default function EmployeeTable({
 
                   <td
                     colSpan={
-                      columns.length + 1
+                      columns.length + 2
                     }
                     className="no-data"
                   >
@@ -370,6 +463,16 @@ export default function EmployeeTable({
                         row.employee_id
                       ) || false
                     }
+
+                    isSelected={
+                      selectedIds?.has(
+                        row.employee_id
+                      ) || false
+                    }
+
+                    onToggleSelect={
+                      onToggleSelect
+                    }
                   />
 
                 ))
@@ -380,7 +483,7 @@ export default function EmployeeTable({
 
                   <td
                     colSpan={
-                      columns.length + 1
+                      columns.length + 2
                     }
                     className="no-data"
                   >
@@ -462,12 +565,34 @@ export default function EmployeeTable({
           </button>
 
 
+          {/* SELECT */}
+
+          <button
+            type="button"
+            onClick={handleContextSelect}
+          >
+
+            <span className="context-menu-icon">
+              ☑
+            </span>
+
+            <span>
+              {selectedIds?.has(
+                contextMenu.employee?.employee_id
+              )
+                ? "Deselect"
+                : "Select"}
+            </span>
+
+          </button>
+
+
           {/* DIVIDER */}
 
           <div className="context-menu-divider" />
 
 
-          {/* DELETE */}
+          {/* ARCHIVE */}
 
           <button
             type="button"
@@ -484,7 +609,7 @@ export default function EmployeeTable({
             </span>
 
             <span>
-              Delete
+              Archive
             </span>
 
           </button>

@@ -5,6 +5,10 @@ import EmployeeTable from "../components/EmployeeTable";
 import EmployeeToolbar from "../components/EmployeeToolbar";
 import EmployeeLoader from "../components/EmployeeLoader";
 import ConfirmDialog from "../components/ConfirmDialog";
+import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
+import SuccessModal from "../components/SuccessModal";
+
+import { Archive, X } from "lucide-react";
 
 import {
   getAllEmployees,
@@ -76,12 +80,29 @@ export default function EmployeesPage() {
 
   const [error, setError] = useState(null);
 
-  // Employee IDs currently being deleted — lets the table/row disable or
+  // Employee IDs currently being archived — lets the table/row disable or
   // gray itself out mid-request instead of the click feeling like a no-op.
   const [deletingIds, setDeletingIds] = useState(() => new Set());
 
-  // Employee pending deletion — shown in ConfirmDialog
+  // Employee pending archive — shown in ConfirmDialog
   const [employeeToDelete, setEmployeeToDelete] = useState(null);
+
+  // ==========================================
+  // MULTIPLE ARCHIVE STATE
+  //
+  // selectedIds holds every checked employee.
+  // The bulk bar only appears once at least one
+  // row is selected, so the page looks unchanged
+  // during normal browsing.
+  // ==========================================
+
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+
+  const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
+
+  const [archivingSelected, setArchivingSelected] = useState(false);
+
+  const [archiveResult, setArchiveResult] = useState(null);
 
   const [operatingUnitOptions, setOperatingUnitOptions] = useState([]);
 
@@ -191,8 +212,14 @@ export default function EmployeesPage() {
           (employee) => employee.employee_id !== employeeId,
         ),
       );
+
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(employeeId);
+        return next;
+      });
     } catch (err) {
-      alert(`Failed to delete employee: ${err.message}`);
+      alert(`Failed to archive employee: ${err.message}`);
     } finally {
       setDeletingIds((prev) => {
         const next = new Set(prev);
@@ -275,6 +302,101 @@ export default function EmployeesPage() {
       matchesSex
     );
   });
+
+  // ==========================================
+  // SELECTION
+  //
+  // Toggling "select all" only affects the rows
+  // currently visible, so a filtered view never
+  // silently archives records the user can't see.
+  // ==========================================
+
+  const toggleSelect = (employeeId) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+
+      if (next.has(employeeId)) {
+        next.delete(employeeId);
+      } else {
+        next.add(employeeId);
+      }
+
+      return next;
+    });
+  };
+
+  const toggleSelectAll = (shouldSelect) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+
+      filteredEmployees.forEach((employee) => {
+        if (shouldSelect) {
+          next.add(employee.employee_id);
+        } else {
+          next.delete(employee.employee_id);
+        }
+      });
+
+      return next;
+    });
+  };
+
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+  };
+
+  const selectedCount = selectedIds.size;
+
+  // ==========================================
+  // ARCHIVE SELECTED
+  //
+  // Each record is archived individually so one
+  // failure doesn't discard the rest — successful
+  // IDs leave the list, failed ones stay selected
+  // so the user can retry.
+  // ==========================================
+
+  const confirmArchiveSelected = async () => {
+    const targetIds = Array.from(selectedIds);
+
+    setArchivingSelected(true);
+    setDeletingIds((prev) => new Set([...prev, ...targetIds]));
+
+    const archivedIds = [];
+    const failedIds = [];
+
+    for (const employeeId of targetIds) {
+      try {
+        await deleteEmployee(employeeId);
+        archivedIds.push(employeeId);
+      } catch (err) {
+        console.error(`Failed to archive employee ${employeeId}:`, err);
+        failedIds.push(employeeId);
+      }
+    }
+
+    setEmployees((currentEmployees) =>
+      currentEmployees.filter(
+        (employee) => !archivedIds.includes(employee.employee_id),
+      ),
+    );
+
+    setDeletingIds((prev) => {
+      const next = new Set(prev);
+      targetIds.forEach((employeeId) => next.delete(employeeId));
+      return next;
+    });
+
+    setSelectedIds(new Set(failedIds));
+
+    setArchivingSelected(false);
+    setShowArchiveConfirm(false);
+
+    setArchiveResult({
+      archived: archivedIds.length,
+      failed: failedIds.length,
+    });
+  };
 
   // ==========================================
   // TOTAL EMPLOYEE COUNT
@@ -455,6 +577,42 @@ export default function EmployeesPage() {
             />
 
             {/* ==================================
+              BULK ARCHIVE BAR
+            ================================== */}
+
+            {selectedCount > 0 && (
+              <div className="employees-bulk-bar">
+                <span className="employees-bulk-count">
+                  {selectedCount} selected
+                </span>
+
+                <div className="employees-bulk-actions">
+                  <button
+                    type="button"
+                    className="employees-bulk-clear"
+                    onClick={clearSelection}
+                    disabled={archivingSelected}
+                  >
+                    <X size={15} />
+                    Clear
+                  </button>
+
+                  <button
+                    type="button"
+                    className="employees-bulk-archive"
+                    onClick={() => setShowArchiveConfirm(true)}
+                    disabled={archivingSelected}
+                  >
+                    <Archive size={15} />
+                    {archivingSelected
+                      ? "Archiving…"
+                      : `Archive ${selectedCount}`}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ==================================
               ERROR
           ================================== */}
 
@@ -474,6 +632,9 @@ export default function EmployeesPage() {
                 loading={loading}
                 onDelete={(employee) => setEmployeeToDelete(employee)}
                 deletingIds={deletingIds}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleSelect}
+                onToggleSelectAll={toggleSelectAll}
               />
             )}
 
@@ -490,13 +651,13 @@ export default function EmployeesPage() {
 
             <ConfirmDialog
               open={Boolean(employeeToDelete)}
-              title="Delete Employee"
+              title="Archive Employee"
               message={
                 employeeToDelete
-                  ? `Are you sure you want to delete ${employeeToDelete.full_name}? This action cannot be undone.`
+                  ? `Are you sure you want to archive ${employeeToDelete.full_name}? This removes the record from active employees and can be restored by an administrator.`
                   : ""
               }
-              confirmLabel="Delete"
+              confirmLabel="Archive"
               busy={employeeToDelete && deletingIds.has(employeeToDelete.employee_id)}
               onConfirm={() => {
                 if (employeeToDelete) {
@@ -506,9 +667,45 @@ export default function EmployeesPage() {
               }}
               onCancel={() => setEmployeeToDelete(null)}
             />
+
+            {/* ==================================
+              BULK ARCHIVE VERIFICATION
+              Type-to-confirm, so a multi-record
+              action can't fire by accident.
+          ================================== */}
+
+            <ArchiveConfirmDialog
+              open={showArchiveConfirm}
+              count={selectedCount}
+              itemLabel="employee record"
+              itemLabelPlural="employee records"
+              busy={archivingSelected}
+              onConfirm={confirmArchiveSelected}
+              onCancel={() => setShowArchiveConfirm(false)}
+            />
           </div>
         </div>
       )}
+
+      {/* ======================================
+          ARCHIVE RESULT
+      ====================================== */}
+
+      <SuccessModal
+        open={Boolean(archiveResult)}
+        title="Records Archived"
+        message={
+          archiveResult
+            ? archiveResult.failed > 0
+              ? `${archiveResult.archived} archived, ${archiveResult.failed} could not be archived.`
+              : `${archiveResult.archived} ${
+                  archiveResult.archived === 1 ? "record has" : "records have"
+                } been archived successfully.`
+            : ""
+        }
+        autoCloseMs={2000}
+        onClose={() => setArchiveResult(null)}
+      />
     </>
   );
 }
