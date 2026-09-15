@@ -234,7 +234,7 @@ exports.getDropdownOptions = async (req, res) => {
   try {
     // Reference data + plantilla lists used to populate form selects.
     // vacantPlantillaItems = items NOT held by a non-deleted official employee.
-    const [[employmentStatuses], [operatingUnits], [placesOfAssignment], [vacantPlantillaItems], [plantillaItems]] = await Promise.all([
+    const [[employmentStatuses], [operatingUnits], [placesOfAssignment], [vacantPlantillaItems], [plantillaItems], [positions]] = await Promise.all([
       pool.query(`SELECT employment_status_id, status_initial,
         status_name AS employment_status_name FROM employment_statuses`),
       pool.query('SELECT operating_unit_id, operating_unit_initial, operating_unit_name FROM operating_unit'),
@@ -281,8 +281,11 @@ exports.getDropdownOptions = async (req, res) => {
         LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
         LEFT JOIN place_assignment pa2 ON pa2.place_assignment_id = pl.place_assignment_id
         ORDER BY pos.position_code, pl.item_number`),
+        pool.query(`SELECT pos.position_id, pos.position_code, pos.position_title
+        FROM positions pos
+        ORDER BY pos.position_title`),
     ]);
-      res.json({ employmentStatuses, operatingUnits, placesOfAssignment, vacantPlantillaItems, plantillaItems });
+      res.json({ employmentStatuses, operatingUnits, placesOfAssignment, vacantPlantillaItems, plantillaItems, positions });
   } catch (err) { res.status(500).json({ error: err.message }); }
 };
 
