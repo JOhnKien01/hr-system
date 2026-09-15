@@ -1,0 +1,331 @@
+/**
+ * Reusable validation helpers for the HRIS application.
+ *
+ * Every rule in this file is derived from the actual MySQL schema
+ * (information_schema), backend controllers, and the application's
+ * established field requirements (mirroring ContractServiceAddForm patterns).
+ *
+ * Design
+ * ------
+ * • `validateField(name, value, context)` validates a single field.
+ * • `validateForm(formData, context)` validates all fields and returns
+ *   `{ fields, isValid }` where `fields` is a `{ fieldName: message }` map.
+ * • `buildPayload(formData)` trims whitespace, normalises TIN, and
+ *   attaches any constant payload keys.
+ * • `mapServerFieldErrors(serverFields)` converts snake_case backend
+ *   error keys to the camelCase keys used by the React form state.
+ * • `focusFirstError(fieldNames)` scrolls to and focuses the first
+ *   invalid field in the DOM.
+ *
+ * Context object (second arg to validateField / validateForm)
+ * ------
+ * `context.dropdowns` — the dropdown options object returned by
+ * `getDropdownOptions()`, needed to validate FK-backed combo fields
+ * (plantillaId, employmentStatusId).  Pass `null` when no dynamic
+ * options are required.
+ */
+
+// ── DB-derived constants ──────────────────────────────────────────────────────
+
+const FIELD_LABELS = {
+  lastName: "Last name",
+  firstName: "First name",
+  middleName: "Middle name",
+  sex: "Sex",
+  civilStatus: "Civil status",
+  citizenship: "Citizenship",
+  dateOfBirth: "Date of birth",
+  tin: "TIN",
+  eligibility: "Eligibility",
+  emailAddress: "Email address",
+  mobileNumber: "Mobile number",
+  residentialAddress: "Residential address",
+  plantillaId: "Plantilla item",
+  employmentStatusId: "Employment status",
+  step: "Step",
+};
+
+const REQUIRED_FIELDS = new Set([
+  "lastName",
+  "firstName",
+  "sex",
+  "civilStatus",
+  "citizenship",
+  "dateOfBirth",
+  "tin",
+  "plantillaId",
+  "employmentStatusId",
+]);
+
+const CIVIL_STATUS_OPTIONS = ["Single", "Married", "Widowed", "Separated", "Divorced"];
+const CITIZENSHIP_OPTIONS = ["Filipino", "Dual Citizenship", "Foreign National"];
+const SEX_OPTIONS = ["Male", "Female"];
+
+const NAME_PATTERN = /^[A-Za-z\u00C0-\u024F\u2019'.-]+(?: [A-Za-z\u00C0-\u024F\u2019'.-]+)*$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MOBILE_PATTERN = /^\+639\d{9}$/;
+const TIN_PATTERN = /^\d{9,20}$/;
+
+const NAME_MAX = 255;
+const EMAIL_MAX = 254;
+const ADDRESS_MAX = 255;
+const ELIGIBILITY_MAX = 150;
+const TIN_MAX = 20;
+const STEP_MAX = 127;
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function daysInMonth(year, monthIndex) {
+  return new Date(year, monthIndex + 1, 0).getDate();
+}
+
+// ── Single-field validation ───────────────────────────────────────────────────
+
+/**
+ * Validate one field.  Returns an empty string when valid, or a
+ * human-readable error message.
+ *
+ * @param {string} name   — field key (matches initialFormData keys)
+ * @param {*}      value  — raw value from formData
+ * @param {object} [ctx]  — optional context; `ctx.dropdowns` provides
+ *                            dynamic option lists for FK-backed combos
+ */
+export function validateField(name, value, ctx) {
+  const dropdowns = ctx?.dropdowns;
+  const raw = value;
+  const trimmed = typeof raw === "string" ? raw.trim() : raw ?? "";
+  const label = FIELD_LABELS[name] || name;
+  const required = REQUIRED_FIELDS.has(name);
+
+  if (required && (trimmed === "" || trimmed === null || trimmed === undefined)) {
+    return `${label} is required.`;
+  }
+
+  switch (name) {
+    case "sex":
+      return !trimmed || SEX_OPTIONS.includes(trimmed)
+        ? ""
+        : `Please choose a valid ${label.toLowerCase()}.`;
+
+    case "civilStatus":
+      return !trimmed || CIVIL_STATUS_OPTIONS.includes(trimmed)
+        ? ""
+        : `Please choose a valid ${label.toLowerCase()}.`;
+
+    case "citizenship":
+      return !trimmed || CITIZENSHIP_OPTIONS.includes(trimmed)
+        ? ""
+        : `Please choose a valid ${label.toLowerCase()}.`;
+
+    case "plantillaId": {
+      if (!trimmed) return "";
+      const valid = (dropdowns?.vacantPlantillaItems || []).some(
+        (item) => String(item.plantilla_id) === String(trimmed),
+      );
+      return valid ? "" : "Please choose a valid plantilla item.";
+    }
+
+    case "employmentStatusId": {
+      if (!trimmed) return "";
+      const valid = (dropdowns?.employmentStatuses || []).some(
+        (status) => String(status.employment_status_id) === String(trimmed),
+      );
+      return valid ? "" : "Please choose a valid employment status.";
+    }
+
+    case "step": {
+      if (!trimmed) return "";
+      if (!/^\d+$/.test(trimmed)) return "Step must be a whole number.";
+      const step = Number(trimmed);
+      if (step < 1 || step > STEP_MAX)
+        return `Step must be between 1 and ${STEP_MAX}.`;
+      return "";
+    }
+
+    case "lastName":
+    case "firstName": {
+      if (trimmed.length < 2)
+        return `${label} must be at least 2 characters.`;
+      if (trimmed.length > NAME_MAX)
+        return `${label} must be ${NAME_MAX} characters or fewer.`;
+      if (!NAME_PATTERN.test(trimmed))
+        return `${label} can only contain letters, spaces, hyphens, and apostrophes.`;
+      return "";
+    }
+
+    case "middleName": {
+      if (!trimmed) return "";
+      if (trimmed.length > NAME_MAX)
+        return `${label} must be ${NAME_MAX} characters or fewer.`;
+      if (!NAME_PATTERN.test(trimmed))
+        return `${label} can only contain letters, spaces, hyphens, and apostrophes.`;
+      return "";
+    }
+
+    case "tin": {
+      if (!trimmed) return "";
+      if (trimmed.length > TIN_MAX)
+        return `${label} must be ${TIN_MAX} characters or fewer.`;
+      const digits = trimmed.replace(/\D/g, "");
+      if (!TIN_PATTERN.test(digits))
+        return "Enter a valid TIN (9 to 20 digits).";
+      return "";
+    }
+
+    case "emailAddress": {
+      if (!trimmed) return "";
+      if (trimmed.length > EMAIL_MAX)
+        return `${label} must be ${EMAIL_MAX} characters or fewer.`;
+      if (!EMAIL_PATTERN.test(trimmed))
+        return "Enter a valid email address.";
+      return "";
+    }
+
+    case "mobileNumber":
+      return trimmed && !MOBILE_PATTERN.test(trimmed)
+        ? "Enter a valid PH mobile number (e.g. 0917 123 4567)."
+        : "";
+
+    case "residentialAddress": {
+      if (trimmed.length > ADDRESS_MAX)
+        return `${label} must be ${ADDRESS_MAX} characters or fewer.`;
+      if (!/[A-Za-z0-9]/.test(trimmed))
+        return `${label} appears to be invalid.`;
+      return "";
+    }
+
+    case "eligibility": {
+      if (trimmed.length > ELIGIBILITY_MAX)
+        return `${label} must be ${ELIGIBILITY_MAX} characters or fewer.`;
+      if (!/[A-Za-z0-9]/.test(trimmed))
+        return `${label} appears to be invalid or empty.`;
+      return "";
+    }
+
+    case "dateOfBirth": {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed))
+        return "Enter a valid date of birth.";
+      const [year, month, day] = trimmed.split("-").map(Number);
+      if (
+        month < 1 ||
+        month > 12 ||
+        day < 1 ||
+        day > daysInMonth(year, month - 1)
+      )
+        return "Enter a valid date of birth.";
+      const parsed = new Date(year, month - 1, day);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (parsed > today) return "Date of birth cannot be in the future.";
+      if (year < 1900)
+        return "Date of birth looks too far in the past.";
+      return "";
+    }
+
+    default:
+      return "";
+  }
+}
+
+// ── Full-form validation ──────────────────────────────────────────────────────
+
+/**
+ * Field order kept intentionally stable so error display order
+ * matches the visual layout of the form.
+ */
+const VALIDATION_ORDER = [
+  "lastName",
+  "firstName",
+  "middleName",
+  "sex",
+  "civilStatus",
+  "citizenship",
+  "dateOfBirth",
+  "tin",
+  "emailAddress",
+  "mobileNumber",
+  "residentialAddress",
+  "eligibility",
+  "plantillaId",
+  "step",
+  "employmentStatusId",
+];
+
+/**
+ * Validate every field in formData.
+ * @returns {{ fields: Record<string,string>, isValid: boolean }}
+ */
+export function validateForm(formData, ctx) {
+  const fields = {};
+  for (const name of VALIDATION_ORDER) {
+    const message = validateField(name, formData[name], ctx);
+    if (message) fields[name] = message;
+  }
+  return { fields, isValid: Object.keys(fields).length === 0 };
+}
+
+// ── Payload helpers ───────────────────────────────────────────────────────────
+
+/**
+ * Trim all string values, strip non-digits from TIN,
+ * and attach the constant employment type key.
+ */
+export function buildPayload(formData, extraKeys = {}) {
+  const payload = {};
+  for (const [key, value] of Object.entries(formData)) {
+    payload[key] = typeof value === "string" ? value.trim() : value;
+  }
+  if (payload.tin) payload.tin = payload.tin.replace(/\D/g, "");
+  return { ...payload, ...extraKeys };
+}
+
+// ── Backend error mapping ─────────────────────────────────────────────────────
+
+const FIELD_ALIASES = {
+  last_name: "lastName",
+  first_name: "firstName",
+  middle_name: "middleName",
+  date_of_birth: "dateOfBirth",
+  civil_status: "civilStatus",
+  tin_number: "tin",
+  tinNumber: "tin",
+  email_address: "emailAddress",
+  mobile_number: "mobileNumber",
+  residential_address: "residentialAddress",
+  plantilla_id: "plantillaId",
+  employment_status_id: "employmentStatusId",
+  employmentStatus: "employmentStatusId",
+};
+
+/**
+ * Convert a `{ snake_case_key: "message" }` object from the backend
+ * to the camelCase keys used by the React form state.
+ */
+export function mapServerFieldErrors(serverFields) {
+  const mapped = {};
+  for (const [key, message] of Object.entries(serverFields || {})) {
+    mapped[FIELD_ALIASES[key] || key] = message;
+  }
+  return mapped;
+}
+
+// ── DOM helpers ───────────────────────────────────────────────────────────────
+
+/**
+ * Scroll to and focus the first field whose name appears in `fieldNames`.
+ * Handles the special case of the SexRadio component which has no
+ * named <input>.
+ */
+export function focusFirstError(fieldNames) {
+  const first = fieldNames && fieldNames[0];
+  if (!first) return;
+  const target =
+    first === "sex"
+      ? document.querySelector(".sex-toggle-track button")
+      : document.querySelector(`[name="${first}"]`);
+  if (target) {
+    target.focus();
+    if (target.scrollIntoView)
+      target.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+}

@@ -1,4 +1,4 @@
-import { Mars, Venus } from "lucide-react";
+import { Mars, Venus, AlertCircle } from "lucide-react";
 import "../styles/components/SexRadio.css";
 
 export default function SexRadio({
@@ -95,8 +95,9 @@ export default function SexRadio({
 
       {/* ERROR */}
       {error && (
-        <span className="field-error">
-          {error}
+        <span className="field-error-icon" tabIndex={0}>
+          <AlertCircle size={16} />
+          <span className="field-error-tooltip">{error}</span>
         </span>
       )}
     </div>

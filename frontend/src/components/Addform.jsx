@@ -8,6 +8,13 @@ import PlantillaComboField from "../components/PlantillaComboField";
 import Logo from "../assets/Dotr_logo.png";
 import { X, AlertCircle } from "lucide-react";
 import { createEmployee, getDropdownOptions } from "../api/employeeApi";
+import {
+  validateField,
+  validateForm,
+  buildPayload,
+  mapServerFieldErrors,
+  focusFirstError,
+} from "../utils/validation";
 
 // Reusable labeled input — accepts an optional `error` message and `wrapperStyle`
 // to control this field's width/flex within a form-row
@@ -279,6 +286,7 @@ const initialFormData = {
   ppaAttribution: "",
   operatingUnit: "",
   placeOfAssignmentId: "",
+  employmentStatusId: "",
 };
 
 export default function AddForm({ onClose, onEmployeeAdded }) {
@@ -287,6 +295,12 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [attempted, setAttempted] = useState(false);
+  const formDataRef = useRef(initialFormData);
+
+  useEffect(() => {
+    formDataRef.current = formData;
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -311,44 +325,45 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     };
   }, []);
 
+  const runLiveValidation = (name, data) => {
+    if (!attempted) return;
+    const source = data || formDataRef.current;
+    const message = validateField(name, source[name], { dropdowns });
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[name] = message;
+      else delete next[name];
+      return next;
+    });
+  };
+
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-    if (fieldErrors[name]) {
-      setFieldErrors((prev) => {
-        const next = { ...prev };
-        delete next[name];
-        return next;
-      });
-    }
+    const next = { ...formDataRef.current, [name]: value };
+    formDataRef.current = next;
+    setFormData(next);
+    runLiveValidation(name, next);
   };
 
   const handleComboSelect = (name, val) => {
-    setFormData((prev) => ({ ...prev, [name]: val }));
-    if (fieldErrors[name]) {
-      setFieldErrors((prev) => {
-        const next = { ...prev };
-        delete next[name];
-        return next;
-      });
-    }
+    const next = { ...formDataRef.current, [name]: val };
+    formDataRef.current = next;
+    setFormData(next);
+    runLiveValidation(name, next);
   };
 
   // Selecting a Plantilla Item auto-fills position, item sequence/year,
   // salary grade, area type, position level, and the default
   // operating unit / place of assignment — pulled straight from that
-  // item's row in the DB. Step is intentionally left blank for the
-  // user to enter fresh.
+  // item's row in the DB. Step defaults to "1" when a valid item is selected;
+  // clearing the selection also resets step.
   const handlePlantillaSelect = (name, value) => {
-    // Clearing the Plantilla Item (value === "") falls through to the same
-    // reset below, since `item` comes back undefined and every dependent
-    // field is set from `item ? ... : ""`.
     const item = dropdowns?.vacantPlantillaItems?.find(
       (v) => String(v.plantilla_id) === String(value),
     );
 
-    setFormData((prev) => ({
-      ...prev,
+    const next = {
+      ...formDataRef.current,
       plantillaId: value,
       positionId: item?.position_id ?? "",
       itemSequence: item?.item_number ?? "",
@@ -360,35 +375,39 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
       ppaAttribution: item?.p_pa_attribute ?? "",
       operatingUnit: item?.operating_unit_id ?? "",
       placeOfAssignmentId: item?.place_id ?? "",
-      step: "1",
-    }));
-
-    if (fieldErrors.plantillaId) {
-      setFieldErrors((prev) => {
-        const next = { ...prev };
-        delete next.plantillaId;
-        return next;
-      });
-    }
+      step: item ? "1" : "",
+    };
+    formDataRef.current = next;
+    setFormData(next);
+    runLiveValidation("plantillaId", next);
+    runLiveValidation("step", next);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    const { fields, isValid } = validateForm(formDataRef.current, { dropdowns });
+
+    if (!isValid) {
+      setAttempted(true);
+      setFieldErrors(fields);
+      setError("Please fix the highlighted fields below.");
+      focusFirstError(Object.keys(fields));
+      return;
+    }
+
     setError(null);
     setFieldErrors({});
-
     setIsSubmitting(true);
 
     try {
-      const savedEmployee = await createEmployee({
-        ...formData,
-        employmentType: "Official",
-      });
+      const savedEmployee = await createEmployee(buildPayload(formDataRef.current, { employmentType: "Official" }));
       if (onEmployeeAdded) onEmployeeAdded(savedEmployee);
       onClose();
     } catch (err) {
+      setAttempted(true);
       if (err.fields) {
-        setFieldErrors(err.fields);
+        setFieldErrors(mapServerFieldErrors(err.fields));
         setError("Please fix the highlighted fields below.");
       } else {
         setError(err.message);
@@ -480,7 +499,7 @@ const today = new Date().toLocaleDateString();
           <h2 className="form-title">Employee Add Form</h2>
         </div>
 
-        <form onSubmit={handleSubmit} className="modal-body">
+        <form onSubmit={handleSubmit} noValidate className="modal-body">
           <section className="form-section">
             <h3>Personal Information</h3>
 
@@ -492,6 +511,7 @@ const today = new Date().toLocaleDateString();
                 value={formData.lastName}
                 onChange={handleChange}
                 autoComplete="family-name"
+                maxLength={255}
                 error={fieldErrors.lastName}
               />
               <Field
@@ -500,6 +520,7 @@ const today = new Date().toLocaleDateString();
                 value={formData.firstName}
                 onChange={handleChange}
                 autoComplete="given-name"
+                maxLength={255}
                 error={fieldErrors.firstName}
               />
               <Field
@@ -508,6 +529,7 @@ const today = new Date().toLocaleDateString();
                 value={formData.middleName}
                 onChange={handleChange}
                 autoComplete="off"
+                maxLength={255}
                 error={fieldErrors.middleName}
               />
             </div>
@@ -547,7 +569,7 @@ const today = new Date().toLocaleDateString();
                 error={fieldErrors.citizenship}
                 options={[
                   { value: "Filipino", label: "Filipino" },
-                  { value: "Dual Citizen", label: "Dual Citizen" },
+                  { value: "Dual Citizenship", label: "Dual Citizenship" },
                   { value: "Foreign National", label: "Foreign National" },
                 ]}
               />
@@ -568,6 +590,7 @@ const today = new Date().toLocaleDateString();
                 name="tin"
                 value={formData.tin}
                 onChange={handleChange}
+                maxLength={20}
                 error={fieldErrors.tin}
               />
             </div>
@@ -575,12 +598,13 @@ const today = new Date().toLocaleDateString();
             <h4 className="form-subheading">Contact Information</h4>
             <div className="form-row">
               <Field
-                label="Email Address"
+                label="Email Address (optional)"
                 type="email"
                 name="emailAddress"
                 value={formData.emailAddress}
                 onChange={handleChange}
                 autoComplete="email"
+                maxLength={254}
                 error={fieldErrors.emailAddress}
               />
               <PhoneField
@@ -598,6 +622,7 @@ const today = new Date().toLocaleDateString();
                 value={formData.residentialAddress}
                 onChange={handleChange}
                 autoComplete="street-address"
+                maxLength={255}
                 error={fieldErrors.residentialAddress}
               />
             </div>
@@ -609,6 +634,7 @@ const today = new Date().toLocaleDateString();
                 name="eligibility"
                 value={formData.eligibility}
                 onChange={handleChange}
+                maxLength={150}
                 error={fieldErrors.eligibility}
               />
             </div>
