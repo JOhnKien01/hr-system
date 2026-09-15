@@ -373,6 +373,10 @@
   box-shadow: 0 8px 24px rgba(24, 95, 165, 0.18);
 }
 
+.previous-service-combo-dropdown.opens-upward {
+  transform: translateY(-100%);
+}
+
 .previous-service-combo-dropdown li {
   padding: 8px 10px;
   border-radius: 7px;
