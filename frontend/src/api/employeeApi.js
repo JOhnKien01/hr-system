@@ -34,7 +34,7 @@ async function extractError(response) {
 
 // GET /employees — matches employeeController.getAllEmployees
 // Returns active employees only (is_deleted = 0), joined with:
-// personal_information, appointment_information, employment_statuses,
+// personal_information, employment_statuses,
 // plantilla_information, positions, area_codes, area_types,
 // position_levels, assignment_information, operating_units, places_of_assignment
 //
@@ -43,6 +43,8 @@ async function extractError(response) {
 //   employee_id, plantilla_item_no, position_title, full_name,
 //   operating_unit_name, sex, origin_appointment, employment_status_name
 // }
+// origin_appointment is computed from the employee's earliest Service Record
+// (date_from ASC) — the Service Record is the source of truth.
 export async function getAllEmployees() {
   const response = await fetch(`${API_URL}/employees`);
   if (!response.ok) throw await extractError(response);
@@ -76,11 +78,13 @@ export async function getDropdownOptions() {
 // Body:
 // {
 //   lastName, firstName, middleName, sex, dateOfBirth, tin, eligibility,
-//   dateOriginalAppointment, dateOfLastPromotion, status,
 //   itemSequence, itemYear, step, positionId, salaryGrade,
 //   areaCode, areaType, positionLevel,
 //   ppaAttribution, operatingUnit, placeOfAssignment
 // }
+// Note: Original Appointment is not collected here — it is derived from the
+// employee's earliest Service Record (source of truth), which is added later
+// via the Service Record form.
 // Response: { message, employeeId }
 // On 400 validation failure: err.fields = { fieldName: "message", ... } for inline form errors
 export async function createEmployee(employeeData) {

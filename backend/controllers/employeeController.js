@@ -30,7 +30,11 @@ const employeeQuery = `
     pos.position_id, pos.position_code, pos.position_title,
     ou.operating_unit_id, ou.operating_unit_name,
     pa.place_assignment_id AS place_id, pa.place_name,
-    DATE_FORMAT(ai.original_appointment, '%Y-%m-%d') AS origin_appointment,
+    (
+      SELECT DATE_FORMAT(MIN(sr_orig.date_from), '%Y-%m-%d')
+      FROM service_record sr_orig
+      WHERE sr_orig.official_employment_id = oe.official_employment_id
+    ) AS origin_appointment,
     (
   SELECT DATE_FORMAT(MAX(sr_hist.date_to), '%Y-%m-%d')
   FROM service_record sr_hist
@@ -55,7 +59,6 @@ const employeeQuery = `
     ci.email_address, ci.mobile_number, ci.address AS residential_address
   FROM personnel p
   LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
-  LEFT JOIN appointment_information ai ON ai.appointment_id = oe.appointment_id
   LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
   LEFT JOIN positions pos ON pos.position_id = pl.position_id
   LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
@@ -178,6 +181,8 @@ exports.createEmployee = async (req, res) => {
       // 5) Official employment: assign the plantilla item.
       //    Appointment info and service records are added later via the
       //    Service Record form, so no initial record is seeded here.
+      //    The Service Record is the single source of truth: the earliest
+      //    record added there becomes the employee's Original Appointment.
       await connection.query(
         'INSERT INTO official_employment (personnel_id, plantilla_id, appointment_id, step) VALUES (?, ?, ?, ?)',
         [personnelId, b.plantillaId, null, b.step || 1]
@@ -557,6 +562,26 @@ exports.updateServiceRecord = async (req, res) => {
 
 exports.deleteServiceRecord = async (req, res) => {
   try {
+    // The Service Record is the source of truth for the employee's Original
+    // Appointment (derived from the earliest record by date_from). Deleting
+    // the original record would make the profile identify a later record as
+    // the Original Appointment, or leave the employee with no original at
+    // all, so the earliest record is protected from deletion.
+    const [[originalRecord]] = await pool.query(
+      `SELECT sr.service_record_id
+       FROM service_record sr
+       JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+       WHERE oe.personnel_id = ?
+       ORDER BY sr.date_from ASC, sr.service_record_id ASC
+       LIMIT 1`,
+      [req.params.id]
+    );
+    if (originalRecord && String(originalRecord.service_record_id) === String(req.params.srId)) {
+      return res.status(400).json({
+        error: "The original service record carries the employee's Original Appointment and cannot be deleted.",
+      });
+    }
+
     // Delete a single entry, scoped to the given employee.
     const [result] = await pool.query(
       `DELETE sr FROM service_record sr
