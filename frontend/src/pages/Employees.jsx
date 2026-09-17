@@ -7,6 +7,8 @@ import EmployeeLoader from "../components/EmployeeLoader";
 import ConfirmDialog from "../components/ConfirmDialog";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
+import EmptyStateLabel from "../components/EmptyStateLabel";
+import { getEmploymentStatusDisplay } from "../utils/serviceRecord";
 
 import { Archive, X } from "lucide-react";
 
@@ -268,7 +270,11 @@ export default function EmployeesPage() {
     {
       key: "employment_status_name",
       label: "Status",
-      render: (employee) => employee.employment_status_name || "N/A",
+      render: (employee) =>
+        <EmptyStateLabel value={getEmploymentStatusDisplay(
+          employee.employment_status_name,
+          Boolean(employee.employment_status_name),
+        )} />,
     },
   ];
 
