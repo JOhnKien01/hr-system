@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Plus, Trash2, X } from "lucide-react";
 
 import { getDropdownOptions } from "../api/employeeApi";
 import DatePicker from "./DatePicker";
+import ServiceComboField from "./ServiceComboField";
 import "../styles/components/AddServiceRecordForm.css";
 
 const createEmptyRow = () => ({
@@ -21,192 +21,6 @@ const createEmptyRowWithStatus = (employmentStatusId = "") => ({
   ...createEmptyRow(),
   employmentStatusId,
 });
-
-function ServiceComboField({ value, options, onSelect, ariaLabel, disabled, invalid }) {
-  const [query, setQuery] = useState(() => {
-    const selected = options.find((option) => String(option.value) === String(value));
-    return selected ? selected.label : "";
-  });
-  const [isOpen, setIsOpen] = useState(false);
-  const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const [dropdownPosition, setDropdownPosition] = useState(null);
-  const wrapperRef = useRef(null);
-  const dropdownRef = useRef(null);
-  const textareaRef = useRef(null);
-
-  const [previousValue, setPreviousValue] = useState(value);
-  if (value !== previousValue) {
-    setPreviousValue(value);
-    const selected = options.find((option) => String(option.value) === String(value));
-    setQuery(selected ? selected.label : "");
-  }
-
-  const filteredOptions = options.filter((option) => (
-    option.label.toLowerCase().includes(query.toLowerCase())
-  ));
-
-  useLayoutEffect(() => {
-    if (!textareaRef.current) return;
-
-    textareaRef.current.style.height = "34px";
-    textareaRef.current.style.height = `${Math.max(34, textareaRef.current.scrollHeight)}px`;
-  }, [query]);
-
-  const DROPDOWN_MAX_HEIGHT = 360;
-
-  const updateDropdownPosition = () => {
-    if (!wrapperRef.current) return;
-    const bounds = wrapperRef.current.getBoundingClientRect();
-    const gap = 7;
-    const spaceBelow = window.innerHeight - bounds.bottom - gap;
-    const spaceAbove = bounds.top - gap;
-    const openUpward = spaceBelow < DROPDOWN_MAX_HEIGHT && spaceAbove > spaceBelow;
-    setDropdownPosition({
-      left: bounds.left,
-      top: openUpward ? bounds.bottom - gap : bounds.bottom + gap,
-      width: Math.max(bounds.width, 300),
-      maxHeight: Math.max(120, openUpward ? spaceAbove : spaceBelow),
-      openUpward,
-    });
-  };
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) return undefined;
-
-    updateDropdownPosition();
-    window.addEventListener("resize", updateDropdownPosition);
-    window.addEventListener("scroll", updateDropdownPosition, true);
-    return () => {
-      window.removeEventListener("resize", updateDropdownPosition);
-      window.removeEventListener("scroll", updateDropdownPosition, true);
-    };
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!dropdownRef.current || !dropdownPosition) return;
-
-    dropdownRef.current.style.left = `${dropdownPosition.left}px`;
-    dropdownRef.current.style.top = `${dropdownPosition.top}px`;
-    dropdownRef.current.style.width = `${dropdownPosition.width}px`;
-    dropdownRef.current.style.maxHeight = `${dropdownPosition.maxHeight}px`;
-    dropdownRef.current.classList.toggle(
-      "opens-upward",
-      !!dropdownPosition.openUpward,
-    );
-  }, [dropdownPosition]);
-
-  const selectOption = (option) => {
-    setQuery(option.label);
-    onSelect(option.value);
-    setIsOpen(false);
-    setHighlightedIndex(-1);
-  };
-
-  const handleClear = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setQuery("");
-    onSelect("");
-    setIsOpen(true);
-    setHighlightedIndex(-1);
-  };
-
-  const handleInputChange = (event) => {
-    const typed = event.target.value;
-    setQuery(typed);
-    setIsOpen(true);
-    setHighlightedIndex(-1);
-
-    const match = options.find((option) => (
-      option.label.toLowerCase() === typed.toLowerCase()
-    ));
-    onSelect(match ? match.value : "");
-  };
-
-  const handleKeyDown = (event) => {
-    if (!isOpen) return;
-
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setHighlightedIndex((previous) => Math.min(previous + 1, filteredOptions.length - 1));
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setHighlightedIndex((previous) => Math.max(previous - 1, 0));
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      if (highlightedIndex >= 0 && filteredOptions[highlightedIndex]) {
-        selectOption(filteredOptions[highlightedIndex]);
-      }
-    } else if (event.key === "Escape") {
-      setIsOpen(false);
-    }
-  };
-
-  return (
-    <div className="previous-service-combo" ref={wrapperRef}>
-      <textarea
-        ref={textareaRef}
-        rows={1}
-        value={query}
-        onChange={handleInputChange}
-        onFocus={() => {
-          setIsOpen(true);
-          updateDropdownPosition();
-        }}
-        onKeyDown={handleKeyDown}
-        autoComplete="off"
-        disabled={disabled}
-        className={invalid ? "previous-service-required-field" : ""}
-        aria-label={ariaLabel}
-        placeholder="Select Designation"
-      />
-      {query && (
-        <button
-          type="button"
-          className="previous-service-combo-clear"
-          onClick={handleClear}
-          onMouseDown={(event) => event.preventDefault()}
-          aria-label={`Clear ${ariaLabel}`}
-          tabIndex={-1}
-        >
-          <X size={12} />
-        </button>
-      )}
-        {isOpen && filteredOptions.length > 0 && dropdownPosition && createPortal(
-        <ul ref={dropdownRef} className="previous-service-combo-dropdown">
-          {filteredOptions.map((option, index) => (
-            <li
-              key={option.value}
-              className={index === highlightedIndex ? "highlighted" : ""}
-              onMouseDown={() => selectOption(option)}
-              onMouseEnter={() => setHighlightedIndex(index)}
-            >
-              {option.label}
-            </li>
-          ))}
-        </ul>,
-        document.body,
-      )}
-      {isOpen && filteredOptions.length === 0 && dropdownPosition && createPortal(
-        <ul ref={dropdownRef} className="previous-service-combo-dropdown">
-          <li className="combo-empty">No matches found</li>
-        </ul>,
-        document.body,
-      )}
-    </div>
-  );
-}
 
 function ServiceTextField({ value, onChange, ariaLabel, placeholder, invalid }) {
   const textareaRef = useRef(null);
@@ -423,10 +237,10 @@ export default function PreviousServiceForm({ onClose, onSubmit }) {
                   <tr key={rowIndex}>
                     <td className="previous-service-row-number">{rowIndex + 1}</td>
                     <td className={showRequiredErrors && !row.dateFrom ? "previous-service-required-cell" : ""}>
-                      <DatePicker type="date" value={row.dateFrom} onChange={(event) => updateCell(rowIndex, "dateFrom", event.target.value)} placeholder="Date From" />
+                      <DatePicker type="date" value={row.dateFrom} onChange={(event) => updateCell(rowIndex, "dateFrom", event.target.value)} placeholder="Date From" forceBelow />
                     </td>
                     <td className={showRequiredErrors && !row.dateTo ? "previous-service-required-cell" : ""}>
-                      <DatePicker type="date" value={row.dateTo} onChange={(event) => updateCell(rowIndex, "dateTo", event.target.value)} placeholder="Date To" />
+                      <DatePicker type="date" value={row.dateTo} onChange={(event) => updateCell(rowIndex, "dateTo", event.target.value)} placeholder="Date To" forceBelow />
                     </td>
                     <td className="previous-service-combo-cell">
                       <ServiceComboField

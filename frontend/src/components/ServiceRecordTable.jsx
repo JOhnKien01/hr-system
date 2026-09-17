@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { Check, MoreVertical, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import { deleteServiceRecord, getDropdownOptions, updateServiceRecord } from "../api/employeeApi";
 import ConfirmDialog from "./ConfirmDialog";
-import DatePicker from "../components/DatePicker";
+import ServiceComboField from "./ServiceComboField";
+import DatePicker from "./DatePicker";
 
 function toDateValue(value) {
   if (!value) return "";
@@ -22,7 +22,7 @@ function getEditValues(record) {
     salary: record.salary ?? "",
     place_of_assignment_id: record.place_of_assignment_id || "",
     leave_without_pay: record.leave_without_pay || "None",
-    separation_date: toDateValue(record.separation_date_raw || record.separation_date),
+    separation_date: "",
     separation_cause: record.separation_cause || "",
   };
 }
@@ -36,14 +36,10 @@ function normalizeSalary(value) {
 export default function ServiceRecordTable({ records = [], employeeId, onUpdated, onDeleted, onAdd }) {
   const [editingId, setEditingId] = useState(null);
   const [editValues, setEditValues] = useState(null);
-  const [editingSeparation, setEditingSeparation] = useState(null);
-  const [separationValues, setSeparationValues] = useState({ date: "", cause: "" });
   const [dropdowns, setDropdowns] = useState(null);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
-  const [openMenuId, setOpenMenuId] = useState(null);
-  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
 
   useEffect(() => {
     let cancelled = false;
@@ -59,36 +55,11 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
     };
   }, []);
 
-  useEffect(() => {
-    if (openMenuId === null) return undefined;
-
-    const closeMenu = (event) => {
-      if (
-        !event.target.closest(".service-row-action-menu") &&
-        !event.target.closest(".service-row-menu-trigger")
-      ) {
-        setOpenMenuId(null);
-      }
-    };
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") setOpenMenuId(null);
-    };
-
-    document.addEventListener("mousedown", closeMenu);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", closeMenu);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [openMenuId]);
-
   const updateField = (field, value) => {
     setEditValues((previous) => ({ ...previous, [field]: value }));
   };
 
   const startEdit = (record) => {
-    cancelSeparationEdit();
-    setOpenMenuId(null);
     setEditingId(record.service_record_id);
     setEditValues(getEditValues(record));
   };
@@ -98,42 +69,14 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
     setEditValues(null);
   };
 
-  const startEditSeparation = (record) => {
-    setEditingSeparation(record.service_record_id);
-    setSeparationValues({
-      date: toDateValue(record.separation_date_raw || record.separation_date),
-      cause: record.separation_cause || "",
-    });
-  };
-
-  const cancelSeparationEdit = () => {
-    setEditingSeparation(null);
-    setSeparationValues({ date: "", cause: "" });
-  };
-
-  const saveSeparation = async (record) => {
-    setSaving(true);
-    try {
-      await updateServiceRecord(employeeId, record.service_record_id, {
-        ...getEditValues(record),
-        separation_date: separationValues.date || null,
-        separation_cause: separationValues.cause || null,
-      });
-      cancelSeparationEdit();
-      if (onUpdated) onUpdated();
-    } catch (err) {
-      alert(`Failed to update separation: ${err.message}`);
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const saveEdit = async () => {
     setSaving(true);
     try {
       await updateServiceRecord(employeeId, editingId, {
         ...editValues,
         salary: normalizeSalary(editValues.salary),
+        separation_date: editValues.separation_date || null,
+        separation_cause: editValues.separation_cause || null,
       });
       cancelEdit();
       if (onUpdated) onUpdated();
@@ -163,22 +106,6 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
     }
   };
 
-  const openActionMenu = (event, recordId) => {
-    if (openMenuId === recordId) {
-      setOpenMenuId(null);
-      return;
-    }
-    const rect = event.currentTarget.getBoundingClientRect();
-    const menuHeight = 86;
-    setMenuPosition({
-      top: rect.bottom + menuHeight > window.innerHeight
-        ? Math.max(8, rect.top - menuHeight - 6)
-        : rect.bottom + 6,
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - 150)),
-    });
-    setOpenMenuId(recordId);
-  };
-
   const formatDate = (value) => {
     if (!value) return "—";
     const date = new Date(value);
@@ -193,6 +120,10 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
 
   const formatDateTo = (value) => value ? formatDate(value) : "Present";
 
+  const formatSeparationDisplay = (date, cause) => {
+    return cause || "—";
+  };
+
   const formatSalary = (value) => {
     if (value === null || value === undefined || value === "") return "—";
     const num = Number(value);
@@ -204,14 +135,6 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
       </span>
     );
   };
-
-  const renderDateEditor = (field) => (
-    <DatePicker
-      type="date"
-      value={editValues[field]}
-      onChange={(event) => updateField(field, event.target.value)}
-    />
-  );
 
   return (
     <>
@@ -265,37 +188,53 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
               <tr><td colSpan="9" className="empty-row">No service record available.</td></tr>
             ) : records.map((record) => {
               const isEditing = editingId === record.service_record_id;
+              const statusOptions = (dropdowns?.employmentStatuses || []).map((s) => ({ value: s.employment_status_id, label: s.employment_status_name }));
+              const placeOptions = (dropdowns?.placesOfAssignment || []).map((p) => ({ value: p.place_id, label: p.place_name }));
+
               return (
                 <tr key={record.service_record_id} className={isEditing ? "service-record-editing" : undefined}>
                   {isEditing ? (
                     <>
-                      <td>{renderDateEditor("date_from")}</td>
-                      <td>{renderDateEditor("date_to")}</td>
+                      <td>
+                        <DatePicker
+                          type="date"
+                          value={editValues.date_from}
+                          onChange={(event) => updateField("date_from", event.target.value)}
+                          placeholder="Date From"
+                          serviceRecordDate
+                        />
+                      </td>
+                      <td>
+                        <DatePicker
+                          type="date"
+                          value={editValues.date_to}
+                          onChange={(event) => updateField("date_to", event.target.value)}
+                          placeholder="Date To"
+                          serviceRecordDate
+                        />
+                      </td>
                       <td><input type="text" value={editValues.designation} onChange={(event) => updateField("designation", event.target.value)} /></td>
                       <td>
-                        <select value={editValues.employment_status_id} onChange={(event) => updateField("employment_status_id", event.target.value)}>
-                          <option value="">Select</option>
-                          {(dropdowns?.employmentStatuses || []).map((status) => (
-                            <option key={status.employment_status_id} value={status.employment_status_id}>{status.employment_status_name}</option>
-                          ))}
-                        </select>
+                        <ServiceComboField
+                          value={editValues.employment_status_id}
+                          options={statusOptions}
+                          onSelect={(v) => updateField("employment_status_id", v)}
+                          ariaLabel="Employment status"
+                          placeholder="Select"
+                        />
                       </td>
                       <td><input type="text" value={editValues.salary} onChange={(event) => updateField("salary", event.target.value)} /></td>
                       <td>
-                        <select value={editValues.place_of_assignment_id} onChange={(event) => updateField("place_of_assignment_id", event.target.value)}>
-                          <option value="">Select</option>
-                          {(dropdowns?.placesOfAssignment || []).map((place) => (
-                            <option key={place.place_id} value={place.place_id}>{place.place_name}</option>
-                          ))}
-                        </select>
+                        <ServiceComboField
+                          value={editValues.place_of_assignment_id}
+                          options={placeOptions}
+                          onSelect={(v) => updateField("place_of_assignment_id", v)}
+                          ariaLabel="Place of assignment"
+                          placeholder="Select"
+                        />
                       </td>
                       <td><input type="text" value={editValues.leave_without_pay} onChange={(event) => updateField("leave_without_pay", event.target.value)} /></td>
-                      <td>
-                        <div className="service-separation-edit-fields">
-                          {renderDateEditor("separation_date")}
-                          <input type="text" placeholder="Cause" value={editValues.separation_cause} onChange={(event) => updateField("separation_cause", event.target.value)} />
-                        </div>
-                      </td>
+                      <td><input type="text" value={editValues.separation_cause} onChange={(event) => updateField("separation_cause", event.target.value)} placeholder="Cause" /></td>
                     </>
                   ) : (
                     <>
@@ -306,26 +245,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                       <td>{formatSalary(record.salary)}</td>
                       <td>{record.station}</td>
                       <td>{record.leave_without_pay}</td>
-                      <td>
-                        {editingSeparation === record.service_record_id ? (
-                          <div className="separation-edit">
-                            <DatePicker type="date" value={separationValues.date} onChange={(event) => setSeparationValues((previous) => ({ ...previous, date: event.target.value }))} />
-                            <input type="text" placeholder="Cause" value={separationValues.cause} onChange={(event) => setSeparationValues((previous) => ({ ...previous, cause: event.target.value }))} />
-                            <div className="separation-actions">
-                              <button type="button" className="separation-save" onClick={() => saveSeparation(record)} disabled={saving}>Save</button>
-                              <button type="button" className="separation-cancel" onClick={cancelSeparationEdit} disabled={saving}>Cancel</button>
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="separation-display" onClick={() => startEditSeparation(record)} title="Click to edit separation">
-                            {record.separation_date && record.separation_cause
-                              ? `${formatDate(record.separation_date)} / ${record.separation_cause}`
-                              : record.separation_date
-                              ? formatDate(record.separation_date)
-                              : record.separation_cause || "—"}
-                          </span>
-                        )}
-                      </td>
+                      <td>{formatSeparationDisplay(record.separation_date, record.separation_cause)}</td>
                     </>
                   )}
                   <td className="service-record-actions">
@@ -339,16 +259,14 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                         </button>
                       </div>
                     ) : (
-                      <button
-                        type="button"
-                        className="service-row-menu-trigger"
-                        onClick={(event) => openActionMenu(event, record.service_record_id)}
-                        title="Row actions"
-                        aria-label={`Actions for service record ${record.service_record_id}`}
-                        aria-expanded={openMenuId === record.service_record_id}
-                      >
-                        <MoreVertical size={18} />
-                      </button>
+                      <div className="service-row-actions">
+                        <button type="button" className="service-action-edit" onClick={() => startEdit(record)} title="Edit service record" aria-label="Edit service record">
+                          <Pencil size={15} />
+                        </button>
+                        <button type="button" className="service-action-delete" onClick={() => setDeleteTarget(record)} title="Delete service record" aria-label="Delete service record">
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
                     )}
                   </td>
                 </tr>
@@ -357,24 +275,6 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
           </tbody>
         </table>
       </div>
-
-      {openMenuId !== null && createPortal(
-        <div
-          className="service-row-action-menu"
-          style={{ top: menuPosition.top, left: menuPosition.left }}
-          role="menu"
-        >
-          <button type="button" onClick={() => startEdit(records.find((record) => record.service_record_id === openMenuId))} title="Edit service record">
-            <Pencil size={15} />
-            <span>Edit</span>
-          </button>
-          <button type="button" className="service-row-action-delete" onClick={() => { setDeleteTarget(records.find((record) => record.service_record_id === openMenuId)); setOpenMenuId(null); }} title="Delete service record">
-            <Trash2 size={15} />
-            <span>Delete</span>
-          </button>
-        </div>,
-        document.body,
-      )}
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

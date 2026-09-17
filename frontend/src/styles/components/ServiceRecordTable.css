@@ -4,19 +4,16 @@
 
 .service-table-wrapper {
     width: 100%;
+    flex: 1;
+    min-height: 0;
 
     overflow-x: hidden;
     overflow-y: auto;
-    max-height: calc(100vh - 220px);
 
-    margin-top: 20px;
+    margin-top: 8px;
 
     border-radius: 8px;
 
-    /*
-       Prevent the table from breaking
-       the page layout on smaller screens.
-    */
     max-width: 100%;
 
     scrollbar-width: thin;
@@ -46,15 +43,10 @@
 
 .service-table {
     width: 100%;
-
     min-width: 0;
-
     table-layout: fixed;
-
     border-collapse: collapse;
-
     background: var(--bg-secondary);
-
     color: var(--text-primary);
 
     transition:
@@ -89,83 +81,102 @@
 
 .service-actions-header,
 .service-record-actions {
-    width: 44px;
+    width: 6%;
     white-space: nowrap;
 }
 
-.service-col-date { width: 170px; }
-.service-col-designation { width: 185px; }
-.service-col-status { width: 145px; }
-.service-col-salary { width: 145px; }
-.service-col-station { width: 200px; }
-.service-col-leave { width: 120px; }
-.service-col-separation { width: 220px; }
-.service-col-actions { width: 44px; }
+.service-col-date {
+    width: 13%;
+}
+
+.service-col-designation {
+    width: 13%;
+}
+
+.service-col-status {
+    width: 10%;
+}
+
+.service-col-salary {
+    width: 9%;
+}
+
+.service-col-station {
+    width: 13%;
+}
+
+.service-col-leave {
+    width: 7%;
+}
+
+.service-col-separation {
+    width: 15%;
+}
+
+.service-col-actions {
+    width: 6%;
+}
 
 .service-record-actions {
     vertical-align: middle;
     padding: 5px 4px !important;
 }
 
-.service-row-menu-trigger {
+
+/* ==========================================
+   ROW ACTIONS — hidden by default, reveal on row hover
+========================================== */
+
+.service-row-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.service-table tbody tr:hover .service-row-actions {
+    opacity: 1;
+}
+
+.service-row-actions button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     padding: 0;
     border: 1px solid transparent;
     border-radius: 6px;
     background: transparent;
     color: var(--text-muted);
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition:
+        background 0.15s ease,
+        color 0.15s ease,
+        border-color 0.15s ease;
 }
 
-.service-row-menu-trigger:hover,
-.service-row-menu-trigger[aria-expanded="true"] {
+.service-row-actions .service-action-edit:hover {
+    background: var(--hover-bg);
+    color: #1767ad;
     border-color: var(--border-color);
-    background: var(--hover-bg);
-    color: var(--primary-color);
 }
 
-.service-row-action-menu {
-    position: fixed;
-    z-index: 100002;
-    display: flex;
-    flex-direction: column;
-    min-width: 132px;
-    padding: 5px;
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    background: var(--bg-secondary);
-    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+.service-row-actions .service-action-delete:hover {
+    background: #fef2f2;
+    color: #dc2626;
+    border-color: #fecaca;
 }
 
-.service-row-action-menu button {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    min-height: 32px;
-    padding: 6px 9px;
-    border: 0;
-    border-radius: 5px;
-    background: transparent;
-    color: var(--text-primary);
-    font: 600 12px Arial, sans-serif;
-    text-align: left;
-    cursor: pointer;
+
+/* Keep actions visible during editing */
+
+.service-record-editing .service-row-actions {
+    opacity: 1;
 }
 
-.service-row-action-menu button:hover {
-    background: var(--hover-bg);
-    color: var(--primary-color);
-}
-
-.service-row-action-menu .service-row-action-delete {
-    color: #b42318;
-}
 
 .service-salary-display {
     display: inline-flex;
@@ -182,9 +193,75 @@
     letter-spacing: 0.03em;
 }
 
+
+/* ==========================================
+   EDITING ROW
+========================================== */
+
 .service-record-editing td {
     background: var(--hover-bg);
+    vertical-align: middle;
+    overflow: visible;
 }
+
+
+/* ==========================================
+   DATE CELLS
+   Give the date input enough vertical space
+   so the complete date can be displayed.
+========================================== */
+
+.service-record-editing td:first-child,
+.service-record-editing td:nth-child(2) {
+    padding: 4px;
+    overflow: visible;
+}
+
+.service-record-editing .date-picker-field {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    display: flex;
+    align-items: center;
+}
+
+.service-record-editing .date-picker-input-wrapper {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+}
+
+.service-record-editing .date-picker-input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: 36px;
+    box-sizing: border-box;
+    padding: 5px 34px 5px 8px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 19px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.service-record-editing .date-picker-icon {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+}
+
+
+/* ==========================================
+   OTHER EDIT INPUTS
+========================================== */
 
 .service-record-editing input,
 .service-record-editing select {
@@ -201,36 +278,29 @@
     font: inherit;
 }
 
-.service-record-editing .date-picker-field,
-.service-record-editing .date-picker-input-wrapper {
+.service-record-editing .previous-service-combo {
     width: 100%;
-    min-width: 0;
     max-width: 100%;
+    min-width: 0;
 }
 
-.service-record-editing .date-picker-input {
+.service-record-editing .previous-service-combo textarea {
     width: 100%;
     min-width: 0;
-    max-width: 100%;
-    height: 36px;
-    padding: 0 34px 0 8px;
+    height: 34px;
+    padding: 7px 24px 7px 8px;
+    border: 1px solid var(--border-color);
     border-radius: 6px;
-    font-size: 14px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font: 13px/18px Arial, sans-serif;
+    text-align: left;
 }
 
-.service-record-editing .date-picker-icon {
-    width: 32px;
-    height: 32px;
-}
 
-.service-separation-edit-fields {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-}
+/* ==========================================
+   ROW ACTION BUTTONS
+========================================== */
 
 .service-record-row-actions,
 .service-record-edit-actions {
@@ -284,12 +354,11 @@
 
 .service-table thead th {
     background: var(--bg-tertiary);
-
     color: var(--text-primary);
-
     font-weight: 600;
-
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.3;
 }
 
 
@@ -306,7 +375,7 @@
 
 
 /* ==========================================
-   TABLE ROW HOVER
+   ROW HOVER
 ========================================== */
 
 .service-table tbody tr:hover {
@@ -337,20 +406,15 @@
     height: 7px;
 }
 
-
 .service-table-wrapper::-webkit-scrollbar-track {
     background: var(--bg-tertiary);
-
     border-radius: 10px;
 }
-
 
 .service-table-wrapper::-webkit-scrollbar-thumb {
     background: var(--border-color);
-
     border-radius: 10px;
 }
-
 
 .service-table-wrapper::-webkit-scrollbar-thumb:hover {
     background: var(--text-muted);
@@ -370,10 +434,22 @@
     .service-table th,
     .service-table td {
         padding: 9px 8px;
-
         font-size: 13px;
     }
 
+    .service-record-editing .date-picker-field,
+    .service-record-editing .date-picker-input-wrapper {
+        min-height: 58px;
+        height: 58px;
+    }
+
+    .service-record-editing .date-picker-input {
+        height: 58px;
+        min-height: 58px;
+        padding: 5px 32px 5px 7px;
+        font-size: 12px;
+        line-height: 18px;
+    }
 }
 
 
@@ -386,8 +462,20 @@
     .service-table th,
     .service-table td {
         padding: 8px 7px;
-
         font-size: 12px;
     }
 
+    .service-record-editing .date-picker-field,
+    .service-record-editing .date-picker-input-wrapper {
+        min-height: 60px;
+        height: 60px;
+    }
+
+    .service-record-editing .date-picker-input {
+        height: 60px;
+        min-height: 60px;
+        padding: 5px 30px 5px 6px;
+        font-size: 11px;
+        line-height: 17px;
+    }
 }
