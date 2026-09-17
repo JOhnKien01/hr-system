@@ -5,6 +5,8 @@ const pool = require('../config/db').pool;
 //
 // areaCodes was removed — there's no area_codes table in the database.
 // area_type (R/P/D/M/F, via area_types) already covers that concept.
+// Exported so the shared validation middleware (middleware/validators.js)
+// can reuse the same field definitions instead of duplicating them.
 const LOOKUP_CONFIG = {
   positions: {
     table: 'positions',
@@ -53,6 +55,8 @@ function getConfig(key, res) {
   return config;
 }
 
+exports.LOOKUP_CONFIG = LOOKUP_CONFIG;
+
 // POST /api/lookups/:key
 exports.createLookup = async (req, res) => {
   const config = getConfig(req.params.key, res);
@@ -60,12 +64,6 @@ exports.createLookup = async (req, res) => {
 
   const { fields, table } = config;
   const values = fields.map((f) => req.body[f]);
-
-  if (values.some((v) => v === undefined || v === null || v === '')) {
-    return res.status(400).json({
-      error: `All fields are required: ${fields.join(', ')}`,
-    });
-  }
 
   try {
     const columns = fields.join(', ');
@@ -107,10 +105,6 @@ exports.updateLookup = async (req, res) => {
       setClauses.push(`${field} = ?`);
       values.push(req.body[field]);
     }
-  }
-
-  if (setClauses.length === 0) {
-    return res.status(400).json({ error: 'No editable fields provided' });
   }
 
   values.push(req.params.id);

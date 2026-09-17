@@ -5,6 +5,7 @@ import {
   editEmployee,
   deleteEmployee,
   appendServiceRecord,
+  getServiceRecordHistory,
   getDropdownOptions,
 } from "../api/employeeApi";
 import { ArrowLeft } from "lucide-react";
@@ -18,6 +19,9 @@ import InfoRow from "../components/InfoRow";
 import ServiceRecord from "./ServiceRecord";
 import Promote from "../components/Promote";
 import PlantillaComboField from "../components/PlantillaComboField";
+import NotSpecified from "../components/NotSpecified";
+import EmptyStateLabel from "../components/EmptyStateLabel";
+import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/EmployeeProfile.css";
@@ -120,6 +124,8 @@ const [promoting, setPromoting] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [error, setError] = useState(null);
+
+  const [serviceRecords, setServiceRecords] = useState(null);
 
   // =========================================================
   // EDITABLE PERSONAL INFORMATION
@@ -312,6 +318,29 @@ const [promoting, setPromoting] = useState(false);
       cancelled = true;
     };
   }, [id]);
+
+  // =========================================================
+  // LOAD SERVICE RECORDS
+  // =========================================================
+  // Original Appointment / Last Promotion are computed from the actual
+  // service-record rows, so load that history alongside the employee and
+  // refresh it whenever a record changes (promote, add, or delete).
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getServiceRecordHistory(id)
+      .then((records) => {
+        if (!cancelled) setServiceRecords(Array.isArray(records) ? records : []);
+      })
+      .catch(() => {
+        if (!cancelled) setServiceRecords([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, refreshKey]);
 
   // =========================================================
   // HANDLE PERSONAL FIELD CHANGE
@@ -719,7 +748,7 @@ const [promoting, setPromoting] = useState(false);
 
   const formatDateValue = (value) => {
     if (!value) {
-      return "N/A";
+      return <NotSpecified />;
     }
 
     const parsed = new Date(value);
@@ -732,7 +761,7 @@ const [promoting, setPromoting] = useState(false);
   };
 
   const formatTin = (value) => {
-    if (!value) return "N/A";
+    if (!value) return <NotSpecified />;
     const digits = String(value).replace(/\D/g, "");
     if (digits.length === 12) {
       return digits.replace(
@@ -768,6 +797,8 @@ const [promoting, setPromoting] = useState(false);
   // EMPLOYEE OBJECT
   // =========================================================
 
+  const appointmentSummary = getAppointmentSummary(serviceRecords);
+
   const employee = {
     id: employeeData.employee_id,
 
@@ -801,19 +832,31 @@ const [promoting, setPromoting] = useState(false);
 
     birthDate: personalData.date_of_birth
       ? new Date(personalData.date_of_birth).toLocaleDateString()
-      : "N/A",
+      : <NotSpecified />,
 
-    civilStatus: personalData.civil_status_code || "N/A",
+    civilStatus: personalData.civil_status_code || <NotSpecified />,
 
-    citizenship: personalData.citizenship_code || "N/A",
+    citizenship: personalData.citizenship_code || <NotSpecified />,
 
     tin: formatTin(employeeData.tin),
 
-    originalAppointment: employeeData.origin_appointment || "N/A",
+    originalAppointment:
+      serviceRecords === null
+        ? undefined
+        : <EmptyStateLabel value={appointmentSummary.originalAppointment} />,
 
-    lastPromotion: employeeData.last_promotion || "N/A",
+    lastPromotion:
+      serviceRecords === null
+        ? undefined
+        : <EmptyStateLabel value={appointmentSummary.lastPromotion} />,
 
-    appointmentStatus: employeeData.employment_status_name || "N/A",
+    appointmentStatus:
+      serviceRecords === null
+        ? undefined
+        : <EmptyStateLabel value={getEmploymentStatusDisplay(
+            employeeData.employment_status_name,
+            appointmentSummary.hasServiceRecords,
+          )} />,
 
     level: employeeData.position_level_name,
 
@@ -830,13 +873,13 @@ const [promoting, setPromoting] = useState(false);
 
     attribution: employeeData.p_pa_attribute,
 
-    email: contactData.email_address || "N/A",
+    email: contactData.email_address || <NotSpecified />,
 
-    contact: contactData.mobile_number || "N/A",
+    contact: contactData.mobile_number || <NotSpecified />,
 
-    address: contactData.residential_address || "N/A",
+    address: contactData.residential_address || <NotSpecified />,
 
-    eligibility: personalData.eligibility || "N/A",
+    eligibility: personalData.eligibility || <NotSpecified />,
   };
 
   // =========================================================
@@ -1050,7 +1093,6 @@ const [promoting, setPromoting] = useState(false);
               ) : (
                 <InfoRow label="Plantilla Item No." value={employee.plantillaNo} />
               )}
-              <InfoRow label="Position Title" value={editingSection === "plantilla" ? plantillaData.positionTitle : employee.position} />
               <InfoRow label="Salary Grade" value={editingSection === "plantilla" ? plantillaData.salaryGrade : employee.salaryGrade} />
               <InfoRow label="Area" value={editingSection === "plantilla" ? plantillaData.area : employeeData.area_name} />
               <InfoRow label="Area Type" value={editingSection === "plantilla" ? plantillaData.areaType : employee.type} />

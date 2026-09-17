@@ -32,6 +32,7 @@ import {
 
 import HistoryTabs from "../components/HistoryTabs";
 import FilterDropdown from "../components/FilterDropdown";
+import NotSpecified from "../components/NotSpecified";
 import "../styles/pages/History.css";
 
 const historyLogs = [
@@ -354,12 +355,12 @@ function exportToCSV(logs) {
   const rows = logs.map((log) => [
     log.id,
     log.type,
-    log.employeeCategory || "N/A",
-    log.method || "N/A",
+    log.employeeCategory || "Not specified",
+    log.method || "Not specified",
     `"${log.title}"`,
     `"${log.description}"`,
     `"${log.actor}"`,
-    log.employee ? `"${log.employee}"` : "N/A",
+    log.employee ? `"${log.employee}"` : "Not specified",
     log.severity,
     log.timestamp,
   ]);
@@ -502,13 +503,13 @@ function LogEntry({ log }) {
               <div className="history-detail-item">
                 <span className="history-detail-label">Module</span>
                 <span className="history-detail-value">
-                  {log.details?.module || "N/A"}
+                  {log.details?.module || <NotSpecified />}
                 </span>
               </div>
               <div className="history-detail-item">
                 <span className="history-detail-label">IP Address</span>
                 <span className="history-detail-value">
-                  {log.details?.ip || "N/A"}
+                  {log.details?.ip || <NotSpecified />}
                 </span>
               </div>
               {log.details?.device && (
