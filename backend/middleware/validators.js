@@ -1,0 +1,374 @@
+const { body, param } = require('express-validator');
+const { LOOKUP_CONFIG } = require('../controllers/lookupController');
+
+// =========================================================================
+// Reusable backend validation rules
+// =========================================================================
+//
+// This module is the single source of truth for request validation on the
+// backend. It mirrors the business rules already enforced by the reusable
+// frontend validation (frontend/src/utils/validation.js), but is fully
+// independent of it — every rule here is derived from the MySQL schema and
+// the fields each endpoint actually consumes.
+//
+// Each exported array is a list of express-validator chains that are mounted
+// on a route, followed by the shared `handleValidationErrors` middleware
+// (middleware/validate.js) which converts the collected errors into a
+// consistent { error, fields } response.
+
+// ── Schema-derived constants ────────────────────────────────────────────────
+
+const CIVIL_STATUS_OPTIONS = ['Single', 'Married', 'Widowed', 'Separated', 'Divorced'];
+const CITIZENSHIP_OPTIONS = ['Filipino', 'Dual Citizenship', 'Foreign National'];
+const SEX_OPTIONS = ['Male', 'Female'];
+const EMPLOYMENT_TYPE_OPTIONS = ['Official', 'Contract'];
+
+const NAME_PATTERN = /^[A-Za-z\u00C0-\u024F\u2019'.-]+(?: [A-Za-z\u00C0-\u024F\u2019'.-]+)*$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MOBILE_PATTERN = /^\+639\d{9}$/;
+const TIN_PATTERN = /^\d{9,20}$/;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const NAME_MAX = 255;
+const EMAIL_MAX = 254;
+const ADDRESS_MAX = 255;
+const ELIGIBILITY_MAX = 150;
+const TIN_MAX = 20;
+const STEP_MAX = 127;
+
+// ── Rule helpers ─────────────────────────────────────────────────────────────
+
+function daysInMonth(year, month) {
+  return new Date(year, month, 0).getDate();
+}
+
+// True for real calendar dates like 2024-02-29; false for 2023-02-29 etc.
+function isValidDateString(value) {
+  if (typeof value !== 'string' || !ISO_DATE_RE.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return false;
+  return !Number.isNaN(new Date(year, month - 1, day).getTime());
+}
+
+// Salary values may arrive with thousand separators (e.g. "30,000").
+function isNumericLike(value) {
+  const normalized = String(value).replace(/,/g, '').trim();
+  return normalized === '' || Number.isFinite(Number(normalized));
+}
+
+function isTrimmedNonEmpty(value) {
+  return value !== undefined && value !== null && String(value).trim() !== '';
+}
+
+// ── Reusable field rules ──────────────────────────────────────────────────────
+
+// Optional string with an upper length bound.
+const optionalTextRule = (field, label, max, message) =>
+  body(field)
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max })
+    .withMessage(`${label} must be ${max} characters or fewer`);
+
+// Optional positive whole number (converts the value with toInt()).
+const optionalIntegerRule = (field, label) =>
+  body(field)
+    .optional({ values: 'falsy' })
+    .toInt()
+    .isInt()
+    .withMessage(`${label} must be a whole number`);
+
+// Optional positive whole number in the range 1..STEP_MAX.
+const stepRule = (field = 'step', label = 'Step') =>
+  body(field)
+    .optional({ values: 'falsy' })
+    .toInt()
+    .isInt({ min: 1, max: STEP_MAX })
+    .withMessage(`${label} must be between 1 and ${STEP_MAX}`);
+
+// Optional currency-style value that must be numeric when present.
+const salaryRule = (field = 'salary') =>
+  body(field)
+    .optional({ values: 'falsy' })
+    .custom(isNumericLike)
+    .withMessage('Salary must be a valid numeric value');
+
+// Optional YYYY-MM-DD date that must be a real calendar date when present.
+const isoDateRule = (field, label) =>
+  body(field)
+    .optional({ values: 'falsy' })
+    .trim()
+    .custom(isValidDateString)
+    .withMessage(`Enter a valid ${label}.`);
+
+// Required person-name: non-empty, sane length, letters/space/hyphen/apostrophe.
+const nameRule = (field, label) =>
+  body(field)
+    .trim()
+    .notEmpty().withMessage(`${label} is required`).bail()
+    .isLength({ min: 2, max: NAME_MAX }).withMessage(`${label} must be between 2 and ${NAME_MAX} characters`).bail()
+    .matches(NAME_PATTERN).withMessage(`${label} can only contain letters, spaces, hyphens, and apostrophes`);
+
+// Optional variant of nameRule (middle name).
+const optionalNameRule = (field, label) =>
+  body(field)
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: NAME_MAX }).withMessage(`${label} must be ${NAME_MAX} characters or fewer`).bail()
+    .matches(NAME_PATTERN).withMessage(`${label} can only contain letters, spaces, hyphens, and apostrophes`);
+
+// Required value that must belong to an allowlist (sex, civil status, ...).
+const optionRule = (field, label, options) =>
+  body(field)
+    .trim()
+    .notEmpty().withMessage(`${label} is required`).bail()
+    .isIn(options).withMessage(`Please choose a valid ${label.toLowerCase()}.`);
+
+// Required YYYY-MM-DD date of birth: real date, not in the future, >= 1900.
+const dateOfBirthRule = (field, label = 'Date of birth') =>
+  body(field)
+    .trim()
+    .notEmpty().withMessage(`${label} is required`).bail()
+    .custom(isValidDateString).withMessage('Enter a valid date of birth.').bail()
+    .custom((value) => {
+      const [year, month, day] = value.split('-').map(Number);
+      const parsed = new Date(year, month - 1, day);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (year < 1900) return false;
+      if (parsed > today) return false;
+      return true;
+    }).withMessage('Date of birth looks invalid or is in the future.');
+
+// Optional TIN: 9-20 digits (non-digits ignored).
+const tinRule = (field, label = 'TIN') =>
+  body(field)
+    .optional({ values: 'falsy' })
+    .trim()
+    .custom((value) => {
+      if (String(value).length > TIN_MAX) return false;
+      const digits = String(value).replace(/\D/g, '');
+      return TIN_PATTERN.test(digits);
+    }).withMessage('Enter a valid TIN (9 to 20 digits).');
+
+const emailRule = (field, label = 'Email address') =>
+  body(field)
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: EMAIL_MAX }).withMessage(`${label} must be ${EMAIL_MAX} characters or fewer`).bail()
+    .matches(EMAIL_PATTERN).withMessage('Enter a valid email address.');
+
+const mobileRule = (field, label = 'Mobile number') =>
+  body(field)
+    .optional({ values: 'falsy' })
+    .trim()
+    .custom((value) => !value || MOBILE_PATTERN.test(value))
+    .withMessage('Enter a valid PH mobile number (e.g. 0917 123 4567).');
+
+const addressRule = (field, label = 'Residential address') =>
+  body(field)
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: ADDRESS_MAX }).withMessage(`${label} must be ${ADDRESS_MAX} characters or fewer`).bail()
+    .custom((value) => /[A-Za-z0-9]/.test(value)).withMessage(`${label} appears to be invalid.`);
+
+const eligibilityRule = (field, label = 'Eligibility') =>
+  body(field)
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: ELIGIBILITY_MAX }).withMessage(`${label} must be ${ELIGIBILITY_MAX} characters or fewer`).bail()
+    .custom((value) => /[A-Za-z0-9]/.test(value)).withMessage(`${label} appears to be invalid or empty.`);
+
+// ── Shared param rules ────────────────────────────────────────────────────────
+
+const employeeIdParams = [
+  param('id').isInt().withMessage('Invalid employee id'),
+];
+
+const serviceRecordParams = [
+  param('id').isInt().withMessage('Invalid employee id'),
+  param('srId').isInt().withMessage('Invalid service record id'),
+];
+
+// ── Composed validation chains ────────────────────────────────────────────────
+
+// POST /employees
+exports.createEmployeeRules = [
+  nameRule('firstName', 'First name'),
+  optionalNameRule('middleName', 'Middle name'),
+  nameRule('lastName', 'Last name'),
+  optionRule('sex', 'Sex', SEX_OPTIONS),
+  optionRule('civilStatus', 'Civil status', CIVIL_STATUS_OPTIONS),
+  optionRule('citizenship', 'Citizenship', CITIZENSHIP_OPTIONS),
+  dateOfBirthRule('dateOfBirth'),
+  tinRule('tin'),
+  tinRule('tinNumber'),
+  emailRule('emailAddress'),
+  mobileRule('mobileNumber'),
+  addressRule('residentialAddress'),
+  eligibilityRule('eligibility'),
+  body('employmentType')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isIn(EMPLOYMENT_TYPE_OPTIONS)
+    .withMessage('Please choose a valid employment type.'),
+  // Plantilla item is required for Official hires (the default) and
+  // ignored entirely for Contract hires.
+  body('plantillaId')
+    .if((value, { req }) => (req.body.employmentType || 'Official') === 'Official')
+    .custom(isTrimmedNonEmpty).withMessage('Plantilla item is required').bail()
+    .toInt()
+    .isInt().withMessage('Please choose a valid plantilla item.'),
+  stepRule('step'),
+  isoDateRule('dateHired', 'date hired'),
+  optionalIntegerRule('contractEmploymentTypeId', 'Contract employment type'),
+];
+
+// PUT /employees/:id
+exports.updateEmployeeRules = [
+  ...employeeIdParams,
+  nameRule('first_name', 'First name'),
+  optionalNameRule('middle_name', 'Middle name'),
+  nameRule('last_name', 'Last name'),
+  optionRule('sex', 'Sex', SEX_OPTIONS),
+  optionRule('civil_status', 'Civil status', CIVIL_STATUS_OPTIONS),
+  optionRule('citizenship', 'Citizenship', CITIZENSHIP_OPTIONS),
+  dateOfBirthRule('date_of_birth'),
+  tinRule('tin'),
+  tinRule('tin_number'),
+  optionalIntegerRule('plantillaId', 'Plantilla item'),
+  stepRule('step'),
+];
+
+// POST /employees/:id/service-record — append (promotion / new entry)
+exports.appendServiceRecordRules = [
+  ...employeeIdParams,
+  body('dateFrom')
+    .trim()
+    .notEmpty().withMessage('Date from is required').bail()
+    .custom(isValidDateString).withMessage('Enter a valid date.'),
+  optionalIntegerRule('employmentStatusId', 'Employment status'),
+  optionalTextRule('employmentStatusName', 'Employment status name', 128),
+  optionalTextRule('designation', 'Designation', NAME_MAX),
+  salaryRule('salary'),
+  optionalIntegerRule('placeOfAssignmentId', 'Place of assignment'),
+  optionalIntegerRule('plantillaId', 'Plantilla item'),
+  stepRule('step'),
+  optionalTextRule('leaveWithoutPay', 'Leave without pay', 64),
+  isoDateRule('separationDate', 'separation date'),
+  optionalTextRule('separationCause', 'Separation cause', NAME_MAX),
+];
+
+// POST /employees/:id/service-record/previous — add historical entries
+exports.addPreviousServiceRecordsRules = [
+  ...employeeIdParams,
+  body('records')
+    .isArray({ min: 1 })
+    .withMessage('At least one previous service record is required'),
+  body('records.*.dateFrom')
+    .trim()
+    .notEmpty().withMessage('Date from is required for every record').bail()
+    .custom(isValidDateString).withMessage('Enter a valid date.'),
+  body('records.*.designation')
+    .trim()
+    .notEmpty().withMessage('Designation is required for every record').bail()
+    .isLength({ max: NAME_MAX }).withMessage('Designation must be 255 characters or fewer'),
+  body('records.*.dateTo')
+    .optional({ values: 'falsy' })
+    .trim()
+    .custom(isValidDateString).withMessage('Enter a valid date.'),
+  salaryRule('records.*.salary'),
+  optionalIntegerRule('records.*.employmentStatusId', 'Employment status'),
+  optionalTextRule('records.*.employmentStatusName', 'Employment status name', 128),
+  optionalIntegerRule('records.*.placeOfAssignmentId', 'Place of assignment'),
+  optionalTextRule('records.*.placeOfAssignment', 'Place of assignment', NAME_MAX),
+  optionalTextRule('records.*.leaveWithoutPay', 'Leave without pay', 64),
+  isoDateRule('records.*.separationDate', 'separation date'),
+  optionalTextRule('records.*.separationCause', 'Separation cause', NAME_MAX),
+  // Cross-field: dateTo must never precede dateFrom within a record.
+  body('records').custom((records) => {
+    for (const record of records) {
+      const from = record.dateFrom && String(record.dateFrom).trim();
+      const to = record.dateTo && String(record.dateTo).trim();
+      if (from && to && to < from) {
+        throw new Error('Date to cannot be earlier than date from for every record');
+      }
+    }
+    return true;
+  }),
+];
+
+// PUT /employees/:id/service-record/:srId
+exports.updateServiceRecordRules = [
+  ...serviceRecordParams,
+  body('date_from')
+    .trim()
+    .notEmpty().withMessage('Date from is required').bail()
+    .custom(isValidDateString).withMessage('Enter a valid date.').bail()
+    .custom((from, { req }) => {
+      const to = req.body.date_to && String(req.body.date_to).trim();
+      if (from && to && to < from) {
+        throw new Error('Date to cannot be earlier than date from');
+      }
+      return true;
+    }),
+  isoDateRule('date_to', 'date to'),
+  optionalTextRule('designation', 'Designation', NAME_MAX),
+  optionalIntegerRule('employment_status_id', 'Employment status'),
+  salaryRule('salary'),
+  optionalIntegerRule('place_of_assignment_id', 'Place of assignment'),
+  optionalTextRule('place_name', 'Place of assignment', NAME_MAX),
+  optionalTextRule('leave_without_pay', 'Leave without pay', 64),
+  isoDateRule('separation_date', 'separation date'),
+  optionalTextRule('separation_cause', 'Separation cause', NAME_MAX),
+];
+
+// DELETE /employees/:id and GET /employees/:id & /:id/service-record
+exports.employeeIdParams = employeeIdParams;
+exports.serviceRecordParams = serviceRecordParams;
+
+// ── Lookup endpoints (field sets are key-dependent) ──────────────────────────
+//
+// The lookup field/table config lives in lookupController (LOOKUP_CONFIG);
+// these middlewares reuse it so the "what is required" knowledge is shared
+// with the controller instead of being duplicated in two places.
+
+// POST /lookups/:key — every configured field must be present.
+function validateLookupCreate(req, res, next) {
+  const config = LOOKUP_CONFIG[req.params.key];
+  if (!config) return next(); // unknown key is handled by the controller
+
+  const fieldErrors = {};
+  for (const field of config.fields) {
+    const value = req.body[field];
+    if (value === undefined || value === null || value === '') {
+      fieldErrors[field] = `${field} is required`;
+    }
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    return res.status(400).json({
+      error: `All fields are required: ${config.fields.join(', ')}`,
+      fields: fieldErrors,
+    });
+  }
+  next();
+}
+
+// PUT /lookups/:key/:id — at least one editable field must be provided.
+function validateLookupUpdate(req, res, next) {
+  const config = LOOKUP_CONFIG[req.params.key];
+  if (!config) return next(); // unknown key is handled by the controller
+
+  const { fields, idColumn, autoIncrement } = config;
+  const editableFields = autoIncrement ? fields : fields.filter((f) => f !== idColumn);
+  const provided = editableFields.some((f) => req.body[f] !== undefined);
+
+  if (!provided) {
+    return res.status(400).json({ error: 'No editable fields provided' });
+  }
+  next();
+}
+
+exports.validateLookupCreate = validateLookupCreate;
+exports.validateLookupUpdate = validateLookupUpdate;

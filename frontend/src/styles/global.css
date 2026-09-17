@@ -785,3 +785,24 @@ body,
         box-shadow 0.3s ease;
 
 }
+
+
+/* ==========================================
+   NOT SPECIFIED PLACEHOLDER
+   ========================================== */
+
+.not-specified {
+
+    font-size: 0.85em;
+
+    font-style: italic;
+
+    color: var(--warning-color);
+
+    background: var(--warning-bg);
+
+    border-radius: 4px;
+
+    padding: 1px 8px;
+
+}
