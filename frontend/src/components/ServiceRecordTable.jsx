@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import { deleteServiceRecord, getDropdownOptions, updateServiceRecord } from "../api/employeeApi";
+import { formatDisplayDate } from "../utils/date";
 import ConfirmDialog from "./ConfirmDialog";
 import ServiceComboField from "./ServiceComboField";
 import DatePicker from "./DatePicker";
