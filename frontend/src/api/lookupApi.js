@@ -35,3 +35,15 @@ export async function deleteLookupEntry(key, id) {
   if (!response.ok) throw new Error(await extractError(response));
   return response.json();
 }
+
+// POST /lookups/:key/bulk — reuse-or-create entries; returns { id, name } pairs.
+// Used by the service record importer to auto-create missing statuses.
+export async function bulkCreateLookup(key, values) {
+  const response = await fetch(`${API_URL}/lookups/${key}/bulk`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values }),
+  });
+  if (!response.ok) throw new Error(await extractError(response));
+  return response.json();
+}

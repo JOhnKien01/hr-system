@@ -6,5 +6,6 @@ const { validateLookupCreate, validateLookupUpdate } = require('../middleware/va
 router.post('/lookups/:key', validateLookupCreate, lookupController.createLookup);
 router.put('/lookups/:key/:id', validateLookupUpdate, lookupController.updateLookup);
 router.delete('/lookups/:key/:id', lookupController.deleteLookup);
+router.post('/lookups/:key/bulk', lookupController.bulkCreateLookup);
 
 module.exports = router;

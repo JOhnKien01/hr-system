@@ -59,10 +59,19 @@ const employeeQuery = `
     pos.position_id, pos.position_code, pos.position_title,
     ou.operating_unit_id, ou.operating_unit_name,
     pa.place_assignment_id AS place_id, pa.place_name,
-    (
-      SELECT DATE_FORMAT(MIN(sr_orig.date_from), '%Y-%m-%d')
-      FROM service_record sr_orig
-      WHERE sr_orig.official_employment_id = oe.official_employment_id
+    COALESCE(
+      (
+        SELECT DATE_FORMAT(sr_oa.date_from, '%Y-%m-%d')
+        FROM service_record sr_oa
+        WHERE sr_oa.official_employment_id = oe.official_employment_id
+          AND sr_oa.is_original_appointment = 1
+        LIMIT 1
+      ),
+      (
+        SELECT DATE_FORMAT(MIN(sr_orig.date_from), '%Y-%m-%d')
+        FROM service_record sr_orig
+        WHERE sr_orig.official_employment_id = oe.official_employment_id
+      )
     ) AS origin_appointment,
     (
   SELECT DATE_FORMAT(MAX(sr_hist.date_to), '%Y-%m-%d')
@@ -107,8 +116,14 @@ const employeeQuery = `
   LEFT JOIN eligibility el ON el.eligibility_id = pe.eligibility_id
   LEFT JOIN contact_information ci ON ci.personnel_id = p.personnel_id`;
 
+// Office code prefix for plantilla item numbers (OSEC-DOTrB-{code}-{seq}-{year}).
+// The DB stores position_code, item_number, and plantilla_year separately;
+// DOTrB is the constant office code — same convention as the hardcoded
+// 'OSEC-DOTrB' office_code in the dropdown queries below.
+const PLANTILLA_OFFICE_CODE = 'OSEC-DOTrB';
+
 function plantillaNumber(row) {
-  return row.plantilla_id ? `OSEC-${row.position_code}-${row.item_number}-${row.plantilla_year}` : '—';
+  return row.plantilla_id ? `${PLANTILLA_OFFICE_CODE}-${row.position_code}-${row.item_number}-${row.plantilla_year}` : '—';
 }
 
 // =========================================================================
@@ -443,7 +458,7 @@ exports.appendServiceRecord = async (req, res) => {
     );
 
     // Insert the new (open) service record row.
-    await connection.query(
+    const [newRecord] = await connection.query(
       `INSERT INTO service_record
        (official_employment_id, date_from, date_to, designation, employment_status_id,
         salary, place_of_assignment_id, leave_without_pay, separation_date, separation_cause)
@@ -451,6 +466,19 @@ exports.appendServiceRecord = async (req, res) => {
       [employment.official_employment_id, dateFrom, designation, employmentStatusId, salary,
        placeOfAssignmentId, b.leaveWithoutPay || 'None', b.separationDate || null, b.separationCause || null]
     );
+
+    // The Original Appointment is an explicit flag: when the new record is
+    // flagged, move the one-per-employee flag onto it.
+    if (b.isOriginalAppointment) {
+      await connection.query(
+        'UPDATE service_record SET is_original_appointment = 0 WHERE official_employment_id = ? AND service_record_id <> ?',
+        [employment.official_employment_id, newRecord.insertId]
+      );
+      await connection.query(
+        'UPDATE service_record SET is_original_appointment = 1 WHERE service_record_id = ?',
+        [newRecord.insertId]
+      );
+    }
 
     await connection.commit();
     res.status(201).json({ message: 'Service record appended successfully' });
@@ -527,6 +555,27 @@ exports.addPreviousServiceRecord = async (req, res) => {
       insertedIds.push(result.insertId);
     }
 
+    // Honor an explicit Original Appointment flag within the batch — but only
+    // when the employee has no Original Appointment yet. Moving an existing
+    // flag is an edit-table action, so it is rejected here.
+    const flaggedIndex = normalizedRecords.findIndex((record) => record.isOriginalAppointment);
+    if (flaggedIndex !== -1 && insertedIds[flaggedIndex]) {
+      const [[existingFlag]] = await connection.query(
+        'SELECT service_record_id FROM service_record WHERE official_employment_id = ? AND is_original_appointment = 1 LIMIT 1',
+        [employment.official_employment_id]
+      );
+      if (existingFlag) {
+        await connection.rollback();
+        return res.status(409).json({
+          error: 'This employee already has an Original Appointment. Edit the flagged record and move the flag there instead.',
+        });
+      }
+      await connection.query(
+        'UPDATE service_record SET is_original_appointment = 1 WHERE service_record_id = ?',
+        [insertedIds[flaggedIndex]]
+      );
+    }
+
     await connection.commit();
     res.status(201).json({ message: 'Previous service records added successfully', serviceRecordIds: insertedIds });
   } catch (err) {
@@ -585,6 +634,27 @@ exports.updateServiceRecord = async (req, res) => {
       return res.status(404).json({ error: 'Service record entry not found' });
     }
 
+    // Explicitly marking this entry as the Original Appointment moves the
+    // one-per-employee flag onto it. Clearing is not allowed here (the flag
+    // moves by marking a different record instead) so an employee never ends
+    // up without an Original Appointment.
+    if (b.is_original_appointment) {
+      const [[entry]] = await connection.query(
+        'SELECT official_employment_id FROM service_record WHERE service_record_id = ?',
+        [req.params.srId]
+      );
+      if (entry) {
+        await connection.query(
+          'UPDATE service_record SET is_original_appointment = 0 WHERE official_employment_id = ? AND service_record_id <> ?',
+          [entry.official_employment_id, req.params.srId]
+        );
+        await connection.query(
+          'UPDATE service_record SET is_original_appointment = 1 WHERE service_record_id = ?',
+          [req.params.srId]
+        );
+      }
+    }
+
     await connection.commit();
     res.json({ message: 'Service record updated successfully' });
   } catch (err) {
@@ -601,23 +671,30 @@ exports.updateServiceRecord = async (req, res) => {
 
 exports.deleteServiceRecord = async (req, res) => {
   try {
-    // The Service Record is the source of truth for the employee's Original
-    // Appointment (derived from the earliest record by date_from). Deleting
-    // the original record would make the profile identify a later record as
-    // the Original Appointment, or leave the employee with no original at
-    // all, so the earliest record is protected from deletion.
-    const [[originalRecord]] = await pool.query(
-      `SELECT sr.service_record_id
+    // The Original Appointment is an explicit flag on the service record.
+    // The flagged row is protected from deletion while other records exist so
+    // the employee never accidentally loses their Original Appointment; if no
+    // row is flagged (legacy data), the earliest record is protected instead.
+    // When it is the LAST remaining record, deletion is allowed so an
+    // employee's history can be fully cleared and re-encoded.
+    const [[protectedRecord]] = await pool.query(
+      `SELECT sr.service_record_id, sr.is_original_appointment,
+              (SELECT COUNT(*) FROM service_record sr2
+               JOIN official_employment oe2 ON oe2.official_employment_id = sr2.official_employment_id
+               WHERE oe2.personnel_id = ?) AS total_records
        FROM service_record sr
        JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
        WHERE oe.personnel_id = ?
-       ORDER BY sr.date_from ASC, sr.service_record_id ASC
+       ORDER BY sr.is_original_appointment DESC, sr.date_from ASC, sr.service_record_id ASC
        LIMIT 1`,
-      [req.params.id]
+      [req.params.id, req.params.id]
     );
-    if (originalRecord && String(originalRecord.service_record_id) === String(req.params.srId)) {
+    const isLastRecord = protectedRecord && Number(protectedRecord.total_records) <= 1;
+    if (protectedRecord && !isLastRecord && String(protectedRecord.service_record_id) === String(req.params.srId)) {
       return res.status(400).json({
-        error: "The original service record carries the employee's Original Appointment and cannot be deleted.",
+        error: protectedRecord.is_original_appointment
+          ? "This record is the employee's Original Appointment. Delete the other records first, or mark a different record as the Original Appointment."
+          : "The earliest service record is protected because the employee has no flagged Original Appointment. Delete the other records first.",
       });
     }
 

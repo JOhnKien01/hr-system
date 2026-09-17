@@ -3,10 +3,12 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import "../styles/components/AddServiceRecordForm.css";
 
-export default function ServiceComboField({ value, options, onSelect, ariaLabel, disabled, placeholder = "Select" }) {
+export default function ServiceComboField({ value, options, onSelect, ariaLabel, disabled, placeholder = "Select", allowFreeText = false }) {
   const [query, setQuery] = useState(() => {
     const selected = options.find((option) => String(option.value) === String(value));
-    return selected ? selected.label : "";
+    if (selected) return selected.label;
+    // Free-text mode keeps custom values that are not in the option list.
+    return allowFreeText && value ? String(value) : "";
   });
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
@@ -19,7 +21,7 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
   if (value !== previousValue) {
     setPreviousValue(value);
     const selected = options.find((option) => String(option.value) === String(value));
-    setQuery(selected ? selected.label : "");
+    setQuery(selected ? selected.label : (allowFreeText && value ? String(value) : ""));
   }
 
   const filteredOptions = options.filter((option) => (
@@ -102,7 +104,9 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
     setIsOpen(true);
     setHighlightedIndex(-1);
     const match = options.find((option) => option.label.toLowerCase() === typed.toLowerCase());
-    onSelect(match ? match.value : "");
+    // In free-text mode an unmatched value is kept as-is instead of cleared,
+    // so the user can submit designations that are not in the list.
+    onSelect(match ? match.value : (allowFreeText ? typed : ""));
   };
 
   const handleKeyDown = (event) => {
@@ -166,7 +170,9 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
       )}
       {isOpen && filteredOptions.length === 0 && dropdownPosition && createPortal(
         <ul ref={dropdownRef} className="previous-service-combo-dropdown">
-          <li className="combo-empty">No matches found</li>
+          <li className="combo-empty">
+            {allowFreeText ? "No matches — your text will be saved as typed" : "No matches found"}
+          </li>
         </ul>,
         document.body,
       )}

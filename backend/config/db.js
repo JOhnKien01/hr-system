@@ -9,6 +9,11 @@ const poolConfig = {
   host: process.env.DB_HOST,
   port: process.env.DB_PORT,
   database: process.env.DB_NAME,
+  // Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date
+  // objects. mysql2 builds Date objects in the server's local timezone, which
+  // shifted dates one day off (e.g. 2011-06-01 → May 31) once serialized and
+  // re-formatted in UTC downstream. Strings pass through untouched.
+  dateStrings: ['DATE'],
 };
 
 // Only add SSL if a CA cert path is provided (i.e. connecting to Aiven)

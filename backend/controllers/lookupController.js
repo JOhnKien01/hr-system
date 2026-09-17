@@ -57,6 +57,54 @@ function getConfig(key, res) {
 
 exports.LOOKUP_CONFIG = LOOKUP_CONFIG;
 
+// POST /api/lookups/:key/bulk
+// Body: { values: ['Casual', 'Contractual', ...] }
+// Reuses existing entries (case-insensitive) and creates missing ones in one
+// call. Returns id+name pairs so importers can map unknown values to rows.
+// Currently only employmentStatuses exposes this; other keys fall through to
+// the generic single-value path of their configured name field.
+exports.bulkCreateLookup = async (req, res) => {
+  const config = getConfig(req.params.key, res);
+  if (!config) return;
+
+  const { fields, table, idColumn } = config;
+  const values = Array.isArray(req.body.values)
+    ? [...new Set(req.body.values.map((value) => String(value ?? '').trim()).filter(Boolean))]
+    : [];
+  if (values.length === 0) {
+    return res.status(400).json({ error: 'No values provided' });
+  }
+
+  // Only single-text-field lookups are safe to auto-create generically.
+  const nameField = fields.find((field) => /name$/i.test(field));
+  if (!nameField) {
+    return res.status(400).json({ error: 'This lookup type does not support bulk creation' });
+  }
+
+  try {
+    const [existingRows] = await pool.query(`SELECT ${idColumn} AS id, ${nameField} AS name FROM ${table}`);
+    const byName = new Map(existingRows.map((row) => [String(row.name).trim().toLowerCase(), row]));
+
+    const results = [];
+    for (const value of values) {
+      const match = byName.get(value.toLowerCase());
+      if (match) {
+        results.push({ id: match.id, name: match.name });
+        continue;
+      }
+      const [created] = await pool.query(
+        `INSERT INTO ${table} (${nameField}) VALUES (?)`,
+        [value]
+      );
+      results.push({ id: created.insertId, name: value });
+    }
+
+    res.status(200).json({ entries: results });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
 // POST /api/lookups/:key
 exports.createLookup = async (req, res) => {
   const config = getConfig(req.params.key, res);
