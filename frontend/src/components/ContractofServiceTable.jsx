@@ -1,5 +1,7 @@
-import { Eye, Trash2 } from "lucide-react";
+import { Eye, RotateCcw, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+
+import { formatShortDate } from "../utils/date";
 
 import "../styles/components/ContractServiceTable.css";
 
@@ -8,14 +10,23 @@ export default function ContractServiceTable({
     loading = false,
     emptyMessage = "No Contract of Service records found.",
     onDelete,
+    variant = "default",
+    onRestore,
 }) {
     const navigate = useNavigate();
 
+    const isArchive = variant === "archive";
+
     // =====================================================
     // OPEN CONTRACT PROFILE
+    //
+    // Archive rows carry only a snapshot of the record, so
+    // they don't navigate to the profile page.
     // =====================================================
 
     const handleViewProfile = (employee) => {
+        if (isArchive) return;
+
         navigate(
             `/contract-of-service/profile/${employee.employee_id}`,
             {
@@ -42,6 +53,16 @@ export default function ContractServiceTable({
         }
 
         handleViewProfile(employee);
+    };
+
+    // =====================================================
+    // RESTORE (archive variant)
+    // =====================================================
+
+    const handleRestoreClick = (employee) => {
+        if (!isArchive) return;
+
+        onRestore?.(employee);
     };
 
     // =====================================================
@@ -81,7 +102,13 @@ export default function ContractServiceTable({
 
             <div className="contract-service-table-scroll">
 
-                <table className="contract-service-table">
+                <table
+                    className={
+                        isArchive
+                            ? "contract-service-table contract-service-table-archive"
+                            : "contract-service-table"
+                    }
+                >
 
                     <thead>
                         <tr>
@@ -90,13 +117,23 @@ export default function ContractServiceTable({
                                 Full Name
                             </th>
 
-                            <th>
-                                Sex
-                            </th>
+                            {!isArchive && (
+                                <th>
+                                    Sex
+                                </th>
+                            )}
 
-                            <th>
-                                Civil Status
-                            </th>
+                            {!isArchive && (
+                                <th>
+                                    Civil Status
+                                </th>
+                            )}
+
+                            {isArchive && (
+                                <th>
+                                    Contract Type
+                                </th>
+                            )}
 
                             <th>
                                 Date Hired
@@ -106,12 +143,18 @@ export default function ContractServiceTable({
                                 Date of Separation
                             </th>
 
-                            <th>
-                                Employment Status
+                            {!isArchive && (
+                                <th>
+                                    Employment Status
+                                </th>
+                            )}
+
+                            <th className="archive-column-header">
+                                Date Archived
                             </th>
 
                             <th>
-                                
+
                             </th>
 
                         </tr>
@@ -126,7 +169,11 @@ export default function ContractServiceTable({
             onClick={() =>
                 handleViewProfile(employee)
             }
-            className="contract-service-clickable-row"
+            className={
+                isArchive
+                    ? "contract-service-clickable-row contract-service-archive-row"
+                    : "contract-service-clickable-row"
+            }
         >
 
 
@@ -136,14 +183,25 @@ export default function ContractServiceTable({
             </td>
 
 
-            <td>
-                {employee.sex || "—"}
-            </td>
+            {!isArchive && (
+                <td>
+                    {employee.sex || "—"}
+                </td>
+            )}
 
 
-            <td>
-                {employee.civil_status || "—"}
-            </td>
+            {!isArchive && (
+                <td>
+                    {employee.civil_status || "—"}
+                </td>
+            )}
+
+
+            {isArchive && (
+                <td>
+                    {employee.employment_status_name || "—"}
+                </td>
+            )}
 
 
             <td>
@@ -156,18 +214,25 @@ export default function ContractServiceTable({
             </td>
 
 
+            {!isArchive && (
+                <td>
+
+                    <span
+                        className={`contract-service-status ${
+                            employee.employment_status_name
+                                ?.toLowerCase()
+                                .replace(/\s+/g, "-")
+                            }`}
+                        >
+                            {employee.employment_status_name || "—"}
+                        </span>
+
+                    </td>
+                )}
+
+
             <td>
-
-                <span
-                    className={`contract-service-status ${
-                        employee.employment_status_name
-                            ?.toLowerCase()
-                            .replace(/\s+/g, "-")
-                    }`}
-                >
-                    {employee.employment_status_name || "—"}
-                </span>
-
+                {formatShortDate(employee.archived_at) || "—"}
             </td>
 
 
@@ -180,30 +245,46 @@ export default function ContractServiceTable({
                     }
                 >
 
-                    <button
-                        type="button"
-                        className="contract-service-view-button"
-                        title="View Profile"
-                        onClick={() =>
-                            handleViewProfile(employee)
-                        }
-                    >
-                        <Eye size={17} />
-                    </button>
+                    {!isArchive && (
+                        <button
+                            type="button"
+                            className="contract-service-view-button"
+                            title="View Profile"
+                            onClick={() =>
+                                handleViewProfile(employee)
+                            }
+                        >
+                            <Eye size={17} />
+                        </button>
+                    )}
 
 
-                    <button
-                        type="button"
-                        className="contract-service-delete-button"
-                        title="Delete"
-                        onClick={() =>
-                            onDelete?.(
-                                employee.employee_id
-                            )
-                        }
-                    >
-                        <Trash2 size={17} />
-                    </button>
+                    {isArchive ? (
+                        <button
+                            type="button"
+                            className="archive-restore-btn"
+                            title="Restore record"
+                            onClick={() =>
+                                handleRestoreClick(employee)
+                            }
+                        >
+                            <RotateCcw size={15} />
+                            <span>Restore</span>
+                        </button>
+                    ) : (
+                        <button
+                            type="button"
+                            className="contract-service-delete-button"
+                            title="Delete"
+                            onClick={() =>
+                                onDelete?.(
+                                    employee.employee_id
+                                )
+                            }
+                        >
+                            <Trash2 size={17} />
+                        </button>
+                    )}
 
                 </div>
 
