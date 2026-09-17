@@ -141,6 +141,7 @@ export default function DatePicker({
     placeholder = " ",
     defaultDate = new Date(),
     error,
+    forceBelow = false,
 }) {
     const inputId = useId();
     const initialDate = parseDate(value);
@@ -211,6 +212,34 @@ const handleSelectDefault = () => {
         setIsOpen(false);
     };
 
+useEffect(() => {
+    if (!isOpen) return;
+
+    const handleOutsideClick = (event) => {
+        const target = event.target;
+
+        const clickedInput =
+            inputWrapperRef.current?.contains(target);
+
+        const clickedPopup =
+            pickerRef.current?.contains(target);
+
+        if (!clickedInput && !clickedPopup) {
+            if (activeDatePickerId === inputId) {
+                activeDatePickerId = null;
+            }
+
+            setIsOpen(false);
+        }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+
+    return () => {
+        document.removeEventListener("mousedown", handleOutsideClick);
+    };
+}, [isOpen, inputId]);
+
     useEffect(() => () => {
         if (activeDatePickerId === inputId) {
             activeDatePickerId = null;
@@ -250,6 +279,9 @@ const handleSelectDefault = () => {
             setSelectedDate(newDate);
             setInputValue(formatDate(newDate));
             setHeaderDateValue(formatDate(newDate));
+        } else {
+            setSelectedDate(defaultDate);
+            setInputValue("");
         }
     }, [value]);
 
@@ -587,7 +619,10 @@ const handleSelectDefault = () => {
             const gap = 8;
             const spaceBelow = window.innerHeight - anchorRect.bottom - gap;
             const spaceAbove = anchorRect.top - gap;
-            const canOpenAbove = spaceAbove >= popupRect.height || spaceAbove > spaceBelow;
+            const fitsBelow = spaceBelow >= popupRect.height;
+            const canOpenAbove = forceBelow
+                ? !fitsBelow && spaceAbove >= popupRect.height
+                : (spaceAbove >= popupRect.height || spaceAbove > spaceBelow);
             const top = canOpenAbove
                 ? Math.max(viewportPadding, anchorRect.top - popupRect.height - gap)
                 : Math.min(
@@ -610,7 +645,7 @@ const handleSelectDefault = () => {
             window.removeEventListener("resize", positionPopup);
             window.removeEventListener("scroll", positionPopup, true);
         };
-    }, [isOpen]);
+    }, [forceBelow, isOpen]);
 
 
     useEffect(() => {
