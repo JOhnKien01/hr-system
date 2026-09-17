@@ -6,6 +6,7 @@ import { Helmet } from "react-helmet-async";
 import ContractInfoRow from "../components/ContractInfoRow";
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
 import DatePicker from "../components/DatePicker";
+import NotSpecified from "../components/NotSpecified";
 
 import "../styles/pages/ContractServiceProfile.css";
 
@@ -43,7 +44,7 @@ export default function ContractServiceProfile() {
     engagementDate: get(incoming, "engagementDate", "engagement_date"),
     separationDate: get(incoming, "separationDate", "separation_date"),
     status: get(incoming, "status", "employment_status_name"),
-    eligibility: "N/A",
+    eligibility: "",
     reasonForSeparation: "Did Not Renew Contract",
     remark: "",
     email: get(incoming, "email"),
@@ -127,7 +128,7 @@ export default function ContractServiceProfile() {
   const displayValue = (field) => {
     const value = isEditing ? editedEmployee[field] : employee[field];
 
-    return value || "N/A";
+    return value || <NotSpecified />;
   };
 
   /*
@@ -245,7 +246,7 @@ const renderInput = (field, type = "text") => {
                   label="Full Name"
                   field="fullName"
                   isEditing={isEditing}
-                  displayValue={(field) => fullName || "N/A"}
+                  displayValue={(field) => fullName || <NotSpecified />}
                   renderInput={renderInput}
                 />
               ) : (
