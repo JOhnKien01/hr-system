@@ -20,7 +20,12 @@
 }
 
 .page-shell.service-record-page-shell {
+    height: calc(100vh - 70px);
+    min-height: 0;
     padding: 12px 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
 }
 
 
@@ -499,6 +504,8 @@
 
 .service-record-card {
     width: 100%;
+    flex: 1;
+    min-height: 0;
 
     box-sizing: border-box;
 
@@ -525,6 +532,9 @@
 
 .page-shell.service-record-page-shell .service-record-card {
     padding: 14px 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 
 .service-record-page-shell .service-table-wrapper {
@@ -591,6 +601,10 @@
 
     .page-shell {
         padding: 18px;
+    }
+
+    .page-shell.service-record-page-shell {
+        height: calc(100vh - 95px);
     }
 
 

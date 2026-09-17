@@ -5,7 +5,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px;
+  padding: 5px 0 50px;
   background: rgba(15, 23, 42, 0.48);
   backdrop-filter: blur(3px);
 }
@@ -15,8 +15,9 @@
   width: 1480px;
   max-width: calc(100vw - 36px);
   max-height: 90vh;
-  overflow-y: auto;
-  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden; /* header + actions stay fixed; only the table scrolls */
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: 14px;
@@ -46,6 +47,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
+  flex-shrink: 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -81,6 +83,8 @@
 }
 
 .previous-service-form {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -94,6 +98,7 @@
 }
 
 .previous-service-toolbar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -126,8 +131,11 @@
 ========================================== */
 
 .previous-service-table-wrap {
+  flex: 1;
+  min-height: 0;
   width: 100%;
   overflow-x: auto;
+  overflow-y: auto;
   border: 1px solid var(--border-color);
   border-radius: 12px;
   background: var(--bg-secondary);
@@ -192,12 +200,12 @@
 
 /* ==========================================
    HEADER
-========================================== */
+   ========================================== */
 
 .previous-service-table thead th {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 4;
   padding: 12px 8px;
   background: #eaf4fb;
   color: var(--text-primary);
@@ -207,6 +215,18 @@
   vertical-align: middle;
   white-space: nowrap;
   border-bottom: 1px solid var(--border-color);
+}
+
+/* First column header (No.) — sticky left */
+.previous-service-table thead tr:first-child th:first-child {
+  left: 0;
+  z-index: 6;
+}
+
+/* Last column header (Actions) — sticky right */
+.previous-service-table thead tr:first-child th:last-child {
+  right: 0;
+  z-index: 6;
 }
 
 .previous-service-table thead tr:first-child th {
@@ -226,6 +246,8 @@
   border-right: 1px solid var(--border-color);
   font-size: 12px;
   font-weight: 600;
+  top: var(--header-row-height, 0px);
+  z-index: 5;
 }
 
 .previous-service-table thead tr:last-child th:last-child {
@@ -265,6 +287,22 @@
   border-bottom: 1px solid var(--border-color);
   transition: background 0.2s ease;
   overflow: hidden;
+}
+
+/* First column body (No.) — sticky left */
+.previous-service-table tbody td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--bg-secondary);
+}
+
+/* Last column body (Actions) — sticky right */
+.previous-service-table tbody td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: var(--bg-secondary);
 }
 
 .previous-service-table tbody td.previous-service-combo-cell {
@@ -578,6 +616,7 @@
   position: sticky;
   bottom: 0;
   z-index: 2;
+  flex-shrink: 0;
   display: flex;
   justify-content: flex-end;
   gap: 10px;
