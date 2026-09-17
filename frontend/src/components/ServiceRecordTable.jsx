@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Flag, Pencil, Plus, Trash2, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import { deleteServiceRecord, getDropdownOptions, updateServiceRecord } from "../api/employeeApi";
 import { formatDisplayDate } from "../utils/date";
 import ConfirmDialog from "./ConfirmDialog";
+import TypeToConfirmDialog from "./TypeToConfirmDialog";
+import NotSpecified from "./NotSpecified";
 import ServiceComboField from "./ServiceComboField";
 import DatePicker from "./DatePicker";
 
@@ -25,6 +27,7 @@ function getEditValues(record) {
     leave_without_pay: record.leave_without_pay || "None",
     separation_date: "",
     separation_cause: record.separation_cause || "",
+    is_original_appointment: Boolean(Number(record.is_original_appointment)),
   };
 }
 
@@ -34,13 +37,16 @@ function normalizeSalary(value) {
   return Number.isFinite(numericValue) ? numericValue : value;
 }
 
-export default function ServiceRecordTable({ records = [], employeeId, onUpdated, onDeleted, onAdd }) {
+export default function ServiceRecordTable({ records = [], employeeId, onUpdated, onDeleted, onDeletedIds, onAdd }) {
   const [editingId, setEditingId] = useState(null);
   const [editValues, setEditValues] = useState(null);
   const [dropdowns, setDropdowns] = useState(null);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,9 +81,15 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
     try {
       await updateServiceRecord(employeeId, editingId, {
         ...editValues,
+        // Blank dates are legitimate for legacy records — save as NULL.
+        date_from: editValues.date_from || null,
+        date_to: editValues.date_to || null,
         salary: normalizeSalary(editValues.salary),
         separation_date: editValues.separation_date || null,
         separation_cause: editValues.separation_cause || null,
+        // The flag only ever moves forward: true marks this entry as the
+        // Original Appointment; the backend keeps exactly one flag.
+        is_original_appointment: editValues.is_original_appointment || false,
       });
       cancelEdit();
       if (onUpdated) onUpdated();
@@ -95,6 +107,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
       await deleteServiceRecord(employeeId, deleteTarget.service_record_id);
       const deletedId = deleteTarget.service_record_id;
       setDeleteTarget(null);
+      setSelectedIds((previous) => previous.filter((id) => id !== deletedId));
       if (onDeleted) {
         onDeleted(deletedId);
       } else if (onUpdated) {
@@ -107,19 +120,121 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
     }
   };
 
-  const formatDate = (value) => {
-    const formatted = formatDisplayDate(value);
-    return formatted || "—";
+  // ── BULK DELETE ───────────────────────────────────────────────────────
+  const toggleSelected = (serviceRecordId) => {
+    setSelectedIds((previous) => (
+      previous.includes(serviceRecordId)
+        ? previous.filter((id) => id !== serviceRecordId)
+        : [...previous, serviceRecordId]
+    ));
   };
 
-  const formatDateTo = (value) => value ? formatDate(value) : "Present";
+  const toggleSelectAll = () => {
+    const deletableIds = records
+      .filter((record) => record.service_record_id !== protectedRecordId)
+      .map((record) => record.service_record_id);
+    const allSelected = deletableIds.length > 0 && deletableIds.every((id) => selectedIds.includes(id));
+    setSelectedIds(allSelected ? [] : deletableIds);
+  };
 
-  const formatSeparationDisplay = (date, cause) => {
-    return cause || "—";
+  const confirmBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setBulkDeleting(true);
+    let lastError = null;
+    const deletedIds = [];
+    try {
+      // Sequential on purpose: the delete-protection rule depends on how many
+      // records remain, so deleting one at a time lets the backend re-evaluate
+      // (e.g. the protected last record becomes deletable once it is last).
+      for (const id of selectedIds) {
+        try {
+          await deleteServiceRecord(employeeId, id);
+          deletedIds.push(id);
+        } catch (err) {
+          lastError = err;
+        }
+      }
+    } finally {
+      setBulkDeleting(false);
+      setBulkDeleteOpen(false);
+      setSelectedIds((previous) => previous.filter((id) => !deletedIds.includes(id)));
+      if (deletedIds.length > 0 && onDeletedIds) {
+        onDeletedIds(deletedIds);
+      } else if (deletedIds.length > 0 && onUpdated) {
+        onUpdated();
+      }
+      if (lastError) {
+        alert(`Deleted ${deletedIds.length} of ${selectedIds.length} records. One or more could not be deleted: ${lastError.message}`);
+      }
+    }
+  };
+
+  // Empty cells use the shared "Not specified" placeholder, consistent with
+  // the rest of the app (profile pages).
+  const renderValue = (value) => (value ? value : <NotSpecified>Not specified</NotSpecified>);
+
+  const formatDate = (value) => formatDisplayDate(value) || <NotSpecified>Not specified</NotSpecified>;
+
+  const recordTime = (value) => {
+    if (!value) return 0;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? 0 : date.getTime();
+  };
+
+  // "Present" marks only the employee's current open record — the open row
+  // with the latest start date (ties broken by newest id, matching the
+  // backend's notion of "latest"). Older legacy rows with a blank end date
+  // show "Not specified" instead, since their end date is simply unknown.
+  const latestOpenRecordId = (() => {
+    const openRecords = records.filter((record) => !record.date_to);
+    if (openRecords.length === 0) return null;
+    return openRecords.reduce((latest, record) => {
+      const latestKey = [recordTime(latest.date_from), Number(latest.service_record_id) || 0];
+      const recordKey = [recordTime(record.date_from), Number(record.service_record_id) || 0];
+      return recordKey[0] > latestKey[0] ||
+        (recordKey[0] === latestKey[0] && recordKey[1] > latestKey[1]) ? record : latest;
+    }).service_record_id;
+  })();
+
+  const formatDateTo = (record) => {
+    if (record.date_to) return formatDate(record.date_to);
+    return record.service_record_id === latestOpenRecordId
+      ? "Present"
+      : <NotSpecified>Not specified</NotSpecified>;
+  };
+
+  // The OA-flagged row (or the earliest row when none is flagged) cannot be
+  // deleted while other records exist — the backend enforces the same rule.
+  // Once it is the last remaining record, deletion is allowed.
+  const findProtectedRecordId = () => {
+    if (records.length <= 1) return null;
+    const sorted = [...records].sort((a, b) => {
+      const oaDiff = Number(Boolean(Number(b.is_original_appointment))) - Number(Boolean(Number(a.is_original_appointment)));
+      if (oaDiff !== 0) return oaDiff;
+      const byDate = recordTime(a.date_from) - recordTime(b.date_from);
+      if (byDate !== 0) return byDate;
+      return (Number(a.service_record_id) || 0) - (Number(b.service_record_id) || 0);
+    });
+    return sorted[0]?.service_record_id ?? null;
+  };
+  const protectedRecordId = findProtectedRecordId();
+
+  const formatSeparationDisplay = (record) => {
+    // A flagged Original Appointment shows as the remark in the Separation
+    // column, mirroring how the handwritten form annotates that column.
+    if (Number(record.is_original_appointment)) {
+      return (
+        <span className="service-oa-remark" title="Original Appointment">
+          <Flag size={11} fill="currentColor" />
+          Original Appointment
+        </span>
+      );
+    }
+    return renderValue(record.separation_cause);
   };
 
   const formatSalary = (value) => {
-    if (value === null || value === undefined || value === "") return "—";
+    if (value === null || value === undefined || value === "") return <NotSpecified>Not specified</NotSpecified>;
     const num = Number(value);
     if (Number.isNaN(num)) return value;
     return (
@@ -145,8 +260,34 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
           </button>
         </div>
 
+        {selectedIds.length > 0 && (
+          <div className="service-bulk-bar">
+            <span className="service-bulk-count">
+              {selectedIds.length} selected
+            </span>
+            <div className="service-bulk-actions">
+              <button
+                type="button"
+                className="service-bulk-clear"
+                onClick={() => setSelectedIds([])}
+              >
+                Clear selection
+              </button>
+              <button
+                type="button"
+                className="service-bulk-delete"
+                onClick={() => setBulkDeleteOpen(true)}
+              >
+                <Trash2 size={15} />
+                Delete Selected
+              </button>
+            </div>
+          </div>
+        )}
+
         <table className="service-table">
           <colgroup>
+            <col className="service-col-select" />
             <col className="service-col-date" />
             <col className="service-col-date" />
             <col className="service-col-designation" />
@@ -159,6 +300,17 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
           </colgroup>
           <thead>
             <tr>
+              <th rowSpan="2" className="service-col-select">
+                <input
+                  type="checkbox"
+                  className="service-row-checkbox"
+                  checked={records.length > 1 && records.filter((r) => r.service_record_id !== protectedRecordId).every((r) => selectedIds.includes(r.service_record_id)) && records.some((r) => r.service_record_id !== protectedRecordId)}
+                  onChange={toggleSelectAll}
+                  disabled={records.length <= 1}
+                  title={records.length <= 1 ? "Nothing to multi-select" : "Select all deletable records"}
+                  aria-label="Select all service records"
+                />
+              </th>
               <th colSpan="2">SERVICES<br /><br /><span className="table-subtitle">(Inclusive Dates)</span></th>
               <th colSpan="3">RECORD OF APPOINTMENT</th>
               <th>OFFICE ENTITY/DIVISION</th>
@@ -179,9 +331,10 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
           </thead>
           <tbody>
             {records.length === 0 ? (
-              <tr><td colSpan="9" className="empty-row">No service record available.</td></tr>
+              <tr><td colSpan="10" className="empty-row">No service record available.</td></tr>
             ) : records.map((record) => {
               const isEditing = editingId === record.service_record_id;
+              const isProtected = record.service_record_id === protectedRecordId;
               const statusOptions = (dropdowns?.employmentStatuses || []).map((s) => ({ value: s.employment_status_id, label: s.employment_status_name }));
               const placeOptions = (dropdowns?.placesOfAssignment || []).map((p) => ({ value: p.place_id, label: p.place_name }));
 
@@ -189,6 +342,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                 <tr key={record.service_record_id} className={isEditing ? "service-record-editing" : undefined}>
                   {isEditing ? (
                     <>
+                      <td className="service-select-cell" />
                       <td>
                         <DatePicker
                           type="date"
@@ -228,18 +382,51 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                         />
                       </td>
                       <td><input type="text" value={editValues.leave_without_pay} onChange={(event) => updateField("leave_without_pay", event.target.value)} /></td>
-                      <td><input type="text" value={editValues.separation_cause} onChange={(event) => updateField("separation_cause", event.target.value)} placeholder="Cause" /></td>
+                      <td className="service-separation-edit-cell">
+                        <input type="text" value={editValues.separation_cause} onChange={(event) => updateField("separation_cause", event.target.value)} placeholder="Cause" />
+                        <label className="service-oa-flag">
+                          <button
+                            type="button"
+                            className={`service-oa-icon${editValues.is_original_appointment ? " service-oa-icon-active" : ""}`}
+                            onClick={() => {
+                              // Once flagged, the flag can only move to another
+                              // record — it cannot be cleared here.
+                              if (!editValues.is_original_appointment) updateField("is_original_appointment", true);
+                            }}
+                            title={editValues.is_original_appointment ? "Original Appointment — moves by marking another record" : "Mark as Original Appointment"}
+                            aria-pressed={Boolean(editValues.is_original_appointment)}
+                            aria-label="Original Appointment"
+                          >
+                            <Flag
+                              size={13}
+                              fill={editValues.is_original_appointment ? "currentColor" : "none"}
+                            />
+                          </button>
+                          Original Appointment
+                        </label>
+                      </td>
                     </>
                   ) : (
                     <>
+                      <td className="service-select-cell">
+                        <input
+                          type="checkbox"
+                          className="service-row-checkbox"
+                          checked={selectedIds.includes(record.service_record_id)}
+                          onChange={() => toggleSelected(record.service_record_id)}
+                          disabled={isProtected}
+                          title={isProtected ? "Protected record — delete the other records first" : "Select for bulk delete"}
+                          aria-label={`Select service record ${record.service_record_id}`}
+                        />
+                      </td>
                       <td>{formatDate(record.date_from)}</td>
-                      <td>{formatDateTo(record.date_to)}</td>
-                      <td>{record.designation}</td>
-                      <td>{record.status}</td>
+                      <td>{formatDateTo(record)}</td>
+                      <td>{renderValue(record.designation)}</td>
+                      <td>{renderValue(record.status)}</td>
                       <td>{formatSalary(record.salary)}</td>
-                      <td>{record.station}</td>
-                      <td>{record.leave_without_pay}</td>
-                      <td>{formatSeparationDisplay(record.separation_date, record.separation_cause)}</td>
+                      <td>{renderValue(record.station)}</td>
+                      <td>{renderValue(record.leave_without_pay)}</td>
+                      <td>{formatSeparationDisplay(record)}</td>
                     </>
                   )}
                   <td className="service-record-actions">
@@ -257,7 +444,14 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                         <button type="button" className="service-action-edit" onClick={() => startEdit(record)} title="Edit service record" aria-label="Edit service record">
                           <Pencil size={15} />
                         </button>
-                        <button type="button" className="service-action-delete" onClick={() => setDeleteTarget(record)} title="Delete service record" aria-label="Delete service record">
+                        <button
+                          type="button"
+                          className="service-action-delete"
+                          onClick={() => setDeleteTarget(record)}
+                          disabled={record.service_record_id === protectedRecordId}
+                          title={record.service_record_id === protectedRecordId ? "Protected record — delete the other records first" : "Delete service record"}
+                          aria-label="Delete service record"
+                        >
                           <Trash2 size={15} />
                         </button>
                       </div>
@@ -280,6 +474,18 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
         busy={deleting}
         onConfirm={confirmDelete}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <TypeToConfirmDialog
+        open={bulkDeleteOpen}
+        title={`Delete ${selectedIds.length} service record${selectedIds.length === 1 ? "" : "s"}?`}
+        message="This permanently removes the selected records from the employee's history. This cannot be undone."
+        confirmWord="delete"
+        confirmLabel="Delete Selected"
+        busyLabel="Deleting…"
+        busy={bulkDeleting}
+        onConfirm={confirmBulkDelete}
+        onCancel={() => setBulkDeleteOpen(false)}
       />
     </>
   );

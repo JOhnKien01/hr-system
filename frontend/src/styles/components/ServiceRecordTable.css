@@ -85,6 +85,79 @@
     white-space: nowrap;
 }
 
+.service-col-select {
+    width: 34px;
+}
+
+.service-col-date {
+    width: 12.5%;
+}
+
+.service-select-cell {
+    text-align: center;
+    vertical-align: middle;
+}
+
+.service-row-checkbox {
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+    accent-color: #2563eb;
+}
+
+.service-row-checkbox:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+}
+
+.service-bulk-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    margin-top: 8px;
+    border: 1px solid #bcd0f7;
+    border-radius: 8px;
+    background: #e8f0fe;
+}
+
+.service-bulk-count {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1d4ed8;
+}
+
+.service-bulk-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.service-bulk-clear {
+    padding: 6px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 7px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    cursor: pointer;
+}
+
+.service-bulk-delete {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid #b42318;
+    border-radius: 7px;
+    background: #b42318;
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
 .service-col-date {
     width: 13%;
 }
@@ -110,11 +183,84 @@
 }
 
 .service-col-separation {
-    width: 15%;
+    width: 14%;
 }
 
 .service-col-actions {
-    width: 6%;
+    width: 5.5%;
+}
+
+.service-separation-edit-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.service-oa-flag {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: #1d4ed8;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.service-oa-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid #c7d2e5;
+    border-radius: 5px;
+    background: #fff;
+    color: #9aa7bd;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.service-oa-icon:hover {
+    color: #2563eb;
+    border-color: #93b4f5;
+    transform: scale(1.08);
+}
+
+.service-oa-icon-active {
+    background: #e8f0fe;
+    border-color: #2563eb;
+    color: #1d4ed8;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+    animation: service-oa-pop 0.25s ease;
+}
+
+.service-oa-icon-active:hover {
+    transform: none;
+}
+
+@keyframes service-oa-pop {
+    0% { transform: scale(0.7); }
+    60% { transform: scale(1.15); }
+    100% { transform: scale(1); }
+}
+
+.service-oa-remark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border: 1px solid #bcd0f7;
+    border-radius: 999px;
+    background: #e8f0fe;
+    color: #1d4ed8;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
 }
 
 .service-record-actions {
@@ -339,6 +485,17 @@
 
 .service-action-delete {
     color: #b42318;
+}
+
+.service-action-delete:disabled {
+    color: #c9cfd8;
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.service-action-delete:disabled:hover {
+    background: var(--bg-primary);
+    border-color: var(--border-color);
 }
 
 

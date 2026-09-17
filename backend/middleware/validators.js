@@ -257,6 +257,11 @@ exports.appendServiceRecordRules = [
   optionalTextRule('leaveWithoutPay', 'Leave without pay', 64),
   isoDateRule('separationDate', 'separation date'),
   optionalTextRule('separationCause', 'Separation cause', NAME_MAX),
+  // Explicit Original Appointment flag (moves the one-per-employee flag).
+  body('isOriginalAppointment')
+    .optional({ values: 'falsy' })
+    .isBoolean()
+    .withMessage('Original appointment flag must be true or false'),
 ];
 
 // POST /employees/:id/service-record/previous — add historical entries
@@ -265,9 +270,11 @@ exports.addPreviousServiceRecordsRules = [
   body('records')
     .isArray({ min: 1 })
     .withMessage('At least one previous service record is required'),
+  // From/To are optional: old service records sometimes omit them. When
+  // present they must still be real calendar dates.
   body('records.*.dateFrom')
+    .optional({ values: 'falsy' })
     .trim()
-    .notEmpty().withMessage('Date from is required for every record').bail()
     .custom(isValidDateString).withMessage('Enter a valid date.'),
   body('records.*.designation')
     .trim()
@@ -285,6 +292,11 @@ exports.addPreviousServiceRecordsRules = [
   optionalTextRule('records.*.leaveWithoutPay', 'Leave without pay', 64),
   isoDateRule('records.*.separationDate', 'separation date'),
   optionalTextRule('records.*.separationCause', 'Separation cause', NAME_MAX),
+  // Optional per-record Original Appointment flag (at most one per batch).
+  body('records.*.isOriginalAppointment')
+    .optional({ values: 'falsy' })
+    .isBoolean()
+    .withMessage('Original appointment flag must be true or false'),
   // Cross-field: dateTo must never precede dateFrom within a record.
   body('records').custom((records) => {
     for (const record of records) {
@@ -301,9 +313,10 @@ exports.addPreviousServiceRecordsRules = [
 // PUT /employees/:id/service-record/:srId
 exports.updateServiceRecordRules = [
   ...serviceRecordParams,
+  // From is optional on update too (legacy rows may have blank dates).
   body('date_from')
+    .optional({ values: 'falsy' })
     .trim()
-    .notEmpty().withMessage('Date from is required').bail()
     .custom(isValidDateString).withMessage('Enter a valid date.').bail()
     .custom((from, { req }) => {
       const to = req.body.date_to && String(req.body.date_to).trim();
@@ -321,6 +334,11 @@ exports.updateServiceRecordRules = [
   optionalTextRule('leave_without_pay', 'Leave without pay', 64),
   isoDateRule('separation_date', 'separation date'),
   optionalTextRule('separation_cause', 'Separation cause', NAME_MAX),
+  // Marking this entry as the Original Appointment moves the flag onto it.
+  body('is_original_appointment')
+    .optional({ values: 'falsy' })
+    .isBoolean()
+    .withMessage('Original appointment flag must be true or false'),
 ];
 
 // DELETE /employees/:id and GET /employees/:id & /:id/service-record

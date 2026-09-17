@@ -44,6 +44,14 @@ export default function ServiceRecord({ employeeId, refreshKey, onUpdated }) {
     onUpdated?.();
   };
 
+  const handleRecordsDeleted = (serviceRecordIds) => {
+    const deletedSet = new Set(serviceRecordIds);
+    setRecords((previous) => previous.filter(
+      (record) => !deletedSet.has(record.service_record_id),
+    ));
+    onUpdated?.();
+  };
+
   return (
     <>
       <Helmet>
@@ -66,6 +74,7 @@ export default function ServiceRecord({ employeeId, refreshKey, onUpdated }) {
               employeeId={employeeId}
               onUpdated={() => loadRecords(employeeId)}
               onDeleted={handleRecordDeleted}
+              onDeletedIds={handleRecordsDeleted}
               onAdd={() => setShowPreviousServiceForm(true)}
             />
           )}
@@ -78,6 +87,7 @@ export default function ServiceRecord({ employeeId, refreshKey, onUpdated }) {
         <AddServiceRecordForm
           onClose={() => setShowPreviousServiceForm(false)}
           onSubmit={handlePreviousServiceSubmit}
+          hasExistingOriginal={records.some((record) => Number(record.is_original_appointment))}
         />
       )}
     </>

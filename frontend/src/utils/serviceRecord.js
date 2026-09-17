@@ -58,13 +58,14 @@ function sortRecords(records) {
  *
  * Rules:
  * - No service records            → both fields show "No service record yet".
- * - Exactly one service record    → Original Appointment shows the record's
- *                                   date; Last Promotion shows
- *                                   "No promotions since hire".
- * - Two or more service records   → Original Appointment shows the first
- *                                   (earliest) record's date; Last Promotion
- *                                   shows the most recent record's date — each
- *                                   record after the original is a promotion.
+ * - Original Appointment          → the record explicitly flagged
+ *                                   (is_original_appointment); falls back to
+ *                                   the earliest record when none is flagged
+ *                                   (legacy data). Casual/contract rows before
+ *                                   the flagged row are prior service, not the
+ *                                   Original Appointment.
+ * - Last Promotion                → the most recent record's date ("No
+ *                                   promotions since hire" when only one).
  *
  * Both dates are plain readable dates (e.g. "September 17, 2026") via the
  * shared formatDisplayDate() formatter.
@@ -87,7 +88,7 @@ export function getAppointmentSummary(records) {
     };
   }
 
-  const original = list[0];
+  const original = list.find((record) => Boolean(Number(record.is_original_appointment))) || list[0];
 
   if (list.length === 1) {
     return {
