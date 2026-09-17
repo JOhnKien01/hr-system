@@ -15,7 +15,11 @@ export default function EmployeeTable({
   selectedIds,
   onToggleSelect,
   onToggleSelectAll,
+  variant = "default",
+  onRestore,
 }) {
+
+  const isArchive = variant === "archive";
 
   const navigate = useNavigate();
 
@@ -345,59 +349,64 @@ export default function EmployeeTable({
           TABLE
       ======================================== */}
 
-      <div className="employees-table-container">
+      <div className={
+        isArchive
+          ? "employees-table-container archive-employees-container"
+          : "employees-table-container"
+      }>
 
         <div className="employees-table-wrapper">
 
           <table className="employees-table">
 
             <colgroup>
-              <col className="col-select" />
+              {!isArchive && <col className="col-select" />}
               <col className="col-plantilla" />
               <col className="col-position" />
               <col className="col-name" />
               <col className="col-opunit" />
               <col className="col-place" />
-              <col className="col-sex" />
-              <col className="col-date" />
+              {!isArchive && <col className="col-sex" />}
+              {!isArchive && <col className="col-date" />}
+              {isArchive && <col className="col-archived" />}
               <col className="col-action" />
             </colgroup>
 
             {/* ==================================
                 TABLE HEADER
-            ================================== */}
-
-            <thead>
+            ================================== */}            <thead>
 
               <tr>
 
-                <th className="employee-select-header">
+                {!isArchive && (
+                  <th className="employee-select-header">
 
-                  <input
-                    ref={selectAllRef}
-                    type="checkbox"
-                    className="employee-checkbox"
-                    checked={allVisibleSelected}
-                    disabled={selectableRows.length === 0}
-                    onChange={() =>
-                      onToggleSelectAll?.(
-                        !allVisibleSelected
-                      )
-                    }
-                    aria-label={
-                      allVisibleSelected
-                        ? "Clear selection"
-                        : "Select all employees"
-                    }
-                    title={
-                      allVisibleSelected
-                        ? "Clear selection"
-                        : "Select all"
-                    }
-                  />
+                    <input
+                      ref={selectAllRef}
+                      type="checkbox"
+                      className="employee-checkbox"
 
-                </th>
+                      checked={allVisibleSelected}
+                      disabled={selectableRows.length === 0}
+                      onChange={() =>
+                        onToggleSelectAll?.(
+                          !allVisibleSelected
+                        )
+                      }
+                      aria-label={
+                        allVisibleSelected
+                          ? "Clear selection"
+                          : "Select all employees"
+                      }
+                      title={
+                        allVisibleSelected
+                          ? "Clear selection"
+                          : "Select all"
+                      }
+                    />
 
+                  </th>
+                )}
 
                 {columns.map((column) => (
 
@@ -407,6 +416,11 @@ export default function EmployeeTable({
 
                 ))}
 
+                {isArchive && (
+                  <th className="employee-archived-header">
+                    Date Archived
+                  </th>
+                )}
 
                 <th className="employee-action-header">
                 </th>
@@ -473,6 +487,10 @@ export default function EmployeeTable({
                     onToggleSelect={
                       onToggleSelect
                     }
+
+                    variant={variant}
+
+                    onRestore={onRestore}
                   />
 
                 ))

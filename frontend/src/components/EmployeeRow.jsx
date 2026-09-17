@@ -1,5 +1,7 @@
 import { useNavigate } from "react-router-dom";
-import { Trash2 } from "lucide-react";
+import { RotateCcw, Trash2 } from "lucide-react";
+
+import { formatShortDate } from "../utils/date";
 
 
 export default function EmployeeRow({
@@ -10,18 +12,25 @@ export default function EmployeeRow({
   isDeleting = false,
   isSelected = false,
   onToggleSelect,
+  variant = "default",
+  onRestore,
 }) {
+
+  const isArchive = variant === "archive";
 
   const navigate = useNavigate();
 
 
   // ==========================================
   // OPEN EMPLOYEE PROFILE
+  //
+  // Archive rows carry only a snapshot of the record, so they
+  // don't navigate to the profile page.
   // ==========================================
 
   const handleRowClick = () => {
 
-    if (isDeleting) {
+    if (isDeleting || isArchive) {
       return;
     }
 
@@ -42,7 +51,7 @@ export default function EmployeeRow({
 
     event.stopPropagation();
 
-    if (isDeleting) {
+    if (isDeleting || isArchive) {
       return;
     }
 
@@ -99,6 +108,25 @@ export default function EmployeeRow({
   };
 
 
+  // ==========================================
+  // RESTORE BUTTON (archive variant)
+  // ==========================================
+
+  const handleRestoreClick = (event) => {
+
+    event.preventDefault();
+
+    event.stopPropagation();
+
+    if (isDeleting) {
+      return;
+    }
+
+    onRestore?.(row);
+
+  };
+
+
   return (
 
     <tr
@@ -115,25 +143,27 @@ export default function EmployeeRow({
     >
 
       {/* ========================================
-          SELECT
+          SELECT — omitted on the archive table
       ======================================== */}
 
-      <td
-        className="employee-select-cell"
-        onClick={handleSelectClick}
-        onContextMenu={(event) => event.stopPropagation()}
-      >
+      {!isArchive && (
+        <td
+          className="employee-select-cell"
+          onClick={handleSelectClick}
+          onContextMenu={(event) => event.stopPropagation()}
+        >
 
-        <input
-          type="checkbox"
-          className="employee-checkbox"
-          checked={isSelected}
-          disabled={isDeleting}
-          onChange={handleSelectChange}
-          aria-label={`Select ${row.full_name || "employee"}`}
-        />
+          <input
+            type="checkbox"
+            className="employee-checkbox"
+            checked={isSelected}
+            disabled={isDeleting}
+            onChange={handleSelectChange}
+            aria-label={`Select ${row.full_name || "employee"}`}
+          />
 
-      </td>
+        </td>
+      )}
 
 
       {/* ========================================
@@ -156,38 +186,64 @@ export default function EmployeeRow({
 
 
       {/* ========================================
-          DELETE ACTION
+          DATE ARCHIVED (archive variant)
+      ======================================== */}
+
+      {isArchive && (
+        <td>
+          {formatShortDate(row.archived_at) || "—"}
+        </td>
+      )}      {/* ========================================
+          ACTION — Restore on the archive table,
+          Delete everywhere else
       ======================================== */}
 
       <td className="employee-action-cell">
 
-        <button
-          type="button"
-          className="employee-delete-btn"
-          title={
-            isDeleting
-              ? "Archiving…"
-              : "Archive employee"
-          }
+        {isArchive ? (
+          <button
+            type="button"
+            className="archive-restore-btn"
+            title="Restore record"
 
-          disabled={isDeleting}
+            disabled={isDeleting}
 
-          onClick={
-            handleDeleteClick
-          }
+            onClick={handleRestoreClick}
 
-          onContextMenu={(event) =>
-            event.stopPropagation()
-          }
-        >
+            onContextMenu={(event) =>
+              event.stopPropagation()
+            }
+          >
+            <RotateCcw size={15} />
+            <span>Restore</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="employee-delete-btn"
+            title={
+              isDeleting
+                ? "Archiving…"
+                : "Archive employee"
+            }
 
-          <Trash2 size={16} />
+            disabled={isDeleting}
 
-        </button>
+            onClick={
+              handleDeleteClick
+            }
+
+            onContextMenu={(event) =>
+              event.stopPropagation()
+            }
+          >
+            <Trash2 size={16} />
+
+          </button>
+        )}
 
       </td>
 
     </tr>
-
   );
 }

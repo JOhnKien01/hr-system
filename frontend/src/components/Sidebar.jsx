@@ -6,6 +6,7 @@ import {
   Users,
   History,
   FileUser,
+  Archive,
 } from "lucide-react";
 
 export default function Sidebar({ isOpen }) {
@@ -73,6 +74,23 @@ export default function Sidebar({ isOpen }) {
             <span>Job Order</span>
           </span>
 
+        </NavLink>
+
+
+        {/* ARCHIVE */}
+        <NavLink
+          to="/archive"
+          className={({ isActive }) =>
+            isActive
+              ? "sidebar-item active"
+              : "sidebar-item"
+          }
+        >
+          <Archive size={20} />
+
+          <span>
+            Archive
+          </span>
         </NavLink>
 
 
