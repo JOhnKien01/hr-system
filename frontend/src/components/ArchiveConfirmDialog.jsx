@@ -4,19 +4,26 @@ import { AlertTriangle, X } from "lucide-react";
 
 import "../styles/components/ArchiveConfirmDialog.css";
 
-const CONFIRM_WORD = "archive";
-
-// Verification dialog for bulk archiving.
+// Verification dialog for bulk delete-to-archive.
 //
 // Unlike ConfirmDialog, this one is deliberately harder to
 // dismiss by accident: the confirm button stays disabled
-// until the user types the word "archive", so a multi-record
+// until the user types the confirm word, so a multi-record
 // action can't be triggered by a stray Enter or double-click.
+//
+// Wording is configurable through props (title, bodyText,
+// confirmWord, confirmLabel) so the same dialog can present
+// the action as "Delete" while the behavior is "move to Archive".
 export default function ArchiveConfirmDialog({
   open,
   count = 0,
   itemLabel = "employee record",
   itemLabelPlural = "employee records",
+  title,
+  bodyText,
+  confirmWord = "archive",
+  confirmLabel = "Archive",
+  busyLabel = "Archiving…",
   busy = false,
   onConfirm,
   onCancel,
@@ -27,7 +34,7 @@ export default function ArchiveConfirmDialog({
   const label = count === 1 ? itemLabel : itemLabelPlural;
 
   const isConfirmed =
-    typedValue.trim().toLowerCase() === CONFIRM_WORD;
+    typedValue.trim().toLowerCase() === confirmWord.toLowerCase();
 
   // Clear the typed word every time the dialog opens so a
   // previous confirmation can never carry over to the next one.
@@ -97,7 +104,7 @@ export default function ArchiveConfirmDialog({
             </span>
 
             <h3 id="archive-dialog-title" className="archive-modal-title">
-              Archive {count} {label}?
+              {title ?? `Archive ${count} ${label}?`}
             </h3>
           </div>
 
@@ -118,18 +125,22 @@ export default function ArchiveConfirmDialog({
 
         <div className="archive-modal-body">
           <p className="archive-modal-text">
-            You&apos;re about to archive {count} {label}. They will be removed
-            from the active employee list along with their service and
-            suspension records.
+            {bodyText ?? (
+              <>
+                You&apos;re about to archive {count} {label}. They will be
+                removed from the active employee list along with their service
+                and suspension records.
+              </>
+            )}
           </p>
 
           <p className="archive-modal-text">
-            Archived records are not deleted — an administrator can restore them
-            from Backup &amp; Recovery.
+            Deleted records are not gone — they are moved to the Archive page,
+            where an administrator can restore them.
           </p>
 
           <label className="archive-modal-prompt" htmlFor="archive-confirm-input">
-            Type <strong>{CONFIRM_WORD}</strong> to continue
+            Type <strong>{confirmWord}</strong> to continue
           </label>
 
           <input
@@ -166,7 +177,7 @@ export default function ArchiveConfirmDialog({
             onClick={handleConfirm}
             disabled={!isConfirmed || busy}
           >
-            {busy ? "Archiving…" : "Archive"}
+            {busy ? busyLabel : confirmLabel}
           </button>
         </div>
       </div>

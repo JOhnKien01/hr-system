@@ -6,6 +6,55 @@ import ContractofServiceToolbar from "../components/ContractofServiceToolbar";
 import ContractofServiceTable from "../components/ContractofServiceTable";
 import ContractServiceAddForm from "../components/ContractServiceAddForm";
 
+import {
+  ARCHIVE_TYPES,
+  addArchivedRecord,
+  getRestoredRecords,
+  removeRestoredRecord,
+} from "../utils/archiveStore";
+
+// =========================================================
+// CONTRACT DELETIONS
+//
+// The contract list is frontend-only demo data, so deletions
+// and restores must be remembered here or every reload would
+// resurrect deleted records (and forget restored ones).
+// =========================================================
+
+const CONTRACT_DELETIONS_KEY = "hr-system:contract-deletions";
+
+function getDeletedContractIds() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CONTRACT_DELETIONS_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberDeletedContract(employeeId) {
+  try {
+    const ids = getDeletedContractIds();
+    if (!ids.includes(String(employeeId))) {
+      ids.push(String(employeeId));
+      localStorage.setItem(CONTRACT_DELETIONS_KEY, JSON.stringify(ids));
+    }
+  } catch {
+    // Storage unavailable — deletion just won't persist across reloads.
+  }
+}
+
+function forgetDeletedContract(employeeId) {
+  try {
+    const ids = getDeletedContractIds().filter(
+      (id) => id !== String(employeeId),
+    );
+    localStorage.setItem(CONTRACT_DELETIONS_KEY, JSON.stringify(ids));
+  } catch {
+    // Storage unavailable.
+  }
+}
+
 import "../styles/pages/ContractofService.css";
 
 // =========================================================
@@ -139,7 +188,31 @@ const initialContracts = [
 // =========================================================
 
 export default function ContractOfService() {
-  const [contracts, setContracts] = useState(initialContracts);
+  const [contracts, setContracts] = useState(() => {
+    // Drop demo records the user deleted, and bring back any
+    // contracts restored from the Archive page.
+    const deletedIds = getDeletedContractIds();
+    const restored = getRestoredRecords(ARCHIVE_TYPES.CONTRACT);
+
+    const kept = initialContracts.filter(
+      (contract) =>
+        !deletedIds.includes(String(contract.employee_id)) &&
+        !restored.some(
+          (restoredContract) =>
+            String(restoredContract.employee_id) ===
+            String(contract.employee_id),
+        ),
+    );
+
+    return [...kept, ...restored];
+  });
+
+  // Any demo contract that was restored from the Archive is no
+  // longer "deleted" — clear its marker so a later archive of the
+  // same record starts from a clean state.
+  getRestoredRecords(ARCHIVE_TYPES.CONTRACT).forEach((contract) =>
+    forgetDeletedContract(contract.employee_id),
+  );
 
   // =======================================================
   // ADD FORM
@@ -261,6 +334,24 @@ export default function ContractOfService() {
   // =======================================================
 
   const handleDelete = (contractId) => {
+    // Snapshot the contract for the Archive page before it
+    // leaves the active list (restore flow reads this snapshot).
+    const contractToArchive = contracts.find(
+      (contract) => contract.employee_id === contractId,
+    );
+
+    if (contractToArchive) {
+      // If this record was previously restored, drop its restored
+      // snapshot so it doesn't sit in two lists at once.
+      removeRestoredRecord(ARCHIVE_TYPES.CONTRACT, contractId);
+
+      addArchivedRecord(ARCHIVE_TYPES.CONTRACT, contractToArchive);
+    }
+
+    // Remember the deletion so a page reload doesn't resurrect
+    // the demo record while it sits in the Archive.
+    rememberDeletedContract(contractId);
+
     setContracts((previous) =>
       previous.filter(
         (contract) =>
