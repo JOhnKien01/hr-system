@@ -707,26 +707,40 @@ LEFT JOIN place_assignment pa ON pa.place_assignment_id = sr.place_of_assignment
         ORDER BY count DESC, label
       `),
       // Upcoming birthdays (next 6, wrapping the year).
+      // Builds each employee's birthday in the current year, clamping Feb 29
+      // to Feb 28 on non-leap years (STR_TO_DATE would otherwise return NULL
+      // and break the sort), then rolls past dates forward one year so the
+      // order is by true next occurrence.
       pool.query(`
         SELECT
-          p.personnel_id AS id,
-          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
-          COALESCE(pos.position_title, '—') AS position,
-          DATE_FORMAT(p.date_of_birth, '%M %e') AS date
-        FROM personnel p
-        LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
-        LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
-        LEFT JOIN positions pos ON pos.position_id = pl.position_id
-        WHERE p.deleted_at IS NULL AND p.date_of_birth IS NOT NULL
+          b.id, b.name, b.position,
+          DATE_FORMAT(b.date_of_birth, '%M %e') AS date
+        FROM (
+          SELECT
+            p.personnel_id AS id,
+            CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
+            COALESCE(pos.position_title, '—') AS position,
+            p.date_of_birth,
+            DATE(CONCAT(
+              YEAR(CURDATE()), '-',
+              LPAD(MONTH(p.date_of_birth), 2, '0'), '-',
+              LEAST(
+                DAY(p.date_of_birth),
+                DAY(LAST_DAY(CONCAT(YEAR(CURDATE()), '-', LPAD(MONTH(p.date_of_birth), 2, '0'), '-01')))
+              )
+            )) AS this_year_bd
+          FROM personnel p
+          LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+          LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+          LEFT JOIN positions pos ON pos.position_id = pl.position_id
+          WHERE p.deleted_at IS NULL AND p.date_of_birth IS NOT NULL
+        ) b
         ORDER BY
           CASE
-            WHEN STR_TO_DATE(
-              CONCAT(YEAR(CURDATE()), '-', DATE_FORMAT(p.date_of_birth, '%m-%d')),
-              '%Y-%m-%d'
-            ) >= CURDATE() THEN 0
-            ELSE 1
+            WHEN b.this_year_bd >= CURDATE() THEN b.this_year_bd
+            ELSE DATE_ADD(b.this_year_bd, INTERVAL 1 YEAR)
           END,
-          STR_TO_DATE(CONCAT(YEAR(CURDATE()), '-', DATE_FORMAT(p.date_of_birth, '%m-%d')), '%Y-%m-%d')
+          b.name
         LIMIT 6
       `),
       // Latest 5 promotion/service-record entries for the "Recent Promotions" list.
