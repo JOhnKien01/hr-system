@@ -15,6 +15,7 @@ import ContactItSupport from "../pages/ContactItSupport";
 import NotFound from "../pages/NotFound";
 import ContractOfService from "../pages/ContractofService";
 import ContractServiceProfile from "../pages/ContractServiceProfile";
+import ArchivePage from "../pages/Archive";
 import Register from "../pages/Register";
 
 import ServiceRecord from "../pages/ServiceRecord";
@@ -95,6 +96,13 @@ export const router = createBrowserRouter([
             path: "contract-of-service/profile/:employeeId",
             element: <ContractServiceProfile />,
           },
+
+          // ARCHIVE
+          {
+            path: "/archive",
+            element: <ArchivePage />,
+          },
+
           // HISTORY
           {
             path: "/history",
