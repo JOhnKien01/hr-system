@@ -1,4 +1,5 @@
 import "../styles/components/InfoRow.css";
+import NotSpecified from "./NotSpecified";
 
 export default function InfoRow({
   label,
@@ -37,7 +38,7 @@ export default function InfoRow({
         )
       ) : (
         <span className="info-value">
-          {value || "-"}
+          {value === "N/A" ? <NotSpecified /> : value || "-"}
         </span>
       )}
     </div>

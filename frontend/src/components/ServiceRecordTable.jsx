@@ -5,6 +5,7 @@ import "../styles/components/ServiceRecordTable.css";
 import { deleteServiceRecord, getDropdownOptions, updateServiceRecord } from "../api/employeeApi";
 import ConfirmDialog from "./ConfirmDialog";
 import DatePicker from "../components/DatePicker";
+import { formatDisplayDate } from "../utils/date";
 
 function toDateValue(value) {
   if (!value) return "";
@@ -180,15 +181,8 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
   };
 
   const formatDate = (value) => {
-    if (!value) return "—";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleDateString("en-US", {
-      timeZone: "UTC",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
+    const formatted = formatDisplayDate(value);
+    return formatted || "—";
   };
 
   const formatDateTo = (value) => value ? formatDate(value) : "Present";

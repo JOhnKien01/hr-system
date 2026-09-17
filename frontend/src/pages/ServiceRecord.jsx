@@ -7,7 +7,7 @@ import ServiceRecordTable from "../components/ServiceRecordTable";
 import AddServiceRecordForm from "../components/AddServiceRecordForm";
 import { addPreviousServiceRecord, getServiceRecordHistory } from "../api/employeeApi";
 
-export default function ServiceRecord({ employeeId, refreshKey }) {
+export default function ServiceRecord({ employeeId, refreshKey, onUpdated }) {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -34,12 +34,14 @@ export default function ServiceRecord({ employeeId, refreshKey }) {
   const handlePreviousServiceSubmit = async (recordData) => {
     await addPreviousServiceRecord(employeeId, recordData);
     await loadRecords(employeeId);
+    onUpdated?.();
   };
 
   const handleRecordDeleted = (serviceRecordId) => {
     setRecords((previous) => previous.filter(
       (record) => record.service_record_id !== serviceRecordId,
     ));
+    onUpdated?.();
   };
 
   return (

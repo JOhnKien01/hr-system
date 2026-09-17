@@ -371,7 +371,6 @@ exports.appendServiceRecord = async (req, res) => {
   try {
     const b = req.body;
     const dateFrom = b.dateFrom && String(b.dateFrom).trim();
-    if (!dateFrom) return res.status(400).json({ error: 'Date from is required' });
 
     // Load the employee's official employment row for the plantilla/step links.
     const [[employment]] = await connection.query(
@@ -472,28 +471,13 @@ exports.addPreviousServiceRecord = async (req, res) => {
   let transactionStarted = false;
   try {
     const records = Array.isArray(req.body.records) ? req.body.records : [];
-    if (!records.length) return res.status(400).json({ error: 'At least one previous service record is required' });
 
-    // Trim date strings before validation.
+    // Trim date strings before insert.
     const normalizedRecords = records.map((record) => ({
       ...record,
       dateFrom: record.dateFrom && String(record.dateFrom).trim(),
       dateTo: record.dateTo && String(record.dateTo).trim(),
     }));
-
-    const invalidRow = normalizedRecords.find((record) => !record.dateFrom || !record.designation);
-    if (invalidRow) return res.status(400).json({ error: 'Date from and designation are required for every record' });
-
-    const invalidSalary = normalizedRecords.find((record) => {
-      if (record.salary === undefined || record.salary === null || String(record.salary).trim() === '') return false;
-      return !Number.isFinite(Number(String(record.salary).replace(/,/g, '').trim()));
-    });
-    if (invalidSalary) return res.status(400).json({ error: 'Salary must be a valid numeric value' });
-
-    const invalidDateRange = normalizedRecords.find((record) => record.dateTo && record.dateTo < record.dateFrom);
-    if (invalidDateRange) {
-      return res.status(400).json({ error: 'Date to cannot be earlier than date from' });
-    }
 
     const [[employment]] = await connection.query(
       'SELECT official_employment_id FROM official_employment WHERE personnel_id = ?',
