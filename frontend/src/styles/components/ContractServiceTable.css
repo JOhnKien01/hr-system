@@ -450,9 +450,81 @@
 .contract-service-table th:last-child,
 .contract-service-table td:last-child {
     width: 5%;
-   
 }
 
 .contract-service-table-actions {
     justify-content: flex-end;
+
+    gap: 8px;
+}
+
+/* =========================================================
+   ARCHIVE VARIANT
+
+   The Archive page reuses ContractServiceTable with
+   variant="archive": Sex/Civil Status/Employment Status
+   collapse into one Contract Type column, and a Date
+   Archived column is added before the action cell.
+
+   COLUMN WIDTHS — one rule per column, in display
+   order. table-layout: fixed honors them exactly;
+   keep the total roughly 100%.
+========================================================= */
+
+.contract-service-table-archive {
+    /* Protect the Restore button column on narrow screens */
+    min-width: 900px;
+}
+
+/* Column 1 — Full Name */
+.contract-service-table-archive th:nth-child(1),
+.contract-service-table-archive td:nth-child(1) {
+    width: 20%;
+}
+
+/* Column 2 — Contract Type */
+.contract-service-table-archive th:nth-child(2),
+.contract-service-table-archive td:nth-child(2) {
+    width: 17%;
+}
+
+/* Column 3 — Date Hired */
+.contract-service-table-archive th:nth-child(3),
+.contract-service-table-archive td:nth-child(3) {
+    width: 17%;
+}
+
+/* Column 4 — Date of Separation */
+.contract-service-table-archive th:nth-child(4),
+.contract-service-table-archive td:nth-child(4) {
+    width: 17%;
+}
+
+/* Column 5 — Date Archived */
+.contract-service-table-archive th:nth-child(5),
+.contract-service-table-archive td:nth-child(5) {
+    width: 17%;
+}
+
+/* Column 6 — Restore button.
+   Needs real width: the labeled button is ~100px and
+   table-layout: fixed will not grow the cell for it. */
+.contract-service-table-archive th:last-child,
+.contract-service-table-archive td:last-child {
+    width: 12%;
+    min-width: 120px;
+
+    white-space: nowrap;
+}
+
+.contract-service-table-archive .contract-service-table-actions {
+    justify-content: flex-end;
+}
+
+.contract-service-table-archive .archive-column-header {
+    white-space: nowrap;
+}
+
+.contract-service-archive-row {
+    cursor: default;
 }

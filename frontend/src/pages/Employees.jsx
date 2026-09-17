@@ -10,13 +10,20 @@ import SuccessModal from "../components/SuccessModal";
 import EmptyStateLabel from "../components/EmptyStateLabel";
 import { getEmploymentStatusDisplay } from "../utils/serviceRecord";
 
-import { Archive, X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 
 import {
   getAllEmployees,
   getDropdownOptions,
   deleteEmployee,
 } from "../api/employeeApi";
+
+import {
+  ARCHIVE_TYPES,
+  addArchivedRecord,
+  getRestoredRecords,
+  removeRestoredRecord,
+} from "../utils/archiveStore";
 
 import { Helmet } from "react-helmet-async";
 
@@ -131,8 +138,26 @@ export default function EmployeesPage() {
 
     try {
       const data = await getAllEmployees();
+
+      // Restored employees have no un-delete endpoint on the backend,
+      // so they only exist as snapshots. Merge any restored record that
+      // isn't already in the live data back into the table so it
+      // reappears on this page after being restored from the Archive.
+      const restoredEmployees = getRestoredRecords(
+        ARCHIVE_TYPES.EMPLOYEE,
+      ).filter(
+        (restoredEmployee) =>
+          !data.some(
+            (liveEmployee) =>
+              String(liveEmployee.employee_id) ===
+              String(restoredEmployee.employee_id),
+          ),
+      );
+
+      const combined = [...data, ...restoredEmployees];
+
       const storedSuspensions = getStoredSuspensions();
-      const employeesWithSuspensions = data.map((employee) => {
+      const employeesWithSuspensions = combined.map((employee) => {
         const employeeWithSuspension = {
           ...employee,
           suspension:
@@ -207,6 +232,20 @@ export default function EmployeesPage() {
     setDeletingIds((prev) => new Set(prev).add(employeeId));
 
     try {
+      // Snapshot the employee for the Archive page before the record
+      // leaves the active list (restore flow reads this snapshot).
+      const employeeToArchive = employees.find(
+        (employee) => employee.employee_id === employeeId,
+      );
+
+      if (employeeToArchive) {
+        // If this record was previously restored, drop its restored
+        // snapshot so it doesn't sit in two lists at once.
+        removeRestoredRecord(ARCHIVE_TYPES.EMPLOYEE, employeeId);
+
+        addArchivedRecord(ARCHIVE_TYPES.EMPLOYEE, employeeToArchive);
+      }
+
       await deleteEmployee(employeeId);
 
       setEmployees((currentEmployees) =>
@@ -373,6 +412,18 @@ export default function EmployeesPage() {
 
     for (const employeeId of targetIds) {
       try {
+        const employeeToArchive = employees.find(
+          (employee) => employee.employee_id === employeeId,
+        );
+
+        if (employeeToArchive) {
+          // If this record was previously restored, drop its restored
+          // snapshot so it doesn't sit in two lists at once.
+          removeRestoredRecord(ARCHIVE_TYPES.EMPLOYEE, employeeId);
+
+          addArchivedRecord(ARCHIVE_TYPES.EMPLOYEE, employeeToArchive);
+        }
+
         await deleteEmployee(employeeId);
         archivedIds.push(employeeId);
       } catch (err) {
@@ -609,10 +660,10 @@ export default function EmployeesPage() {
                     onClick={() => setShowArchiveConfirm(true)}
                     disabled={archivingSelected}
                   >
-                    <Archive size={15} />
+                    <Trash2 size={15} />
                     {archivingSelected
-                      ? "Archiving…"
-                      : `Archive ${selectedCount}`}
+                      ? "Deleting…"
+                      : `Delete ${selectedCount}`}
                   </button>
                 </div>
               </div>
@@ -685,6 +736,15 @@ export default function EmployeesPage() {
               count={selectedCount}
               itemLabel="employee record"
               itemLabelPlural="employee records"
+              title={`Delete ${selectedCount} ${
+                selectedCount === 1 ? "employee record" : "employee records"
+              }?`}
+              bodyText={`You're about to delete ${selectedCount} ${
+                selectedCount === 1 ? "employee record" : "employee records"
+              }. They will be removed from the active employee list along with their service and suspension records.`}
+              confirmWord="delete"
+              confirmLabel="Delete"
+              busyLabel="Deleting…"
               busy={archivingSelected}
               onConfirm={confirmArchiveSelected}
               onCancel={() => setShowArchiveConfirm(false)}
@@ -699,14 +759,14 @@ export default function EmployeesPage() {
 
       <SuccessModal
         open={Boolean(archiveResult)}
-        title="Records Archived"
+        title="Records Deleted"
         message={
           archiveResult
             ? archiveResult.failed > 0
-              ? `${archiveResult.archived} archived, ${archiveResult.failed} could not be archived.`
+              ? `${archiveResult.archived} deleted, ${archiveResult.failed} could not be deleted.`
               : `${archiveResult.archived} ${
                   archiveResult.archived === 1 ? "record has" : "records have"
-                } been archived successfully.`
+                } been deleted and moved to the Archive page.`
             : ""
         }
         autoCloseMs={2000}
