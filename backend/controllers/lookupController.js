@@ -15,34 +15,34 @@ const LOOKUP_CONFIG = {
     fields: ['position_code', 'position_title'],
   },
   operatingUnits: {
-    table: 'operating_units',
+    table: 'operating_unit',
     idColumn: 'operating_unit_id',
     autoIncrement: true,
     fields: ['operating_unit_name'],
   },
   placesOfAssignment: {
-    table: 'places_of_assignment',
-    idColumn: 'place_id',
+    table: 'place_assignment',
+    idColumn: 'place_assignment_id',
     autoIncrement: true,
     fields: ['place_name'],
   },
   areaTypes: {
-    table: 'area_types',
-    idColumn: 'area_type_code',
-    autoIncrement: false, // manually-assigned varchar PK
-    fields: ['area_type_code', 'area_type_name'],
+    table: 'area_type_code',
+    idColumn: 'area_type_id',
+    autoIncrement: true,
+    fields: ['area_initial', 'area_type_name'],
   },
   positionLevels: {
-    table: 'position_levels',
-    idColumn: 'position_level_code',
-    autoIncrement: false,
-    fields: ['position_level_code', 'position_level_name'],
+    table: 'position_level',
+    idColumn: 'position_level_id',
+    autoIncrement: true,
+    fields: ['position_level_initial', 'position_level_name'],
   },
   employmentStatuses: {
     table: 'employment_statuses',
-    idColumn: 'employment_status_code',
-    autoIncrement: false,
-    fields: ['employment_status_code', 'employment_status_name'],
+    idColumn: 'employment_status_id',
+    autoIncrement: true,
+    fields: ['status_initial', 'status_name'],
   },
 };
 
@@ -87,9 +87,9 @@ exports.createLookup = async (req, res) => {
 };
 
 // PUT /api/lookups/:key/:id
-// NOTE: only updates non-PK fields. For non-auto-increment tables (area_types,
-// position_levels, employment_statuses), the code itself is the primary key
-// and isn't editable here — delete and re-add if the code needs to change.
+// NOTE: only updates non-PK fields. All lookup tables use auto-increment int
+// primary keys, so code/initial fields (area_initial, status_initial, ...) are
+// ordinary editable columns here, not PKs.
 exports.updateLookup = async (req, res) => {
   const config = getConfig(req.params.key, res);
   if (!config) return;
