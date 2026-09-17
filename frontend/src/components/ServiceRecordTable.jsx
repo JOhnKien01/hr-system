@@ -109,13 +109,13 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
 
   const formatDate = (value) => {
     const formatted = formatDisplayDate(value);
-    return formatted || "—";
+    return formatted || "";
   };
 
   const formatDateTo = (value) => value ? formatDate(value) : "Present";
 
   const formatSeparationDisplay = (date, cause) => {
-    return cause || "—";
+    return cause || "";
   };
 
   const formatSalary = (value) => {

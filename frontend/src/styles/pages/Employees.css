@@ -1447,3 +1447,79 @@
     font-size: 12px;
   }
 }
+
+/* ==========================================
+   ARCHIVE VARIANT
+
+   The Archive page reuses EmployeeTable with
+   variant="archive": no select column, and a
+   Date Archived column in place of Sex/Status.
+========================================== */
+
+.employees-table colgroup .col-archived {
+  width: 12%;
+}
+
+.employee-archived-header {
+  white-space: nowrap;
+}
+
+/* The labeled Restore button needs a wider action column
+   than the icon-only delete button on the active table. */
+
+.archive-employees-container colgroup .col-action {
+  width: 9%;
+}
+
+.archive-employees-container .employee-action-header,
+.archive-employees-container .employee-action-cell {
+  width: 120px;
+}
+
+/* Column-position fixes: without the select column, every
+   cell shifts left by one — nth-child(2) is Position Title
+   here, not the plantilla code column, so undo the
+   code-specific breaking and apply it to nth-child(1). */
+
+.archive-employees-container .employees-table td:nth-child(1) {
+  word-break: break-all;
+  overflow-wrap: break-word;
+}
+
+.archive-employees-container .employees-table td:nth-child(2) {
+  word-break: normal;
+  overflow-wrap: normal;
+  max-width: none;
+}
+
+/* Restore button lives in the action cell on the
+   archive table (same styles as the Archive page). */
+
+.employee-row .archive-restore-btn {
+  height: 30px;
+
+  padding: 0 12px;
+
+  font-size: 12px;
+}
+
+.employee-row .archive-restore-btn {
+  opacity: 1;
+
+  visibility: visible;
+
+  transform: scale(1);
+}
+
+/* Restore stays reachable on touch devices where
+   hover-reveal would hide the only action. */
+
+@media (hover: none) {
+  .employee-row .archive-restore-btn {
+    opacity: 1;
+
+    visibility: visible;
+
+    transform: scale(1);
+  }
+}
