@@ -193,7 +193,9 @@ export default function EmployeeRow({
         <td>
           {formatDisplayDate(row.archived_at) || "—"}
         </td>
-      )}      {/* ========================================
+      )}
+
+      {/* ========================================
           ACTION — Restore on the archive table,
           Delete everywhere else
       ======================================== */}
