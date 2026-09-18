@@ -667,7 +667,9 @@ const [promoting, setPromoting] = useState(false);
     try {
       await appendServiceRecord(id, {
         employmentStatusName: pendingPromotionData.employmentStatus,
-        salary: pendingPromotionData.salaryGrade || undefined,
+        // Salary is intentionally not sent: a salary grade number is not an
+        // annual salary, so the actual salary carries over from the open
+        // service record on the backend (editable later in the ledger).
         dateFrom: pendingPromotionData.promotionDate,
         plantillaId: pendingPromotionData.plantillaId || undefined,
         step: pendingPromotionData.step,
