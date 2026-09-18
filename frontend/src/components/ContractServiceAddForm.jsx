@@ -4,6 +4,7 @@ import { X, AlertCircle } from "lucide-react";
 import DatePicker from "../components/DatePicker";
 import Logo from "../assets/Dotr_logo.png";
 import SexRadio from "../components/SexRadio";
+import { formatToday } from "../utils/date";
 import "../styles/components/ContractServiceAddForm.css";
 
 
@@ -240,7 +241,7 @@ export default function ContractServiceAddForm({
     return () => clearInterval(timer);
   }, []);
 
-  const today = new Date().toLocaleDateString();
+  const today = formatToday();
 
   // ============================================================
   // FORM

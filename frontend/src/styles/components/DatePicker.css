@@ -170,6 +170,41 @@
   color: #2389e8;
 }
 
+/* Clear (X) button — rendered only when allowClear is on and a date is
+   set. Sits just left of the calendar icon. */
+.date-picker-clear {
+  position: absolute;
+
+  right: 39px;
+  top: 50%;
+
+  transform: translateY(-50%);
+
+  width: 24px;
+  height: 24px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: none;
+  border-radius: 6px;
+
+  background: transparent;
+  color: #999999;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.date-picker-clear:hover {
+  background: #fde8e8;
+  color: #d9534f;
+}
+
 
 /* =========================================================
    DATE PICKER POPUP
