@@ -9,6 +9,9 @@ import "../styles/components/Promote.css";
 import { getDropdownOptions } from "../api/employeeApi";
 import DatePicker from "../components/DatePicker";
 
+// Steps offered for a same-position / step-increment promotion.
+const STEP_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8];
+
 // Type-to-filter searchable combo field for Plantilla Item Number — mirrors
 // the search behavior of PlantillaComboField used in AddForm, restyled to
 // match Promote's own field/theme classes instead of AddForm's floating
@@ -30,12 +33,17 @@ function PlantillaSearchField({
   const wrapperRef = useRef(null);
 
   // Keep displayed text in sync if `value` changes from outside (e.g. when
-  // promotion type is switched and the form resets).
+  // promotion type is switched and the form resets). Only applied while the
+  // input is NOT focused: the parent clears its value as the user types,
+  // which would otherwise wipe the query text after every keystroke.
+  const [isFocused, setIsFocused] = useState(false);
   const [prevValue, setPrevValue] = useState(value);
   if (value !== prevValue) {
     setPrevValue(value);
-    const found = options.find((o) => String(o.value) === String(value));
-    setQuery(found ? found.label : "");
+    if (!isFocused) {
+      const found = options.find((o) => String(o.value) === String(value));
+      setQuery(found ? found.label : "");
+    }
   }
 
   const filteredOptions = options.filter((o) =>
@@ -115,7 +123,11 @@ function PlantillaSearchField({
           type="text"
           value={query}
           onChange={handleInputChange}
-          onFocus={() => setIsOpen(true)}
+          onFocus={() => {
+            setIsFocused(true);
+            setIsOpen(true);
+          }}
+          onBlur={() => setIsFocused(false)}
           onKeyDown={handleKeyDown}
           autoComplete="off"
           placeholder={placeholder}
@@ -182,11 +194,16 @@ function EmploymentStatusField({
   const wrapperRef = useRef(null);
   const dropdownRef = useRef(null);
 
+  // Same outside-sync guard as PlantillaSearchField: never rewrite the
+  // query while the input is focused, or typing gets wiped.
+  const [isFocused, setIsFocused] = useState(false);
   const [prevValue, setPrevValue] = useState(value);
   if (value !== prevValue) {
     setPrevValue(value);
-    const found = options.find((o) => String(o.value) === String(value));
-    setQuery(found ? found.label : "");
+    if (!isFocused) {
+      const found = options.find((o) => String(o.value) === String(value));
+      setQuery(found ? found.label : "");
+    }
   }
 
   useEffect(() => {
@@ -269,7 +286,11 @@ function EmploymentStatusField({
         <input
           value={query}
           onChange={handleInputChange}
-          onFocus={() => setIsOpen(true)}
+          onFocus={() => {
+            setIsFocused(true);
+            setIsOpen(true);
+          }}
+          onBlur={() => setIsFocused(false)}
           onKeyDown={handleKeyDown}
           placeholder=" "
           autoComplete="off"
@@ -326,6 +347,7 @@ export default function PromoteForm({
   onSubmit,
 }) {
   const [dropdowns, setDropdowns] = useState(null);
+  const [dropdownError, setDropdownError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
@@ -580,7 +602,7 @@ export default function PromoteForm({
         }
       } catch (err) {
         if (!cancelled) {
-          setError(
+          setDropdownError(
             "Failed to load promotion options: " +
               err.message
           );
@@ -896,14 +918,14 @@ export default function PromoteForm({
 
     if (!formData.step) {
       setError(
-        "Please select a Step."
+        "Please choose a Step Increment."
       );
       return;
     }
 
     if (!formData.lastPromotionDate) {
       setError(
-        "Please select the Date of Last Promotion."
+        "Please select the Date of Promotion."
       );
       return;
     }
@@ -1045,9 +1067,22 @@ export default function PromoteForm({
     return (
       <div className="promote-overlay">
         <div className="promote-modal">
-          <div className="promote-loading">
-            Loading promotion form...
-          </div>
+          {dropdownError ? (
+            <div className="promote-loading">
+              {dropdownError}
+              <button
+                type="button"
+                className="promote-cancel"
+                onClick={onClose}
+              >
+                Close
+              </button>
+            </div>
+          ) : (
+            <div className="promote-loading">
+              Loading promotion form...
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1175,6 +1210,64 @@ export default function PromoteForm({
             className="promote-form"
             onSubmit={handleSubmit}
           >
+
+            {/* =================================================
+                PROMOTION TYPE
+            ================================================= */}
+
+            <div className="promote-section">
+
+              <div className="promote-section-header">
+
+                <div>
+                  <h3>
+                    Promotion Type
+                  </h3>
+                </div>
+
+              </div>
+
+              <div className="promote-type-buttons">
+
+                <button
+                  type="button"
+                  className={
+                    "promote-type-button" +
+                    (promotionType === "new-position"
+                      ? " active"
+                      : "")
+                  }
+                  onClick={() =>
+                    handlePromotionTypeChange(
+                      "new-position"
+                    )
+                  }
+                  disabled={isSubmitting}
+                >
+                  Promotion to a New Position
+                </button>
+
+                <button
+                  type="button"
+                  className={
+                    "promote-type-button" +
+                    (promotionType === "same-position"
+                      ? " active"
+                      : "")
+                  }
+                  onClick={() =>
+                    handlePromotionTypeChange(
+                      "same-position"
+                    )
+                  }
+                  disabled={isSubmitting}
+                >
+                  Same Position / Step Increment
+                </button>
+
+              </div>
+
+            </div>
 
             {/* =================================================
                 NEW POSITION
@@ -1408,68 +1501,140 @@ export default function PromoteForm({
 
                 </div>
 
-                {/* APPOINTMENT */}
+              </>
+            )}
 
-                <div className="promote-section">
+            {/* =================================================
+                SAME POSITION — STEP INCREMENT
+            ================================================= */}
 
-                  <div className="promote-section-header">
+            {promotionType ===
+              "same-position" && (
+              <div className="promote-section">
 
-                    <div>
-                      <h3>
-                        Appointment Information
-                      </h3>
-                    </div>
+                <div className="promote-section-header">
 
+                  <div>
+                    <h3>
+                      Step Increment
+                    </h3>
+
+                    <p className="promote-section-description">
+                      The employee keeps the same position and plantilla item,
+                      but moves up to the selected step with its salary.
+                    </p>
                   </div>
 
-                  <div className="promote-grid">
+                </div>
 
-                    <div className="promote-combo-field promote-date-field">
+                <div className="promote-grid">
 
-                      <DatePicker
-                          label="Date of Promotion"
-                          type="date"
-                          value={
-                            formData.lastPromotionDate
-                          }
-                          onChange={(e) =>
-                            handleChange(
-                              "lastPromotionDate",
-                              e.target.value
-                            )
-                          }
-                          required
-                      />
+                  <div className="promote-field">
 
-                    </div>
+                    <label>
+                      Step Increment
+                    </label>
 
-                    {/* EMPLOYMENT STATUS — restyled to match AddForm's
-                        Employment Status field (click-to-select combo
-                        with floating label) instead of a native select */}
+                    <select
+                      value={formData.step}
+                      onChange={(e) =>
+                        handleChange(
+                          "step",
+                          e.target.value
+                        )
+                      }
+                      required
+                    >
+                      <option value="">
+                        Select step
+                      </option>
 
-                    <div className="promote-field">
+                      {STEP_OPTIONS.map(
+                        (stepOption) => (
+                          <option
+                            key={stepOption}
+                            value={String(stepOption)}
+                          >
+                            Step {stepOption}
+                          </option>
+                        )
+                      )}
+                    </select>
 
-                      <EmploymentStatusField
-                        label="Employment Status"
-                        value={formData.employmentStatus}
-                        onSelect={(val) =>
-                          handleChange(
-                            "employmentStatus",
-                            val
-                          )
-                        }
-                        options={employmentStatusOptions}
-                        required
-                      />
-
-                    </div>
+                    {getEmployeeStep() && (
+                      <small>
+                        Currently at Step {currentStep}.
+                      </small>
+                    )}
 
                   </div>
 
                 </div>
 
-              </>
+              </div>
             )}
+
+            {/* =================================================
+                APPOINTMENT — shared by both promotion types
+            ================================================= */}
+
+            <div className="promote-section">
+
+              <div className="promote-section-header">
+
+                <div>
+                  <h3>
+                    Appointment Information
+                  </h3>
+                </div>
+
+              </div>
+
+              <div className="promote-grid">
+
+                <div className="promote-combo-field promote-date-field">
+
+                  <DatePicker
+                      label="Date of Promotion"
+                      type="date"
+                      value={
+                        formData.lastPromotionDate
+                      }
+                      onChange={(e) =>
+                        handleChange(
+                          "lastPromotionDate",
+                          e.target.value
+                        )
+                      }
+                      required
+                  />
+
+                </div>
+
+                {/* EMPLOYMENT STATUS — restyled to match AddForm's
+                    Employment Status field (click-to-select combo
+                    with floating label) instead of a native select */}
+
+                <div className="promote-field">
+
+                  <EmploymentStatusField
+                    label="Employment Status"
+                    value={formData.employmentStatus}
+                    onSelect={(val) =>
+                      handleChange(
+                        "employmentStatus",
+                        val
+                      )
+                    }
+                    options={employmentStatusOptions}
+                    required
+                  />
+
+                </div>
+
+              </div>
+
+            </div>
 
             {/* ERROR */}
 
