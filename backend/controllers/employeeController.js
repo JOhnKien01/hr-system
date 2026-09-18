@@ -500,11 +500,13 @@ exports.addPreviousServiceRecord = async (req, res) => {
   try {
     const records = Array.isArray(req.body.records) ? req.body.records : [];
 
-    // Trim date strings before insert.
+    // Trim date strings before insert. Blank dates are normalized to null:
+    // MySQL strict mode rejects '' for a DATE column, and a blank Date From
+    // is legitimate for legacy records whose start date is unknown.
     const normalizedRecords = records.map((record) => ({
       ...record,
-      dateFrom: record.dateFrom && String(record.dateFrom).trim(),
-      dateTo: record.dateTo && String(record.dateTo).trim(),
+      dateFrom: (record.dateFrom && String(record.dateFrom).trim()) || null,
+      dateTo: (record.dateTo && String(record.dateTo).trim()) || null,
     }));
 
     const [[employment]] = await connection.query(
@@ -553,6 +555,32 @@ exports.addPreviousServiceRecord = async (req, res) => {
         ]
       );
       insertedIds.push(result.insertId);
+    }
+
+    // Ledger rule: a record with no end date means "Present" — it ends the
+    // day before the next record starts. When the batch adds dated records,
+    // close every still-open record that now has a successor; the newest
+    // record stays open and displays as "Present" in the UI. Encoded end
+    // dates are never overwritten, so real gaps (e.g. separated service)
+    // are preserved.
+    const batchHasDates = normalizedRecords.some((record) => record.dateFrom);
+    if (batchHasDates) {
+      await connection.query(
+        `UPDATE service_record sr
+         JOIN (
+           SELECT a.service_record_id,
+                  (SELECT MIN(b.date_from) FROM service_record b
+                   WHERE b.official_employment_id = a.official_employment_id
+                     AND b.date_from > a.date_from) AS next_from
+           FROM service_record a
+           WHERE a.official_employment_id = ?
+             AND a.date_to IS NULL
+             AND a.date_from IS NOT NULL
+         ) open_record ON open_record.service_record_id = sr.service_record_id
+         SET sr.date_to = DATE_SUB(open_record.next_from, INTERVAL 1 DAY)
+         WHERE open_record.next_from IS NOT NULL`,
+        [employment.official_employment_id]
+      );
     }
 
     // Honor an explicit Original Appointment flag within the batch — but only
