@@ -1,7 +1,7 @@
 import { Eye, RotateCcw, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import { formatShortDate } from "../utils/date";
+import { formatDisplayDate } from "../utils/date";
 
 import "../styles/components/ContractServiceTable.css";
 
@@ -232,7 +232,7 @@ export default function ContractServiceTable({
 
 
             <td>
-                {formatShortDate(employee.archived_at) || "—"}
+                {formatDisplayDate(employee.archived_at) || "—"}
             </td>
 
 
