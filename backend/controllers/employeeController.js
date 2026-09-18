@@ -407,14 +407,16 @@ exports.appendServiceRecord = async (req, res) => {
     }
 
     let designation = b.designation || null;
-    let salary = b.salary || null;
+    let salary = nullableSalary(b.salary);
     let placeOfAssignmentId = b.placeOfAssignmentId || null;
 
-    // If promoting to a plantilla item, prefill designation/salary/station
-// from that item and update the official_employment link + step.
+    // If promoting to a plantilla item, prefill designation/station from
+    // that item and update the official_employment link + step. Salary is
+    // NOT taken from the item's salary grade — a grade number is not an
+    // annual salary amount, so the salary carries over instead.
     if (b.plantillaId) {
       const [[plantilla]] = await connection.query(
-        `SELECT pos.position_title, pl.salary_grade, pl.place_assignment_id
+        `SELECT pos.position_title, pl.place_assignment_id
          FROM plantilla_information pl
          JOIN positions pos ON pos.position_id = pl.position_id
          WHERE pl.plantilla_id = ?`,
@@ -422,7 +424,6 @@ exports.appendServiceRecord = async (req, res) => {
       );
       if (plantilla) {
         designation = designation || plantilla.position_title;
-        salary = salary || plantilla.salary_grade;
         placeOfAssignmentId = placeOfAssignmentId || plantilla.place_assignment_id;
       }
 
@@ -437,9 +438,12 @@ exports.appendServiceRecord = async (req, res) => {
       );
     }
 
-    // Find the currently-open record so it can be closed out first.
+    // Find the currently-open record so it can be closed out first, and so
+    // any value not supplied by the caller can carry over from it.
     const [[openRecord]] = await connection.query(
-      `SELECT service_record_id
+      `SELECT service_record_id, designation, salary, employment_status_id,
+              place_of_assignment_id,
+              DATE_FORMAT(date_from, '%Y-%m-%d') AS date_from_iso
        FROM service_record
        WHERE official_employment_id = ? AND date_to IS NULL
        ORDER BY date_from DESC, service_record_id DESC
@@ -450,6 +454,24 @@ exports.appendServiceRecord = async (req, res) => {
       await connection.rollback();
       return res.status(400).json({ error: 'Employee has no open service record to close' });
     }
+
+    // The ledger must stay chronological: the promotion date cannot precede
+    // the open record's start date, otherwise closing it a day earlier would
+    // produce an inverted date range.
+    if (openRecord.date_from_iso && String(dateFrom) < openRecord.date_from_iso) {
+      await connection.rollback();
+      return res.status(400).json({
+        error: `Promotion date cannot be earlier than the current service record's start date (${openRecord.date_from_iso}).`,
+      });
+    }
+
+    // Carry over anything still unset from the open record so a promotion
+    // without a plantilla item (same position / step increment) still
+    // produces a complete service record row that matches the old one.
+    designation = designation || openRecord.designation || null;
+    salary = salary ?? openRecord.salary ?? null;
+    placeOfAssignmentId = placeOfAssignmentId || openRecord.place_of_assignment_id || null;
+    employmentStatusId = employmentStatusId || openRecord.employment_status_id || null;
 
     // Close out the open record one day before the new entry's start date.
     await connection.query(
