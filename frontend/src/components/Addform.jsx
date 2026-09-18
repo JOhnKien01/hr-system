@@ -8,6 +8,7 @@ import PlantillaComboField from "../components/PlantillaComboField";
 import Logo from "../assets/Dotr_logo.png";
 import { X, AlertCircle } from "lucide-react";
 import { createEmployee, getDropdownOptions } from "../api/employeeApi";
+import { formatToday } from "../utils/date";
 import {
   validateField,
   validateForm,
@@ -439,7 +440,7 @@ useEffect(() => {
   return () => clearInterval(timer);
 }, []);
 
-const today = new Date().toLocaleDateString();
+const today = formatToday();
 
   if (!dropdowns) {
     return createPortal(

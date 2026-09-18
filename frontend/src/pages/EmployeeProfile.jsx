@@ -22,6 +22,7 @@ import PlantillaComboField from "../components/PlantillaComboField";
 import NotSpecified from "../components/NotSpecified";
 import EmptyStateLabel from "../components/EmptyStateLabel";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
+import { formatDisplayDate } from "../utils/date";
 import { ARCHIVE_TYPES, addArchivedRecord } from "../utils/archiveStore";
 import { Helmet } from "react-helmet-async";
 
@@ -758,13 +759,9 @@ const [promoting, setPromoting] = useState(false);
       return <NotSpecified />;
     }
 
-    const parsed = new Date(value);
+    const formatted = formatDisplayDate(value);
 
-    if (Number.isNaN(parsed.getTime())) {
-      return value;
-    }
-
-    return parsed.toLocaleDateString();
+    return formatted || value;
   };
 
   const formatTin = (value) => {
@@ -838,7 +835,7 @@ const [promoting, setPromoting] = useState(false);
     sex: personalData.sex,
 
     birthDate: personalData.date_of_birth
-      ? new Date(personalData.date_of_birth).toLocaleDateString()
+      ? formatDisplayDate(personalData.date_of_birth) || personalData.date_of_birth
       : <NotSpecified />,
 
     civilStatus: personalData.civil_status_code || <NotSpecified />,

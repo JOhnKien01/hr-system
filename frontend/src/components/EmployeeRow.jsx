@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { RotateCcw, Trash2 } from "lucide-react";
 
-import { formatShortDate } from "../utils/date";
+import { formatDisplayDate } from "../utils/date";
 
 
 export default function EmployeeRow({
@@ -191,7 +191,7 @@ export default function EmployeeRow({
 
       {isArchive && (
         <td>
-          {formatShortDate(row.archived_at) || "—"}
+          {formatDisplayDate(row.archived_at) || "—"}
         </td>
       )}      {/* ========================================
           ACTION — Restore on the archive table,

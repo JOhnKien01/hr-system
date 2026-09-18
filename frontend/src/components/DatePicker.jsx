@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronUp, ChevronDown, CalendarDays, AlertCircle } from "lucide-react";
+import { ChevronUp, ChevronDown, CalendarDays, AlertCircle, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import "../styles/components/DatePicker.css";
 
@@ -142,6 +142,10 @@ export default function DatePicker({
     defaultDate = new Date(),
     error,
     forceBelow = false,
+    // Opt-in: lets the field stay (or become) empty. Without it the picker
+    // auto-fills the default date the moment it is opened, so a blank value
+    // (e.g. "Present" for an open service record) is unreachable.
+    allowClear = false,
 }) {
     const inputId = useId();
     const initialDate = parseDate(value);
@@ -315,6 +319,14 @@ useEffect(() => {
         const value = event.target.value;
 
         setInputValue(value);
+
+        // Clearing the text emits an empty payload so the parent really
+        // stores a blank value (instead of silently keeping the old date).
+        if (allowClear && !value.trim()) {
+            setSelectedDate(defaultDate);
+            emitChange(null);
+            return;
+        }
 
         const parsed = parseDate(value);
 
@@ -773,7 +785,7 @@ useEffect(() => {
                             closePicker();
                         } else {
                             const opened = openPicker();
-                            if (opened && !inputValue) {
+                            if (opened && !inputValue && !allowClear) {
                                 handleSelectDefault();
                             }
                         }
@@ -782,6 +794,24 @@ useEffect(() => {
                 >
                     <CalendarDays size={18} />
                 </button>
+
+                {allowClear && inputValue && (
+                    <button
+                        type="button"
+                        className="date-picker-clear"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => {
+                            setSelectedDate(defaultDate);
+                            setInputValue("");
+                            setHeaderDateValue(formatDate(defaultDate));
+                            emitChange(null);
+                        }}
+                        aria-label="Clear date"
+                        title="Clear date"
+                    >
+                        <X size={14} />
+                    </button>
+                )}
 
             </div>
 

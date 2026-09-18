@@ -21,17 +21,14 @@ export function formatDisplayDate(value) {
 }
 
 /**
- * Compact display formatter for table cells (e.g. archive tables):
- * "Sep 17, 2026". Falls back to the raw value when unparseable.
+ * Today's date in the same "Month D, YYYY" style, formatted in the
+ * viewer's local time so it never rolls to the previous/next day
+ * the way the UTC-pinned formatDisplayDate() would for "right now".
  */
-export function formatShortDate(value) {
-  if (!value) return "";
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return date.toLocaleDateString("en-US", {
-    timeZone: "UTC",
+export function formatToday() {
+  return new Date().toLocaleDateString("en-US", {
     year: "numeric",
-    month: "short",
+    month: "long",
     day: "numeric",
   });
 }
