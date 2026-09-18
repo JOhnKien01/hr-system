@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import "../styles/components/AddServiceRecordForm.css";
 
-export default function ServiceComboField({ value, options, onSelect, ariaLabel, disabled, placeholder = "Select", allowFreeText = false }) {
+export default function ServiceComboField({ value, options, onSelect, ariaLabel, disabled, placeholder = "Select", allowFreeText = false, invalid = false }) {
   const [query, setQuery] = useState(() => {
     const selected = options.find((option) => String(option.value) === String(value));
     if (selected) return selected.label;
@@ -128,7 +128,7 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
   };
 
   return (
-    <div className="previous-service-combo" ref={wrapperRef}>
+    <div className={`previous-service-combo${invalid ? " previous-service-required-field" : ""}`} ref={wrapperRef}>
       <textarea
         ref={textareaRef}
         rows={1}
