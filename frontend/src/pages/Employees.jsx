@@ -4,7 +4,6 @@ import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
 import EmployeeToolbar from "../components/EmployeeToolbar";
 import EmployeeLoader from "../components/EmployeeLoader";
-import ConfirmDialog from "../components/ConfirmDialog";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
 import EmptyStateLabel from "../components/EmptyStateLabel";
@@ -93,8 +92,13 @@ export default function EmployeesPage() {
   // gray itself out mid-request instead of the click feeling like a no-op.
   const [deletingIds, setDeletingIds] = useState(() => new Set());
 
-  // Employee pending archive — shown in ConfirmDialog
+  // Employee pending delete — shown in the type-to-confirm dialog
   const [employeeToDelete, setEmployeeToDelete] = useState(null);
+
+  // Pending single-row delete dialog — separate flag so the shared
+  // ArchiveConfirmDialog can serve both the bulk (checkbox) flow and
+  // the per-row (hover trash icon) flow with the right count.
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   // ==========================================
   // MULTIPLE ARCHIVE STATE
@@ -224,8 +228,8 @@ export default function EmployeesPage() {
   // DELETE EMPLOYEE
   //
   // The table calls onDelete(employeeObj) which
-  // opens the ConfirmDialog. Only the confirm
-  // handler hits the API.
+  // opens the type-to-confirm delete dialog. Only
+  // the confirm handler hits the API.
   // ==========================================
 
   const handleDeleteEmployee = async (employeeId) => {
@@ -687,7 +691,10 @@ export default function EmployeesPage() {
                 columns={columns}
                 data={filteredEmployees}
                 loading={loading}
-                onDelete={(employee) => setEmployeeToDelete(employee)}
+                onDelete={(employee) => {
+                  setEmployeeToDelete(employee);
+                  setShowDeleteConfirm(true);
+                }}
                 deletingIds={deletingIds}
                 selectedIds={selectedIds}
                 onToggleSelect={toggleSelect}
@@ -706,48 +713,53 @@ export default function EmployeesPage() {
               />
             )}
 
-            <ConfirmDialog
-              open={Boolean(employeeToDelete)}
-              title="Archive Employee"
-              message={
-                employeeToDelete
-                  ? `Are you sure you want to archive ${employeeToDelete.full_name}? This removes the record from active employees and can be restored by an administrator.`
-                  : ""
-              }
-              confirmLabel="Archive"
-              busy={employeeToDelete && deletingIds.has(employeeToDelete.employee_id)}
-              onConfirm={() => {
-                if (employeeToDelete) {
-                  handleDeleteEmployee(employeeToDelete.employee_id);
-                  setEmployeeToDelete(null);
-                }
-              }}
-              onCancel={() => setEmployeeToDelete(null)}
-            />
-
             {/* ==================================
-              BULK ARCHIVE VERIFICATION
+              DELETE VERIFICATION (single row
+              via hover trash icon, and bulk via
+              checkbox selection)
               Type-to-confirm, so a multi-record
               action can't fire by accident.
           ================================== */}
 
             <ArchiveConfirmDialog
-              open={showArchiveConfirm}
-              count={selectedCount}
+              open={showArchiveConfirm || showDeleteConfirm}
+              count={showDeleteConfirm ? 1 : selectedCount}
               itemLabel="employee record"
               itemLabelPlural="employee records"
-              title={`Delete ${selectedCount} ${
-                selectedCount === 1 ? "employee record" : "employee records"
-              }?`}
-              bodyText={`You're about to delete ${selectedCount} ${
-                selectedCount === 1 ? "employee record" : "employee records"
-              }. They will be removed from the active employee list along with their service and suspension records.`}
+              title={
+                showDeleteConfirm
+                  ? `Delete ${employeeToDelete?.full_name ?? "employee"}?`
+                  : `Delete ${selectedCount} ${
+                      selectedCount === 1 ? "employee record" : "employee records"
+                    }?`
+              }
+              bodyText={
+                showDeleteConfirm && employeeToDelete
+                  ? `You're about to delete ${employeeToDelete.full_name}. The record will be removed from the active employee list along with their service and suspension records.`
+                  : `You're about to delete ${selectedCount} ${
+                      selectedCount === 1 ? "employee record" : "employee records"
+                    }. They will be removed from the active employee list along with their service and suspension records.`
+              }
               confirmWord="delete"
               confirmLabel="Delete"
               busyLabel="Deleting…"
-              busy={archivingSelected}
-              onConfirm={confirmArchiveSelected}
-              onCancel={() => setShowArchiveConfirm(false)}
+              busy={showDeleteConfirm ? false : archivingSelected}
+              onConfirm={() => {
+                if (showDeleteConfirm) {
+                  if (employeeToDelete) {
+                    handleDeleteEmployee(employeeToDelete.employee_id);
+                  }
+                  setShowDeleteConfirm(false);
+                  setEmployeeToDelete(null);
+                } else {
+                  confirmArchiveSelected();
+                }
+              }}
+              onCancel={() => {
+                setShowDeleteConfirm(false);
+                setShowArchiveConfirm(false);
+                setEmployeeToDelete(null);
+              }}
             />
           </div>
         </div>
