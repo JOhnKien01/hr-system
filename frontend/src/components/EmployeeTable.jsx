@@ -611,7 +611,7 @@ export default function EmployeeTable({
           <div className="context-menu-divider" />
 
 
-          {/* ARCHIVE */}
+          {/* DELETE */}
 
           <button
             type="button"
@@ -628,7 +628,7 @@ export default function EmployeeTable({
             </span>
 
             <span>
-              Archive
+              Delete
             </span>
 
           </button>
