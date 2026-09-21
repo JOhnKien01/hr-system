@@ -86,12 +86,19 @@ const stepRule = (field = 'step', label = 'Step') =>
     .isInt({ min: 1, max: STEP_MAX })
     .withMessage(`${label} must be between 1 and ${STEP_MAX}`);
 
-// Optional currency-style value that must be numeric when present.
+// Optional currency-style value that must be numeric when present. The range
+// mirrors the service_record.salary DECIMAL(12,2) column so oversized values
+// become a clean validation error instead of a MySQL "out of range" 500.
 const salaryRule = (field = 'salary') =>
   body(field)
     .optional({ values: 'falsy' })
     .custom(isNumericLike)
-    .withMessage('Salary must be a valid numeric value');
+    .withMessage('Salary must be a valid numeric value')
+    .custom((value) => {
+      const number = Number(String(value).replace(/,/g, '').trim());
+      return number >= 0 && number <= 99999999.99;
+    })
+    .withMessage('Salary must be between 0 and 99,999,999.99');
 
 // Optional YYYY-MM-DD date that must be a real calendar date when present.
 const isoDateRule = (field, label) =>
@@ -231,8 +238,8 @@ exports.updateEmployeeRules = [
   optionalNameRule('middle_name', 'Middle name'),
   nameRule('last_name', 'Last name'),
   optionRule('sex', 'Sex', SEX_OPTIONS),
-  optionRule('civil_status', 'Civil status', CIVIL_STATUS_OPTIONS),
-  optionRule('citizenship', 'Citizenship', CITIZENSHIP_OPTIONS),
+  optionRule('civil_status_code', 'Civil status', CIVIL_STATUS_OPTIONS),
+  optionRule('citizenship_code', 'Citizenship', CITIZENSHIP_OPTIONS),
   dateOfBirthRule('date_of_birth'),
   tinRule('tin'),
   tinRule('tin_number'),
@@ -329,7 +336,6 @@ exports.updateServiceRecordRules = [
   optionalTextRule('designation', 'Designation', NAME_MAX),
   optionalIntegerRule('employment_status_id', 'Employment status'),
   salaryRule('salary'),
-  optionalIntegerRule('place_of_assignment_id', 'Place of assignment'),
   optionalTextRule('place_name', 'Place of assignment', NAME_MAX),
   optionalTextRule('leave_without_pay', 'Leave without pay', 64),
   isoDateRule('separation_date', 'separation date'),

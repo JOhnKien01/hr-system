@@ -145,7 +145,7 @@ export default function ProfileHeader({
           <span className="profile-suspension-badge">{suspensionBadgeText}</span>
         )}
 
-        {activeTab === "personal" && (
+        {(activeTab === "personal" || activeTab === "history") && (
           <>
             <button
               type="button"
@@ -157,14 +157,16 @@ export default function ProfileHeader({
               <span>Delete</span>
             </button>
 
-            <button
-              type="button"
-              className={`profile-btn edit-btn ${isEditing ? "editing" : ""}`}
-              onClick={handleUpdateClick}
-            >
-              <Pencil size={18} />
-              <span>{isEditing ? "Cancel Update" : "Update"}</span>
-            </button>
+            {activeTab === "personal" && (
+              <button
+                type="button"
+                className={`profile-btn edit-btn ${isEditing ? "editing" : ""}`}
+                onClick={handleUpdateClick}
+              >
+                <Pencil size={18} />
+                <span>{isEditing ? "Cancel Update" : "Update"}</span>
+              </button>
+            )}
 
             <button
               type="button"

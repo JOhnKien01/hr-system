@@ -1,5 +1,6 @@
 import "../styles/components/InfoRow.css";
 import NotSpecified from "./NotSpecified";
+import { cleanDisplayLabel } from "../utils/display";
 
 export default function InfoRow({
   label,
@@ -24,7 +25,7 @@ export default function InfoRow({
           >
             {options.map((option) => (
               <option key={option} value={option}>
-                {option}
+                {cleanDisplayLabel(option)}
               </option>
             ))}
           </select>

@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { X, AlertCircle } from "lucide-react";
 import "../styles/components/Addform.css";
+import { cleanDisplayLabel } from "../utils/display";
 
 export default function PlantillaComboField({
   label,
@@ -13,7 +14,7 @@ export default function PlantillaComboField({
 }) {
   const [query, setQuery] = useState(() => {
     const found = options.find((option) => String(option.value) === String(value));
-    return found ? found.label : "";
+    return found ? cleanDisplayLabel(found.label) : "";
   });
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
@@ -23,11 +24,11 @@ export default function PlantillaComboField({
   if (value !== previousValue) {
     setPreviousValue(value);
     const found = options.find((option) => String(option.value) === String(value));
-    setQuery(found ? found.label : "");
+    setQuery(found ? cleanDisplayLabel(found.label) : "");
   }
 
   const filteredOptions = options.filter((option) =>
-    option.label.toLowerCase().includes(query.toLowerCase()),
+    cleanDisplayLabel(option.label).toLowerCase().includes(query.toLowerCase()),
   );
 
   useEffect(() => {
@@ -41,7 +42,7 @@ export default function PlantillaComboField({
   }, []);
 
   const selectOption = (option) => {
-    setQuery(option.label);
+    setQuery(cleanDisplayLabel(option.label));
     onSelect(name, option.value);
     setIsOpen(false);
     setHighlightedIndex(-1);
@@ -124,7 +125,7 @@ export default function PlantillaComboField({
               onMouseDown={() => selectOption(option)}
               onMouseEnter={() => setHighlightedIndex(index)}
             >
-              {option.label}
+              {cleanDisplayLabel(option.label)}
             </li>
           )) : (
             <li className="combo-option combo-empty">No matches found</li>

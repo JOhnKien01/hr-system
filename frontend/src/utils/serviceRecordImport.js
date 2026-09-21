@@ -337,7 +337,7 @@ export function parseServiceRecordText(text, statusOptions = []) {
 
     // Resolve the status against current options; unknown values are returned
     // separately so the caller can auto-create them in one bulk call.
-    if (row.status) {
+    if (row.status && !isDitto(row.status)) {
       const match = matchStatus(row.status);
       if (match) {
         row.employmentStatusId = match.value;
