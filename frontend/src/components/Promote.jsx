@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  X,
-  UserRound,
-  ArrowUp,
-} from "lucide-react";
+import { X, UserRound, ArrowUp } from "lucide-react";
+import { cleanDisplayLabel } from "../utils/display";
+import { formatDisplayDate } from "../utils/date";
 
 import "../styles/components/Promote.css";
 import { getDropdownOptions } from "../api/employeeApi";
@@ -11,6 +9,33 @@ import DatePicker from "../components/DatePicker";
 
 // Steps offered for a same-position / step-increment promotion.
 const STEP_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8];
+
+// Salary bound mirrors the backend service_record.salary DECIMAL(12,2)
+// column as a sensible business cap (and the backend validator).
+const MAX_SALARY = 99999999.99;
+
+// Keeps only digits, commas, and a single decimal point, and caps the
+// length so absurd values like 9999999999999999999999999999 are impossible.
+const sanitizeSalaryInput = (raw) => {
+  let cleaned = String(raw ?? "")
+    .replace(/[^\d,.]/g, "")
+    .replace(/(\..*)\./g, "$1");
+  if (cleaned.length > 13) cleaned = cleaned.slice(0, 13);
+  return cleaned;
+};
+
+const salaryAmount = (value) => {
+  const text = String(value ?? "").replace(/,/g, "").trim();
+  return Number(text);
+};
+
+const salaryLimitMessage = (value) => {
+  const amount = salaryAmount(value);
+  if (value && Number.isFinite(amount) && amount > MAX_SALARY) {
+    return "Salary must be at most 99,999,999.99.";
+  }
+  return "";
+};
 
 // Type-to-filter searchable combo field for Plantilla Item Number — mirrors
 // the search behavior of PlantillaComboField used in AddForm, restyled to
@@ -23,10 +48,11 @@ function PlantillaSearchField({
   options,
   placeholder = "Search Plantilla Item Number",
   required = false,
+  error = "",
 }) {
   const [query, setQuery] = useState(() => {
     const found = options.find((o) => String(o.value) === String(value));
-    return found ? found.label : "";
+    return found ? cleanDisplayLabel(found.label) : "";
   });
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
@@ -42,12 +68,12 @@ function PlantillaSearchField({
     setPrevValue(value);
     if (!isFocused) {
       const found = options.find((o) => String(o.value) === String(value));
-      setQuery(found ? found.label : "");
+      setQuery(found ? cleanDisplayLabel(found.label) : "");
     }
   }
 
   const filteredOptions = options.filter((o) =>
-    o.label.toLowerCase().includes(query.toLowerCase())
+    cleanDisplayLabel(o.label).toLowerCase().includes(query.toLowerCase())
   );
 
   useEffect(() => {
@@ -61,7 +87,7 @@ function PlantillaSearchField({
   }, []);
 
   const selectOption = (opt) => {
-    setQuery(opt.label);
+    setQuery(cleanDisplayLabel(opt.label));
     onSelect(opt.value);
     setIsOpen(false);
     setHighlightedIndex(-1);
@@ -159,7 +185,7 @@ function PlantillaSearchField({
               onMouseDown={() => selectOption(opt)}
               onMouseEnter={() => setHighlightedIndex(index)}
             >
-              {opt.label}
+              {cleanDisplayLabel(opt.label)}
             </li>
           ))}
         </ul>
@@ -171,6 +197,10 @@ function PlantillaSearchField({
             No matches found
           </li>
         </ul>
+      )}
+
+      {error && (
+        <small className="promote-field-error">{error}</small>
       )}
     </div>
   );
@@ -184,6 +214,7 @@ function EmploymentStatusField({
   onSelect,
   options,
   required = false,
+  error = "",
 }) {
   const [query, setQuery] = useState(() => {
     const found = options.find((o) => String(o.value) === String(value));
@@ -226,7 +257,7 @@ function EmploymentStatusField({
   }, [isOpen]);
 
   const selectOption = (opt) => {
-    setQuery(opt.label);
+    setQuery(cleanDisplayLabel(opt.label));
     onSelect(opt.value);
     setIsOpen(false);
     setHighlightedIndex(-1);
@@ -268,13 +299,13 @@ function EmploymentStatusField({
     setHighlightedIndex(-1);
 
     const match = options.find(
-      (option) => option.label.toLowerCase() === typed.toLowerCase()
+      (option) => cleanDisplayLabel(option.label).toLowerCase() === typed.toLowerCase()
     );
     onSelect(match ? match.value : "");
   };
 
   const filteredOptions = options.filter((option) =>
-    option.label.toLowerCase().includes(query.toLowerCase())
+    cleanDisplayLabel(option.label).toLowerCase().includes(query.toLowerCase())
   );
 
   return (
@@ -332,10 +363,14 @@ function EmploymentStatusField({
               onMouseDown={() => selectOption(opt)}
               onMouseEnter={() => setHighlightedIndex(index)}
             >
-              {opt.label}
+              {cleanDisplayLabel(opt.label)}
             </li>
           ))}
         </ul>
+      )}
+
+      {error && (
+        <small className="promote-field-error">{error}</small>
       )}
     </label>
   );
@@ -345,11 +380,13 @@ export default function PromoteForm({
   employee,
   onClose,
   onSubmit,
+  minPromotionDate = "",
 }) {
   const [dropdowns, setDropdowns] = useState(null);
   const [dropdownError, setDropdownError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   const [promotionType, setPromotionType] =
     useState("new-position");
@@ -564,6 +601,26 @@ export default function PromoteForm({
      FORM DATA
   ========================================================= */
 
+  // Local-timezone ISO date for "today" so the prefill never
+  // rolls to the previous/next day the way a UTC slice() would.
+  const todayISO = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
+
+  // Recommended promotion date: today, but never earlier than the
+  // current (open) service record's start date.
+  const getSuggestedPromotionDate = () => {
+    const today = todayISO();
+    if (minPromotionDate && minPromotionDate > today) {
+      return minPromotionDate;
+    }
+    return today;
+  };
+
   const createInitialFormData = () => ({
     plantillaId: "",
     positionId: "",
@@ -574,11 +631,12 @@ export default function PromoteForm({
     areaType: "",
     positionLevel: "",
     step: "",
+    salary: "",
     ppaAttribution: getEmployeePpaAttribution(),
     operatingUnit: "",
     placeOfAssignment: "",
     originalAppointmentDate: getEmployeeOriginalAppointmentDate(),
-    lastPromotionDate: "",
+    lastPromotionDate: getSuggestedPromotionDate(),
     employmentStatus: getEmployeeEmploymentStatus(),
   });
 
@@ -733,6 +791,13 @@ export default function PromoteForm({
     }));
 
     setError(null);
+
+    setFieldErrors((previous) => {
+      if (!(field in previous)) return previous;
+      const next = { ...previous };
+      delete next[field];
+      return next;
+    });
   };
 
   /* =========================================================
@@ -763,6 +828,8 @@ export default function PromoteForm({
 
         // New position always starts at Step 1
         step: "1",
+
+        salary: "",
       }));
 
       setError(null);
@@ -852,6 +919,12 @@ export default function PromoteForm({
     }));
 
     setError(null);
+    setFieldErrors((previous) => {
+      if (!("plantillaId" in previous)) return previous;
+      const next = { ...previous };
+      delete next.plantillaId;
+      return next;
+    });
   };
 
   /* =========================================================
@@ -863,6 +936,7 @@ export default function PromoteForm({
   ) => {
     setPromotionType(type);
     setError(null);
+    setFieldErrors({});
 
     if (
       type === "same-position"
@@ -888,6 +962,8 @@ export default function PromoteForm({
 
       // New position automatically starts at Step 1
       step: "1",
+
+      salary: "",
 
       ppaAttribution:
         getEmployeePpaAttribution(),
@@ -916,18 +992,32 @@ export default function PromoteForm({
 
     setError(null);
 
+    const nextFieldErrors = {};
+
     if (!formData.step) {
-      setError(
-        "Please choose a Step Increment."
-      );
-      return;
+      nextFieldErrors.step =
+        "Please choose a Step Increment.";
     }
 
-    if (!formData.lastPromotionDate) {
-      setError(
-        "Please select the Date of Promotion."
-      );
-      return;
+    const promotionDateRaw =
+      formData.lastPromotionDate;
+    if (!promotionDateRaw) {
+      nextFieldErrors.lastPromotionDate =
+        "Please select the Date of Promotion.";
+    } else if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(promotionDateRaw) ||
+      Number.isNaN(
+        new Date(promotionDateRaw + "T00:00:00").getTime()
+      )
+    ) {
+      nextFieldErrors.lastPromotionDate =
+        "Enter a valid date.";
+    } else if (
+      minPromotionDate &&
+      String(promotionDateRaw) < String(minPromotionDate)
+    ) {
+      nextFieldErrors.lastPromotionDate =
+        `Promotion date cannot be earlier than the current record's start date (${minPromotionDate}).`;
     }
 
     if (
@@ -935,12 +1025,38 @@ export default function PromoteForm({
         "new-position" &&
       !formData.plantillaId
     ) {
-      setError(
-        "Please select a Plantilla Item Number."
-      );
+      nextFieldErrors.plantillaId =
+        "Please select a Plantilla Item Number.";
+    }
+
+    if (!formData.employmentStatus) {
+      nextFieldErrors.employmentStatus =
+        "Please choose the Employment Status.";
+    }
+
+    const salaryRaw = String(
+      formData.salary ?? ""
+    ).trim();
+    const salaryNumber = Number(
+      salaryRaw.replace(/,/g, "")
+    );
+    if (!salaryRaw) {
+      nextFieldErrors.salary =
+        "Please enter the new salary.";
+    } else if (!Number.isFinite(salaryNumber)) {
+      nextFieldErrors.salary =
+        "Salary must be a valid numeric value.";
+    } else if (salaryNumber < 0 || salaryNumber > 99999999.99) {
+      nextFieldErrors.salary =
+        "Salary must be between 0 and 99,999,999.99.";
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
       return;
     }
 
+    setFieldErrors({});
     setIsSubmitting(true);
 
     try {
@@ -1002,6 +1118,9 @@ export default function PromoteForm({
 
         step:
           formData.step,
+
+        salary:
+          formData.salary,
 
         ppaAttribution:
           formData.ppaAttribution,
@@ -1306,6 +1425,7 @@ export default function PromoteForm({
                       onSelect={handlePlantillaSelect}
                       options={plantillaOptions}
                       required
+                      error={fieldErrors.plantillaId}
                     />
 
                   </div>
@@ -1368,9 +1488,56 @@ export default function PromoteForm({
 
                     </div>
 
-                    <div className="promote-field">
+<div className="promote-field">
 
-                      <label>
+                    <label>
+                      New Monthly Salary
+                    </label>
+
+                    <input
+                      type="text"
+                      value={formData.salary}
+                      onChange={(e) =>
+                        handleChange(
+                          "salary",
+                          sanitizeSalaryInput(
+                            e.target.value
+                          )
+                        )
+                      }
+                      placeholder="Enter new salary"
+                    />
+
+                    {!salaryLimitMessage(
+                      formData.salary
+                    ) &&
+                      !fieldErrors.salary && (
+                        <small className="promote-field-hint">
+                          Maximum: 99,999,999.99
+                        </small>
+                      )}
+
+                    {salaryLimitMessage(
+                      formData.salary
+                    ) && (
+                      <small className="promote-field-error">
+                        {salaryLimitMessage(
+                          formData.salary
+                        )}
+                      </small>
+                    )}
+
+                    {fieldErrors.salary && (
+                      <small className="promote-field-error">
+                        {fieldErrors.salary}
+                      </small>
+                    )}
+
+                  </div>
+
+                  <div className="promote-field">
+
+                    <label>
                         Type
                       </label>
 
@@ -1567,7 +1734,66 @@ export default function PromoteForm({
                       </small>
                     )}
 
+                    {fieldErrors.step && (
+                      <small className="promote-field-error">
+                        {fieldErrors.step}
+                      </small>
+                    )}
+
                   </div>
+
+<div className="promote-field">
+
+                  <label>
+                    New Monthly Salary
+                  </label>
+
+                  <input
+                    type="text"
+                    value={formData.salary}
+                    onChange={(e) =>
+                      handleChange(
+                        "salary",
+                        sanitizeSalaryInput(
+                          e.target.value
+                        )
+                      )
+                    }
+                    placeholder="Enter new salary"
+                  />
+
+                  {!salaryLimitMessage(
+                    formData.salary
+                  ) &&
+                    !fieldErrors.salary && (
+                      <small className="promote-field-hint">
+                        Maximum: 99,999,999.99
+                      </small>
+                    )}
+
+                  {salaryLimitMessage(
+                    formData.salary
+                  ) && (
+                    <small className="promote-field-error">
+                      {salaryLimitMessage(
+                        formData.salary
+                      )}
+                    </small>
+                  )}
+
+                  {fieldErrors.salary && (
+                    <small className="promote-field-error">
+                      {fieldErrors.salary}
+                    </small>
+                  )}
+
+                  {getEmployeeSalaryGrade() && (
+                    <small>
+                      New step usually carries this salary grade.
+                    </small>
+                  )}
+
+                </div>
 
                 </div>
 
@@ -1600,6 +1826,7 @@ export default function PromoteForm({
                       value={
                         formData.lastPromotionDate
                       }
+                      error={fieldErrors.lastPromotionDate}
                       onChange={(e) =>
                         handleChange(
                           "lastPromotionDate",
@@ -1608,6 +1835,26 @@ export default function PromoteForm({
                       }
                       required
                   />
+
+                  {(getEmployeeLastPromotionDate() || minPromotionDate) && (
+                    <div className="promote-date-hints">
+                      {getEmployeeLastPromotionDate() && (
+                        <small className="promote-field-hint">
+                          Latest promotion:{" "}
+                          {formatDisplayDate(
+                            getEmployeeLastPromotionDate()
+                          )}
+                        </small>
+                      )}
+                      {minPromotionDate && (
+                        <small className="promote-field-hint">
+                          Earliest allowed:{" "}
+                          {formatDisplayDate(minPromotionDate)}{" "}
+                          (current record start)
+                        </small>
+                      )}
+                    </div>
+                  )}
 
                 </div>
 
@@ -1628,6 +1875,7 @@ export default function PromoteForm({
                     }
                     options={employmentStatusOptions}
                     required
+                    error={fieldErrors.employmentStatus}
                   />
 
                 </div>

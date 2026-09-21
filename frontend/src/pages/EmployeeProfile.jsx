@@ -28,6 +28,23 @@ import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/EmployeeProfile.css";
 import DatePicker from "../components/DatePicker";
+import SexRadio from "../components/SexRadio";
+import { Field, ComboField } from "../components/FormFields";
+
+// Fixed dropdown options matching the Employee Add Form.
+const CIVIL_STATUS_OPTIONS = [
+  { value: "Single", label: "Single" },
+  { value: "Married", label: "Married" },
+  { value: "Widowed", label: "Widowed" },
+  { value: "Separated", label: "Separated" },
+  { value: "Divorced", label: "Divorced" },
+];
+
+const CITIZENSHIP_OPTIONS = [
+  { value: "Filipino", label: "Filipino" },
+  { value: "Dual Citizenship", label: "Dual Citizenship" },
+  { value: "Foreign National", label: "Foreign National" },
+];
 
 const SUSPENSION_STORAGE_KEY = "hr-system:suspensions";
 
@@ -351,8 +368,21 @@ const [promoting, setPromoting] = useState(false);
   const handlePersonalChange = (field, value) => {
     setPersonalData((previous) => ({
       ...previous,
-      [field]: value,
+      [field === "civil_status" ? "civil_status_code" : field === "citizenship" ? "citizenship_code" : field]: value,
     }));
+  };
+
+  // Shared input/DatePicker onChange — reads name from the event so the
+  // same handler works for native inputs (e.name/value) and DatePicker
+  // ({ target: { name, value } }).
+  const handleFieldChange = (e) => {
+    const { name, value } = e.target;
+    if (name) handlePersonalChange(name, value);
+  };
+
+  // Shared combo/sex onSelect — fires with (name, value).
+  const handleFieldSelect = (name, value) => {
+    handlePersonalChange(name, value);
   };
 
   const handlePlantillaSelect = (value) => {
@@ -668,9 +698,10 @@ const [promoting, setPromoting] = useState(false);
     try {
       await appendServiceRecord(id, {
         employmentStatusName: pendingPromotionData.employmentStatus,
-        // Salary is intentionally not sent: a salary grade number is not an
-        // annual salary, so the actual salary carries over from the open
-        // service record on the backend (editable later in the ledger).
+        // Salary is only sent when the user entered a new amount — a new
+        // promotion means new salary values. If left blank, the salary
+        // carries over from the open service record on the backend.
+        salary: pendingPromotionData.salary || undefined,
         dateFrom: pendingPromotionData.promotionDate,
         plantillaId: pendingPromotionData.plantillaId || undefined,
         step: pendingPromotionData.step,
@@ -945,118 +976,88 @@ const [promoting, setPromoting] = useState(false);
               {editingSection === "personal" ? (
                 <>
                   <div className="profile-edit-field">
-                    <label>First Name</label>
+                    <label>Last Name</label>
+                    <Field
+                      name="last_name"
+                      value={personalData.last_name}
+                      onChange={handleFieldChange}
+                    />
+                  </div>
 
-                    <input
-                      type="text"
+                  <div className="profile-edit-field">
+                    <label>First Name</label>
+                    <Field
+                      name="first_name"
                       value={personalData.first_name}
-                      onChange={(e) =>
-                        handlePersonalChange("first_name", e.target.value)
-                      }
+                      onChange={handleFieldChange}
                     />
                   </div>
 
                   <div className="profile-edit-field">
                     <label>Middle Name</label>
-
-                    <input
-                      type="text"
+                    <Field
+                      name="middle_name"
                       value={personalData.middle_name}
-                      onChange={(e) =>
-                        handlePersonalChange("middle_name", e.target.value)
-                      }
-                    />
-                  </div>
-
-                  <div className="profile-edit-field">
-                    <label>Last Name</label>
-
-                    <input
-                      type="text"
-                      value={personalData.last_name}
-                      onChange={(e) =>
-                        handlePersonalChange("last_name", e.target.value)
-                      }
+                      onChange={handleFieldChange}
                     />
                   </div>
 
                   <div className="profile-edit-field">
                     <label>Sex</label>
-
-                    <select
+                    <SexRadio
+                      name="sex"
                       value={personalData.sex}
-                      onChange={(e) =>
-                        handlePersonalChange("sex", e.target.value)
-                      }
-                    >
-                      <option value="">Select Sex</option>
-
-                      <option value="Male">Male</option>
-
-                      <option value="Female">Female</option>
-                    </select>
+                      onSelect={handleFieldSelect}
+                    />
                   </div>
 
                   <div className="profile-edit-field">
                     <label>Date of Birth</label>
-
                     <DatePicker
                       type="date"
+                      name="date_of_birth"
                       value={personalData.date_of_birth}
-                      onChange={(e) =>
-                        handlePersonalChange("date_of_birth", e.target.value)
-                      }
+                      onChange={handleFieldChange}
                     />
                   </div>
 
                   <div className="profile-edit-field">
                     <label>Civil Status</label>
-
-                    <input
-                      type="text"
+                    <ComboField
+                      label="Civil Status"
+                      name="civil_status"
                       value={personalData.civil_status_code}
-                      onChange={(e) =>
-                        handlePersonalChange(
-                          "civil_status_code",
-                          e.target.value,
-                        )
-                      }
+                      onSelect={handleFieldSelect}
+                      options={CIVIL_STATUS_OPTIONS}
                     />
                   </div>
 
                   <div className="profile-edit-field">
                     <label>Citizenship</label>
-
-                    <input
-                      type="text"
+                    <ComboField
+                      label="Citizenship"
+                      name="citizenship"
                       value={personalData.citizenship_code}
-                      onChange={(e) =>
-                        handlePersonalChange("citizenship_code", e.target.value)
-                      }
+                      onSelect={handleFieldSelect}
+                      options={CITIZENSHIP_OPTIONS}
                     />
                   </div>
 
                   <div className="profile-edit-field">
                     <label>TIN Number</label>
-
-                    <input
-                      type="text"
+                    <Field
+                      name="tin"
                       value={personalData.tin}
-                      onChange={(e) =>
-                        handlePersonalChange("tin", e.target.value)
-                      }
+                      onChange={handleFieldChange}
                     />
                   </div>
 
                   <div className="profile-edit-field">
                     <label>Eligibility</label>
-
-                    <input
-                      type="text"
+                    <Field
+                      name="eligibility"
                       value={personalData.eligibility}
-                      onChange={(e) =>
-                        handlePersonalChange("eligibility", e.target.value)
-                      }
+                      onChange={handleFieldChange}
                     />
                   </div>
                 </>
@@ -1106,8 +1107,9 @@ const [promoting, setPromoting] = useState(false);
               {editingSection === "plantilla" ? (
                 <div className="profile-edit-field">
                   <label htmlFor="plantilla-step">Step</label>
-                  <input
+                  <Field
                     id="plantilla-step"
+                    name="step"
                     type="number"
                     min="1"
                     value={plantillaData.step}
@@ -1351,6 +1353,10 @@ const [promoting, setPromoting] = useState(false);
           employee={employee}
           onClose={() => setShowPromoteForm(false)}
           onSubmit={handlePromotion}
+          minPromotionDate={
+            (serviceRecords || []).find((record) => !record.date_to)
+              ?.date_from?.slice(0, 10) || ""
+          }
         />
       )}
 

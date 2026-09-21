@@ -2,11 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import "../styles/components/AddServiceRecordForm.css";
+import { cleanDisplayLabel } from "../utils/display";
 
 export default function ServiceComboField({ value, options, onSelect, ariaLabel, disabled, placeholder = "Select", allowFreeText = false, invalid = false }) {
   const [query, setQuery] = useState(() => {
     const selected = options.find((option) => String(option.value) === String(value));
-    if (selected) return selected.label;
+    if (selected) return cleanDisplayLabel(selected.label);
     // Free-text mode keeps custom values that are not in the option list.
     return allowFreeText && value ? String(value) : "";
   });
@@ -21,11 +22,11 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
   if (value !== previousValue) {
     setPreviousValue(value);
     const selected = options.find((option) => String(option.value) === String(value));
-    setQuery(selected ? selected.label : (allowFreeText && value ? String(value) : ""));
+    setQuery(selected ? cleanDisplayLabel(selected.label) : (allowFreeText && value ? String(value) : ""));
   }
 
   const filteredOptions = options.filter((option) => (
-    option.label.toLowerCase().includes(query.toLowerCase())
+    cleanDisplayLabel(option.label).toLowerCase().includes(query.toLowerCase())
   ));
 
   useLayoutEffect(() => {
@@ -85,7 +86,7 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
   }, [dropdownPosition]);
 
   const selectOption = (option) => {
-    setQuery(option.label);
+    setQuery(cleanDisplayLabel(option.label));
     onSelect(option.value);
     setIsOpen(false);
     setHighlightedIndex(-1);
@@ -105,7 +106,7 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
     setQuery(typed);
     setIsOpen(true);
     setHighlightedIndex(-1);
-    const match = options.find((option) => option.label.toLowerCase() === typed.toLowerCase());
+    const match = options.find((option) => cleanDisplayLabel(option.label).toLowerCase() === typed.toLowerCase());
     // In free-text mode an unmatched value is kept as-is instead of cleared,
     // so the user can submit designations that are not in the list.
     onSelect(match ? match.value : (allowFreeText ? typed : ""));
@@ -117,7 +118,7 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
     // current selection and other options become unreachable.
     setQuery(() => {
       const selected = options.find((option) => String(option.value) === String(value));
-      return selected ? selected.label : (allowFreeText && value ? String(value) : "");
+      return selected ? cleanDisplayLabel(selected.label) : (allowFreeText && value ? String(value) : "");
     });
     setIsOpen(true);
     setHighlightedIndex(-1);
@@ -176,7 +177,7 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
               onMouseDown={() => selectOption(option)}
               onMouseEnter={() => setHighlightedIndex(index)}
             >
-              {option.label}
+              {cleanDisplayLabel(option.label)}
             </li>
           ))}
         </ul>,

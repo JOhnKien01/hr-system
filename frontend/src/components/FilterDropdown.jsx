@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { ChevronDown } from "lucide-react";
+import { cleanDisplayLabel } from "../utils/display";
 
 // Lightweight custom dropdown for toolbar filters — a styled trigger button
 // plus a fully custom (non-native) options list, so it can actually be
@@ -10,7 +11,7 @@ export default function FilterDropdown({ label, value, onChange, options = [] })
   const wrapperRef = useRef(null);
 
   const selected = options.find((o) => String(o.value) === String(value));
-  const displayText = selected ? selected.label : label;
+  const displayText = selected ? cleanDisplayLabel(selected.label) : label;
 
   useEffect(() => {
     function handleClickOutside(e) {
@@ -52,7 +53,7 @@ export default function FilterDropdown({ label, value, onChange, options = [] })
               className={`filter-dropdown-option${String(opt.value) === String(value) ? " selected" : ""}`}
               onClick={() => handleSelect(opt.value)}
             >
-              {opt.label}
+              {cleanDisplayLabel(opt.label)}
             </li>
           ))}
         </ul>
