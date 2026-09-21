@@ -126,7 +126,7 @@
 
     font-family: Arial, sans-serif;
 
-    font-size: 14px;
+    font-size: 12px;
 
     font-weight: 600;
 
@@ -171,7 +171,7 @@
 
     border: 1px solid var(--border-color);
 
-    border-radius: 14px;
+    border-radius: 12px;
 
     color: var(--text-primary);
 
@@ -333,7 +333,7 @@
 
     font-family: Arial, sans-serif;
 
-    font-size: 14px;
+    font-size: 12px;
 
     transition:
         border-color 0.2s ease,
@@ -430,7 +430,7 @@
 
     font-family: Arial, sans-serif;
 
-    font-size: 14px;
+    font-size: 12px;
 
     font-weight: 600;
 
@@ -476,7 +476,7 @@
 
     font-family: Arial, sans-serif;
 
-    font-size: 14px;
+    font-size: 12px;
 
     font-weight: 600;
 
@@ -531,7 +531,7 @@
 }
 
 .page-shell.service-record-page-shell .service-record-card {
-    padding: 14px 0;
+    padding: 1px 0;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -582,7 +582,7 @@
 ========================================== */
 
 .service-record-subtitle {
-    font-size: 14px;
+    font-size: 12px;
 
     color: var(--text-muted);
 
@@ -613,7 +613,7 @@
 
         flex-direction: column;
 
-        gap: 14px;
+        gap: 12px;
     }
 
 
@@ -665,7 +665,7 @@
 
 
     .page-description {
-        font-size: 14px;
+        font-size: 12px;
     }
 
 
@@ -682,7 +682,7 @@
 @media (max-width: 480px) {
 
     .page-shell {
-        padding: 14px;
+        padding: 12px;
     }
 
 
