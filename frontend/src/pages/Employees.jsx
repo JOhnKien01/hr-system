@@ -9,6 +9,7 @@ import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
 import EmptyStateLabel from "../components/EmptyStateLabel";
 import { getEmploymentStatusDisplay } from "../utils/serviceRecord";
+import { cleanDisplayLabel } from "../utils/display";
 
 import { Trash2, X } from "lucide-react";
 
@@ -605,7 +606,7 @@ export default function EmployeesPage() {
                   setStatus(status === stat.label ? "" : stat.label)
                 }
               >
-                <span className="stat-chip-label">{stat.label}</span>
+                <span className="stat-chip-label">{cleanDisplayLabel(stat.label)}</span>
                 <span className="stat-chip-value">{stat.count}</span>
               </button>
             ))}

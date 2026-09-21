@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ClipboardPaste, FileUp, Flag, Plus, Trash2, X } from "lucide-react";
 
 import { getDropdownOptions } from "../api/employeeApi";
-import { bulkCreateLookup } from "../api/lookupApi";
 import { parseServiceRecordText } from "../utils/serviceRecordImport";
 import DatePicker from "./DatePicker";
 import ServiceComboField from "./ServiceComboField";
@@ -254,41 +253,8 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
       );
 
       if (unmappedStatuses.length > 0) {
-        const { entries } = await bulkCreateLookup(
-          "employmentStatuses",
-          unmappedStatuses
-        );
-
-        const createdMap = new Map(
-          entries.map((entry) => [
-            entry.name.trim().toLowerCase(),
-            entry.id,
-          ])
-        );
-
-        setDropdowns((previous) => ({
-          ...previous,
-          employmentStatuses: [
-            ...(previous?.employmentStatuses || []),
-            ...unmappedStatuses.map((name) => ({
-              employment_status_id: createdMap.get(
-                name.toLowerCase()
-              ),
-              employment_status_name: name,
-            })),
-          ],
-        }));
-
-        importedRows.forEach((row) => {
-          if (row._unmappedStatus && row._rawStatus) {
-            row.employmentStatusId =
-              createdMap.get(
-                String(row._rawStatus).trim().toLowerCase()
-              ) || "";
-
-            row._unmappedStatus = false;
-          }
-        });
+        setError(`The following status(es) do not exist: ${unmappedStatuses.join(", ")}. Please add them via Settings first.`);
+        return;
       }
 
       await mergeImportedRows(importedRows);
@@ -471,7 +437,7 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
           salary: String(row.salary ?? "").trim()
             ? extractSalary(row.salary)
             : null,
-          placeOfAssignment:
+          station:
             String(row.station ?? "").trim() || null,
           employmentStatusId:
             row.employmentStatusId || null,
