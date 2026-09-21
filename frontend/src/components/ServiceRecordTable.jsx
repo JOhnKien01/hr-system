@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Flag, Pencil, Plus, Trash2, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
+import "../styles/pages/Employees.css";
 import { deleteServiceRecord, getDropdownOptions, updateServiceRecord } from "../api/employeeApi";
 import { formatDisplayDate } from "../utils/date";
 import ConfirmDialog from "./ConfirmDialog";
@@ -23,7 +24,7 @@ function getEditValues(record) {
     designation: record.designation || "",
     employment_status_id: record.employment_status_id || "",
     salary: record.salary ?? "",
-    place_of_assignment_id: record.place_of_assignment_id || "",
+    place_name: record.station || "",
     leave_without_pay: record.leave_without_pay || "None",
     separation_date: "",
     separation_cause: record.separation_cause || "",
@@ -47,6 +48,8 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [contextMenu, setContextMenu] = useState(null);
+  const contextMenuRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -75,6 +78,35 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
     setEditingId(null);
     setEditValues(null);
   };
+
+  const handleContextMenu = (event, record) => {
+    event.preventDefault();
+    setContextMenu({ record, x: event.clientX, y: event.clientY });
+  };
+
+  useEffect(() => {
+    if (!contextMenu) return undefined;
+    const close = () => setContextMenu(null);
+    document.addEventListener("click", close);
+    document.addEventListener("scroll", close, true);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("scroll", close, true);
+    };
+  }, [contextMenu]);
+
+  useEffect(() => {
+    if (!contextMenu || !contextMenuRef.current) return;
+    const menu = contextMenuRef.current;
+    const { innerWidth, innerHeight } = window;
+    const rect = menu.getBoundingClientRect();
+    if (contextMenu.x + rect.width > innerWidth) {
+      setContextMenu((previous) => ({ ...previous, x: innerWidth - rect.width - 8 }));
+    }
+    if (contextMenu.y + rect.height > innerHeight) {
+      setContextMenu((previous) => ({ ...previous, y: innerHeight - rect.height - 8 }));
+    }
+  }, [contextMenu]);
 
   const saveEdit = async () => {
     setSaving(true);
@@ -336,10 +368,13 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
               const isEditing = editingId === record.service_record_id;
               const isProtected = record.service_record_id === protectedRecordId;
               const statusOptions = (dropdowns?.employmentStatuses || []).map((s) => ({ value: s.employment_status_id, label: s.employment_status_name }));
-              const placeOptions = (dropdowns?.placesOfAssignment || []).map((p) => ({ value: p.place_id, label: p.place_name }));
 
               return (
-                <tr key={record.service_record_id} className={isEditing ? "service-record-editing" : undefined}>
+                <tr
+                  key={record.service_record_id}
+                  className={isEditing ? "service-record-editing" : undefined}
+                  onContextMenu={(event) => handleContextMenu(event, record)}
+                >
                   {isEditing ? (
                     <>
                       <td className="service-select-cell" />
@@ -373,12 +408,12 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                       </td>
                       <td><input type="text" value={editValues.salary} onChange={(event) => updateField("salary", event.target.value)} /></td>
                       <td>
-                        <ServiceComboField
-                          value={editValues.place_of_assignment_id}
-                          options={placeOptions}
-                          onSelect={(v) => updateField("place_of_assignment_id", v)}
-                          ariaLabel="Place of assignment"
-                          placeholder="Select"
+                        <input
+                          type="text"
+                          value={editValues.place_name}
+                          onChange={(event) => updateField("place_name", event.target.value)}
+                          aria-label="Place of assignment"
+                          placeholder="Type station"
                         />
                       </td>
                       <td><input type="text" value={editValues.leave_without_pay} onChange={(event) => updateField("leave_without_pay", event.target.value)} /></td>
@@ -462,6 +497,40 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
             })}
           </tbody>
         </table>
+
+        {contextMenu && (
+          <div
+            ref={contextMenuRef}
+            className="employee-context-menu"
+            style={{ position: "fixed", left: contextMenu.x, top: contextMenu.y }}
+            onClick={(event) => event.stopPropagation()}
+            onContextMenu={(event) => event.preventDefault()}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                startEdit(contextMenu.record);
+                setContextMenu(null);
+              }}
+            >
+              <span className="context-menu-icon"><Pencil size={15} /></span>
+              <span>Edit</span>
+            </button>
+            <div className="context-menu-divider" />
+            <button
+              type="button"
+              className="context-delete"
+              disabled={contextMenu.record.service_record_id === protectedRecordId}
+              onClick={() => {
+                setDeleteTarget(contextMenu.record);
+                setContextMenu(null);
+              }}
+            >
+              <span className="context-menu-icon"><Trash2 size={15} /></span>
+              <span>Delete</span>
+            </button>
+          </div>
+        )}
       </div>
 
       <ConfirmDialog
