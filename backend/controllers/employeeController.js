@@ -840,12 +840,13 @@ LEFT JOIN place_assignment pa ON pa.place_assignment_id = sr.place_of_assignment
       // order is by true next occurrence.
       pool.query(`
         SELECT
-          b.id, b.name, b.position,
+          b.id, b.name, b.position, b.sex,
           DATE_FORMAT(b.date_of_birth, '%M %e') AS date
         FROM (
           SELECT
             p.personnel_id AS id,
             CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
+            p.sex,
             COALESCE(pos.position_title, '—') AS position,
             p.date_of_birth,
             DATE(CONCAT(
@@ -875,6 +876,7 @@ LEFT JOIN place_assignment pa ON pa.place_assignment_id = sr.place_of_assignment
         SELECT
           sr.service_record_id AS id,
           CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
+          p.sex,
           COALESCE(sr.designation, pos.position_title, '—') AS position,
           DATE_FORMAT(sr.date_from, '%M %e, %Y') AS date
         FROM service_record sr

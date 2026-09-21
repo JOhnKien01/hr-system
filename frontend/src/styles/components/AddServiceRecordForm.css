@@ -802,6 +802,7 @@
   border-top: 1px solid var(--border-color);
 }
 
+.previous-service-clear,
 .previous-service-cancel,
 .previous-service-save {
   height: 40px;
@@ -809,6 +810,13 @@
   border-radius: 999px;
   font: 600 14px Arial, sans-serif;
   cursor: pointer;
+}
+
+.previous-service-clear {
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-primary);
+  margin-right: auto;
 }
 
 .previous-service-cancel {
@@ -855,6 +863,7 @@
     margin: 0 -12px -12px;
   }
 
+  .previous-service-clear,
   .previous-service-cancel,
   .previous-service-save {
     width: 100%;

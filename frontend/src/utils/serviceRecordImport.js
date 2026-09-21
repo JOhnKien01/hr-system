@@ -32,12 +32,14 @@ const HEADER_ALIASES = {
   "employment status": "status",
   salary: "salary",
   station: "station",
+  assignment: "station",
   "place of assignment": "station",
   "station/place of assignment": "station",
   "office entity/division": "station",
   "office entity": "station",
   "w/o pay": "leaveWithoutPay",
   "w/oPAY": "leaveWithoutPay",
+  lwop: "leaveWithoutPay",
   "leave without pay": "leaveWithoutPay",
   "l/v abs": "leaveWithoutPay",
   "date/cause": "separation",
@@ -72,9 +74,6 @@ export function parseSalary(input) {
   return Number.isFinite(value) ? value : null;
 }
 
-/** Split one line into cells. TSV (tabs) is split raw — Excel clipboard data
- * has no quoting convention, so a literal " (ditto mark) in a cell must not
- * be mistaken for a quoted field. CSV honors "quoted,commas" (RFC 4180). */
 function splitLine(line, delimiter) {
   if (delimiter === "\t") {
     return line.split("\t").map((cell) => cell.trim());
@@ -102,6 +101,53 @@ function splitLine(line, delimiter) {
   return cells.map((cell) => cell.trim());
 }
 
+/** Parse one space-aligned data row (copied from PDFs/Word). Columns are
+ * separated by runs of 2+ spaces, but data cells are often wider than their
+ * headers, so header positions cannot be reused. Instead the row is anchored
+ * on its structure: cell 0 is the From date, cell 1 the To date, the last
+ * cell the separation cause, and the salary is the first numeric cell in
+ * between. Cells left of the salary map to designation/status, cells right
+ * of it to station/leave-without-pay. Missing trailing cells stay blank so
+ * columns never shift left. */
+function parseSpaceRow(line, salaryIndexHint = -1) {
+  const cells = line.split(/\s{2,}/).map((cell) => cell.trim());
+  const dateFrom = cells[0] ?? "";
+  const dateTo = cells[1] ?? "";
+  const rest = cells.slice(2);
+
+  let separation = "";
+  let middle = rest;
+  if (rest.length > 3) {
+    separation = rest[rest.length - 1];
+    middle = rest.slice(0, -1);
+  }
+
+  const salaryIndex = middle.findIndex((cell) => (
+    /^\d[\d,]*(?:\.\d+)?\s*(?:pa|pd|annum)?\.?$/i.test(cell)
+  ));
+  // When the salary cell is a ditto mark there is no numeric cell to anchor
+  // on, so reuse the previous row's salary position to keep the columns
+  // aligned. Only trust the hint when it points at a quote or a number.
+  const hinted = salaryIndexHint >= 0 && salaryIndexHint < middle.length
+    && (/^"+$/.test(middle[salaryIndexHint]) || /^\d/.test(middle[salaryIndexHint]));
+  const resolvedSalaryIndex = salaryIndex >= 0 ? salaryIndex : (hinted ? salaryIndexHint : -1);
+  const salary = resolvedSalaryIndex >= 0 ? middle[resolvedSalaryIndex] : "";
+  const before = salaryIndex >= 0 ? middle.slice(0, salaryIndex) : middle.slice(0, 2);
+  const after = salaryIndex >= 0 ? middle.slice(salaryIndex + 1) : [];
+
+  return {
+    dateFrom,
+    dateTo,
+    designation: before[0] ?? "",
+    status: before[1] ?? "",
+    salary,
+    station: after[0] ?? "",
+    leaveWithoutPay: after[1] ?? "",
+    separation,
+    _salaryIndex: resolvedSalaryIndex,
+  };
+}
+
 /**
  * Parse raw tabular text into { rows, unmapped } where rows are
  * AddServiceRecordForm-shaped objects and unmapped lists status names that
@@ -111,19 +157,50 @@ function splitLine(line, delimiter) {
  * @param {Array<{value:*, label:string}>} statusOptions current status options
  */
 export function parseServiceRecordText(text, statusOptions = []) {
-  const lines = String(text ?? "")
-    .split(/\r?\n/)
-    .filter((line) => line.trim() !== "");
+  // Merge wrapped lines: a line that does not start with a date (or a ditto
+  // mark) belongs to the previous row — PDF/Word copies often wrap cells.
+  const lines = [];
+  // Split on \r\n, \n, and lone \r (some PDF copies use carriage returns only).
+  for (const rawLine of String(text ?? "").split(/\r\n|\n|\r/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    // Strip wrapping quotes so a quoted CSV first cell still reads as a date.
+    const firstCell = trimmed.split(/\t|,|\s{2,}/)[0].trim().replace(/^"+|"+$/g, "").trim();
+    const startsNewRow = /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$/.test(firstCell)
+      || /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(firstCell)
+      || /^"+$/.test(firstCell);
+    if (!startsNewRow && lines.length > 0) {
+      lines[lines.length - 1] += ` ${trimmed}`;
+    } else {
+      lines.push(trimmed);
+    }
+  }
 
   if (lines.length < 2) {
     throw new Error("Paste at least a header row and one record row.");
   }
 
-  // Excel/Word tables come through as tab-separated; CSV uses commas.
-  const headerDelimiter = lines[0].includes("\t") ? "\t" : ",";
-  const headerCells = splitLine(lines[0], headerDelimiter);
+  // Excel/Word tables come through as tab-separated; CSV uses commas;
+  // PDF/Word copies arrive as space-aligned columns.
+  const headerDelimiter = lines[0].includes("\t")
+    ? "\t"
+    : lines[0].includes(",")
+      ? ","
+      : /\s{2,}/.test(lines[0])
+        ? " "
+        : ",";
+  const isSpaceAligned = headerDelimiter === " ";
+  let headerCells;
+  if (isSpaceAligned) {
+    headerCells = lines[0].split(/\s{2,}/).map((cell) => cell.trim());
+  } else {
+    headerCells = splitLine(lines[0], headerDelimiter);
+  }
   let columnMap = headerCells.map((cell) => normalizeHeader(cell));
 
+  // A headerless paste whose first line is data must keep that line as a
+  // record — otherwise the first row of a copied selection is silently lost.
+  let firstLineIsData = false;
   const mappedCount = columnMap.filter(Boolean).length;
   if (mappedCount < 3) {
     // Headerless paste: if the first line looks like DATA (date in the first
@@ -135,6 +212,7 @@ export function parseServiceRecordText(text, statusOptions = []) {
     const canonical = ["dateFrom", "dateTo", "designation", "status", "salary", "station", "leaveWithoutPay", "separation"];
     if (looksLikeDate && headerCells.length >= 6) {
       columnMap = canonical.slice(0, Math.max(headerCells.length, 6)).map((field) => field);
+      firstLineIsData = true;
     } else {
       throw new Error(
         "Could not recognize the columns. Include the header row (From, To, Designation, ...) or keep the template column order."
@@ -166,10 +244,18 @@ export function parseServiceRecordText(text, statusOptions = []) {
   // the way continuing appointments are encoded on the paper form. Dates and
   // separation remarks are never carried down.
   let carry = { designation: "", status: "", salary: "", station: "", leaveWithoutPay: "None" };
+  let lastSalaryIndex = -1;
+  let lastDates = { dateFrom: "", dateTo: "" };
 
-  for (const line of lines.slice(1)) {
-    const cells = splitLine(line, headerDelimiter);
-    if (cells.every((cell) => !cell)) continue;
+  for (const line of firstLineIsData ? lines : lines.slice(1)) {
+    const spaceRow = isSpaceAligned ? parseSpaceRow(line, lastSalaryIndex) : null;
+    const cells = isSpaceAligned ? [] : splitLine(line, headerDelimiter);
+    if (isSpaceAligned) {
+      if (Object.values(spaceRow).every((cell) => !cell)) continue;
+      if (spaceRow._salaryIndex >= 0) lastSalaryIndex = spaceRow._salaryIndex;
+    } else if (cells.every((cell) => !cell)) {
+      continue;
+    }
 
     const row = {
       dateFrom: "",
@@ -187,17 +273,26 @@ export function parseServiceRecordText(text, statusOptions = []) {
 
     columnMap.forEach((field, index) => {
       if (!field) return;
-      const cell = cleanCell(cells[index]);
-      if (cell) hasContent = true;
+      const rawCell = isSpaceAligned ? spaceRow[field] : cells[index];
+      const cell = cleanCell(rawCell);
+      // A ditto mark is content even though it cleans to "" — the row must
+      // survive so it can inherit the carried-forward values.
+      if (cell || String(rawCell ?? "").trim()) hasContent = true;
 
       if (field === "dateFrom") {
-        row.dateFrom = toDateValue(cell);
+        // A ditto mark in a date column means "same dates as the row above".
+        row.dateFrom = /^"+$/.test(String(rawCell ?? "").trim())
+          ? lastDates.dateFrom
+          : toDateValue(cell);
       } else if (field === "dateTo") {
-        row.dateTo = toDateValue(cell);
+        row.dateTo = /^"+$/.test(String(rawCell ?? "").trim())
+          ? lastDates.dateTo
+          : toDateValue(cell);
       } else if (field === "designation") {
-        row.designation = cell || carry.designation;
+        // Only an explicit ditto mark inherits; a blank cell stays blank.
+        row.designation = isDitto(rawCell) ? carry.designation : cell;
       } else if (field === "status") {
-        row.status = cell || carry.status;
+        row.status = isDitto(rawCell) ? carry.status : cell;
       } else if (field === "salary") {
         if (!cell) {
           // Blank or ditto cell: same salary as the row above.
@@ -208,10 +303,14 @@ export function parseServiceRecordText(text, statusOptions = []) {
           row.salary = parsedSalary === null ? "" : String(parsedSalary);
         }
       } else if (field === "station") {
-        row.station = cell || carry.station;
+        row.station = isDitto(rawCell) ? carry.station : cell;
       } else if (field === "leaveWithoutPay") {
-        // Normalize lowercase ditto artifacts like "none" to the canonical "None".
-        row.leaveWithoutPay = cell ? (cell.toLowerCase() === "none" ? "None" : cell) : (carry.leaveWithoutPay || "None");
+        if (isDitto(rawCell)) {
+          row.leaveWithoutPay = carry.leaveWithoutPay || "None";
+        } else {
+          // Normalize lowercase artifacts like "none" to the canonical "None".
+          row.leaveWithoutPay = cell ? (cell.toLowerCase() === "none" ? "None" : cell) : "None";
+        }
       } else if (field === "separation") {
         row.separation = cell;
         if (isOriginalAppointmentRemark(cell) && !firstOaAssigned) {
@@ -222,6 +321,10 @@ export function parseServiceRecordText(text, statusOptions = []) {
     });
 
     if (!hasContent) continue;
+
+    if (row.dateFrom || row.dateTo) {
+      lastDates = { dateFrom: row.dateFrom, dateTo: row.dateTo };
+    }
 
     // Update carry-forward values for the next row.
     carry = {
@@ -266,10 +369,18 @@ function cleanCell(cell) {
   return /^"+$/.test(text) ? "" : text;
 }
 
+/** True when the raw cell is a ditto mark ("), whitespace-wrapped or not. */
+function isDitto(cell) {
+  return /^"+$/.test(String(cell ?? "").trim());
+}
+
 /** Loose date parsing: accepts M/D/YYYY, D-M-YYYY, YYYY-MM-DD, "July 2, 1995". */
 function toDateValue(cell) {
   const text = String(cell ?? "").trim();
   if (!text) return "";
+
+  // "present" means the appointment is open-ended — stored as an empty To date.
+  if (/^(?:present|current|now)$/i.test(text)) return "";
 
   // Already ISO.
   if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
