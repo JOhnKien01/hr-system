@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import DashboardLoader from "../components/DashboardLoader";
 
-import { Users, UserCheck, Briefcase, TrendingUp } from "lucide-react";
+import { Users, UserCheck, Briefcase, TrendingUp, Cake } from "lucide-react";
 
 import {
   Chart as ChartJS,
@@ -116,6 +116,15 @@ export default function Dashboard() {
         <div className="dashboard-header">
           <div>
             <h1>Human Resource Overview</h1>
+            <p>
+              Workforce at a glance ·{" "}
+              {new Date().toLocaleDateString("en-US", {
+                weekday: "long",
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+              })}
+            </p>
           </div>
         </div>
 
@@ -266,11 +275,14 @@ export default function Dashboard() {
                   {upcomingBirthdays.length > 0 ? (
                     upcomingBirthdays.map((employee) => (
                       <div className="list-item" key={employee.id}>
+                        <span className="list-avatar list-avatar-birthday">
+                          <Cake size={17} />
+                        </span>
                         <div>
                           <h4>{employee.name}</h4>
                           <p>{employee.position}</p>
                         </div>
-                        <span>{employee.date}</span>
+                        <span className="list-item-date">{employee.date}</span>
                       </div>
                     ))
                   ) : (
@@ -288,11 +300,14 @@ export default function Dashboard() {
                   {recentPromotions.length > 0 ? (
                     recentPromotions.map((employee) => (
                       <div className="list-item" key={employee.id}>
+                        <span className="list-avatar list-avatar-promotion">
+                          <TrendingUp size={17} />
+                        </span>
                         <div>
                           <h4>{employee.name}</h4>
                           <p>{employee.position}</p>
                         </div>
-                        <span>{employee.date}</span>
+                        <span className="list-item-date">{employee.date}</span>
                       </div>
                     ))
                   ) : (

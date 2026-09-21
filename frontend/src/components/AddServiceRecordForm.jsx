@@ -388,6 +388,14 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
     setError(null);
   };
 
+  const clearForm = () => {
+    setRows([createEmptyRowWithStatus(defaultEmploymentStatusId)]);
+    setError(null);
+    setShowRequiredErrors(false);
+    setShowPasteBox(false);
+    setPasteText("");
+  };
+
   const extractSalary = (input) => {
     if (input === null || input === undefined || input === "") {
       return null;
@@ -410,7 +418,6 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
       "designation",
       "employmentStatusId",
       "salary",
-      "station",
       "leaveWithoutPay",
     ];
 
@@ -820,10 +827,6 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
                         }
                         aria-label={`Station for record ${rowIndex + 1}`}
                         placeholder="Type station"
-                        invalid={
-                          showRequiredErrors &&
-                          !row.station.trim()
-                        }
                       />
                     </td>
 
@@ -918,6 +921,15 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
           </div>
 
           <div className="previous-service-actions">
+            <button
+              type="button"
+              className="previous-service-clear"
+              onClick={clearForm}
+              disabled={saving}
+            >
+              Clear
+            </button>
+
             <button
               type="button"
               className="previous-service-cancel"
