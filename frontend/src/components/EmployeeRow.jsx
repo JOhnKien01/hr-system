@@ -225,8 +225,8 @@ export default function EmployeeRow({
             className="employee-delete-btn"
             title={
               isDeleting
-                ? "Archiving…"
-                : "Archive employee"
+                ? "Deleting…"
+                : "Delete employee"
             }
 
             disabled={isDeleting}
