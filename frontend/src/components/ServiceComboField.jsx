@@ -43,10 +43,12 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
     const spaceBelow = window.innerHeight - bounds.bottom - gap;
     const spaceAbove = bounds.top - gap;
     const openUpward = spaceBelow < DROPDOWN_MAX_HEIGHT && spaceAbove > spaceBelow;
+    const width = Math.min(Math.max(bounds.width, 300), window.innerWidth - 16);
+    const left = Math.min(Math.max(8, bounds.left), window.innerWidth - width - 8);
     setDropdownPosition({
-      left: bounds.left,
+      left,
       top: openUpward ? bounds.bottom - gap : bounds.bottom + gap,
-      width: Math.max(bounds.width, 300),
+      width,
       maxHeight: Math.max(120, openUpward ? spaceAbove : spaceBelow),
       openUpward,
     });
@@ -109,6 +111,18 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
     onSelect(match ? match.value : (allowFreeText ? typed : ""));
   };
 
+  const openDropdown = () => {
+    // Show the full option list on open; the query filter only applies
+    // while the user is typing, otherwise the list collapses to the
+    // current selection and other options become unreachable.
+    setQuery(() => {
+      const selected = options.find((option) => String(option.value) === String(value));
+      return selected ? selected.label : (allowFreeText && value ? String(value) : "");
+    });
+    setIsOpen(true);
+    setHighlightedIndex(-1);
+  };
+
   const handleKeyDown = (event) => {
     if (!isOpen) return;
     if (event.key === "ArrowDown") {
@@ -134,7 +148,7 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
         rows={1}
         value={query}
         onChange={handleInputChange}
-        onFocus={() => { setIsOpen(true); updateDropdownPosition(); }}
+        onFocus={openDropdown}
         onKeyDown={handleKeyDown}
         autoComplete="off"
         disabled={disabled}
