@@ -17,7 +17,7 @@ export default function EmployeeToolbar({
   placeOfAssignmentOptions = [],
 }) {
   const activeFilters = [
-    search && { key: "search", label: `"${search}"`, clear: () => setSearch("") },
+    search && { key: "search", label: search, clear: () => setSearch("") },
     operatingUnit && { key: "operatingUnit", label: operatingUnit, clear: () => setOperatingUnit("") },
     placeOfAssignment && { key: "placeOfAssignment", label: placeOfAssignment, clear: () => setPlaceOfAssignment("") },
     sex && { key: "sex", label: sex, clear: () => setSex("") },

@@ -1,6 +1,7 @@
 import "../styles/pages/ContractOfService.css";
 import "../styles/components/ContractServiceToolbar.css";
 import DatePicker from "../components/DatePicker";
+import { cleanDisplayLabel } from "../utils/display";
 
 export default function ContractofServiceToolbar({
   search,
@@ -47,7 +48,7 @@ export default function ContractofServiceToolbar({
           <option value="">Sex</option>
           {sexOptions.map((item) => (
             <option key={item} value={item}>
-              {item}
+              {cleanDisplayLabel(item)}
             </option>
           ))}
         </select>
@@ -69,7 +70,7 @@ export default function ContractofServiceToolbar({
               key={item.employment_status_name}
               value={item.employment_status_name}
             >
-              {item.employment_status_name}
+              {cleanDisplayLabel(item.employment_status_name)}
             </option>
           ))}
         </select>

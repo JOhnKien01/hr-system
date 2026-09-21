@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pencil, Trash2, Plus, Check, X } from "lucide-react";
 import ConfirmDialog from "./ConfirmDialog";
+import { cleanDisplayLabel } from "../utils/display";
 
 // `fields`: array of { name, label } describing the inputs needed for
 // add/edit — one field for simple name-only tables, two for code+name tables.
@@ -119,7 +120,7 @@ export default function DropdownCard({
                 ))}
               </div>
             ) : (
-              <span>{item}</span>
+              <span>{cleanDisplayLabel(item)}</span>
             )}
 
             <div className="dropdown-actions">

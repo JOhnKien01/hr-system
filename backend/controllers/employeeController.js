@@ -17,35 +17,6 @@ function nullableDate(value) {
   return value && String(value).trim() ? value : null;
 }
 
-// Resolves a place-of-assignment value (free text or existing id) to a
-// place_assignment row id. If the name already exists it is reused; otherwise
-// a new row is inserted so the typed value is persisted.
-async function resolvePlaceOfAssignment(connection, value) {
-  if (value === undefined || value === null || String(value).trim() === '') return null;
-  const name = String(value).trim();
-
-  // Allow passing an existing numeric id directly (used by other callers).
-  if (/^\d+$/.test(name)) {
-    const [[existingById]] = await connection.query(
-      'SELECT place_assignment_id FROM place_assignment WHERE place_assignment_id = ?',
-      [Number(name)]
-    );
-    if (existingById) return existingById.place_assignment_id;
-  }
-
-  const [[existingByName]] = await connection.query(
-    'SELECT place_assignment_id FROM place_assignment WHERE place_name = ?',
-    [name]
-  );
-  if (existingByName) return existingByName.place_assignment_id;
-
-  const [created] = await connection.query(
-    'INSERT INTO place_assignment (place_name) VALUES (?)',
-    [name]
-  );
-  return created.insertId;
-}
-
 // Shared SELECT that joins a personnel row with employment, plantilla,
 // latest service record, eligibility, and contact details.
 const employeeQuery = `
@@ -364,11 +335,10 @@ exports.getServiceRecordHistory = async (req, res) => {
     // Full service history for one employee with status, station, and
     // position title resolved for display.
     const [rows] = await pool.query(
-      `SELECT sr.*, es.status_name AS status, pa.place_name AS station, pos.position_title
+      `SELECT sr.*, es.status_name AS status, sr.station_name AS station, pos.position_title
       FROM service_record sr
       JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
       LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
-      LEFT JOIN place_assignment pa ON pa.place_assignment_id = sr.place_of_assignment_id
       LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
       LEFT JOIN positions pos ON pos.position_id = pl.position_id
       WHERE oe.personnel_id = ?
@@ -408,7 +378,7 @@ exports.appendServiceRecord = async (req, res) => {
 
     let designation = b.designation || null;
     let salary = nullableSalary(b.salary);
-    let placeOfAssignmentId = b.placeOfAssignmentId || null;
+    let stationName = b.stationName || null;
 
     // If promoting to a plantilla item, prefill designation/station from
     // that item and update the official_employment link + step. Salary is
@@ -416,15 +386,16 @@ exports.appendServiceRecord = async (req, res) => {
     // annual salary amount, so the salary carries over instead.
     if (b.plantillaId) {
       const [[plantilla]] = await connection.query(
-        `SELECT pos.position_title, pl.place_assignment_id
+        `SELECT pos.position_title, pa.place_name AS place_name
          FROM plantilla_information pl
          JOIN positions pos ON pos.position_id = pl.position_id
+         LEFT JOIN place_assignment pa ON pa.place_assignment_id = pl.place_assignment_id
          WHERE pl.plantilla_id = ?`,
         [b.plantillaId]
       );
       if (plantilla) {
         designation = designation || plantilla.position_title;
-        placeOfAssignmentId = placeOfAssignmentId || plantilla.place_assignment_id;
+        stationName = stationName || plantilla.place_name || null;
       }
 
       await connection.query(
@@ -442,7 +413,7 @@ exports.appendServiceRecord = async (req, res) => {
     // any value not supplied by the caller can carry over from it.
     const [[openRecord]] = await connection.query(
       `SELECT service_record_id, designation, salary, employment_status_id,
-              place_of_assignment_id,
+              station_name,
               DATE_FORMAT(date_from, '%Y-%m-%d') AS date_from_iso
        FROM service_record
        WHERE official_employment_id = ? AND date_to IS NULL
@@ -470,7 +441,7 @@ exports.appendServiceRecord = async (req, res) => {
     // produces a complete service record row that matches the old one.
     designation = designation || openRecord.designation || null;
     salary = salary ?? openRecord.salary ?? null;
-    placeOfAssignmentId = placeOfAssignmentId || openRecord.place_of_assignment_id || null;
+    stationName = stationName || openRecord.station_name || null;
     employmentStatusId = employmentStatusId || openRecord.employment_status_id || null;
 
     // Close out the open record one day before the new entry's start date.
@@ -483,10 +454,10 @@ exports.appendServiceRecord = async (req, res) => {
     const [newRecord] = await connection.query(
       `INSERT INTO service_record
        (official_employment_id, date_from, date_to, designation, employment_status_id,
-        salary, place_of_assignment_id, leave_without_pay, separation_date, separation_cause)
+        salary, station_name, leave_without_pay, separation_date, separation_cause)
        VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
       [employment.official_employment_id, dateFrom, designation, employmentStatusId, salary,
-       placeOfAssignmentId, b.leaveWithoutPay || 'None', b.separationDate || null, b.separationCause || null]
+       stationName, b.leaveWithoutPay || 'None', b.separationDate || null, b.separationCause || null]
     );
 
     // The Original Appointment is an explicit flag: when the new record is
@@ -543,10 +514,7 @@ exports.addPreviousServiceRecord = async (req, res) => {
     // Insert each historical record sequentially inside the transaction.
     const insertedIds = [];
     for (const record of normalizedRecords) {
-      const placeOfAssignmentId = await resolvePlaceOfAssignment(
-        connection,
-        record.placeOfAssignment ?? record.placeOfAssignmentId
-      );
+      const stationName = (record.station ?? record.placeOfAssignment ?? '').trim() || null;
 
       // Resolve employment status by id or by matching name.
       let employmentStatusId = record.employmentStatusId || null;
@@ -561,7 +529,7 @@ exports.addPreviousServiceRecord = async (req, res) => {
       const [result] = await connection.query(
         `INSERT INTO service_record
          (official_employment_id, date_from, date_to, designation, employment_status_id,
-          salary, place_of_assignment_id, leave_without_pay, separation_date, separation_cause)
+          salary, station_name, leave_without_pay, separation_date, separation_cause)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           employment.official_employment_id,
@@ -570,7 +538,7 @@ exports.addPreviousServiceRecord = async (req, res) => {
           record.designation,
           employmentStatusId,
           nullableSalary(record.salary),
-          placeOfAssignmentId,
+          stationName,
           record.leaveWithoutPay || 'None',
           record.separationDate || null,
           record.separationCause || null,
@@ -646,11 +614,6 @@ exports.updateServiceRecord = async (req, res) => {
     const b = req.body;
     await connection.beginTransaction();
 
-    const placeOfAssignmentId = await resolvePlaceOfAssignment(
-      connection,
-      b.place_of_assignment_id ?? b.place_name
-    );
-
     const [result] = await connection.query(
       `UPDATE service_record sr
        JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
@@ -659,7 +622,7 @@ exports.updateServiceRecord = async (req, res) => {
            sr.designation = ?,
            sr.employment_status_id = ?,
            sr.salary = ?,
-           sr.place_of_assignment_id = ?,
+           sr.station_name = ?,
            sr.leave_without_pay = ?,
            sr.separation_date = ?,
            sr.separation_cause = ?
@@ -670,7 +633,7 @@ exports.updateServiceRecord = async (req, res) => {
         b.designation || null,
         b.employment_status_id || null,
         nullableSalary(b.salary),
-        placeOfAssignmentId,
+        b.place_name?.toString().trim() || null,
         b.leave_without_pay || 'None',
         b.separation_date || null,
         b.separation_cause || null,
@@ -720,14 +683,17 @@ exports.updateServiceRecord = async (req, res) => {
 // =========================================================================
 
 exports.deleteServiceRecord = async (req, res) => {
+  const connection = await pool.getConnection();
   try {
+    await connection.beginTransaction();
+
     // The Original Appointment is an explicit flag on the service record.
     // The flagged row is protected from deletion while other records exist so
     // the employee never accidentally loses their Original Appointment; if no
     // row is flagged (legacy data), the earliest record is protected instead.
     // When it is the LAST remaining record, deletion is allowed so an
     // employee's history can be fully cleared and re-encoded.
-    const [[protectedRecord]] = await pool.query(
+    const [[protectedRecord]] = await connection.query(
       `SELECT sr.service_record_id, sr.is_original_appointment,
               (SELECT COUNT(*) FROM service_record sr2
                JOIN official_employment oe2 ON oe2.official_employment_id = sr2.official_employment_id
@@ -741,6 +707,7 @@ exports.deleteServiceRecord = async (req, res) => {
     );
     const isLastRecord = protectedRecord && Number(protectedRecord.total_records) <= 1;
     if (protectedRecord && !isLastRecord && String(protectedRecord.service_record_id) === String(req.params.srId)) {
+      await connection.rollback();
       return res.status(400).json({
         error: protectedRecord.is_original_appointment
           ? "This record is the employee's Original Appointment. Delete the other records first, or mark a different record as the Original Appointment."
@@ -748,16 +715,68 @@ exports.deleteServiceRecord = async (req, res) => {
       });
     }
 
+    // Capture the target before deleting so we know whether it was the open
+    // ("Present") row and which employment it belonged to.
+    const [[target]] = await connection.query(
+      `SELECT sr.service_record_id, sr.official_employment_id, sr.date_to
+       FROM service_record sr
+       JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+       WHERE sr.service_record_id = ? AND oe.personnel_id = ?`,
+      [req.params.srId, req.params.id]
+    );
+    if (!target) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Service record entry not found' });
+    }
+
     // Delete a single entry, scoped to the given employee.
-    const [result] = await pool.query(
+    const [result] = await connection.query(
       `DELETE sr FROM service_record sr
        JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
        WHERE sr.service_record_id = ? AND oe.personnel_id = ?`,
       [req.params.srId, req.params.id]
     );
-    if (!result.affectedRows) return res.status(404).json({ error: 'Service record entry not found' });
+    if (!result.affectedRows) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Service record entry not found' });
+    }
+
+    // Backlog rule: the ledger should always end with an open ("Present")
+    // record. After a delete, if no open record remains, the latest remaining
+    // record is promoted back to Present by clearing its end date. This covers
+    // deleting the Present row (the previous entry extends to Present) as well
+    // as any other delete that would leave the history without a current entry.
+    const [[openRow]] = await connection.query(
+      `SELECT service_record_id FROM service_record
+       WHERE official_employment_id = ? AND date_to IS NULL
+       ORDER BY date_from DESC, service_record_id DESC
+       LIMIT 1`,
+      [target.official_employment_id]
+    );
+    if (!openRow) {
+      const [[latest]] = await connection.query(
+        `SELECT service_record_id FROM service_record
+         WHERE official_employment_id = ?
+         ORDER BY date_from DESC, service_record_id DESC
+         LIMIT 1`,
+        [target.official_employment_id]
+      );
+      if (latest) {
+        await connection.query(
+          'UPDATE service_record SET date_to = NULL WHERE service_record_id = ?',
+          [latest.service_record_id]
+        );
+      }
+    }
+
+    await connection.commit();
     res.json({ message: 'Service record deleted successfully' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    await connection.rollback();
+    res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
+  }
 };
 
 // =========================================================================
@@ -811,7 +830,7 @@ exports.getDashboardStats = async (req, res) => {
       `),
       // Chart: active employees grouped by their current place of assignment.
       pool.query(`
-        SELECT COALESCE(pa.place_name, 'Unassigned') AS label, COUNT(DISTINCT p.personnel_id) AS count
+        SELECT COALESCE(NULLIF(sr.station_name, ''), 'Unassigned') AS label, COUNT(DISTINCT p.personnel_id) AS count
         FROM personnel p
         LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
         LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
@@ -820,9 +839,8 @@ exports.getDashboardStats = async (req, res) => {
             FROM service_record sr_latest
             WHERE sr_latest.official_employment_id = oe.official_employment_id
           )
-LEFT JOIN place_assignment pa ON pa.place_assignment_id = sr.place_of_assignment_id
         WHERE p.deleted_at IS NULL
-        GROUP BY COALESCE(pa.place_name, 'Unassigned')
+        GROUP BY COALESCE(NULLIF(sr.station_name, ''), 'Unassigned')
         ORDER BY count DESC, label
       `),
       // Chart: active employees grouped by sex.

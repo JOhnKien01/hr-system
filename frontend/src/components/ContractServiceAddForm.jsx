@@ -5,6 +5,7 @@ import DatePicker from "../components/DatePicker";
 import Logo from "../assets/Dotr_logo.png";
 import SexRadio from "../components/SexRadio";
 import { formatToday } from "../utils/date";
+import { cleanDisplayLabel } from "../utils/display";
 import "../styles/components/ContractServiceAddForm.css";
 
 
@@ -85,7 +86,7 @@ function ContractServiceSelect({ label, name, value, options, onChange }) {
         aria-haspopup="listbox"
         aria-expanded={isOpen}
       >
-        {value ? selectedOption?.label : ""}
+        {value ? cleanDisplayLabel(selectedOption?.label) : ""}
       </button>
 
       <span
@@ -113,7 +114,7 @@ function ContractServiceSelect({ label, name, value, options, onChange }) {
               role="option"
               aria-selected={option.value === value}
             >
-              {option.label}
+              {cleanDisplayLabel(option.label)}
             </li>
           ))}
         </ul>
