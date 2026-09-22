@@ -173,6 +173,64 @@ exports.getEmployeeById = async (req, res) => {
 // CREATE EMPLOYEE
 // =========================================================================
 
+// Shared per-employee insert — runs against an already-transactional
+// connection so it can be reused by both POST /employees and the bulk
+// endpoint. Throws on failure; returns the new personnel_id.
+async function createOneEmployee(connection, b) {
+  // 1) Base personnel row.
+  const [personnel] = await connection.query(
+    `INSERT INTO personnel
+     (first_name, middle_name, last_name, sex, date_of_birth, civil_status, citizenship, tin_number, employment_type)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [b.firstName, b.middleName || null, b.lastName, b.sex, nullableDate(b.dateOfBirth),
+     b.civilStatus || null, b.citizenship || null, b.tinNumber || b.tin || null, b.employmentType || 'Official']
+  );
+  const personnelId = personnel.insertId;
+
+  // 2) Contact details (linked 1:1 by personnel_id).
+  await connection.query(
+    `INSERT INTO contact_information (personnel_id, email_address, mobile_number, address) VALUES (?, ?, ?, ?)`,
+    [personnelId, b.emailAddress || null, b.mobileNumber || null, b.residentialAddress || null]);
+
+  // 3) Eligibility — reuse existing row or create a new one.
+  if (b.eligibility) {
+    const [[existing]] = await connection.query('SELECT eligibility_id FROM eligibility WHERE eligibility_name = ?', [b.eligibility]);
+    let eligibilityId = existing?.eligibility_id;
+    if (!eligibilityId) {
+      const [created] = await connection.query('INSERT INTO eligibility (eligibility_name) VALUES (?)', [b.eligibility]);
+      eligibilityId = created.insertId;
+    }
+    await connection.query(
+      'INSERT INTO personnel_eligibility (personnel_id, eligibility_id) VALUES (?, ?)',
+      [personnelId, eligibilityId]
+    );
+  }
+
+  // 4) Employment records: contract OR official with plantilla.
+  if (b.employmentType === 'Contract') {
+    const [contract] = await connection.query('INSERT INTO contract_information (date_hired) VALUES (?)', [b.dateHired || null]);
+    await connection.query(
+      'INSERT INTO contract_employment (personnel_id, contract_information_id, contract_employment_type_id) VALUES (?, ?, ?)',
+      [personnelId, contract.insertId, b.contractEmploymentTypeId || null]
+    );
+  } else {
+    if (!b.plantillaId) {
+      throw new Error('Plantilla item is required for Official employees');
+    }
+    // 5) Official employment: assign the plantilla item.
+    //    Appointment info and service records are added later via the
+    //    Service Record form, so no initial record is seeded here.
+    //    The Service Record is the single source of truth: the earliest
+    //    record added there becomes the employee's Original Appointment.
+    await connection.query(
+      'INSERT INTO official_employment (personnel_id, plantilla_id, appointment_id, step) VALUES (?, ?, ?, ?)',
+      [personnelId, b.plantillaId, null, b.step || 1]
+    );
+  }
+
+  return personnelId;
+}
+
 exports.createEmployee = async (req, res) => {
   const connection = await pool.getConnection();
   try {
@@ -182,53 +240,9 @@ exports.createEmployee = async (req, res) => {
       employmentType: b.employmentType || 'Official',
       fields: Object.keys(b).filter((k) => !/pass|token|secret/i.test(k)),
     });
-    // 1) Base personnel row.
-    const [personnel] = await connection.query(
-      `INSERT INTO personnel
-       (first_name, middle_name, last_name, sex, date_of_birth, civil_status, citizenship, tin_number, employment_type)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [b.firstName, b.middleName || null, b.lastName, b.sex, nullableDate(b.dateOfBirth),
-       b.civilStatus || null, b.citizenship || null, b.tinNumber || b.tin || null, b.employmentType || 'Official']
-    );
-    const personnelId = personnel.insertId;
 
-    // 2) Contact details (linked 1:1 by personnel_id).
-    await connection.query(
-      `INSERT INTO contact_information (personnel_id, email_address, mobile_number, address) VALUES (?, ?, ?, ?)`,
-      [personnelId, b.emailAddress || null, b.mobileNumber || null, b.residentialAddress || null]);
+    const personnelId = await createOneEmployee(connection, b);
 
-    // 3) Eligibility — reuse existing row or create a new one.
-    if (b.eligibility) {
-      const [[existing]] = await connection.query('SELECT eligibility_id FROM eligibility WHERE eligibility_name = ?', [b.eligibility]);
-      let eligibilityId = existing?.eligibility_id;
-      if (!eligibilityId) {
-        const [created] = await connection.query('INSERT INTO eligibility (eligibility_name) VALUES (?)', [b.eligibility]);
-        eligibilityId = created.insertId;
-      }
-      await connection.query(
-        'INSERT INTO personnel_eligibility (personnel_id, eligibility_id) VALUES (?, ?)',
-        [personnelId, eligibilityId]
-      );
-    }
-
-    // 4) Employment records: contract OR official with initial service record.
-    if (b.employmentType === 'Contract') {
-      const [contract] = await connection.query('INSERT INTO contract_information (date_hired) VALUES (?)', [b.dateHired || null]);
-      await connection.query(
-        'INSERT INTO contract_employment (personnel_id, contract_information_id, contract_employment_type_id) VALUES (?, ?, ?)',
-        [personnelId, contract.insertId, b.contractEmploymentTypeId || null]
-      );
-    } else {
-      // 5) Official employment: assign the plantilla item.
-      //    Appointment info and service records are added later via the
-      //    Service Record form, so no initial record is seeded here.
-      //    The Service Record is the single source of truth: the earliest
-      //    record added there becomes the employee's Original Appointment.
-      await connection.query(
-        'INSERT INTO official_employment (personnel_id, plantilla_id, appointment_id, step) VALUES (?, ?, ?, ?)',
-        [personnelId, b.plantillaId, null, b.step || 1]
-      );
-    }
     await connection.commit();
     log.info('create_employee_ok', { personnelId, employmentType: b.employmentType || 'Official' });
     res.status(201).json({ message: 'Employee created successfully', personnelId });
@@ -238,6 +252,53 @@ exports.createEmployee = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
   finally { connection.release(); }
+};
+
+// =========================================================================
+// BULK CREATE EMPLOYEES
+// =========================================================================
+
+// Creates several employees from { employees: [...] } in one transaction.
+// Valid rows are committed while rows that fail are reported by array index,
+// so a partially-invalid batch still imports the good employees.
+exports.bulkCreateEmployees = async (req, res) => {
+  const employees = Array.isArray(req.body.employees) ? req.body.employees : [];
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const created = [];
+    const errors = {};
+
+    for (let index = 0; index < employees.length; index += 1) {
+      const b = employees[index];
+      try {
+        const personnelId = await createOneEmployee(connection, b);
+        created.push(personnelId);
+      } catch (err) {
+        errors[index] = err.message;
+      }
+    }
+
+    await connection.commit();
+
+    log.info('bulk_create_employees_ok', {
+      requested: employees.length,
+      created: created.length,
+      failed: Object.keys(errors).length,
+    });
+
+    const fullySucceeded = created.length === employees.length;
+    res.status(fullySucceeded ? 201 : 207).json({
+      message: `Created ${created.length} of ${employees.length} employee(s)`,
+      created,
+      errors,
+    });
+  } catch (err) {
+    await connection.rollback();
+    log.error('bulk_create_employees_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  } finally { connection.release(); }
 };
 
 // =========================================================================
