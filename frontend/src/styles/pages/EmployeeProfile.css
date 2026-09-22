@@ -570,6 +570,20 @@
 
 
 /* =========================================================
+   PERSONAL INFORMATION CONTENT WRAPPER
+========================================================= */
+
+.personal-info-content {
+    display: flex;
+    flex-direction: column;
+
+    width: 100%;
+
+    padding: 15px;
+}
+
+
+/* =========================================================
    PROFILE GRID
 ========================================================= */
 
@@ -642,6 +656,34 @@
     gap: 1px;
 
     padding: 14px 18px;
+}
+
+
+/* =========================================================
+   PROFILE GRID - SECTION HEADERS
+   Blue accent band on each info card header
+========================================================= */
+
+.profile-grid .info-card-header {
+    padding: 14px 22px;
+
+    background: linear-gradient(
+        90deg,
+        rgba(37, 99, 235, 0.14),
+        rgba(37, 99, 235, 0.03)
+    );
+
+    border-bottom: 2px solid var(--primary-color);
+}
+
+.profile-grid .info-card-header h3 {
+    color: var(--primary-color);
+
+    font-size: 14px;
+    font-weight: 700;
+
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
 }
 
 

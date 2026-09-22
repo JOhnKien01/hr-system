@@ -12,9 +12,19 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding-bottom: 18px;
-    margin-bottom: 18px;
-    border-bottom: 1px solid var(--border-color);
+
+    margin: -20px -20px 18px;
+    padding: 14px 20px;
+
+    background: linear-gradient(
+        90deg,
+        rgba(37, 99, 235, 0.14),
+        rgba(37, 99, 235, 0.03)
+    );
+
+    border-bottom: 2px solid var(--primary-color);
+
+    border-radius: 11px 11px 0 0;
 }
 
 .suspension-record-actions {
@@ -36,9 +46,11 @@
 
 .suspension-record-header h3 {
     margin: 0;
-    color: var(--text-primary);
-    font-size: 20px;
+    color: var(--primary-color);
+    font-size: 14px;
     font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
 }
 
 .suspension-record-badge {
@@ -255,19 +267,30 @@
     justify-content: space-between;
     gap: 15px;
 
-    padding-bottom: 16px;
-    margin-bottom: 16px;
+    margin: -20px -20px 16px;
+    padding: 14px 20px;
 
-    border-bottom: 1px solid var(--border-color);
+    background: linear-gradient(
+        90deg,
+        rgba(37, 99, 235, 0.14),
+        rgba(37, 99, 235, 0.03)
+    );
+
+    border-bottom: 2px solid var(--primary-color);
+
+    border-radius: 11px 11px 0 0;
 }
 
 .suspension-history-header h3 {
     margin: 0 0 5px;
 
-    color: var(--text-primary);
+    color: var(--primary-color);
 
-    font-size: 18px;
+    font-size: 14px;
     font-weight: 700;
+
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
 }
 
 .suspension-history-header p {
