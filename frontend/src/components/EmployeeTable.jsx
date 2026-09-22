@@ -454,7 +454,7 @@ export default function EmployeeTable({
 
               ) : data.length > 0 ? (
 
-                data.map((row) => (
+                data.map((row, index) => (
 
                   <EmployeeRow
                     key={
@@ -462,6 +462,8 @@ export default function EmployeeTable({
                     }
 
                     row={row}
+
+                    index={index}
 
                     columns={columns}
 

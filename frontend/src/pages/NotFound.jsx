@@ -6,6 +6,9 @@ import { useNavigate } from "react-router-dom";
 export default function NotFound() {
   const navigate = useNavigate();
 
+  // Logged-in users go back to the dashboard; guests go to login.
+  const isAuthenticated = Boolean(localStorage.getItem("token"));
+
   return (
     <>
       <Helmet>
@@ -35,10 +38,10 @@ export default function NotFound() {
 
           <button
             className="not-found-btn"
-            onClick={() => navigate("/")}
+            onClick={() => navigate(isAuthenticated ? "/dashboard" : "/")}
           >
             <ArrowLeft size={18} />
-            Back to Login
+            {isAuthenticated ? "Back to Dashboard" : "Back to Login"}
           </button>
 
         </div>
