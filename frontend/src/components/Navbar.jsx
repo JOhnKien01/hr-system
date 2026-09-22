@@ -18,6 +18,8 @@ import dotrLogo from "../assets/Dotr_logo.png";
 import menuIcon from "../assets/menu-icon.png";
 import menuWhite from "../assets/menu-white.png";
 
+import AutoRefreshIndicator from "./AutoRefreshIndicator";
+
 import "../styles/components/Navbar.css";
 import { useTheme } from "../context/ThemeContext.jsx";
 
@@ -82,6 +84,34 @@ export default function Navbar({ toggleSidebar }) {
       read: true,
     },
   ]);
+
+  // =========================================================
+  // AUTO REFRESH STATE
+  // =========================================================
+
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // =========================================================
+  // LISTEN FOR AUTO REFRESH STATUS
+  // =========================================================
+
+  useEffect(() => {
+    const handleRefreshStatus = (event) => {
+      setIsRefreshing(event.detail?.active ?? false);
+    };
+
+    window.addEventListener(
+      "dashboard-refresh-status",
+      handleRefreshStatus
+    );
+
+    return () => {
+      window.removeEventListener(
+        "dashboard-refresh-status",
+        handleRefreshStatus
+      );
+    };
+  }, []);
 
   // =========================================================
   // COUNT UNREAD NOTIFICATIONS
@@ -263,6 +293,14 @@ export default function Navbar({ toggleSidebar }) {
         <div className="navbar-right">
 
           {/* =================================================
+              AUTO REFRESH
+          ================================================= */}
+
+          <AutoRefreshIndicator
+            active={isRefreshing}
+          />
+
+          {/* =================================================
               NOTIFICATION
           ================================================= */}
 
@@ -313,6 +351,7 @@ export default function Navbar({ toggleSidebar }) {
               </span>
 
               <span className="profile-info">
+
                 <span className="profile-name">
                   John
                 </span>
@@ -320,6 +359,7 @@ export default function Navbar({ toggleSidebar }) {
                 <span className="profile-role">
                   Administrator
                 </span>
+
               </span>
 
               <ChevronDown
@@ -351,13 +391,15 @@ export default function Navbar({ toggleSidebar }) {
                   </div>
 
                   <div>
+
                     <h4>
-                      John 
+                      John
                     </h4>
 
                     <p>
                       Administrator
                     </p>
+
                   </div>
 
                 </div>
@@ -365,7 +407,6 @@ export default function Navbar({ toggleSidebar }) {
                 <div className="profile-divider" />
 
                 {/* =================================================
-                    ACCOUNT SETTINGS
                     MY PROFILE
                 ================================================= */}
 
@@ -374,7 +415,9 @@ export default function Navbar({ toggleSidebar }) {
                   className="profile-menu-item"
                   onClick={() => {
                     setIsProfileOpen(false);
-                    navigate("/settings/profile-settings");
+                    navigate(
+                      "/settings/profile-settings"
+                    );
                   }}
                 >
 
@@ -420,26 +463,30 @@ export default function Navbar({ toggleSidebar }) {
                     BACKUP & RECOVERY
                 ================================================= */}
 
-              <button
-                 type="button"
-                 className="profile-menu-item"
-                 onClick={() => {
+                <button
+                  type="button"
+                  className="profile-menu-item"
+                  onClick={() => {
                     setIsProfileOpen(false);
-                    navigate("/settings/backup-recovery");
-               }}
->
-  <span className="profile-menu-left">
+                    navigate(
+                      "/settings/backup-recovery"
+                    );
+                  }}
+                >
 
-    <span className="profile-menu-icon">
-      <DatabaseBackup size={17} />
-    </span>
+                  <span className="profile-menu-left">
 
-    <span>
-      Backup & Recovery
-    </span>
+                    <span className="profile-menu-icon">
+                      <DatabaseBackup size={17} />
+                    </span>
 
-  </span>
-</button>
+                    <span>
+                      Backup & Recovery
+                    </span>
+
+                  </span>
+
+                </button>
 
                 <div className="profile-divider" />
 
@@ -447,18 +494,18 @@ export default function Navbar({ toggleSidebar }) {
                     DARK MODE
                 ================================================= */}
 
-                <div
-                  className="profile-menu-item theme-menu-item"
-                >
+                <div className="profile-menu-item theme-menu-item">
 
                   <span className="profile-menu-left">
 
                     <span className="profile-menu-icon">
+
                       {isDarkMode ? (
                         <Moon size={17} />
                       ) : (
                         <Sun size={17} />
                       )}
+
                     </span>
 
                     <span>
@@ -485,11 +532,13 @@ export default function Navbar({ toggleSidebar }) {
                     <span className="dropdown-theme-track">
 
                       <span className="dropdown-theme-thumb">
+
                         {isDarkMode ? (
                           <Moon size={12} />
                         ) : (
                           <Sun size={12} />
                         )}
+
                       </span>
 
                     </span>
