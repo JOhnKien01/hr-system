@@ -23,6 +23,7 @@ async function extractError(response) {
 
   const err = new Error(message);
   err.fields = errData.fields || null;
+  err.status = response.status;
   return err;
 }
 
