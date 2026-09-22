@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import DashboardLoader from "../components/DashboardLoader";
+import AutoRefreshIndicator from "../components/AutoRefreshIndicator";
+import { useAutoRefresh } from "../utils/useAutoRefresh";
 
 import { Users, UserCheck, Briefcase, TrendingUp, Cake } from "lucide-react";
 
@@ -50,27 +52,37 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    async function loadDashboard() {
-      try {
-        const data = await getDashboardStats();
+  // Loads dashboard stats. Pass { silent: true } for background auto-refresh
+  // polls so they don't show the loader or replace live data with an error.
+  const loadDashboard = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
 
-        setStatistics(data.statistics);
-        setEmployeeStatus(data.employeeStatus ?? []);
-        setPlacesOfAssignment(data.placesOfAssignment ?? []);
-        setGender(data.gender ?? []);
-        setUpcomingBirthdays(data.upcomingBirthdays);
-        setRecentPromotions(data.recentPromotions);
-      } catch (error) {
+    try {
+      const data = await getDashboardStats();
+
+      setStatistics(data.statistics);
+      setEmployeeStatus(data.employeeStatus ?? []);
+      setPlacesOfAssignment(data.placesOfAssignment ?? []);
+      setGender(data.gender ?? []);
+      setUpcomingBirthdays(data.upcomingBirthdays);
+      setRecentPromotions(data.recentPromotions);
+    } catch (error) {
+      if (!silent) {
         console.error("Dashboard loading error:", error);
         setError("Unable to load dashboard data: " + error.message);
-      } finally {
-        setLoading(false);
       }
+    } finally {
+      if (!silent) setLoading(false);
     }
-
-    loadDashboard();
   }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadDashboard();
+  }, [loadDashboard]);
+
+  // Auto-refresh in the background (30s) without flashing the loader.
+  const isRefreshing = useAutoRefresh(() => loadDashboard({ silent: true }));
 
   const employeeStatusChart = {
     labels: employeeStatus.map((item) => item.label),
@@ -115,7 +127,10 @@ export default function Dashboard() {
       <div className="dashboard">
         <div className="dashboard-header">
           <div>
-            <h1>Human Resource Overview</h1>
+            <h1>
+              Human Resource Overview
+              <AutoRefreshIndicator active={isRefreshing} />
+            </h1>
             <p>
               Workforce at a glance ·{" "}
               {new Date().toLocaleDateString("en-US", {
