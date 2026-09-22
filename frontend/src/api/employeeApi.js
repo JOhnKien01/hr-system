@@ -1,13 +1,9 @@
 
+import { apiFetch } from "../utils/logger";
+
 const API_URL = import.meta.env.VITE_API_URL?.trim(); // was REACT_APP_API_URL — wrong prefix for Vite
 
-// --- DEBUG: confirms whether Vite is injecting env vars at build time ---
-if (import.meta.env.DEV) {
-  console.log('[env debug] All import.meta.env keys:', import.meta.env);
-  console.log('[env debug] VITE_API_URL raw value:', import.meta.env.VITE_API_URL);
-  console.log('[env debug] Resolved API_URL:', API_URL);
-}
-// --- end debug ---
+
 
 if (!API_URL) {
   throw new Error('VITE_API_URL is not set. Check your .env file.');
@@ -46,7 +42,7 @@ async function extractError(response) {
 // origin_appointment is computed from the employee's earliest Service Record
 // (date_from ASC) — the Service Record is the source of truth.
 export async function getAllEmployees() {
-  const response = await fetch(`${API_URL}/employees`);
+  const response = await apiFetch(`${API_URL}/employees`);
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
@@ -63,13 +59,13 @@ export async function getAllEmployees() {
 //   place_id, place_name
 // }
 export async function getEmployeeById(employeeId) {
-  const response = await fetch(`${API_URL}/employees/${employeeId}`);
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}`);
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
 
 export async function getDropdownOptions() {
-  const response = await fetch(`${API_URL}/employees/dropdowns`);
+  const response = await apiFetch(`${API_URL}/employees/dropdowns`);
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
@@ -88,7 +84,7 @@ export async function getDropdownOptions() {
 // Response: { message, employeeId }
 // On 400 validation failure: err.fields = { fieldName: "message", ... } for inline form errors
 export async function createEmployee(employeeData) {
-  const response = await fetch(`${API_URL}/employees`, {
+  const response = await apiFetch(`${API_URL}/employees`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(employeeData),
@@ -102,7 +98,7 @@ export async function createEmployee(employeeData) {
 // Soft delete: sets is_deleted = 1, deleted_at = NOW() — row and related data stay intact
 // Response: { message }
 export async function deleteEmployee(employeeId) {
-  const response = await fetch(`${API_URL}/employees/${employeeId}`, {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}`, {
     method: "DELETE",
   });
 
@@ -113,13 +109,13 @@ export async function deleteEmployee(employeeId) {
 // GET /employees/dashboard-stats — matches employeeController.getDashboardStats
 // Response: { statistics, employeeStatus, operatingUnits, gender, upcomingBirthdays, recentPromotions }
 export async function getDashboardStats() {
-  const response = await fetch(`${API_URL}/employees/dashboard-stats`);
+  const response = await apiFetch(`${API_URL}/employees/dashboard-stats`);
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
 
 export async function editEmployee(employeeId, employeeData) {
-  const response = await fetch(`${API_URL}/employees/${employeeId}`, {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}`, {
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
@@ -133,14 +129,14 @@ export async function editEmployee(employeeId, employeeData) {
 
 // GET /employees/:id/service-record — full ordered service record history
 export async function getServiceRecordHistory(employeeId) {
-  const response = await fetch(`${API_URL}/employees/${employeeId}/service-record`);
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record`);
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
 
 // POST /employees/:id/service-record — append a new service record entry (ledger-style)
 export async function appendServiceRecord(employeeId, recordData) {
-  const response = await fetch(`${API_URL}/employees/${employeeId}/service-record`, {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(recordData),
@@ -155,7 +151,7 @@ export async function addPreviousServiceRecord(employeeId, recordData) {
     ...record,
     salary: normalizeSalaryValue(record.salary),
   }));
-  const response = await fetch(`${API_URL}/employees/${employeeId}/service-record/previous`, {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/previous`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...recordData, records }),
@@ -170,7 +166,7 @@ export async function updateServiceRecord(employeeId, srId, recordData) {
     ...recordData,
     salary: normalizeSalaryValue(recordData.salary),
   };
-  const response = await fetch(`${API_URL}/employees/${employeeId}/service-record/${srId}`, {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/${srId}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -187,7 +183,7 @@ function normalizeSalaryValue(value) {
 
 // DELETE /employees/:id/service-record/:srId — delete one service record entry
 export async function deleteServiceRecord(employeeId, srId) {
-  const response = await fetch(`${API_URL}/employees/${employeeId}/service-record/${srId}`, {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/${srId}`, {
     method: "DELETE",
   });
   if (!response.ok) throw await extractError(response);

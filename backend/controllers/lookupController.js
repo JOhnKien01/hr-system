@@ -1,4 +1,7 @@
 const pool = require('../config/db').pool;
+const { createLogger, formatError } = require('../utils/logger');
+
+const log = createLogger('lookup');
 
 // Whitelisted table configs — table/column names here are hardcoded, never
 // taken from user input, so building queries with them is safe from injection.
@@ -49,6 +52,7 @@ const LOOKUP_CONFIG = {
 function getConfig(key, res) {
   const config = LOOKUP_CONFIG[key];
   if (!config) {
+    log.warn('lookup_unknown_type', { lookupType: key });
     res.status(404).json({ error: `Unknown lookup type: ${key}` });
     return null;
   }
@@ -72,12 +76,14 @@ exports.bulkCreateLookup = async (req, res) => {
     ? [...new Set(req.body.values.map((value) => String(value ?? '').trim()).filter(Boolean))]
     : [];
   if (values.length === 0) {
+    log.warn('lookup_bulk_no_values', { lookupType: req.params.key });
     return res.status(400).json({ error: 'No values provided' });
   }
 
   // Only single-text-field lookups are safe to auto-create generically.
   const nameField = fields.find((field) => /name$/i.test(field));
   if (!nameField) {
+    log.warn('lookup_bulk_unsupported', { lookupType: req.params.key });
     return res.status(400).json({ error: 'This lookup type does not support bulk creation' });
   }
 
@@ -100,7 +106,13 @@ exports.bulkCreateLookup = async (req, res) => {
     }
 
     res.status(200).json({ entries: results });
+    log.info('lookup_bulk_ok', {
+      lookupType: req.params.key,
+      requested: values.length,
+      entriesReturned: results.length,
+    });
   } catch (err) {
+    log.error('lookup_bulk_failed', { lookupType: req.params.key, error: formatError(err) });
     res.status(500).json({ error: err.message });
   }
 };
@@ -126,10 +138,17 @@ exports.createLookup = async (req, res) => {
       message: 'Added successfully',
       insertId: result.insertId, // only meaningful for auto-increment tables
     });
+    log.info('lookup_create_ok', {
+      lookupType: req.params.key,
+      insertId: result.insertId,
+      fields: config.fields,
+    });
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') {
+      log.warn('lookup_create_duplicate', { lookupType: req.params.key });
       return res.status(409).json({ error: 'This entry already exists' });
     }
+    log.error('lookup_create_failed', { lookupType: req.params.key, error: formatError(err) });
     res.status(500).json({ error: err.message });
   }
 };
@@ -164,14 +183,18 @@ exports.updateLookup = async (req, res) => {
     );
 
     if (result.affectedRows === 0) {
+      log.warn('lookup_update_not_found', { lookupType: req.params.key, id: req.params.id });
       return res.status(404).json({ error: 'Entry not found' });
     }
 
     res.status(200).json({ message: 'Updated successfully' });
+    log.info('lookup_update_ok', { lookupType: req.params.key, id: req.params.id });
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') {
+      log.warn('lookup_update_duplicate', { lookupType: req.params.key, id: req.params.id });
       return res.status(409).json({ error: 'This name/value is already in use' });
     }
+    log.error('lookup_update_failed', { lookupType: req.params.key, id: req.params.id, error: formatError(err) });
     res.status(500).json({ error: err.message });
   }
 };
@@ -190,16 +213,20 @@ exports.deleteLookup = async (req, res) => {
     );
 
     if (result.affectedRows === 0) {
+      log.warn('lookup_delete_not_found', { lookupType: req.params.key, id: req.params.id });
       return res.status(404).json({ error: 'Entry not found' });
     }
 
     res.status(200).json({ message: 'Deleted successfully' });
+    log.info('lookup_delete_ok', { lookupType: req.params.key, id: req.params.id });
   } catch (err) {
     if (err.code === 'ER_ROW_IS_REFERENCED_2' || err.code === 'ER_ROW_IS_REFERENCED') {
+      log.warn('lookup_delete_in_use', { lookupType: req.params.key, id: req.params.id });
       return res.status(409).json({
         error: 'This entry is still assigned to one or more employees and cannot be deleted',
       });
     }
+    log.error('lookup_delete_failed', { lookupType: req.params.key, id: req.params.id, error: formatError(err) });
     res.status(500).json({ error: err.message });
   }
 };

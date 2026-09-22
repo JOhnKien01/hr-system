@@ -1,4 +1,7 @@
 const pool = require('../config/db').pool;
+const { createLogger, formatError } = require('../utils/logger');
+
+const log = createLogger('employee');
 
 // =========================================================================
 // HELPERS
@@ -108,8 +111,12 @@ exports.getAllEmployees = async (req, res) => {
       `${employeeQuery} WHERE p.deleted_at IS NULL
        ORDER BY p.last_name, p.first_name`
     );
+    log.info('list_employees', { count: rows.length, scope: 'all' });
     res.json(rows.map((row) => ({ ...row, plantilla_item_no: plantillaNumber(row) })));
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    log.error('list_employees_failed', { scope: 'all', error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
 };
 
 exports.getAllOfficialEmployees = async (req, res) => {
@@ -119,8 +126,12 @@ exports.getAllOfficialEmployees = async (req, res) => {
       `${employeeQuery} WHERE p.employment_type = 'Official' AND p.deleted_at IS NULL
        ORDER BY p.last_name, p.first_name`
     );
+    log.info('list_employees', { count: rows.length, scope: 'official' });
     res.json(rows.map((row) => ({ ...row, plantilla_item_no: plantillaNumber(row) })));
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    log.error('list_employees_failed', { scope: 'official', error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
 };
 
 exports.getAllContractEmployees = async (req, res) => {
@@ -130,8 +141,12 @@ exports.getAllContractEmployees = async (req, res) => {
       `${employeeQuery} WHERE p.employment_type = 'Contract' AND p.deleted_at IS NULL
        ORDER BY p.last_name, p.first_name`
     );
+    log.info('list_employees', { count: rows.length, scope: 'contract' });
     res.json(rows);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    log.error('list_employees_failed', { scope: 'contract', error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
 };
 
 // =========================================================================
@@ -142,9 +157,16 @@ exports.getEmployeeById = async (req, res) => {
   try {
     // Single non-deleted personnel by id; 404 if missing.
     const [rows] = await pool.query(`${employeeQuery} WHERE p.personnel_id = ? AND p.deleted_at IS NULL`, [req.params.id]);
-    if (!rows.length) return res.status(404).json({ error: 'Employee not found' });
+    if (!rows.length) {
+      log.warn('get_employee_not_found', { employeeId: req.params.id });
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+    log.info('get_employee', { employeeId: req.params.id, fullName: rows[0].full_name });
     res.json({ ...rows[0], plantilla_item_no: plantillaNumber(rows[0]) });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    log.error('get_employee_failed', { employeeId: req.params.id, error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
 };
 
 // =========================================================================
@@ -156,6 +178,10 @@ exports.createEmployee = async (req, res) => {
   try {
     const b = req.body;
     await connection.beginTransaction();
+    log.debug('create_employee_start', {
+      employmentType: b.employmentType || 'Official',
+      fields: Object.keys(b).filter((k) => !/pass|token|secret/i.test(k)),
+    });
     // 1) Base personnel row.
     const [personnel] = await connection.query(
       `INSERT INTO personnel
@@ -204,9 +230,11 @@ exports.createEmployee = async (req, res) => {
       );
     }
     await connection.commit();
+    log.info('create_employee_ok', { personnelId, employmentType: b.employmentType || 'Official' });
     res.status(201).json({ message: 'Employee created successfully', personnelId });
   } catch (err) {
     await connection.rollback();
+    log.error('create_employee_failed', { error: formatError(err) });
     res.status(500).json({ error: err.message });
   }
   finally { connection.release(); }
@@ -272,7 +300,18 @@ exports.getDropdownOptions = async (req, res) => {
         ORDER BY pos.position_title`),
     ]);
       res.json({ employmentStatuses, operatingUnits, placesOfAssignment, vacantPlantillaItems, plantillaItems, positions });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+    log.info('list_dropdowns', {
+      employmentStatuses: employmentStatuses.length,
+      operatingUnits: operatingUnits.length,
+      placesOfAssignment: placesOfAssignment.length,
+      vacantPlantillaItems: vacantPlantillaItems.length,
+      plantillaItems: plantillaItems.length,
+      positions: positions.length,
+    });
+  } catch (err) {
+    log.error('list_dropdowns_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
 };
 
 // =========================================================================
@@ -287,9 +326,16 @@ exports.deleteEmployee = async (req, res) => {
       'UPDATE personnel SET deleted_at = NOW() WHERE personnel_id = ? AND deleted_at IS NULL',
       [req.params.id]
     );
-    if (!result.affectedRows) return res.status(404).json({ error: 'Employee not found' });
+    if (!result.affectedRows) {
+      log.warn('delete_employee_not_found', { employeeId: req.params.id });
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+    log.info('delete_employee_ok', { employeeId: req.params.id, softDelete: true });
     res.json({ message: 'Employee deleted successfully' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    log.error('delete_employee_failed', { employeeId: req.params.id, error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
 };
 
 // =========================================================================
@@ -306,7 +352,10 @@ exports.updateEmployee = async (req, res) => {
        WHERE personnel_id = ?`,
       [b.first_name, b.middle_name || null, b.last_name, b.sex, b.date_of_birth,
        b.civil_status_code || null, b.citizenship_code || null, b.tin || null, req.params.id]);
-    if (!result.affectedRows) return res.status(404).json({ error: 'Employee not found' });
+    if (!result.affectedRows) {
+      log.warn('update_employee_not_found', { employeeId: req.params.id });
+      return res.status(404).json({ error: 'Employee not found' });
+    }
 
     // 2) If a new plantilla item was chosen, re-point the official employment.
     if (b.plantillaId) {
@@ -314,16 +363,30 @@ exports.updateEmployee = async (req, res) => {
         'SELECT plantilla_id FROM plantilla_information WHERE plantilla_id = ?',
         [b.plantillaId]
       );
-      if (!plantilla) return res.status(400).json({ error: 'Selected Plantilla Item not found' });
+      if (!plantilla) {
+        log.warn('update_employee_bad_plantilla', { employeeId: req.params.id, plantillaId: b.plantillaId });
+        return res.status(400).json({ error: 'Selected Plantilla Item not found' });
+      }
 
       const [employmentResult] = await pool.query(
         'UPDATE official_employment SET plantilla_id = ? WHERE personnel_id = ?',
         [b.plantillaId, req.params.id]
       );
-      if (!employmentResult.affectedRows) return res.status(400).json({ error: 'Employee has no official employment record' });
+      if (!employmentResult.affectedRows) {
+        log.warn('update_employee_no_employment', { employeeId: req.params.id });
+        return res.status(400).json({ error: 'Employee has no official employment record' });
+      }
+      log.info('update_employee_repointed_plantilla', {
+        employeeId: req.params.id,
+        plantillaId: b.plantillaId,
+      });
     }
+    log.info('update_employee_ok', { employeeId: req.params.id, plantillaReassigned: Boolean(b.plantillaId) });
     res.json({ message: 'Employee updated successfully' });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    log.error('update_employee_failed', { employeeId: req.params.id, error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
 };
 
 // =========================================================================
@@ -343,8 +406,12 @@ exports.getServiceRecordHistory = async (req, res) => {
       LEFT JOIN positions pos ON pos.position_id = pl.position_id
       WHERE oe.personnel_id = ?
       ORDER BY sr.date_from, sr.service_record_id`, [req.params.id]);
+    log.info('list_service_records', { employeeId: req.params.id, count: rows.length });
     res.json(rows);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) {
+    log.error('list_service_records_failed', { employeeId: req.params.id, error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
 };
 
 // =========================================================================
@@ -362,7 +429,10 @@ exports.appendServiceRecord = async (req, res) => {
       'SELECT official_employment_id FROM official_employment WHERE personnel_id = ?',
       [req.params.id]
     );
-    if (!employment) return res.status(400).json({ error: 'Employee has no official employment record' });
+    if (!employment) {
+      log.warn('append_service_record_no_employment', { employeeId: req.params.id });
+      return res.status(400).json({ error: 'Employee has no official employment record' });
+    }
 
     await connection.beginTransaction();
 
@@ -423,6 +493,11 @@ exports.appendServiceRecord = async (req, res) => {
     );
     if (!openRecord) {
       await connection.rollback();
+      log.warn('append_service_record_no_open_record', {
+        employeeId: req.params.id,
+        officialEmploymentId: employment.official_employment_id,
+        dateFrom,
+      });
       return res.status(400).json({ error: 'Employee has no open service record to close' });
     }
 
@@ -431,6 +506,11 @@ exports.appendServiceRecord = async (req, res) => {
     // produce an inverted date range.
     if (openRecord.date_from_iso && String(dateFrom) < openRecord.date_from_iso) {
       await connection.rollback();
+      log.warn('append_service_record_date_before_open', {
+        employeeId: req.params.id,
+        dateFrom,
+        openRecordStart: openRecord.date_from_iso,
+      });
       return res.status(400).json({
         error: `Promotion date cannot be earlier than the current service record's start date (${openRecord.date_from_iso}).`,
       });
@@ -474,9 +554,19 @@ exports.appendServiceRecord = async (req, res) => {
     }
 
     await connection.commit();
+    log.info('append_service_record_ok', {
+      employeeId: req.params.id,
+      officialEmploymentId: employment.official_employment_id,
+      dateFrom,
+      closedRecordId: openRecord.service_record_id,
+      newRecordId: newRecord.insertId,
+      plantillaId: b.plantillaId || null,
+      salary,
+    });
     res.status(201).json({ message: 'Service record appended successfully' });
   } catch (err) {
     await connection.rollback();
+    log.error('append_service_record_failed', { employeeId: req.params.id, error: formatError(err) });
     res.status(500).json({ error: err.message });
   } finally {
     connection.release();
@@ -492,6 +582,10 @@ exports.addPreviousServiceRecord = async (req, res) => {
   let transactionStarted = false;
   try {
     const records = Array.isArray(req.body.records) ? req.body.records : [];
+    log.debug('add_previous_records_start', {
+      employeeId: req.params.id,
+      batchSize: records.length,
+    });
 
     // Trim date strings before insert. Blank dates are normalized to null:
     // MySQL strict mode rejects '' for a DATE column, and a blank Date From
@@ -506,7 +600,10 @@ exports.addPreviousServiceRecord = async (req, res) => {
       'SELECT official_employment_id FROM official_employment WHERE personnel_id = ?',
       [req.params.id]
     );
-    if (!employment) return res.status(400).json({ error: 'Employee has no official employment record' });
+    if (!employment) {
+      log.warn('add_previous_records_no_employment', { employeeId: req.params.id });
+      return res.status(400).json({ error: 'Employee has no official employment record' });
+    }
 
     await connection.beginTransaction();
     transactionStarted = true;
@@ -584,6 +681,10 @@ exports.addPreviousServiceRecord = async (req, res) => {
       );
       if (existingFlag) {
         await connection.rollback();
+        log.warn('add_previous_records_duplicate_original', {
+          employeeId: req.params.id,
+          existingFlagRecordId: existingFlag.service_record_id,
+        });
         return res.status(409).json({
           error: 'This employee already has an Original Appointment. Edit the flagged record and move the flag there instead.',
         });
@@ -595,9 +696,19 @@ exports.addPreviousServiceRecord = async (req, res) => {
     }
 
     await connection.commit();
+    log.info('add_previous_records_ok', {
+      employeeId: req.params.id,
+      recordsInserted: insertedIds.length,
+      serviceRecordIds: insertedIds,
+      closedOpenRecords: Boolean(batchHasDates),
+    });
     res.status(201).json({ message: 'Previous service records added successfully', serviceRecordIds: insertedIds });
   } catch (err) {
     if (transactionStarted) await connection.rollback();
+    log.error('add_previous_records_failed', {
+      employeeId: req.params.id,
+      error: formatError(err),
+    });
     res.status(500).json({ error: err.message });
   } finally {
     connection.release();
@@ -644,6 +755,10 @@ exports.updateServiceRecord = async (req, res) => {
 
     if (!result.affectedRows) {
       await connection.rollback();
+      log.warn('update_service_record_not_found', {
+        employeeId: req.params.id,
+        serviceRecordId: req.params.srId,
+      });
       return res.status(404).json({ error: 'Service record entry not found' });
     }
 
@@ -669,9 +784,19 @@ exports.updateServiceRecord = async (req, res) => {
     }
 
     await connection.commit();
+    log.info('update_service_record_ok', {
+      employeeId: req.params.id,
+      serviceRecordId: req.params.srId,
+      originalAppointmentFlag: Boolean(b.is_original_appointment),
+    });
     res.json({ message: 'Service record updated successfully' });
   } catch (err) {
     await connection.rollback();
+    log.error('update_service_record_failed', {
+      employeeId: req.params.id,
+      serviceRecordId: req.params.srId,
+      error: formatError(err),
+    });
     res.status(500).json({ error: err.message });
   } finally {
     connection.release();
@@ -708,6 +833,12 @@ exports.deleteServiceRecord = async (req, res) => {
     const isLastRecord = protectedRecord && Number(protectedRecord.total_records) <= 1;
     if (protectedRecord && !isLastRecord && String(protectedRecord.service_record_id) === String(req.params.srId)) {
       await connection.rollback();
+      log.warn('delete_service_record_protected', {
+        employeeId: req.params.id,
+        serviceRecordId: req.params.srId,
+        isOriginalAppointment: Boolean(protectedRecord.is_original_appointment),
+        totalRecords: protectedRecord.total_records,
+      });
       return res.status(400).json({
         error: protectedRecord.is_original_appointment
           ? "This record is the employee's Original Appointment. Delete the other records first, or mark a different record as the Original Appointment."
@@ -726,6 +857,10 @@ exports.deleteServiceRecord = async (req, res) => {
     );
     if (!target) {
       await connection.rollback();
+      log.warn('delete_service_record_not_found', {
+        employeeId: req.params.id,
+        serviceRecordId: req.params.srId,
+      });
       return res.status(404).json({ error: 'Service record entry not found' });
     }
 
@@ -738,6 +873,10 @@ exports.deleteServiceRecord = async (req, res) => {
     );
     if (!result.affectedRows) {
       await connection.rollback();
+      log.warn('delete_service_record_not_found', {
+        employeeId: req.params.id,
+        serviceRecordId: req.params.srId,
+      });
       return res.status(404).json({ error: 'Service record entry not found' });
     }
 
@@ -770,9 +909,19 @@ exports.deleteServiceRecord = async (req, res) => {
     }
 
     await connection.commit();
+    log.info('delete_service_record_ok', {
+      employeeId: req.params.id,
+      serviceRecordId: req.params.srId,
+      revertedToPresent: !openRow,
+    });
     res.json({ message: 'Service record deleted successfully' });
   } catch (err) {
     await connection.rollback();
+    log.error('delete_service_record_failed', {
+      employeeId: req.params.id,
+      serviceRecordId: req.params.srId,
+      error: formatError(err),
+    });
     res.status(500).json({ error: err.message });
   } finally {
     connection.release();
@@ -916,5 +1065,21 @@ exports.getDashboardStats = async (req, res) => {
       upcomingBirthdays,
       recentPromotions,
     });
-  } catch (err) { res.status(500).json({ error: err.message }); }
+    log.info('dashboard_stats_ok', {
+      totalEmployees,
+      permanent,
+      vacantPlantilla,
+      promotions,
+      chartBuckets: {
+        employeeStatus: employeeStatus.length,
+        placesOfAssignment: placesOfAssignment.length,
+        gender: gender.length,
+        upcomingBirthdays: upcomingBirthdays.length,
+        recentPromotions: recentPromotions.length,
+      },
+    });
+  } catch (err) {
+    log.error('dashboard_stats_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
 };
