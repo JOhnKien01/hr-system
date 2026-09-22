@@ -4,6 +4,8 @@ import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
 import EmployeeToolbar from "../components/EmployeeToolbar";
 import EmployeeLoader from "../components/EmployeeLoader";
+import AutoRefreshIndicator from "../components/AutoRefreshIndicator";
+import { useAutoRefresh } from "../utils/useAutoRefresh";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
 import EmptyStateLabel from "../components/EmptyStateLabel";
@@ -134,12 +136,15 @@ export default function EmployeesPage() {
   // where a cancellation guard isn't needed.
   // ==========================================
 
-  const fetchEmployees = async (isCancelled = () => false) => {
+  const fetchEmployees = async (
+    isCancelled = () => false,
+    { silent = false } = {},
+  ) => {
     await Promise.resolve(); // defer so setState below isn't sync w/ the effect call stack
 
-    setLoading(true);
+    if (!silent) setLoading(true);
 
-    setError(null);
+    if (!silent) setError(null);
 
     try {
       const data = await getAllEmployees();
@@ -181,11 +186,11 @@ export default function EmployeesPage() {
         setEmployees(employeesWithSuspensions);
       }
     } catch (err) {
-      if (!isCancelled()) {
+      if (!isCancelled() && !silent) {
         setError(err.message);
       }
     } finally {
-      if (!isCancelled()) {
+      if (!isCancelled() && !silent) {
         setLoading(false);
       }
     }
@@ -224,6 +229,12 @@ export default function EmployeesPage() {
       cancelled = true;
     };
   }, []);
+
+  // Auto-refresh in the background (30s) without flashing the loader or
+  // replacing live data on a failed poll.
+  const isRefreshing = useAutoRefresh(() =>
+    fetchEmployees(() => false, { silent: true }),
+  );
 
   // ==========================================
   // DELETE EMPLOYEE
@@ -539,6 +550,8 @@ export default function EmployeesPage() {
               <span>Employees</span>
 
               <span className="employees-total-number">{totalEmployees}</span>
+
+              <AutoRefreshIndicator active={isRefreshing} />
             </h1>
 
             <button
