@@ -625,7 +625,13 @@
 }
 
 .employee-checkbox:hover:not(:disabled) {
-  border-color: #2563eb;
+  border-color: #000000;
+}
+
+/* Show the circle in black when hovering anywhere on the row */
+
+.employee-row:hover .employee-checkbox:not(:checked):not(:disabled) {
+  border-color: #000000;
 }
 
 .employee-checkbox:checked {
@@ -867,7 +873,9 @@
 
   z-index: 9999;
 
-  animation: contextMenuAppear 0.12s ease-out;
+  animation: contextMenuAppear 0.12s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+
+  transform-origin: top right;
 }
 
 /* ==========================================
@@ -960,13 +968,13 @@
   from {
     opacity: 0;
 
-    transform: scale(0.96);
+    transform: translateY(3px) scale(0.97);
   }
 
   to {
     opacity: 1;
 
-    transform: scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 
