@@ -1101,6 +1101,7 @@ const [promoting, setPromoting] = useState(false);
               ) : (
                 <InfoRow label="Plantilla Item No." value={employee.plantillaNo} />
               )}
+              <InfoRow label="Position Title" value={editingSection === "plantilla" ? plantillaData.positionTitle : employee.position} />
               <InfoRow label="Salary Grade" value={editingSection === "plantilla" ? plantillaData.salaryGrade : employee.salaryGrade} />
               <InfoRow label="Area" value={editingSection === "plantilla" ? plantillaData.area : employeeData.area_name} />
               <InfoRow label="Area Type" value={editingSection === "plantilla" ? plantillaData.areaType : employee.type} />

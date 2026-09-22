@@ -6,6 +6,7 @@ import { formatDisplayDate } from "../utils/date";
 
 export default function EmployeeRow({
   row,
+  index,
   columns,
   onContextMenu,
   onDelete,
@@ -153,14 +154,24 @@ export default function EmployeeRow({
           onContextMenu={(event) => event.stopPropagation()}
         >
 
-          <input
-            type="checkbox"
-            className="employee-checkbox"
-            checked={isSelected}
-            disabled={isDeleting}
-            onChange={handleSelectChange}
-            aria-label={`Select ${row.full_name || "employee"}`}
-          />
+          <div className="employee-select-wrap">
+
+            <input
+              type="checkbox"
+              className="employee-checkbox"
+              checked={isSelected}
+              disabled={isDeleting}
+              onChange={handleSelectChange}
+              aria-label={`Select ${row.full_name || "employee"}`}
+            />
+
+            {/* Row number next to the checkbox,
+                same pattern as the service record table */}
+            <span className="employee-row-number">
+              {index + 1}
+            </span>
+
+          </div>
 
         </td>
       )}
