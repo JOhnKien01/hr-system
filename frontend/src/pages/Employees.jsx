@@ -4,7 +4,6 @@ import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
 import EmployeeToolbar from "../components/EmployeeToolbar";
 import EmployeeLoader from "../components/EmployeeLoader";
-import AutoRefreshIndicator from "../components/AutoRefreshIndicator";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
@@ -235,6 +234,18 @@ export default function EmployeesPage() {
   const isRefreshing = useAutoRefresh(() =>
     fetchEmployees(() => false, { silent: true }),
   );
+
+  useEffect(() => {
+  window.dispatchEvent(
+    new CustomEvent("dashboard-refresh-status", {
+      detail: {
+        active: isRefreshing,
+      },
+    })
+  );
+}, [isRefreshing]);
+
+
 
   // ==========================================
   // DELETE EMPLOYEE
@@ -550,8 +561,6 @@ export default function EmployeesPage() {
               <span>Employees</span>
 
               <span className="employees-total-number">{totalEmployees}</span>
-
-              <AutoRefreshIndicator active={isRefreshing} />
             </h1>
 
             <button

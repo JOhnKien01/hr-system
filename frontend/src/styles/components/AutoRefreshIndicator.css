@@ -1,33 +1,37 @@
 /* ==========================================
-   AUTO-REFRESH LIVE INDICATOR
+   AUTO-REFRESH INDICATOR
 ========================================== */
 
-.auto-refresh-dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background-color: #22c55e;
-  margin-left: 10px;
-  vertical-align: middle;
-  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.45);
-  transition: background-color 0.2s ease;
-  flex-shrink: 0;
+.auto-refresh-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #22c55e;
+    vertical-align: middle;
+    flex-shrink: 0;
+    transition:
+        color 0.2s ease,
+        opacity 0.2s ease;
 }
 
-.auto-refresh-dot.is-active {
-  background-color: #2563eb;
-  animation: auto-refresh-pulse 0.8s ease-in-out infinite;
+/* Rotate the refresh icon while refreshing */
+.auto-refresh-indicator.is-active {
+    color: #2563eb;
+
+    animation: auto-refresh-rotate 1.5s linear infinite;
 }
 
-@keyframes auto-refresh-pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.5);
-  }
-  70% {
-    box-shadow: 0 0 0 6px rgba(37, 99, 235, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
-  }
+
+/* ==========================================
+   ROTATION
+========================================== */
+
+@keyframes auto-refresh-rotate {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
 }

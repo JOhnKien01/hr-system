@@ -1352,6 +1352,37 @@
 }
 
 /* ==========================================
+   NAVBAR AUTO-REFRESH
+========================================== */
+
+.navbar .auto-refresh-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    color: #22c55e;
+    flex-shrink: 0;
+}
+
+.navbar .auto-refresh-indicator.is-active {
+    color: #2563eb;
+
+    animation: navbar-auto-refresh-rotate
+        0.9s linear infinite;
+}
+
+@keyframes navbar-auto-refresh-rotate {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ==========================================
    DROPDOWN ANIMATION
 ========================================== */
 
