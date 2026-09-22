@@ -349,19 +349,42 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                 <input
                   type="checkbox"
                   className="service-row-checkbox"
-                  checked={records.length > 1 && records.filter((r) => r.service_record_id !== protectedRecordId).every((r) => selectedIds.includes(r.service_record_id)) && records.some((r) => r.service_record_id !== protectedRecordId)}
+                  checked={
+                    records.length > 1 &&
+                    records
+                      .filter((r) => r.service_record_id !== protectedRecordId)
+                      .every((r) =>
+                        selectedIds.includes(r.service_record_id),
+                      ) &&
+                    records.some(
+                      (r) => r.service_record_id !== protectedRecordId,
+                    )
+                  }
                   onChange={toggleSelectAll}
                   disabled={records.length <= 1}
-                  title={records.length <= 1 ? "Nothing to multi-select" : "Select all deletable records"}
+                  title={
+                    records.length <= 1
+                      ? "Nothing to multi-select"
+                      : "Select all deletable records"
+                  }
                   aria-label="Select all service records"
                 />
               </th>
-              <th colSpan="2">SERVICES<br /><br /><span className="table-subtitle">(Inclusive Dates)</span></th>
+              <th colSpan="2">
+                SERVICES
+                <br />
+                <br />
+                <span className="table-subtitle">(Inclusive Dates)</span>
+              </th>
               <th colSpan="3">RECORD OF APPOINTMENT</th>
               <th>OFFICE ENTITY/DIVISION</th>
               <th>L/V ABS</th>
               <th>SEPARATION</th>
-              <th rowSpan="2" className="service-actions-header" aria-label="Row actions" />
+              <th
+                rowSpan="2"
+                className="service-actions-header"
+                aria-label="Row actions"
+              />
             </tr>
             <tr>
               <th>From</th>
@@ -375,12 +398,16 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
             </tr>
           </thead>
           <tbody>
-            {records.length === 0 ? (
-              <tr><td colSpan="10" className="empty-row">No service record available.</td></tr>
-            ) : records.map((record, recordIndex) => {
+            {records.map((record, recordIndex) => {
               const isEditing = editingId === record.service_record_id;
-              const isProtected = record.service_record_id === protectedRecordId;
-              const statusOptions = (dropdowns?.employmentStatuses || []).map((s) => ({ value: s.employment_status_id, label: s.employment_status_name }));
+              const isProtected =
+                record.service_record_id === protectedRecordId;
+              const statusOptions = (dropdowns?.employmentStatuses || []).map(
+                (s) => ({
+                  value: s.employment_status_id,
+                  label: s.employment_status_name,
+                }),
+              );
 
               return (
                 <tr
@@ -391,13 +418,17 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                   {isEditing ? (
                     <>
                       <td className="service-select-cell">
-                        <span className="service-row-number">{recordIndex + 1}</span>
+                        <span className="service-row-number">
+                          {recordIndex + 1}
+                        </span>
                       </td>
                       <td>
                         <DatePicker
                           type="date"
                           value={editValues.date_from}
-                          onChange={(event) => updateField("date_from", event.target.value)}
+                          onChange={(event) =>
+                            updateField("date_from", event.target.value)
+                          }
                           placeholder="Date From"
                           serviceRecordDate
                         />
@@ -406,34 +437,71 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                         <DatePicker
                           type="date"
                           value={editValues.date_to}
-                          onChange={(event) => updateField("date_to", event.target.value)}
+                          onChange={(event) =>
+                            updateField("date_to", event.target.value)
+                          }
                           placeholder="Date To"
                           serviceRecordDate
                         />
                       </td>
-                      <td><input type="text" value={editValues.designation} onChange={(event) => updateField("designation", event.target.value)} /></td>
+                      <td>
+                        <input
+                          type="text"
+                          value={editValues.designation}
+                          onChange={(event) =>
+                            updateField("designation", event.target.value)
+                          }
+                        />
+                      </td>
                       <td>
                         <ServiceComboField
                           value={editValues.employment_status_id}
                           options={statusOptions}
-                          onSelect={(v) => updateField("employment_status_id", v)}
+                          onSelect={(v) =>
+                            updateField("employment_status_id", v)
+                          }
                           ariaLabel="Employment status"
                           placeholder="Select"
                         />
                       </td>
-                      <td><input type="text" value={editValues.salary} onChange={(event) => updateField("salary", event.target.value)} /></td>
+                      <td>
+                        <input
+                          type="text"
+                          value={editValues.salary}
+                          onChange={(event) =>
+                            updateField("salary", event.target.value)
+                          }
+                        />
+                      </td>
                       <td>
                         <input
                           type="text"
                           value={editValues.place_name}
-                          onChange={(event) => updateField("place_name", event.target.value)}
+                          onChange={(event) =>
+                            updateField("place_name", event.target.value)
+                          }
                           aria-label="Place of assignment"
                           placeholder="Type station"
                         />
                       </td>
-                      <td><input type="text" value={editValues.leave_without_pay} onChange={(event) => updateField("leave_without_pay", event.target.value)} /></td>
+                      <td>
+                        <input
+                          type="text"
+                          value={editValues.leave_without_pay}
+                          onChange={(event) =>
+                            updateField("leave_without_pay", event.target.value)
+                          }
+                        />
+                      </td>
                       <td className="service-separation-edit-cell">
-                        <input type="text" value={editValues.separation_cause} onChange={(event) => updateField("separation_cause", event.target.value)} placeholder="Cause" />
+                        <input
+                          type="text"
+                          value={editValues.separation_cause}
+                          onChange={(event) =>
+                            updateField("separation_cause", event.target.value)
+                          }
+                          placeholder="Cause"
+                        />
                         <label className="service-oa-flag">
                           <button
                             type="button"
@@ -441,15 +509,26 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                             onClick={() => {
                               // Once flagged, the flag can only move to another
                               // record — it cannot be cleared here.
-                              if (!editValues.is_original_appointment) updateField("is_original_appointment", true);
+                              if (!editValues.is_original_appointment)
+                                updateField("is_original_appointment", true);
                             }}
-                            title={editValues.is_original_appointment ? "Original Appointment — moves by marking another record" : "Mark as Original Appointment"}
-                            aria-pressed={Boolean(editValues.is_original_appointment)}
+                            title={
+                              editValues.is_original_appointment
+                                ? "Original Appointment — moves by marking another record"
+                                : "Mark as Original Appointment"
+                            }
+                            aria-pressed={Boolean(
+                              editValues.is_original_appointment,
+                            )}
                             aria-label="Original Appointment"
                           >
                             <Flag
                               size={13}
-                              fill={editValues.is_original_appointment ? "currentColor" : "none"}
+                              fill={
+                                editValues.is_original_appointment
+                                  ? "currentColor"
+                                  : "none"
+                              }
                             />
                           </button>
                           Original Appointment
@@ -463,13 +542,23 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                           <input
                             type="checkbox"
                             className="service-row-checkbox"
-                            checked={selectedIds.includes(record.service_record_id)}
-                            onChange={() => toggleSelected(record.service_record_id)}
+                            checked={selectedIds.includes(
+                              record.service_record_id,
+                            )}
+                            onChange={() =>
+                              toggleSelected(record.service_record_id)
+                            }
                             disabled={isProtected}
-                            title={isProtected ? "Protected record — delete the other records first" : "Select for bulk delete"}
+                            title={
+                              isProtected
+                                ? "Protected record — delete the other records first"
+                                : "Select for bulk delete"
+                            }
                             aria-label={`Select service record ${record.service_record_id}`}
                           />
-                          <span className="service-row-number">{recordIndex + 1}</span>
+                          <span className="service-row-number">
+                            {recordIndex + 1}
+                          </span>
                         </div>
                       </td>
                       <td>{formatDate(record.date_from)}</td>
@@ -485,10 +574,24 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                   <td className="service-record-actions">
                     {isEditing ? (
                       <div className="service-record-edit-actions">
-                        <button type="button" className="service-action-save" onClick={saveEdit} disabled={saving} title="Save changes" aria-label="Save changes">
+                        <button
+                          type="button"
+                          className="service-action-save"
+                          onClick={saveEdit}
+                          disabled={saving}
+                          title="Save changes"
+                          aria-label="Save changes"
+                        >
                           <Check size={16} />
                         </button>
-                        <button type="button" className="service-action-cancel" onClick={cancelEdit} disabled={saving} title="Cancel editing" aria-label="Cancel editing">
+                        <button
+                          type="button"
+                          className="service-action-cancel"
+                          onClick={cancelEdit}
+                          disabled={saving}
+                          title="Cancel editing"
+                          aria-label="Cancel editing"
+                        >
                           <X size={16} />
                         </button>
                       </div>
@@ -501,7 +604,9 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                           title="Record actions"
                           aria-label="Record actions"
                           aria-haspopup="menu"
-                          aria-expanded={Boolean(contextMenu && contextMenu.record === record)}
+                          aria-expanded={Boolean(
+                            contextMenu && contextMenu.record === record,
+                          )}
                         >
                           <Ellipsis size={16} />
                         </button>
@@ -514,11 +619,21 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
           </tbody>
         </table>
 
+        {records.length === 0 && (
+          <div className="empty-service-message">
+            No service record available.
+          </div>
+        )}
+
         {contextMenu && (
           <div
             ref={contextMenuRef}
             className="employee-context-menu"
-            style={{ position: "fixed", left: contextMenu.x, top: contextMenu.y }}
+            style={{
+              position: "fixed",
+              left: contextMenu.x,
+              top: contextMenu.y,
+            }}
             onClick={(event) => event.stopPropagation()}
             onContextMenu={(event) => event.preventDefault()}
           >
@@ -529,20 +644,26 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                 setContextMenu(null);
               }}
             >
-              <span className="context-menu-icon"><Pencil size={15} /></span>
+              <span className="context-menu-icon">
+                <Pencil size={15} />
+              </span>
               <span>Edit</span>
             </button>
             <div className="context-menu-divider" />
             <button
               type="button"
               className="context-delete"
-              disabled={contextMenu.record.service_record_id === protectedRecordId}
+              disabled={
+                contextMenu.record.service_record_id === protectedRecordId
+              }
               onClick={() => {
                 setDeleteTarget(contextMenu.record);
                 setContextMenu(null);
               }}
             >
-              <span className="context-menu-icon"><Trash2 size={15} /></span>
+              <span className="context-menu-icon">
+                <Trash2 size={15} />
+              </span>
               <span>Delete</span>
             </button>
           </div>
