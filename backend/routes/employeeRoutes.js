@@ -4,6 +4,7 @@ const employeeController = require('../controllers/employeeController');
 const handleValidationErrors = require('../middleware/validate');
 const {
   createEmployeeRules,
+  bulkCreateEmployeesRules,
   updateEmployeeRules,
   appendServiceRecordRules,
   addPreviousServiceRecordsRules,
@@ -18,6 +19,7 @@ router.get('/employees/official', employeeController.getAllOfficialEmployees);
 router.get('/employees/contract', employeeController.getAllContractEmployees);
 router.get('/employees', employeeController.getAllEmployees);
 router.post('/employees', createEmployeeRules, handleValidationErrors, employeeController.createEmployee);
+router.post('/employees/bulk', bulkCreateEmployeesRules, handleValidationErrors, employeeController.bulkCreateEmployees);
 router.put('/employees/:id', updateEmployeeRules, handleValidationErrors, employeeController.updateEmployee);
 router.delete('/employees/:id', employeeIdParams, handleValidationErrors, employeeController.deleteEmployee);
 router.get('/employees/:id/service-record', employeeIdParams, handleValidationErrors, employeeController.getServiceRecordHistory);

@@ -231,6 +231,44 @@ exports.createEmployeeRules = [
   optionalIntegerRule('contractEmploymentTypeId', 'Contract employment type'),
 ];
 
+// POST /employees/bulk — validates { employees: [...] } by applying the same
+// per-field rules as createEmployeeRules to every item via wildcard paths.
+// Per-row value rules that depend on siblings (e.g. plantillaId is required
+// for Official but not Contract) are enforced in the controller, since the
+// wildcard rules here validate each field in isolation.
+exports.bulkCreateEmployeesRules = [
+  body('employees')
+    .isArray({ min: 1 }).withMessage('Provide at least one employee').bail()
+    .isArray({ max: 200 }).withMessage('A maximum of 200 employees can be created in one request'),
+  nameRule('employees.*.firstName', 'First name'),
+  optionalNameRule('employees.*.middleName', 'Middle name'),
+  nameRule('employees.*.lastName', 'Last name'),
+  optionRule('employees.*.sex', 'Sex', SEX_OPTIONS),
+  optionRule('employees.*.civilStatus', 'Civil status', CIVIL_STATUS_OPTIONS),
+  optionRule('employees.*.citizenship', 'Citizenship', CITIZENSHIP_OPTIONS),
+  dateOfBirthRule('employees.*.dateOfBirth'),
+  tinRule('employees.*.tin'),
+  tinRule('employees.*.tinNumber'),
+  emailRule('employees.*.emailAddress'),
+  mobileRule('employees.*.mobileNumber'),
+  addressRule('employees.*.residentialAddress'),
+  eligibilityRule('employees.*.eligibility'),
+  body('employees.*.employmentType')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isIn(EMPLOYMENT_TYPE_OPTIONS)
+    .withMessage('Please choose a valid employment type.'),
+  // Required-per-Official is checked in the controller; here we only enforce
+  // that a provided value is a valid id.
+  body('employees.*.plantillaId')
+    .optional({ values: 'falsy' })
+    .toInt()
+    .isInt().withMessage('Please choose a valid plantilla item.'),
+  stepRule('employees.*.step'),
+  isoDateRule('employees.*.dateHired', 'date hired'),
+  optionalIntegerRule('employees.*.contractEmploymentTypeId', 'Contract employment type'),
+];
+
 // PUT /employees/:id
 exports.updateEmployeeRules = [
   ...employeeIdParams,
