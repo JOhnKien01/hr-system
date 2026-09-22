@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import DashboardLoader from "../components/DashboardLoader";
-import AutoRefreshIndicator from "../components/AutoRefreshIndicator";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 
 import { Users, UserCheck, Briefcase, TrendingUp, Cake } from "lucide-react";
@@ -84,6 +83,16 @@ export default function Dashboard() {
   // Auto-refresh in the background (30s) without flashing the loader.
   const isRefreshing = useAutoRefresh(() => loadDashboard({ silent: true }));
 
+  useEffect(() => {
+  window.dispatchEvent(
+    new CustomEvent("dashboard-refresh-status", {
+      detail: {
+        active: isRefreshing,
+      },
+    })
+  );
+}, [isRefreshing]);
+
   const employeeStatusChart = {
     labels: employeeStatus.map((item) => item.label),
     datasets: [
@@ -129,7 +138,6 @@ export default function Dashboard() {
           <div>
             <h1>
               Human Resource Overview
-              <AutoRefreshIndicator active={isRefreshing} />
             </h1>
             <p>
               Workforce at a glance ·{" "}

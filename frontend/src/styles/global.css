@@ -797,12 +797,13 @@ body,
 
     font-style: italic;
 
-    color: var(--warning-color);
+    color: var(--danger-color);
 
-    background: var(--warning-bg);
+    background: var(--danger-bg);
 
-    border-radius: 4px;
+    border-radius:  6px;
 
-    padding: 1px 8px;
+    padding:5px 10px;
+
 
 }
