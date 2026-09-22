@@ -967,6 +967,7 @@ const [promoting, setPromoting] = useState(false);
         ================================================= */}
 
         {activeTab === "personal" && (
+          <div className="personal-info-content">
           <div className="profile-grid">
             {/* =================================================
                 PERSONAL INFORMATION
@@ -1229,6 +1230,7 @@ const [promoting, setPromoting] = useState(false);
                 </>
               )}
             </InfoCard>
+          </div>
           </div>
         )}
 

@@ -30,6 +30,8 @@
 .service-table-titlebar .page-title {
     margin: 0;
     padding-left: 16px;
+
+    color: var(--primary-color);
 }
 
 .service-table-titlebar .service-record-add-button {
@@ -45,7 +47,13 @@
     width: 100%;
     min-width: 0;
     table-layout: fixed;
-    border-collapse: collapse;
+
+    /* "separate" (instead of collapse) keeps each cell's
+       border attached to the cell, so the sticky header
+       carries its own grid lines while scrolling */
+    border-collapse: separate;
+    border-spacing: 0;
+
     background: var(--bg-secondary);
     color: var(--text-primary);
 
@@ -62,8 +70,8 @@
 .service-table th,
 .service-table td {
     border:
-        2px solid
-        var(--border-color);
+        1px solid
+        #000000;
 
     padding: 2px;
 
@@ -79,14 +87,49 @@
         border-color 0.3s ease;
 }
 
+
+/* ==========================================
+   DARK MODE - WHITE TABLE LINES
+========================================== */
+
+[data-theme="dark"] .service-table th,
+[data-theme="dark"] .service-table td {
+    border-color: #ffffff;
+}
+
 .service-actions-header,
 .service-record-actions {
-    width: 6%;
+    width: 4%;
     white-space: nowrap;
 }
 
 .service-col-select {
-    width: 34px;
+    /* Wide enough for checkbox (18px) + gap (6px) + row
+       number (16px) plus the 8px left padding without the
+       number spilling into the next column */
+    width: 60px;
+}
+
+.service-table th.service-col-select {
+    border-top: none;
+    border-left: none;
+    border-bottom: none;
+}
+
+/* Action column: fully borderless header and body cells */
+
+.service-table th.service-actions-header {
+    border: none;
+}
+
+.service-table td.service-record-actions {
+    border: none;
+}
+
+.service-table td.service-select-cell {
+    border-top: none;
+    border-left: none;
+    border-bottom: none;
 }
 
 .service-col-date {
@@ -96,13 +139,43 @@
 .service-select-cell {
     text-align: center;
     vertical-align: middle;
+
+    /* Keep the circle from hugging the left edge */
+    padding-left: 8px;
+}
+
+
+/* ==========================================
+   ROW NUMBER next to the checkbox
+========================================== */
+
+.service-select-wrap {
+    display: inline-flex;
+    align-items: center;
+
+    gap: 6px;
+}
+
+.service-row-number {
+    display: inline-block;
+
+    min-width: 16px;
+
+    color: var(--text-primary);
+
+    font-size: 12px;
+    font-weight: 600;
+
+    text-align: left;
+
+    white-space: nowrap;
 }
 
 .service-row-checkbox {
     appearance: none;
     -webkit-appearance: none;
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     margin: 0;
     border: 2px solid var(--border-color);
     border-radius: 50%;
@@ -117,7 +190,13 @@
 }
 
 .service-row-checkbox:hover:not(:disabled) {
-    border-color: #2563eb;
+    border-color: #000000;
+}
+
+/* Show the circle in black when hovering anywhere on the row */
+
+.service-table tbody tr:hover .service-row-checkbox:not(:checked):not(:disabled) {
+    border-color: #000000;
 }
 
 .service-row-checkbox:checked {
@@ -212,19 +291,19 @@
 }
 
 .service-col-station {
-    width: 13%;
-}
-
-.service-col-leave {
-    width: 7%;
-}
-
-.service-col-separation {
     width: 14%;
 }
 
+.service-col-leave {
+    width: 8%;
+}
+
+.service-col-separation {
+    width: 15%;
+}
+
 .service-col-actions {
-    width: 5.5%;
+    width: 2%;
 }
 
 .service-separation-edit-cell {
@@ -339,6 +418,65 @@
         background 0.15s ease,
         color 0.15s ease,
         border-color 0.15s ease;
+}
+
+/* ==========================================
+   THREE-DOTS ACTION BUTTON
+   Opens the Edit/Delete popup for the row
+========================================== */
+
+.service-action-menu {
+    opacity: 0;
+
+    transform: translateX(3px) scale(0.9);
+
+    transition:
+        opacity 0.12s ease,
+        transform 0.12s cubic-bezier(0.2, 0.9, 0.3, 1.2),
+        background 0.12s ease,
+        color 0.12s ease,
+        border-color 0.12s ease;
+}
+
+.service-table tbody tr:hover .service-action-menu,
+.service-action-menu[aria-expanded="true"] {
+    opacity: 1;
+
+    transform: translateX(0) scale(1);
+}
+
+.service-action-menu:hover {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+    border-color: var(--border-color);
+}
+
+.service-action-menu:active {
+    transform: translateX(0) scale(0.9);
+}
+
+/* Stagger the popup items as the menu opens */
+
+.employee-context-menu button {
+    animation: contextMenuItemIn 0.15s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+}
+
+.employee-context-menu button:nth-child(3) {
+    animation-delay: 0.035s;
+}
+
+@keyframes contextMenuItemIn {
+    from {
+        opacity: 0;
+
+        transform: translateX(4px);
+    }
+
+    to {
+        opacity: 1;
+
+        transform: translateX(0);
+    }
 }
 
 .service-row-actions .service-action-edit:hover {
@@ -544,15 +682,100 @@
     position: sticky;
     top: 0;
     z-index: 2;
+
+    /* Opaque backing that scrolls WITH the sticky header:
+       the translucent blue band cells composite over this
+       instead of over the rows sliding underneath, so no
+       body content or black lines bleed through. It also
+       gives the borderless select/actions cells the same
+       color as the body cells (td). */
+    background: var(--bg-secondary);
 }
 
-.service-table thead th {
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
-    font-weight: 600;
+/* ==========================================
+   HEADER ROW 1 — GROUP BAND
+   Same blue gradient band as the profile
+   info-card headers (Personal Information)
+========================================== */
+
+.service-table thead tr:first-child th {
+    padding: 8px 6px;
+
+    background: rgba(37, 99, 235, 0.14);
+    
+
+    color: var(--primary-color);
+
+    font-size: 12.5px;
+    font-weight: 700;
+
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+
+    vertical-align: middle;
+
     white-space: normal;
     overflow-wrap: break-word;
     line-height: 1.3;
+}
+
+/* ==========================================
+   HEADER ROW 2 — SUB HEADERS
+   Same gradient, slightly smaller text
+========================================== */
+
+.service-table thead tr:nth-child(2) th {
+    padding: 7px 6px;
+
+    background: linear-gradient(
+        180deg,
+        rgba(37, 99, 235, 0.14),
+        rgba(37, 99, 235, 0.03)
+    );
+
+    color: var(--primary-color);
+
+    font-size: 11.5px;
+    font-weight: 700;
+
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+
+    vertical-align: middle;
+
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.3;
+}
+
+/* Blue underline closing the header, like the
+   info-card header's 2px accent border */
+
+.service-table thead tr:first-child th {
+    border-top: 2px solid var(--primary-color);
+}
+
+/* The rowSpan cells (checkbox + actions) stay outside the
+   header bands — no background and no blue top border,
+   matching the body cells. Repeats tr:first-child to
+   out-specify the .service-table thead tr:first-child th
+   band rules. */
+
+.service-table thead tr:first-child th.service-col-select,
+.service-table thead tr:first-child th.service-actions-header {
+    background: transparent;
+
+    border-top: none;
+}
+
+/* Small caption under "SERVICES" */
+
+.service-table .table-subtitle {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+
+    opacity: 0.85;
 }
 
 
