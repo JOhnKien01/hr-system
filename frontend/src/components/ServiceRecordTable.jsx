@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Flag, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Flag, Ellipsis, Pencil, Plus, Trash2, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import "../styles/pages/Employees.css";
 import { deleteServiceRecord, getDropdownOptions, updateServiceRecord } from "../api/employeeApi";
@@ -94,6 +94,19 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
       document.removeEventListener("scroll", close, true);
     };
   }, [contextMenu]);
+
+  /* Opens the Edit/Delete popup from the three-dots button.
+     Clicking the dots again closes it. */
+
+  const openActionMenu = (event, record) => {
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    setContextMenu((previous) =>
+      previous
+        ? null
+        : { record, x: rect.right - 140, y: rect.bottom + 4 }
+    );
+  };
 
   useEffect(() => {
     if (!contextMenu || !contextMenuRef.current) return;
@@ -364,7 +377,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
           <tbody>
             {records.length === 0 ? (
               <tr><td colSpan="10" className="empty-row">No service record available.</td></tr>
-            ) : records.map((record) => {
+            ) : records.map((record, recordIndex) => {
               const isEditing = editingId === record.service_record_id;
               const isProtected = record.service_record_id === protectedRecordId;
               const statusOptions = (dropdowns?.employmentStatuses || []).map((s) => ({ value: s.employment_status_id, label: s.employment_status_name }));
@@ -377,7 +390,9 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                 >
                   {isEditing ? (
                     <>
-                      <td className="service-select-cell" />
+                      <td className="service-select-cell">
+                        <span className="service-row-number">{recordIndex + 1}</span>
+                      </td>
                       <td>
                         <DatePicker
                           type="date"
@@ -444,15 +459,18 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                   ) : (
                     <>
                       <td className="service-select-cell">
-                        <input
-                          type="checkbox"
-                          className="service-row-checkbox"
-                          checked={selectedIds.includes(record.service_record_id)}
-                          onChange={() => toggleSelected(record.service_record_id)}
-                          disabled={isProtected}
-                          title={isProtected ? "Protected record — delete the other records first" : "Select for bulk delete"}
-                          aria-label={`Select service record ${record.service_record_id}`}
-                        />
+                        <div className="service-select-wrap">
+                          <input
+                            type="checkbox"
+                            className="service-row-checkbox"
+                            checked={selectedIds.includes(record.service_record_id)}
+                            onChange={() => toggleSelected(record.service_record_id)}
+                            disabled={isProtected}
+                            title={isProtected ? "Protected record — delete the other records first" : "Select for bulk delete"}
+                            aria-label={`Select service record ${record.service_record_id}`}
+                          />
+                          <span className="service-row-number">{recordIndex + 1}</span>
+                        </div>
                       </td>
                       <td>{formatDate(record.date_from)}</td>
                       <td>{formatDateTo(record)}</td>
@@ -476,18 +494,16 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                       </div>
                     ) : (
                       <div className="service-row-actions">
-                        <button type="button" className="service-action-edit" onClick={() => startEdit(record)} title="Edit service record" aria-label="Edit service record">
-                          <Pencil size={15} />
-                        </button>
                         <button
                           type="button"
-                          className="service-action-delete"
-                          onClick={() => setDeleteTarget(record)}
-                          disabled={record.service_record_id === protectedRecordId}
-                          title={record.service_record_id === protectedRecordId ? "Protected record — delete the other records first" : "Delete service record"}
-                          aria-label="Delete service record"
+                          className="service-action-menu"
+                          onClick={(event) => openActionMenu(event, record)}
+                          title="Record actions"
+                          aria-label="Record actions"
+                          aria-haspopup="menu"
+                          aria-expanded={Boolean(contextMenu && contextMenu.record === record)}
                         >
-                          <Trash2 size={15} />
+                          <Ellipsis size={16} />
                         </button>
                       </div>
                     )}
