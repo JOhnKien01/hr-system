@@ -1,11 +1,14 @@
-//  FORCE PUBLIC DNS (Fixes the PH network ISP block)
-const dns = require('dns');
 const {testConnection} = require('./config/db');
-dns.setServers(['1.1.1.1', '8.8.8.8']); 
 
+// PH network ISP block workaround (opt-in): override the process-wide DNS
+// resolution with public resolvers. This is a blunt instrument that affects
+// every socket the process makes, so it only applies when explicitly enabled.
+if (process.env.FORCE_PUBLIC_DNS === '1') {
+  const dns = require('dns');
+  dns.setServers((process.env.PUBLIC_DNS || '1.1.1.1,8.8.8.8').split(','));
+}
 
 require('dotenv').config();
-console.log("DEBUG: The value of process.env.PORT is:", process.env.PORT);
 testConnection();
 const server = require('./app');
 

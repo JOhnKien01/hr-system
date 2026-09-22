@@ -1,3 +1,5 @@
+import { apiFetch } from "../utils/logger";
+
 const API_URL = import.meta.env.VITE_API_URL?.trim() || 'http://localhost:5000/api';
 
 async function extractError(response) {
@@ -9,7 +11,7 @@ async function extractError(response) {
 //      'areaCodes' | 'areaTypes' | 'positionLevels' | 'employmentStatuses'
 
 export async function createLookupEntry(key, data) {
-  const response = await fetch(`${API_URL}/lookups/${key}`, {
+  const response = await apiFetch(`${API_URL}/lookups/${key}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -19,7 +21,7 @@ export async function createLookupEntry(key, data) {
 }
 
 export async function updateLookupEntry(key, id, data) {
-  const response = await fetch(`${API_URL}/lookups/${key}/${id}`, {
+  const response = await apiFetch(`${API_URL}/lookups/${key}/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -29,7 +31,7 @@ export async function updateLookupEntry(key, id, data) {
 }
 
 export async function deleteLookupEntry(key, id) {
-  const response = await fetch(`${API_URL}/lookups/${key}/${id}`, {
+  const response = await apiFetch(`${API_URL}/lookups/${key}/${id}`, {
     method: 'DELETE',
   });
   if (!response.ok) throw new Error(await extractError(response));
@@ -39,7 +41,7 @@ export async function deleteLookupEntry(key, id) {
 // POST /lookups/:key/bulk — reuse-or-create entries; returns { id, name } pairs.
 // Used by the service record importer to auto-create missing statuses.
 export async function bulkCreateLookup(key, values) {
-  const response = await fetch(`${API_URL}/lookups/${key}/bulk`, {
+  const response = await apiFetch(`${API_URL}/lookups/${key}/bulk`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ values }),
