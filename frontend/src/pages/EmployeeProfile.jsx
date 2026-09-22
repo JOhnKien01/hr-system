@@ -21,6 +21,7 @@ import Promote from "../components/Promote";
 import PlantillaComboField from "../components/PlantillaComboField";
 import NotSpecified from "../components/NotSpecified";
 import EmptyStateLabel from "../components/EmptyStateLabel";
+import NotFound from "../pages/NotFound";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { formatDisplayDate } from "../utils/date";
 import { ARCHIVE_TYPES, addArchivedRecord } from "../utils/archiveStore";
@@ -322,7 +323,7 @@ const [promoting, setPromoting] = useState(false);
         });
       } catch (err) {
         if (!cancelled) {
-          setError(err.message);
+          setError(err);
         }
       } finally {
         if (!cancelled) {
@@ -750,6 +751,12 @@ const [promoting, setPromoting] = useState(false);
   // =========================================================
 
   if (error || !employeeData) {
+    // The employee doesn't exist (or was deleted) — render the
+    // app's 404 page instead of a bare error message.
+    if (error?.status === 404) {
+      return <NotFound backTo="/employees" backLabel="Back to Employees" />;
+    }
+
     return (
       <div className="employee-profile">
         <button
@@ -765,7 +772,7 @@ const [promoting, setPromoting] = useState(false);
             padding: 24,
           }}
         >
-          {error ? `Failed to load employee: ${error}` : "Employee not found."}
+          {error ? `Failed to load employee: ${error.message}` : "Employee not found."}
         </p>
       </div>
     );
