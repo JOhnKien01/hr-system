@@ -454,7 +454,9 @@
   /* Column width distribution (9 cols: select + 7 data + 1 action) */
   /* Select | Plantilla | Position | Name | OpUnit | Place | Sex | Status | Action */
   colgroup .col-select {
-    width: 3%;
+    /* Checkbox (16px) + gap (6px) + number (14px) + padding —
+       a percentage here would squeeze the pair onto two lines */
+    width: 60px;
   }
 
   colgroup .col-plantilla {
@@ -585,7 +587,10 @@
 
 .employee-select-header,
 .employee-select-cell {
-  width: 44px;
+  /* Wide enough for checkbox (16px) + gap (6px) + row
+     number (14px) plus padding, without the number
+     spilling into the next column */
+  width: 60px;
 
   padding-left: 12px !important;
 
@@ -622,6 +627,34 @@
     border-color 0.15s ease,
     box-shadow 0.15s ease,
     transform 0.15s ease;
+}
+
+/* Flex wrapper that keeps the checkbox and its row
+   number side by side, same pattern as the
+   service record table's .service-select-wrap */
+
+.employee-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Row number displayed next to the checkbox,
+   same pattern as the service record table */
+
+.employee-row-number {
+  display: inline-block;
+
+  min-width: 14px;
+
+  color: var(--text-primary);
+
+  font-size: 12px;
+  font-weight: 600;
+
+  text-align: left;
+
+  white-space: nowrap;
 }
 
 .employee-checkbox:hover:not(:disabled) {
@@ -1132,7 +1165,7 @@
 
   .employee-select-header,
   .employee-select-cell {
-    width: 36px;
+    width: 52px;
 
     padding-left: 6px !important;
 

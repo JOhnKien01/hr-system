@@ -136,6 +136,15 @@ export const router = createBrowserRouter([
             path: "/under-maintenance",
             element: <UnderMaintenance />,
           },
+
+          // CATCH-ALL UNKNOWN ROUTES (logged in)
+          // Rendered inside the layout so authenticated users
+          // still get the 404 page instead of being bounced to
+          // /dashboard by PublicRoute.
+          {
+            path: "*",
+            element: <NotFound />,
+          },
         ],
       },
     ],
