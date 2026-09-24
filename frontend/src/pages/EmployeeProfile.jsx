@@ -18,7 +18,6 @@ import InfoCard from "../components/InfoCard";
 import InfoRow from "../components/InfoRow";
 import ServiceRecord from "./ServiceRecord";
 import Promote from "../components/Promote";
-import PlantillaComboField from "../components/PlantillaComboField";
 import NotSpecified from "../components/NotSpecified";
 import EmptyStateLabel from "../components/EmptyStateLabel";
 import NotFound from "../pages/NotFound";
@@ -93,7 +92,7 @@ export default function EmployeeProfile() {
   // EDIT STATE
   // =========================================================
 
-  const [editingSection, setEditingSection] = useState(null); // "personal" | "plantilla" | "suspension" | "contact" | null
+  const [editingSection, setEditingSection] = useState(null); // "personal" | "contact" | null
   const isEditing = Boolean(editingSection);
 
   // =========================================================
@@ -101,9 +100,6 @@ export default function EmployeeProfile() {
   // =========================================================
 
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
-
-  const [showAddSuspensionConfirm, setShowAddSuspensionConfirm] =
-    useState(false);
 
   const [savingChanges, setSavingChanges] = useState(false);
 
@@ -386,49 +382,12 @@ const [promoting, setPromoting] = useState(false);
     handlePersonalChange(name, value);
   };
 
-  const handlePlantillaSelect = (value) => {
-    const item = plantillaItems.find((candidate) => String(candidate.plantilla_id) === String(value));
-    if (!item) {
-      setPlantillaData((previous) => ({ ...previous, plantillaId: "" }));
-      return;
-    }
-
-    setPlantillaData((previous) => ({
-      ...previous,
-      plantillaId: item.plantilla_id,
-      positionTitle: item.position_title || "",
-      salaryGrade: item.salary_grade_value || "",
-      area: item.area_name || item.area_code || "",
-      areaType: item.area_type_name || item.area_type_code || "",
-      positionLevel: item.position_level_name || item.position_level_code || "",
-      ppaAttribution: item.p_pa_attribute || "",
-      operatingUnit: item.operating_unit_name || "",
-      placeOfAssignment: item.plantilla_place_name || item.place_name || "",
-    }));
-  };
-
-  const plantillaLookupOptions = plantillaItems.map((item) => ({
-    value: item.plantilla_id,
-    label: `${item.office_code}-${item.position_code}-${item.item_number}-${item.plantilla_year}`,
-  }));
-
   // =========================================================
   // HANDLE CONTACT FIELD CHANGE
   // =========================================================
 
   const handleContactChange = (field, value) => {
     setContactData((previous) => ({
-      ...previous,
-      [field]: value,
-    }));
-  };
-
-  // =========================================================
-  // HANDLE SUSPENSION FIELD CHANGE
-  // =========================================================
-
-  const handleSuspensionChange = (field, value) => {
-    setSuspensionData((previous) => ({
       ...previous,
       [field]: value,
     }));
@@ -479,15 +438,6 @@ const [promoting, setPromoting] = useState(false);
   // =========================================================
 
   const handleSaveChanges = () => {
-    if (
-      editingSection === "suspension" &&
-      !suspensionHistory.some(hasSuspensionValues) &&
-      !hasSuspensionValues(suspension)
-    ) {
-      setShowAddSuspensionConfirm(true);
-      return;
-    }
-
     setShowSaveConfirm(true);
   };
 
@@ -495,51 +445,14 @@ const [promoting, setPromoting] = useState(false);
     setSavingChanges(true);
 
     try {
+      // Plantilla Information and Suspension are read-only on the
+      // profile, so only personal + contact data is submitted.
       const payload = {
         ...personalData,
         ...contactData,
-        plantillaId: plantillaData.plantillaId,
-        step: plantillaData.step,
-        start_date: suspensionData.start_date,
-        end_date: suspensionData.end_date,
-        suspension_remarks: suspensionData.remarks,
       };
 
       await editEmployee(id, payload);
-
-      if (editingSection === "suspension") {
-        const nextSuspensionEntry = {
-          start_date: suspensionData.start_date || null,
-          end_date: suspensionData.end_date || null,
-          remarks: suspensionData.remarks || "",
-        };
-
-        const nextHistory = [
-          nextSuspensionEntry,
-          ...suspensionHistory.filter(Boolean),
-        ];
-
-        setSuspensionHistory(nextHistory);
-        setEmployeeData((previous) =>
-          previous
-            ? {
-                ...previous,
-                suspension: nextHistory,
-              }
-            : previous,
-        );
-
-        const storedSuspensions = JSON.parse(
-          localStorage.getItem(SUSPENSION_STORAGE_KEY) || "{}",
-        );
-        localStorage.setItem(
-          SUSPENSION_STORAGE_KEY,
-          JSON.stringify({
-            ...storedSuspensions,
-            [id]: nextHistory,
-          }),
-        );
-      }
 
       const refreshed = await getEmployeeById(id);
 
@@ -549,7 +462,6 @@ const [promoting, setPromoting] = useState(false);
       setEditingSection(null);
 
       setShowSaveConfirm(false);
-      setShowAddSuspensionConfirm(false);
 
       setSuccessConfig({
         title: "Changes Saved",
@@ -1094,54 +1006,15 @@ const [promoting, setPromoting] = useState(false);
             ================================================= */}
 
             <InfoCard title="Plantilla Information">
-              {editingSection === "plantilla" ? (
-                <div className="profile-edit-field plantilla-item-edit-field">
-                  <label htmlFor="plantillaId">Plantilla Item No.</label>
-                  <PlantillaComboField
-                    label=""
-                    name="plantillaId"
-                    value={plantillaData.plantillaId}
-                    onSelect={(_, value) => handlePlantillaSelect(value)}
-                    options={plantillaLookupOptions}
-                  />
-                </div>
-              ) : (
-                <InfoRow label="Plantilla Item No." value={employee.plantillaNo} />
-              )}
-              <InfoRow label="Position Title" value={editingSection === "plantilla" ? plantillaData.positionTitle : employee.position} />
-              <InfoRow label="Salary Grade" value={editingSection === "plantilla" ? plantillaData.salaryGrade : employee.salaryGrade} />
-              <InfoRow label="Area" value={editingSection === "plantilla" ? plantillaData.area : employeeData.area_name} />
-              <InfoRow label="Area Type" value={editingSection === "plantilla" ? plantillaData.areaType : employee.type} />
-              <InfoRow label="Position Level" value={editingSection === "plantilla" ? plantillaData.positionLevel : employee.level} />
-              {editingSection === "plantilla" ? (
-                <div className="profile-edit-field">
-                  <label htmlFor="plantilla-step">Step</label>
-                  <Field
-                    id="plantilla-step"
-                    name="step"
-                    type="number"
-                    min="1"
-                    value={plantillaData.step}
-                    onChange={(event) =>
-                      setPlantillaData((previous) => ({
-                        ...previous,
-                        step: event.target.value,
-                      }))
-                    }
-                  />
-                </div>
-              ) : (
-                <InfoRow label="Step" value={employee.step} />
-              )}
-              <InfoRow label="Operating Unit" value={editingSection === "plantilla" ? plantillaData.operatingUnit : employee.operatingUnit} />
-              <InfoRow
-                label="Place of Assignment"
-                value={
-                  editingSection === "plantilla"
-                    ? plantillaData.placeOfAssignment || employee.assignment
-                    : employee.assignment
-                }
-              />
+              <InfoRow label="Plantilla Item No." value={employee.plantillaNo} />
+              <InfoRow label="Position Title" value={employee.position} />
+              <InfoRow label="Salary Grade" value={employee.salaryGrade} />
+              <InfoRow label="Area" value={employeeData.area_name} />
+              <InfoRow label="Area Type" value={employee.type} />
+              <InfoRow label="Position Level" value={employee.level} />
+              <InfoRow label="Step" value={employee.step} />
+              <InfoRow label="Operating Unit" value={employee.operatingUnit} />
+              <InfoRow label="Place of Assignment" value={employee.assignment} />
             </InfoCard>
 
             {/* =================================================
@@ -1246,23 +1119,18 @@ const [promoting, setPromoting] = useState(false);
             SERVICE HISTORY
         ================================================= */}
 
+        {/* Suspension details are read-only here — the edit and
+            add entry points were removed intentionally. */}
         {activeTab === "suspension" && (
           <Suspension
             suspension={suspension}
             suspensionData={suspensionData}
-            editing={editingSection === "suspension"}
-            onChange={handleSuspensionChange}
             formatDateValue={formatDateValue}
             hasSuspension={Boolean(
               hasSuspensionValues(suspension)
             )}
             suspensionHistory={suspensionHistory}
-              onRemove={handleRemoveSuspension}
-            onEditToggle={() =>
-              setEditingSection((current) =>
-                current === "suspension" ? null : "suspension",
-              )
-            }
+            onRemove={handleRemoveSuspension}
           />
         )}
 
@@ -1313,18 +1181,6 @@ const [promoting, setPromoting] = useState(false);
         busy={savingChanges}
         onConfirm={confirmSaveChanges}
         onCancel={() => setShowSaveConfirm(false)}
-      />
-
-      <ConfirmDialog
-        open={showAddSuspensionConfirm}
-        title="Add suspension?"
-        message="This will add a new suspension record to this employee's profile."
-        confirmLabel="Add Suspension"
-        cancelLabel="Cancel"
-        danger={false}
-        busy={savingChanges}
-        onConfirm={confirmSaveChanges}
-        onCancel={() => setShowAddSuspensionConfirm(false)}
       />
 
       {/* =====================================================
