@@ -139,15 +139,6 @@ export default function Dashboard() {
             <h1>
               Human Resource Overview
             </h1>
-            <p>
-              Workforce at a glance ·{" "}
-              {new Date().toLocaleDateString("en-US", {
-                weekday: "long",
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-              })}
-            </p>
           </div>
         </div>
 

@@ -7,10 +7,10 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 
+// Plantilla Information and Suspension are intentionally not editable
+// from the profile Update flow — only Personal and Contact remain.
 const EDIT_SECTIONS = [
   { key: "personal", label: "PERSONAL INFORMATION" },
-  { key: "plantilla", label: "PLANTILLA INFORMATION" },
-  { key: "suspension", label: "SUSPENSION" },
   { key: "contact", label: "CONTACT INFORMATION" },
 ];
 
