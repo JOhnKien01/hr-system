@@ -74,7 +74,7 @@ const initialFormData = {
   middleName: "",
   sex: "",
   civilStatus: "",
-  citizenship: "",
+  citizenship: "Filipino",
   dateOfBirth: "",
   tin: "",
   eligibility: "",

@@ -658,13 +658,13 @@
 }
 
 .employee-checkbox:hover:not(:disabled) {
-  border-color: #000000;
+  border-color: #223af4;
 }
 
 /* Show the circle in black when hovering anywhere on the row */
 
 .employee-row:hover .employee-checkbox:not(:checked):not(:disabled) {
-  border-color: #000000;
+  border-color: #2600fe;
 }
 
 .employee-checkbox:checked {

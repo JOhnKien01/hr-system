@@ -134,7 +134,7 @@ export default function ContractServiceAddForm({
 
     sex: "",
     civil_status: "",
-    citizenship: "",
+    citizenship: "Filipino",
     date_of_birth: "",
 
     tin_id: "",
