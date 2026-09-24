@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ClipboardPaste, FileUp, Flag, Plus, Trash2, X } from "lucide-react";
+import { FileUp, Flag, Plus, Trash2, X } from "lucide-react";
 
 import { getDropdownOptions } from "../api/employeeApi";
 import { parseServiceRecordText } from "../utils/serviceRecordImport";
@@ -532,8 +532,6 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
                 className="previous-service-paste-hint"
                 title="Copy a table from Excel or Google Sheets, then press Ctrl+V inside this window"
               >
-                <ClipboardPaste size={14} />
-                Ctrl+V to import
               </span>
 
               <label
