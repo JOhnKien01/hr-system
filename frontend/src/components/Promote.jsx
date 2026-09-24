@@ -489,6 +489,16 @@ export default function PromoteForm({
       employee?.status
     );
 
+  // Default the promotion's employment status to "Permanent" (the usual
+  // post-promotion status), keeping the combo field editable. Falls back
+  // to the employee's current status when "Permanent" is not offered.
+  const getDefaultEmploymentStatus = () => {
+    const permanent = (dropdowns?.employmentStatuses || []).find(
+      (s) => s.employment_status_name?.trim().toLowerCase() === "permanent"
+    );
+    return permanent?.employment_status_name || getEmployeeEmploymentStatus();
+  };
+
   const getEmployeePlaceName = () =>
     getValue(
       employee?.place_name,
@@ -637,7 +647,7 @@ export default function PromoteForm({
     placeOfAssignment: "",
     originalAppointmentDate: getEmployeeOriginalAppointmentDate(),
     lastPromotionDate: getSuggestedPromotionDate(),
-    employmentStatus: getEmployeeEmploymentStatus(),
+    employmentStatus: getDefaultEmploymentStatus(),
   });
 
   const [formData, setFormData] =
@@ -674,6 +684,21 @@ export default function PromoteForm({
       cancelled = true;
     };
   }, []);
+
+  // The "Permanent" default can only be resolved once the status
+  // dropdowns finish loading, so fill it in here if the field is
+  // still blank (mounted form keeps whatever the user already chose).
+  useEffect(() => {
+    const defaultStatus = getDefaultEmploymentStatus();
+    if (defaultStatus) {
+      setFormData((prev) =>
+        prev.employmentStatus
+          ? prev
+          : { ...prev, employmentStatus: defaultStatus }
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dropdowns]);
 
   /* =========================================================
      PLANTILLA ITEMS
@@ -977,7 +1002,7 @@ export default function PromoteForm({
       lastPromotionDate: "",
 
       employmentStatus:
-        getEmployeeEmploymentStatus(),
+        getDefaultEmploymentStatus(),
     });
   };
 

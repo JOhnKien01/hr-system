@@ -1,9 +1,6 @@
 import "../styles/components/DashboardLoader.css";
 
-export default function OverviewLoader({
-  title = "Loading Overview...",
-  message = "Please wait while the information is loading.",
-}) {
+export default function OverviewLoader () {
   return (
     <div className="loader">
 
@@ -12,8 +9,7 @@ export default function OverviewLoader({
       ========================================== */}
 
  <div className="loader-header">
-  <div className="loader-skeleton loader-title">{title}</div>
-  <div className="loader-skeleton loader-message"> {message}</div>
+
 </div>
 
       {/* ==========================================
