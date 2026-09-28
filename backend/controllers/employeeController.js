@@ -1,5 +1,6 @@
 const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
+const { MODULES, actionMethod, actionSeverity, shortName, logEmployeeEvent, logSystemEvent } = require('../utils/auditLogger');
 
 const log = createLogger('employee');
 
@@ -18,6 +19,57 @@ function nullableSalary(value) {
 
 function nullableDate(value) {
   return value && String(value).trim() ? value : null;
+}
+
+// Normalizes a TIN for comparison: digits only ("123-456-789" → "123456789").
+// Mirrors the frontend's buildPayload() TIN normalization so a TIN entered
+// with dashes can never collide with the same TIN entered without them.
+function normalizeTin(value) {
+  return value ? String(value).replace(/\D/g, '') : '';
+}
+
+// Pre-insert/pre-update uniqueness guard for TINs. Returns the duplicate
+// employee's name (or true when the name can't be resolved) if another
+// non-deleted personnel row already holds the same normalized TIN, else null.
+// Runs inside the caller's connection/transaction so the check and the write
+// commit or roll back together.
+async function findDuplicateTin(connection, tin, excludePersonnelId = null) {
+  const digits = normalizeTin(tin);
+  if (!digits) return null; // empty/absent TIN is always allowed
+  const params = [digits];
+  let excludeClause = '';
+  if (excludePersonnelId) {
+    excludeClause = ' AND personnel_id <> ?';
+    params.push(excludePersonnelId);
+  }
+  const [rows] = await connection.query(
+    `SELECT personnel_id, first_name, middle_name, last_name
+     FROM personnel
+     WHERE deleted_at IS NULL
+       AND REPLACE(REPLACE(REPLACE(COALESCE(tin_number, ''), '-', ''), ' ', ''), ',', '') = ?${excludeClause}
+     LIMIT 1`,
+    params
+  );
+  if (!rows.length) return null;
+  const row = rows[0];
+  const fullName = [row.first_name, row.middle_name, row.last_name].filter(Boolean).join(' ');
+  return fullName || true;
+}
+
+// Builds the friendly duplicate-TIN validation error message.
+function duplicateTinError(duplicate) {
+  return typeof duplicate === 'string' && duplicate
+    ? `This TIN is already registered to employee "${duplicate}".`
+    : 'This TIN is already registered to another employee.';
+}
+
+// Custom error used for duplicate-TIN rejections so callers can respond with
+// 409 (conflict) instead of a generic 500.
+class DuplicateTinError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'DuplicateTinError';
+  }
 }
 
 // Shared SELECT that joins a personnel row with employment, plantilla,
@@ -177,6 +229,13 @@ exports.getEmployeeById = async (req, res) => {
 // connection so it can be reused by both POST /employees and the bulk
 // endpoint. Throws on failure; returns the new personnel_id.
 async function createOneEmployee(connection, b) {
+  // 0) Uniqueness pre-check: reject the row before touching the database if
+  //    another active employee already holds this TIN.
+  const duplicateTin = await findDuplicateTin(connection, b.tinNumber || b.tin);
+  if (duplicateTin) {
+    throw new DuplicateTinError(duplicateTinError(duplicateTin));
+  }
+
   // 1) Base personnel row.
   const [personnel] = await connection.query(
     `INSERT INTO personnel
@@ -246,8 +305,30 @@ exports.createEmployee = async (req, res) => {
     await connection.commit();
     log.info('create_employee_ok', { personnelId, employmentType: b.employmentType || 'Official' });
     res.status(201).json({ message: 'Employee created successfully', personnelId });
+
+    // Audit trail (fire-and-forget): recorded AFTER the response is sent so
+    // a slow/failed audit insert never delays or breaks the create itself.
+    const actor = req.headers['x-actor'] || 'System';
+    const employeeName = [b.firstName, b.lastName].filter(Boolean).join(' ');
+    logEmployeeEvent({
+      personnelId,
+      employeeName,
+      action: b.employmentType === 'Contract' ? 'added contract of service' : 'added employee record',
+      category: b.employmentType === 'Contract' ? MODULES.contract : MODULES.employee,
+      newValue: employeeName,
+      actor,
+    });
   } catch (err) {
     await connection.rollback();
+    // Duplicate TIN → 409 with a field error the form can show inline on the
+    // TIN input, consistent with handleValidationErrors' { error, fields } shape.
+    if (err instanceof DuplicateTinError || err.code === 'ER_DUP_ENTRY') {
+      log.warn('create_employee_duplicate_tin', {});
+      return res.status(409).json({
+        error: err instanceof DuplicateTinError ? err.message : 'This TIN is already registered to another employee.',
+        fields: { tin: err instanceof DuplicateTinError ? err.message : 'This TIN is already registered to another employee.' },
+      });
+    }
     log.error('create_employee_failed', { error: formatError(err) });
     res.status(500).json({ error: err.message });
   }
@@ -281,6 +362,14 @@ exports.bulkCreateEmployees = async (req, res) => {
     }
 
     await connection.commit();
+
+    // One summary audit entry for the whole batch (avoids 200 single rows).
+    const bulkActor = req.headers['x-actor'] || 'System';
+    await logSystemEvent({
+      action: 'bulk import employees',
+      description: `Imported ${created.length} of ${employees.length} employee(s)`,
+      actor: bulkActor,
+    });
 
     log.info('bulk_create_employees_ok', {
       requested: employees.length,
@@ -393,6 +482,19 @@ exports.deleteEmployee = async (req, res) => {
     }
     log.info('delete_employee_ok', { employeeId: req.params.id, softDelete: true });
     res.json({ message: 'Employee deleted successfully' });
+
+    const [rows] = await pool.query(
+      'SELECT first_name, last_name FROM personnel WHERE personnel_id = ?',
+      [req.params.id]
+    );
+    const row = rows[0];
+    logEmployeeEvent({
+      personnelId: req.params.id,
+      action: 'removed employee record',
+      category: MODULES.employee,
+      oldValue: row ? `${row.first_name} ${row.last_name}` : `Employee #${req.params.id}`,
+      actor: req.headers['x-actor'] || 'System',
+    });
   } catch (err) {
     log.error('delete_employee_failed', { employeeId: req.params.id, error: formatError(err) });
     res.status(500).json({ error: err.message });
@@ -406,6 +508,23 @@ exports.deleteEmployee = async (req, res) => {
 exports.updateEmployee = async (req, res) => {
   try {
     const b = req.body;
+    // 0) Uniqueness pre-check: reject the change if another active employee
+    //    already holds this TIN (the employee's own row is excluded).
+    const duplicateTin = await findDuplicateTin(pool, b.tin || b.tin_number, req.params.id);
+    if (duplicateTin) {
+      const message = duplicateTinError(duplicateTin);
+      log.warn('update_employee_duplicate_tin', { employeeId: req.params.id });
+      return res.status(409).json({ error: message, fields: { tin: message } });
+    }
+
+    // Snapshot the employee's name + current values BEFORE the update so the
+    // audit entry can show who was changed and which fields moved.
+    const [beforeRows] = await pool.query(
+      'SELECT first_name, middle_name, last_name, sex, date_of_birth, civil_status, citizenship, tin_number FROM personnel WHERE personnel_id = ?',
+      [req.params.id]
+    );
+    const before = beforeRows[0];
+
     // 1) Update basic personnel fields.
     const [result] = await pool.query(`UPDATE personnel SET
         first_name = ?, middle_name = ?, last_name = ?, sex = ?, date_of_birth = ?,
@@ -444,7 +563,53 @@ exports.updateEmployee = async (req, res) => {
     }
     log.info('update_employee_ok', { employeeId: req.params.id, plantillaReassigned: Boolean(b.plantillaId) });
     res.json({ message: 'Employee updated successfully' });
+
+    // Audit trail: derive the changed-field list from the before/after rows.
+    if (before) {
+      const FIELD_LABELS = {
+        first_name: 'First Name',
+        middle_name: 'Middle Name',
+        last_name: 'Last Name',
+        sex: 'Sex',
+        date_of_birth: 'Date of Birth',
+        civil_status: 'Civil Status',
+        citizenship: 'Citizenship',
+        tin_number: 'TIN',
+      };
+      const after = {
+        first_name: b.first_name,
+        middle_name: b.middle_name || null,
+        last_name: b.last_name,
+        sex: b.sex,
+        date_of_birth: b.date_of_birth,
+        civil_status: b.civil_status_code || null,
+        citizenship: b.citizenship_code || null,
+        tin_number: b.tin || null,
+      };
+      const changedFields = Object.keys(FIELD_LABELS).filter(
+        (key) => String(before[key] ?? '') !== String(after[key] ?? '')
+      );
+      const employeeName = [before.first_name, before.middle_name, before.last_name]
+        .filter(Boolean).join(' ');
+      logEmployeeEvent({
+        personnelId: req.params.id,
+        employeeName,
+        action: 'updated employee profile',
+        category: MODULES.employee,
+        newValue: changedFields.length
+          ? changedFields.map((key) => FIELD_LABELS[key]).join(', ')
+          : 'No field changes',
+        actor: req.headers['x-actor'] || 'System',
+      });
+    }
   } catch (err) {
+    // Safety net for the race window between the pre-check and the UPDATE —
+    // also covers a DB-level UNIQUE constraint on tin_number if one exists.
+    if (err.code === 'ER_DUP_ENTRY') {
+      log.warn('update_employee_duplicate_tin', { employeeId: req.params.id, source: 'db_constraint' });
+      const message = 'This TIN is already registered to another employee.';
+      return res.status(409).json({ error: message, fields: { tin: message } });
+    }
     log.error('update_employee_failed', { employeeId: req.params.id, error: formatError(err) });
     res.status(500).json({ error: err.message });
   }
@@ -625,9 +790,21 @@ exports.appendServiceRecord = async (req, res) => {
       salary,
     });
     res.status(201).json({ message: 'Service record appended successfully' });
-  } catch (err) {
-    await connection.rollback();
-    log.error('append_service_record_failed', { employeeId: req.params.id, error: formatError(err) });
+
+    // Audit trail: promotion / step increment / new service entry.
+    const [empRows] = await pool.query(
+      'SELECT first_name, middle_name, last_name FROM personnel WHERE personnel_id = ?',
+      [req.params.id]
+    );
+    const emp = empRows[0];
+    logEmployeeEvent({
+      personnelId: req.params.id,
+      employeeName: emp ? `${emp.first_name} ${emp.last_name}` : `Employee #${req.params.id}`,
+      action: b.plantillaId ? 'promotion approved' : 'service record updated',
+      category: MODULES.serviceRecord,
+      newValue: `${designation || 'Position unchanged'} — effective ${dateFrom}`,
+      actor: req.headers['x-actor'] || 'System',
+    });
     res.status(500).json({ error: err.message });
   } finally {
     connection.release();
