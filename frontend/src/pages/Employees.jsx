@@ -4,6 +4,7 @@ import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
 import EmployeeToolbar from "../components/EmployeeToolbar";
 import EmployeeLoader from "../components/EmployeeLoader";
+import ConfirmDialog from "../components/ConfirmDialog";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
@@ -11,20 +12,14 @@ import EmptyStateLabel from "../components/EmptyStateLabel";
 import { getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { cleanDisplayLabel, formatEmployeeName, employeeNameSortKey } from "../utils/display";
 
-import { Trash2, X } from "lucide-react";
+import { Archive, Trash2, X } from "lucide-react";
 
 import {
   getAllEmployees,
   getDropdownOptions,
-  deleteEmployee,
 } from "../api/employeeApi";
 
-import {
-  ARCHIVE_TYPES,
-  addArchivedRecord,
-  getRestoredRecords,
-  removeRestoredRecord,
-} from "../utils/archiveStore";
+import { trashEmployee, archiveEmployee } from "../api/recordStateApi";
 
 import { Helmet } from "react-helmet-async";
 
@@ -109,6 +104,14 @@ export default function EmployeesPage() {
   // the per-row (hover trash icon) flow with the right count.
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
+  // ── ARCHIVE (preserves the record as historical data) ──
+  // Separate flow from Delete (→ Trash Bin): archived employees keep all
+  // data + service history and are restorable from the Archive page.
+  const [employeeToArchive, setEmployeeToArchive] = useState(null);
+  const [showArchiveRowConfirm, setShowArchiveRowConfirm] = useState(false);
+  const [showBulkArchiveConfirm, setShowBulkArchiveConfirm] = useState(false);
+  const [archivingRow, setArchivingRow] = useState(false);
+
   // ==========================================
   // MULTIPLE ARCHIVE STATE
   //
@@ -155,25 +158,13 @@ export default function EmployeesPage() {
     try {
       const data = await getAllEmployees();
 
-      // Restored employees have no un-delete endpoint on the backend,
-      // so they only exist as snapshots. Merge any restored record that
-      // isn't already in the live data back into the table so it
-      // reappears on this page after being restored from the Archive.
-      const restoredEmployees = getRestoredRecords(
-        ARCHIVE_TYPES.EMPLOYEE,
-      ).filter(
-        (restoredEmployee) =>
-          !data.some(
-            (liveEmployee) =>
-              String(liveEmployee.employee_id) ===
-              String(restoredEmployee.employee_id),
-          ),
-      );
-
-      const combined = [...data, ...restoredEmployees];
+      // The backend already excludes archived and trashed employees from
+      // the active list, so no client-side snapshot merging is needed —
+      // restoring a record simply flips its state on the server and it
+      // reappears here on the next fetch.
 
       const storedSuspensions = getStoredSuspensions();
-      const employeesWithSuspensions = combined.map((employee) => {
+      const employeesWithSuspensions = data.map((employee) => {
         const employeeWithSuspension = {
           ...employee,
           suspension:
@@ -266,21 +257,11 @@ export default function EmployeesPage() {
     setDeletingIds((prev) => new Set(prev).add(employeeId));
 
     try {
-      // Snapshot the employee for the Archive page before the record
-      // leaves the active list (restore flow reads this snapshot).
-      const employeeToArchive = employees.find(
-        (employee) => employee.employee_id === employeeId,
-      );
-
-      if (employeeToArchive) {
-        // If this record was previously restored, drop its restored
-        // snapshot so it doesn't sit in two lists at once.
-        removeRestoredRecord(ARCHIVE_TYPES.EMPLOYEE, employeeId);
-
-        addArchivedRecord(ARCHIVE_TYPES.EMPLOYEE, employeeToArchive);
-      }
-
-      await deleteEmployee(employeeId);
+      // Moving to the Trash Bin is a server-side state change now — the
+      // record (with all its service history) stays in the database and can
+      // be restored from the Trash Bin page or permanently deleted there.
+      await trashEmployee(employeeId);
+      setArchiveResult({ action: "delete", archived: 1, failed: 0 });
 
       setEmployees((currentEmployees) =>
         currentEmployees.filter(
@@ -302,6 +283,98 @@ export default function EmployeesPage() {
         return next;
       });
     }
+  };
+
+  // ==========================================
+  // ARCHIVE EMPLOYEE (single row)
+  //
+  // Archived = historical/reference state: everything stays in the
+  // database (unlike Delete which moves to the Trash Bin) and the
+  // record can be restored from the Archive page later.
+  // ==========================================
+
+  const handleArchiveEmployee = async (employeeId) => {
+    setDeletingIds((prev) => new Set(prev).add(employeeId));
+    setArchivingRow(true);
+
+    try {
+      await archiveEmployee(employeeId);
+
+      setEmployees((currentEmployees) =>
+        currentEmployees.filter(
+          (employee) => employee.employee_id !== employeeId,
+        ),
+      );
+
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(employeeId);
+        return next;
+      });
+
+      setArchiveResult({ action: "archive", archived: 1, failed: 0 });
+    } catch (err) {
+      alert(`Failed to archive employee: ${err.message}`);
+    } finally {
+      setDeletingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(employeeId);
+        return next;
+      });
+      setArchivingRow(false);
+      setShowArchiveRowConfirm(false);
+      setEmployeeToArchive(null);
+    }
+  };
+
+  // ==========================================
+  // BULK ARCHIVE SELECTED
+  //
+  // Same per-row loop as the bulk delete: one
+  // failure doesn't discard the rest — successful
+  // IDs leave the list, failed ones stay selected
+  // so the user can retry.
+  // ==========================================
+
+  const confirmBulkArchive = async () => {
+    const targetIds = Array.from(selectedIds);
+
+    setArchivingSelected(true);
+    setDeletingIds((prev) => new Set([...prev, ...targetIds]));
+
+    const archivedIds = [];
+    const failedIds = [];
+
+    for (const employeeId of targetIds) {
+      try {
+        // Archiving is a server-side state change — data + service history
+        // are fully preserved and the record shows on the Archive page.
+        await archiveEmployee(employeeId);
+        archivedIds.push(employeeId);
+      } catch (err) {
+        console.error(`Failed to archive employee ${employeeId}:`, err);
+        failedIds.push(employeeId);
+      }
+    }
+
+    setEmployees((currentEmployees) =>
+      currentEmployees.filter(
+        (employee) => !archivedIds.includes(employee.employee_id),
+      ),
+    );
+
+    setDeletingIds((prev) => {
+      const next = new Set(prev);
+      targetIds.forEach((employeeId) => next.delete(employeeId));
+      return next;
+    });
+
+    setSelectedIds(new Set(failedIds));
+
+    setArchivingSelected(false);
+    setShowBulkArchiveConfirm(false);
+
+    setArchiveResult({ action: "archive", archived: archivedIds.length, failed: failedIds.length });
   };
 
   // ==========================================
@@ -504,22 +577,11 @@ export default function EmployeesPage() {
 
     for (const employeeId of targetIds) {
       try {
-        const employeeToArchive = employees.find(
-          (employee) => employee.employee_id === employeeId,
-        );
-
-        if (employeeToArchive) {
-          // If this record was previously restored, drop its restored
-          // snapshot so it doesn't sit in two lists at once.
-          removeRestoredRecord(ARCHIVE_TYPES.EMPLOYEE, employeeId);
-
-          addArchivedRecord(ARCHIVE_TYPES.EMPLOYEE, employeeToArchive);
-        }
-
-        await deleteEmployee(employeeId);
+        // Bulk path also moves records to the Trash Bin server-side.
+        await trashEmployee(employeeId);
         archivedIds.push(employeeId);
       } catch (err) {
-        console.error(`Failed to archive employee ${employeeId}:`, err);
+        console.error(`Failed to move employee ${employeeId} to Trash Bin:`, err);
         failedIds.push(employeeId);
       }
     }
@@ -542,6 +604,7 @@ export default function EmployeesPage() {
     setShowArchiveConfirm(false);
 
     setArchiveResult({
+      action: "delete",
       archived: archivedIds.length,
       failed: failedIds.length,
     });
@@ -746,6 +809,20 @@ export default function EmployeesPage() {
                     Clear
                   </button>
 
+                  {/* Archive selected — historical preservation */}
+                  <button
+                    type="button"
+                    className="employees-bulk-archive employees-bulk-archive-btn"
+                    onClick={() => setShowBulkArchiveConfirm(true)}
+                    disabled={archivingSelected}
+                  >
+                    <Archive size={15} />
+                    {archivingSelected
+                      ? "Archiving…"
+                      : `Archive ${selectedCount}`}
+                  </button>
+
+                  {/* Delete selected — moves to the Trash Bin */}
                   <button
                     type="button"
                     className="employees-bulk-archive"
@@ -785,6 +862,10 @@ export default function EmployeesPage() {
                   setEmployeeToDelete(employee);
                   setShowDeleteConfirm(true);
                 }}
+                onArchive={(employee) => {
+                  setEmployeeToArchive(employee);
+                  setShowArchiveRowConfirm(true);
+                }}
                 deletingIds={deletingIds}
                 selectedIds={selectedIds}
                 onToggleSelect={toggleSelect}
@@ -804,9 +885,10 @@ export default function EmployeesPage() {
             )}
 
             {/* ==================================
-              DELETE VERIFICATION (single row
+              DELETE VERIFICATION — moves the
+              record to the TRASH BIN (single row
               via hover trash icon, and bulk via
-              checkbox selection)
+              checkbox selection).
               Type-to-confirm, so a multi-record
               action can't fire by accident.
           ================================== */}
@@ -825,10 +907,10 @@ export default function EmployeesPage() {
               }
               bodyText={
                 showDeleteConfirm && employeeToDelete
-                  ? `You're about to delete ${employeeToDelete.full_name}. The record will be removed from the active employee list along with their service and suspension records.`
+                  ? `You're about to delete ${employeeToDelete.full_name}. The record will be moved to the Trash Bin — restore or permanently delete it there.`
                   : `You're about to delete ${selectedCount} ${
                       selectedCount === 1 ? "employee record" : "employee records"
-                    }. They will be removed from the active employee list along with their service and suspension records.`
+                    }. They will be moved to the Trash Bin — restore or permanently delete them there.`
               }
               confirmWord="delete"
               confirmLabel="Delete"
@@ -851,27 +933,81 @@ export default function EmployeesPage() {
                 setEmployeeToDelete(null);
               }}
             />
+
+            {/* ==================================
+              ARCHIVE VERIFICATION — single row
+              via the hover archive icon.
+              Preserves the record as historical
+              data; restorable from the Archive
+              page. Not a delete.
+          ================================== */}
+
+            <ConfirmDialog
+              open={showArchiveRowConfirm}
+              title={`Archive ${employeeToArchive?.full_name ?? "employee"}?`}
+              message={
+                employeeToArchive
+                  ? `${employeeToArchive.full_name} will be moved to the Archive. All information and service history are preserved, and the record can be restored to the active list at any time.`
+                  : ""
+              }
+              confirmLabel="Archive"
+              cancelLabel="Cancel"
+              danger={false}
+              busy={archivingRow}
+              onConfirm={() => {
+                if (employeeToArchive) {
+                  handleArchiveEmployee(employeeToArchive.employee_id);
+                }
+              }}
+              onCancel={() => {
+                setShowArchiveRowConfirm(false);
+                setEmployeeToArchive(null);
+              }}
+            />
+
+            {/* ==================================
+              BULK ARCHIVE VERIFICATION
+              (checkbox selection → Archive)
+          ================================== */}
+
+            <ConfirmDialog
+              open={showBulkArchiveConfirm}
+              title={`Archive ${selectedCount} ${
+                selectedCount === 1 ? "employee record" : "employee records"
+              }?`}
+              message={`They will be moved to the Archive with all information and service history preserved, and can be restored to the active list at any time.`}
+              confirmLabel="Archive"
+              cancelLabel="Cancel"
+              danger={false}
+              busy={archivingSelected}
+              onConfirm={confirmBulkArchive}
+              onCancel={() => setShowBulkArchiveConfirm(false)}
+            />
           </div>
         </div>
       )}
 
       {/* ======================================
-          ARCHIVE RESULT
+          ACTION RESULT (archive vs delete)
       ====================================== */}
 
       <SuccessModal
         open={Boolean(archiveResult)}
-        title="Records Deleted"
+        title={archiveResult?.action === "archive" ? "Moved to Archive" : "Moved to Trash Bin"}
         message={
           archiveResult
             ? archiveResult.failed > 0
-              ? `${archiveResult.archived} deleted, ${archiveResult.failed} could not be deleted.`
-              : `${archiveResult.archived} ${
-                  archiveResult.archived === 1 ? "record has" : "records have"
-                } been deleted and moved to the Archive page.`
+              ? `${archiveResult.archived} ${archiveResult.action === "archive" ? "archived" : "moved"}, ${archiveResult.failed} could not be processed.`
+              : archiveResult.action === "archive"
+                ? `${archiveResult.archived} ${
+                    archiveResult.archived === 1 ? "record has" : "records have"
+                  } been moved to the Archive with all data preserved. Restore them from the Archive page.`
+                : `${archiveResult.archived} ${
+                    archiveResult.archived === 1 ? "record has" : "records have"
+                  } been moved to the Trash Bin. Restore or permanently delete them there.`
             : ""
         }
-        autoCloseMs={2000}
+        autoCloseMs={2500}
         onClose={() => setArchiveResult(null)}
       />
     </>

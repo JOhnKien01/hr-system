@@ -16,6 +16,7 @@ import NotFound from "../pages/NotFound";
 import ContractOfService from "../pages/ContractofService";
 import ContractServiceProfile from "../pages/ContractServiceProfile";
 import ArchivePage from "../pages/Archive";
+import TrashBin from "../pages/TrashBin";
 import Register from "../pages/Register";
 
 import PublicRoute from "../routes/publicroute";
@@ -99,6 +100,12 @@ export const router = createBrowserRouter([
           {
             path: "/archive",
             element: <ArchivePage />,
+          },
+
+          // TRASH BIN
+          {
+            path: "/trash-bin",
+            element: <TrashBin />,
           },
 
           // HISTORY
