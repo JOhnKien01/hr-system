@@ -1,11 +1,10 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import {
   DatabaseBackup,
   RefreshCw,
   Search,
   Server,
-  UsersRound,
   UserPlus,
   UserCog,
   UserMinus,
@@ -15,7 +14,6 @@ import {
   Download,
   ChevronDown,
   ChevronUp,
-  Calendar,
   Activity,
   ShieldCheck,
   AlertTriangle,
@@ -25,257 +23,70 @@ import {
   ChevronRight,
   Clock,
   Briefcase,
-  Building2,
-  UserCheck,
   FileSignature,
 } from "lucide-react";
 
 import HistoryTabs from "../components/HistoryTabs";
 import FilterDropdown from "../components/FilterDropdown";
 import NotSpecified from "../components/NotSpecified";
+import { getActivityLogs } from "../api/historyApi";
 import "../styles/pages/History.css";
 
-const historyLogs = [
-  {
-    id: 1,
-    type: "employee",
-    employeeCategory: "official",
-    method: "PUT",
-    title: "Employee profile updated",
-    description: "Contact details and job title were revised for Maria Santos.",
-    actor: "HR Admin",
-    employee: "Maria Santos",
-    severity: "info",
-    timestamp: "2026-08-04 09:15",
-    details: {
-      fields: ["Contact Number", "Job Title", "Department"],
-      ip: "192.168.1.45",
-      module: "Employee Management",
-    },
-  },
-  {
-    id: 2,
-    type: "employee",
-    employeeCategory: "official",
-    method: "PUT",
-    title: "Promotion approved",
-    description: "A salary grade adjustment was approved for James Rivera.",
-    actor: "Department Head",
-    employee: "James Rivera",
-    severity: "success",
-    timestamp: "2026-08-03 16:40",
-    details: {
-      fields: ["Salary Grade", "Position Title"],
-      ip: "192.168.1.12",
-      module: "Employee Management",
-    },
-  },
-  {
-    id: 3,
-    type: "system",
-    method: null,
-    title: "Password reset requested",
-    description: "A secure password reset was initiated for a user account.",
-    actor: "System",
-    severity: "warning",
-    timestamp: "2026-08-03 12:05",
-    details: {
-      fields: ["Password"],
-      ip: "192.168.1.78",
-      module: "Authentication",
-    },
-  },
-  {
-    id: 4,
-    type: "system",
-    method: null,
-    title: "Backup completed",
-    description: "A full backup of HR records was completed successfully.",
-    actor: "System",
-    severity: "success",
-    timestamp: "2026-08-02 22:10",
-    details: {
-      fields: [],
-      ip: "Internal",
-      module: "Backup & Recovery",
-    },
-  },
-  {
-    id: 5,
-    type: "employee",
-    employeeCategory: "official",
-    method: "POST",
-    title: "Employee record added",
-    description:
-      "A new employee was added to the directory and assigned a role.",
-    actor: "HR Admin",
-    employee: "Cynthia Gomez",
-    severity: "info",
-    timestamp: "2026-08-02 08:30",
-    details: {
-      fields: ["Full Name", "Department", "Role", "Contact"],
-      ip: "192.168.1.45",
-      module: "Employee Management",
-    },
-  },
-  {
-    id: 6,
-    type: "system",
-    method: null,
-    title: "Restore log generated",
-    description:
-      "A historical restore action was logged after a recovery request.",
-    actor: "Administrator",
-    severity: "warning",
-    timestamp: "2026-08-01 18:20",
-    details: {
-      fields: [],
-      ip: "192.168.1.10",
-      module: "Backup & Recovery",
-    },
-  },
-  {
-    id: 7,
-    type: "system",
-    method: null,
-    title: "User logged in",
-    description: "Juan Dela Cruz signed in from a new device.",
-    actor: "Juan Dela Cruz",
-    severity: "info",
-    timestamp: "2026-08-01 07:52",
-    details: {
-      fields: [],
-      ip: "192.168.1.88",
-      module: "Authentication",
-      device: "Chrome / Windows 11",
-    },
-  },
-  {
-    id: 8,
-    type: "employee",
-    employeeCategory: "official",
-    method: "DELETE",
-    title: "Employee record removed",
-    description: "An employee record was soft-deleted from the directory.",
-    actor: "HR Admin",
-    employee: "Peter Alcaraz",
-    severity: "warning",
-    timestamp: "2026-07-31 14:02",
-    details: {
-      fields: ["All Records"],
-      ip: "192.168.1.45",
-      module: "Employee Management",
-    },
-  },
-  {
-    id: 9,
-    type: "employee",
-    employeeCategory: "contract",
-    method: "POST",
-    title: "Contract of Service added",
-    description:
-      "A new Contract of Service employee was added with an active contract.",
-    actor: "HR Admin",
-    employee: "Roberto Cruz",
-    severity: "info",
-    timestamp: "2026-08-04 11:20",
-    details: {
-      fields: [
-        "Full Name",
-        "Contract No.",
-        "Contract Start",
-        "Contract End",
-        "Designation",
-      ],
-      ip: "192.168.1.45",
-      module: "Contract of Service",
-    },
-  },
-  {
-    id: 10,
-    type: "employee",
-    employeeCategory: "contract",
-    method: "PUT",
-    title: "Contract renewed",
-    description: "A 6-month contract renewal was approved for Andrea Lim.",
-    actor: "Department Head",
-    employee: "Andrea Lim",
-    severity: "success",
-    timestamp: "2026-08-03 14:10",
-    details: {
-      fields: ["Contract End", "Contract No."],
-      ip: "192.168.1.12",
-      module: "Contract of Service",
-    },
-  },
-  {
-    id: 11,
-    type: "employee",
-    employeeCategory: "contract",
-    method: "PUT",
-    title: "Contract profile updated",
-    description:
-      "Designation and station assignment were revised for Mark Velasco.",
-    actor: "HR Admin",
-    employee: "Mark Velasco",
-    severity: "info",
-    timestamp: "2026-08-02 16:55",
-    details: {
-      fields: ["Designation", "Station", "Contact"],
-      ip: "192.168.1.45",
-      module: "Contract of Service",
-    },
-  },
-  {
-    id: 12,
-    type: "employee",
-    employeeCategory: "contract",
-    method: "DELETE",
-    title: "Contract ended",
-    description:
-      "Contract of Service ended for Pauline Reyes and was archived.",
-    actor: "System",
-    employee: "Pauline Reyes",
-    severity: "warning",
-    timestamp: "2026-07-30 18:00",
-    details: {
-      fields: ["Contract Status", "Reason for Separation"],
-      ip: "Internal",
-      module: "Contract of Service",
-    },
-  },
-];
-
 const PAGE_SIZE = 6;
-
-function getLogIcon(log) {
-  if (log.type === "employee") {
-    if (log.employeeCategory === "contract") {
-      if (log.method === "POST") return FileSignature;
-      if (log.method === "DELETE") return UserMinus;
-      return Briefcase;
-    }
-    if (log.method === "POST") return UserPlus;
-    if (log.method === "DELETE") return UserMinus;
-    return UserCog;
-  }
-
-  const title = log.title.toLowerCase();
-  if (title.includes("backup")) return DatabaseBackup;
-  if (title.includes("restore")) return RotateCcw;
-  if (title.includes("login") || title.includes("logged in")) return LogIn;
-  if (title.includes("password")) return KeyRound;
-  return Server;
-}
 
 const CATEGORY_LABELS = {
   official: "Official",
   contract: "Contract of Service",
 };
 
+// "2026-08-04 09:15:00" (or ISO) → "2026-08-04T09:15:00" so every browser
+// parses it as local time instead of falling back to UTC for legacy strings.
+function parseTimestamp(ts) {
+  if (!ts) return new Date();
+  const value = String(ts).includes("T") ? ts : String(ts).replace(" ", "T");
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? new Date() : date;
+}
+
+// Icon selection is resolved to a string key, then looked up in this static
+// module-scope map — no component references are created during render
+// (react-hooks/static-components).
+function getLogIconKey(log) {
+  if (log.type === "employee") {
+    if (log.employeeCategory === "contract") {
+      if (log.method === "POST") return "FileSignature";
+      if (log.method === "DELETE") return "UserMinus";
+      return "Briefcase";
+    }
+    if (log.method === "POST") return "UserPlus";
+    if (log.method === "DELETE") return "UserMinus";
+    return "UserCog";
+  }
+
+  const title = log.title.toLowerCase();
+  if (title.includes("backup")) return "DatabaseBackup";
+  if (title.includes("restore")) return "RotateCcw";
+  if (title.includes("login") || title.includes("logged in")) return "LogIn";
+  if (title.includes("password")) return "KeyRound";
+  return "Server";
+}
+
+const LOG_ICONS = {
+  FileSignature,
+  UserMinus,
+  Briefcase,
+  UserPlus,
+  UserCog,
+  DatabaseBackup,
+  RotateCcw,
+  LogIn,
+  KeyRound,
+  Server,
+};
+
 function relativeTime(ts) {
-  const now = new Date("2026-08-04T12:00:00");
-  const date = new Date(ts);
+  const now = new Date();
+  const date = parseTimestamp(ts);
   const diffMs = now - date;
   const diffMins = Math.floor(diffMs / 60000);
   const diffHours = Math.floor(diffMins / 60);
@@ -293,9 +104,9 @@ function relativeTime(ts) {
   });
 }
 
-function formatGroupLabel(dateStr) {
-  const date = new Date(dateStr);
-  const today = new Date("2026-08-04T12:00:00");
+function formatGroupLabel(ts) {
+  const date = parseTimestamp(ts);
+  const today = new Date();
   const yesterday = new Date();
   yesterday.setDate(today.getDate() - 1);
 
@@ -315,7 +126,7 @@ function formatGroupLabel(dateStr) {
 }
 
 function formatTimestamp(ts) {
-  const date = new Date(ts);
+  const date = parseTimestamp(ts);
   return date.toLocaleTimeString(undefined, {
     hour: "numeric",
     minute: "2-digit",
@@ -329,7 +140,7 @@ function groupByDate(logs) {
 
   logs
     .slice()
-    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+    .sort((a, b) => parseTimestamp(b.timestamp) - parseTimestamp(a.timestamp))
     .forEach((log) => {
       const label = formatGroupLabel(log.timestamp);
       if (label !== currentLabel) {
@@ -383,7 +194,9 @@ function SummaryCards({ logs }) {
   const total = logs.length;
   const infoCount = logs.filter((l) => l.severity === "info").length;
   const successCount = logs.filter((l) => l.severity === "success").length;
-  const warningCount = logs.filter((l) => l.severity === "warning").length;
+  const warningCount = logs.filter(
+    (l) => l.severity === "warning" || l.severity === "error",
+  ).length;
 
   const cards = [
     { label: "Total Events", value: total, icon: Activity, color: "primary" },
@@ -427,7 +240,7 @@ function SummaryCards({ logs }) {
 
 function LogEntry({ log }) {
   const [expanded, setExpanded] = useState(false);
-  const Icon = getLogIcon(log);
+  const Icon = LOG_ICONS[getLogIconKey(log)] || Server;
 
   return (
     <div className="history-entry">
@@ -475,7 +288,7 @@ function LogEntry({ log }) {
                   <span
                     className={`history-badge history-badge-category history-badge-${log.employeeCategory}`}
                   >
-                    {CATEGORY_LABELS[log.employeeCategory]}
+                    {CATEGORY_LABELS[log.employeeCategory] || log.employeeCategory}
                   </span>
                 )}
                 {log.method && (
@@ -502,7 +315,9 @@ function LogEntry({ log }) {
             <div className="history-detail-grid">
               <div className="history-detail-item">
                 <span className="history-detail-label">Timestamp</span>
-                <span className="history-detail-value">{log.timestamp}</span>
+                <span className="history-detail-value">
+                  {formatGroupLabel(log.timestamp)} at {formatTimestamp(log.timestamp)}
+                </span>
               </div>
               <div className="history-detail-item">
                 <span className="history-detail-label">Module</span>
@@ -510,20 +325,6 @@ function LogEntry({ log }) {
                   {log.details?.module || <NotSpecified />}
                 </span>
               </div>
-              <div className="history-detail-item">
-                <span className="history-detail-label">IP Address</span>
-                <span className="history-detail-value">
-                  {log.details?.ip || <NotSpecified />}
-                </span>
-              </div>
-              {log.details?.device && (
-                <div className="history-detail-item">
-                  <span className="history-detail-label">Device</span>
-                  <span className="history-detail-value">
-                    {log.details.device}
-                  </span>
-                </div>
-              )}
               {log.details?.fields && log.details.fields.length > 0 && (
                 <div className="history-detail-item history-detail-full">
                   <span className="history-detail-label">Affected Fields</span>
@@ -582,11 +383,45 @@ function LogFeed({ logs, emptyText }) {
 }
 
 export default function History() {
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  // Bump to re-fetch from the database (Refresh button).
+  const [refreshKey, setRefreshKey] = useState(0);
+
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState("all");
   const [activeSubTab, setActiveSubTab] = useState("official");
   const [severityFilter, setSeverityFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
+
+  // Load on mount and whenever Refresh bumps refreshKey. All state updates
+  // happen after the await, never synchronously inside the effect body.
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const events = await getActivityLogs();
+        if (!cancelled) {
+          setLogs(events);
+          setError(null);
+        }
+      } catch (err) {
+        if (!cancelled) setError(err.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+
+  const handleRefresh = () => {
+    setRefreshKey((key) => key + 1);
+    setLoading(true);
+  };
 
   const matchesSearch = useCallback(
     (log) => {
@@ -599,7 +434,7 @@ export default function History() {
   );
 
   const filteredLogs = useMemo(() => {
-    let result = historyLogs;
+    let result = logs;
 
     if (activeTab === "system") {
       result = result.filter((log) => log.type === "system");
@@ -617,7 +452,7 @@ export default function History() {
     result = result.filter(matchesSearch);
 
     return result;
-  }, [activeTab, activeSubTab, severityFilter, matchesSearch]);
+  }, [logs, activeTab, activeSubTab, severityFilter, matchesSearch]);
 
   const totalPages = Math.max(1, Math.ceil(filteredLogs.length / PAGE_SIZE));
   const paginatedLogs = filteredLogs.slice(
@@ -694,14 +529,20 @@ export default function History() {
               <Download size={15} />
               Export
             </button>
-            <button type="button" className="history-btn history-btn-outline">
-              <RefreshCw size={15} />
+            <button
+              type="button"
+              className="history-btn history-btn-outline"
+              onClick={handleRefresh}
+              disabled={loading}
+              title="Reload logs from the database"
+            >
+              <RefreshCw size={15} className={loading ? "spin" : undefined} />
               Refresh
             </button>
           </div>
         </div>
 
-        <SummaryCards logs={historyLogs} />
+        <SummaryCards logs={logs} />
 
         <div className="history-toolbar">
           <label className="history-search">
@@ -758,14 +599,14 @@ export default function History() {
             activeSubTab={activeSubTab}
             setActiveSubTab={handleSubTabChange}
             counts={{
-              all: historyLogs.length,
-              system: historyLogs.filter((l) => l.type === "system").length,
-              employee: historyLogs.filter((l) => l.type === "employee").length,
-              official: historyLogs.filter(
+              all: logs.length,
+              system: logs.filter((l) => l.type === "system").length,
+              employee: logs.filter((l) => l.type === "employee").length,
+              official: logs.filter(
                 (l) =>
                   l.type === "employee" && l.employeeCategory === "official",
               ).length,
-              contract: historyLogs.filter(
+              contract: logs.filter(
                 (l) =>
                   l.type === "employee" && l.employeeCategory === "contract",
               ).length,
@@ -780,9 +621,29 @@ export default function History() {
           </span>
         </div>
 
-        <LogFeed logs={paginatedLogs} emptyText={emptyText} />
+        {loading ? (
+          <div className="history-empty">
+            <div className="history-empty-icon">
+              <Clock size={48} strokeWidth={1.2} />
+            </div>
+            <h3 className="history-empty-title">Loading history…</h3>
+            <p className="history-empty-text">
+              Fetching activity logs from the database.
+            </p>
+          </div>
+        ) : error ? (
+          <div className="history-empty">
+            <div className="history-empty-icon">
+              <AlertTriangle size={48} strokeWidth={1.2} />
+            </div>
+            <h3 className="history-empty-title">Could not load history</h3>
+            <p className="history-empty-text">{error}</p>
+          </div>
+        ) : (
+          <LogFeed logs={paginatedLogs} emptyText={emptyText} />
+        )}
 
-        {totalPages > 1 && (
+        {!loading && !error && totalPages > 1 && (
           <div className="history-pagination">
             <button
               type="button"

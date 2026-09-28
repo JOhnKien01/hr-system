@@ -22,6 +22,7 @@ import NotSpecified from "../components/NotSpecified";
 import EmptyStateLabel from "../components/EmptyStateLabel";
 import NotFound from "../pages/NotFound";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
+import { mapServerFieldErrors } from "../utils/validation";
 import { formatDisplayDate } from "../utils/date";
 import { ARCHIVE_TYPES, addArchivedRecord } from "../utils/archiveStore";
 import { Helmet } from "react-helmet-async";
@@ -94,6 +95,9 @@ export default function EmployeeProfile() {
 
   const [editingSection, setEditingSection] = useState(null); // "personal" | "contact" | null
   const isEditing = Boolean(editingSection);
+  // Field-level errors returned by the backend on save (e.g. duplicate TIN),
+  // keyed by camelCase form field name so they can render inline.
+  const [saveErrors, setSaveErrors] = useState({});
 
   // =========================================================
   // SAVE CONFIRMATION STATE
@@ -374,7 +378,17 @@ const [promoting, setPromoting] = useState(false);
   // ({ target: { name, value } }).
   const handleFieldChange = (e) => {
     const { name, value } = e.target;
-    if (name) handlePersonalChange(name, value);
+    if (!name) return;
+    // Clear the field's server-side error (e.g. duplicate TIN) once edited.
+    if (saveErrors[name]) {
+      setSaveErrors((prev) => {
+        if (!prev[name]) return prev;
+        const next = { ...prev };
+        delete next[name];
+        return next;
+      });
+    }
+    handlePersonalChange(name, value);
   };
 
   // Shared combo/sex onSelect — fires with (name, value).
@@ -430,6 +444,7 @@ const [promoting, setPromoting] = useState(false);
   // =========================================================
 
   const handleEdit = (section) => {
+    setSaveErrors({});
     setEditingSection(section);
   };
 
@@ -469,7 +484,13 @@ const [promoting, setPromoting] = useState(false);
       });
       setShowSuccessModal(true);
     } catch (err) {
-      alert(`Failed to save changes: ${err.message}`);
+      if (err.fields) {
+        // Server-side validation failure (e.g. duplicate TIN) — show the
+        // messages inline next to the offending fields instead of alerting.
+        setSaveErrors(mapServerFieldErrors(err.fields));
+      } else {
+        alert(`Failed to save changes: ${err.message}`);
+      }
     } finally {
       setSavingChanges(false);
     }
@@ -969,6 +990,7 @@ const [promoting, setPromoting] = useState(false);
                       name="tin"
                       value={personalData.tin}
                       onChange={handleFieldChange}
+                      error={saveErrors.tin}
                     />
                   </div>
 
