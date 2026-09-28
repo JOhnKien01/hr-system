@@ -72,7 +72,11 @@
 
 .profile-header {
     display: flex;
-    align-items: flex-start;
+
+    /* The avatar + text group centers vertically as one unit
+       against the action-button stack, while staying anchored
+       to the left edge of the header. */
+    align-items: center;
     justify-content: space-between;
 
     gap: 24px;
@@ -103,7 +107,9 @@
 
 .profile-left {
     display: flex;
-    align-items: flex-start;
+
+    /* Center the avatar with the name/position block. */
+    align-items: center;
 
     gap: 18px;
 
@@ -187,6 +193,15 @@
 ========================================================= */
 
 .profile-details {
+    display: flex;
+
+    flex-direction: column;
+
+    /* Vertically center the name, position and meta text
+       against the avatar, left-aligned right beside it —
+       the whole group stays anchored to the header's left. */
+    justify-content: center;
+
     flex: 1;
     min-width: 0;
 }
@@ -269,7 +284,7 @@
     display: flex;
     align-items: center;
 
-    gap: 12px;
+    gap: 10px;
 
     flex-shrink: 0;
 }
@@ -287,7 +302,7 @@
 
     gap: 7px;
 
-    height: 38px;
+    height: 30px;
 
     min-width: 88px;
 
@@ -295,7 +310,8 @@
 
     box-sizing: border-box;
 
-    border-radius: 8px;
+    border-radius: 60px;
+    corner-shape: squircle; 
 
     font-family: Arial, sans-serif;
 
@@ -354,52 +370,103 @@
 
 
 /* =========================================================
-   EDIT BUTTON
+   PROMOTE / STEP INCREMENT STACK
+   The two entry points sit vertically below each other and
+   stretch to equal width.
 ========================================================= */
 
-.profile-btn.edit-btn {
-    border: 1px solid #2563eb;
+.profile-promote-stack {
+    display: flex;
 
-    background: transparent;
+    flex-direction: column;
 
-    color: #2563eb;
+    align-items: stretch;
+
+    gap: 8px;
 }
 
-.profile-btn.edit-btn:hover {
-    background: #2563eb;
-
-    border-color: #2563eb;
-
-    color: #ffffff;
-
-    box-shadow:
-        0 4px 10px
-        rgba(37, 99, 235, 0.20);
-
-    transform: translateY(-1px);
-}
-
-.profile-btn.edit-btn:active {
-    transform: scale(0.97);
+.profile-promote-stack .profile-btn.delete-btn,
+.profile-promote-stack .profile-promote-btn,
+.profile-promote-stack .profile-stepincrement-btn {
+    width: 100%;
 }
 
 
 /* =========================================================
-   EDIT BUTTON - EDITING STATE
+   STEP INCREMENT BUTTON
+   Same pill shape as Promote, in amber to distinguish the
+   two flows at a glance.
 ========================================================= */
 
-.profile-btn.edit-btn.editing {
-    background: #2563eb;
+.profile-stepincrement-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 
-    border-color: #2563eb;
+    gap: 7px;
 
-    color: #ffffff;
+    height: 30px;
+
+    min-width: 88px;
+
+    padding: 0 14px;
+
+    box-sizing: border-box;
+
+    border-radius: 60px;
+    corner-shape: squircle; 
+
+    font-family: Arial, sans-serif;
+
+    font-size: 12px;
+    font-weight: 500;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        transform 0.15s ease,
+        box-shadow 0.2s ease;
+}
+
+.profile-stepincrement-btn:disabled {
+    cursor: not-allowed;
+
+    opacity: 0.55;
 }
 
 
 /* =========================================================
    PROMOTE BUTTON
 ========================================================= */
+
+.profile-stepincrement-btn {
+    border: 1px solid #d97706;
+
+    background: transparent;
+
+    color: #d97706;
+}
+
+.profile-stepincrement-btn:hover:not(:disabled) {
+    background: #d97706;
+
+    border-color: #d97706;
+
+    color: #ffffff;
+
+    box-shadow:
+        0 4px 10px
+        rgba(217, 119, 6, 0.20);
+
+    transform: translateY(-1px);
+}
+
+.profile-stepincrement-btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
 
 .profile-promote-btn {
     border: 1px solid #16a34a;
@@ -688,483 +755,12 @@
 
 
 /* =========================================================
-   EDIT MODE
-========================================================= */
-
-.profile-edit-field {
-    display: grid;
-
-    grid-template-columns: 42% 58%;
-
-    align-items: center;
-
-    min-height: 50px;
-
-    padding: 5px 0;
-
-    border-bottom: 1px solid var(--border-color);
-}
-
-.profile-edit-field:last-child {
-    border-bottom: none;
-}
-
-.plantilla-item-edit-field {
-    grid-template-columns: 42% 58%;
-}
-
-.plantilla-item-edit-field .combo-field {
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    box-sizing: border-box;
-}
-
-.plantilla-item-edit-field .combo-field .field-label {
-    display: none;
-}
-
-.plantilla-item-edit-field .combo-field input {
-    width: 100%;
-    max-width: 100%;
-    height: 38px;
-    box-sizing: border-box;
-    padding: 0 13px;
-    border: 1px solid var(--input-border);
-    border-bottom: 2.5px solid var(--primary-color);
-    border-radius: 8px;
-    background: var(--input-bg);
-    color: var(--text-primary);
-    font-family: Arial, sans-serif;
-    font-size: 14px;
-    font-weight: 500;
-}
-
-.plantilla-item-edit-field .combo-field input:hover {
-    border-color: var(--primary-color);
-    background: var(--hover-bg);
-    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.08);
-}
-
-.plantilla-item-edit-field .combo-field input:focus {
-    border-color: var(--primary-color);
-    border-left-color: var(--primary-hover);
-    background: var(--bg-secondary);
-    box-shadow:
-        0 0 0 3px rgba(37, 99, 235, 0.12),
-        0 4px 10px rgba(37, 99, 235, 0.08);
-    transform: translateY(-1px);
-}
-
-.plantilla-item-edit-field .combo-field .field-label {
-    color: var(--text-secondary);
-    background: var(--input-bg);
-}
-
-
-/* =========================================================
-   EDIT LABEL
-========================================================= */
-
-.profile-edit-field label {
-    padding-right: 20px;
-
-    color: var(--text-secondary);
-
-    font-size: 14px;
-    font-weight: 400;
-}
-
-
-/* =========================================================
-   EDIT INPUTS
-========================================================= */
-
-.profile-edit-field input,
-.profile-edit-field select,
-.profile-edit-field textarea {
-    width: 100%;
-
-    box-sizing: border-box;
-
-    border: 1px solid var(--input-border);
-    border-bottom: 2.5px solid var(--primary-color);
-
-    border-radius: 8px;
-
-    background: var(--input-bg);
-    color: var(--text-primary);
-
-    font-family: Arial, sans-serif;
-
-    font-size: 14px;
-    font-weight: 500;
-
-    outline: none;
-
-    transition:
-        border-color 0.2s ease,
-        background-color 0.2s ease,
-        box-shadow 0.2s ease,
-        transform 0.15s ease;
-}
-
-
-/* =========================================================
-   INPUT / SELECT
-========================================================= */
-
-.profile-edit-field input,
-.profile-edit-field select {
-    height: 38px;
-
-    padding: 0 13px;
-}
-
-
-/* =========================================================
-   TEXTAREA
-========================================================= */
-
-.profile-edit-field textarea {
-    min-height: 80px;
-
-    padding: 10px 13px;
-
-    line-height: 1.5;
-
-    resize: vertical;
-}
-
-
-/* =========================================================
-   EDITABLE FIELD - HOVER
-========================================================= */
-
-.profile-edit-field input:hover,
-.profile-edit-field select:hover,
-.profile-edit-field textarea:hover {
-    border-color: var(--primary-color);
-
-    background: var(--hover-bg);
-
-    box-shadow:
-        0 2px 6px
-        rgba(37, 99, 235, 0.08);
-}
-
-
-/* =========================================================
-   EDITABLE FIELD - FOCUS
-========================================================= */
-
-.profile-edit-field input:focus,
-.profile-edit-field select:focus,
-.profile-edit-field textarea:focus {
-    border-color: var(--primary-color);
-    border-left-color: var(--primary-hover);
-
-    background: var(--bg-secondary);
-
-    box-shadow:
-        0 0 0 3px rgba(37, 99, 235, 0.12),
-        0 4px 10px rgba(37, 99, 235, 0.08);
-
-    transform: translateY(-1px);
-}
-
-
-/* =========================================================
-   SELECT
-========================================================= */
-
-.profile-edit-field select {
-    padding-right: 35px;
-
-    cursor: pointer;
-
-    appearance: none;
-
-    background-image:
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%232563eb' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
-
-    background-repeat: no-repeat;
-
-    background-position:
-        right 12px center;
-}
-
-
-/* =========================================================
-   DATE INPUT
-========================================================= */
-
-.profile-edit-field input[type="date"] {
-    color-scheme: var(--control-color-scheme, light);
-
-    cursor: pointer;
-}
-
-
-/* =========================================================
-   PLACEHOLDER
-========================================================= */
-
-.profile-edit-field input::placeholder,
-.profile-edit-field textarea::placeholder {
-    color: #94a3b8;
-
-    font-weight: 400;
-}
-
-
-/* =========================================================
-   DARK MODE - EDIT INPUTS
-========================================================= */
-
-/* =========================================================
    EDITABLE CARD
 ========================================================= */
 
 .info-card.editable-card {
     border-color: var(--primary-color);
 }
-
-.section-picker-overlay {
-    position: absolute;
-    top: 66px;
-    right: 24px;
-  display: flex;
-    align-items: flex-start;
-    justify-content: flex-end;
-    z-index: 20;
-}
-
-.section-picker-modal {
-    width: 250px;
-    max-width: min(250px, calc(100vw - 32px));
-    padding: 8px;
-    border: 1px solid var(--border-color);
-    border-radius: 10px;
-    background: var(--bg-secondary);
-    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
-    animation: section-picker-in 0.16s ease-out;
-}
-
-@keyframes section-picker-in {
-    from {
-        opacity: 0;
-        transform: translateY(-5px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-.section-picker-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 8px 8px;
-    margin-bottom: 4px;
-    border-bottom: 1px solid var(--border-color);
-}
-
-.section-picker-header h3 {
-    margin: 0;
-    color: var(--text-primary);
-    font-size: 13px;
-    font-weight: 700;
-}
-
-.section-picker-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    padding: 0;
-    border: none;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-}
-
-.section-picker-close:hover {
-    background: var(--hover-bg);
-    color: var(--text-primary);
-}
-
-.section-picker-list {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-
-.section-picker-option {
-    width: 100%;
-    padding: 10px 12px;
-    border: 1px solid transparent;
-    border-radius: 7px;
-    background: transparent;
-    color: var(--text-primary);
-    font-family: Arial, sans-serif;
-    font-size: 13px;
-    text-align: left;
-    cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.section-picker-option:hover {
-    border-color: #bfdbfe;
-    background: #eff6ff;
-    color: #1d4ed8;
-}
-
-@media (max-width: 650px) {
-    .section-picker-overlay {
-        top: 58px;
-        right: 18px;
-        left: 18px;
-    }
-
-    .section-picker-modal {
-        width: 100%;
-        max-width: none;
-    }
-}
-
-/* =========================================================
-   FIXED SAVE CONTAINER
-========================================================= */
-
-.profile-save-container {
-    position: fixed;
-
-    right: 35px;
-    bottom: 35px;
-
-    z-index: 1000;
-
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-
-    gap: 12px;
-
-    margin: 0;
-    padding: 0;
-}
-
-
-/* =========================================================
-   CANCEL BUTTON
-========================================================= */
-
-.profile-cancel-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-
-    gap: 7px;
-
-    height: 42px;
-
-    padding: 0 20px;
-
-    border: 1px solid var(--border-color);
-
-    border-radius: 8px;
-
-    background: var(--bg-secondary);
-    color: var(--text-secondary);
-
-    font-family: Arial, sans-serif;
-
-    font-size: 14px;
-    font-weight: 600;
-
-    cursor: pointer;
-
-    transition:
-        background 0.2s ease,
-        color 0.2s ease,
-        border-color 0.2s ease,
-        transform 0.15s ease,
-        box-shadow 0.2s ease;
-}
-
-.profile-cancel-button:hover {
-    background: var(--hover-bg);
-
-    color: var(--text-primary);
-
-    border-color: var(--border-color);
-
-    box-shadow:
-        0 3px 8px var(--card-shadow);
-}
-
-.profile-cancel-button:active {
-    transform: scale(0.98);
-}
-
-
-/* =========================================================
-   SAVE BUTTON
-========================================================= */
-
-.profile-save-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-
-    gap: 7px;
-
-    height: 42px;
-
-    padding: 0 22px;
-
-    border: 1px solid var(--primary-color);
-
-    border-radius: 8px;
-
-    background: var(--primary-color);
-    color: #ffffff;
-
-    font-family: Arial, sans-serif;
-
-    font-size: 14px;
-    font-weight: 600;
-
-    cursor: pointer;
-
-    transition:
-        background 0.2s ease,
-        border-color 0.2s ease,
-        transform 0.15s ease,
-        box-shadow 0.2s ease;
-}
-
-.profile-save-button:hover {
-    background: var(--primary-hover);
-
-    border-color: var(--primary-hover);
-
-    box-shadow:
-        0 4px 12px
-        rgba(37, 99, 235, 0.20);
-
-    transform: translateY(-1px);
-}
-
-.profile-save-button:active {
-    transform: scale(0.98);
-}
-
 
 /* =========================================================
    PROMOTION MODAL OVERLAY
@@ -1625,20 +1221,19 @@
 
 
 /* =========================================================
-   DARK MODE - EDIT BUTTON
+   DARK MODE - STEP INCREMENT BUTTON
 ========================================================= */
 
-[data-theme="dark"] .profile-btn.edit-btn {
-    border-color: #60a5fa;
+[data-theme="dark"] .profile-stepincrement-btn {
+    border-color: #fbbf24;
 
-    color: #60a5fa;
+    color: #fbbf24;
 }
 
-[data-theme="dark"] .profile-btn.edit-btn:hover,
-[data-theme="dark"] .profile-btn.edit-btn.editing {
-    background: #2563eb;
+[data-theme="dark"] .profile-stepincrement-btn:hover:not(:disabled) {
+    background: #d97706;
 
-    border-color: #2563eb;
+    border-color: #d97706;
 
     color: #ffffff;
 }
@@ -1755,10 +1350,6 @@
         grid-template-columns: 1fr;
     }
 
-    .plantilla-item-edit-field .combo-field {
-        min-width: 0;
-    }
-
     .profile-tabs {
         padding: 0 14px;
     }
@@ -1800,13 +1391,14 @@
         display: grid;
 
         grid-template-columns:
-            repeat(3, 1fr);
+            repeat(2, 1fr);
 
         gap: 8px;
     }
 
     .profile-btn,
-    .profile-promote-btn {
+    .profile-promote-btn,
+    .profile-stepincrement-btn {
         width: 100%;
 
         min-width: 0;
@@ -1816,25 +1408,10 @@
         font-size: 13px;
     }
 
+    /* The promote/step-increment stack spans the full row. */
 
-    /* Fixed save buttons */
-
-    .profile-save-container {
-        right: 16px;
-        bottom: 16px;
-
-        left: 16px;
-
-        flex-direction: row;
-
-        gap: 8px;
-    }
-
-    .profile-cancel-button,
-    .profile-save-button {
-        flex: 1;
-
-        width: auto;
+    .profile-promote-stack {
+        grid-column: 1 / -1;
     }
 
 

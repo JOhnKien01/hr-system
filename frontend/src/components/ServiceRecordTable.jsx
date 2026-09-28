@@ -8,6 +8,7 @@ import ConfirmDialog from "./ConfirmDialog";
 import TypeToConfirmDialog from "./TypeToConfirmDialog";
 import NotSpecified from "./NotSpecified";
 import ServiceComboField from "./ServiceComboField";
+import { CheckboxCheckIcon } from "./EmployeeRow";
 import DatePicker from "./DatePicker";
 
 function toDateValue(value) {
@@ -346,29 +347,39 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
           <thead>
             <tr>
               <th rowSpan="2" className="service-col-select">
-                <input
-                  type="checkbox"
-                  className="service-row-checkbox"
-                  checked={
-                    records.length > 1 &&
+                <span className="service-checkbox-wrap">
+                  <input
+                    type="checkbox"
+                    className="service-row-checkbox"
+                    checked={
+                      records.length > 1 &&
+                      records
+                        .filter((r) => r.service_record_id !== protectedRecordId)
+                        .every((r) =>
+                          selectedIds.includes(r.service_record_id),
+                        ) &&
+                      records.some(
+                        (r) => r.service_record_id !== protectedRecordId,
+                      )
+                    }
+                    onChange={toggleSelectAll}
+                    disabled={records.length <= 1}
+                    title={
+                      records.length <= 1
+                        ? "Nothing to multi-select"
+                        : "Select all deletable records"
+                    }
+                    aria-label="Select all service records"
+                  />
+
+                  {records.length > 1 &&
                     records
                       .filter((r) => r.service_record_id !== protectedRecordId)
-                      .every((r) =>
-                        selectedIds.includes(r.service_record_id),
-                      ) &&
+                      .every((r) => selectedIds.includes(r.service_record_id)) &&
                     records.some(
                       (r) => r.service_record_id !== protectedRecordId,
-                    )
-                  }
-                  onChange={toggleSelectAll}
-                  disabled={records.length <= 1}
-                  title={
-                    records.length <= 1
-                      ? "Nothing to multi-select"
-                      : "Select all deletable records"
-                  }
-                  aria-label="Select all service records"
-                />
+                    ) && <CheckboxCheckIcon />}
+                </span>
               </th>
               <th colSpan="2">
                 SERVICES
@@ -539,23 +550,29 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                     <>
                       <td className="service-select-cell">
                         <div className="service-select-wrap">
-                          <input
-                            type="checkbox"
-                            className="service-row-checkbox"
-                            checked={selectedIds.includes(
+                          <span className="service-checkbox-wrap">
+                            <input
+                              type="checkbox"
+                              className="service-row-checkbox"
+                              checked={selectedIds.includes(
+                                record.service_record_id,
+                              )}
+                              onChange={() =>
+                                toggleSelected(record.service_record_id)
+                              }
+                              disabled={isProtected}
+                              title={
+                                isProtected
+                                  ? "Protected record — delete the other records first"
+                                  : "Select for bulk delete"
+                              }
+                              aria-label={`Select service record ${record.service_record_id}`}
+                            />
+
+                            {selectedIds.includes(
                               record.service_record_id,
-                            )}
-                            onChange={() =>
-                              toggleSelected(record.service_record_id)
-                            }
-                            disabled={isProtected}
-                            title={
-                              isProtected
-                                ? "Protected record — delete the other records first"
-                                : "Select for bulk delete"
-                            }
-                            aria-label={`Select service record ${record.service_record_id}`}
-                          />
+                            ) && <CheckboxCheckIcon />}
+                          </span>
                           <span className="service-row-number">
                             {recordIndex + 1}
                           </span>
