@@ -18,8 +18,6 @@ import ContractServiceProfile from "../pages/ContractServiceProfile";
 import ArchivePage from "../pages/Archive";
 import Register from "../pages/Register";
 
-import ServiceRecord from "../pages/ServiceRecord";
-
 import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
 import MainLayout from "../layout/mainlayout";

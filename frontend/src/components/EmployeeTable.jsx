@@ -17,7 +17,18 @@ export default function EmployeeTable({
   onToggleSelectAll,
   variant = "default",
   onRestore,
+  sortConfig = null,
+  onSort,
 }) {
+
+  // Sorting is opt-in: only columns the page registered as sortable get
+  // click behavior, and only when the page passed an onSort handler.
+  const sortingEnabled = typeof onSort === "function";
+
+  const handleHeaderClick = (column) => {
+    if (!sortingEnabled || !column.sortable) return;
+    onSort(column.key);
+  };
 
   const isArchive = variant === "archive";
 
@@ -413,13 +424,60 @@ export default function EmployeeTable({
                   </th>
                 )}
 
-                {columns.map((column) => (
+                {columns.map((column) => {
+                  const isSortable = sortingEnabled && column.sortable;
+                  const isSorted = sortConfig?.key === column.key;
+                  const sortDir = isSorted ? sortConfig.direction : null;
 
-                  <th key={column.key}>
-                    {column.label}
-                  </th>
-
-                ))}
+                  return (
+                    <th
+                      key={column.key}
+                      className={
+                        isSortable
+                          ? "employee-th-sortable" +
+                            (isSorted ? " employee-th-sorted" : "")
+                          : undefined
+                      }
+                      {...(isSortable
+                        ? {
+                            onClick: () => handleHeaderClick(column),
+                            role: "button",
+                            tabIndex: 0,
+                            "aria-sort": isSorted
+                              ? sortDir === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none",
+                            onKeyDown: (event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                handleHeaderClick(column);
+                              }
+                            },
+                          }
+                        : {})}
+                    >
+                      <span className="employee-th-content">
+                        <span className="employee-th-label">{column.label}</span>
+                        {isSortable && (
+                          <span
+                            className={
+                              "employee-th-arrow" +
+                              (isSorted
+                                ? sortDir === "asc"
+                                  ? " employee-th-arrow-asc"
+                                  : " employee-th-arrow-desc"
+                                : "")
+                            }
+                            aria-hidden="true"
+                          >
+                            {isSorted ? (sortDir === "asc" ? "▲" : "▼") : "↕"}
+                          </span>
+                        )}
+                      </span>
+                    </th>
+                  );
+                })}
 
                 {isArchive && (
                   <th className="employee-archived-header">

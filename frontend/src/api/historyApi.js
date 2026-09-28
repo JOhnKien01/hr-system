@@ -1,0 +1,66 @@
+import { apiFetch } from "../utils/logger";
+
+const API_URL = import.meta.env.VITE_API_URL?.trim();
+
+// ── Actor identity ───────────────────────────────────────────────────────────
+// There is no real session yet (login is mock), so the logged-in email is kept
+// in localStorage and sent as X-Actor on every mutating request. When real
+// auth lands, replace getActor() with the session user's name/email.
+
+const ACTOR_KEY = "hris_actor_email";
+
+export function setActor(email) {
+  try {
+    if (email) localStorage.setItem(ACTOR_KEY, email);
+    else localStorage.removeItem(ACTOR_KEY);
+  } catch {
+    /* storage unavailable — actor stays anonymous */
+  }
+}
+
+export function getActor() {
+  try {
+    return localStorage.getItem(ACTOR_KEY) || "System";
+  } catch {
+    return "System";
+  }
+}
+
+// Shared error shape identical to employeeApi's extractError.
+async function extractError(response) {
+  const errData = await response.json().catch(() => ({}));
+  const message =
+    errData.error || errData.message || `Server error: ${response.status}`;
+  const err = new Error(message);
+  err.fields = errData.fields || null;
+  err.status = response.status;
+  return err;
+}
+
+// GET /activity-logs — merged audit_log + system_log events for the History
+// page. Response: { events: [...] } sorted newest-first.
+export async function getActivityLogs() {
+  const response = await apiFetch(`${API_URL}/activity-logs`, {
+    headers: { "X-Actor": getActor() },
+  });
+  if (!response.ok) throw await extractError(response);
+  const data = await response.json();
+  return data.events || [];
+}
+
+// POST /system-logs — record a client-side event (login, export, etc.).
+// Fire-and-forget by design: history recording must never block the UI.
+export async function recordSystemLog(action, description = "") {
+  try {
+    await apiFetch(`${API_URL}/system-logs`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Actor": getActor(),
+      },
+      body: JSON.stringify({ action, description }),
+    });
+  } catch {
+    /* logging must never break the caller */
+  }
+}

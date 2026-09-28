@@ -9,7 +9,7 @@ import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
 import EmptyStateLabel from "../components/EmptyStateLabel";
 import { getEmploymentStatusDisplay } from "../utils/serviceRecord";
-import { cleanDisplayLabel } from "../utils/display";
+import { cleanDisplayLabel, formatEmployeeName, employeeNameSortKey } from "../utils/display";
 
 import { Trash2, X } from "lucide-react";
 
@@ -83,6 +83,13 @@ export default function EmployeesPage() {
   const [placeOfAssignment, setPlaceOfAssignment] = useState("");
 
   const [sex, setSex] = useState("");
+
+  // Column sorting: key of the active column (null = backend default
+  // order: surname, then given name) + "asc" | "desc" direction.
+  const [sortConfig, setSortConfig] = useState({
+    key: null,
+    direction: "asc",
+  });
 
   const [employees, setEmployees] = useState([]);
 
@@ -305,37 +312,45 @@ export default function EmployeesPage() {
     {
       key: "plantilla_item_no",
       label: "Plantilla Item Number",
+      sortable: true,
     },
 
     {
       key: "position_title",
       label: "Position Title",
+      sortable: true,
     },
 
     {
       key: "full_name",
-      label: "Full Name",
+      label: "Employee Name",
+      sortable: true,
+      render: (employee) => formatEmployeeName(employee),
     },
 
     {
       key: "operating_unit_name",
       label: "Operating Unit",
+      sortable: true,
     },
 
     {
       key: "place_name",
       label: "Place of Assignment",
+      sortable: true,
     },
 
     {
       key: "sex",
       label: "Sex",
+      sortable: true,
     },
 
 
     {
       key: "employment_status_name",
       label: "Status",
+      sortable: true,
       render: (employee) =>
         <EmptyStateLabel value={getEmploymentStatusDisplay(
           employee.employment_status_name,
@@ -354,6 +369,7 @@ export default function EmployeesPage() {
     const matchesSearch =
       !search ||
       employee.full_name?.toLowerCase().includes(searchValue) ||
+      formatEmployeeName(employee).toLowerCase().includes(searchValue) ||
       employee.plantilla_item_no?.toLowerCase().includes(searchValue);
 
     const matchesOperatingUnit =
@@ -374,6 +390,55 @@ export default function EmployeesPage() {
       matchesSex
     );
   });
+
+  // ==========================================
+  // SORTING
+  //
+  // Clicking a column header cycles: ascending →
+  // descending → back to the backend default order
+  // (surname, given name). Sorting is a stable
+  // locale-aware compare so numbers inside text
+  // (e.g. item numbers) order naturally.
+  // ==========================================
+
+  const handleSort = (columnKey) => {
+    setSortConfig((prev) => {
+      if (prev.key !== columnKey) {
+        return { key: columnKey, direction: "asc" };
+      }
+
+      if (prev.direction === "asc") {
+        return { key: columnKey, direction: "desc" };
+      }
+
+      return { key: null, direction: "asc" };
+    });
+  };
+
+  const sortedEmployees = useMemo(() => {
+    if (!sortConfig.key) {
+      return filteredEmployees;
+    }
+
+    const { key, direction } = sortConfig;
+    const factor = direction === "asc" ? 1 : -1;
+
+    return [...filteredEmployees].sort((a, b) => {
+      // The name column sorts by surname → given → middle so
+      // the displayed order matches the rendered name format.
+      const aValue = key === "full_name"
+        ? employeeNameSortKey(a)
+        : String(a[key] ?? "").trim().toLowerCase();
+      const bValue = key === "full_name"
+        ? employeeNameSortKey(b)
+        : String(b[key] ?? "").trim().toLowerCase();
+
+      return aValue.localeCompare(bValue, undefined, {
+        numeric: true,
+        sensitivity: "base",
+      }) * factor;
+    });
+  }, [filteredEmployees, sortConfig]);
 
   // ==========================================
   // SELECTION
@@ -712,8 +777,10 @@ export default function EmployeesPage() {
             ) : (
               <EmployeeTable
                 columns={columns}
-                data={filteredEmployees}
+                data={sortedEmployees}
                 loading={loading}
+                sortConfig={sortConfig}
+                onSort={handleSort}
                 onDelete={(employee) => {
                   setEmployeeToDelete(employee);
                   setShowDeleteConfirm(true);
