@@ -5,6 +5,7 @@ const cors = require('cors')
 const authRoutes = require('./middleware/auth');
 const employeeRoutes = require('./routes/employeeRoutes');
 const lookupRoutes = require('./routes/lookupRoutes');
+const activityLogRoutes = require('./routes/activityLogRoutes');
 const requestLogger = require('./middleware/requestLogger');
 const errorHandler = requestLogger.errorHandler;
 
@@ -48,6 +49,7 @@ app.get('/', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api', employeeRoutes);
 app.use('/api', lookupRoutes);
+app.use('/api', activityLogRoutes);
 
 // Final safety net: records any exception that escaped without a response.
 app.use(errorHandler);

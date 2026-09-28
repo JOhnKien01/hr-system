@@ -3,7 +3,17 @@ import { Helmet } from "react-helmet-async";
 import DashboardLoader from "../components/DashboardLoader";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 
-import { Users, UserCheck, Briefcase, TrendingUp, Cake } from "lucide-react";
+import { Users, UserCheck, Briefcase, TrendingUp } from "lucide-react";
+
+// Builds display initials from a full name (e.g. "Juan Dela Cruz" -> "JC").
+const getInitials = (name) => {
+  if (!name) return "?";
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  const first = parts[0][0];
+  const last = parts.length > 1 ? parts[parts.length - 1][0] : parts[0][1] ?? "";
+  return (first + last).toUpperCase();
+};
 
 import {
   Chart as ChartJS,
@@ -290,7 +300,7 @@ export default function Dashboard() {
                     upcomingBirthdays.map((employee) => (
                       <div className="list-item" key={employee.id}>
                         <span className="list-avatar list-avatar-birthday">
-                          <Cake size={17} />
+                          {getInitials(employee.name)}
                         </span>
                         <div>
                           <h4>{employee.name}</h4>
@@ -315,7 +325,7 @@ export default function Dashboard() {
                     recentPromotions.map((employee) => (
                       <div className="list-item" key={employee.id}>
                         <span className="list-avatar list-avatar-promotion">
-                          <TrendingUp size={17} />
+                          {getInitials(employee.name)}
                         </span>
                         <div>
                           <h4>{employee.name}</h4>
