@@ -381,6 +381,11 @@ export default function PromoteForm({
   onClose,
   onSubmit,
   minPromotionDate = "",
+  // The step-increment entry point opens this form locked to
+  // "same-position" — the type picker is only shown when the
+  // form is opened from the Promote button itself.
+  initialPromotionType = "new-position",
+  allowTypeChange = true,
 }) {
   const [dropdowns, setDropdowns] = useState(null);
   const [dropdownError, setDropdownError] = useState(null);
@@ -389,7 +394,7 @@ export default function PromoteForm({
   const [fieldErrors, setFieldErrors] = useState({});
 
   const [promotionType, setPromotionType] =
-    useState("new-position");
+    useState(initialPromotionType);
 
   /* =========================================================
      HELPERS
@@ -498,21 +503,6 @@ export default function PromoteForm({
     );
     return permanent?.employment_status_name || getEmployeeEmploymentStatus();
   };
-
-  const getEmployeePlaceName = () =>
-    getValue(
-      employee?.place_name,
-      employee?.place_of_assignment_name,
-      employee?.place_of_assignment,
-      employee?.placeOfAssignment
-    );
-
-  const getEmployeeOperatingUnitName = () =>
-    getValue(
-      employee?.operating_unit_name,
-      employee?.operating_unit,
-      employee?.operatingUnit
-    );
 
   const getEmployeePpaAttribution = () =>
     getValue(
@@ -691,6 +681,7 @@ export default function PromoteForm({
   useEffect(() => {
     const defaultStatus = getDefaultEmploymentStatus();
     if (defaultStatus) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing fill-in-once behavior
       setFormData((prev) =>
         prev.employmentStatus
           ? prev
@@ -1357,61 +1348,48 @@ export default function PromoteForm({
 
             {/* =================================================
                 PROMOTION TYPE
+                Only shown when opened from the Promote button —
+                the Step Increment button opens the form locked
+                to the same-position flow.
             ================================================= */}
 
-            <div className="promote-section">
+            {allowTypeChange && (
+              <div className="promote-section">
 
-              <div className="promote-section-header">
+                <div className="promote-section-header">
 
-                <div>
-                  <h3>
-                    Promotion Type
-                  </h3>
+                  <div>
+                    <h3>
+                      Promotion Type
+                    </h3>
+                  </div>
+
+                </div>
+
+                <div className="promote-type-buttons">
+
+                  <button
+                    type="button"
+                    className={
+                      "promote-type-button" +
+                      (promotionType === "new-position"
+                        ? " active"
+                        : "")
+                    }
+                    onClick={() =>
+                      handlePromotionTypeChange(
+                        "new-position"
+                      )
+                    }
+                    disabled={isSubmitting}
+                  >
+                    Promotion to a New Position
+                  </button>
+
                 </div>
 
               </div>
-
-              <div className="promote-type-buttons">
-
-                <button
-                  type="button"
-                  className={
-                    "promote-type-button" +
-                    (promotionType === "new-position"
-                      ? " active"
-                      : "")
-                  }
-                  onClick={() =>
-                    handlePromotionTypeChange(
-                      "new-position"
-                    )
-                  }
-                  disabled={isSubmitting}
-                >
-                  Promotion to a New Position
-                </button>
-
-                <button
-                  type="button"
-                  className={
-                    "promote-type-button" +
-                    (promotionType === "same-position"
-                      ? " active"
-                      : "")
-                  }
-                  onClick={() =>
-                    handlePromotionTypeChange(
-                      "same-position"
-                    )
-                  }
-                  disabled={isSubmitting}
-                >
-                  Same Position / Step Increment
-                </button>
-
-              </div>
-
-            </div>
+            )}
 
             {/* =================================================
                 NEW POSITION
