@@ -1,0 +1,149 @@
+const pool = require('../config/db').pool;
+const { createLogger, formatError } = require('../utils/logger');
+const { actionMethod, actionSeverity } = require('../utils/auditLogger');
+
+const log = createLogger('activity');
+
+// How many recent rows to pull from each table per request. The History page
+// filters/searches/paginates client-side, so a bounded recent window is all
+// it needs; 500 covers a long stretch of HR activity without heavy queries.
+const RECENT_LIMIT = 500;
+
+// "added employee record" → "Added Employee Record"
+function titleFromAction(action) {
+  return String(action || 'Event')
+    .split(' ')
+    .map((word) => (word ? word.charAt(0).toUpperCase() + word.slice(1) : word))
+    .join(' ');
+}
+
+// Maps an audit_log row (employee-scoped event) into the History page's
+// event shape. Description is composed here because audit_log only stores
+// old/new values, not prose.
+function mapAuditRow(row) {
+  const employeeName = row.employee_name || null;
+  const categoryModule = row.category || 'Employee Management';
+  const employeeCategory = categoryModule === 'Contract of Service' ? 'contract' : 'official';
+  const action = row.action || '';
+  const method = actionMethod(action);
+  const severity = actionSeverity(action);
+
+  let description;
+  let fields = [];
+  if (action.startsWith('updated')) {
+    fields = row.new_value ? row.new_value.split(', ').filter(Boolean) : [];
+    description = fields.length
+      ? `${fields.join(', ')} ${fields.length === 1 ? 'was' : 'were'} updated for ${employeeName || 'an employee'}.`
+      : `The profile of ${employeeName || 'an employee'} was updated.`;
+  } else if (action.startsWith('added') || action.startsWith('created')) {
+    description = employeeName
+      ? `A new record was created for ${employeeName}.`
+      : 'A new employee record was created.';
+  } else if (action.startsWith('removed') || action.startsWith('deleted') || action.startsWith('archived')) {
+    description = `The employee record of ${row.old_value || employeeName || 'an employee'} was removed and archived.`;
+  } else if (action.includes('promotion')) {
+    description = row.new_value
+      ? `A service record entry was approved — ${row.new_value}.`
+      : 'A service record entry was approved.';
+  } else {
+    description = row.new_value || row.old_value || `${titleFromAction(action)}.`;
+  }
+
+  return {
+    id: `a-${row.audit_log_id}`,
+    type: 'employee',
+    employeeCategory,
+    method,
+    title: titleFromAction(action),
+    description,
+    actor: row.performed_by || 'System',
+    employee: employeeName,
+    severity,
+    timestamp: row.created_at,
+    details: {
+      fields,
+      module: categoryModule,
+    },
+  };
+}
+
+// Maps a system_log row (system-scoped event) into the same event shape.
+function mapSystemRow(row) {
+  const action = row.action || '';
+  return {
+    id: `s-${row.system_log_id}`,
+    type: 'system',
+    employeeCategory: null,
+    method: action.includes('login') || action.includes('logged in') ? null : actionMethod(action),
+    title: titleFromAction(action),
+    description: row.description || titleFromAction(action),
+    actor: row.performed_by || 'System',
+    employee: null,
+    severity: actionSeverity(action),
+    timestamp: row.created_at,
+    details: {
+      fields: [],
+      module: action.includes('login') || action.includes('logged in')
+        ? 'Authentication'
+        : 'System',
+    },
+  };
+}
+
+// GET /activity-logs — merged, newest-first feed for the History page.
+exports.getActivityLogs = async (req, res) => {
+  try {
+    const [auditRows, systemRows] = await Promise.all([
+      pool.query(
+        `SELECT a.audit_log_id, a.personnel_id, a.category, a.old_value, a.new_value,
+                a.action, a.performed_by, a.created_at,
+                CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS employee_name
+         FROM audit_log a
+         LEFT JOIN personnel p ON p.personnel_id = a.personnel_id
+         ORDER BY a.audit_log_id DESC
+         LIMIT ${RECENT_LIMIT}`
+      ),
+      pool.query(
+        `SELECT system_log_id, performed_by, action, description, created_at
+         FROM system_log
+         ORDER BY system_log_id DESC
+         LIMIT ${RECENT_LIMIT}`
+      ),
+    ]);
+
+    const events = [
+      ...auditRows[0].map(mapAuditRow),
+      ...systemRows[0].map(mapSystemRow),
+    ]
+      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+      .slice(0, RECENT_LIMIT);
+
+    log.info('list_activity_logs', { employeeEvents: auditRows[0].length, systemEvents: systemRows[0].length });
+    res.json({ events });
+  } catch (err) {
+    log.error('list_activity_logs_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// POST /system-logs — lets the client record events the backend can't see on
+// its own (e.g. a login that bypasses the API, like the current mock auth).
+// Body: { action, description? } — actor comes from the X-Actor header.
+exports.createSystemLog = async (req, res) => {
+  try {
+    const { action, description } = req.body || {};
+    if (!action || !String(action).trim()) {
+      return res.status(400).json({ error: 'action is required' });
+    }
+    const actor = req.headers['x-actor'] || 'System';
+    const [result] = await pool.query(
+      'INSERT INTO system_log (performed_by, action, description) VALUES (?, ?, ?)',
+      [String(actor).slice(0, 150), String(action).slice(0, 100), String(description || '').slice(0, 255)]
+    );
+    log.info('create_system_log', { systemLogId: result.insertId, action, actor });
+    res.status(201).json({ message: 'System log recorded', systemLogId: result.insertId });
+  } catch (err) {
+    log.error('create_system_log_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
+};

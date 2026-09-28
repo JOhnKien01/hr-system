@@ -5,6 +5,7 @@ import { Eye, EyeOff, Mail, Lock } from "lucide-react";
 import "../styles/pages/login.css";
 import dotrLogo from "../assets/Dotr_logo.png";
 import {Link} from "react-router-dom";
+import { setActor, recordSystemLog } from "../api/historyApi";
 
 export default function EmployeeLogin() {
   const [email, setEmail] = useState("admin@gmail.com");
@@ -18,13 +19,17 @@ export default function EmployeeLogin() {
     if (!email.trim() || !password.trim()) {
       setError("Enter your email address and password to continue.");
       return;
-    }
-   setError("");
+    }    setError("");
     // Temporary only 
 
     localStorage.setItem("token", "sample_token");
-    
+
    console.log("Logging in:", { email, password });
+
+    // Audit trail: remember who is signed in and record the login event so it
+    // shows up on the History page. Fire-and-forget — never blocks navigation.
+    setActor(email.trim());
+    recordSystemLog("user logged in", `Signed in from this device.`);
 
     navigate("/dashboard");
   };

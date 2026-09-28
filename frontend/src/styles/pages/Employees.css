@@ -537,6 +537,85 @@
 }
 
 /* ==========================================
+   SORTABLE HEADERS
+   Opt-in: only rendered when the page passes
+   onSort + columns flag sortable: true.
+========================================== */
+
+.employee-th-sortable {
+  cursor: pointer;
+
+  user-select: none;
+
+  -webkit-user-select: none;
+
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.employee-th-sortable:hover {
+  background: var(--hover-bg);
+
+  color: var(--text-primary);
+}
+
+.employee-th-sortable:focus-visible {
+  outline: none;
+
+  box-shadow: inset 0 0 0 2px rgba(37, 99, 235, 0.35);
+}
+
+.employee-th-content {
+  display: inline-flex;
+
+  align-items: center;
+
+  gap: 5px;
+
+  max-width: 100%;
+}
+
+.employee-th-label {
+  overflow-wrap: break-word;
+}
+
+.employee-th-arrow {
+  flex-shrink: 0;
+
+  font-size: 10px;
+
+  line-height: 1;
+
+  color: var(--text-muted);
+
+  opacity: 0.55;
+
+  transition:
+    opacity 0.15s ease,
+    color 0.15s ease;
+}
+
+.employee-th-sortable:hover .employee-th-arrow {
+  opacity: 0.9;
+}
+
+.employee-th-sorted {
+  color: var(--primary-color, #185fa5);
+}
+
+.employee-th-arrow-asc,
+.employee-th-arrow-desc {
+  opacity: 1;
+
+  color: inherit;
+}
+
+:root[data-theme="dark"] .employee-th-arrow {
+  color: #93c5fd;
+}
+
+/* ==========================================
    TABLE BODY
 ========================================== */
 

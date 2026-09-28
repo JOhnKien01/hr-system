@@ -79,6 +79,17 @@ export async function apiFetch(input, options = {}) {
   const headers = new Headers(options.headers || {});
   headers.set("X-Request-Id", requestId);
 
+  // Attach the logged-in identity (X-Actor) on writes so the backend audit
+  // trail can attribute each change to a user. No-op when not signed in.
+  if (method !== "GET" && !headers.has("X-Actor")) {
+    try {
+      const actor = localStorage.getItem("hris_actor_email");
+      if (actor) headers.set("X-Actor", actor);
+    } catch {
+      /* storage unavailable — request proceeds without the header */
+    }
+  }
+
   const startedAt = performance.now();
   try {
     const response = await fetch(input, { ...options, headers });
