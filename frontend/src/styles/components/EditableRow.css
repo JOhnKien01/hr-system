@@ -1,0 +1,474 @@
+/* =========================================================
+   EDITABLE ROW (hover-to-edit)
+   Used by the employee profile's Personal and Contact
+   information cards. Rows inherit the base .info-row grid;
+   the pencil button only appears while the row is hovered.
+========================================================= */
+
+/* =========================================================
+   ROW LAYOUT
+========================================================= */
+
+.editable-row {
+    transition: background-color 0.15s ease;
+}
+
+.editable-row:hover {
+    background-color: var(--hover-bg);
+}
+
+/* Edit mode: label | editor | confirm + cancel.
+   minmax(0, 1fr) keeps the editor cell from growing with
+   long unbroken content — text wraps inside instead.
+   Padding is zeroed so a 56px editor sits flush in the row
+   without adding extra height on top of its own. */
+.editable-row.editing {
+    grid-template-columns: 40% minmax(0, 1fr) auto;
+
+    column-gap: 8px;
+
+    padding: 0;
+
+    background-color: transparent;
+}
+
+/* No-label edit mode (Full Name row): the editor spans the
+   full width, with confirm + cancel beside it. */
+.editable-row.editing.no-label {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+
+/* =========================================================
+   VALUE + PENCIL (VIEW MODE)
+========================================================= */
+
+.editable-row-value {
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    min-width: 0;
+}
+
+.editable-row-text {
+    flex: 1;
+
+    min-width: 0;
+}
+
+/* Pencil button — hidden until the row is hovered */
+
+.editable-row-pencil {
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+
+    width: 26px;
+    height: 26px;
+
+    padding: 0;
+
+    border: none;
+    border-radius: 6px;
+
+    background: transparent;
+
+    color: var(--text-muted);
+
+    cursor: pointer;
+
+    opacity: 0;
+
+    pointer-events: none;
+
+    transition:
+        opacity 0.15s ease,
+        background-color 0.15s ease,
+        color 0.15s ease,
+        transform 0.15s ease;
+}
+
+/* Reveal the pencil only while hovering the row
+   (or while the row still has focus from clicking) */
+
+.editable-row:hover .editable-row-pencil,
+.editable-row:focus-within .editable-row-pencil {
+    opacity: 1;
+
+    pointer-events: auto;
+}
+
+.editable-row-pencil:hover {
+    background: rgba(37, 99, 235, 0.12);
+
+    color: #2563eb;
+
+    transform: scale(1.08);
+}
+
+.editable-row-pencil:active {
+    transform: scale(0.94);
+}
+
+
+/* =========================================================
+   EDITOR (EDIT MODE)
+========================================================= */
+
+.editable-row-editor {
+    display: flex;
+
+    align-items: center;
+
+    min-width: 0;
+
+    max-width: 100%;
+}
+
+.editable-row-editor > * {
+    flex: 1;
+
+    min-width: 0;
+
+    max-width: 100%;
+}
+
+/* Long text must wrap inside the box, never stretch the
+   row/card horizontally (Eligibility, Address, etc.). */
+
+/* Auto-growing textarea: height is driven by its content
+   (see AutoGrowTextarea.jsx), so the manual resize handle
+   is disabled to avoid conflicting with the inline height. */
+
+.editable-row-editor textarea.auto-grow-textarea {
+    resize: none;
+
+    /* Subtle grow/shrink when text wraps to another line.
+       (transition is re-declared here because it must also
+       keep the border/background/shadow animations from the
+       shared input/select/textarea rule above.) */
+    transition:
+        height 0.16s ease-out,
+        border-color 0.2s ease,
+        background-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.editable-row-editor textarea {
+    width: 100%;
+
+    overflow-wrap: break-word;
+
+    word-break: break-word;
+
+    white-space: pre-wrap;
+}
+
+.editable-row-editor input {
+    width: 100%;
+
+    overflow: hidden;
+
+    text-overflow: clip;
+}
+
+/* Inputs, selects and textareas get the same treatment the
+   old whole-section edit form used: blue bottom accent bar. */
+
+/* All editors share the same 56px single-line height as the
+   ComboField / DatePicker / Sex toggle wrappers, so every row's
+   editor is the same size. Textareas grow taller than this only
+   when the text wraps to another line. */
+
+.editable-row-editor input,
+.editable-row-editor select,
+.editable-row-editor textarea {
+    height: auto;
+
+    min-height: 56px;
+
+    box-sizing: border-box;
+
+    padding: 0 11px;
+
+    border: 1px solid var(--input-border);
+    border-bottom: 2.5px solid var(--primary-color);
+
+    border-radius: 8px;
+
+    background: var(--input-bg);
+
+    color: var(--text-primary);
+
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        background-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.editable-row-editor input,
+.editable-row-editor select {
+    height: 56px;
+}
+
+.editable-row-editor textarea {
+    /* Starts at the shared 56px height with the single line
+       vertically centered; AutoGrowTextarea extends it only
+       when the text wraps to another line. */
+    padding: 17px 11px 8px;
+
+    line-height: 1.4;
+}
+
+.editable-row-editor input:hover,
+.editable-row-editor select:hover,
+.editable-row-editor textarea:hover {
+    border-color: var(--primary-color);
+
+    background: var(--hover-bg);
+}
+
+.editable-row-editor input:focus,
+.editable-row-editor select:focus,
+.editable-row-editor textarea:focus {
+    border-color: var(--primary-color);
+
+    background: var(--bg-secondary);
+
+    box-shadow:
+        0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.editable-row-editor input::placeholder,
+.editable-row-editor textarea::placeholder {
+    color: #94a3b8;
+
+    font-weight: 400;
+}
+
+
+/* =========================================================
+   FULL NAME ROW — THREE INPUTS STACKED (LAST, FIRST, MIDDLE)
+========================================================= */
+
+.editable-name-inputs {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 8px;
+
+    width: 100%;
+
+    padding: 4px 0;
+}
+
+/* Each name part mirrors the edit-row grid — caption column,
+   input beside it. The caption column is 40% of the row plus
+   ~30px to compensate for the actions column (two 30px buttons
+   + gap) that this no-label row's editor spans across — without
+   it the input boxes would sit left of the Sex / Civil Status
+   editors, which start at 40% of the row + gap. */
+
+.editable-name-field {
+    display: grid;
+
+    grid-template-columns: calc(40% + 30px) minmax(0, 1fr);
+
+    column-gap: 8px;
+
+    align-items: center;
+
+    min-width: 0;
+}
+
+/* Small caption identifying each name part, placed to the
+   left of its input. */
+
+.editable-name-label {
+    color: var(--text-secondary);
+
+    font-size: 11px;
+    font-weight: 600;
+
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.editable-name-field input {
+    flex: 1;
+
+    min-width: 0;
+}
+
+.editable-name-inputs input {
+    width: 100%;
+
+    min-width: 0;
+}
+
+
+/* =========================================================
+   ACTION BUTTONS (EDIT MODE)
+========================================================= */
+
+.editable-row-actions {
+    display: flex;
+
+    align-items: center;
+
+    gap: 6px;
+
+    flex-shrink: 0;
+}
+
+.editable-row-btn {
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    width: 30px;
+    height: 30px;
+
+    padding: 0;
+
+    border: 1px solid transparent;
+
+    border-radius: 7px;
+
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease,
+        border-color 0.15s ease,
+        transform 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.editable-row-btn:disabled {
+    cursor: not-allowed;
+
+    opacity: 0.55;
+}
+
+/* Confirm (check) */
+
+.editable-row-btn.confirm {
+    border-color: #2563eb;
+
+    background: #2563eb;
+
+    color: #ffffff;
+}
+
+.editable-row-btn.confirm:hover:not(:disabled) {
+    background: #1d4ed8;
+
+    border-color: #1d4ed8;
+
+    box-shadow: 0 3px 8px rgba(37, 99, 235, 0.25);
+
+    transform: translateY(-1px);
+}
+
+/* Cancel (x) */
+
+.editable-row-btn.cancel {
+    border-color: var(--border-color);
+
+    background: var(--bg-secondary);
+
+    color: var(--text-secondary);
+}
+
+.editable-row-btn.cancel:hover:not(:disabled) {
+    border-color: #f87171;
+
+    background: #fef2f2;
+
+    color: #dc2626;
+}
+
+.editable-row-btn:active:not(:disabled) {
+    transform: scale(0.94);
+}
+
+
+/* =========================================================
+   THIRD-PARTY FIELD FIT (EDIT MODE)
+   DatePicker / SexRadio / ComboField wrappers
+========================================================= */
+
+.editable-row-editor .date-picker-field,
+.editable-row-editor .sex-toggle-field,
+.editable-row-editor .combo-field {
+    width: 100%;
+}
+
+/* The sex toggle's floating label overlaps the row label,
+   so hide it — the row already says "Sex". */
+
+.editable-row-editor .sex-toggle-label {
+    display: none;
+}
+
+/* Floating labels (ComboField / DatePicker) duplicate the row
+   label on the left, so hide them in edit mode too. */
+
+.editable-row-editor .field-label,
+.editable-row-editor .date-picker-label {
+    display: none;
+}
+
+/* Keep dropdown popouts above neighbouring cards */
+
+.editable-row {
+    position: relative;
+
+    z-index: auto;
+}
+
+/* Above sibling rows (so combo/dropdown popouts paint over
+   them) but BELOW the sidebar (z-index 20) and navbar (998) —
+   otherwise the label paints in front of the sidebar when it
+   expands on hover. */
+.editable-row.editing {
+    z-index: 10;
+}
+
+
+/* =========================================================
+   DARK MODE
+========================================================= */
+
+[data-theme="dark"] .editable-row-pencil:hover {
+    background: rgba(96, 165, 250, 0.18);
+
+    color: #60a5fa;
+}
+
+[data-theme="dark"] .editable-row-btn.cancel:hover:not(:disabled) {
+    border-color: #f87171;
+
+    background: #3b1d1d;
+
+    color: #fca5a5;
+}
