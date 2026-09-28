@@ -7,6 +7,7 @@ import {
   History,
   FileUser,
   Archive,
+  Trash2,
 } from "lucide-react";
 
 export default function Sidebar({ isOpen }) {
@@ -90,6 +91,23 @@ export default function Sidebar({ isOpen }) {
 
           <span>
             Archive
+          </span>
+        </NavLink>
+
+
+        {/* TRASH BIN */}
+        <NavLink
+          to="/trash-bin"
+          className={({ isActive }) =>
+            isActive
+              ? "sidebar-item active"
+              : "sidebar-item"
+          }
+        >
+          <Trash2 size={20} />
+
+          <span>
+            Trash Bin
           </span>
         </NavLink>
 

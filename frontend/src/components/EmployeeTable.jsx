@@ -17,6 +17,8 @@ export default function EmployeeTable({
   onToggleSelectAll,
   variant = "default",
   onRestore,
+  deleteLabel,
+  onArchive,
   sortConfig = null,
   onSort,
 }) {
@@ -552,6 +554,10 @@ export default function EmployeeTable({
                     variant={variant}
 
                     onRestore={onRestore}
+
+                    deleteLabel={deleteLabel}
+
+                    onArchive={onArchive}
                   />
 
                 ))

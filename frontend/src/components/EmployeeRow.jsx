@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { RotateCcw, Trash2, Check } from "lucide-react";
+import { Archive, RotateCcw, Trash2 } from "lucide-react";
 
 import { formatDisplayDate } from "../utils/date";
 
@@ -15,6 +15,8 @@ export default function EmployeeRow({
   onToggleSelect,
   variant = "default",
   onRestore,
+  deleteLabel,
+  onArchive,
 }) {
 
   const isArchive = variant === "archive";
@@ -79,6 +81,27 @@ export default function EmployeeRow({
     }
 
     onDelete(row);
+
+  };
+
+
+  // ==========================================
+  // ARCHIVE BUTTON — moves the record to the
+  // Archive (historical preservation), distinct
+  // from Delete which goes to the Trash Bin.
+  // ==========================================
+
+  const handleArchiveClick = (event) => {
+
+    event.preventDefault();
+
+    event.stopPropagation();
+
+    if (isDeleting) {
+      return;
+    }
+
+    onArchive?.(row);
 
   };
 
@@ -207,8 +230,8 @@ export default function EmployeeRow({
       )}
 
       {/* ========================================
-          ACTION — Restore on the archive table,
-          Delete everywhere else
+          ACTION — Restore on the archive table;
+          Archive + Delete everywhere else
       ======================================== */}
 
       <td className="employee-action-cell">
@@ -231,28 +254,56 @@ export default function EmployeeRow({
             <span>Restore</span>
           </button>
         ) : (
-          <button
-            type="button"
-            className="employee-delete-btn"
-            title={
-              isDeleting
-                ? "Deleting…"
-                : "Delete employee"
-            }
+          <>
+            {/* Archive — preserve as historical data (not shown on the
+                trash variant, where delete means "delete forever") */}
+            {!deleteLabel && (
+              <button
+                type="button"
+                className="employee-archive-btn"
+                title={
+                  isDeleting
+                    ? "Working…"
+                    : "Archive employee (keep as historical record)"
+                }
 
-            disabled={isDeleting}
+                disabled={isDeleting}
 
-            onClick={
-              handleDeleteClick
-            }
+                onClick={handleArchiveClick}
 
-            onContextMenu={(event) =>
-              event.stopPropagation()
-            }
-          >
-            <Trash2 size={16} />
+                onContextMenu={(event) =>
+                  event.stopPropagation()
+                }
+              >
+                <Archive size={16} />
+              </button>
+            )}
 
-          </button>
+            {/* Delete — moves to the Trash Bin (or purges on the trash
+                variant, where deleteLabel = "Delete forever") */}
+            <button
+              type="button"
+              className="employee-delete-btn"
+              title={
+                isDeleting
+                  ? "Deleting…"
+                  : deleteLabel || "Delete employee"
+              }
+
+              disabled={isDeleting}
+
+              onClick={
+                handleDeleteClick
+              }
+
+              onContextMenu={(event) =>
+                event.stopPropagation()
+              }
+            >
+              <Trash2 size={16} />
+
+            </button>
+          </>
         )}
 
       </td>

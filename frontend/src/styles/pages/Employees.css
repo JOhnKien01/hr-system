@@ -967,6 +967,78 @@
 }
 
 /* ==========================================
+   ARCHIVE ROW BUTTON — sits next to the
+   delete button on hover; same size/motion,
+   but a calm blue: archiving preserves the
+   record, it doesn't remove it.
+========================================== */
+
+.employee-archive-btn {
+  display: inline-flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  width: 32px;
+
+  height: 32px;
+
+  padding: 0;
+
+  border: none;
+
+  border-radius: 7px;
+
+  background: transparent;
+
+  color: var(--primary-color, #185fa5);
+
+  cursor: pointer;
+
+  opacity: 0;
+
+  visibility: hidden;
+
+  transform: scale(0.85);
+
+  transition:
+    opacity 0.15s ease,
+    visibility 0.15s ease,
+    transform 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.employee-row:hover .employee-archive-btn {
+  opacity: 1;
+
+  visibility: visible;
+
+  transform: scale(1);
+}
+
+.employee-archive-btn:hover {
+  background: var(--primary-light, #e6f1fb);
+
+  color: var(--primary-color, #185fa5);
+}
+
+.employee-archive-btn:active {
+  transform: scale(0.92);
+}
+
+:root[data-theme="dark"] .employee-archive-btn {
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .employee-archive-btn:hover {
+  background: #1e3a5f;
+
+  color: #bfdbfe;
+}
+
+/* ==========================================
    CONTEXT MENU
 ========================================== */
 
@@ -1134,6 +1206,40 @@
   border-color: #ef4444;
 
   background: #ef4444;
+}
+
+/* Bulk ARCHIVE (preserve) button — blue outline, distinct from the red
+   delete button so the two bulk actions can't be confused. */
+.employees-bulk-archive-btn {
+  border: 1px solid var(--primary-color, #185fa5);
+
+  background: var(--primary-color, #185fa5);
+
+  color: #ffffff;
+}
+
+.employees-bulk-archive-btn:hover:not(:disabled) {
+  background: var(--primary-color-deep, #124a85);
+
+  border-color: var(--primary-color-deep, #124a85);
+
+  box-shadow: 0 5px 12px rgba(24, 95, 165, 0.22);
+}
+
+.employees-bulk-archive-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+:root[data-theme="dark"] .employees-bulk-archive-btn {
+  border-color: #3b82f6;
+
+  background: #3b82f6;
+}
+
+:root[data-theme="dark"] .employees-bulk-archive-btn:hover:not(:disabled) {
+  background: #2563eb;
+
+  border-color: #2563eb;
 }
 
 :root[data-theme="dark"] .employees-bulk-archive:hover:not(:disabled) {

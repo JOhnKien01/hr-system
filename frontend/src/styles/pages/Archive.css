@@ -179,6 +179,55 @@
    TOOLBAR
 ========================================== */
 
+/* Clean up button — opens the Trash Bin bulk-cleanup dialog */
+.trash-cleanup-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  height: 38px;
+  padding: 0 16px;
+
+  border: 1px solid #dc2626;
+  border-radius: 20px;
+
+  background: #dc2626;
+  color: #ffffff;
+
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+
+  cursor: pointer;
+  white-space: nowrap;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s ease;
+}
+
+.trash-cleanup-open-btn:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  box-shadow: 0 5px 12px rgba(220, 38, 38, 0.22);
+}
+
+.trash-cleanup-open-btn:active {
+  transform: scale(0.97);
+}
+
+:root[data-theme="dark"] .trash-cleanup-open-btn {
+  border-color: #ef4444;
+  background: #ef4444;
+}
+
+:root[data-theme="dark"] .trash-cleanup-open-btn:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+}
+
 .archive-toolbar {
   flex: 0 0 auto;
 
