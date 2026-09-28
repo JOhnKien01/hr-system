@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 
-import EmployeeRow from "./EmployeeRow";
+import EmployeeRow, { CheckboxCheckIcon } from "./EmployeeRow";
 
 
 export default function EmployeeTable({
@@ -393,29 +393,33 @@ export default function EmployeeTable({
                 {!isArchive && (
                   <th className="employee-select-header">
 
-                    <input
-                      ref={selectAllRef}
-                      type="checkbox"
-                      className="employee-checkbox"
+                    <span className="employee-checkbox-wrap">
+                      <input
+                        ref={selectAllRef}
+                        type="checkbox"
+                        className="employee-checkbox"
 
-                      checked={allVisibleSelected}
-                      disabled={selectableRows.length === 0}
-                      onChange={() =>
-                        onToggleSelectAll?.(
-                          !allVisibleSelected
-                        )
-                      }
-                      aria-label={
-                        allVisibleSelected
-                          ? "Clear selection"
-                          : "Select all employees"
-                      }
-                      title={
-                        allVisibleSelected
-                          ? "Clear selection"
-                          : "Select all"
-                      }
-                    />
+                        checked={allVisibleSelected}
+                        disabled={selectableRows.length === 0}
+                        onChange={() =>
+                          onToggleSelectAll?.(
+                            !allVisibleSelected
+                          )
+                        }
+                        aria-label={
+                          allVisibleSelected
+                            ? "Clear selection"
+                            : "Select all employees"
+                        }
+                        title={
+                          allVisibleSelected
+                            ? "Clear selection"
+                            : "Select all"
+                        }
+                      />
+
+                      {allVisibleSelected && <CheckboxCheckIcon />}
+                    </span>
 
                   </th>
                 )}
