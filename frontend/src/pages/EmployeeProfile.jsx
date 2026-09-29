@@ -24,7 +24,6 @@ import NotSpecified from "../components/NotSpecified";
 import EmptyStateLabel from "../components/EmptyStateLabel";
 import NotFound from "../pages/NotFound";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
-import { mapServerFieldErrors } from "../utils/validation";
 import { formatDisplayDate } from "../utils/date";
 import { ARCHIVE_TYPES, addArchivedRecord } from "../utils/archiveStore";
 import { Helmet } from "react-helmet-async";
@@ -96,13 +95,7 @@ export default function EmployeeProfile() {
   // One field at a time — see INLINE FIELD EDITING below.
   // =========================================================
 
-  const [editingSection, setEditingSection] = useState(null); // "personal" | "contact" | null
-  const isEditing = Boolean(editingSection);
-  // Field-level errors returned by the backend on save (e.g. duplicate TIN),
-  // keyed by camelCase form field name so they can render inline.
-  const [saveErrors, setSaveErrors] = useState({});
-
-
+  // Field-level errors returned by the backend on save (e.g. duplicate TIN).
   // =========================================================
   // DELETE CONFIRMATION STATE
   // =========================================================
@@ -362,51 +355,6 @@ const [promoting, setPromoting] = useState(false);
     };
   }, [id, refreshKey]);
 
-  // =========================================================
-  // HANDLE PERSONAL FIELD CHANGE
-  // =========================================================
-
-  const handlePersonalChange = (field, value) => {
-    setPersonalData((previous) => ({
-      ...previous,
-      [field === "civil_status" ? "civil_status_code" : field === "citizenship" ? "citizenship_code" : field]: value,
-    }));
-  };
-
-  // Shared input/DatePicker onChange — reads name from the event so the
-  // same handler works for native inputs (e.name/value) and DatePicker
-  // ({ target: { name, value } }).
-  const handleFieldChange = (e) => {
-    const { name, value } = e.target;
-    if (!name) return;
-    // Clear the field's server-side error (e.g. duplicate TIN) once edited.
-    if (saveErrors[name]) {
-      setSaveErrors((prev) => {
-        if (!prev[name]) return prev;
-        const next = { ...prev };
-        delete next[name];
-        return next;
-      });
-    }
-    handlePersonalChange(name, value);
-  };
-
-  // Shared combo/sex onSelect — fires with (name, value).
-  const handleFieldSelect = (name, value) => {
-    handlePersonalChange(name, value);
-  };
-
-  // =========================================================
-  // HANDLE CONTACT FIELD CHANGE
-  // =========================================================
-
-  const handleContactChange = (field, value) => {
-    setContactData((previous) => ({
-      ...previous,
-      [field]: value,
-    }));
-  };
-
   const handleRemoveSuspension = () => {
     setShowSuspensionDeleteConfirm(true);
   };
@@ -487,9 +435,6 @@ const [promoting, setPromoting] = useState(false);
         last_name: personalData.last_name || "",
       });
     }
-  const handleEdit = (section) => {
-    setSaveErrors({});
-    setEditingSection(section);
   };
 
   const handleNameDraftChange = (name, value) => {
@@ -608,9 +553,13 @@ const [promoting, setPromoting] = useState(false);
       setShowSuccessModal(true);
     } catch (err) {
       if (err.fields) {
-        // Server-side validation failure (e.g. duplicate TIN) — show the
-        // messages inline next to the offending fields instead of alerting.
-        setSaveErrors(mapServerFieldErrors(err.fields));
+        // Server-side validation failures (e.g. duplicate TIN) carry a
+        // fields map — summarize the first message; anything else alerts.
+        const firstField = Object.keys(err.fields)[0];
+        const firstMessage = firstField
+          ? `${firstField}: ${err.fields[firstField]}`
+          : "";
+        alert(`Failed to save changes: ${firstMessage || err.message}`);
       } else {
         alert(`Failed to save changes: ${err.message}`);
       }
@@ -1197,93 +1146,6 @@ const [promoting, setPromoting] = useState(false);
                   employee.eligibility
                 )}
               </EditableRow>
-
-                  <div className="profile-edit-field">
-                    <label>Middle Name</label>
-                    <Field
-                      name="middle_name"
-                      value={personalData.middle_name}
-                      onChange={handleFieldChange}
-                    />
-                  </div>
-
-                  <div className="profile-edit-field">
-                    <label>Sex</label>
-                    <SexRadio
-                      name="sex"
-                      value={personalData.sex}
-                      onSelect={handleFieldSelect}
-                    />
-                  </div>
-
-                  <div className="profile-edit-field">
-                    <label>Date of Birth</label>
-                    <DatePicker
-                      type="date"
-                      name="date_of_birth"
-                      value={personalData.date_of_birth}
-                      onChange={handleFieldChange}
-                    />
-                  </div>
-
-                  <div className="profile-edit-field">
-                    <label>Civil Status</label>
-                    <ComboField
-                      label="Civil Status"
-                      name="civil_status"
-                      value={personalData.civil_status_code}
-                      onSelect={handleFieldSelect}
-                      options={CIVIL_STATUS_OPTIONS}
-                    />
-                  </div>
-
-                  <div className="profile-edit-field">
-                    <label>Citizenship</label>
-                    <ComboField
-                      label="Citizenship"
-                      name="citizenship"
-                      value={personalData.citizenship_code}
-                      onSelect={handleFieldSelect}
-                      options={CITIZENSHIP_OPTIONS}
-                    />
-                  </div>
-
-                  <div className="profile-edit-field">
-                    <label>TIN Number</label>
-                    <Field
-                      name="tin"
-                      value={personalData.tin}
-                      onChange={handleFieldChange}
-                      error={saveErrors.tin}
-                    />
-                  </div>
-
-                  <div className="profile-edit-field">
-                    <label>Eligibility</label>
-                    <Field
-                      name="eligibility"
-                      value={personalData.eligibility}
-                      onChange={handleFieldChange}
-                    />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <InfoRow label="Full Name" value={employee.fullName} />
-
-                  <InfoRow label="Sex" value={employee.sex} />
-
-                  <InfoRow label="Date of Birth" value={employee.birthDate} />
-
-                  <InfoRow label="Civil Status" value={employee.civilStatus} />
-
-                  <InfoRow label="Citizenship" value={employee.citizenship} />
-
-                  <InfoRow label="TIN Number" value={employee.tin} />
-
-                  <InfoRow label="Eligibility" value={employee.eligibility} />
-                </>
-              )}
             </InfoCard>
 
             {/* =================================================
@@ -1416,7 +1278,7 @@ const [promoting, setPromoting] = useState(false);
             </InfoCard>
           </div>
           </div>
-        )}
+        )}  
 
         {/* =================================================
             SERVICE HISTORY
@@ -1540,4 +1402,5 @@ const [promoting, setPromoting] = useState(false);
       />
     </>
   );
-}
+  }
+
