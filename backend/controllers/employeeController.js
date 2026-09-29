@@ -846,7 +846,7 @@ exports.appendServiceRecord = async (req, res) => {
 
     // Load the employee's official employment row for the plantilla/step links.
     const [[employment]] = await connection.query(
-      'SELECT official_employment_id FROM official_employment WHERE personnel_id = ?',
+      'SELECT official_employment_id, step FROM official_employment WHERE personnel_id = ?',
       [req.params.id]
     );
     if (!employment) {
@@ -855,6 +855,41 @@ exports.appendServiceRecord = async (req, res) => {
     }
 
     await connection.beginTransaction();
+
+    // A step increment must move the employee UP the step ladder: the
+    // requested step has to be strictly higher than the step currently on
+    // file. (Promotions to a new position reset the ladder, so they are
+    // exempt — the form always starts a new position at Step 1.)
+    const requestedStep =
+      b.step === undefined || b.step === null || String(b.step).trim() === ''
+        ? null
+        : Number(b.step);
+    const currentStep =
+      employment.step === undefined || employment.step === null
+        ? null
+        : Number(employment.step);
+
+    if (requestedStep !== null && !Number.isInteger(requestedStep)) {
+      await connection.rollback();
+      log.warn('append_service_record_invalid_step', { employeeId: req.params.id, step: b.step });
+      return res.status(400).json({ error: 'Step must be a whole number.' });
+    }
+    if (
+      !b.plantillaId &&
+      requestedStep !== null &&
+      currentStep !== null &&
+      requestedStep <= currentStep
+    ) {
+      await connection.rollback();
+      log.warn('append_service_record_step_not_higher', {
+        employeeId: req.params.id,
+        requestedStep,
+        currentStep,
+      });
+      return res.status(400).json({
+        error: `Step increment must be higher than the current step (Step ${currentStep}).`,
+      });
+    }
 
     // Resolve employment status by id or status name.
     let employmentStatusId = b.employmentStatusId || null;
@@ -868,7 +903,10 @@ exports.appendServiceRecord = async (req, res) => {
 
     let designation = b.designation || null;
     let salary = nullableSalary(b.salary);
-    let stationName = b.stationName || null;
+    // The Service Record table's "OFFICE ENTITY/DIVISION" column renders
+    // station_name, so the Promote form's Office/Entity Division input is
+    // stored there. stationName stays supported for other callers.
+    let stationName = b.officeEntityDivision || b.stationName || null;
 
     // If promoting to a plantilla item, prefill designation/station from
     // that item and update the official_employment link + step. Salary is
@@ -885,6 +923,8 @@ exports.appendServiceRecord = async (req, res) => {
       );
       if (plantilla) {
         designation = designation || plantilla.position_title;
+        // The user-entered Office/Entity Division wins over the plantilla
+        // item's place name — only fall back when nothing was supplied.
         stationName = stationName || plantilla.place_name || null;
       }
 
@@ -944,10 +984,26 @@ exports.appendServiceRecord = async (req, res) => {
     stationName = stationName || openRecord.station_name || null;
     employmentStatusId = employmentStatusId || openRecord.employment_status_id || null;
 
-    // Close out the open record one day before the new entry's start date.
+    // Close out the open record one day before the new entry's start date,
+    // recording why the period ended in the service record's Date/Cause
+    // column ("Step Increment (Step X → Step Y)" / "Promotion"), unless
+    // the caller supplied its own cause.
+    const closeCause =
+      b.separationCause ||
+      (b.plantillaId
+        ? 'Promotion'
+        : requestedStep !== null
+          ? currentStep !== null
+            ? `Step Increment (Step ${currentStep} → Step ${requestedStep})`
+            : `Step Increment (Step ${requestedStep})`
+          : null);
+
     await connection.query(
-      'UPDATE service_record SET date_to = DATE_SUB(?, INTERVAL 1 DAY) WHERE service_record_id = ?',
-      [dateFrom, openRecord.service_record_id]
+      `UPDATE service_record
+       SET date_to = DATE_SUB(?, INTERVAL 1 DAY),
+           separation_cause = ?
+       WHERE service_record_id = ?`,
+      [dateFrom, closeCause, openRecord.service_record_id]
     );
 
     // Insert the new (open) service record row.
@@ -999,7 +1055,15 @@ exports.appendServiceRecord = async (req, res) => {
       newValue: `${designation || 'Position unchanged'} — effective ${dateFrom}`,
       actor: req.headers['x-actor'] || 'System',
     });
-    res.status(500).json({ error: err.message });
+  } catch (err) {
+    await connection.rollback().catch(() => {});
+    log.error('append_service_record_failed', {
+      employeeId: req.params.id,
+      error: formatError(err),
+    });
+    if (!res.headersSent) {
+      res.status(500).json({ error: err.message });
+    }
   } finally {
     connection.release();
   }

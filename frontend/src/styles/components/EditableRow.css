@@ -191,7 +191,7 @@
 .editable-row-editor textarea {
     height: auto;
 
-    min-height: 56px;
+    min-height: 40px;
 
     box-sizing: border-box;
 
@@ -220,7 +220,7 @@
 
 .editable-row-editor input,
 .editable-row-editor select {
-    height: 56px;
+    height: 41px;
 }
 
 .editable-row-editor textarea {

@@ -64,8 +64,16 @@ function sortRecords(records) {
  *                                   (legacy data). Casual/contract rows before
  *                                   the flagged row are prior service, not the
  *                                   Original Appointment.
- * - Last Promotion                → the most recent record's date ("No
- *                                   promotions since hire" when only one).
+ * - Last Promotion                → the date the employee's CURRENT designation
+ *                                   (position title / plantilla item) began —
+ *                                   the first record after the previous record
+ *                                   with a different designation. Records that
+ *                                   keep the same designation (step increments)
+ *                                   never count as promotions, so a step
+ *                                   increment only shows on the service record
+ *                                   and leaves this date unchanged.
+ *                                   ("No promotions since hire" when the
+ *                                   designation never changed.)
  *
  * Both dates are plain readable dates (e.g. "September 17, 2026") via the
  * shared formatDisplayDate() formatter.
@@ -101,14 +109,47 @@ export function getAppointmentSummary(records) {
     };
   }
 
-  const mostRecentPromotion = list[list.length - 1];
+  // Last Promotion = the first date of the employee's latest designation.
+  // A record only counts as a promotion when the designation (position /
+  // plantilla item) actually changed — step increments reuse the open
+  // record's designation, so they never move this date.
+  const normalizeDesignation = (value) =>
+    String(value ?? "").trim().toLowerCase();
+
+  const latestDesignation = normalizeDesignation(
+    list[list.length - 1]?.designation,
+  );
+
+  // Walk backwards to the most recent record whose designation differs
+  // from the current one; the record right after it is when the current
+  // designation started.
+  let promotionIndex = -1;
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (normalizeDesignation(list[i]?.designation) !== latestDesignation) {
+      promotionIndex = i + 1;
+      break;
+    }
+  }
+
+  // Designation never changed (original appointment + step increments only)
+  // → no promotion has happened yet.
+  if (promotionIndex === -1) {
+    return {
+      hasServiceRecords: true,
+      hasPromotion: false,
+      originalAppointment: formatDisplayDate(original.date_from),
+      lastPromotion: NO_PROMOTIONS_SINCE_HIRE,
+      originalDate: original.date_from || null,
+      lastPromotionDate: null,
+    };
+  }
 
   return {
     hasServiceRecords: true,
     hasPromotion: true,
     originalAppointment: formatDisplayDate(original.date_from),
-    lastPromotion: formatDisplayDate(mostRecentPromotion.date_from),
+    lastPromotion: formatDisplayDate(list[promotionIndex].date_from),
     originalDate: original.date_from || null,
-    lastPromotionDate: mostRecentPromotion.date_from || null,
+    lastPromotionDate: list[promotionIndex].date_from || null,
   };
 }
