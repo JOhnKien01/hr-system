@@ -1,8 +1,17 @@
 import { useNavigate } from "react-router-dom";
-import { Archive, RotateCcw, Trash2 } from "lucide-react";
-
+import { RotateCcw, Trash2, Check } from "lucide-react";
 import { formatDisplayDate } from "../utils/date";
 
+// Overlay icon rendered inside the row-select checkbox
+// (the native input has appearance:none, so we draw the
+// check mark ourselves with a lucide icon, not an SVG data-URI)
+export function CheckboxCheckIcon() {
+  return (
+    <span className="checkbox-check-icon" aria-hidden="true">
+      <Check size={10} strokeWidth={4} color="white" />
+    </span>
+  );
+}
 
 export default function EmployeeRow({
   row,
@@ -180,14 +189,18 @@ export default function EmployeeRow({
 
           <div className="employee-select-wrap">
 
-            <input
-              type="checkbox"
-              className="employee-checkbox"
-              checked={isSelected}
-              disabled={isDeleting}
-              onChange={handleSelectChange}
-              aria-label={`Select ${row.full_name || "employee"}`}
-            />
+            <span className="employee-checkbox-wrap">
+              <input
+                type="checkbox"
+                className="employee-checkbox"
+                checked={isSelected}
+                disabled={isDeleting}
+                onChange={handleSelectChange}
+                aria-label={`Select ${row.full_name || "employee"}`}
+              />
+
+              {isSelected && <CheckboxCheckIcon />}
+            </span>
 
             {/* Row number next to the checkbox,
                 same pattern as the service record table */}
