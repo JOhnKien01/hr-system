@@ -170,7 +170,7 @@ const mobileRule = (field, label = 'Mobile number') =>
     .optional({ values: 'falsy' })
     .trim()
     .custom((value) => !value || MOBILE_PATTERN.test(value))
-    .withMessage('Enter a valid PH mobile number (e.g. 0917 123 4567).');
+    .withMessage('Enter a valid PH mobile number (e.g. +639171234567).');
 
 const addressRule = (field, label = 'Residential address') =>
   body(field)

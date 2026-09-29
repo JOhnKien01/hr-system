@@ -268,7 +268,7 @@ export default function TrashBin() {
                 ? "No trashed records match your search."
                 : "Trash Bin is empty."
             }
-            variant="archive"
+            variant="trash"
             onRestore={(record) => setRecordToRestore(record)}
             onDelete={(record) => setRecordToPurge(record)}
             deleteLabel="Delete forever"
