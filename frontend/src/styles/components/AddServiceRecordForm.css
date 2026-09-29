@@ -167,7 +167,7 @@
 }
 
 .ps-col-date {
-  width: 185px;
+  width: 200px;
 }
 
 .ps-col-designation {
@@ -196,6 +196,12 @@
 
 .ps-col-actions {
   width: 48px;
+}
+
+/* Date / Cause (separation) column — narrowed so the wider
+   From/To date columns get the space instead. */
+.ps-col-separation {
+  width: 145px;
 }
 
 /* ==========================================
@@ -286,7 +292,7 @@
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
-  min-width: 150px;
+  min-width: 0;
 }
 
 .previous-service-separation-cell .previous-service-text-field {
@@ -380,15 +386,17 @@
   border-bottom: 1px solid var(--border-color);
 }
 
-/* First column header (No.) — sticky left */
+/* First column header (No.) — sticky left + top (rowSpan=2 corner) */
 .previous-service-table thead tr:first-child th:first-child {
   left: 0;
+  top: 0;
   z-index: 6;
 }
 
-/* Last column header (Actions) — sticky right */
+/* Last column header (Actions) — sticky right + top (rowSpan=2 corner) */
 .previous-service-table thead tr:first-child th:last-child {
   right: 0;
+  top: 0;
   z-index: 6;
 }
 
@@ -411,10 +419,6 @@
   font-weight: 600;
   top: var(--header-row-height, 0px);
   z-index: 5;
-}
-
-.previous-service-table thead tr:last-child th:last-child {
-  border-right: none;
 }
 
 .previous-service-th-subtitle {
@@ -753,7 +757,7 @@
 .previous-service-table .date-picker-icon {
   position: absolute;
   top: 50%;
-  right: 3px;
+  right: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -761,6 +765,21 @@
   height: 28px;
   border-radius: 6px;
   transform: translateY(-50%);
+}
+
+/* Clear (X) sits at the far right edge — to the RIGHT of the
+   calendar icon — and the calendar shifts left only while the
+   clear button is actually rendered (a date is set). */
+.previous-service-table .date-picker-clear {
+  right: 2px;
+}
+
+.previous-service-table .date-picker-input-wrapper:has(.date-picker-clear) .date-picker-icon {
+  right: 28px;
+}
+
+.previous-service-table .date-picker-input-wrapper:has(.date-picker-clear) .date-picker-input {
+  padding-right: 60px;
 }
 
 /* ==========================================

@@ -74,6 +74,28 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
    */
   const modalRef = useRef(null);
 
+  /*
+   * STICKY TWO-ROW HEADER
+   * The table has two stacked header rows (titles + From/To sub-headers).
+   * The second row pins below the first via the --header-row-height CSS
+   * variable, so both stay locked while the body scrolls. Measured from
+   * the DOM (first header row height) instead of hardcoding, so the
+   * offset stays correct if the header text ever wraps.
+   */
+  const headerRowRef = useRef(null);
+  const [headerRowHeight, setHeaderRowHeight] = useState(0);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      setHeaderRowHeight(headerRowRef.current?.offsetHeight || 0);
+    };
+
+    measure();
+    window.addEventListener("resize", measure);
+
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -626,8 +648,12 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
                 <col className="ps-col-actions" />
               </colgroup>
 
-              <thead>
-                <tr>
+              <thead
+                style={{
+                  "--header-row-height": `${headerRowHeight}px`,
+                }}
+              >
+                <tr ref={headerRowRef}>
                   <th
                     rowSpan={2}
                     className="ps-th-number"

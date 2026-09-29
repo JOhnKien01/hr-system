@@ -189,14 +189,16 @@
         transform 0.15s ease;
 }
 
-.service-row-checkbox:hover:not(:disabled) {
-    border-color: #000000;
+.service-row-checkbox:hover:not(:disabled):not(:checked) {
+    border-color: #2563eb;
+
+    background-color: rgba(37, 99, 235, 0.10);
 }
 
-/* Show the circle in black when hovering anywhere on the row */
+/* Show the circle in blue when hovering anywhere on the row */
 
 .service-table tbody tr:hover .service-row-checkbox:not(:checked):not(:disabled) {
-    border-color: #000000;
+    border-color: #2563eb;
 }
 
 .service-row-checkbox:checked {

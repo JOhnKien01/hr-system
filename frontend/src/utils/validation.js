@@ -187,6 +187,8 @@ export function validateField(name, value, ctx) {
         : "";
 
     case "residentialAddress": {
+      // Optional — only sanity-check the value when one is provided.
+      if (!trimmed) return "";
       if (trimmed.length > ADDRESS_MAX)
         return `${label} must be ${ADDRESS_MAX} characters or fewer.`;
       if (!/[A-Za-z0-9]/.test(trimmed))

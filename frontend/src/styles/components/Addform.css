@@ -134,6 +134,21 @@
   font-weight: 600;
 }
 
+/* Red asterisk on subheadings whose sections contain required
+   fields (moved off the individual field labels). Sized larger
+   than the heading text so it reads at a glance. */
+.subheading-required-mark {
+  color: #DC2626;
+
+  font-size: 15px;
+
+  font-weight: 700;
+
+  margin-left: 3px;
+
+  vertical-align: -1px;
+}
+
 .form-row {
   display: flex;
   gap: 10px;
@@ -202,6 +217,14 @@
     background: #F7F8FA;*/
   padding: 1px 5px;
   transform: translateY(-50%);
+}
+
+/* Red asterisk for required fields — rendered inside the floating
+   label via the components' `required` prop. */
+.required-mark {
+  color: #DC2626;
+
+  font-weight: 700;
 }
 
 .field-preview {

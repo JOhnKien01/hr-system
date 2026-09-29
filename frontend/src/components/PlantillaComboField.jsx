@@ -11,6 +11,7 @@ export default function PlantillaComboField({
   onSelect,
   error,
   wrapperStyle,
+  required,
 }) {
   const [query, setQuery] = useState(() => {
     const found = options.find((option) => String(option.value) === String(value));
@@ -96,7 +97,10 @@ export default function PlantillaComboField({
         autoComplete="off"
         placeholder=" "
       />
-      <span className="field-label">{label}</span>
+      <span className="field-label">
+        {label}
+        {required && <span className="required-mark"> *</span>}
+      </span>
       {query && (
         <button
           type="button"

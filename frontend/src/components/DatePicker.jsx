@@ -141,6 +141,7 @@ export default function DatePicker({
     placeholder = " ",
     defaultDate = new Date(),
     error,
+    required,
     forceBelow = false,
     // Opt-in: lets the field stay (or become) empty. Without it the picker
     // auto-fills the default date the moment it is opened, so a blank value
@@ -774,6 +775,9 @@ useEffect(() => {
                         }`}
                     >
                         {label}
+                    {required && (
+                        <span className="required-mark"> *</span>
+                    )}
                     </label>
                 )}
 
