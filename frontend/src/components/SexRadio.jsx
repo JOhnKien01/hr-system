@@ -7,6 +7,7 @@ export default function SexRadio({
   value,
   onSelect,
   error,
+  required,
 }) {
   const options = [
     {
@@ -36,6 +37,7 @@ export default function SexRadio({
       {/* LABEL */}
       <span className="sex-toggle-label">
         {label}
+        {required && <span className="required-mark"> *</span>}
       </span>
 
       {/* TOGGLE */}

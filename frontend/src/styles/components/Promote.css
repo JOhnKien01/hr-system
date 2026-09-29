@@ -539,7 +539,10 @@
    SHARED ComboField (EMPLOYMENT STATUS)
    The Employment Status dropdown reuses the app-wide ComboField
    (FormFields.jsx / Addform.css). Resize it here to match the
-   modal's compact 34px fields and theme-aware colors.
+   modal's compact 34px fields, and switch the dropdown list from
+   the shared absolute-positioned overlay to an IN-FLOW block so
+   it opens directly below the input, stays inside the form width,
+   and pushes the actions row down instead of covering Cancel/Save.
 ========================================================= */
 
 .promote-field .combo-field input {
@@ -568,25 +571,42 @@
 }
 
 
+/* Open DOWNWARD, in flow: the shared .combo-dropdown is absolute,
+   which made the list float far from the field and cover the
+   Cancel/Save buttons. Rendering it as a normal block directly
+   below the input keeps it inside the form width and lets the
+   modal body scroll — nothing unrelated gets covered. */
 .promote-field .combo-field .combo-dropdown {
-    border-color: var(--primary-color);
+    position: static;
 
+    margin-top: 6px;
+
+    border: 1px solid var(--primary-color);
     border-radius: 10px;
 
-    background: var(--bg-secondary);
+    background: #ffffff;
 
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    box-shadow:
+        0 0 0 2px rgba(37, 99, 235, 0.10),
+        0 8px 24px rgba(0, 0, 0, 0.14);
 }
 
 
 .promote-field .combo-field .combo-option {
-    padding: 8px 10px;
+    padding: 8px 12px;
 
     border-radius: 8px;
 
     font-size: 12px;
 
     color: var(--text-primary);
+
+    text-align: left;
+}
+
+
+.promote-field .combo-field .combo-option + .combo-option {
+    margin-top: 2px;
 }
 
 
@@ -603,13 +623,39 @@
 
 
 .promote-field .combo-field .combo-clear-btn {
+    /* The shared button centers on the whole .combo-field wrapper,
+       but the in-flow dropdown adds wrapper height when open — the
+       X would slide down into the list. Anchor it to the 34px input
+       (top + height/2 = 17px) so it always sits on the input. */
+    top: 17px;
+
+    right: 6px;
+
+    z-index: 2;
+
     color: var(--text-muted);
 }
 
 
 .promote-field .combo-field .combo-clear-btn:hover {
     background: var(--hover-bg);
+
     color: var(--text-primary);
+}
+
+
+/* While the in-flow list is open, raise this cell above later grid
+   rows / the actions row so nothing paints on top of the options. */
+.promote-field:has(.combo-dropdown) {
+    position: relative;
+
+    z-index: 5;
+}
+
+
+/* Keep the requested white list readable in dark mode too. */
+[data-theme="dark"] .promote-field .combo-field .combo-dropdown {
+    background: var(--bg-secondary);
 }
 
 
