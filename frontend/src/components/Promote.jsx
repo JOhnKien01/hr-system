@@ -6,6 +6,7 @@ import { formatDisplayDate } from "../utils/date";
 import "../styles/components/Promote.css";
 import { getDropdownOptions } from "../api/employeeApi";
 import DatePicker from "../components/DatePicker";
+import { ComboField } from "./FormFields";
 
 // Steps offered for a same-position / step-increment promotion.
 const STEP_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -206,175 +207,6 @@ function PlantillaSearchField({
   );
 }
 
-// Searchable combo field with a floating label, matching AddForm's field
-// styling while allowing the employment status to be typed or selected.
-function EmploymentStatusField({
-  label,
-  value,
-  onSelect,
-  options,
-  required = false,
-  error = "",
-}) {
-  const [query, setQuery] = useState(() => {
-    const found = options.find((o) => String(o.value) === String(value));
-    return found ? found.label : "";
-  });
-  const [isOpen, setIsOpen] = useState(false);
-  const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const wrapperRef = useRef(null);
-  const dropdownRef = useRef(null);
-
-  // Same outside-sync guard as PlantillaSearchField: never rewrite the
-  // query while the input is focused, or typing gets wiped.
-  const [isFocused, setIsFocused] = useState(false);
-  const [prevValue, setPrevValue] = useState(value);
-  if (value !== prevValue) {
-    setPrevValue(value);
-    if (!isFocused) {
-      const found = options.find((o) => String(o.value) === String(value));
-      setQuery(found ? found.label : "");
-    }
-  }
-
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  useEffect(() => {
-    if (isOpen) {
-      dropdownRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest",
-      });
-    }
-  }, [isOpen]);
-
-  const selectOption = (opt) => {
-    setQuery(cleanDisplayLabel(opt.label));
-    onSelect(opt.value);
-    setIsOpen(false);
-    setHighlightedIndex(-1);
-  };
-
-  const handleClear = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    setQuery("");
-    onSelect("");
-    setIsOpen(false);
-    setHighlightedIndex(-1);
-    wrapperRef.current?.querySelector("input")?.blur();
-  };
-
-  const handleKeyDown = (e) => {
-    if (!isOpen) return;
-
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setHighlightedIndex((prev) => Math.min(prev + 1, options.length - 1));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setHighlightedIndex((prev) => Math.max(prev - 1, 0));
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      if (highlightedIndex >= 0 && options[highlightedIndex]) {
-        selectOption(options[highlightedIndex]);
-      }
-    } else if (e.key === "Escape") {
-      setIsOpen(false);
-    }
-  };
-
-  const handleInputChange = (e) => {
-    const typed = e.target.value;
-    setQuery(typed);
-    setIsOpen(true);
-    setHighlightedIndex(-1);
-
-    const match = options.find(
-      (option) => cleanDisplayLabel(option.label).toLowerCase() === typed.toLowerCase()
-    );
-    onSelect(match ? match.value : "");
-  };
-
-  const filteredOptions = options.filter((option) =>
-    cleanDisplayLabel(option.label).toLowerCase().includes(query.toLowerCase())
-  );
-
-  return (
-    <label
-      className="promote-af-field promote-af-combo-field"
-      ref={wrapperRef}
-    >
-      <div className="promote-af-input-shell">
-        <input
-          value={query}
-          onChange={handleInputChange}
-          onFocus={() => {
-            setIsFocused(true);
-            setIsOpen(true);
-          }}
-          onBlur={() => setIsFocused(false)}
-          onKeyDown={handleKeyDown}
-          placeholder=" "
-          autoComplete="off"
-          required={required}
-        />
-        <span
-          className={`promote-af-field-label ${
-            query
-              ? "promote-af-field-label-filled"
-              : "promote-af-field-label-empty"
-          }`}
-        >
-          {label}
-        </span>
-
-        {query && (
-          <button
-            type="button"
-            className="promote-af-clear-btn"
-            onClick={handleClear}
-            onMouseDown={(event) => event.preventDefault()}
-            aria-label={`Clear ${label}`}
-            tabIndex={-1}
-          >
-            <X size={14} />
-          </button>
-        )}
-      </div>
-
-      {isOpen && filteredOptions.length > 0 && (
-        <ul ref={dropdownRef} className="promote-af-combo-dropdown">
-          {filteredOptions.map((opt, index) => (
-            <li
-              key={opt.value}
-              className={
-                "promote-af-combo-option" +
-                (index === highlightedIndex ? " highlighted" : "")
-              }
-              onMouseDown={() => selectOption(opt)}
-              onMouseEnter={() => setHighlightedIndex(index)}
-            >
-              {cleanDisplayLabel(opt.label)}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {error && (
-        <small className="promote-field-error">{error}</small>
-      )}
-    </label>
-  );
-}
 
 export default function PromoteForm({
   employee,
@@ -382,10 +214,9 @@ export default function PromoteForm({
   onSubmit,
   minPromotionDate = "",
   // The step-increment entry point opens this form locked to
-  // "same-position" — the type picker is only shown when the
-  // form is opened from the Promote button itself.
+  // "same-position"; the Promote button opens "new-position".
+  // There is no in-form type picker.
   initialPromotionType = "new-position",
-  allowTypeChange = true,
 }) {
   const [dropdowns, setDropdowns] = useState(null);
   const [dropdownError, setDropdownError] = useState(null);
@@ -393,8 +224,34 @@ export default function PromoteForm({
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
 
+  // Promotion Type picker removed — the flow is fixed by the entry
+  // point: the Promote button opens new-position, Step Increment opens
+  // same-position. promotionType still drives wording and validation.
   const [promotionType, setPromotionType] =
     useState(initialPromotionType);
+
+  /* =========================================================
+     OFFICE / ENTITY DIVISION
+     Free-text field on the promotion — saved to the service
+     record's office_entity_division column and shown in the
+     Service Record table's OFFICE ENTITY/DIVISION column.
+  ========================================================= */
+
+  const [officeEntityDivision, setOfficeEntityDivision] = useState("");
+
+  const handleOfficeEntityDivisionChange = (event) => {
+    setOfficeEntityDivision(event.target.value);
+
+    setError(null);
+
+    // Typing clears the field's submit-time error immediately.
+    setFieldErrors((previous) => {
+      if (!("officeEntityDivision" in previous)) return previous;
+      const next = { ...previous };
+      delete next.officeEntityDivision;
+      return next;
+    });
+  };
 
   /* =========================================================
      HELPERS
@@ -469,6 +326,40 @@ export default function PromoteForm({
     getValue(
       employee?.step
     );
+
+  // Numeric current step (0 when unknown) — used to offer only higher
+  // steps in the step-increment dropdown and to validate the submit.
+  const currentStepNumber = Number(getEmployeeStep()) || 0;
+
+  // For a step increment, only steps above the employee's current step
+  // are offered — a step increment moves UP the ladder, never down or
+  // sideways. The backend enforces the same rule.
+  const availableStepOptions = STEP_OPTIONS.filter(
+    (stepOption) => stepOption > currentStepNumber
+  );
+
+  // Wording follows the flow: a step increment is not a promotion, so the
+  // form says "Step Increment" throughout when it is locked to the
+  // same-position flow (opened via the Step Increment button).
+  const isStepIncrement = promotionType === "same-position";
+  const formTitle = isStepIncrement
+    ? "Step Increment Employee"
+    : "Promote Employee";
+  const submitButtonLabel = isStepIncrement
+    ? "Record Step Increment"
+    : "Promote Employee";
+  const submittingButtonLabel = isStepIncrement
+    ? "Recording..."
+    : "Promoting...";
+  const effectiveDateLabel = isStepIncrement
+    ? "Date of Step Increment"
+    : "Date of Promotion";
+  const effectiveDateErrorLabel = isStepIncrement
+    ? "Date of Step Increment."
+    : "Date of Promotion.";
+  const dateTooEarlyError = isStepIncrement
+    ? `Step increment date cannot be earlier than the current record's start date (${minPromotionDate}).`
+    : `Promotion date cannot be earlier than the current record's start date (${minPromotionDate}).`;
 
   const getEmployeeOriginalAppointmentDate = () =>
     getValue(
@@ -572,15 +463,6 @@ export default function PromoteForm({
       item?.positionLevel
     );
 
-  const getPlaceOfAssignment = (item) =>
-    getValue(
-      item?.place_id,
-      item?.place_of_assignment_id,
-      item?.place_name,
-      item?.place_of_assignment,
-      item?.placeOfAssignment
-    );
-
   const getOperatingUnit = (item) =>
     getValue(
       item?.operating_unit_id,
@@ -640,8 +522,21 @@ export default function PromoteForm({
     employmentStatus: getDefaultEmploymentStatus(),
   });
 
-  const [formData, setFormData] =
-    useState(createInitialFormData);
+  // Employment status starts empty at mount — dropdowns haven't loaded yet,
+  // so "Permanent" can't be resolved here (the old fallback pre-filled the
+  // employee's current status, which then blocked the effect below from
+  // ever applying the "Permanent" default). The effect fills it in once
+  // the status options arrive.
+  const [formData, setFormData] = useState(() => ({
+    ...createInitialFormData(),
+    employmentStatus: "",
+  }));
+
+  // Reset the Office/Entity Division when the form closes/unmounts via
+  // the close button — keeps stale text out of the next open.
+  useEffect(() => {
+    return () => setOfficeEntityDivision("");
+  }, []);
 
   /* =========================================================
      LOAD DROPDOWNS
@@ -679,6 +574,11 @@ export default function PromoteForm({
   // dropdowns finish loading, so fill it in here if the field is
   // still blank (mounted form keeps whatever the user already chose).
   useEffect(() => {
+    // Wait for the status list to load — running earlier can only resolve
+    // the fallback (the employee's current status), which would fill the
+    // field and permanently block the "Permanent" default from applying.
+    if (!dropdowns) return undefined;
+
     const defaultStatus = getDefaultEmploymentStatus();
     if (defaultStatus) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing fill-in-once behavior
@@ -688,7 +588,7 @@ export default function PromoteForm({
           : { ...prev, employmentStatus: defaultStatus }
       );
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- default derives from dropdowns + employee snapshot
   }, [dropdowns]);
 
   /* =========================================================
@@ -698,20 +598,41 @@ export default function PromoteForm({
   const plantillaItems =
     dropdowns?.vacantPlantillaItems || [];
 
+  // Offered plantilla items: same label format as AddForm's Plantilla
+  // Item No. (OSEC-DOTrB-AG1-98-2017), limited to items whose salary
+  // grade is the same as, or higher than, the employee's current grade —
+  // a promotion never moves an employee down a grade. The backend still
+  // re-validates on submit.
   const plantillaOptions = useMemo(
     () =>
-      plantillaItems.map((item) => ({
-        value: getPlantillaId(item),
-        label:
-          [
-            item?.office_code,
-            item?.position_code,
-            item?.item_number,
-            item?.plantilla_year,
-          ]
-            .filter(Boolean)
-            .join("-") || getPlantillaItemNumber(item),
-      })),
+      plantillaItems
+        .filter((item) => {
+          const current = Number(getEmployeeSalaryGrade());
+
+          // No known current grade — don't restrict the list.
+          if (!Number.isFinite(current) || current <= 0) {
+            return true;
+          }
+
+          const grade = Number(item?.salary_grade_value);
+
+          // Item without a grade can't be verified — offer it and let
+          // the user/backend decide.
+          return !Number.isFinite(grade) || grade >= current;
+        })
+        .map((item) => ({
+          value: getPlantillaId(item),
+          label:
+            [
+              item?.office_code,
+              item?.position_code,
+              item?.item_number,
+              item?.plantilla_year,
+            ]
+              .filter(Boolean)
+              .join("-") || getPlantillaItemNumber(item),
+        })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- employee snapshot is stable for the form's lifetime
     [plantillaItems]
   );
 
@@ -748,28 +669,8 @@ export default function PromoteForm({
   ]);
 
   /* =========================================================
-     PLACE / OPERATING UNIT DISPLAY
+     OPERATING UNIT DISPLAY
   ========================================================= */
-
-  const getPlaceName = (placeValue) => {
-    if (!placeValue) {
-      return "";
-    }
-
-    const place =
-      dropdowns?.placesOfAssignment?.find(
-        (item) =>
-          String(item.place_id) ===
-          String(placeValue)
-      );
-
-    return getValue(
-      place?.place_name,
-      place?.name,
-      place?.place_id,
-      placeValue
-    );
-  };
 
   const getOperatingUnitName = (unitValue) => {
     if (!unitValue) {
@@ -944,58 +845,10 @@ export default function PromoteForm({
   };
 
   /* =========================================================
-     PROMOTION TYPE
+     PROMOTION TYPE — picker removed; promotionType is fixed by
+     the entry point via initialPromotionType and never changes
+     while the form is open.
   ========================================================= */
-
-  const handlePromotionTypeChange = (
-    type
-  ) => {
-    setPromotionType(type);
-    setError(null);
-    setFieldErrors({});
-
-    if (
-      type === "same-position"
-    ) {
-      setFormData(
-        createInitialFormData()
-      );
-
-      return;
-    }
-
-    setFormData({
-      plantillaId: "",
-
-      positionId: "",
-      itemSequence: "",
-      itemYear: "",
-      areaCode: "",
-
-      salaryGrade: "",
-      areaType: "",
-      positionLevel: "",
-
-      // New position automatically starts at Step 1
-      step: "1",
-
-      salary: "",
-
-      ppaAttribution:
-        getEmployeePpaAttribution(),
-
-      operatingUnit: "",
-      placeOfAssignment: "",
-
-      originalAppointmentDate:
-        getEmployeeOriginalAppointmentDate(),
-
-      lastPromotionDate: "",
-
-      employmentStatus:
-        getDefaultEmploymentStatus(),
-    });
-  };
 
   /* =========================================================
      SUBMIT
@@ -1013,13 +866,20 @@ export default function PromoteForm({
     if (!formData.step) {
       nextFieldErrors.step =
         "Please choose a Step Increment.";
+    } else if (
+      promotionType === "same-position" &&
+      currentStepNumber > 0 &&
+      Number(formData.step) <= currentStepNumber
+    ) {
+      nextFieldErrors.step =
+        `Step must be higher than the current step (Step ${currentStepNumber}).`;
     }
 
     const promotionDateRaw =
       formData.lastPromotionDate;
     if (!promotionDateRaw) {
       nextFieldErrors.lastPromotionDate =
-        "Please select the Date of Promotion.";
+        `Please select the ${effectiveDateErrorLabel}`;
     } else if (
       !/^\d{4}-\d{2}-\d{2}$/.test(promotionDateRaw) ||
       Number.isNaN(
@@ -1033,7 +893,7 @@ export default function PromoteForm({
       String(promotionDateRaw) < String(minPromotionDate)
     ) {
       nextFieldErrors.lastPromotionDate =
-        `Promotion date cannot be earlier than the current record's start date (${minPromotionDate}).`;
+        dateTooEarlyError;
     }
 
     if (
@@ -1048,6 +908,15 @@ export default function PromoteForm({
     if (!formData.employmentStatus) {
       nextFieldErrors.employmentStatus =
         "Please choose the Employment Status.";
+    }
+
+    // Office/Entity Division is required on a promotion (new position).
+    if (
+      promotionType === "new-position" &&
+      !officeEntityDivision.trim()
+    ) {
+      nextFieldErrors.officeEntityDivision =
+        "Please enter the Office/Entity Division.";
     }
 
     const salaryRaw = String(
@@ -1079,6 +948,10 @@ export default function PromoteForm({
       await onSubmit({
         employeeId:
           getEmployeeId(),
+
+        // Free-text Office/Entity Division saved onto the new service
+        // record row (see appendServiceRecord).
+        officeEntityDivision,
 
         employeeName:
           getEmployeeName(),
@@ -1229,7 +1102,14 @@ export default function PromoteForm({
 
   return (
     <div className="promote-overlay">
-      <div className="promote-modal">
+      {/* Step increment only asks for step + salary + date, so its modal
+          renders in a compact size with tighter spacing. */}
+      <div
+        className={
+          "promote-modal" +
+          (isStepIncrement ? " promote-modal--compact" : "")
+        }
+      >
 
         {/* HEADER */}
 
@@ -1238,7 +1118,7 @@ export default function PromoteForm({
           <div className="promote-header-content">
 
             <h2>
-              Promote Employee
+              {formTitle}
             </h2>
 
 
@@ -1274,7 +1154,7 @@ export default function PromoteForm({
               </span>
 
               <strong>
-                {getEmployeeName() || "—"}
+                {getEmployeeName() || ""}
               </strong>
 
             </div>
@@ -1347,49 +1227,10 @@ export default function PromoteForm({
           >
 
             {/* =================================================
-                PROMOTION TYPE
-                Only shown when opened from the Promote button —
-                the Step Increment button opens the form locked
-                to the same-position flow.
+                PROMOTION TYPE — removed. The flow is fixed by the
+                entry point: the Promote button opens new-position,
+                the Step Increment button opens same-position.
             ================================================= */}
-
-            {allowTypeChange && (
-              <div className="promote-section">
-
-                <div className="promote-section-header">
-
-                  <div>
-                    <h3>
-                      Promotion Type
-                    </h3>
-                  </div>
-
-                </div>
-
-                <div className="promote-type-buttons">
-
-                  <button
-                    type="button"
-                    className={
-                      "promote-type-button" +
-                      (promotionType === "new-position"
-                        ? " active"
-                        : "")
-                    }
-                    onClick={() =>
-                      handlePromotionTypeChange(
-                        "new-position"
-                      )
-                    }
-                    disabled={isSubmitting}
-                  >
-                    Promotion to a New Position
-                  </button>
-
-                </div>
-
-              </div>
-            )}
 
             {/* =================================================
                 NEW POSITION
@@ -1447,8 +1288,8 @@ export default function PromoteForm({
                           selectedPlantilla
                             ? getPositionTitle(
                                 selectedPlantilla
-                              ) || "—"
-                            : "—"
+                              ) || ""
+                            : ""
                         }
                         readOnly
                       />
@@ -1467,8 +1308,8 @@ export default function PromoteForm({
                           selectedPlantilla
                             ? getSalaryGrade(
                                 selectedPlantilla
-                              ) || "—"
-                            : "—"
+                              ) || ""
+                            : ""
                         }
                         readOnly
                       />
@@ -1494,11 +1335,19 @@ export default function PromoteForm({
 <div className="promote-field">
 
                     <label>
-                      New Monthly Salary
+                      New Salary{" "}
+                      <span className="promote-required-mark">*</span>
                     </label>
 
                     <input
                       type="text"
+                      className={
+                        (selectedPlantilla &&
+                          !String(formData.salary ?? "").trim()) ||
+                        fieldErrors.salary
+                          ? "promote-input-missing"
+                          : undefined
+                      }
                       value={formData.salary}
                       onChange={(e) =>
                         handleChange(
@@ -1550,8 +1399,8 @@ export default function PromoteForm({
                           selectedPlantilla
                             ? getType(
                                 selectedPlantilla
-                              ) || "—"
-                            : "—"
+                              ) || ""
+                            : ""
                         }
                         readOnly
                       />
@@ -1570,8 +1419,8 @@ export default function PromoteForm({
                           selectedPlantilla
                             ? getLevel(
                                 selectedPlantilla
-                              ) || "—"
-                            : "—"
+                              ) || ""
+                            : ""
                         }
                         readOnly
                       />
@@ -1582,7 +1431,9 @@ export default function PromoteForm({
 
                 </div>
 
-                {/* ASSIGNMENT */}
+                {/* ASSIGNMENT — Place of Assignment is no longer
+                    auto-filled here; Office/Entity Division is a
+                    user-entered field saved to the service record. */}
 
                 <div className="promote-section">
 
@@ -1603,22 +1454,30 @@ export default function PromoteForm({
                     <div className="promote-field">
 
                       <label>
-                        Place of Assignment
+                        Office/Entity Division{" "}
+                        <span className="promote-required-mark">*</span>
                       </label>
 
                       <input
                         type="text"
-                        value={
-                          selectedPlantilla
-                            ? getPlaceName(
-                                getPlaceOfAssignment(
-                                  selectedPlantilla
-                                )
-                              ) || "—"
-                            : "—"
+                        className={
+                          (selectedPlantilla &&
+                            !officeEntityDivision.trim()) ||
+                          fieldErrors.officeEntityDivision
+                            ? "promote-input-missing"
+                            : undefined
                         }
-                        readOnly
+                        value={officeEntityDivision}
+                        onChange={handleOfficeEntityDivisionChange}
+                        placeholder="Enter Office/Entity Division"
+                        maxLength={255}
                       />
+
+                      {fieldErrors.officeEntityDivision && (
+                        <small className="promote-field-error">
+                          {fieldErrors.officeEntityDivision}
+                        </small>
+                      )}
 
                     </div>
 
@@ -1636,8 +1495,8 @@ export default function PromoteForm({
                                 getOperatingUnit(
                                   selectedPlantilla
                                 )
-                              ) || "—"
-                            : "—"
+                              ) || ""
+                            : ""
                         }
                         readOnly
                       />
@@ -1659,8 +1518,8 @@ export default function PromoteForm({
                           selectedPlantilla
                             ? getPlantillaPpaAttribution(
                                 selectedPlantilla
-                              ) || "—"
-                            : formData.ppaAttribution || "—"
+                              ) || ""
+                            : formData.ppaAttribution || ""
                         }
                         readOnly
                       />
@@ -1719,7 +1578,7 @@ export default function PromoteForm({
                         Select step
                       </option>
 
-                      {STEP_OPTIONS.map(
+                      {availableStepOptions.map(
                         (stepOption) => (
                           <option
                             key={stepOption}
@@ -1730,6 +1589,12 @@ export default function PromoteForm({
                         )
                       )}
                     </select>
+
+                    {availableStepOptions.length === 0 && (
+                      <small className="promote-field-hint">
+                        Already at the highest step (Step {Math.max(...STEP_OPTIONS)}).
+                      </small>
+                    )}
 
                     {getEmployeeStep() && (
                       <small>
@@ -1748,11 +1613,18 @@ export default function PromoteForm({
 <div className="promote-field">
 
                   <label>
-                    New Monthly Salary
+                    New Salary{" "}
+                    <span className="promote-required-mark">*</span>
                   </label>
 
                   <input
                     type="text"
+                    className={
+                      !String(formData.salary ?? "").trim() ||
+                      fieldErrors.salary
+                        ? "promote-input-missing"
+                        : undefined
+                    }
                     value={formData.salary}
                     onChange={(e) =>
                       handleChange(
@@ -1790,12 +1662,6 @@ export default function PromoteForm({
                     </small>
                   )}
 
-                  {getEmployeeSalaryGrade() && (
-                    <small>
-                      New step usually carries this salary grade.
-                    </small>
-                  )}
-
                 </div>
 
                 </div>
@@ -1821,11 +1687,30 @@ export default function PromoteForm({
 
               <div className="promote-grid">
 
-                <div className="promote-combo-field promote-date-field">
+                {/* Labels sit ABOVE the inputs (like the Assignment
+                    section) while the custom DatePicker and combo keep
+                    their input-box style and behavior. */}
 
-                  <DatePicker
-                      label="Date of Promotion"
-                      type="date"
+                <div
+                  className={
+                    "promote-field" +
+                    ((!String(formData.lastPromotionDate ?? "").trim() &&
+                      (selectedPlantilla || isStepIncrement)) ||
+                    fieldErrors.lastPromotionDate
+                      ? " promote-input-missing-wrap"
+                      : "")
+                  }
+                >
+
+                  <label>
+                    {effectiveDateLabel}{" "}
+                    <span className="promote-required-mark">*</span>
+                  </label>
+
+                  <div className="promote-date-field">
+
+                    <DatePicker
+                      name="lastPromotionDate"
                       value={
                         formData.lastPromotionDate
                       }
@@ -1836,8 +1721,15 @@ export default function PromoteForm({
                           e.target.value
                         )
                       }
-                      required
-                  />
+                    />
+
+                  </div>
+
+                  {fieldErrors.lastPromotionDate && (
+                    <small className="promote-field-error">
+                      {fieldErrors.lastPromotionDate}
+                    </small>
+                  )}
 
                   {(getEmployeeLastPromotionDate() || minPromotionDate) && (
                     <div className="promote-date-hints">
@@ -1861,25 +1753,36 @@ export default function PromoteForm({
 
                 </div>
 
-                {/* EMPLOYMENT STATUS — restyled to match AddForm's
-                    Employment Status field (click-to-select combo
-                    with floating label) instead of a native select */}
+                <div
+                  className={
+                    "promote-field" +
+                    ((!String(formData.employmentStatus ?? "").trim() &&
+                      (selectedPlantilla || isStepIncrement)) ||
+                    fieldErrors.employmentStatus
+                      ? " promote-input-missing-wrap"
+                      : "")
+                  }
+                >
 
-                <div className="promote-field">
+                  <label>
+                    Employment Status{" "}
+                    <span className="promote-required-mark">*</span>
+                  </label>
 
-                  <EmploymentStatusField
+                  <ComboField
+                    name="employmentStatus"
                     label="Employment Status"
                     value={formData.employmentStatus}
-                    onSelect={(val) =>
-                      handleChange(
-                        "employmentStatus",
-                        val
-                      )
-                    }
+                    onSelect={handleChange}
                     options={employmentStatusOptions}
-                    required
                     error={fieldErrors.employmentStatus}
                   />
+
+                  {fieldErrors.employmentStatus && (
+                    <small className="promote-field-error">
+                      {fieldErrors.employmentStatus}
+                    </small>
+                  )}
 
                 </div>
 
@@ -1916,8 +1819,8 @@ export default function PromoteForm({
                 <ArrowUp size={18} />
 
                 {isSubmitting
-                  ? "Promoting..."
-                  : "Promote Employee"}
+                  ? submittingButtonLabel
+                  : submitButtonLabel}
               </button>
 
             </div>
