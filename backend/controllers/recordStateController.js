@@ -1,6 +1,7 @@
 const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
 const { MODULES, shortName, logEmployeeEvent, logSystemEvent } = require('../utils/auditLogger');
+const { contractQuery } = require('./employeeController');
 
 const log = createLogger('records');
 
@@ -36,6 +37,18 @@ const employeeSelect = `
   LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
   LEFT JOIN contact_information ci ON ci.personnel_id = p.personnel_id`;
 
+// The Archive (and every "official employees" listing) shows only personnel
+// that actually hold an official_employment row — contract workers live on
+// their own page even when archived.
+function officialListQuery() {
+  return pool.query(
+    `${employeeSelect}
+     WHERE oe.official_employment_id IS NOT NULL
+       AND p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL
+     ORDER BY p.archived_at DESC`
+  );
+}
+
 function actorOf(req) {
   return req.headers['x-actor'] || 'System';
 }
@@ -51,11 +64,7 @@ function plantillaNumber(row) {
 
 exports.getArchivedEmployees = async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      `${employeeSelect}
-       WHERE p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL
-       ORDER BY p.archived_at DESC`
-    );
+    const [rows] = await officialListQuery();
     log.info('list_archived_employees', { count: rows.length });
     res.json(rows.map((row) => ({ ...row, plantilla_item_no: plantillaNumber(row) })));
   } catch (err) {
@@ -415,5 +424,48 @@ exports.purgeTrash = async (req, res) => {
     res.status(500).json({ error: err.message });
   } finally {
     connection.release();
+  }
+};
+
+// =========================================================================
+// CONTRACT OF SERVICE — ARCHIVE & TRASH LISTS
+//
+// Contracts are personnel rows with employment_type = 'Contract', so the
+// same three state columns drive the Archive and Trash Bin. The lists use
+// the contract query (contract_information + contract_employment_types
+// joins) shared from employeeController so the columns match the active
+// Contract of Service page exactly.
+// =========================================================================
+
+exports.getArchivedContracts = async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `${contractQuery}
+       WHERE ce.contract_employment_id IS NOT NULL
+         AND p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL
+       ORDER BY p.archived_at DESC`
+    );
+    log.info('list_archived_contracts', { count: rows.length });
+    res.json(rows);
+  } catch (err) {
+    log.error('list_archived_contracts_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.getTrashedContracts = async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `${contractQuery}
+       WHERE ce.contract_employment_id IS NOT NULL
+         AND (p.trashed_at IS NOT NULL OR p.deleted_at IS NOT NULL)
+         AND p.archived_at IS NULL
+       ORDER BY COALESCE(p.trashed_at, p.deleted_at) DESC`
+    );
+    log.info('list_trashed_contracts', { count: rows.length });
+    res.json(rows);
+  } catch (err) {
+    log.error('list_trashed_contracts_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
   }
 };

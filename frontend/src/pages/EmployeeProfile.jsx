@@ -25,7 +25,6 @@ import EmptyStateLabel from "../components/EmptyStateLabel";
 import NotFound from "../pages/NotFound";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { formatDisplayDate } from "../utils/date";
-import { ARCHIVE_TYPES, addArchivedRecord } from "../utils/archiveStore";
 import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/EmployeeProfile.css";
@@ -639,12 +638,7 @@ const [promoting, setPromoting] = useState(false);
     setDeletingEmployee(true);
 
     try {
-      // Snapshot the employee for the Archive page before the record
-      // leaves the active list (restore flow reads this snapshot).
-      if (employeeData) {
-        addArchivedRecord(ARCHIVE_TYPES.EMPLOYEE, employeeData);
-      }
-
+      // Delete now sends the record to the Trash Bin (restore from there).
       await deleteEmployee(id);
 
       // Close the delete confirmation, then show a success message;
