@@ -9,7 +9,9 @@
 
     align-items: center;
 
-    min-height: 50px;
+    /* Matches the 56px inline editors so switching a row to
+       edit mode doesn't shift the card's rhythm. */
+    min-height: 56px;
 
     padding: 7px 0;
 
@@ -30,8 +32,11 @@
 .info-label {
     color: var(--text-secondary);
 
-    font-size: 14px;
-    font-weight: 400;
+    font-size: 13px;
+    font-weight: 700;
+
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
 
     padding-right: 14px;
 
@@ -46,7 +51,7 @@
 .info-value {
     color: var(--text-primary);
 
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 400;
 
     line-height: 1.4;
