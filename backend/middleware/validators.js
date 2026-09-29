@@ -228,7 +228,29 @@ exports.createEmployeeRules = [
     .isInt().withMessage('Please choose a valid plantilla item.'),
   stepRule('step'),
   isoDateRule('dateHired', 'date hired'),
+  isoDateRule('engagementDate', 'contract start date'),
+  isoDateRule('separationDate', 'contract end date'),
   optionalIntegerRule('contractEmploymentTypeId', 'Contract employment type'),
+  // Job Order / Contract of Service chosen by name on the contract form.
+  body('statusName')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isIn(['Job Order', 'Contract of Service'])
+    .withMessage('Please choose a valid employment status.'),
+  // ── Classification guard: a payload must belong to ONE employment type. ──
+  // Official hires must not carry contract-only fields, and vice versa.
+  body('employmentType').custom((value, { req }) => {
+    const type = value || 'Official';
+    const contractOnly = ['engagementDate', 'separationDate', 'statusName', 'contractEmploymentTypeId', 'dateHired'];
+    const officialOnly = ['plantillaId'];
+    if (type === 'Contract' && officialOnly.some((k) => req.body[k])) {
+      throw new Error('Contract personnel cannot have a plantilla assignment — use an Official employee for that.');
+    }
+    if (type === 'Official' && contractOnly.some((k) => req.body[k])) {
+      throw new Error('Official employees cannot have contract dates or type — create them under Contract of Service instead.');
+    }
+    return true;
+  }),
 ];
 
 // POST /employees/bulk — validates { employees: [...] } by applying the same

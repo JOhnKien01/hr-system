@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import { Search, Sparkles, X } from "lucide-react";
+import { Briefcase, Building2, Search, Sparkles, X } from "lucide-react";
 
 import ConfirmDialog from "../components/ConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
 import EmployeeTable from "../components/EmployeeTable";
+import ContractServiceTable from "../components/ContractofServiceTable";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import TrashCleanupDialog from "../components/TrashCleanupDialog";
 
@@ -14,13 +15,29 @@ import {
   purgeEmployee,
   purgeTrash,
 } from "../api/recordStateApi";
+import {
+  getTrashedContracts,
+} from "../api/contractApi";
 
 import "../styles/pages/Archive.css";
 
-// ==============================================
+const TABS = [
+  {
+    key: "employee",
+    label: "Employees",
+    icon: Building2,
+  },
+  {
+    key: "contract",
+    label: "Contract of Service",
+    icon: Briefcase,
+  },
+];
+
+// ===============================================
 // COLUMNS — mirrors the Archive employee table,
 // plus a Date Trashed column via the variant.
-// ==============================================
+// ===============================================
 
 const trashColumns = [
   {
@@ -46,11 +63,19 @@ const trashColumns = [
 ];
 
 export default function TrashBin() {
-  const [records, setRecords] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [activeTab, setActiveTab] = useState("employee");
 
   const [search, setSearch] = useState("");
+
+  // ── DB-backed trashed employees ──
+  const [employeeRecords, setEmployeeRecords] = useState([]);
+  const [employeeLoading, setEmployeeLoading] = useState(true);
+  const [employeeError, setEmployeeError] = useState(null);
+
+  // ── DB-backed trashed contracts ──
+  const [contractRecords, setContractRecords] = useState([]);
+  const [contractLoading, setContractLoading] = useState(true);
+  const [contractError, setContractError] = useState(null);
 
   const [recordToRestore, setRecordToRestore] = useState(null);
   const [restoring, setRestoring] = useState(false);
@@ -64,6 +89,8 @@ export default function TrashBin() {
 
   const [result, setResult] = useState(null);
 
+  const isEmployeeTab = activeTab === "employee";
+
   // Load trashed employees from the database.
   useEffect(() => {
     let cancelled = false;
@@ -71,13 +98,13 @@ export default function TrashBin() {
       try {
         const data = await getTrashedEmployees();
         if (!cancelled) {
-          setRecords(data);
-          setError(null);
+          setEmployeeRecords(data);
+          setEmployeeError(null);
         }
       } catch (err) {
-        if (!cancelled) setError(err.message);
+        if (!cancelled) setEmployeeError(err.message);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setEmployeeLoading(false);
       }
     };
     load();
@@ -85,6 +112,31 @@ export default function TrashBin() {
       cancelled = true;
     };
   }, []);
+
+  // Load trashed contracts from the database.
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const data = await getTrashedContracts();
+        if (!cancelled) {
+          setContractRecords(data);
+          setContractError(null);
+        }
+      } catch (err) {
+        if (!cancelled) setContractError(err.message);
+      } finally {
+        if (!cancelled) setContractLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Each tab reads its own list; the count in the header follows.
+  const records = isEmployeeTab ? employeeRecords : contractRecords;
 
   const visibleRecords = useMemo(() => {
     const searchValue = search.toLowerCase().trim();
@@ -99,7 +151,19 @@ export default function TrashBin() {
     );
   }, [records, search]);
 
-  // ── RESTORE — Trash → Active (returns to the Employees page) ──
+  // Remove a restored/purged record from whichever tab list it came from.
+  const removeFromList = (employeeId) => {
+    const matcher = (record) =>
+      String(record.employee_id) === String(employeeId);
+
+    if (isEmployeeTab) {
+      setEmployeeRecords((current) => current.filter((r) => !matcher(r)));
+    } else {
+      setContractRecords((current) => current.filter((r) => !matcher(r)));
+    }
+  };
+
+  // ── RESTORE — Trash → Active (returns to its original page) ──
   const confirmRestore = async () => {
     if (!recordToRestore) return;
     setRestoring(true);
@@ -107,13 +171,7 @@ export default function TrashBin() {
     try {
       await restoreEmployee(recordToRestore.employee_id, "trash");
 
-      setRecords((current) =>
-        current.filter(
-          (record) =>
-            String(record.employee_id) !==
-            String(recordToRestore.employee_id),
-        ),
-      );
+      removeFromList(recordToRestore.employee_id);
 
       setRecordToRestore(null);
       setResult({
@@ -136,12 +194,7 @@ export default function TrashBin() {
     try {
       await purgeEmployee(recordToPurge.employee_id);
 
-      setRecords((current) =>
-        current.filter(
-          (record) =>
-            String(record.employee_id) !== String(recordToPurge.employee_id),
-        ),
-      );
+      removeFromList(recordToPurge.employee_id);
 
       setRecordToPurge(null);
       setResult({
@@ -157,7 +210,7 @@ export default function TrashBin() {
 
   // ── BULK CLEANUP — empty all / older than N days / before custom date.
   // The dialog already previewed the count and required typing "delete";
-  // afterwards the whole list is reloaded from the server. ──
+  // afterwards both lists are reloaded from the server. ──
   const confirmCleanup = async (scope) => {
     setCleaningUp(true);
 
@@ -173,15 +226,21 @@ export default function TrashBin() {
             : "No matching records to delete.",
       });
 
-      // Reload from the server so counts, filters, and search all reset
-      // against the new Trash Bin contents.
-      setLoading(true);
-      const fresh = await getTrashedEmployees();
-      setRecords(fresh);
+      // Reload both lists so counts and tabs reflect the new contents.
+      setEmployeeLoading(true);
+      setContractLoading(true);
+      const [employees, contracts] = await Promise.all([
+        getTrashedEmployees(),
+        getTrashedContracts(),
+      ]);
+      setEmployeeRecords(employees);
+      setContractRecords(contracts);
     } catch (err) {
       alert(`Cleanup failed: ${err.message}`);
     } finally {
       setCleaningUp(false);
+      setEmployeeLoading(false);
+      setContractLoading(false);
     }
   };
 
@@ -222,6 +281,39 @@ export default function TrashBin() {
         </div>
 
         {/* =================================================
+            TABS
+        ================================================= */}
+
+        <div className="archive-tabs" role="tablist">
+          {TABS.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.key;
+            const count =
+              tab.key === "employee"
+                ? employeeRecords.length
+                : contractRecords.length;
+
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`archive-tab${isActive ? " active" : ""}`}
+                onClick={() => {
+                  setActiveTab(tab.key);
+                  setSearch("");
+                }}
+              >
+                <Icon size={16} />
+                <span>{tab.label}</span>
+                <span className="archive-tab-count">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* =================================================
             TOOLBAR
         ================================================= */}
 
@@ -251,18 +343,40 @@ export default function TrashBin() {
         </div>
 
         {/* =================================================
-            TABLE
+            TABLES — both tabs are database-backed with the
+            trash variants (Date Trashed column + Restore and
+            Delete-forever actions).
         ================================================= */}
 
-        {error ? (
+        {isEmployeeTab ? (
+          employeeError ? (
+            <p className="no-data" style={{ padding: 24 }}>
+              Failed to load trash bin: {employeeError}
+            </p>
+          ) : (
+            <EmployeeTable
+              columns={trashColumns}
+              data={visibleRecords}
+              loading={employeeLoading}
+              emptyMessage={
+                search
+                  ? "No trashed records match your search."
+                  : "Trash Bin is empty."
+              }
+              variant="trash"
+              onRestore={(record) => setRecordToRestore(record)}
+              onDelete={(record) => setRecordToPurge(record)}
+              deleteLabel="Delete forever"
+            />
+          )
+        ) : contractError ? (
           <p className="no-data" style={{ padding: 24 }}>
-            Failed to load trash bin: {error}
+            Failed to load trash bin: {contractError}
           </p>
         ) : (
-          <EmployeeTable
-            columns={trashColumns}
+          <ContractServiceTable
             data={visibleRecords}
-            loading={loading}
+            loading={contractLoading}
             emptyMessage={
               search
                 ? "No trashed records match your search."
@@ -271,7 +385,6 @@ export default function TrashBin() {
             variant="trash"
             onRestore={(record) => setRecordToRestore(record)}
             onDelete={(record) => setRecordToPurge(record)}
-            deleteLabel="Delete forever"
           />
         )}
       </div>
@@ -285,7 +398,7 @@ export default function TrashBin() {
         title="Restore this record?"
         message={
           recordToRestore
-            ? `${recordToRestore.full_name || "This record"} will be returned to the active employee list.`
+            ? `${recordToRestore.full_name || "This record"} will be returned to the active list.`
             : ""
         }
         confirmLabel="Restore"
@@ -303,16 +416,16 @@ export default function TrashBin() {
       <ArchiveConfirmDialog
         open={Boolean(recordToPurge)}
         count={1}
-        itemLabel="employee record"
-        itemLabelPlural="employee records"
+        itemLabel="record"
+        itemLabelPlural="records"
         title={
           recordToPurge
-            ? `Permanently delete ${recordToPurge.full_name ?? "employee"}?`
+            ? `Permanently delete ${recordToPurge.full_name ?? "record"}?`
             : ""
         }
         bodyText={
           recordToPurge
-            ? `You're about to permanently delete ${recordToPurge.full_name} and all their service, contract, contact, and eligibility records. This cannot be undone.`
+            ? `You're about to permanently delete ${recordToPurge.full_name} and all their related records. This cannot be undone.`
             : ""
         }
         confirmWord="delete"

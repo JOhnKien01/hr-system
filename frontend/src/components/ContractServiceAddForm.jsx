@@ -6,6 +6,14 @@ import Logo from "../assets/Dotr_logo.png";
 import SexRadio from "../components/SexRadio";
 import { formatToday } from "../utils/date";
 import { cleanDisplayLabel } from "../utils/display";
+import {
+  validateContractField,
+  validateContractForm,
+  buildContractPayload,
+  mapContractServerFieldErrors,
+  focusContractError,
+} from "../utils/contractValidation";
+import { createEmployee } from "../api/employeeApi";
 import "../styles/components/ContractServiceAddForm.css";
 
 
@@ -57,7 +65,7 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
 }
 
 
-function ContractServiceSelect({ label, name, value, options, onChange }) {
+function ContractServiceSelect({ label, name, value, options, onChange, error }) {
   const [isOpen, setIsOpen] = useState(false);
 
   const selectedOption = options.find(
@@ -76,7 +84,9 @@ function ContractServiceSelect({ label, name, value, options, onChange }) {
   };
 
   return (
-    <div className="contract-service-field contract-service-combo-field">
+    <div className={`contract-service-field contract-service-combo-field${
+      error ? " field-invalid" : ""
+    }`}>
       <button
         type="button"
         className={`contract-service-select-trigger${
@@ -88,6 +98,13 @@ function ContractServiceSelect({ label, name, value, options, onChange }) {
       >
         {value ? cleanDisplayLabel(selectedOption?.label) : ""}
       </button>
+
+      {error && (
+        <span className="field-error-icon" tabIndex={0}>
+          <AlertCircle size={16} />
+          <span className="field-error-tooltip">{error}</span>
+        </span>
+      )}
 
       <span
         className={`contract-service-field-label${
@@ -142,7 +159,6 @@ export default function ContractServiceAddForm({
     email: "",
     contact_number: "",
 
-    contract_no: "",
     contract_start: "",
     contract_end: "",
 
@@ -150,6 +166,22 @@ export default function ContractServiceAddForm({
   });
 
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [attempted, setAttempted] = useState(false);
+
+  // Live re-validation of one field, only after the user has tried to submit
+  // (so untouched fields don't scream "required" while the form is fresh).
+  const runLiveValidation = (name, data) => {
+    if (!attempted) return;
+    const message = validateContractField(name, data[name], data);
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[name] = message;
+      else delete next[name];
+      return next;
+    });
+  };
 
   // ============================================================
   // NORMAL INPUT CHANGE
@@ -157,10 +189,11 @@ export default function ContractServiceAddForm({
   const handleChange = (event) => {
     const { name, value } = event.target;
 
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
+    setFormData((previous) => {
+      const next = { ...previous, [name]: value };
+      runLiveValidation(name, next);
+      return next;
+    });
   };
 
 
@@ -169,52 +202,78 @@ export default function ContractServiceAddForm({
   // Used by SexRadio
   // ============================================================
   const handleComboSelect = (name, value) => {
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
+    setFormData((previous) => {
+      const next = { ...previous, [name]: value };
+      runLiveValidation(name, next);
+      return next;
+    });
   };
 
   // ============================================================
-  // SUBMIT
+  // SUBMIT — posts to POST /employees with employmentType
+  // "Contract". The backend stores the personnel row, contact
+  // info, contract dates, and the Job Order / Contract of
+  // Service type. Field errors from the server are shown in
+  // the form's error banner; onSubmit() is called after a
+  // successful create so the page can reload its list.
   // ============================================================
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     setError("");
 
-    if (
-      !formData.first_name.trim() ||
-      !formData.last_name.trim() ||
-      !formData.sex ||
-      !formData.civil_status ||
-      !formData.date_of_birth ||
-      !formData.tin_id.trim() ||
-      !formData.contract_no.trim() ||
-      !formData.contract_start ||
-      !formData.contract_end
-    ) {
-      setError("Please fill in all required fields.");
+    // 1) Client-side validation — mirrors the backend rules so most
+    // mistakes are caught before the request is ever sent.
+    const { fields, isValid } = validateContractForm(formData);
+
+    if (!isValid) {
+      setAttempted(true);
+      setFieldErrors(fields);
+      setError("Please fix the highlighted fields below.");
+      focusContractError(Object.keys(fields));
       return;
     }
 
-    const fullName = [
-      formData.first_name,
-      formData.middle_name,
-      formData.last_name,
-    ]
-      .filter(Boolean)
-      .join(" ");
+    setError("");
+    setFieldErrors({});
+    setSubmitting(true);
 
-    const newContract = {
-      employee_id: Date.now(),
+    // 2) Build the canonical employee payload (same shape Addform uses,
+    // with the contract-specific date/status fields).
+    const payload = buildContractPayload(formData);
 
-      ...formData,
+    try {
+      await createEmployee({
+        firstName: payload.first_name,
+        middleName: payload.middle_name || undefined,
+        lastName: payload.last_name,
+        sex: payload.sex,
+        dateOfBirth: payload.date_of_birth,
+        civilStatus: payload.civil_status,
+        citizenship: payload.citizenship || undefined,
+        tinNumber: payload.tin_id,
+        emailAddress: payload.email || undefined,
+        mobileNumber: payload.contact_number || undefined,
+        employmentType: "Contract",
+        engagementDate: payload.contract_start,
+        separationDate: payload.contract_end,
+        statusName: payload.employment_status_name,
+      });
 
-      full_name: fullName,
-    };
-
-    onSubmit(newContract);
+      onSubmit();
+    } catch (err) {
+      setAttempted(true);
+      if (err.fields) {
+        // Server-side field errors (duplicate TIN, bad option, …) shown
+        // inline on the matching inputs.
+        setFieldErrors(mapContractServerFieldErrors(err.fields));
+        setError("Please fix the highlighted fields below.");
+      } else {
+        setError(err.message || "Failed to add the contract.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   // ============================================================
@@ -314,7 +373,9 @@ export default function ContractServiceAddForm({
             <div className="contract-service-form-row">
 
               {/* FIRST NAME */}
-              <div className="contract-service-field">
+              <div className={`contract-service-field${
+                fieldErrors.first_name ? " field-invalid" : ""
+              }`}>
                 <input
                   type="text"
                   name="first_name"
@@ -324,13 +385,18 @@ export default function ContractServiceAddForm({
                   placeholder=" "
                 />
 
-                <span className="contract-service-field-label">
-                  First Name
-                </span>
+                {fieldErrors.first_name && (
+                  <span className="field-error-icon" tabIndex={0}>
+                    <AlertCircle size={16} />
+                    <span className="field-error-tooltip">{fieldErrors.first_name}</span>
+                  </span>
+                )}
               </div>
 
               {/* MIDDLE NAME */}
-              <div className="contract-service-field">
+              <div className={`contract-service-field${
+                fieldErrors.middle_name ? " field-invalid" : ""
+              }`}>
                 <input
                   type="text"
                   name="middle_name"
@@ -340,13 +406,18 @@ export default function ContractServiceAddForm({
                   placeholder=" "
                 />
 
-                <span className="contract-service-field-label">
-                  Middle Name
-                </span>
+                {fieldErrors.middle_name && (
+                  <span className="field-error-icon" tabIndex={0}>
+                    <AlertCircle size={16} />
+                    <span className="field-error-tooltip">{fieldErrors.middle_name}</span>
+                  </span>
+                )}
               </div>
 
               {/* LAST NAME */}
-              <div className="contract-service-field">
+              <div className={`contract-service-field${
+                fieldErrors.last_name ? " field-invalid" : ""
+              }`}>
                 <input
                   type="text"
                   name="last_name"
@@ -356,9 +427,12 @@ export default function ContractServiceAddForm({
                   placeholder=" "
                 />
 
-                <span className="contract-service-field-label">
-                  Last Name
-                </span>
+                {fieldErrors.last_name && (
+                  <span className="field-error-icon" tabIndex={0}>
+                    <AlertCircle size={16} />
+                    <span className="field-error-tooltip">{fieldErrors.last_name}</span>
+                  </span>
+                )}
               </div>
 
             </div>
@@ -379,7 +453,7 @@ export default function ContractServiceAddForm({
     name="sex"
     value={formData.sex}
     onSelect={handleComboSelect}
-    error={null}
+    error={fieldErrors.sex}
     options={[
       {
         value: "Male",
@@ -459,18 +533,22 @@ export default function ContractServiceAddForm({
             ================================================= */}
             <div className="contract-service-form-row">
 
-              <div className="contract-service-dob-field">
+              <div className={`contract-service-dob-field${
+                fieldErrors.date_of_birth ? " field-invalid" : ""
+              }`}>
                 <DatePicker
                   label="Date of Birth"
                   type="date"
                   name="date_of_birth"
                   value={formData.date_of_birth}
                   onChange={handleChange}
-                  error={null}
+                  error={fieldErrors.date_of_birth}
                 />
               </div>
 
-              <div className="contract-service-field">
+              <div className={`contract-service-field${
+                fieldErrors.tin_id ? " field-invalid" : ""
+              }`}>
                 <input
                   type="text"
                   name="tin_id"
@@ -479,9 +557,12 @@ export default function ContractServiceAddForm({
                   placeholder=" "
                 />
 
-                <span className="contract-service-field-label">
-                  TIN ID
-                </span>
+                {fieldErrors.tin_id && (
+                  <span className="field-error-icon" tabIndex={0}>
+                    <AlertCircle size={16} />
+                    <span className="field-error-tooltip">{fieldErrors.tin_id}</span>
+                  </span>
+                )}
               </div>
 
             </div>
@@ -491,7 +572,9 @@ export default function ContractServiceAddForm({
             ================================================= */}
             <div className="contract-service-form-row">
 
-              <div className="contract-service-field">
+              <div className={`contract-service-field${
+                fieldErrors.email ? " field-invalid" : ""
+              }`}>
                 <input
                   type="email"
                   name="email"
@@ -501,9 +584,12 @@ export default function ContractServiceAddForm({
                   placeholder=" "
                 />
 
-                <span className="contract-service-field-label">
-                  Email
-                </span>
+                {fieldErrors.email && (
+                  <span className="field-error-icon" tabIndex={0}>
+                    <AlertCircle size={16} />
+                    <span className="field-error-tooltip">{fieldErrors.email}</span>
+                  </span>
+                )}
               </div>
 
               {/* CONTACT NUMBER */}
@@ -513,7 +599,7 @@ export default function ContractServiceAddForm({
                   name="contact_number"
                   value={formData.contact_number}
                   onChange={handleComboSelect}
-                  error={null}
+                  error={fieldErrors.contact_number}
                 />
               </div>
 
@@ -536,6 +622,7 @@ export default function ContractServiceAddForm({
                 name="employment_status_name"
                 value={formData.employment_status_name}
                 onChange={handleChange}
+                error={fieldErrors.employment_status_name}
                 options={[
                   {
                     value: "",
@@ -563,7 +650,7 @@ export default function ContractServiceAddForm({
                 name="contract_start"
                 value={formData.contract_start}
                 onChange={handleChange}
-                error={null}
+                error={fieldErrors.contract_start}
               />
 
               <DatePicker
@@ -572,7 +659,7 @@ export default function ContractServiceAddForm({
                 name="contract_end"
                 value={formData.contract_end}
                 onChange={handleChange}
-                error={null}
+                error={fieldErrors.contract_end}
               />
 
             </div>
@@ -607,8 +694,9 @@ export default function ContractServiceAddForm({
             <button
               type="submit"
               className="contract-service-submit-btn"
+              disabled={submitting}
             >
-              Add Contract
+              {submitting ? "Adding…" : "Add Contract"}
             </button>
 
           </div>

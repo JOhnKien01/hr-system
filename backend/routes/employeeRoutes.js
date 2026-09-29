@@ -21,6 +21,8 @@ router.get('/employees/dashboard-stats', employeeController.getDashboardStats);
 // parameterized routes so /employees/state/... is not captured by /:id.
 router.get('/employees/state/archived', recordStateController.getArchivedEmployees);
 router.get('/employees/state/trash', recordStateController.getTrashedEmployees);
+router.get('/employees/state/contracts/archived', recordStateController.getArchivedContracts);
+router.get('/employees/state/contracts/trash', recordStateController.getTrashedContracts);
 router.post('/employees/state/trash/preview', recordStateController.previewTrashCleanup);
 router.post('/employees/state/trash/purge', recordStateController.purgeTrash);
 router.post('/employees/:id/archive', employeeIdParams, handleValidationErrors, recordStateController.archiveEmployee);
@@ -30,6 +32,8 @@ router.delete('/employees/:id/permanent', employeeIdParams, handleValidationErro
 
 router.get('/employees/official', employeeController.getAllOfficialEmployees);
 router.get('/employees/contract', employeeController.getAllContractEmployees);
+router.get('/employees/contract/:id', employeeController.getContractEmployeeById);
+router.put('/employees/contract/:id', employeeIdParams, handleValidationErrors, employeeController.updateContractEmployee);
 router.get('/employees', employeeController.getAllEmployees);
 router.post('/employees', createEmployeeRules, handleValidationErrors, employeeController.createEmployee);
 router.post('/employees/bulk', bulkCreateEmployeesRules, handleValidationErrors, employeeController.bulkCreateEmployees);
