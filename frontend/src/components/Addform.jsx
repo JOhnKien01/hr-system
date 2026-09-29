@@ -561,6 +561,8 @@ const today = formatToday();
                 disabled
                 error={fieldErrors.operatingUnit}
               />
+            </div>
+            <div className="form-row">
               <Field
                 label="Place of Assignment"
                 name="placeOfAssignmentId"
