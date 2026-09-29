@@ -17,6 +17,8 @@ export default function EmployeeTable({
   onToggleSelectAll,
   variant = "default",
   onRestore,
+  deleteLabel,
+  onArchive,
   sortConfig = null,
   onSort,
 }) {
@@ -31,6 +33,7 @@ export default function EmployeeTable({
   };
 
   const isArchive = variant === "archive";
+  const isTrash = variant === "trash";
 
   const navigate = useNavigate();
 
@@ -377,9 +380,9 @@ export default function EmployeeTable({
               <col className="col-name" />
               <col className="col-opunit" />
               <col className="col-place" />
-              {!isArchive && <col className="col-sex" />}
-              {!isArchive && <col className="col-date" />}
-              {isArchive && <col className="col-archived" />}
+              {!isArchive && !isTrash && <col className="col-sex" />}
+              {!isArchive && !isTrash && <col className="col-date" />}
+              {(isArchive || isTrash) && <col className="col-archived" />}
               <col className="col-action" />
             </colgroup>
 
@@ -479,9 +482,9 @@ export default function EmployeeTable({
                   );
                 })}
 
-                {isArchive && (
+                {(isArchive || isTrash) && (
                   <th className="employee-archived-header">
-                    Date Archived
+                    {isTrash ? "Date Trashed" : "Date Archived"}
                   </th>
                 )}
 
@@ -556,6 +559,10 @@ export default function EmployeeTable({
                     variant={variant}
 
                     onRestore={onRestore}
+
+                    deleteLabel={deleteLabel}
+
+                    onArchive={onArchive}
                   />
 
                 ))

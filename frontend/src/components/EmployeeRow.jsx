@@ -24,9 +24,12 @@ export default function EmployeeRow({
   onToggleSelect,
   variant = "default",
   onRestore,
+  deleteLabel,
+  onArchive,
 }) {
 
   const isArchive = variant === "archive";
+  const isTrash = variant === "trash";
 
   const navigate = useNavigate();
 
@@ -40,7 +43,7 @@ export default function EmployeeRow({
 
   const handleRowClick = () => {
 
-    if (isDeleting || isArchive) {
+    if (isDeleting || isArchive || isTrash) {
       return;
     }
 
@@ -61,7 +64,7 @@ export default function EmployeeRow({
 
     event.stopPropagation();
 
-    if (isDeleting || isArchive) {
+    if (isDeleting || isArchive || isTrash) {
       return;
     }
 
@@ -88,6 +91,27 @@ export default function EmployeeRow({
     }
 
     onDelete(row);
+
+  };
+
+
+  // ==========================================
+  // ARCHIVE BUTTON — moves the record to the
+  // Archive (historical preservation), distinct
+  // from Delete which goes to the Trash Bin.
+  // ==========================================
+
+  const handleArchiveClick = (event) => {
+
+    event.preventDefault();
+
+    event.stopPropagation();
+
+    if (isDeleting) {
+      return;
+    }
+
+    onArchive?.(row);
 
   };
 
@@ -210,23 +234,32 @@ export default function EmployeeRow({
 
 
       {/* ========================================
-          DATE ARCHIVED (archive variant)
+          DATE ARCHIVED / DATE TRASHED
+
+          Archive shows when the record was archived;
+          Trash shows when it landed in the bin
+          (trashed_at, falling back to deleted_at for
+          rows deleted before the state system existed).
       ======================================== */}
 
-      {isArchive && (
+      {(isArchive || isTrash) && (
         <td>
-          {formatDisplayDate(row.archived_at) || "—"}
+          {formatDisplayDate(
+            isTrash ? row.trashed_at || row.deleted_at : row.archived_at,
+          ) || "—"}
         </td>
       )}
 
       {/* ========================================
-          ACTION — Restore on the archive table,
-          Delete everywhere else
+          ACTION — Restore on the archive and trash
+          tables; Archive + Delete everywhere else.
+          On the trash table delete means "delete
+          forever" (deleteLabel set by the page).
       ======================================== */}
 
       <td className="employee-action-cell">
 
-        {isArchive ? (
+        {isArchive || isTrash ? (
           <button
             type="button"
             className="archive-restore-btn"
@@ -244,28 +277,56 @@ export default function EmployeeRow({
             <span>Restore</span>
           </button>
         ) : (
-          <button
-            type="button"
-            className="employee-delete-btn"
-            title={
-              isDeleting
-                ? "Deleting…"
-                : "Delete employee"
-            }
+          <>
+            {/* Archive — preserve as historical data (not shown on the
+                trash variant, where delete means "delete forever") */}
+            {!deleteLabel && (
+              <button
+                type="button"
+                className="employee-archive-btn"
+                title={
+                  isDeleting
+                    ? "Working…"
+                    : "Archive employee (keep as historical record)"
+                }
 
-            disabled={isDeleting}
+                disabled={isDeleting}
 
-            onClick={
-              handleDeleteClick
-            }
+                onClick={handleArchiveClick}
 
-            onContextMenu={(event) =>
-              event.stopPropagation()
-            }
-          >
-            <Trash2 size={16} />
+                onContextMenu={(event) =>
+                  event.stopPropagation()
+                }
+              >
+                <Archive size={16} />
+              </button>
+            )}
 
-          </button>
+            {/* Delete — moves to the Trash Bin (or purges on the trash
+                variant, where deleteLabel = "Delete forever") */}
+            <button
+              type="button"
+              className="employee-delete-btn"
+              title={
+                isDeleting
+                  ? "Deleting…"
+                  : deleteLabel || "Delete employee"
+              }
+
+              disabled={isDeleting}
+
+              onClick={
+                handleDeleteClick
+              }
+
+              onContextMenu={(event) =>
+                event.stopPropagation()
+              }
+            >
+              <Trash2 size={16} />
+
+            </button>
+          </>
         )}
 
       </td>

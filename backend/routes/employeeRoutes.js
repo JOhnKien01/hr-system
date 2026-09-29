@@ -12,9 +12,22 @@ const {
   employeeIdParams,
   serviceRecordParams,
 } = require('../middleware/validators');
+const recordStateController = require('../controllers/recordStateController');
 
 router.get('/employees/dropdowns', employeeController.getDropdownOptions);
 router.get('/employees/dashboard-stats', employeeController.getDashboardStats);
+
+// Record-state endpoints (Archive / Trash Bin). Registered BEFORE the
+// parameterized routes so /employees/state/... is not captured by /:id.
+router.get('/employees/state/archived', recordStateController.getArchivedEmployees);
+router.get('/employees/state/trash', recordStateController.getTrashedEmployees);
+router.post('/employees/state/trash/preview', recordStateController.previewTrashCleanup);
+router.post('/employees/state/trash/purge', recordStateController.purgeTrash);
+router.post('/employees/:id/archive', employeeIdParams, handleValidationErrors, recordStateController.archiveEmployee);
+router.post('/employees/:id/restore', employeeIdParams, handleValidationErrors, recordStateController.restoreEmployee);
+router.post('/employees/:id/trash', employeeIdParams, handleValidationErrors, recordStateController.trashEmployee);
+router.delete('/employees/:id/permanent', employeeIdParams, handleValidationErrors, recordStateController.purgeEmployee);
+
 router.get('/employees/official', employeeController.getAllOfficialEmployees);
 router.get('/employees/contract', employeeController.getAllContractEmployees);
 router.get('/employees', employeeController.getAllEmployees);
