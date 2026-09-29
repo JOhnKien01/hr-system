@@ -154,28 +154,40 @@ function plantillaNumber(row) {
 
 // =========================================================================
 // EMPLOYEE LISTS
+//
+// Classification separation: a person appears in the Official list ONLY if
+// they hold an official_employment row, and in the Contract list ONLY if
+// they hold a contract_employment row. The employment_type column is kept
+// in sync by the creation/update flows and the DB triggers, but the lists
+// are driven by the relationships themselves so a drifted column can never
+// put someone on the wrong page (or on both).
 // =========================================================================
 
 exports.getAllEmployees = async (req, res) => {
   try {
-    // All non-deleted personnel, including both Official and Contract.
+    // The Employees page shows OFFICIAL personnel exclusively — contract
+    // workers have their own page and must never appear here.
     const [rows] = await pool.query(
-      `${employeeQuery} WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+      `${employeeQuery}
+       WHERE oe.official_employment_id IS NOT NULL
+         AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
        ORDER BY p.last_name, p.first_name`
     );
-    log.info('list_employees', { count: rows.length, scope: 'all' });
+    log.info('list_employees', { count: rows.length, scope: 'official-page' });
     res.json(rows.map((row) => ({ ...row, plantilla_item_no: plantillaNumber(row) })));
   } catch (err) {
-    log.error('list_employees_failed', { scope: 'all', error: formatError(err) });
+    log.error('list_employees_failed', { scope: 'official-page', error: formatError(err) });
     res.status(500).json({ error: err.message });
   }
 };
 
 exports.getAllOfficialEmployees = async (req, res) => {
   try {
-    // Only Official employment-type personnel (plantilla-based).
+    // Relationship-driven: must hold an official_employment row.
     const [rows] = await pool.query(
-      `${employeeQuery} WHERE p.employment_type = 'Official' AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+      `${employeeQuery}
+       WHERE oe.official_employment_id IS NOT NULL
+         AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
        ORDER BY p.last_name, p.first_name`
     );
     log.info('list_employees', { count: rows.length, scope: 'official' });
@@ -186,18 +198,150 @@ exports.getAllOfficialEmployees = async (req, res) => {
   }
 };
 
+// Contract-of-service list SELECT: personnel + contact info joined with the
+// contract tables that hold the contract-specific data (dates + type).
+const contractQuery = `
+  SELECT p.personnel_id AS employee_id,
+    p.first_name, p.middle_name, p.last_name,
+    CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+    p.sex, p.date_of_birth, p.civil_status, p.citizenship,
+    p.tin_number AS tin_id, p.deleted_at, p.archived_at, p.trashed_at,
+    ci.email_address AS email, ci.mobile_number AS contact_number,
+    cet.type_name AS employment_status_name,
+    cinf.contract_information_id,
+    cinf.date_hired AS engagement_date,
+    cinf.date_of_separation AS separation_date,
+    cinf.separation_cause AS separation_cause
+  FROM personnel p
+  LEFT JOIN contact_information ci ON ci.personnel_id = p.personnel_id
+  LEFT JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
+  LEFT JOIN contract_information cinf ON cinf.contract_information_id = ce.contract_information_id
+  LEFT JOIN contract_employment_types cet ON cet.contract_employment_type_id = ce.contract_employment_type_id`;
+
+// Reused by recordStateController for the Archive/Trash contract lists.
+exports.contractQuery = contractQuery;
+
 exports.getAllContractEmployees = async (req, res) => {
   try {
-    // Only Contract employment-type personnel (no plantilla).
+    // Relationship-driven: must hold a contract_employment row.
     const [rows] = await pool.query(
-      `${employeeQuery} WHERE p.employment_type = 'Contract' AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+      `${contractQuery}
+       WHERE ce.contract_employment_id IS NOT NULL
+         AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
        ORDER BY p.last_name, p.first_name`
     );
-    log.info('list_employees', { count: rows.length, scope: 'contract' });
+    log.info('list_contract_employees', { count: rows.length, scope: 'contract' });
     res.json(rows);
   } catch (err) {
-    log.error('list_employees_failed', { scope: 'contract', error: formatError(err) });
+    log.error('list_contract_employees_failed', { scope: 'contract', error: formatError(err) });
     res.status(500).json({ error: err.message });
+  }
+};
+
+// =========================================================================
+// CONTRACT OF SERVICE — GET SINGLE (profile page)
+// =========================================================================
+
+exports.getContractEmployeeById = async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `${contractQuery} WHERE p.personnel_id = ? AND p.employment_type = 'Contract'`,
+      [req.params.id]
+    );
+    if (!rows.length) {
+      log.warn('get_contract_employee_not_found', { employeeId: req.params.id });
+      return res.status(404).json({ error: 'Contract employee not found' });
+    }
+    log.info('get_contract_employee', { employeeId: req.params.id });
+    res.json(rows[0]);
+  } catch (err) {
+    log.error('get_contract_employee_failed', { employeeId: req.params.id, error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// =========================================================================
+// CONTRACT OF SERVICE — UPDATE (profile page Save)
+// Updates personnel basics + contact info + contract dates/type in one
+// transaction. Mirrors the audit-logging of updateEmployee.
+// =========================================================================
+
+exports.updateContractEmployee = async (req, res) => {
+  const connection = await pool.getConnection();
+  try {
+    const b = req.body;
+    await connection.beginTransaction();
+
+    const [beforeRows] = await connection.query(
+      'SELECT first_name, middle_name, last_name FROM personnel WHERE personnel_id = ? AND employment_type = \'Contract\'',
+      [req.params.id]
+    );
+    if (!beforeRows.length) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Contract employee not found' });
+    }
+
+    // 1) Personnel basics.
+    await connection.query(
+      `UPDATE personnel SET
+        first_name = ?, middle_name = ?, last_name = ?, sex = ?, date_of_birth = ?,
+        civil_status = ?, citizenship = ?, tin_number = ?
+       WHERE personnel_id = ?`,
+      [b.first_name, b.middle_name || null, b.last_name, b.sex, nullableDate(b.date_of_birth),
+       b.civil_status || null, b.citizenship || null, b.tin_id || null, req.params.id]
+    );
+
+    // 2) Contact info (1:1 row).
+    await connection.query(
+      `UPDATE contact_information SET email_address = ?, mobile_number = ? WHERE personnel_id = ?`,
+      [b.email || null, b.contact_number || null, req.params.id]
+    );
+
+    // 3) Contract dates + type via the bridge row.
+    const [[bridge]] = await connection.query(
+      'SELECT contract_information_id FROM contract_employment WHERE personnel_id = ?',
+      [req.params.id]
+    );
+    if (bridge) {
+      await connection.query(
+        `UPDATE contract_information SET date_hired = ?, date_of_separation = ?, separation_cause = ?
+         WHERE contract_information_id = ?`,
+        [nullableDate(b.engagement_date), nullableDate(b.separation_date), b.separation_cause || null, bridge.contract_information_id]
+      );
+
+      if (b.employment_status_name) {
+        const [[typeRow]] = await connection.query(
+          'SELECT contract_employment_type_id FROM contract_employment_types WHERE type_name = ?',
+          [b.employment_status_name]
+        );
+        if (typeRow) {
+          await connection.query(
+            'UPDATE contract_employment SET contract_employment_type_id = ? WHERE personnel_id = ?',
+            [typeRow.contract_employment_type_id, req.params.id]
+          );
+        }
+      }
+    }
+
+    await connection.commit();
+    log.info('update_contract_employee_ok', { employeeId: req.params.id });
+    res.json({ message: 'Contract employee updated successfully' });
+
+    const before = beforeRows[0];
+    const employeeName = [before.first_name, before.middle_name, before.last_name].filter(Boolean).join(' ');
+    logEmployeeEvent({
+      personnelId: req.params.id,
+      employeeName,
+      action: 'updated contract of service record',
+      category: MODULES.contract,
+      actor: req.headers['x-actor'] || 'System',
+    });
+  } catch (err) {
+    await connection.rollback();
+    log.error('update_contract_employee_failed', { employeeId: req.params.id, error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
   }
 };
 
@@ -207,8 +351,12 @@ exports.getAllContractEmployees = async (req, res) => {
 
 exports.getEmployeeById = async (req, res) => {
   try {
-    // Single non-deleted personnel by id; 404 if missing.
-    const [rows] = await pool.query(`${employeeQuery} WHERE p.personnel_id = ? AND p.deleted_at IS NULL`, [req.params.id]);
+    // Single non-deleted personnel by id; 404 if missing. Official profile
+    // page only — contract personnel have their own profile endpoint.
+    const [rows] = await pool.query(
+      `${employeeQuery} WHERE p.personnel_id = ? AND oe.official_employment_id IS NOT NULL AND p.deleted_at IS NULL`,
+      [req.params.id]
+    );
     if (!rows.length) {
       log.warn('get_employee_not_found', { employeeId: req.params.id });
       return res.status(404).json({ error: 'Employee not found' });
@@ -266,11 +414,30 @@ async function createOneEmployee(connection, b) {
   }
 
   // 4) Employment records: contract OR official with plantilla.
+  // Contract hires may send either the camelCase payload the Addform uses
+  // (engagementDate/separationDate + statusName) or the snake_case variant.
   if (b.employmentType === 'Contract') {
-    const [contract] = await connection.query('INSERT INTO contract_information (date_hired) VALUES (?)', [b.dateHired || null]);
+    const engagementDate = b.engagementDate || b.dateHired || null;
+    const separationDate = b.separationDate || null;
+    const separationCause = b.separationCause || null;
+    const statusName = b.statusName || null;
+
+    let contractEmploymentTypeId = b.contractEmploymentTypeId || null;
+    if (!contractEmploymentTypeId && statusName) {
+      const [[typeRow]] = await connection.query(
+        'SELECT contract_employment_type_id FROM contract_employment_types WHERE type_name = ?',
+        [statusName]
+      );
+      contractEmploymentTypeId = typeRow?.contract_employment_type_id || null;
+    }
+
+    const [contract] = await connection.query(
+      'INSERT INTO contract_information (date_hired, date_of_separation, separation_cause) VALUES (?, ?, ?)',
+      [nullableDate(engagementDate), nullableDate(separationDate), separationCause]
+    );
     await connection.query(
       'INSERT INTO contract_employment (personnel_id, contract_information_id, contract_employment_type_id) VALUES (?, ?, ?)',
-      [personnelId, contract.insertId, b.contractEmploymentTypeId || null]
+      [personnelId, contract.insertId, contractEmploymentTypeId]
     );
   } else {
     if (!b.plantillaId) {
@@ -294,6 +461,19 @@ exports.createEmployee = async (req, res) => {
   const connection = await pool.getConnection();
   try {
     const b = req.body;
+    // The Contract of Service Addform posts snake_case fields; map them onto
+    // the canonical camelCase payload so validators and createOneEmployee
+    // (which read firstName, tinNumber, emailAddress, mobileNumber, …) see
+    // one shape regardless of which form submitted.
+    if (b.first_name && !b.firstName) b.firstName = b.first_name;
+    if (b.middle_name && !b.middleName) b.middleName = b.middle_name;
+    if (b.last_name && !b.lastName) b.lastName = b.last_name;
+    if (b.date_of_birth && !b.dateOfBirth) b.dateOfBirth = b.date_of_birth;
+    if (b.civil_status && !b.civilStatus) b.civilStatus = b.civil_status;
+    if (b.tin_id && !b.tinNumber && !b.tin) b.tinNumber = b.tin_id;
+    if (b.email && !b.emailAddress) b.emailAddress = b.email;
+    if (b.contact_number && !b.mobileNumber) b.mobileNumber = b.contact_number;
+
     await connection.beginTransaction();
     log.debug('create_employee_start', {
       employmentType: b.employmentType || 'Official',
@@ -508,6 +688,20 @@ exports.deleteEmployee = async (req, res) => {
 exports.updateEmployee = async (req, res) => {
   try {
     const b = req.body;
+    // Classification guard: contract personnel are edited through
+    // PUT /employees/contract/:id, never through the official endpoint.
+    const [[personnelRow]] = await pool.query(
+      'SELECT employment_type FROM personnel WHERE personnel_id = ?',
+      [req.params.id]
+    );
+    if (!personnelRow) {
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+    if (personnelRow.employment_type === 'Contract') {
+      return res.status(400).json({
+        error: 'This person is a Contract of Service employee — use the Contract of Service page to edit them.',
+      });
+    }
     // 0) Uniqueness pre-check: reject the change if another active employee
     //    already holds this TIN (the employee's own row is excluded).
     const duplicateTin = await findDuplicateTin(pool, b.tin || b.tin_number, req.params.id);
