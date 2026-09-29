@@ -689,6 +689,10 @@ const [promoting, setPromoting] = useState(false);
         dateFrom: pendingPromotionData.promotionDate,
         plantillaId: pendingPromotionData.plantillaId || undefined,
         step: pendingPromotionData.step,
+        // Promote form's Office/Entity Division — stored on the new
+        // service record's station_name (the table's
+        // OFFICE ENTITY/DIVISION column).
+        officeEntityDivision: pendingPromotionData.officeEntityDivision || undefined,
       });
 
       setShowPromoteConfirm(false);
@@ -697,11 +701,25 @@ const [promoting, setPromoting] = useState(false);
       // Refresh employee data + service record history
       const refreshed = await getEmployeeById(id);
       setEmployeeData(refreshed);
+
+      // Sync the editable plantilla copy too — the Plantilla Information
+      // card's "Step" row reads from plantillaData, so without this the
+      // profile kept showing the pre-promotion step after a step increment.
+      setPlantillaData((previous) => ({
+        ...previous,
+        step: refreshed.step || "",
+      }));
+
       setRefreshKey((k) => k + 1);
 
       setSuccessConfig({
-        title: "Promotion Recorded",
-        message: `${employee.fullName}'s promotion has been successfully recorded.`,
+        title:
+          pendingPromotionData.isSamePosition
+            ? "Step Increment Recorded"
+            : "Promotion Recorded",
+        message: pendingPromotionData.isSamePosition
+          ? `${employee.fullName}'s step increment has been successfully recorded.`
+          : `${employee.fullName}'s promotion has been successfully recorded.`,
       });
       setShowSuccessModal(true);
     } catch (err) {
@@ -1360,7 +1378,6 @@ const [promoting, setPromoting] = useState(false);
         <Promote
           employee={employee}
           initialPromotionType={promotionMode}
-          allowTypeChange={promotionMode === "new-position"}
           onClose={() => setShowPromoteForm(false)}
           onSubmit={handlePromotion}
           minPromotionDate={
@@ -1376,9 +1393,28 @@ const [promoting, setPromoting] = useState(false);
 
       <ConfirmDialog
         open={showPromoteConfirm}
-        title={promotionError ? "Failed to record promotion" : "Record this promotion?"}
-        message={promotionError || "This will close the current service record and open a new one effective on the promotion date. This action cannot be undone."}
-        confirmLabel={promotionError ? "Try Again" : "Confirm Promotion"}
+        title={
+          promotionError
+            ? pendingPromotionData?.isSamePosition
+              ? "Failed to record step increment"
+              : "Failed to record promotion"
+            : pendingPromotionData?.isSamePosition
+              ? "Record this step increment?"
+              : "Record this promotion?"
+        }
+        message={
+          promotionError ||
+          (pendingPromotionData?.isSamePosition
+            ? "This will close the current service record and open a new one effective on the step increment date. The employee's position and Personal Information stay unchanged — only the service record and step change. This action cannot be undone."
+            : "This will close the current service record and open a new one effective on the promotion date. This action cannot be undone.")
+        }
+        confirmLabel={
+          promotionError
+            ? "Try Again"
+            : pendingPromotionData?.isSamePosition
+              ? "Confirm Step Increment"
+              : "Confirm Promotion"
+        }
         cancelLabel="Cancel"
         danger={Boolean(promotionError)}
         busy={promoting}

@@ -27,7 +27,7 @@
 ========================================================= */
 
 .promote-modal {
-    width: min(100%, 680px);
+    width: min(100%, 700px);
 
     max-height: 92vh;
 
@@ -59,7 +59,7 @@
 
     gap: 20px;
 
-    padding: 20px 22px;
+    padding: 14px 18px;
 
     border-bottom: 1px solid var(--border-color);
 
@@ -73,11 +73,11 @@
 
 
 .promote-header h2 {
-    margin: 0 0 5px;
+    margin: 0 0 2px;
 
     color: var(--text-primary);
 
-    font-size: 20px;
+    font-size: 17px;
     font-weight: 700;
 
     line-height: 1.3;
@@ -176,11 +176,11 @@
     display: flex;
     align-items: center;
 
-    gap: 12px;
+    gap: 10px;
 
-    margin: 18px 22px;
+    margin: 12px 18px;
 
-    padding: 13px;
+    padding: 10px 12px;
 
     border: 1px solid var(--border-color);
     border-radius: 10px;
@@ -190,10 +190,10 @@
 
 
 .promote-employee-icon {
-    width: 42px;
-    height: 42px;
+    width: 34px;
+    height: 34px;
 
-    flex: 0 0 42px;
+    flex: 0 0 34px;
 
     display: flex;
     align-items: center;
@@ -227,7 +227,7 @@
 
     color: var(--text-primary);
 
-    font-size: 14px;
+    font-size: 13px;
 
     white-space: nowrap;
     overflow: hidden;
@@ -240,9 +240,9 @@
 ========================================================= */
 
 .promote-section {
-    margin: 0 22px 18px;
+    margin: 0 20px 10px;
 
-    padding: 17px;
+    padding: 12px;
 
     border: 1px solid var(--border-color);
     border-radius: 12px;
@@ -252,9 +252,9 @@
 
 
 .promote-section-header {
-    margin-bottom: 15px;
+    margin-bottom: 10px;
 
-    padding-bottom: 10px;
+    padding-bottom: 7px;
 
     border-bottom: 1px solid var(--border-color);
 }
@@ -265,7 +265,7 @@
 
     color: var(--text-primary);
 
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 700;
 }
 
@@ -275,7 +275,7 @@
 
     color: var(--text-muted);
 
-    font-size: 12px;
+    font-size: 11px;
 
     line-height: 1.45;
 }
@@ -291,14 +291,14 @@
     grid-template-columns:
         repeat(2, minmax(0, 1fr));
 
-    gap: 10px;
+    gap: 8px;
 }
 
 
 .promote-current > div {
     min-width: 0;
 
-    padding: 11px 12px;
+    padding: 8px 10px;
 
     border: 1px solid var(--border-color);
     border-radius: 8px;
@@ -310,11 +310,11 @@
 .promote-current span {
     display: block;
 
-    margin-bottom: 5px;
+    margin-bottom: 3px;
 
     color: var(--text-muted);
 
-    font-size: 10px;
+    font-size: 9px;
     font-weight: 600;
 
     text-transform: uppercase;
@@ -326,7 +326,7 @@
 
     color: var(--text-primary);
 
-    font-size: 13px;
+    font-size: 12px;
 
     line-height: 1.35;
 
@@ -401,7 +401,7 @@
 ========================================================= */
 
 .promote-form {
-    padding: 0 22px 22px;
+    padding: 0 18px 16px;
 }
 
 
@@ -415,7 +415,7 @@
     grid-template-columns:
         repeat(2, minmax(0, 1fr));
 
-    gap: 14px;
+    gap: 10px;
 }
 
 
@@ -426,7 +426,7 @@
 
 /* Keep the Plantilla selector visually separated from Position Title. */
 .promote-section  .promote-full-width {
-    margin-bottom: 14px;
+    margin-bottom: 10px;
 }
 
 
@@ -461,11 +461,11 @@
     width: 100%;
     min-width: 0;
 
-    height: 40px;
+    height: 34px;
 
     box-sizing: border-box;
 
-    padding: 0 11px;
+    padding: 0 9px;
 
     border: 1px solid var(--border-color);
     border-radius: 8px;
@@ -475,7 +475,7 @@
 
     font-family: Arial, sans-serif;
 
-    font-size: 13px;
+    font-size: 12px;
 
     outline: none;
 
@@ -536,6 +536,84 @@
 
 
 /* =========================================================
+   SHARED ComboField (EMPLOYMENT STATUS)
+   The Employment Status dropdown reuses the app-wide ComboField
+   (FormFields.jsx / Addform.css). Resize it here to match the
+   modal's compact 34px fields and theme-aware colors.
+========================================================= */
+
+.promote-field .combo-field input {
+    height: 34px;
+
+    padding: 0 30px 0 9px;
+
+    border-color: var(--input-border);
+    border-radius: 8px;
+
+    background: var(--input-bg);
+    color: var(--text-primary);
+
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+
+    cursor: pointer;
+}
+
+
+.promote-field .combo-field .field-label {
+    /* The outer promote-field label already names the field, so the
+       combo's floating label would duplicate it — hide it, the same
+       way EditableRow's edit mode does. */
+    display: none;
+}
+
+
+.promote-field .combo-field .combo-dropdown {
+    border-color: var(--primary-color);
+
+    border-radius: 10px;
+
+    background: var(--bg-secondary);
+
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+
+.promote-field .combo-field .combo-option {
+    padding: 8px 10px;
+
+    border-radius: 8px;
+
+    font-size: 12px;
+
+    color: var(--text-primary);
+}
+
+
+.promote-field .combo-field .combo-option.highlighted,
+.promote-field .combo-field .combo-option:hover {
+    background: var(--primary-light);
+    color: var(--primary-color);
+}
+
+
+.promote-field .combo-field .combo-option.combo-empty {
+    color: var(--text-muted);
+}
+
+
+.promote-field .combo-field .combo-clear-btn {
+    color: var(--text-muted);
+}
+
+
+.promote-field .combo-field .combo-clear-btn:hover {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+}
+
+
+/* =========================================================
    SEARCHABLE COMBO FIELD (Plantilla Item Number, and the
    shared style for Date of Promotion)
 ========================================================= */
@@ -570,11 +648,11 @@
     width: 100%;
     min-width: 0;
 
-    height: 40px;
+    height: 34px;
 
     box-sizing: border-box;
 
-    padding: 0 32px 0 11px;
+    padding: 0 32px 0 9px;
 
     border: 1px solid var(--border-color);
     border-radius: 8px;
@@ -583,7 +661,7 @@
     color: var(--text-primary);
 
     font-family: Arial, sans-serif;
-    font-size: 13px;
+    font-size: 12px;
 
     outline: none;
 
@@ -733,247 +811,6 @@
 
 
 /* =========================================================
-   EMPLOYMENT STATUS — copied 1:1 from AddForm's Employment
-   Status field styling (Addform.css: .field / .field-label /
-   .combo-field / .combo-dropdown / .combo-option), scoped
-   under a "promote-af-" prefix so it doesn't collide with
-   AddForm's own global class names.
-========================================================= */
-
-.promote-af-field {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    position: relative;
-}
-
-
-.promote-af-field-label {
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 14px;
-    color: #5F5E5A;
-    font-weight: 500;
-    pointer-events: none;
-    transition: all 0.2s ease;
-    background: #FAFBFC;
-    padding: 0 5px;
-    z-index: 1;
-}
-
-
-.promote-af-field input {
-    box-sizing: border-box;
-    width: 100%;
-    height: 56px;
-    padding: 20px 14px 8px;
-    border-radius: 14px;
-    border: 1.5px solid #D3D1C7;
-    background: #FAFBFC;
-    font-family: Arial, sans-serif;
-    font-size: 14px;
-    color: #2C2C2A;
-    transition:
-        border-color 0.18s ease,
-        box-shadow 0.18s ease;
-}
-
-
-.promote-af-field input:focus {
-    outline: none;
-    border-color: #378ADD;
-    box-shadow: 0 0 0 3px #E6F1FB;
-    background: #FAFBFC;
-}
-
-
-.promote-af-field input:focus + .promote-af-field-label,
-.promote-af-field input:not(:placeholder-shown) + .promote-af-field-label {
-    top: 2px;
-    left: 20px;
-    font-size: 13px;
-    font-weight: 500;
-    color: #185FA5;
-    background: #d8e2f6;
-    border-radius: 6px;
-    padding: 1px 5px;
-    transform: translateY(-50%);
-}
-
-
-.promote-af-field input:focus + .promote-af-field-label.promote-af-field-label-empty {
-    top: 50%;
-    left: 14px;
-    font-size: 14px;
-    font-weight: 500;
-    color: #5F5E5A;
-    background: #FAFBFC;
-    border-radius: 0;
-    padding: 0 5px;
-    transform: translateY(-50%);
-}
-
-
-.promote-af-field-label.promote-af-field-label-filled {
-    top: 2px;
-    left: 20px;
-    font-size: 13px;
-    font-weight: 500;
-    color: #185FA5;
-    background: #d8e2f6;
-    border-radius: 6px;
-    padding: 1px 5px;
-    transform: translateY(-50%);
-}
-
-
-.promote-af-combo-field {
-    position: relative;
-    cursor: pointer;
-}
-
-
-.promote-af-input-shell {
-    position: relative;
-    height: 56px;
-}
-
-
-.promote-af-combo-field input {
-    cursor: pointer;
-    caret-color: transparent;
-}
-
-
-.promote-af-combo-dropdown {
-    position: static;
-    width: 100%;
-    box-sizing: border-box;
-    margin-top: 6px;
-
-    background: #FFFFFF;
-    border: 1px solid #185FA5;
-    border-radius: 14px;
-    box-shadow: 0 8px 24px rgba(24, 95, 165, 0.18);
-    list-style: none;
-    padding: 6px;
-    max-height: 220px;
-    overflow-y: auto;
-}
-
-
-.promote-af-combo-option {
-    padding: 10px 14px;
-    border-radius: 10px;
-    font-family: Arial, sans-serif;
-    font-size: 14px;
-    font-weight: 400;
-    color: #2C2C2A;
-    cursor: pointer;
-    transition: background 0.12s ease;
-}
-
-
-.promote-af-combo-option.highlighted,
-.promote-af-combo-option:hover {
-    background: #E6F1FB;
-    color: #185FA5;
-}
-
-
-.promote-af-combo-dropdown::-webkit-scrollbar {
-    width: 8px;
-}
-
-
-.promote-af-combo-dropdown::-webkit-scrollbar-thumb {
-    background: #C7D9EA;
-    border-radius: 8px;
-}
-
-
-.promote-af-combo-dropdown::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-
-/* =========================================================
-   DATE OF PROMOTION
-   DatePicker uses its shared component classes, so scope the
-   AddForm date-field treatment to this Promote form.
-========================================================= */
-
-.promote-date-field .date-picker-field {
-    width: 100%;
-}
-
-
-.promote-date-field .date-picker-input {
-    height: 56px;
-
-    padding: 20px 48px 8px 14px;
-
-    border: 1.5px solid #D3D1C7;
-    border-radius: 14px;
-
-    background: #FAFBFC;
-    color: #2C2C2A;
-
-    font-family: Arial, sans-serif;
-    font-size: 14px;
-}
-
-
-.promote-date-field .date-picker-input:hover,
-.promote-date-field .date-picker-input:focus {
-    border-color: #378ADD;
-}
-
-
-.promote-date-field .date-picker-input:focus {
-    box-shadow: 0 0 0 3px #E6F1FB;
-    background: #FAFBFC;
-}
-
-
-.promote-date-field .date-picker-label {
-    position: absolute;
-    left: 14px;
-    top: 50%;
-    transform: translateY(-50%);
-
-    padding: 0 5px;
-
-    border-radius: 0;
-
-    font-family: Arial, sans-serif;
-    font-size: 14px;
-    font-weight: 500;
-    background: #FAFBFC;
-    color: #5F5E5A;
-}
-
-
-.promote-date-field .date-picker-input:focus + .date-picker-label,
-.promote-date-field .date-picker-input:not(:placeholder-shown) + .date-picker-label {
-    top: 2px;
-    left: 20px;
-
-    padding: 1px 5px;
-
-    border-radius: 6px;
-
-    font-size: 13px;
-    font-weight: 500;
-    color: #185FA5;
-    background: #d8e2f6;
-}
-
-
-/* =========================================================
    FIELD ERROR
 ========================================================= */
 
@@ -1055,9 +892,9 @@
 ========================================================= */
 
 .promote-cancel {
-    height: 40px;
+    height: 34px;
 
-    padding: 0 17px;
+    padding: 0 14px;
 
     border: 1px solid var(--border-color);
     border-radius: 8px;
@@ -1068,7 +905,7 @@
 
     font-family: Arial, sans-serif;
 
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
 
     cursor: pointer;
@@ -1099,9 +936,9 @@
 
     gap: 7px;
 
-    height: 40px;
+    height: 34px;
 
-    padding: 0 18px;
+    padding: 0 14px;
 
     border: 1px solid var(--primary-color);
     border-radius: 8px;
@@ -1112,7 +949,7 @@
 
     font-family: Arial, sans-serif;
 
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
 
     cursor: pointer;
@@ -1169,6 +1006,85 @@
 
     font-size: 13px;
 }
+
+
+/* =========================================================
+   REQUIRED-BLANK HIGHLIGHT
+   Once a plantilla item is selected, required inputs that are
+   still blank are tinted red so the missing values stand out
+   before the user hits submit. Cleared as soon as the user
+   types (field is no longer blank / error resolved).
+========================================================= */
+
+.promote-required-mark {
+    color: #dc2626;
+
+    font-weight: 700;
+}
+
+
+.promote-input-missing {
+    border-color: #dc2626 !important;
+
+    background: rgba(220, 38, 38, 0.06) !important;
+}
+
+
+.promote-input-missing:focus {
+    border-color: #dc2626 !important;
+
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
+}
+
+
+/* Wrapper-level highlight for shared components (ComboField /
+   DatePicker) whose internals can't take a className. Tints the
+   whole field cell red while the value is missing. */
+.promote-input-missing-wrap .field,
+.promote-input-missing-wrap .date-picker-field {
+    border-color: #dc2626;
+}
+
+
+.promote-input-missing-wrap .field input,
+.promote-input-missing-wrap .date-picker-input {
+    border-color: #dc2626 !important;
+
+    background: rgba(220, 38, 38, 0.06) !important;
+}
+
+
+.promote-input-missing-wrap .field input:focus,
+.promote-input-missing-wrap .date-picker-input:focus {
+    border-color: #dc2626 !important;
+
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
+}
+
+
+.promote-input-missing-wrap .field-label,
+.promote-input-missing-wrap .date-picker-label {
+    color: #b91c1c;
+}
+
+
+/* The ComboField/DatePicker render labels inside their components, so
+   the "*" is part of the label text — style it consistently. */
+.promote-input-missing-wrap .field-label::after,
+.promote-input-missing-wrap .date-picker-label::after {
+    content: " *";
+    color: #dc2626;
+
+    font-weight: 700;
+}
+
+
+/* =========================================================
+   COMPACT VARIANT — STEP INCREMENT
+   The same-position flow only asks for step, salary and date,
+   so its modal renders narrower. All compact spacing values
+   are baked into the base styles above.
+========================================================= */
 
 
 /* =========================================================
@@ -1340,40 +1256,4 @@
         padding-left: 12px;
         padding-right: 12px;
     }
-}
-
-
-.promote-af-field input {
-    padding-right: 42px;
-}
-
-
-.promote-af-clear-btn {
-    position: absolute;
-    top: 28px;
-    right: 9px;
-    transform: translateY(-50%);
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    width: 20px;
-    height: 20px;
-    padding: 0;
-
-    border: none;
-    border-radius: 50%;
-
-    background: transparent;
-    color: #9ca3af;
-
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
-}
-
-
-.promote-af-clear-btn:hover {
-    background: #e5e7eb;
-    color: #374151;
 }
