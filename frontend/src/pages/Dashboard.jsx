@@ -179,7 +179,7 @@ export default function Dashboard() {
                   <UserCheck size={30} />
                 </div>
                 <div>
-                  <span>Permanent</span>
+                  <span>Official Employees</span>
                   <h2>{statistics.permanent}</h2>
                 </div>
               </div>

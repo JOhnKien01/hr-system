@@ -7,32 +7,26 @@ import SuccessModal from "../components/SuccessModal";
 import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
 
-import {
-  ARCHIVE_TYPES,
-  addRestoredRecord,
-  getArchivedRecords,
-  removeArchivedRecord,
-} from "../utils/archiveStore";
-
 import { getArchivedEmployees, restoreEmployee } from "../api/recordStateApi";
+import { getArchivedContracts } from "../api/contractApi";
 
 import "../styles/pages/Archive.css";
 
 const TABS = [
   {
-    key: ARCHIVE_TYPES.EMPLOYEE,
+    key: "employee",
     label: "Employees",
     icon: Building2,
   },
   {
-    key: ARCHIVE_TYPES.CONTRACT,
+    key: "contract",
     label: "Contract of Service",
     icon: Briefcase,
   },
 ];
 
 export default function ArchivePage() {
-  const [activeTab, setActiveTab] = useState(ARCHIVE_TYPES.EMPLOYEE);
+  const [activeTab, setActiveTab] = useState("employee");
 
   const [search, setSearch] = useState("");
 
@@ -42,10 +36,10 @@ export default function ArchivePage() {
   const [dbError, setDbError] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // ── localStorage contract archive (unchanged flow) ──
-  const [localRecords, setLocalRecords] = useState(() =>
-    getArchivedRecords(),
-  );
+  // ── DB-backed archived contracts ──
+  const [dbContracts, setDbContracts] = useState([]);
+  const [contractLoading, setContractLoading] = useState(true);
+  const [contractError, setContractError] = useState(null);
 
   const [recordToRestore, setRecordToRestore] = useState(null);
 
@@ -73,51 +67,64 @@ export default function ArchivePage() {
     };
   }, [refreshKey]);
 
-  const isEmployeeTab = activeTab === ARCHIVE_TYPES.EMPLOYEE;
+  // Load archived contracts from the database.
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const data = await getArchivedContracts();
+        if (!cancelled) {
+          setDbContracts(data);
+          setContractError(null);
+        }
+      } catch (err) {
+        if (!cancelled) setContractError(err.message);
+      } finally {
+        if (!cancelled) setContractLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  // The two flows feed one table shape: DB rows already carry every display
-  // field; localStorage snapshots carry them plus archive_type.
-  const records = isEmployeeTab ? dbEmployees : localRecords;
+  const isEmployeeTab = activeTab === "employee";
 
-  const employeeCount = dbEmployees.length;
-  const contractCount = localRecords.filter(
-    (record) => record.archive_type === ARCHIVE_TYPES.CONTRACT,
-  ).length;
+  // Each tab feeds its own table shape from its own endpoint.
+  const records = isEmployeeTab ? dbEmployees : dbContracts;
+  const loading = isEmployeeTab ? dbLoading : contractLoading;
 
   const counts = {
-    [ARCHIVE_TYPES.EMPLOYEE]: employeeCount,
-    [ARCHIVE_TYPES.CONTRACT]: contractCount,
+    employee: dbEmployees.length,
+    contract: dbContracts.length,
   };
 
   const visibleRecords = useMemo(() => {
     const searchValue = search.toLowerCase().trim();
 
-    return records
-      .filter((record) => isEmployeeTab || record.archive_type === activeTab)
-      .filter((record) => {
-        if (!searchValue) return true;
+    return records.filter((record) => {
+      if (!searchValue) return true;
 
-        return (
-          record.full_name?.toLowerCase().includes(searchValue) ||
-          record.plantilla_item_no?.toLowerCase().includes(searchValue) ||
-          record.position_title?.toLowerCase().includes(searchValue) ||
-          record.employment_status_name?.toLowerCase().includes(searchValue)
-        );
-      });
-  }, [records, activeTab, search, isEmployeeTab]);
+      return (
+        record.full_name?.toLowerCase().includes(searchValue) ||
+        record.plantilla_item_no?.toLowerCase().includes(searchValue) ||
+        record.position_title?.toLowerCase().includes(searchValue) ||
+        record.employment_status_name?.toLowerCase().includes(searchValue)
+      );
+    });
+  }, [records, search]);
 
-  // ── RESTORE ──
-  // Employees: server-side state flip (Archived → Active).
-  // Contracts: unchanged localStorage snapshot restore.
+  // ── RESTORE — both tabs flip the server-side state back to Active. ──
   const confirmRestore = async () => {
     if (!recordToRestore) return;
 
     const target = recordToRestore;
 
-    if (isEmployeeTab) {
-      try {
-        await restoreEmployee(target.employee_id, "archive");
+    try {
+      await restoreEmployee(target.employee_id, "archive");
 
+      if (isEmployeeTab) {
         setDbEmployees((current) =>
           current.filter(
             (record) =>
@@ -125,28 +132,22 @@ export default function ArchivePage() {
           ),
         );
         setRefreshKey((key) => key + 1); // refresh counts on next mount too
-      } catch (err) {
-        setRecordToRestore(null);
-        setRestoreResult(null);
-        alert(`Failed to restore: ${err.message}`);
-        return;
+      } else {
+        setDbContracts((current) =>
+          current.filter(
+            (record) =>
+              String(record.employee_id) !== String(target.employee_id),
+          ),
+        );
       }
-    } else {
-      addRestoredRecord(target.archive_type, target);
-      removeArchivedRecord(target.archive_type, target.employee_id);
-      setLocalRecords((current) =>
-        current.filter(
-          (record) =>
-            !(
-              record.archive_type === target.archive_type &&
-              String(record.employee_id) === String(target.employee_id)
-            ),
-        ),
-      );
-    }
 
-    setRecordToRestore(null);
-    setRestoreResult(target.full_name || "The record");
+      setRecordToRestore(null);
+      setRestoreResult(target.full_name || "The record");
+    } catch (err) {
+      setRecordToRestore(null);
+      setRestoreResult(null);
+      alert(`Failed to restore: ${err.message}`);
+    }
   };
 
   // ==============================================
@@ -271,9 +272,10 @@ export default function ArchivePage() {
         </div>
 
         {/* =================================================
-            TABLES — reuse the active pages' table components
-            with an archive variant: same layout, plus a Date
-            Archived column and a Restore action.
+            TABLES — both tabs are database-backed. The Employee
+            tab reuses the Employees table with the archive
+            variant; the Contract tab reuses the Contract of
+            Service table with the same variant.
         ================================================= */}
 
         {isEmployeeTab ? (
@@ -295,10 +297,14 @@ export default function ArchivePage() {
               onRestore={(record) => setRecordToRestore(record)}
             />
           )
+        ) : contractError ? (
+          <p className="no-data" style={{ padding: 24 }}>
+            Failed to load archived contracts: {contractError}
+          </p>
         ) : (
           <ContractServiceTable
             data={visibleRecords}
-            loading={false}
+            loading={loading}
             emptyMessage={
               search
                 ? "No archived records match your search."

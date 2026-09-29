@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { ArrowLeft } from "lucide-react";
 import { cleanDisplayLabel } from "../utils/display";
@@ -9,11 +9,47 @@ import ContractServiceProfileHeader from "../components/ContractServiceProfileHe
 import DatePicker from "../components/DatePicker";
 import NotSpecified from "../components/NotSpecified";
 
+import {
+  getContractEmployeeById,
+  updateContractEmployee,
+} from "../api/contractApi";
+
 import "../styles/pages/ContractServiceProfile.css";
 
 export default function ContractServiceProfile() {
   const navigate = useNavigate();
-  const location = useLocation();
+  const { employeeId } = useParams();
+
+  /*
+  =========================================================
+  LOAD — fetch the record from the database so a refresh or
+  deep link always shows real data (no reliance on route
+  state like the old page).
+  =========================================================
+  */
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const [employee, setEmployee] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const data = await getContractEmployeeById(employeeId);
+        if (!cancelled) setEmployee(data);
+      } catch (err) {
+        if (!cancelled) setError(err.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [employeeId]);
 
   /*
   =========================================================
@@ -25,61 +61,29 @@ export default function ContractServiceProfile() {
 
   /*
   =========================================================
-  EMPLOYEE DATA — read from route state, fallback to defaults
-  =========================================================
-  */
-
-  const incoming = location.state?.employee || {};
-
-  const get = (source, ...keys) =>
-    keys.reduce((val, key) => val || source[key] || "", "");
-
-  const defaultEmployee = {
-    firstName: get(incoming, "firstName", "first_name"),
-    middleName: get(incoming, "middleName", "middle_name"),
-    lastName: get(incoming, "lastName", "last_name"),
-    sex: get(incoming, "sex"),
-    dateOfBirth: get(incoming, "dateOfBirth", "date_of_birth"),
-    civilStatus: get(incoming, "civilStatus", "civil_status"),
-    tin: get(incoming, "tin", "tin_id"),
-    engagementDate: get(incoming, "engagementDate", "engagement_date"),
-    separationDate: get(incoming, "separationDate", "separation_date"),
-    status: get(incoming, "status", "employment_status_name"),
-    eligibility: "",
-    reasonForSeparation: "Did Not Renew Contract",
-    remark: "",
-    email: get(incoming, "email"),
-    phoneNumber: get(incoming, "phoneNumber", "contact_number"),
-  };
-
-  const [employee, setEmployee] = useState(defaultEmployee);
-
-  /*
-  =========================================================
   TEMPORARY EDIT DATA
   =========================================================
   */
 
-  const [editedEmployee, setEditedEmployee] = useState(employee);
-
-  /*
-  =========================================================
-  FULL NAME
-  =========================================================
-  */
-
-  const fullName = [employee.firstName, employee.middleName, employee.lastName]
-    .filter(Boolean)
-    .join(" ");
-
-  /*
-  =========================================================
-  EDIT
-  =========================================================
-  */
+  const [editedEmployee, setEditedEmployee] = useState(null);
 
   const handleEdit = () => {
-    setEditedEmployee(employee);
+    setEditedEmployee({
+      first_name: employee.first_name || "",
+      middle_name: employee.middle_name || "",
+      last_name: employee.last_name || "",
+      sex: employee.sex || "",
+      date_of_birth: (employee.date_of_birth || "").slice(0, 10),
+      civil_status: employee.civil_status || "",
+      citizenship: employee.citizenship || "",
+      tin_id: employee.tin_id || "",
+      email: employee.email || "",
+      contact_number: employee.contact_number || "",
+      engagement_date: (employee.engagement_date || "").slice(0, 10),
+      separation_date: (employee.separation_date || "").slice(0, 10),
+      employment_status_name: employee.employment_status_name || "",
+      separation_cause: employee.separation_cause || "",
+    });
     setIsEditing(true);
   };
 
@@ -90,7 +94,6 @@ export default function ContractServiceProfile() {
   */
 
   const handleCancel = () => {
-    setEditedEmployee(employee);
     setIsEditing(false);
   };
 
@@ -109,15 +112,43 @@ export default function ContractServiceProfile() {
 
   /*
   =========================================================
-  SAVE CHANGES
+  SAVE CHANGES — PUT /employees/contract/:id, then refresh
+  the local record from the response.
   =========================================================
   */
 
-  const handleSave = () => {
-    setEmployee(editedEmployee);
-    setIsEditing(false);
+  const [saving, setSaving] = useState(false);
 
-    console.log("Saved Contract of Service employee:", editedEmployee);
+  const fullName = employee
+    ? [employee.first_name, employee.middle_name, employee.last_name]
+        .filter(Boolean)
+        .join(" ")
+    : "";
+
+  const handleSave = async () => {
+    setSaving(true);
+
+    try {
+      await updateContractEmployee(employeeId, editedEmployee);
+
+      // Apply the edits locally — no reload needed.
+      setEmployee((previous) => ({
+        ...previous,
+        ...editedEmployee,
+        full_name: [
+          editedEmployee.first_name,
+          editedEmployee.middle_name,
+          editedEmployee.last_name,
+        ]
+          .filter(Boolean)
+          .join(" "),
+      }));
+      setIsEditing(false);
+    } catch (err) {
+      alert(`Failed to save: ${err.message}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
   /*
@@ -127,7 +158,8 @@ export default function ContractServiceProfile() {
   */
 
   const displayValue = (field) => {
-    const value = isEditing ? editedEmployee[field] : employee[field];
+    const source = isEditing ? editedEmployee : employee || {};
+    const value = source[field];
 
     return value || <NotSpecified />;
   };
@@ -191,6 +223,36 @@ const renderInput = (field, type = "text") => {
     </select>
   );
 
+  // ── LOADING / ERROR / NOT FOUND ──
+  if (loading) {
+    return (
+      <div className="contract-service-profile">
+        <p className="no-data" style={{ padding: 24 }}>
+          Loading contract record…
+        </p>
+      </div>
+    );
+  }
+
+  if (error || !employee) {
+    return (
+      <div className="contract-service-profile">
+        <button
+          type="button"
+          className="contract-back-button"
+          onClick={() => navigate("/contract-of-service")}
+        >
+          <ArrowLeft size={18} />
+          Back to Contract of Service
+        </button>
+
+        <p className="no-data" style={{ padding: 24 }}>
+          {error || "Contract record not found."}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <>
       <Helmet>
@@ -242,19 +304,18 @@ const renderInput = (field, type = "text") => {
             </div>
 
             <div className="contract-card-body">
-              {!isEditing ? (
-                <ContractInfoRow
+              {!isEditing ? (                <ContractInfoRow
                   label="Full Name"
                   field="fullName"
                   isEditing={isEditing}
-                  displayValue={(field) => fullName || <NotSpecified />}
+                  displayValue={() => fullName || <NotSpecified />}
                   renderInput={renderInput}
                 />
               ) : (
                 <>
                   <ContractInfoRow
                     label="First Name"
-                    field="firstName"
+                    field="first_name"
                     isEditing={isEditing}
                     displayValue={displayValue}
                     renderInput={renderInput}
@@ -262,14 +323,14 @@ const renderInput = (field, type = "text") => {
 
                   <ContractInfoRow
                     label="Middle Name"
-                    field="middleName"
+                    field="middle_name"
                     isEditing={isEditing}
                     displayValue={displayValue}
                     renderInput={renderInput}
                   />
                   <ContractInfoRow
                     label="Last Name"
-                    field="lastName"
+                    field="last_name"
                     isEditing={isEditing}
                     displayValue={displayValue}
                     renderInput={renderInput}
@@ -288,7 +349,7 @@ const renderInput = (field, type = "text") => {
 
               <ContractInfoRow
                 label="Date of Birth"
-                field="dateOfBirth"
+                field="date_of_birth"
                 type="date"
                 isEditing={isEditing}
                 displayValue={displayValue}
@@ -297,8 +358,8 @@ const renderInput = (field, type = "text") => {
 
               <ContractInfoRow
                 label="Civil Status"
-                field="civilStatus"
-                options={["Single", "Married", "Widowed", "Separated"]}
+                field="civil_status"
+                options={["Single", "Married", "Widowed", "Separated", "Divorced"]}
                 isEditing={isEditing}
                 displayValue={displayValue}
                 renderSelect={renderSelect}
@@ -306,15 +367,7 @@ const renderInput = (field, type = "text") => {
 
               <ContractInfoRow
                 label="TIN ID"
-                field="tin"
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderInput={renderInput}
-              />
-
-              <ContractInfoRow
-                label="Eligibility"
-                field="eligibility"
+                field="tin_id"
                 isEditing={isEditing}
                 displayValue={displayValue}
                 renderInput={renderInput}
@@ -334,7 +387,7 @@ const renderInput = (field, type = "text") => {
             <div className="contract-card-body">
               <ContractInfoRow
                 label="Date Hired"
-                field="engagementDate"
+                field="engagement_date"
                 type="date"
                 isEditing={isEditing}
                 displayValue={displayValue}
@@ -343,7 +396,7 @@ const renderInput = (field, type = "text") => {
 
               <ContractInfoRow
                 label="Date of Separation"
-                field="separationDate"
+                field="separation_date"
                 type="date"
                 isEditing={isEditing}
                 displayValue={displayValue}
@@ -352,7 +405,7 @@ const renderInput = (field, type = "text") => {
 
               <ContractInfoRow
                 label="Status"
-                field="status"
+                field="employment_status_name"
                 options={["Job Order", "Contract of Service"]}
                 isEditing={isEditing}
                 displayValue={displayValue}
@@ -361,7 +414,7 @@ const renderInput = (field, type = "text") => {
 
               <ContractInfoRow
                 label="Reason for Separation"
-                field="reasonForSeparation"
+                field="separation_cause"
                 options={[
                   "Resignation",
                   "Did Not Renew Contract",
@@ -370,15 +423,6 @@ const renderInput = (field, type = "text") => {
                 isEditing={isEditing}
                 displayValue={displayValue}
                 renderSelect={renderSelect}
-              />
-
-              <ContractInfoRow
-                label="Remark"
-                field="remark"
-                type="textarea"
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderInput={renderInput}
               />
             </div>
           </section>
@@ -404,7 +448,7 @@ const renderInput = (field, type = "text") => {
 
               <ContractInfoRow
                 label="Phone Number"
-                field="phoneNumber"
+                field="contact_number"
                 type="tel"
                 isEditing={isEditing}
                 displayValue={displayValue}
@@ -433,8 +477,9 @@ const renderInput = (field, type = "text") => {
               type="button"
               className="contract-save-button"
               onClick={handleSave}
+              disabled={saving}
             >
-              Save Changes
+              {saving ? "Saving…" : "Save Changes"}
             </button>
           </div>
         )}
