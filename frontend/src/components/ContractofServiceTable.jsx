@@ -16,6 +16,7 @@ export default function ContractServiceTable({
     const navigate = useNavigate();
 
     const isArchive = variant === "archive";
+    const isTrash = variant === "trash";
 
     // =====================================================
     // OPEN CONTRACT PROFILE
@@ -25,7 +26,7 @@ export default function ContractServiceTable({
     // =====================================================
 
     const handleViewProfile = (employee) => {
-        if (isArchive) return;
+        if (isArchive || isTrash) return;
 
         navigate(
             `/contract-of-service/profile/${employee.employee_id}`,
@@ -38,29 +39,11 @@ export default function ContractServiceTable({
     };
 
     // =====================================================
-    // ROW CLICK
-    // =====================================================
-
-    const handleRowClick = (employee, event) => {
-        // Do not trigger the row click when clicking
-        // an action button.
-        if (
-            event.target.closest(
-                ".contract-service-table-actions"
-            )
-        ) {
-            return;
-        }
-
-        handleViewProfile(employee);
-    };
-
-    // =====================================================
-    // RESTORE (archive variant)
+    // LOADING
     // =====================================================
 
     const handleRestoreClick = (employee) => {
-        if (!isArchive) return;
+        if (!isArchive && !isTrash) return;
 
         onRestore?.(employee);
     };
@@ -139,9 +122,11 @@ export default function ContractServiceTable({
                                 Date Hired
                             </th>
 
-                            <th>
-                                Date of Separation
-                            </th>
+                            {(isArchive || isTrash) && (
+                                <th>
+                                    Date of Separation
+                                </th>
+                            )}
 
                             {!isArchive && (
                                 <th>
@@ -149,9 +134,11 @@ export default function ContractServiceTable({
                                 </th>
                             )}
 
-                            <th className="archive-column-header">
-                                Date Archived
-                            </th>
+                            {(isArchive || isTrash) && (
+                                <th className="archive-column-header">
+                                    {isTrash ? "Date Trashed" : "Date Archived"}
+                                </th>
+                            )}
 
                             <th>
 
@@ -205,13 +192,15 @@ export default function ContractServiceTable({
 
 
             <td>
-                {employee.engagement_date || "—"}
+                {formatDisplayDate(employee.engagement_date) || "—"}
             </td>
 
 
-            <td>
-                {employee.separation_date || "—"}
-            </td>
+            {(isArchive || isTrash) && (
+                <td>
+                    {formatDisplayDate(employee.separation_date) || "—"}
+                </td>
+            )}
 
 
             {!isArchive && (
@@ -231,9 +220,15 @@ export default function ContractServiceTable({
                 )}
 
 
-            <td>
-                {formatDisplayDate(employee.archived_at) || "—"}
-            </td>
+            {(isArchive || isTrash) && (
+                <td>
+                    {formatDisplayDate(
+                        isTrash
+                            ? employee.trashed_at || employee.deleted_at
+                            : employee.archived_at,
+                    ) || "—"}
+                </td>
+            )}
 
 
             <td>
@@ -259,27 +254,40 @@ export default function ContractServiceTable({
                     )}
 
 
-                    {isArchive ? (
-                        <button
-                            type="button"
-                            className="archive-restore-btn"
-                            title="Restore record"
-                            onClick={() =>
-                                handleRestoreClick(employee)
-                            }
-                        >
-                            <RotateCcw size={15} />
-                            <span>Restore</span>
-                        </button>
+                    {isArchive || isTrash ? (
+                        <>
+                            <button
+                                type="button"
+                                className="archive-restore-btn"
+                                title="Restore record"
+                                onClick={() =>
+                                    handleRestoreClick(employee)
+                                }
+                            >
+                                <RotateCcw size={15} />
+                                <span>Restore</span>
+                            </button>
+
+                            {isTrash && (
+                                <button
+                                    type="button"
+                                    className="contract-service-delete-button"
+                                    title="Delete forever"
+                                    onClick={() =>
+                                        onDelete?.(employee)
+                                    }
+                                >
+                                    <Trash2 size={17} />
+                                </button>
+                            )}
+                        </>
                     ) : (
                         <button
                             type="button"
                             className="contract-service-delete-button"
                             title="Delete"
                             onClick={() =>
-                                onDelete?.(
-                                    employee.employee_id
-                                )
+                                onDelete?.(employee)
                             }
                         >
                             <Trash2 size={17} />

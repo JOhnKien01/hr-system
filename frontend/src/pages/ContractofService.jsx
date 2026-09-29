@@ -1,218 +1,61 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Plus } from "lucide-react";
 
 import ContractofServiceToolbar from "../components/ContractofServiceToolbar";
 import ContractofServiceTable from "../components/ContractofServiceTable";
 import ContractServiceAddForm from "../components/ContractServiceAddForm";
+import ConfirmDialog from "../components/ConfirmDialog";
+import SuccessModal from "../components/SuccessModal";
 
-import {
-  ARCHIVE_TYPES,
-  addArchivedRecord,
-  getRestoredRecords,
-  removeRestoredRecord,
-} from "../utils/archiveStore";
-
-// =========================================================
-// CONTRACT DELETIONS
-//
-// The contract list is frontend-only demo data, so deletions
-// and restores must be remembered here or every reload would
-// resurrect deleted records (and forget restored ones).
-// =========================================================
-
-const CONTRACT_DELETIONS_KEY = "hr-system:contract-deletions";
-
-function getDeletedContractIds() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(CONTRACT_DELETIONS_KEY) || "[]");
-    return Array.isArray(parsed) ? parsed.map(String) : [];
-  } catch {
-    return [];
-  }
-}
-
-function rememberDeletedContract(employeeId) {
-  try {
-    const ids = getDeletedContractIds();
-    if (!ids.includes(String(employeeId))) {
-      ids.push(String(employeeId));
-      localStorage.setItem(CONTRACT_DELETIONS_KEY, JSON.stringify(ids));
-    }
-  } catch {
-    // Storage unavailable — deletion just won't persist across reloads.
-  }
-}
-
-function forgetDeletedContract(employeeId) {
-  try {
-    const ids = getDeletedContractIds().filter(
-      (id) => id !== String(employeeId),
-    );
-    localStorage.setItem(CONTRACT_DELETIONS_KEY, JSON.stringify(ids));
-  } catch {
-    // Storage unavailable.
-  }
-}
+import { getContractEmployees } from "../api/contractApi";
+import { deleteEmployee } from "../api/employeeApi";
 
 import "../styles/pages/ContractofService.css";
 
 // =========================================================
-// TEMPORARY CONTRACT DATA
-// =========================================================
-
-const initialContracts = [
-  {
-    employee_id: 2,
-
-    full_name: "Patricia Morales Vergara",
-    first_name: "Patricia",
-    middle_name: "Morales",
-    last_name: "Vergara",
-
-    sex: "Female",
-    civil_status: "Divorced",
-    date_of_birth: "February 14, 1994",
-    place_of_birth: "Iloilo City",
-
-    tin_id: "852-963-741",
-
-    email: "patricia.vergara@dotr.gov.ph",
-    contact_number: "09891234567",
-
-    employment_status_name: "Job Order",
-
-    engagement_date: "July 1, 2026",
-    separation_date: "December 31, 2026",
-  },
-
-  {
-    employee_id: 3,
-
-    full_name: "Joshua Del Rosario Fernandez",
-    first_name: "Joshua",
-    middle_name: "Del Rosario",
-    last_name: "Fernandez",
-
-    sex: "Male",
-    civil_status: "Single",
-    date_of_birth: "May 27, 2000",
-    place_of_birth: "Zamboanga City",
-
-    tin_id: "159-357-486",
-
-    email: "joshua.fernandez@dotr.gov.ph",
-    contact_number: "09912345678",
-
-    employment_status_name: "Contract of Service",
-
-    engagement_date: "March 15, 2026",
-    separation_date: "March 14, 2027",
-  },
-
-  {
-    employee_id: 4,
-
-    full_name: "Christine Bautista Ocampo",
-    first_name: "Christine",
-    middle_name: "Bautista",
-    last_name: "Ocampo",
-
-    sex: "Female",
-    civil_status: "Married",
-    date_of_birth: "October 9, 1992",
-    place_of_birth: "Bacolod City",
-
-    tin_id: "753-951-486",
-
-    email: "christine.ocampo@dotr.gov.ph",
-    contact_number: "09923456781",
-
-    employment_status_name: "Job Order",
-
-    engagement_date: "February 1, 2026",
-    separation_date: "July 31, 2026",
-  },
-
-  {
-    employee_id: 5,
-
-    full_name: "Ricardo Domingo Salazar",
-    first_name: "Ricardo",
-    middle_name: "Domingo",
-    last_name: "Salazar",
-
-    sex: "Male",
-    civil_status: "Widowed",
-    date_of_birth: "January 3, 1985",
-    place_of_birth: "Cagayan de Oro City",
-
-    tin_id: "486-159-753",
-
-    email: "ricardo.salazar@dotr.gov.ph",
-    contact_number: "09934567812",
-
-    employment_status_name: "Contract of Service",
-
-    engagement_date: "January 1, 2026",
-    separation_date: "December 31, 2026",
-  },
-
-  {
-    employee_id: 6,
-
-    full_name: "Angelica Reyes Castillo",
-    first_name: "Angelica",
-    middle_name: "Reyes",
-    last_name: "Castillo",
-
-    sex: "Female",
-    civil_status: "Single",
-    date_of_birth: "June 18, 1999",
-    place_of_birth: "Tacloban City",
-
-    tin_id: "357-486-159",
-
-    email: "angelica.castillo@dotr.gov.ph",
-    contact_number: "09945678123",
-
-    employment_status_name: "Job Order",
-
-    engagement_date: "August 1, 2026",
-    separation_date: "January 31, 2027",
-  }
-];
-
-// =========================================================
-// CONTRACT OF SERVICE PAGE
+// CONTRACT OF SERVICE PAGE — database-backed
+//
+// Rows come from GET /employees/contract (personnel with
+// employment_type = 'Contract' joined with contract dates
+// and Job Order / Contract of Service type). Delete sends
+// the shared trash endpoint, so a deleted contract lands in
+// the Trash Bin and can be restored from there.
 // =========================================================
 
 export default function ContractOfService() {
-  const [contracts, setContracts] = useState(() => {
-    // Drop demo records the user deleted, and bring back any
-    // contracts restored from the Archive page.
-    const deletedIds = getDeletedContractIds();
-    const restored = getRestoredRecords(ARCHIVE_TYPES.CONTRACT);
+  // ── DATA ──
+  const [contracts, setContracts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-    const kept = initialContracts.filter(
-      (contract) =>
-        !deletedIds.includes(String(contract.employee_id)) &&
-        !restored.some(
-          (restoredContract) =>
-            String(restoredContract.employee_id) ===
-            String(contract.employee_id),
-        ),
-    );
+  // ── DELETE CONFIRMATION ──
+  const [recordToDelete, setRecordToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
-    return [...kept, ...restored];
-  });
+  const [result, setResult] = useState(null);
 
-  // Any demo contract that was restored from the Archive is no
-  // longer "deleted" — clear its marker so a later archive of the
-  // same record starts from a clean state.
-  getRestoredRecords(ARCHIVE_TYPES.CONTRACT).forEach((contract) =>
-    forgetDeletedContract(contract.employee_id),
-  );
+  // Load contract employees from the database.
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const data = await getContractEmployees();
+        if (!cancelled) {
+          setContracts(data);
+          setError(null);
+        }
+      } catch (err) {
+        if (!cancelled) setError(err.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // =======================================================
   // ADD FORM
@@ -243,9 +86,6 @@ export default function ContractOfService() {
         contract.full_name
           ?.toLowerCase()
           .includes(searchValue) ||
-        contract.contract_no
-          ?.toLowerCase()
-          .includes(searchValue) ||
         contract.tin_id
           ?.toLowerCase()
           .includes(searchValue) ||
@@ -261,21 +101,19 @@ export default function ContractOfService() {
         !sex ||
         contract.sex === sex;
 
-      // engagement_date is stored as a readable string
-      // (e.g. "January 1, 2026"), so convert before comparing
-      const engagementDate = contract.engagement_date
-        ? new Date(contract.engagement_date)
-        : null;
+      // Dates arrive from the DB as YYYY-MM-DD, which compares
+      // correctly as strings against the date inputs' values.
+      const engagementDate = contract.engagement_date || "";
 
       const matchesDateFrom =
         !dateHiredFrom ||
         (engagementDate &&
-          engagementDate >= new Date(dateHiredFrom));
+          engagementDate >= dateHiredFrom);
 
       const matchesDateTo =
         !dateHiredTo ||
         (engagementDate &&
-          engagementDate <= new Date(dateHiredTo));
+          engagementDate <= dateHiredTo);
 
       return (
         matchesSearch &&
@@ -330,34 +168,35 @@ export default function ContractOfService() {
   }, [contracts]);
 
   // =======================================================
-  // DELETE
+  // DELETE — moves the contract to the Trash Bin via the
+  // shared state endpoint (the row keeps all its data and
+  // can be restored from the Trash Bin page).
   // =======================================================
 
-  const handleDelete = (contractId) => {
-    // Snapshot the contract for the Archive page before it
-    // leaves the active list (restore flow reads this snapshot).
-    const contractToArchive = contracts.find(
-      (contract) => contract.employee_id === contractId,
-    );
+  const confirmDelete = async () => {
+    if (!recordToDelete) return;
+    setDeleting(true);
 
-    if (contractToArchive) {
-      // If this record was previously restored, drop its restored
-      // snapshot so it doesn't sit in two lists at once.
-      removeRestoredRecord(ARCHIVE_TYPES.CONTRACT, contractId);
+    try {
+      await deleteEmployee(recordToDelete.employee_id);
 
-      addArchivedRecord(ARCHIVE_TYPES.CONTRACT, contractToArchive);
+      setContracts((previous) =>
+        previous.filter(
+          (contract) =>
+            contract.employee_id !== recordToDelete.employee_id
+        )
+      );
+
+      setRecordToDelete(null);
+      setResult({
+        title: "Record Moved to Trash Bin",
+        message: `${recordToDelete.full_name || "The record"} has been moved to the Trash Bin.`,
+      });
+    } catch (err) {
+      alert(`Failed to delete: ${err.message}`);
+    } finally {
+      setDeleting(false);
     }
-
-    // Remember the deletion so a page reload doesn't resurrect
-    // the demo record while it sits in the Archive.
-    rememberDeletedContract(contractId);
-
-    setContracts((previous) =>
-      previous.filter(
-        (contract) =>
-          contract.employee_id !== contractId
-      )
-    );
   };
 
   // =======================================================
@@ -377,26 +216,27 @@ export default function ContractOfService() {
   };
 
   // =======================================================
-  // ADD NEW CONTRACT
+  // ADD NEW CONTRACT — the form posts to POST /employees with
+  // employmentType "Contract"; the page reloads the list from
+  // the server so the new row appears with its real ID.
   // =======================================================
 
-  const handleAddContract = (newContract) => {
-    const newEmployee = {
-      ...newContract,
-
-      // Generate a simple temporary ID
-      // until the backend provides the real ID.
-      employee_id:
-        Date.now(),
-    };
-
-    setContracts((previous) => [
-      ...previous,
-      newEmployee,
-    ]);
-
-    // Close the form after saving
+  const handleAddContract = async () => {
     setShowAddForm(false);
+
+    try {
+      setLoading(true);
+      const fresh = await getContractEmployees();
+      setContracts(fresh);
+      setError(null);
+    } catch {
+      // Keep the current list on reload failure.
+    }
+
+    setResult({
+      title: "Contract Added",
+      message: "The new contract has been added to the active list.",
+    });
   };
 
   // =======================================================
@@ -472,7 +312,6 @@ export default function ContractOfService() {
 
         <div className="contract-service-stats-row">
 
-
           {/* joborder */}
 
           <div className="contract-stat-chip contract-stat-active">
@@ -533,16 +372,58 @@ export default function ContractOfService() {
             CONTRACT SERVICE TABLE
         ================================================= */}
 
-        <ContractofServiceTable
-          data={filteredContracts}
-          loading={false}
-          emptyMessage="No Contract of Service records found."
-          onDelete={handleDelete}
-        />
+        {error ? (
+          <p className="no-data" style={{ padding: 24 }}>
+            Failed to load contract records: {error}
+          </p>
+        ) : (
+          <ContractofServiceTable
+            data={filteredContracts}
+            loading={loading}
+            emptyMessage={
+              search || status || sex || dateHiredFrom || dateHiredTo
+                ? "No Contract of Service records match your filters."
+                : "No Contract of Service records found."
+            }
+            onDelete={(contract) => setRecordToDelete(contract)}
+          />
+        )}
 
         </div>
 
       </div>
+
+      {/* =====================================================
+          DELETE CONFIRMATION
+      ===================================================== */}
+
+      <ConfirmDialog
+        open={Boolean(recordToDelete)}
+        title="Move this record to the Trash Bin?"
+        message={
+          recordToDelete
+            ? `${recordToDelete.full_name || "This record"} will be moved to the Trash Bin. You can restore it later.`
+            : ""
+        }
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        danger
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setRecordToDelete(null)}
+      />
+
+      {/* =====================================================
+          RESULT
+      ===================================================== */}
+
+      <SuccessModal
+        open={Boolean(result)}
+        title={result?.title || ""}
+        message={result?.message || ""}
+        autoCloseMs={2500}
+        onClose={() => setResult(null)}
+      />
 
       {/* =====================================================
           ADD CONTRACT FORM
