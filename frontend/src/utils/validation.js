@@ -183,7 +183,7 @@ export function validateField(name, value, ctx) {
 
     case "mobileNumber":
       return trimmed && !MOBILE_PATTERN.test(trimmed)
-        ? "Enter a valid PH mobile number (e.g. 0917 123 4567)."
+        ? "Enter a valid PH mobile number (e.g. +639171234567)."
         : "";
 
     case "residentialAddress": {

@@ -1,0 +1,419 @@
+const pool = require('../config/db').pool;
+const { createLogger, formatError } = require('../utils/logger');
+const { MODULES, shortName, logEmployeeEvent, logSystemEvent } = require('../utils/auditLogger');
+
+const log = createLogger('records');
+
+// The employee SELECT used everywhere in this controller. Mirrors the shared
+// employeeQuery shape from employeeController plus the three state columns.
+const employeeSelect = `
+  SELECT p.personnel_id AS employee_id,
+    p.first_name, p.middle_name, p.last_name, p.sex, p.date_of_birth,
+    p.civil_status AS civil_status_code, p.citizenship AS citizenship_code,
+    p.tin_number AS tin, p.employment_type,
+    p.deleted_at, p.archived_at, p.trashed_at,
+    CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+    oe.official_employment_id, oe.step,
+    pl.plantilla_id, pl.item_number, pl.plantilla_year, pl.salary_grade,
+    pos.position_id, pos.position_code, pos.position_title,
+    ou.operating_unit_id, ou.operating_unit_name,
+    pa.place_assignment_id AS place_id, pa.place_name,
+    es.status_name AS employment_status_name,
+    sr.salary AS latest_salary, sr.date_from AS latest_date_from,
+    ci.email_address, ci.mobile_number, ci.address AS residential_address
+  FROM personnel p
+  LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+  LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+  LEFT JOIN positions pos ON pos.position_id = pl.position_id
+  LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
+  LEFT JOIN place_assignment pa ON pa.place_assignment_id = pl.place_assignment_id
+  LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
+    AND sr.service_record_id = (
+      SELECT MAX(service_record_id)
+      FROM service_record
+      WHERE official_employment_id = oe.official_employment_id
+    )
+  LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
+  LEFT JOIN contact_information ci ON ci.personnel_id = p.personnel_id`;
+
+function actorOf(req) {
+  return req.headers['x-actor'] || 'System';
+}
+
+function plantillaNumber(row) {
+  if (!row || !row.item_number) return null;
+  return `${row.position_code || ''}-${row.item_number}-${row.plantilla_year || ''}`;
+}
+
+// =========================================================================
+// GET /employees/state/archived — Archive page (official employees)
+// =========================================================================
+
+exports.getArchivedEmployees = async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `${employeeSelect}
+       WHERE p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL
+       ORDER BY p.archived_at DESC`
+    );
+    log.info('list_archived_employees', { count: rows.length });
+    res.json(rows.map((row) => ({ ...row, plantilla_item_no: plantillaNumber(row) })));
+  } catch (err) {
+    log.error('list_archived_employees_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// =========================================================================
+// GET /employees/state/trash — Trash Bin page
+// =========================================================================
+
+exports.getTrashedEmployees = async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `${employeeSelect}
+       WHERE (p.trashed_at IS NOT NULL OR p.deleted_at IS NOT NULL)
+         AND p.archived_at IS NULL
+       ORDER BY COALESCE(p.trashed_at, p.deleted_at) DESC`
+    );
+    log.info('list_trashed_employees', { count: rows.length });
+    res.json(rows.map((row) => ({ ...row, plantilla_item_no: plantillaNumber(row) })));
+  } catch (err) {
+    log.error('list_trashed_employees_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// =========================================================================
+// POST /employees/:id/archive — Active → Archived (preserves everything)
+// =========================================================================
+
+exports.archiveEmployee = async (req, res) => {
+  try {
+    const [result] = await pool.query(
+      `UPDATE personnel
+       SET archived_at = NOW(), trashed_at = NULL, deleted_at = NULL
+       WHERE personnel_id = ? AND deleted_at IS NULL
+         AND archived_at IS NULL AND trashed_at IS NULL`,
+      [req.params.id]
+    );
+    if (!result.affectedRows) {
+      return res.status(404).json({ error: 'Active employee not found' });
+    }
+
+    const [rows] = await pool.query(
+      'SELECT first_name, middle_name, last_name FROM personnel WHERE personnel_id = ?',
+      [req.params.id]
+    );
+    const row = rows[0];
+    const employeeName = row ? shortName(`${row.first_name} ${row.last_name}`) : `Employee #${req.params.id}`;
+
+    log.info('archive_employee_ok', { employeeId: req.params.id });
+    res.json({ message: 'Employee archived successfully' });
+
+    logEmployeeEvent({
+      personnelId: req.params.id,
+      employeeName,
+      action: 'archived employee record',
+      category: MODULES.employee,
+      oldValue: employeeName,
+      newValue: 'Moved to Archive (data preserved)',
+      actor: actorOf(req),
+    });
+  } catch (err) {
+    log.error('archive_employee_failed', { employeeId: req.params.id, error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// =========================================================================
+// POST /employees/:id/restore — Archived or Trashed → Active
+// =========================================================================
+
+exports.restoreEmployee = async (req, res) => {
+  const target = String(req.query.from || 'archive').toLowerCase(); // "archive" | "trash"
+  try {
+    const [result] = await pool.query(
+      `UPDATE personnel
+       SET archived_at = NULL, trashed_at = NULL, deleted_at = NULL
+       WHERE personnel_id = ?
+         AND (archived_at IS NOT NULL OR trashed_at IS NOT NULL OR deleted_at IS NOT NULL)`,
+      [req.params.id]
+    );
+    if (!result.affectedRows) {
+      return res.status(404).json({ error: 'Archived or trashed employee not found' });
+    }
+
+    const [rows] = await pool.query(
+      'SELECT first_name, last_name FROM personnel WHERE personnel_id = ?',
+      [req.params.id]
+    );
+    const row = rows[0];
+    const employeeName = row ? shortName(`${row.first_name} ${row.last_name}`) : `Employee #${req.params.id}`;
+
+    log.info('restore_employee_ok', { employeeId: req.params.id, from: target });
+    res.json({ message: 'Employee restored successfully' });
+
+    logEmployeeEvent({
+      personnelId: req.params.id,
+      employeeName,
+      action: target === 'trash' ? 'restored employee from trash' : 'restored employee from archive',
+      category: MODULES.employee,
+      newValue: employeeName,
+      actor: actorOf(req),
+    });
+  } catch (err) {
+    log.error('restore_employee_failed', { employeeId: req.params.id, error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// =========================================================================
+// POST /employees/:id/trash — Active or Archived → Trash Bin
+// (soft state change only; nothing is removed from the database)
+// =========================================================================
+
+exports.trashEmployee = async (req, res) => {
+  try {
+    const [result] = await pool.query(
+      `UPDATE personnel
+       SET trashed_at = NOW(), archived_at = NULL, deleted_at = COALESCE(deleted_at, NOW())
+       WHERE personnel_id = ?
+         AND trashed_at IS NULL
+         AND (archived_at IS NOT NULL OR deleted_at IS NULL)`,
+      [req.params.id]
+    );
+    if (!result.affectedRows) {
+      return res.status(404).json({ error: 'Employee not found or already in Trash Bin' });
+    }
+
+    const [rows] = await pool.query(
+      'SELECT first_name, last_name FROM personnel WHERE personnel_id = ?',
+      [req.params.id]
+    );
+    const row = rows[0];
+    const employeeName = row ? shortName(`${row.first_name} ${row.last_name}`) : `Employee #${req.params.id}`;
+
+    log.info('trash_employee_ok', { employeeId: req.params.id });
+    res.json({ message: 'Employee moved to Trash Bin' });
+
+    logEmployeeEvent({
+      personnelId: req.params.id,
+      employeeName,
+      action: 'moved employee to trash bin',
+      category: MODULES.employee,
+      oldValue: employeeName,
+      actor: actorOf(req),
+    });
+  } catch (err) {
+    log.error('trash_employee_failed', { employeeId: req.params.id, error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// =========================================================================
+// DELETE /employees/:id/permanent — Trash → gone. Irreversible.
+// Removes the employee AND all related rows inside one transaction:
+//   service_record → official_employment → contract_employment →
+//   contract_information → contact_information → personnel_eligibility →
+//   personnel (+ audit_log rows are KEPT for the historical trail).
+// =========================================================================
+
+// Shared purge routine: removes one trashed employee AND all related rows
+// inside the caller's transaction:
+//   service_record → official_employment → contract_employment →
+//   contract_information → contact_information → personnel_eligibility →
+//   personnel (+ audit_log rows are KEPT for the historical trail).
+async function purgeOneEmployee(connection, employeeId) {
+  // Grandchildren first (service_record → official_employment).
+  await connection.query(
+    `DELETE sr FROM service_record sr
+     JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+     WHERE oe.personnel_id = ?`,
+    [employeeId]
+  );
+  await connection.query('DELETE FROM official_employment WHERE personnel_id = ?', [employeeId]);
+  await connection.query(
+    `DELETE ce FROM contract_employment ce
+     JOIN contract_information cf ON cf.contract_information_id = ce.contract_information_id
+     WHERE ce.personnel_id = ?`,
+    [employeeId]
+  );
+  await connection.query('DELETE FROM contract_information WHERE contract_information_id NOT IN (SELECT contract_information_id FROM contract_employment)');
+  await connection.query('DELETE FROM contact_information WHERE personnel_id = ?', [employeeId]);
+  await connection.query('DELETE FROM personnel_eligibility WHERE personnel_id = ?', [employeeId]);
+  await connection.query('DELETE FROM personnel WHERE personnel_id = ?', [employeeId]);
+}
+
+// The WHERE clause every trashed-employee query shares.
+const TRASHED_WHERE = `(trashed_at IS NOT NULL OR deleted_at IS NOT NULL) AND archived_at IS NULL`;
+
+exports.purgeEmployee = async (req, res) => {
+  const connection = await pool.getConnection();
+  try {
+    const employeeId = req.params.id;
+    await connection.beginTransaction();
+
+    // Only a trashed employee can be purged — never an active/archived one.
+    const [rows] = await connection.query(
+      `SELECT first_name, last_name FROM personnel
+       WHERE personnel_id = ? AND ${TRASHED_WHERE}`,
+      [employeeId]
+    );
+    if (!rows.length) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Trashed employee not found' });
+    }
+    const row = rows[0];
+    const employeeName = shortName(`${row.first_name} ${row.last_name}`);
+
+    await purgeOneEmployee(connection, employeeId);
+
+    await connection.commit();
+    log.info('purge_employee_ok', { employeeId, removed: 1 });
+    res.json({ message: 'Employee permanently deleted' });
+
+    logSystemEvent({
+      action: 'permanently deleted employee',
+      description: `${employeeName} (ID ${employeeId}) was permanently removed with all related records.`,
+      actor: actorOf(req),
+    });
+  } catch (err) {
+    await connection.rollback();
+    log.error('purge_employee_failed', { employeeId: req.params.id, error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
+  }
+};
+
+// =========================================================================
+// TRASH BIN CLEANUP — scope resolution shared by preview and purge.
+//
+// scope="all"         → every trashed employee
+// scope="older_than"  → trashed more than N days ago (body.days, 1..3650)
+// scope="before"      → trashed before a date (body.before, YYYY-MM-DD)
+// =========================================================================
+
+function trashScopeFilter(body) {
+  const scope = String(body?.scope || 'all');
+
+  if (scope === 'older_than') {
+    const days = Number(body?.days);
+    if (!Number.isInteger(days) || days < 1 || days > 3650) {
+      return { error: 'days must be a whole number between 1 and 3650' };
+    }
+    return {
+      scope,
+      // COALESCE handles legacy rows that only carry the old deleted_at.
+      where: `COALESCE(trashed_at, deleted_at) < DATE_SUB(NOW(), INTERVAL ? DAY)`,
+      params: [days],
+      summary: `trashed more than ${days} day(s) ago`,
+    };
+  }
+
+  if (scope === 'before') {
+    const before = String(body?.before || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(before) || Number.isNaN(new Date(`${before}T00:00:00`).getTime())) {
+      return { error: 'before must be a valid date in YYYY-MM-DD format' };
+    }
+    return {
+      scope,
+      where: `COALESCE(trashed_at, deleted_at) < ?`,
+      params: [before],
+      summary: `trashed before ${before}`,
+    };
+  }
+
+  return { scope: 'all', where: '1 = 1', params: [], summary: 'the entire Trash Bin' };
+}
+
+// =========================================================================
+// POST /employees/state/trash/preview — how many records match a cleanup
+// scope. Used by the confirmation dialog so the user sees exactly what a
+// cleanup will remove before committing to anything irreversible.
+// =========================================================================
+
+exports.previewTrashCleanup = async (req, res) => {
+  try {
+    const filter = trashScopeFilter(req.body);
+    if (filter.error) {
+      return res.status(400).json({ error: filter.error });
+    }
+
+    const [[{ count }]] = await pool.query(
+      `SELECT COUNT(*) AS count FROM personnel WHERE ${TRASHED_WHERE} AND ${filter.where}`,
+      filter.params
+    );
+
+    const [samples] = await pool.query(
+      `SELECT CONCAT(first_name, ' ', last_name) AS full_name
+       FROM personnel
+       WHERE ${TRASHED_WHERE} AND ${filter.where}
+       ORDER BY COALESCE(trashed_at, deleted_at) ASC
+       LIMIT 5`,
+      filter.params
+    );
+
+    log.info('trash_cleanup_preview', { scope: filter.scope, count });
+    res.json({ count, summary: filter.summary, samples: samples.map((s) => s.full_name) });
+  } catch (err) {
+    log.error('trash_cleanup_preview_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// =========================================================================
+// POST /employees/state/trash/purge — permanently delete EVERY trashed
+// employee matching the scope, in one transaction. Irreversible.
+// =========================================================================
+
+exports.purgeTrash = async (req, res) => {
+  const connection = await pool.getConnection();
+  try {
+    const filter = trashScopeFilter(req.body);
+    if (filter.error) {
+      connection.release();
+      return res.status(400).json({ error: filter.error });
+    }
+
+    await connection.beginTransaction();
+
+    // Snapshot the victims first (for the audit trail), inside the same
+    // transaction that deletes them.
+    const [victims] = await connection.query(
+      `SELECT personnel_id, CONCAT(first_name, ' ', last_name) AS full_name
+       FROM personnel
+       WHERE ${TRASHED_WHERE} AND ${filter.where}`,
+      filter.params
+    );
+
+    if (victims.length === 0) {
+      await connection.rollback();
+      return res.status(200).json({ message: 'No matching records in the Trash Bin', purged: 0 });
+    }
+
+    for (const victim of victims) {
+      await purgeOneEmployee(connection, victim.personnel_id);
+    }
+
+    await connection.commit();
+    log.info('purge_trash_ok', { scope: filter.scope, purged: victims.length });
+    res.json({
+      message: `Permanently deleted ${victims.length} record(s) from the Trash Bin`,
+      purged: victims.length,
+    });
+
+    logSystemEvent({
+      action: 'emptied trash bin',
+      description: `Permanently deleted ${victims.length} record(s) — ${filter.summary}.`,
+      actor: actorOf(req),
+    });
+  } catch (err) {
+    await connection.rollback();
+    log.error('purge_trash_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
+  }
+};

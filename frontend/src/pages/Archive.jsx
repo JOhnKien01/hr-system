@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Briefcase, Building2, Search, X } from "lucide-react";
 
@@ -13,6 +13,8 @@ import {
   getArchivedRecords,
   removeArchivedRecord,
 } from "../utils/archiveStore";
+
+import { getArchivedEmployees, restoreEmployee } from "../api/recordStateApi";
 
 import "../styles/pages/Archive.css";
 
@@ -34,19 +36,51 @@ export default function ArchivePage() {
 
   const [search, setSearch] = useState("");
 
-  // Loaded once into state so restoring a record updates the
-  // table immediately instead of re-reading storage every render.
-  const [records, setRecords] = useState(() => getArchivedRecords());
+  // ── DB-backed archived employees (official records) ──
+  const [dbEmployees, setDbEmployees] = useState([]);
+  const [dbLoading, setDbLoading] = useState(true);
+  const [dbError, setDbError] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // ── localStorage contract archive (unchanged flow) ──
+  const [localRecords, setLocalRecords] = useState(() =>
+    getArchivedRecords(),
+  );
 
   const [recordToRestore, setRecordToRestore] = useState(null);
 
   const [restoreResult, setRestoreResult] = useState(null);
 
-  const employeeCount = records.filter(
-    (record) => record.archive_type === ARCHIVE_TYPES.EMPLOYEE,
-  ).length;
+  // Load archived employees from the database.
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const data = await getArchivedEmployees();
+        if (!cancelled) {
+          setDbEmployees(data);
+          setDbError(null);
+        }
+      } catch (err) {
+        if (!cancelled) setDbError(err.message);
+      } finally {
+        if (!cancelled) setDbLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
 
-  const contractCount = records.filter(
+  const isEmployeeTab = activeTab === ARCHIVE_TYPES.EMPLOYEE;
+
+  // The two flows feed one table shape: DB rows already carry every display
+  // field; localStorage snapshots carry them plus archive_type.
+  const records = isEmployeeTab ? dbEmployees : localRecords;
+
+  const employeeCount = dbEmployees.length;
+  const contractCount = localRecords.filter(
     (record) => record.archive_type === ARCHIVE_TYPES.CONTRACT,
   ).length;
 
@@ -59,7 +93,7 @@ export default function ArchivePage() {
     const searchValue = search.toLowerCase().trim();
 
     return records
-      .filter((record) => record.archive_type === activeTab)
+      .filter((record) => isEmployeeTab || record.archive_type === activeTab)
       .filter((record) => {
         if (!searchValue) return true;
 
@@ -70,42 +104,50 @@ export default function ArchivePage() {
           record.employment_status_name?.toLowerCase().includes(searchValue)
         );
       });
-  }, [records, activeTab, search]);
+  }, [records, activeTab, search, isEmployeeTab]);
 
-  const confirmRestore = () => {
+  // ── RESTORE ──
+  // Employees: server-side state flip (Archived → Active).
+  // Contracts: unchanged localStorage snapshot restore.
+  const confirmRestore = async () => {
     if (!recordToRestore) return;
 
-    // Move the snapshot into the restored list so the active pages
-    // (Employees / Contract of Service) can put the record back into
-    // their tables — the backend has no un-delete endpoint, so the
-    // snapshot is the source of truth for restored records.
-    addRestoredRecord(
-      recordToRestore.archive_type,
-      recordToRestore,
-    );
+    const target = recordToRestore;
 
-    removeArchivedRecord(
-      recordToRestore.archive_type,
-      recordToRestore.employee_id,
-    );
+    if (isEmployeeTab) {
+      try {
+        await restoreEmployee(target.employee_id, "archive");
 
-    setRecords((current) =>
-      current.filter(
-        (record) =>
-          !(
-            record.archive_type === recordToRestore.archive_type &&
-            String(record.employee_id) ===
-              String(recordToRestore.employee_id)
+        setDbEmployees((current) =>
+          current.filter(
+            (record) =>
+              String(record.employee_id) !== String(target.employee_id),
           ),
-      ),
-    );
+        );
+        setRefreshKey((key) => key + 1); // refresh counts on next mount too
+      } catch (err) {
+        setRecordToRestore(null);
+        setRestoreResult(null);
+        alert(`Failed to restore: ${err.message}`);
+        return;
+      }
+    } else {
+      addRestoredRecord(target.archive_type, target);
+      removeArchivedRecord(target.archive_type, target.employee_id);
+      setLocalRecords((current) =>
+        current.filter(
+          (record) =>
+            !(
+              record.archive_type === target.archive_type &&
+              String(record.employee_id) === String(target.employee_id)
+            ),
+        ),
+      );
+    }
 
     setRecordToRestore(null);
-
-    setRestoreResult(recordToRestore.full_name || "The record");
+    setRestoreResult(target.full_name || "The record");
   };
-
-  const isEmployeeTab = activeTab === ARCHIVE_TYPES.EMPLOYEE;
 
   // ==============================================
   // EMPLOYEE TABLE COLUMNS
@@ -161,8 +203,8 @@ export default function ArchivePage() {
           </h1>
 
           <p className="archive-page-description">
-            Records removed from the active lists. Restoring a record returns it
-            to its original page.
+            Records removed from the active lists but preserved as historical
+            data. Restoring a record returns it to its original page.
           </p>
         </div>
 
@@ -235,18 +277,24 @@ export default function ArchivePage() {
         ================================================= */}
 
         {isEmployeeTab ? (
-          <EmployeeTable
-            columns={employeeColumns}
-            data={visibleRecords}
-            loading={false}
-            emptyMessage={
-              search
-                ? "No archived records match your search."
-                : "No archived records yet."
-            }
-            variant="archive"
-            onRestore={(record) => setRecordToRestore(record)}
-          />
+          dbError ? (
+            <p className="no-data" style={{ padding: 24 }}>
+              Failed to load archived employees: {dbError}
+            </p>
+          ) : (
+            <EmployeeTable
+              columns={employeeColumns}
+              data={visibleRecords}
+              loading={dbLoading}
+              emptyMessage={
+                search
+                  ? "No archived records match your search."
+                  : "No archived records yet."
+              }
+              variant="archive"
+              onRestore={(record) => setRecordToRestore(record)}
+            />
+          )
         ) : (
           <ContractServiceTable
             data={visibleRecords}

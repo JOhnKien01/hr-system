@@ -45,7 +45,7 @@ async function findDuplicateTin(connection, tin, excludePersonnelId = null) {
   const [rows] = await connection.query(
     `SELECT personnel_id, first_name, middle_name, last_name
      FROM personnel
-     WHERE deleted_at IS NULL
+     WHERE deleted_at IS NULL AND archived_at IS NULL AND trashed_at IS NULL
        AND REPLACE(REPLACE(REPLACE(COALESCE(tin_number, ''), '-', ''), ' ', ''), ',', '') = ?${excludeClause}
      LIMIT 1`,
     params
@@ -160,7 +160,7 @@ exports.getAllEmployees = async (req, res) => {
   try {
     // All non-deleted personnel, including both Official and Contract.
     const [rows] = await pool.query(
-      `${employeeQuery} WHERE p.deleted_at IS NULL
+      `${employeeQuery} WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
        ORDER BY p.last_name, p.first_name`
     );
     log.info('list_employees', { count: rows.length, scope: 'all' });
@@ -175,7 +175,7 @@ exports.getAllOfficialEmployees = async (req, res) => {
   try {
     // Only Official employment-type personnel (plantilla-based).
     const [rows] = await pool.query(
-      `${employeeQuery} WHERE p.employment_type = 'Official' AND p.deleted_at IS NULL
+      `${employeeQuery} WHERE p.employment_type = 'Official' AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
        ORDER BY p.last_name, p.first_name`
     );
     log.info('list_employees', { count: rows.length, scope: 'official' });
@@ -190,7 +190,7 @@ exports.getAllContractEmployees = async (req, res) => {
   try {
     // Only Contract employment-type personnel (no plantilla).
     const [rows] = await pool.query(
-      `${employeeQuery} WHERE p.employment_type = 'Contract' AND p.deleted_at IS NULL
+      `${employeeQuery} WHERE p.employment_type = 'Contract' AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
        ORDER BY p.last_name, p.first_name`
     );
     log.info('list_employees', { count: rows.length, scope: 'contract' });
@@ -424,7 +424,7 @@ exports.getDropdownOptions = async (req, res) => {
           SELECT oe.plantilla_id
           FROM official_employment oe
           JOIN personnel p ON p.personnel_id = oe.personnel_id
-          WHERE p.deleted_at IS NULL
+          WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
         )
         ORDER BY pos.position_code, pl.item_number`),
         pool.query(`SELECT pl.plantilla_id, pos.position_id, pos.position_code, pos.position_title,
@@ -1185,16 +1185,16 @@ exports.getDashboardStats = async (req, res) => {
       [recentPromotions],
     ] = await Promise.all([
       // Headline counters.
-      pool.query("SELECT COUNT(*) AS totalEmployees FROM personnel WHERE deleted_at IS NULL"),
+      pool.query("SELECT COUNT(*) AS totalEmployees FROM personnel WHERE deleted_at IS NULL AND archived_at IS NULL AND trashed_at IS NULL"),
       pool.query(`SELECT COUNT(*) AS permanent FROM personnel
-        WHERE employment_type = 'Official' AND deleted_at IS NULL`),
+        WHERE employment_type = 'Official' AND deleted_at IS NULL AND archived_at IS NULL AND trashed_at IS NULL`),
       // Plantillas not held by any non-deleted official employee.
       pool.query(`SELECT COUNT(*) AS vacantPlantilla FROM plantilla_information
         WHERE plantilla_id NOT IN (
           SELECT oe.plantilla_id
           FROM official_employment oe
           JOIN personnel p ON p.personnel_id = oe.personnel_id
-          WHERE p.deleted_at IS NULL
+          WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
         )`),
       // Service records opened this calendar year.
       pool.query(`SELECT COUNT(*) AS promotions FROM service_record
@@ -1211,7 +1211,7 @@ exports.getDashboardStats = async (req, res) => {
             WHERE sr_latest.official_employment_id = oe.official_employment_id
           )
         LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
-        WHERE p.deleted_at IS NULL
+        WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
         GROUP BY COALESCE(es.status_name, 'Unspecified')
         ORDER BY count DESC, label
       `),
@@ -1226,7 +1226,7 @@ exports.getDashboardStats = async (req, res) => {
             FROM service_record sr_latest
             WHERE sr_latest.official_employment_id = oe.official_employment_id
           )
-        WHERE p.deleted_at IS NULL
+        WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
         GROUP BY COALESCE(NULLIF(sr.station_name, ''), 'Unassigned')
         ORDER BY count DESC, label
       `),
@@ -1234,7 +1234,7 @@ exports.getDashboardStats = async (req, res) => {
       pool.query(`
         SELECT COALESCE(NULLIF(p.sex, ''), 'Unspecified') AS label, COUNT(*) AS count
         FROM personnel p
-        WHERE p.deleted_at IS NULL
+        WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
         GROUP BY COALESCE(NULLIF(p.sex, ''), 'Unspecified')
         ORDER BY count DESC, label
       `),
@@ -1266,7 +1266,7 @@ exports.getDashboardStats = async (req, res) => {
           LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
           LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
           LEFT JOIN positions pos ON pos.position_id = pl.position_id
-          WHERE p.deleted_at IS NULL AND p.date_of_birth IS NOT NULL
+          WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL AND p.date_of_birth IS NOT NULL
         ) b
         ORDER BY
           CASE
@@ -1289,7 +1289,7 @@ exports.getDashboardStats = async (req, res) => {
         JOIN personnel p ON p.personnel_id = oe.personnel_id
         LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
         LEFT JOIN positions pos ON pos.position_id = pl.position_id
-        WHERE p.deleted_at IS NULL
+        WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
         ORDER BY sr.date_from DESC, sr.service_record_id DESC
         LIMIT 5
       `),
