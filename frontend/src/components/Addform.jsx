@@ -321,7 +321,9 @@ const today = formatToday();
           <section className="form-section">
             <h3>Personal Information</h3>
 
-            <h4 className="form-subheading">Full Name</h4>
+            <h4 className="form-subheading">
+              Full Name <span className="subheading-required-mark">*</span>
+            </h4>
             <div className="form-row">
               <Field
                 label="Last Name"
@@ -352,7 +354,9 @@ const today = formatToday();
               />
             </div>
 
-            <h4 className="form-subheading">Identity</h4>
+            <h4 className="form-subheading">
+              Identity <span className="subheading-required-mark">*</span>
+            </h4>
             <div className="form-row">
               <SexRadio 
                 label="Sex"
@@ -435,7 +439,7 @@ const today = formatToday();
             </div>
             <div className="form-row">
               <Field
-                label="Residential Address"
+                label="Residential Address (optional)"
                 name="residentialAddress"
                 value={formData.residentialAddress}
                 onChange={handleChange}
@@ -445,7 +449,9 @@ const today = formatToday();
               />
             </div>
 
-            <h4 className="form-subheading">Qualifications & History</h4>
+            <h4 className="form-subheading">
+              Qualifications & History <span className="subheading-required-mark">*</span>
+            </h4>
             <div className="form-row">
               <Field
                 label="Eligibility"
@@ -457,7 +463,9 @@ const today = formatToday();
               />
             </div>
 
-            <h4 className="form-subheading">Status</h4>
+            <h4 className="form-subheading">
+              Status <span className="subheading-required-mark">*</span>
+            </h4>
             <div className="form-row">
               <ComboField
                 label="Employment Status"
@@ -477,7 +485,9 @@ const today = formatToday();
           <section className="form-section">
             <h3>Plantilla Information</h3>
 
-            <h4 className="form-subheading">Plantilla Item</h4>
+            <h4 className="form-subheading">
+              Plantilla Item <span className="subheading-required-mark">*</span>
+            </h4>
             <div className="form-row">
               <PlantillaComboField
                 label="Plantilla Item No."
