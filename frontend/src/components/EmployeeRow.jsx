@@ -20,6 +20,7 @@ export default function EmployeeRow({
 }) {
 
   const isArchive = variant === "archive";
+  const isTrash = variant === "trash";
 
   const navigate = useNavigate();
 
@@ -33,7 +34,7 @@ export default function EmployeeRow({
 
   const handleRowClick = () => {
 
-    if (isDeleting || isArchive) {
+    if (isDeleting || isArchive || isTrash) {
       return;
     }
 
@@ -54,7 +55,7 @@ export default function EmployeeRow({
 
     event.stopPropagation();
 
-    if (isDeleting || isArchive) {
+    if (isDeleting || isArchive || isTrash) {
       return;
     }
 
@@ -220,23 +221,32 @@ export default function EmployeeRow({
 
 
       {/* ========================================
-          DATE ARCHIVED (archive variant)
+          DATE ARCHIVED / DATE TRASHED
+
+          Archive shows when the record was archived;
+          Trash shows when it landed in the bin
+          (trashed_at, falling back to deleted_at for
+          rows deleted before the state system existed).
       ======================================== */}
 
-      {isArchive && (
+      {(isArchive || isTrash) && (
         <td>
-          {formatDisplayDate(row.archived_at) || "—"}
+          {formatDisplayDate(
+            isTrash ? row.trashed_at || row.deleted_at : row.archived_at,
+          ) || "—"}
         </td>
       )}
 
       {/* ========================================
-          ACTION — Restore on the archive table;
-          Archive + Delete everywhere else
+          ACTION — Restore on the archive and trash
+          tables; Archive + Delete everywhere else.
+          On the trash table delete means "delete
+          forever" (deleteLabel set by the page).
       ======================================== */}
 
       <td className="employee-action-cell">
 
-        {isArchive ? (
+        {isArchive || isTrash ? (
           <button
             type="button"
             className="archive-restore-btn"
