@@ -4,15 +4,19 @@ import { cleanDisplayLabel } from "../utils/display";
 import "../styles/components/Addform.css";
 
 // Reusable labeled input — accepts an optional `error` message and `wrapperStyle`
-// to control this field's width/flex within a form-row
-export function Field({ label, error, wrapperStyle, ...props }) {
+// to control this field's width/flex within a form-row. Pass `required` to
+// mark the field with a red asterisk in the floating label.
+export function Field({ label, error, wrapperStyle, required, ...props }) {
   return (
     <label
       className={`field${error ? " field-invalid" : ""}`}
       style={wrapperStyle}
     >
       <input {...props} placeholder=" " />
-      <span className="field-label">{label}</span>
+      <span className="field-label">
+        {label}
+        {required && <span className="required-mark"> *</span>}
+      </span>
       {error && (
         <span className="field-error-icon" tabIndex={0}>
           <AlertCircle size={16} />
@@ -38,7 +42,14 @@ export function ComboField({
   onSelect,
   error,
   wrapperStyle,
+  required,
   readOnly = true,
+  // Opt-in: smooth-scroll the open dropdown into view. Only needed
+  // where the list renders IN FLOW below the input (e.g. the Promote
+  // modal) so the user can see every option; skipped by default
+  // because the standard absolute-positioned dropdown would otherwise
+  // scroll the whole page.
+  scrollIntoViewOnOpen = false,
 }) {
   const [query, setQuery] = useState(() => {
     const found = options.find((o) => String(o.value) === String(value));
@@ -48,6 +59,7 @@ export function ComboField({
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const wrapperRef = useRef(null);
+  const dropdownRef = useRef(null);
 
   // Keep the displayed text in sync if the underlying `value` prop changes
   // from outside (e.g. handlePlantillaSelect resetting a field). Done
@@ -74,6 +86,17 @@ export function ComboField({
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  // Bring the just-opened list fully into view ("nearest" scrolls the
+  // least amount needed — no jump when it is already visible).
+  useEffect(() => {
+    if (isOpen && scrollIntoViewOnOpen) {
+      dropdownRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    }
+  }, [isOpen, scrollIntoViewOnOpen]);
 
   const selectOption = (opt) => {
     setQuery(cleanDisplayLabel(opt.label));
@@ -141,7 +164,10 @@ export function ComboField({
         placeholder=" "
         readOnly={readOnly}
       />
-      <span className="field-label">{label}</span>
+      <span className="field-label">
+        {label}
+        {required && <span className="required-mark"> *</span>}
+      </span>
       {query && (
         <button
           type="button"
@@ -162,7 +188,7 @@ export function ComboField({
       )}
 
       {isOpen && filteredOptions.length > 0 && (
-        <ul className="combo-dropdown">
+        <ul ref={dropdownRef} className="combo-dropdown">
           {filteredOptions.map((opt, index) => (
             <li
               key={opt.value}
@@ -180,7 +206,7 @@ export function ComboField({
       )}
 
       {isOpen && filteredOptions.length === 0 && (
-        <ul className="combo-dropdown">
+        <ul ref={dropdownRef} className="combo-dropdown">
           <li className="combo-option combo-empty">No matches found</li>
         </ul>
       )}

@@ -1776,6 +1776,7 @@ export default function PromoteForm({
                     onSelect={handleChange}
                     options={employmentStatusOptions}
                     error={fieldErrors.employmentStatus}
+                    scrollIntoViewOnOpen
                   />
 
                   {fieldErrors.employmentStatus && (
