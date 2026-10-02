@@ -197,6 +197,11 @@ const serviceRecordParams = [
   param('srId').isInt().withMessage('Invalid service record id'),
 ];
 
+const suspensionParams = [
+  param('id').isInt().withMessage('Invalid employee id'),
+  param('suspensionId').isInt().withMessage('Invalid suspension id'),
+];
+
 // ── Composed validation chains ────────────────────────────────────────────────
 
 // POST /employees
@@ -407,9 +412,69 @@ exports.updateServiceRecordRules = [
     .withMessage('Original appointment flag must be true or false'),
 ];
 
+// ── Suspension rules (personnel_suspension) ─────────────────────────────────
+
+// POST /employees/:id/suspensions — start date required, end date optional
+// (NULL end = ongoing), remarks optional free text.
+exports.createSuspensionRules = [
+  ...employeeIdParams,
+  body('suspension_start')
+    .trim()
+    .notEmpty().withMessage('Start date is required').bail()
+    .custom(isValidDateString).withMessage('Enter a valid start date.').bail()
+    .custom((value) => {
+      const [year] = value.split('-').map(Number);
+      return year >= 1900;
+    }).withMessage('Start date looks too far in the past.'),
+  body('suspension_end')
+    .optional({ values: 'falsy' })
+    .trim()
+    .custom(isValidDateString).withMessage('Enter a valid end date.').bail()
+    .custom((value, { req }) => {
+      const start = req.body.suspension_start && String(req.body.suspension_start).trim();
+      if (start && value < start) {
+        throw new Error('End date cannot be earlier than the start date');
+      }
+      return true;
+    }),
+  body('remarks')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 255 }).withMessage('Remarks must be 255 characters or fewer'),
+];
+
+// PUT /employees/:id/suspensions/:suspensionId — same shape as create.
+exports.updateSuspensionRules = [
+  ...suspensionParams,
+  body('suspension_start')
+    .trim()
+    .notEmpty().withMessage('Start date is required').bail()
+    .custom(isValidDateString).withMessage('Enter a valid start date.').bail()
+    .custom((value) => {
+      const [year] = value.split('-').map(Number);
+      return year >= 1900;
+    }).withMessage('Start date looks too far in the past.'),
+  body('suspension_end')
+    .optional({ values: 'falsy' })
+    .trim()
+    .custom(isValidDateString).withMessage('Enter a valid end date.').bail()
+    .custom((value, { req }) => {
+      const start = req.body.suspension_start && String(req.body.suspension_start).trim();
+      if (start && value < start) {
+        throw new Error('End date cannot be earlier than the start date');
+      }
+      return true;
+    }),
+  body('remarks')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 255 }).withMessage('Remarks must be 255 characters or fewer'),
+];
+
 // DELETE /employees/:id and GET /employees/:id & /:id/service-record
 exports.employeeIdParams = employeeIdParams;
 exports.serviceRecordParams = serviceRecordParams;
+exports.suspensionParams = suspensionParams;
 
 // ── Lookup endpoints (field sets are key-dependent) ──────────────────────────
 //

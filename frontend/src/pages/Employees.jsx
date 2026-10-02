@@ -9,7 +9,10 @@ import { useAutoRefresh } from "../utils/useAutoRefresh";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
 import EmptyStateLabel from "../components/EmptyStateLabel";
-import { getEmploymentStatusDisplay } from "../utils/serviceRecord";
+import {
+  getEmploymentStatusDisplay,
+  isEmptyStateText,
+} from "../utils/serviceRecord";
 import { cleanDisplayLabel, formatEmployeeName, employeeNameSortKey } from "../utils/display";
 
 import { Archive, Trash2, X } from "lucide-react";
@@ -25,16 +28,6 @@ import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/Employees.css";
 import "../styles/pages/Dashboard.css";
-
-const SUSPENSION_STORAGE_KEY = "hr-system:suspensions";
-
-function getStoredSuspensions() {
-  try {
-    return JSON.parse(localStorage.getItem(SUSPENSION_STORAGE_KEY) || "{}");
-  } catch {
-    return {};
-  }
-}
 
 function hasCurrentSuspension(employee) {
   const employmentStatus = String(employee.employment_status_name || "").toLowerCase();
@@ -163,21 +156,12 @@ export default function EmployeesPage() {
       // restoring a record simply flips its state on the server and it
       // reappears here on the next fetch.
 
-      const storedSuspensions = getStoredSuspensions();
-      const employeesWithSuspensions = data.map((employee) => {
-        const employeeWithSuspension = {
-          ...employee,
-          suspension:
-            employee.suspension ||
-            storedSuspensions[employee.employee_id] ||
-            null,
-        };
-
-        return {
-          ...employeeWithSuspension,
-          is_currently_suspended: hasCurrentSuspension(employeeWithSuspension),
-        };
-      });
+      // Suspension records are DB-backed now — the API attaches each
+      // employee's latest suspension (as an array) directly to the row.
+      const employeesWithSuspensions = data.map((employee) => ({
+        ...employee,
+        is_currently_suspended: hasCurrentSuspension(employee),
+      }));
 
       if (!isCancelled()) {
         setEmployees(employeesWithSuspensions);
@@ -417,6 +401,20 @@ export default function EmployeesPage() {
       key: "sex",
       label: "Sex",
       sortable: true,
+      render: (employee) => {
+        const sex = employee.sex;
+        if (!sex) return <EmptyStateLabel value="" />;
+
+        // Rounded colored pill — kebab-case modifier from the value
+        // (Male -> employee-badge-male, Female -> employee-badge-female).
+        return (
+          <span
+            className={`employee-badge employee-badge-${sex.toLowerCase()}`}
+          >
+            {sex}
+          </span>
+        );
+      },
     },
 
 
@@ -424,11 +422,29 @@ export default function EmployeesPage() {
       key: "employment_status_name",
       label: "Status",
       sortable: true,
-      render: (employee) =>
-        <EmptyStateLabel value={getEmploymentStatusDisplay(
+      render: (employee) => {
+        const display = getEmploymentStatusDisplay(
           employee.employment_status_name,
           Boolean(employee.employment_status_name),
-        )} />,
+        );
+
+        // Empty states ("No service record yet") keep the placeholder look.
+        if (isEmptyStateText(display)) {
+          return <EmptyStateLabel value={display} />;
+        }
+
+        // Real statuses get the same rounded pill treatment, colored per
+        // status (permanent/temporary/casual/presidential-appointment).
+        return (
+          <span
+            className={`employee-badge employee-badge-${display
+              .toLowerCase()
+              .replace(/\s+/g, "-")}`}
+          >
+            {display}
+          </span>
+        );
+      },
     },
   ];
 

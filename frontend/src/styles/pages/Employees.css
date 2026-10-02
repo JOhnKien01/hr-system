@@ -460,31 +460,31 @@
   }
 
   colgroup .col-plantilla {
-    width: 13%;
+    width: 12%;
   }
 
   colgroup .col-position {
-    width: 18%;
-  }
-
-  colgroup .col-name {
-    width: 17%;
-  }
-
-  colgroup .col-opunit {
     width: 16%;
   }
 
-  colgroup .col-place {
+  colgroup .col-name {
+    width: 16%;
+  }
+
+  colgroup .col-opunit {
     width: 15%;
   }
 
+  colgroup .col-place {
+    width: 14%;
+  }
+
   colgroup .col-sex {
-    width: 6%;
+    width: 8%;
   }
 
   colgroup .col-status {
-    width: 5%;
+    width: 13%;
   }
 
   colgroup .col-action {
@@ -1817,4 +1817,85 @@
 
     transform: scale(1);
   }
+}
+/* ==========================================
+   ROW BADGES (Sex / Employment Status)
+   Rounded pills like the contract tables'
+   status badges. The modifier class comes
+   from the value, kebab-cased:
+     Male                    -> employee-badge-male
+     Female                  -> employee-badge-female
+     Permanent               -> employee-badge-permanent
+     Temporary               -> employee-badge-temporary
+     Casual                  -> employee-badge-casual
+     Presidential Appointment -> employee-badge-presidential-appointment
+   ========================================== */
+
+.employee-badge {
+  display: inline-flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  padding: 5px 12px;
+
+  border-radius: 999px;
+
+  font-size: 12px;
+
+  font-weight: 700;
+
+  line-height: 1.2;
+
+  white-space: nowrap;
+}
+
+/* ── Sex ── */
+
+.employee-badge-male {
+  background: #eaf1fb;
+
+  color: #185fa5;
+}
+
+.employee-badge-female {
+  background: #fdeaf3;
+
+  color: #be185d;
+}
+
+/* ── Employment status ── */
+
+.employee-badge-permanent {
+  background: #e8f7ee;
+
+  color: #18864b;
+}
+
+.employee-badge-temporary {
+  background: #fff4e5;
+
+  color: #b45309;
+}
+
+.employee-badge-casual {
+  background: #eaf1fb;
+
+  color: #1d4ed8;
+}
+
+.employee-badge-presidential-appointment {
+  background: #f3ecfb;
+
+  color: #7c3aed;
+}
+
+/* Longer status pills should not stretch rows */
+colgroup .col-status .employee-badge {
+  max-width: 100%;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
 }
