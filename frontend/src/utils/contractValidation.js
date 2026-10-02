@@ -22,8 +22,8 @@ const FIELD_LABELS = {
   civil_status: "Civil status",
   citizenship: "Citizenship",
   date_of_birth: "Date of birth",
-  tin_id: "TIN ID",
-  email: "Email",
+  tin_id: "TIN",
+  email: "Email address",
   contact_number: "Mobile number",
   employment_status_name: "Employment status",
   contract_start: "Contract start date",
@@ -194,9 +194,9 @@ export function validateContractField(name, value, formData = {}) {
 
 /** Stable order so error display matches the visual layout of the form. */
 const VALIDATION_ORDER = [
-  "last_name",
   "first_name",
   "middle_name",
+  "last_name",
   "sex",
   "civil_status",
   "citizenship",

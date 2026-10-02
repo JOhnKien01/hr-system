@@ -11,6 +11,9 @@ const {
   updateServiceRecordRules,
   employeeIdParams,
   serviceRecordParams,
+  createSuspensionRules,
+  updateSuspensionRules,
+  suspensionParams,
 } = require('../middleware/validators');
 const recordStateController = require('../controllers/recordStateController');
 
@@ -45,5 +48,13 @@ router.post('/employees/:id/service-record/previous', addPreviousServiceRecordsR
 router.put('/employees/:id/service-record/:srId', updateServiceRecordRules, handleValidationErrors, employeeController.updateServiceRecord);
 router.delete('/employees/:id/service-record/:srId', serviceRecordParams, handleValidationErrors, employeeController.deleteServiceRecord);
 router.get('/employees/:id', employeeIdParams, handleValidationErrors, employeeController.getEmployeeById);
+
+// Suspension records (personnel_suspension) — mounted after /:id service-record
+// routes but they match /:id/suspensions so ordering against GET /employees/:id
+// is safe (Express matches in registration order; these are more specific).
+router.get('/employees/:id/suspensions', employeeIdParams, handleValidationErrors, employeeController.getSuspensions);
+router.post('/employees/:id/suspensions', createSuspensionRules, handleValidationErrors, employeeController.createSuspension);
+router.put('/employees/:id/suspensions/:suspensionId', updateSuspensionRules, handleValidationErrors, employeeController.updateSuspension);
+router.post('/employees/:id/suspensions/:suspensionId/remove', suspensionParams, handleValidationErrors, employeeController.removeSuspension);
 
 module.exports = router;

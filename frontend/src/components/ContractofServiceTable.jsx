@@ -89,7 +89,9 @@ export default function ContractServiceTable({
                     className={
                         isArchive
                             ? "contract-service-table contract-service-table-archive"
-                            : "contract-service-table"
+                            : isTrash
+                              ? "contract-service-table contract-service-table-trash"
+                              : "contract-service-table"
                     }
                 >
 
@@ -100,19 +102,19 @@ export default function ContractServiceTable({
                                 Full Name
                             </th>
 
-                            {!isArchive && (
+                            {!isArchive && !isTrash && (
                                 <th>
                                     Sex
                                 </th>
                             )}
 
-                            {!isArchive && (
+                            {!isArchive && !isTrash && (
                                 <th>
                                     Civil Status
                                 </th>
                             )}
 
-                            {isArchive && (
+                            {(isArchive || isTrash) && (
                                 <th>
                                     Contract Type
                                 </th>
@@ -128,7 +130,7 @@ export default function ContractServiceTable({
                                 </th>
                             )}
 
-                            {!isArchive && (
+                            {!isArchive && !isTrash && (
                                 <th>
                                     Employment Status
                                 </th>
@@ -170,23 +172,31 @@ export default function ContractServiceTable({
             </td>
 
 
-            {!isArchive && (
+            {!isArchive && !isTrash && (
                 <td>
                     {employee.sex || "—"}
                 </td>
             )}
 
 
-            {!isArchive && (
+            {!isArchive && !isTrash && (
                 <td>
                     {employee.civil_status || "—"}
                 </td>
             )}
 
 
-            {isArchive && (
+            {(isArchive || isTrash) && (
                 <td>
-                    {employee.employment_status_name || "—"}
+                    <span
+                        className={`contract-service-status contract-type-${
+                            employee.employment_status_name
+                                ?.toLowerCase()
+                                .replace(/\s+/g, "-") || ""
+                        }`}
+                    >
+                        {employee.employment_status_name || "—"}
+                    </span>
                 </td>
             )}
 
@@ -203,7 +213,7 @@ export default function ContractServiceTable({
             )}
 
 
-            {!isArchive && (
+            {!isArchive && !isTrash && (
                 <td>
 
                     <span

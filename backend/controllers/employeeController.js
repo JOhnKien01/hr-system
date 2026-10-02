@@ -120,7 +120,19 @@ const employeeQuery = `
     plv.position_level_initial AS position_level_code, plv.position_level_name,
     ppa.attribute_value AS p_pa_attribute,
     el.eligibility_name AS eligibility,
-    ci.email_address, ci.mobile_number, ci.address AS residential_address
+    ci.email_address, ci.mobile_number, ci.address AS residential_address,
+    (
+      SELECT JSON_OBJECT(
+        'suspension_id', s.suspension_id,
+        'start_date', DATE_FORMAT(s.suspension_start, '%Y-%m-%d'),
+        'end_date', DATE_FORMAT(s.suspension_end, '%Y-%m-%d'),
+        'remarks', s.remarks
+      )
+      FROM personnel_suspension s
+      WHERE s.personnel_id = p.personnel_id AND s.removed_at IS NULL
+      ORDER BY s.suspension_start DESC, s.suspension_id DESC
+      LIMIT 1
+    ) AS suspension
   FROM personnel p
   LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
   LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
@@ -152,6 +164,23 @@ function plantillaNumber(row) {
   return row.plantilla_id ? `${PLANTILLA_OFFICE_CODE}-${row.position_code}-${row.item_number}-${row.plantilla_year}` : '—';
 }
 
+// The employeeQuery JSON_OBJECT subquery returns the latest suspension as a
+// JSON object (mysql2 may deliver it pre-parsed or as a JSON string depending
+// on driver settings). Normalizes it into the array shape the frontend
+// expects ([] when the employee has no suspension on record).
+function normalizeSuspensionField(value) {
+  if (!value) return [];
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return parsed ? [parsed] : [];
+    } catch {
+      return [];
+    }
+  }
+  return Array.isArray(value) ? value : [value];
+}
+
 // =========================================================================
 // EMPLOYEE LISTS
 //
@@ -174,7 +203,11 @@ exports.getAllEmployees = async (req, res) => {
        ORDER BY p.last_name, p.first_name`
     );
     log.info('list_employees', { count: rows.length, scope: 'official-page' });
-    res.json(rows.map((row) => ({ ...row, plantilla_item_no: plantillaNumber(row) })));
+    res.json(rows.map((row) => ({
+      ...row,
+      suspension: normalizeSuspensionField(row.suspension),
+      plantilla_item_no: plantillaNumber(row),
+    })));
   } catch (err) {
     log.error('list_employees_failed', { scope: 'official-page', error: formatError(err) });
     res.status(500).json({ error: err.message });
@@ -191,7 +224,11 @@ exports.getAllOfficialEmployees = async (req, res) => {
        ORDER BY p.last_name, p.first_name`
     );
     log.info('list_employees', { count: rows.length, scope: 'official' });
-    res.json(rows.map((row) => ({ ...row, plantilla_item_no: plantillaNumber(row) })));
+    res.json(rows.map((row) => ({
+      ...row,
+      suspension: normalizeSuspensionField(row.suspension),
+      plantilla_item_no: plantillaNumber(row),
+    })));
   } catch (err) {
     log.error('list_employees_failed', { scope: 'official', error: formatError(err) });
     res.status(500).json({ error: err.message });
@@ -362,7 +399,11 @@ exports.getEmployeeById = async (req, res) => {
       return res.status(404).json({ error: 'Employee not found' });
     }
     log.info('get_employee', { employeeId: req.params.id, fullName: rows[0].full_name });
-    res.json({ ...rows[0], plantilla_item_no: plantillaNumber(rows[0]) });
+    res.json({
+      ...rows[0],
+      suspension: normalizeSuspensionField(rows[0].suspension),
+      plantilla_item_no: plantillaNumber(rows[0]),
+    });
   } catch (err) {
     log.error('get_employee_failed', { employeeId: req.params.id, error: formatError(err) });
     res.status(500).json({ error: err.message });
@@ -1577,5 +1618,204 @@ exports.getDashboardStats = async (req, res) => {
   } catch (err) {
     log.error('dashboard_stats_failed', { error: formatError(err) });
     res.status(500).json({ error: err.message });
+  }
+};
+
+// =========================================================================
+// SUSPENSION RECORDS (personnel_suspension)
+//
+// DB-backed disciplinary suspensions for the profile's Suspension tab.
+// One row per suspension event; the profile shows the latest one
+// (by suspension_start, then suspension_id) plus the full history.
+// =========================================================================
+
+// Shared SELECT for one employee's suspension history, newest first.
+// Dates are formatted in SQL so the API always returns 'YYYY-MM-DD'.
+// removed_at is included so the UI can flag soft-removed records; "current
+// suspension" consumers (the JSON subqueries below) filter removed rows out.
+const suspensionListQuery = `
+  SELECT s.suspension_id, s.personnel_id,
+    DATE_FORMAT(s.suspension_start, '%Y-%m-%d') AS start_date,
+    DATE_FORMAT(s.suspension_end, '%Y-%m-%d') AS end_date,
+    s.remarks, s.removed_at, s.created_at
+  FROM personnel_suspension s
+  WHERE s.personnel_id = ?
+  ORDER BY s.suspension_start DESC, s.suspension_id DESC`;
+
+// Throws 404-shaped error when the personnel row does not exist (or is
+// soft-deleted) so every suspension endpoint rejects unknown employees.
+async function requireActiveEmployee(connection, personnelId) {
+  const [rows] = await connection.query(
+    'SELECT personnel_id, first_name, middle_name, last_name FROM personnel WHERE personnel_id = ? AND deleted_at IS NULL',
+    [personnelId]
+  );
+  if (!rows.length) {
+    const err = new Error('Employee not found');
+    err.status = 404;
+    throw err;
+  }
+  return rows[0];
+}
+
+function suspensionEmployeeName(row) {
+  return [row.first_name, row.middle_name, row.last_name].filter(Boolean).join(' ');
+}
+
+// GET /employees/:id/suspensions — full history, newest first. Includes
+// soft-removed records (removed_at set) so the UI can show them in history.
+exports.getSuspensions = async (req, res) => {
+  try {
+    await requireActiveEmployee(pool, req.params.id);
+    const [rows] = await pool.query(suspensionListQuery, [req.params.id]);
+    log.info('list_suspensions', { employeeId: req.params.id, count: rows.length });
+    res.json(rows);
+  } catch (err) {
+    if (err.status === 404) return res.status(404).json({ error: err.message });
+    log.error('list_suspensions_failed', { employeeId: req.params.id, error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// POST /employees/:id/suspensions/:suspensionId/remove — soft-remove: stamps
+// removed_at instead of deleting, so the record stays in history (marked
+// "Removed") while no longer counting as the employee's current suspension.
+exports.removeSuspension = async (req, res) => {
+  try {
+    const employee = await requireActiveEmployee(pool, req.params.id);
+    const [beforeRows] = await pool.query(
+      `SELECT suspension_id,
+         DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
+         DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date
+       FROM personnel_suspension
+       WHERE suspension_id = ? AND personnel_id = ? AND removed_at IS NULL`,
+      [req.params.suspensionId, req.params.id]
+    );
+    if (!beforeRows.length) {
+      return res.status(404).json({ error: 'Suspension record not found (or already removed)' });
+    }
+    await pool.query(
+      'UPDATE personnel_suspension SET removed_at = NOW() WHERE suspension_id = ? AND personnel_id = ?',
+      [req.params.suspensionId, req.params.id]
+    );
+    log.info('remove_suspension_ok', { employeeId: req.params.id, suspensionId: req.params.suspensionId });
+    res.json({ message: 'Suspension removed successfully (kept in history)' });
+    const removed = beforeRows[0];
+    logEmployeeEvent({
+      personnelId: req.params.id,
+      employeeName: suspensionEmployeeName(employee),
+      action: 'removed suspension record',
+      category: MODULES.employee,
+      oldValue: `${removed.start_date} → ${removed.end_date || 'ongoing'}`,
+      actor: req.headers['x-actor'] || 'System',
+    });
+  } catch (err) {
+    if (err.status === 404) return res.status(404).json({ error: err.message });
+    log.error('remove_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
+    if (!res.headersSent) res.status(500).json({ error: err.message });
+  }
+};
+
+// POST /employees/:id/suspensions — add one suspension record.
+// All DB work happens before the response is sent; the audit-log write is
+// last because it is fire-and-forget (it can never throw).
+exports.createSuspension = async (req, res) => {
+  try {
+    const employee = await requireActiveEmployee(pool, req.params.id);
+    const b = req.body;
+    const [result] = await pool.query(
+      'INSERT INTO personnel_suspension (personnel_id, suspension_start, suspension_end, remarks) VALUES (?, ?, ?, ?)',
+      [req.params.id, b.suspension_start, b.suspension_end || null, b.remarks || null]
+    );
+    const [rows] = await pool.query(
+      'SELECT suspension_id, personnel_id, DATE_FORMAT(suspension_start, \'%Y-%m-%d\') AS start_date, DATE_FORMAT(suspension_end, \'%Y-%m-%d\') AS end_date, remarks, created_at FROM personnel_suspension WHERE suspension_id = ?',
+      [result.insertId]
+    );
+    const created = rows[0] || null;
+    log.info('create_suspension_ok', { employeeId: req.params.id, suspensionId: result.insertId });
+    res.status(201).json({ message: 'Suspension added successfully', suspension: created });
+    logEmployeeEvent({
+      personnelId: req.params.id,
+      employeeName: suspensionEmployeeName(employee),
+      action: 'added suspension record',
+      category: MODULES.employee,
+      newValue: created ? `${created.start_date} → ${created.end_date || 'ongoing'}` : null,
+      actor: req.headers['x-actor'] || 'System',
+    });
+  } catch (err) {
+    if (err.status === 404) return res.status(404).json({ error: err.message });
+    log.error('create_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
+    if (!res.headersSent) res.status(500).json({ error: err.message });
+  }
+};
+
+// PUT /employees/:id/suspensions/:suspensionId — update one record.
+exports.updateSuspension = async (req, res) => {
+  try {
+    const employee = await requireActiveEmployee(pool, req.params.id);
+    const b = req.body;
+    const [result] = await pool.query(
+      `UPDATE personnel_suspension
+       SET suspension_start = ?, suspension_end = ?, remarks = ?
+       WHERE suspension_id = ? AND personnel_id = ? AND removed_at IS NULL`,
+      [b.suspension_start, b.suspension_end || null, b.remarks || null, req.params.suspensionId, req.params.id]
+    );
+    if (!result.affectedRows) {
+      return res.status(404).json({ error: 'Suspension record not found' });
+    }
+    const [rows] = await pool.query(
+      'SELECT suspension_id, personnel_id, DATE_FORMAT(suspension_start, \'%Y-%m-%d\') AS start_date, DATE_FORMAT(suspension_end, \'%Y-%m-%d\') AS end_date, remarks, created_at FROM personnel_suspension WHERE suspension_id = ?',
+      [req.params.suspensionId]
+    );
+    const updated = rows[0] || null;
+    log.info('update_suspension_ok', { employeeId: req.params.id, suspensionId: req.params.suspensionId });
+    res.json({ message: 'Suspension updated successfully', suspension: updated });
+    logEmployeeEvent({
+      personnelId: req.params.id,
+      employeeName: suspensionEmployeeName(employee),
+      action: 'updated suspension record',
+      category: MODULES.employee,
+      newValue: updated ? `${updated.start_date} → ${updated.end_date || 'ongoing'}` : null,
+      actor: req.headers['x-actor'] || 'System',
+    });
+  } catch (err) {
+    if (err.status === 404) return res.status(404).json({ error: err.message });
+    log.error('update_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
+    if (!res.headersSent) res.status(500).json({ error: err.message });
+  }
+};
+
+// DELETE /employees/:id/suspensions/:suspensionId — remove one record.
+exports.deleteSuspension = async (req, res) => {
+  try {
+    const employee = await requireActiveEmployee(pool, req.params.id);
+    const [beforeRows] = await pool.query(
+      `SELECT suspension_id,
+         DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
+         DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date
+       FROM personnel_suspension WHERE suspension_id = ? AND personnel_id = ?`,
+      [req.params.suspensionId, req.params.id]
+    );
+    if (!beforeRows.length) {
+      return res.status(404).json({ error: 'Suspension record not found' });
+    }
+    await pool.query(
+      'DELETE FROM personnel_suspension WHERE suspension_id = ? AND personnel_id = ?',
+      [req.params.suspensionId, req.params.id]
+    );
+    log.info('delete_suspension_ok', { employeeId: req.params.id, suspensionId: req.params.suspensionId });
+    res.json({ message: 'Suspension removed successfully' });
+    const removed = beforeRows[0];
+    logEmployeeEvent({
+      personnelId: req.params.id,
+      employeeName: suspensionEmployeeName(employee),
+      action: 'removed suspension record',
+      category: MODULES.employee,
+      oldValue: `${removed.start_date} → ${removed.end_date || 'ongoing'}`,
+      actor: req.headers['x-actor'] || 'System',
+    });
+  } catch (err) {
+    if (err.status === 404) return res.status(404).json({ error: err.message });
+    log.error('delete_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
+    if (!res.headersSent) res.status(500).json({ error: err.message });
   }
 };

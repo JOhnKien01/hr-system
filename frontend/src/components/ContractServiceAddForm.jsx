@@ -89,6 +89,7 @@ function ContractServiceSelect({ label, name, value, options, onChange, error })
     }`}>
       <button
         type="button"
+        name={name}
         className={`contract-service-select-trigger${
           value ? " contract-service-select-filled" : ""
         }`}
@@ -138,6 +139,15 @@ function ContractServiceSelect({ label, name, value, options, onChange, error })
       )}
     </div>
   );
+}
+
+// TIN input helper: keeps only digits (max 20) and groups them in threes with
+// dashes so the value formats itself as it's typed, e.g. 999-888-777-000.
+// Same behavior as the employee Addform; validation and the submitted
+// payload already handle dashed values (the backend digit-compares).
+function formatTinInput(raw) {
+  const digits = (raw || "").replace(/\D/g, "").slice(0, 20);
+  return digits ? digits.match(/.{1,3}/g).join("-") : "";
 }
 
 export default function ContractServiceAddForm({
@@ -192,6 +202,17 @@ export default function ContractServiceAddForm({
     setFormData((previous) => {
       const next = { ...previous, [name]: value };
       runLiveValidation(name, next);
+      return next;
+    });
+  };
+
+  // TIN is dash-formatted as the user types; the formatted value is what's
+  // stored/displayed, while validation and the submitted payload work on digits.
+  const handleTinChange = (event) => {
+    const { value } = event.target;
+    setFormData((previous) => {
+      const next = { ...previous, tin_id: formatTinInput(value) };
+      runLiveValidation("tin_id", next);
       return next;
     });
   };
@@ -382,8 +403,11 @@ export default function ContractServiceAddForm({
                   value={formData.first_name}
                   onChange={handleChange}
                   autoComplete="given-name"
+                  maxLength={255}
                   placeholder=" "
                 />
+
+                <span className="contract-service-field-label">First Name</span>
 
                 {fieldErrors.first_name && (
                   <span className="field-error-icon" tabIndex={0}>
@@ -403,8 +427,11 @@ export default function ContractServiceAddForm({
                   value={formData.middle_name}
                   onChange={handleChange}
                   autoComplete="off"
+                  maxLength={255}
                   placeholder=" "
                 />
+
+                <span className="contract-service-field-label">Middle Name</span>
 
                 {fieldErrors.middle_name && (
                   <span className="field-error-icon" tabIndex={0}>
@@ -424,8 +451,11 @@ export default function ContractServiceAddForm({
                   value={formData.last_name}
                   onChange={handleChange}
                   autoComplete="family-name"
+                  maxLength={255}
                   placeholder=" "
                 />
+
+                <span className="contract-service-field-label">Last Name</span>
 
                 {fieldErrors.last_name && (
                   <span className="field-error-icon" tabIndex={0}>
@@ -466,13 +496,13 @@ export default function ContractServiceAddForm({
     ]}
   />
 
-  {/* CIVIL STATUS */}
-  <ContractServiceSelect
-    label="Civil Status"
-    name="civil_status"
-    value={formData.civil_status}
-    onChange={handleChange}
-    options={[
+  {/* CIVIL STATUS */}              <ContractServiceSelect
+                label="Civil Status"
+                name="civil_status"
+                value={formData.civil_status}
+                onChange={handleChange}
+                error={fieldErrors.civil_status}
+                options={[
       {
         value: "",
         label: "Select Civil Status",
@@ -500,13 +530,13 @@ export default function ContractServiceAddForm({
     ]}
   />
 
-  {/* CITIZENSHIP */}
-  <ContractServiceSelect
-    label="Citizenship"
-    name="citizenship"
-    value={formData.citizenship}
-    onChange={handleChange}
-    options={[
+  {/* CITIZENSHIP */}              <ContractServiceSelect
+                label="Citizenship"
+                name="citizenship"
+                value={formData.citizenship}
+                onChange={handleChange}
+                error={fieldErrors.citizenship}
+                options={[
       {
         value: "",
         label: "Select Citizenship",
@@ -553,9 +583,12 @@ export default function ContractServiceAddForm({
                   type="text"
                   name="tin_id"
                   value={formData.tin_id}
-                  onChange={handleChange}
+                  onChange={handleTinChange}
+                  inputMode="numeric"
                   placeholder=" "
                 />
+
+                <span className="contract-service-field-label">TIN</span>
 
                 {fieldErrors.tin_id && (
                   <span className="field-error-icon" tabIndex={0}>
@@ -581,8 +614,11 @@ export default function ContractServiceAddForm({
                   value={formData.email}
                   onChange={handleChange}
                   autoComplete="email"
+                  maxLength={254}
                   placeholder=" "
                 />
+
+                <span className="contract-service-field-label">Email Address (optional)</span>
 
                 {fieldErrors.email && (
                   <span className="field-error-icon" tabIndex={0}>

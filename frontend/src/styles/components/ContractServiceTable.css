@@ -528,3 +528,80 @@
 .contract-service-archive-row {
     cursor: default;
 }
+
+/* =========================================================
+   TRASH VARIANT
+
+   Trash Bin reuses ContractServiceTable with
+   variant="trash": Sex/Civil Status/Employment Status
+   collapse into one Contract Type column (same layout as
+   the archive table), and the action cell keeps room for
+   Restore + Delete forever.
+
+   COLUMN WIDTHS — one rule per column, in display
+   order. table-layout: fixed honors them exactly;
+   total is 100%.
+========================================================= */
+
+.contract-service-table-trash {
+    /* Protect the Restore/Delete buttons on narrow screens */
+    min-width: 900px;
+}
+
+/* Column 1 — Full Name */
+.contract-service-table-trash th:nth-child(1),
+.contract-service-table-trash td:nth-child(1) {
+    width: 20%;
+}
+
+/* Column 2 — Contract Type */
+.contract-service-table-trash th:nth-child(2),
+.contract-service-table-trash td:nth-child(2) {
+    width: 17%;
+}
+
+/* Column 3 — Date Hired */
+.contract-service-table-trash th:nth-child(3),
+.contract-service-table-trash td:nth-child(3) {
+    width: 17%;
+}
+
+/* Column 4 — Date of Separation */
+.contract-service-table-trash th:nth-child(4),
+.contract-service-table-trash td:nth-child(4) {
+    width: 17%;
+}
+
+/* Column 5 — Date Trashed */
+.contract-service-table-trash th:nth-child(5),
+.contract-service-table-trash td:nth-child(5) {
+    width: 17%;
+}
+
+/* Column 6 — Restore + Delete forever buttons */
+.contract-service-table-trash th:last-child,
+.contract-service-table-trash td:last-child {
+    width: 12%;
+    min-width: 150px;
+
+    white-space: nowrap;
+}
+
+/* =========================================================
+   CONTRACT TYPE PILL
+   Job Order / Contract of Service shown in the archive and
+   trash tables, styled like the Active/Expired status
+   pills (same base class, own colors).
+========================================================= */
+
+.contract-service-status.contract-type-job-order {
+    background: #eaf1fb;
+
+    color: #185fa5;
+}
+
+.contract-service-status.contract-type-contract-of-service {
+    background: #f3ecfb;
+
+    color: #7c3aed;
+}

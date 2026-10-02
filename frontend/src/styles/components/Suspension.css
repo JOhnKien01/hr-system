@@ -518,3 +518,55 @@
         align-self: flex-start;
     }
 }
+/* =========================
+   EDIT-MODE BUTTONS
+   Save / Cancel pair shown
+   while a suspension is
+   being added or updated.
+   ========================= */
+
+.suspension-cancel-button {
+    padding: 8px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.suspension-cancel-button:hover:not(:disabled) {
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+}
+
+.suspension-action-button:disabled,
+.suspension-cancel-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* =========================
+   REMOVED RECORDS
+   Soft-removed suspensions
+   stay in the history table,
+   struck through with a
+   muted "Removed" badge.
+   ========================= */
+
+.suspension-status-removed {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.suspension-history-row-removed td {
+    color: #9ca3af;
+    text-decoration: line-through;
+    text-decoration-color: rgba(156, 163, 175, 0.55);
+}
+
+.suspension-history-row-removed .suspension-status-removed {
+    text-decoration: none;
+}
