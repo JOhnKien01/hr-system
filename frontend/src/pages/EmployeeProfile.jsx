@@ -7,6 +7,10 @@ import {
   appendServiceRecord,
   getServiceRecordHistory,
   getDropdownOptions,
+  getSuspensions,
+  createSuspension,
+  updateSuspension,
+  removeSuspension,
 } from "../api/employeeApi";
 import { ArrowLeft } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -47,32 +51,7 @@ const CITIZENSHIP_OPTIONS = [
   { value: "Foreign National", label: "Foreign National" },
 ];
 
-const SUSPENSION_STORAGE_KEY = "hr-system:suspensions";
 
-function hasSuspensionValues(value) {
-  return Boolean(
-    value?.start_date ||
-      value?.startDate ||
-      value?.from_date ||
-      value?.fromDate ||
-      value?.end_date ||
-      value?.endDate ||
-      value?.to_date ||
-      value?.toDate ||
-      value?.remarks,
-  );
-}
-
-function getStoredSuspension(employeeId) {
-  try {
-    const storedSuspensions = JSON.parse(
-      localStorage.getItem(SUSPENSION_STORAGE_KEY) || "{}",
-    );
-    return storedSuspensions[employeeId] || null;
-  } catch {
-    return null;
-  }
-}
 
 export default function EmployeeProfile() {
   // =========================================================
@@ -192,6 +171,11 @@ const [promoting, setPromoting] = useState(false);
   const [showSuspensionDeleteConfirm, setShowSuspensionDeleteConfirm] =
     useState(false);
 
+  // Suspension tab editing: the latest record is added/updated through the
+  // DB endpoints; the history table always shows the full stored ledger.
+  const [editingSuspension, setEditingSuspension] = useState(false);
+  const [savingSuspension, setSavingSuspension] = useState(false);
+
   const normalizeSuspensionHistory = (value) => {
     if (Array.isArray(value)) {
       return value.filter(Boolean);
@@ -235,10 +219,18 @@ const [promoting, setPromoting] = useState(false);
 
         if (cancelled) return;
 
-        const suspension = data.suspension || getStoredSuspension(id) || [];
+        // The API attaches the latest ACTIVE suspension (as an array) to the
+        // employee row; the full history (including soft-removed records)
+        // comes from the dedicated endpoint.
+        setEmployeeData({ ...data, suspension: data.suspension || [] });
 
-        setEmployeeData({ ...data, suspension });
-        setSuspensionHistory(normalizeSuspensionHistory(suspension));
+        let historyRows = [];
+        try {
+          historyRows = normalizeSuspensionHistory(await getSuspensions(id));
+        } catch {
+          historyRows = normalizeSuspensionHistory(data.suspension);
+        }
+        setSuspensionHistory(historyRows);
 
         // -----------------------------------------
         // PERSONAL INFORMATION
@@ -294,24 +286,20 @@ const [promoting, setPromoting] = useState(false);
         // -----------------------------------------
         // SUSPENSION INFORMATION
         // -----------------------------------------
+        // The edit form mirrors the latest active record (or stays empty
+        // when none exists); the history list shows every record. Derive
+        // from the fresh rows — suspensionHistory state is stale in this
+        // closure (and the effect must not depend on it).
 
-        const susp =
-          (Array.isArray(suspension) && suspension.length > 0
-            ? suspension[0]
-            : suspension) || {};
+        const suspensionRows = normalizeSuspensionHistory(data.suspension).filter(
+          (row) => !row.removed_at,
+        );
+        const latestSuspension = suspensionRows.length > 0 ? suspensionRows[0] : null;
 
         setSuspensionData({
-          start_date:
-            susp.start_date ||
-            susp.startDate ||
-            susp.from_date ||
-            susp.fromDate ||
-            "",
-
-          end_date:
-            susp.end_date || susp.endDate || susp.to_date || susp.toDate || "",
-
-          remarks: susp.remarks || "",
+          start_date: latestSuspension?.start_date || "",
+          end_date: latestSuspension?.end_date || "",
+          remarks: latestSuspension?.remarks || "",
         });
       } catch (err) {
         if (!cancelled) {
@@ -358,31 +346,123 @@ const [promoting, setPromoting] = useState(false);
     setShowSuspensionDeleteConfirm(true);
   };
 
-  const confirmRemoveSuspension = () => {
-    const storedSuspensions = JSON.parse(
-      localStorage.getItem(SUSPENSION_STORAGE_KEY) || "{}",
-    );
-    delete storedSuspensions[id];
-    localStorage.setItem(
-      SUSPENSION_STORAGE_KEY,
-      JSON.stringify(storedSuspensions),
-    );
-
-    setSuspensionHistory([]);
-    setSuspensionData({
-      start_date: "",
-      end_date: "",
-      remarks: "",
-    });
+  // Applies a suspension history (latest-first rows from the API) to the
+  // profile's state. The history keeps every row (including soft-removed
+  // ones); the edit form's draft mirrors the latest *active* record only.
+  const applySuspensionState = (history) => {
+    setSuspensionHistory(history);
+    const latestActive = history.find((row) => !row.removed_at) || null;
     setEmployeeData((previous) =>
-      previous
-        ? {
-            ...previous,
-            suspension: [],
-          }
-        : previous,
+      previous ? { ...previous, suspension: latestActive ? [latestActive] : [] } : previous,
     );
+    setSuspensionData({
+      start_date: latestActive?.start_date || "",
+      end_date: latestActive?.end_date || "",
+      remarks: latestActive?.remarks || "",
+    });
+  };
+
+  const refreshSuspensions = async () => {
+    const rows = await getSuspensions(id);
+    applySuspensionState(normalizeSuspensionHistory(rows));
+  };
+
+  // Soft-remove: the latest active record is stamped removed_at in the DB
+  // and stays visible in the Suspension History table (marked "Removed").
+  const confirmRemoveSuspension = async () => {
     setShowSuspensionDeleteConfirm(false);
+
+    const latestActive = suspensionHistory.find((row) => !row.removed_at);
+    if (!latestActive?.suspension_id) {
+      applySuspensionState(suspensionHistory);
+      return;
+    }
+
+    try {
+      await removeSuspension(id, latestActive.suspension_id);
+      await refreshSuspensions();
+      setSuccessConfig({
+        title: "Suspension Removed",
+        message: "The suspension record was removed from the profile but kept in the history.",
+      });
+      setShowSuccessModal(true);
+    } catch (err) {
+      alert(`Failed to remove suspension: ${err.message}`);
+    }
+  };
+
+  // =========================================================
+  // SUSPENSION ADD / UPDATE (DB-backed)
+  // Editing updates the latest record when one exists, or creates a
+  // new record when the employee has none. Client-side checks mirror
+  // the backend validators; the server response re-syncs the history.
+  // =========================================================
+
+  const isValidSuspensionDraft = () => {
+    if (!suspensionData.start_date) return "Start date is required.";
+    if (
+      suspensionData.end_date &&
+      suspensionData.end_date < suspensionData.start_date
+    )
+      return "End date cannot be earlier than the start date.";
+    if ((suspensionData.remarks || "").length > 255)
+      return "Remarks must be 255 characters or fewer.";
+    return "";
+  };
+
+  const handleSuspensionSave = async () => {
+    if (savingSuspension) return;
+
+    const validationMessage = isValidSuspensionDraft();
+    if (validationMessage) {
+      alert(validationMessage);
+      return;
+    }
+
+    setSavingSuspension(true);
+
+    try {
+      const latestActive = suspensionHistory.find((row) => !row.removed_at);
+      const payload = {
+        suspension_start: suspensionData.start_date,
+        suspension_end: suspensionData.end_date || null,
+        remarks: suspensionData.remarks || null,
+      };
+
+      if (latestActive?.suspension_id) {
+        await updateSuspension(id, latestActive.suspension_id, payload);
+      } else {
+        await createSuspension(id, payload);
+      }
+
+      const hadRecord = Boolean(latestActive?.suspension_id);
+      await refreshSuspensions();
+      setEditingSuspension(false);
+      setSuccessConfig({
+        title: hadRecord ? "Suspension Updated" : "Suspension Added",
+        message: hadRecord
+          ? "The suspension record has been updated successfully."
+          : "The suspension record has been added to this profile.",
+      });
+      setShowSuccessModal(true);
+    } catch (err) {
+      alert(`Failed to save suspension: ${err.message}`);
+    } finally {
+      setSavingSuspension(false);
+    }
+  };
+
+  const handleSuspensionEditToggle = () => {
+    if (editingSuspension) {
+      // Cancel: restore the draft from the latest active record.
+      const latestActive = suspensionHistory.find((row) => !row.removed_at);
+      setSuspensionData({
+        start_date: latestActive?.start_date || "",
+        end_date: latestActive?.end_date || "",
+        remarks: latestActive?.remarks || "",
+      });
+    }
+    setEditingSuspension((open) => !open);
   };
 
   // =========================================================
@@ -1296,16 +1376,19 @@ const [promoting, setPromoting] = useState(false);
             SERVICE HISTORY
         ================================================= */}
 
-        {/* Suspension details are read-only here — the edit and
-            add entry points were removed intentionally. */}
         {activeTab === "suspension" && (
           <Suspension
             suspension={suspension}
             suspensionData={suspensionData}
+            editing={editingSuspension}
+            saving={savingSuspension}
+            onChange={(name, value) =>
+              setSuspensionData((previous) => ({ ...previous, [name]: value }))
+            }
             formatDateValue={formatDateValue}
-            hasSuspension={Boolean(
-              hasSuspensionValues(suspension)
-            )}
+            onEditToggle={handleSuspensionEditToggle}
+            onConfirm={handleSuspensionSave}
+            hasSuspension={suspensionHistory.some((row) => !row.removed_at)}
             suspensionHistory={suspensionHistory}
             onRemove={handleRemoveSuspension}
           />
@@ -1340,7 +1423,7 @@ const [promoting, setPromoting] = useState(false);
       <ConfirmDialog
         open={showSuspensionDeleteConfirm}
         title="Remove suspension?"
-        message="This will remove the suspension from this profile and the employee list."
+        message="This will remove the suspension from this profile. The record stays in the Suspension History, marked as removed."
         confirmLabel="Remove"
         cancelLabel="Cancel"
         danger={true}

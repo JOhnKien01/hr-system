@@ -182,6 +182,54 @@ function normalizeSalaryValue(value) {
   return Number.isFinite(numericValue) ? numericValue : value;
 }
 
+// ──────────────────────── SUSPENSIONS ────────────────────────
+
+// GET /employees/:id/suspensions — full suspension history, newest first.
+// Each row: { suspension_id, personnel_id, start_date, end_date, remarks, created_at }
+export async function getSuspensions(employeeId) {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/suspensions`);
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// POST /employees/:id/suspensions — add a suspension record.
+// Body: { suspension_start, suspension_end?, remarks? } (YYYY-MM-DD dates)
+export async function createSuspension(employeeId, suspensionData) {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/suspensions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(suspensionData),
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// PUT /employees/:id/suspensions/:suspensionId — update one suspension record.
+export async function updateSuspension(employeeId, suspensionId, suspensionData) {
+  const response = await apiFetch(
+    `${API_URL}/employees/${employeeId}/suspensions/${suspensionId}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(suspensionData),
+    },
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// POST /employees/:id/suspensions/:suspensionId/remove — soft-remove one
+// suspension record: it stays in history (flagged removed) but no longer
+// counts as the employee's current suspension.
+export async function removeSuspension(employeeId, suspensionId) {
+  const response = await apiFetch(
+    `${API_URL}/employees/${employeeId}/suspensions/${suspensionId}/remove`,
+    { method: "POST" },
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 // DELETE /employees/:id/service-record/:srId — delete one service record entry
 export async function deleteServiceRecord(employeeId, srId) {
   const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/${srId}`, {
