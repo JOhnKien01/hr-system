@@ -5,9 +5,11 @@ export default function Suspension({
   suspension,
   suspensionData,
   editing,
+  saving = false,
   onChange,
   formatDateValue,
   onEditToggle,
+  onConfirm,
   hasSuspension,
   suspensionHistory = [],
   onRemove,
@@ -37,6 +39,11 @@ export default function Suspension({
     item?.remark ||
     "";
 
+  // Soft-removed records: stamped by the backend when a suspension is
+  // removed from the profile. They stay in the history ledger (struck
+  // through) but are never treated as the current suspension.
+  const isRemoved = (item) => Boolean(item?.removed_at);
+
   /*
    * ----------------------------------------------------
    * SORT HISTORY
@@ -52,19 +59,12 @@ export default function Suspension({
     return dateB - dateA;
   });
 
-  /*
-   * ----------------------------------------------------
-   * GET LATEST SUSPENSION
-   *
-   * If history exists, use the newest record.
-   * Otherwise use the current suspension.
-   * ----------------------------------------------------
-   */
+  // Latest ACTIVE record drives the details panel — soft-removed rows are
+  // history-only. When nothing is active, the panel shows the empty state.
+  const activeHistory = sortedHistory.filter((item) => !isRemoved(item));
 
   const latestSuspension =
-    sortedHistory.length > 0
-      ? sortedHistory[0]
-      : suspension || {};
+    activeHistory.length > 0 ? activeHistory[0] : suspension || {};
 
   const startDate = getStartDate(latestSuspension);
   const endDate = getEndDate(latestSuspension);
@@ -77,6 +77,8 @@ export default function Suspension({
    */
 
   const getSuspensionStatus = (item) => {
+    if (isRemoved(item)) return "Removed";
+
     const start = getStartDate(item);
     const end = getEndDate(item);
 
@@ -114,7 +116,7 @@ export default function Suspension({
           </div>
 
           <div className="suspension-record-actions">
-            {hasSuspension && onRemove && (
+            {hasSuspension && onRemove && !editing && (
               <button
                 type="button"
                 className="suspension-remove-button"
@@ -123,18 +125,35 @@ export default function Suspension({
                 Remove Suspension
               </button>
             )}
-            {onEditToggle && (
-              <button
-                type="button"
-                className="suspension-action-button"
-                onClick={onEditToggle}
-              >
-                {editing
-                  ? "Cancel"
-                  : hasSuspension
-                  ? "Update Suspension"
-                  : "Add Suspension"}
-              </button>
+            {editing && onConfirm ? (
+              <>
+                <button
+                  type="button"
+                  className="suspension-action-button"
+                  onClick={onConfirm}
+                  disabled={saving}
+                >
+                  {saving ? "Saving…" : "Save Changes"}
+                </button>
+                <button
+                  type="button"
+                  className="suspension-cancel-button"
+                  onClick={onEditToggle}
+                  disabled={saving}
+                >
+                  Cancel
+                </button>
+              </>
+            ) : (
+              onEditToggle && (
+                <button
+                  type="button"
+                  className="suspension-action-button"
+                  onClick={onEditToggle}
+                >
+                  {hasSuspension ? "Update Suspension" : "Add Suspension"}
+                </button>
+              )
             )}
           </div>
         </div>
@@ -220,11 +239,12 @@ export default function Suspension({
                 )
               }
               rows={4}
+              maxLength={255}
               placeholder="Enter remarks..."
             />
           ) : (
             <p>
-              {remarks || "No remarks recorded."}
+              {remarks || "No suspension on record."}
             </p>
           )}
 
@@ -301,7 +321,10 @@ export default function Suspension({
                     getSuspensionStatus(item);
 
                   return (
-                    <tr key={item.id || item.suspension_id || index}>
+                    <tr
+                      key={item.id || item.suspension_id || index}
+                      className={isRemoved(item) ? "suspension-history-row-removed" : ""}
+                    >
 
                       <td>
                         {index + 1}
