@@ -1281,7 +1281,7 @@ exports.updateServiceRecord = async (req, res) => {
         b.designation || null,
         b.employment_status_id || null,
         nullableSalary(b.salary),
-        b.place_name?.toString().trim() || null,
+        (b.station ?? b.place_name)?.toString().trim() || null,
         b.leave_without_pay || 'None',
         b.separation_date || null,
         b.separation_cause || null,

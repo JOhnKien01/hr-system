@@ -12,7 +12,7 @@ import {
   updateSuspension,
   removeSuspension,
 } from "../api/employeeApi";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, TrendingUp } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
 import ProfileHeader from "../components/ProfileHeader";
@@ -1493,6 +1493,7 @@ const [promoting, setPromoting] = useState(false);
               : "Confirm Promotion"
         }
         cancelLabel="Cancel"
+        icon={promotionError ? undefined : TrendingUp}
         danger={Boolean(promotionError)}
         busy={promoting}
         onConfirm={confirmPromotion}

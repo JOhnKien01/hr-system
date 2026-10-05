@@ -25,7 +25,7 @@ function getEditValues(record) {
     designation: record.designation || "",
     employment_status_id: record.employment_status_id || "",
     salary: record.salary ?? "",
-    place_name: record.station || "",
+    station: record.station || "",
     leave_without_pay: record.leave_without_pay || "None",
     separation_date: "",
     separation_cause: record.separation_cause || "",
@@ -65,6 +65,8 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
       cancelled = true;
     };
   }, []);
+
+  const stationRef = useRef(null);
 
   const updateField = (field, value) => {
     setEditValues((previous) => ({ ...previous, [field]: value }));
@@ -486,12 +488,37 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                       </td>
                       <td>
                         <input
+                          ref={stationRef}
                           type="text"
-                          value={editValues.place_name}
+                          value={editValues.station}
                           onChange={(event) =>
-                            updateField("place_name", event.target.value)
+                            updateField("station", event.target.value)
                           }
-                          aria-label="Place of assignment"
+                          onPaste={(event) => {
+                            /*
+                             * Ensure Ctrl+V always inserts the pasted text into
+                             * the Station field.  A plain controlled <input> can
+                             * drop the clipboard content in some browsers when
+                             * React re-renders before the DOM update is flushed,
+                             * so we handle the paste manually: grab the plain-text
+                             * clipboard data, strip any tab/newline formatting (this
+                             * is a single-line field), and write it straight into
+                             * state.
+                             */
+                            const pasted =
+                              event.clipboardData?.getData("text/plain") || "";
+                            if (!pasted) return;
+                            event.preventDefault();
+                            const clean =
+                              pasted.replace(/[\t\n\r]+/g, " ").trim();
+                            updateField("station", clean);
+                            setTimeout(() => {
+                              stationRef.current?.focus();
+                              const len = clean.length;
+                              stationRef.current?.setSelectionRange(len, len);
+                            }, 0);
+                          }}
+                          aria-label="Station / Place of Assignment"
                           placeholder="Type station"
                         />
                       </td>
@@ -693,6 +720,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
         message="This will permanently remove the selected service record from the employee's history."
         confirmLabel="Delete"
         cancelLabel="Cancel"
+        icon={Trash2}
         danger
         busy={deleting}
         onConfirm={confirmDelete}
@@ -706,6 +734,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
         confirmWord="delete"
         confirmLabel="Delete Selected"
         busyLabel="Deleting…"
+        icon={Trash2}
         busy={bulkDeleting}
         onConfirm={confirmBulkDelete}
         onCancel={() => setBulkDeleteOpen(false)}

@@ -24,12 +24,14 @@ import {
   Clock,
   Briefcase,
   FileSignature,
+  Trash2,
 } from "lucide-react";
 
 import HistoryTabs from "../components/HistoryTabs";
 import FilterDropdown from "../components/FilterDropdown";
 import NotSpecified from "../components/NotSpecified";
-import { getActivityLogs } from "../api/historyApi";
+import HistoryCleanupDialog from "../components/HistoryCleanupDialog";
+import { getActivityLogs, purgeHistory } from "../api/historyApi";
 import "../styles/pages/History.css";
 
 const PAGE_SIZE = 6;
@@ -388,6 +390,8 @@ export default function History() {
   const [error, setError] = useState(null);
   // Bump to re-fetch from the database (Refresh button).
   const [refreshKey, setRefreshKey] = useState(0);
+  const [showCleanupDialog, setShowCleanupDialog] = useState(false);
+  const [cleaningUp, setCleaningUp] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState("all");
@@ -421,6 +425,20 @@ export default function History() {
   const handleRefresh = () => {
     setRefreshKey((key) => key + 1);
     setLoading(true);
+  };
+
+  const confirmCleanup = async (scope) => {
+    setCleaningUp(true);
+    try {
+      await purgeHistory(scope);
+      setShowCleanupDialog(false);
+      setRefreshKey((key) => key + 1);
+      setLoading(true);
+    } catch (err) {
+      alert(`Cleanup failed: ${err.message}`);
+    } finally {
+      setCleaningUp(false);
+    }
   };
 
   const matchesSearch = useCallback(
@@ -538,6 +556,15 @@ export default function History() {
             >
               <RefreshCw size={15} className={loading ? "spin" : undefined} />
               Refresh
+            </button>
+            <button
+              type="button"
+              className="history-btn history-btn-danger"
+              onClick={() => setShowCleanupDialog(true)}
+              title="Permanently delete history logs"
+            >
+              <Trash2 size={15} />
+              Clean up
             </button>
           </div>
         </div>
@@ -680,6 +707,13 @@ export default function History() {
           </div>
         )}
       </div>
+      {showCleanupDialog && (
+        <HistoryCleanupDialog
+          busy={cleaningUp}
+          onConfirm={confirmCleanup}
+          onCancel={() => setShowCleanupDialog(false)}
+        />
+      )}
     </>
   );
 }

@@ -64,3 +64,35 @@ export async function recordSystemLog(action, description = "") {
     /* logging must never break the caller */
   }
 }
+
+// ── HISTORY CLEANUP ───────────────────────────────────────────────────────
+
+// POST /activity-logs/preview — preview how many history logs a cleanup
+// scope would remove. Response: { count, summary, samples: [...] }
+export async function previewHistoryCleanup(scope) {
+  const response = await apiFetch(`${API_URL}/activity-logs/preview`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Actor": getActor(),
+    },
+    body: JSON.stringify(scope),
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// POST /activity-logs/purge — permanently delete history logs matching scope.
+// Scope: { scope: "all" } | { scope: "older_than", days: N } | { scope: "before", before: "YYYY-MM-DD" }
+export async function purgeHistory(scope) {
+  const response = await apiFetch(`${API_URL}/activity-logs/purge`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Actor": getActor(),
+    },
+    body: JSON.stringify(scope),
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}

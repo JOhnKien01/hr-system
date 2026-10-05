@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import { Briefcase, Building2, Search, Sparkles, X } from "lucide-react";
+import { Briefcase, Building2, Search, Sparkles, Trash2, X } from "lucide-react";
 
 import ConfirmDialog from "../components/ConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
@@ -431,6 +431,7 @@ export default function TrashBin() {
         confirmWord="delete"
         confirmLabel="Delete Forever"
         busyLabel="Deleting…"
+        icon={Trash2}
         busy={purging}
         onConfirm={confirmPurge}
         onCancel={() => setRecordToPurge(null)}
