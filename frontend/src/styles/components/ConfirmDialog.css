@@ -20,8 +20,40 @@
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
 }
 
+.confirm-heading {
+  display: flex;
+  align-items: center;
+
+  gap: 11px;
+
+  margin-bottom: 8px;
+}
+
+.confirm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 32px;
+  height: 32px;
+
+  flex-shrink: 0;
+
+  border-radius: 8px;
+}
+
+.confirm-icon.danger {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.confirm-icon.neutral {
+  background: #e6f1fb;
+  color: #185fa5;
+}
+
 .confirm-title {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: 17px;
   color: #0F172A;
   font-weight: 700;

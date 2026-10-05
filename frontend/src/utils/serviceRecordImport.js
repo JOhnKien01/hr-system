@@ -35,6 +35,7 @@ const HEADER_ALIASES = {
   assignment: "station",
   "place of assignment": "station",
   "station/place of assignment": "station",
+  "station/ place of assignment": "station",
   "office entity/division": "station",
   "office entity": "station",
   "w/o pay": "leaveWithoutPay",
@@ -59,7 +60,9 @@ export function isOriginalAppointmentRemark(text) {
 }
 
 function normalizeHeader(raw) {
-  const key = String(raw ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  // Normalize whitespace and remove spaces around slashes so
+  // "Station/ Place of Assignment" matches the alias "station/place of assignment".
+  const key = String(raw ?? "").toLowerCase().replace(/\s+/g, " ").trim().replace(/\s*\/\s*/g, "/");
   return HEADER_ALIASES[key] || null;
 }
 
@@ -166,9 +169,15 @@ export function parseServiceRecordText(text, statusOptions = []) {
     if (!trimmed) continue;
     // Strip wrapping quotes so a quoted CSV first cell still reads as a date.
     const firstCell = trimmed.split(/\t|,|\s{2,}/)[0].trim().replace(/^"+|"+$/g, "").trim();
+    // A line starts a new row when the first cell is a date, a month name,
+    // a ditto mark, a recognized column header (so multi-line headers aren’t
+    // merged into the previous row), or contains an embedded date (e.g.
+    // "records 07/03/1995” — a copy artifact).
     const startsNewRow = /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$/.test(firstCell)
       || /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(firstCell)
-      || /^"+$/.test(firstCell);
+      || /^"+$/.test(firstCell)
+      || normalizeHeader(firstCell) !== null
+      || extractDate(firstCell) !== null;
     if (!startsNewRow && lines.length > 0) {
       lines[lines.length - 1] += ` ${trimmed}`;
     } else {
@@ -198,6 +207,23 @@ export function parseServiceRecordText(text, statusOptions = []) {
   }
   let columnMap = headerCells.map((cell) => normalizeHeader(cell));
 
+  // Skip super-header rows (e.g. "SERVICES  RECORD OF APPOINTMENT …")
+  // by scanning the first few lines for one with ≥3 recognized column names.
+  // The real column headers may appear on line 2 or 3, after branding rows
+  // like "SERVICES  …" and sub-headings like "(Inclusive Dates)".
+  for (let i = 0; i < Math.min(lines.length, 5); i++) {
+    const testCells = isSpaceAligned
+      ? lines[i].split(/\s{2,}/).map((c) => c.trim())
+      : splitLine(lines[i], headerDelimiter);
+    const testMap = testCells.map((cell) => normalizeHeader(cell));
+    if (testMap.filter(Boolean).length >= 3) {
+      if (i > 0) lines.splice(0, i);
+      headerCells = testCells;
+      columnMap = testMap;
+      break;
+    }
+  }
+
   // A headerless paste whose first line is data must keep that line as a
   // record — otherwise the first row of a copied selection is silently lost.
   let firstLineIsData = false;
@@ -208,7 +234,8 @@ export function parseServiceRecordText(text, statusOptions = []) {
     // Excel selections often skip the header row.
     const firstCell = String(headerCells[0] ?? "").trim();
     const looksLikeDate = /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$/.test(firstCell)
-      || /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(firstCell);
+      || /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(firstCell)
+      || extractDate(firstCell) !== null;
     const canonical = ["dateFrom", "dateTo", "designation", "status", "salary", "station", "leaveWithoutPay", "separation"];
     if (looksLikeDate && headerCells.length >= 6) {
       columnMap = canonical.slice(0, Math.max(headerCells.length, 6)).map((field) => field);
@@ -362,6 +389,13 @@ export function parseServiceRecordText(text, statusOptions = []) {
   return { rows, unmappedStatuses: [...unmappedStatuses] };
 }
 
+/** Extract a date token (M/D/YYYY, D-M-YYYY, etc.) from text that may
+ * have a copy-artifact prefix such as "records 07/03/1995". */
+function extractDate(text) {
+  const match = String(text ?? "").trim().match(/\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}/);
+  return match ? match[0] : null;
+}
+
 // A bare quote (ditto mark, often typed as """ in raw CSV) means
 // "same as the row above" and is treated as blank.
 function cleanCell(cell) {
@@ -406,6 +440,11 @@ function toDateValue(cell) {
     if (a > 12) return toIso(c, b, a); // D/M/Y (first part must be the day)
     return toIso(c, a, b);             // M/D/Y — PH standard
   }
+
+  // If the text has a leading prefix (e.g. "records 07/03/1995" — a copy
+  // artifact from PDF/Word), extract the embedded date portion.
+  const embedded = extractDate(text);
+  if (embedded) return toDateValue(embedded);
 
   const fallback = new Date(text);
   return Number.isNaN(fallback.getTime()) ? "" : fallback.toISOString().slice(0, 10);

@@ -1,0 +1,582 @@
+/* =========================================================
+   TRASH CLEANUP DIALOG
+   ========================================================= */
+
+.history-cleanup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+
+  animation: trashCleanupOverlayIn 0.15s ease-out;
+}
+
+@keyframes trashCleanupOverlayIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.history-cleanup-dialog {
+  position: relative;
+
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+
+  padding: 22px;
+
+  background: var(--bg-secondary, #ffffff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 16px;
+
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+
+  animation: trashCleanupDialogIn 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+
+@keyframes trashCleanupDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ── CLOSE ─────────────────────────────────────────────── */
+
+.history-cleanup-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 30px;
+  height: 30px;
+  padding: 0;
+
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+
+  color: var(--text-secondary, #6b7280);
+  cursor: pointer;
+}
+
+.history-cleanup-close:hover:not(:disabled) {
+  background: var(--bg-hover, #f3f4f6);
+  color: var(--text-primary, #111827);
+}
+
+/* ── HEADER ────────────────────────────────────────────── */
+
+.history-cleanup-header {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+
+  margin-bottom: 16px;
+}
+
+.history-cleanup-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.history-cleanup-title {
+  margin: 0;
+
+  font-family: Arial, sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary, #111827);
+}
+
+.history-cleanup-subtitle {
+  margin: 3px 0 0;
+
+  font-family: Arial, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-secondary, #6b7280);
+}
+
+/* ── OPTION CARDS ──────────────────────────────────────── */
+
+.history-cleanup-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  margin-bottom: 14px;
+}
+
+.history-cleanup-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+
+  padding: 11px 13px;
+
+  border: 1.5px solid var(--border-color, #e5e7eb);
+  border-radius: 12px;
+
+  background: var(--bg-primary, #ffffff);
+
+  cursor: pointer;
+
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+/* Only the radio + copy is label-clickable; interactive controls live outside
+   it so their clicks are not swallowed by the implicit label activation. */
+.history-cleanup-option-head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+
+  cursor: pointer;
+}
+
+.history-cleanup-option:hover {
+  border-color: #fca5a5;
+}
+
+.history-cleanup-option.selected {
+  border-color: #dc2626;
+  background: #fef2f2;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.08);
+}
+
+.history-cleanup-option input[type="radio"] {
+  margin-top: 3px;
+  accent-color: #dc2626;
+  cursor: pointer;
+}
+
+.history-cleanup-option-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+
+  color: var(--text-secondary, #6b7280);
+}
+
+.history-cleanup-option.selected .history-cleanup-option-icon {
+  color: #dc2626;
+}
+
+.history-cleanup-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  min-width: 0;
+}
+
+.history-cleanup-option-title {
+  font-family: Arial, sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary, #111827);
+}
+
+.history-cleanup-option-hint {
+  font-family: Arial, sans-serif;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-secondary, #6b7280);
+}
+
+.history-cleanup-days-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  margin-top: 6px;
+  /* Aligns under the option copy: radio (13px) + gap (10px). */
+  padding-left: 23px;
+
+  font-family: Arial, sans-serif;
+  font-size: 12.5px;
+  color: var(--text-primary, #111827);
+}
+
+/* One-click retention presets (30d / 60d / …). */
+.history-cleanup-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  margin-top: 8px;
+  padding-left: 23px;
+}
+
+.history-cleanup-preset {
+  padding: 4px 10px;
+
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 999px;
+
+  background: var(--bg-secondary, #ffffff);
+  color: var(--text-secondary, #6b7280);
+
+  font-family: Arial, sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.history-cleanup-preset:hover:not(:disabled) {
+  border-color: #fca5a5;
+  color: #dc2626;
+}
+
+.history-cleanup-preset.active {
+  border-color: #dc2626;
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.history-cleanup-preset:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Scoped to the number input: a bare `input` selector would also hit the
+   shared DatePicker's input and squash the calendar field. */
+.history-cleanup-days-row input[type="number"] {
+  width: 76px;
+  height: 32px;
+  padding: 0 10px;
+
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 8px;
+
+  background: var(--bg-secondary, #ffffff);
+  color: var(--text-primary, #111827);
+
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+
+  cursor: pointer;
+}
+
+.history-cleanup-days-row input[type="number"]:focus {
+  outline: none;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+.history-cleanup-days-row input[type="number"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── CUT-OFF DATE ──────────────────────────────────────── */
+
+/* The date row holds a single wide control, so it gets its own cap instead of
+   the number field's 76px. */
+.history-cleanup-date-row {
+  max-width: 300px;
+}
+
+.history-cleanup-date-row .date-picker-field {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.history-cleanup-days-row input[type="number"] {
+  width: 76px;
+}
+
+/* ── LIVE PREVIEW ──────────────────────────────────────── */
+
+.history-cleanup-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  padding: 11px 13px;
+  margin-bottom: 14px;
+
+  border: 1px dashed #fca5a5;
+  border-radius: 10px;
+
+  background: #fef2f2;
+
+  min-height: 44px;
+}
+
+.history-cleanup-preview-count {
+  font-family: Arial, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #7f1d1d;
+}
+
+.history-cleanup-preview-count strong {
+  font-size: 13.5px;
+  color: #b91c1c;
+}
+
+.history-cleanup-preview-samples {
+  font-family: Arial, sans-serif;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #991b1b;
+}
+
+.history-cleanup-preview-loading,
+.history-cleanup-preview-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  font-family: Arial, sans-serif;
+  font-size: 12.5px;
+  color: #7f1d1d;
+}
+
+.history-cleanup-preview-error {
+  color: #b91c1c;
+}
+
+.history-cleanup-preview-loading .spin {
+  animation: trashCleanupSpin 0.9s linear infinite;
+}
+
+@keyframes trashCleanupSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── TYPE-TO-CONFIRM ───────────────────────────────────── */
+
+.history-cleanup-confirm-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  margin-bottom: 16px;
+}
+
+.history-cleanup-confirm-row > span {
+  font-family: Arial, sans-serif;
+  font-size: 12.5px;
+  color: var(--text-primary, #111827);
+}
+
+.history-cleanup-confirm-row input {
+  height: 38px;
+  padding: 0 12px;
+
+  border: 1.5px solid var(--border-color, #d1d5db);
+  border-radius: 10px;
+
+  background: var(--bg-primary, #ffffff);
+  color: var(--text-primary, #111827);
+
+  font-family: Arial, sans-serif;
+  font-size: 13.5px;
+
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.history-cleanup-confirm-row input:focus {
+  outline: none;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+}
+
+/* ── ACTIONS ───────────────────────────────────────────── */
+
+.history-cleanup-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.history-cleanup-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  height: 38px;
+  padding: 0 18px;
+
+  border-radius: 10px;
+
+  font-family: Arial, sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.12s ease,
+    box-shadow 0.15s ease;
+}
+
+.history-cleanup-btn-ghost {
+  border: 1px solid var(--border-color, #d1d5db);
+  background: transparent;
+  color: var(--text-secondary, #6b7280);
+}
+
+.history-cleanup-btn-ghost:hover:not(:disabled) {
+  border-color: var(--text-primary, #111827);
+  color: var(--text-primary, #111827);
+}
+
+.history-cleanup-btn-danger {
+  border: 1px solid #dc2626;
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.history-cleanup-btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  box-shadow: 0 5px 12px rgba(220, 38, 38, 0.25);
+}
+
+.history-cleanup-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.history-cleanup-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ── DARK MODE ─────────────────────────────────────────── */
+
+:root[data-theme="dark"] .history-cleanup-dialog {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+:root[data-theme="dark"] .history-cleanup-close:hover:not(:disabled) {
+  background: #334155;
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .history-cleanup-icon {
+  background: #451a1a;
+  color: #f87171;
+}
+
+:root[data-theme="dark"] .history-cleanup-option {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+:root[data-theme="dark"] .history-cleanup-option:hover {
+  border-color: #7f1d1d;
+}
+
+:root[data-theme="dark"] .history-cleanup-option.selected {
+  border-color: #ef4444;
+  background: #2a1215;
+}
+
+:root[data-theme="dark"] .history-cleanup-days-row input {
+  background: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .history-cleanup-preview {
+  background: #2a1215;
+  border-color: #7f1d1d;
+}
+
+:root[data-theme="dark"] .history-cleanup-preview-count,
+:root[data-theme="dark"] .history-cleanup-preview-loading,
+:root[data-theme="dark"] .history-cleanup-preview-error {
+  color: #fecaca;
+}
+
+:root[data-theme="dark"] .history-cleanup-preview-count strong,
+:root[data-theme="dark"] .history-cleanup-preview-samples {
+  color: #fca5a5;
+}
+
+:root[data-theme="dark"] .history-cleanup-confirm-row input {
+  background: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+:root[data-theme="dark"] .history-cleanup-btn-ghost {
+  border-color: #334155;
+  color: #94a3b8;
+}
+
+:root[data-theme="dark"] .history-cleanup-btn-ghost:hover:not(:disabled) {
+  border-color: #64748b;
+  color: #e2e8f0;
+}
+
+
+.history-cleanup-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #991b1b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.history-cleanup-warning svg {
+  color: #dc2626;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
