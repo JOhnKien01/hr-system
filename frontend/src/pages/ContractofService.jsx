@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 
 import ContractofServiceToolbar from "../components/ContractofServiceToolbar";
 import ContractofServiceTable from "../components/ContractofServiceTable";
@@ -407,6 +407,7 @@ export default function ContractOfService() {
         }
         confirmLabel="Delete"
         cancelLabel="Cancel"
+        icon={Trash2}
         danger
         busy={deleting}
         onConfirm={confirmDelete}

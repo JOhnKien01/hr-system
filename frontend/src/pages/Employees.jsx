@@ -931,6 +931,7 @@ export default function EmployeesPage() {
               confirmWord="delete"
               confirmLabel="Delete"
               busyLabel="Deleting…"
+              icon={Trash2}
               busy={showDeleteConfirm ? false : archivingSelected}
               onConfirm={() => {
                 if (showDeleteConfirm) {

@@ -24,6 +24,7 @@ export default function ArchiveConfirmDialog({
   confirmWord = "archive",
   confirmLabel = "Archive",
   busyLabel = "Archiving…",
+  icon: Icon = AlertTriangle,
   busy = false,
   onConfirm,
   onCancel,
@@ -100,7 +101,7 @@ export default function ArchiveConfirmDialog({
         <div className="archive-modal-header">
           <div className="archive-modal-heading">
             <span className="archive-modal-icon">
-              <AlertTriangle size={20} />
+              <Icon size={20} />
             </span>
 
             <h3 id="archive-dialog-title" className="archive-modal-title">
