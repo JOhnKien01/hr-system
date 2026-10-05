@@ -15,6 +15,7 @@ export default function TypeToConfirmDialog({
   confirmWord = "delete",
   confirmLabel = "Delete",
   busyLabel = "Working…",
+  icon: Icon = AlertTriangle,
   busy = false,
   onConfirm,
   onCancel,
@@ -84,7 +85,7 @@ export default function TypeToConfirmDialog({
         <div className="archive-modal-header">
           <div className="archive-modal-heading">
             <span className="archive-modal-icon">
-              <AlertTriangle size={20} />
+              <Icon size={20} />
             </span>
 
             <h3 id="type-to-confirm-title" className="archive-modal-title">

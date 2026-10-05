@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, Calendar, Clock, Loader, Trash2, X } from "lucide-react";
 
 import { previewTrashCleanup } from "../api/recordStateApi";
+import DatePicker from "./DatePicker";
 
 import "../styles/components/TrashCleanupDialog.css";
 
@@ -20,13 +21,21 @@ import "../styles/components/TrashCleanupDialog.css";
 // fire by accident.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const CONFIRM_WORD = "delete";
+const CONFIRM_WORD = "I Agree";
 const DEFAULT_DAYS = 30;
+const MAX_DAYS = 3650;
+
+// Common retention windows, offered as one-click chips so the "older than"
+// scope is usable without typing a number.
+const RETENTION_PRESETS = [30, 60, 90, 180, 365];
 
 // The parent mounts this dialog only while it should be visible, so every
 // open starts from a fresh state — no reset-on-open effect is needed.
 export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
   const [scope, setScope] = useState("older_than"); // safest sensible default
+  // A number while the field holds a usable value, or "" while it is empty —
+  // clearing the field must not silently become "0 days" (which would delete
+  // nothing) and must not block the dialog.
   const [days, setDays] = useState(DEFAULT_DAYS);
   const [before, setBefore] = useState("");
 
@@ -38,7 +47,8 @@ export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
   const inputRef = useRef(null);
 
   const isConfirmed =
-    typedValue.trim().toLowerCase() === CONFIRM_WORD && preview?.count > 0;
+    typedValue.trim().toLowerCase() === CONFIRM_WORD.toLowerCase() &&
+    preview?.count > 0;
 
   // Autofocus the confirm input once mounted.
   useEffect(() => {
@@ -48,9 +58,11 @@ export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
 
   // Scope inputs are valid only when the active scope has usable values —
   // derived (not state) so invalid input simply disables the preview.
+  const daysValid = Number.isInteger(days) && days >= 1 && days <= MAX_DAYS;
+
   const scopeReady =
     (scope === "all") ||
-    (scope === "older_than" && Number.isInteger(days) && days >= 1) ||
+    (scope === "older_than" && daysValid) ||
     (scope === "before" && Boolean(before));
 
   // Live preview: whenever the scope inputs change (debounced), ask the
@@ -95,95 +107,142 @@ export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
       ? "…"
       : `${count} ${count === 1 ? "record" : "records"}`;
 
-  const scopeOptions = (
+const scopeOptions = (
     <>
       {/* Empty everything */}
-      <label
+      <div
         className={`trash-cleanup-option${scope === "all" ? " selected" : ""}`}
       >
-        <input
-          type="radio"
-          name="trash-cleanup-scope"
-          checked={scope === "all"}
-          onChange={() => setScope("all")}
-        />
-        <Trash2 size={16} className="trash-cleanup-option-icon" />
-        <span className="trash-cleanup-option-text">
-          <span className="trash-cleanup-option-title">
-            Empty the entire Trash Bin
+        <label className="trash-cleanup-option-head">
+          <input
+            type="radio"
+            name="trash-cleanup-scope"
+            checked={scope === "all"}
+            onChange={() => setScope("all")}
+          />
+          <Trash2 size={16} className="trash-cleanup-option-icon" />
+          <span className="trash-cleanup-option-text">
+            <span className="trash-cleanup-option-title">
+              Empty the entire Trash Bin
+            </span>
+            <span className="trash-cleanup-option-hint">
+              Permanently deletes every record currently in the Trash Bin.
+            </span>
           </span>
-          <span className="trash-cleanup-option-hint">
-            Permanently deletes every record currently in the Trash Bin.
-          </span>
-        </span>
-      </label>
+        </label>
+      </div>
 
       {/* Older than N days */}
-      <label
+      <div
         className={`trash-cleanup-option${scope === "older_than" ? " selected" : ""}`}
       >
-        <input
-          type="radio"
-          name="trash-cleanup-scope"
-          checked={scope === "older_than"}
-          onChange={() => setScope("older_than")}
-        />
-        <Clock size={16} className="trash-cleanup-option-icon" />
-        <span className="trash-cleanup-option-text">
-          <span className="trash-cleanup-option-title">
-            Records trashed more than
+        <label className="trash-cleanup-option-head">
+          <input
+            type="radio"
+            name="trash-cleanup-scope"
+            checked={scope === "older_than"}
+            onChange={() => setScope("older_than")}
+          />
+          <Clock size={16} className="trash-cleanup-option-icon" />
+          <span className="trash-cleanup-option-text">
+            <span className="trash-cleanup-option-title">
+              Records trashed more than
+            </span>
+            <span className="trash-cleanup-option-hint">
+              {scope === "older_than" && daysValid
+                ? `Keeps the last ${days} days recoverable.`
+                : "Keeps recent deletions recoverable."}
+            </span>
           </span>
-          <span className="trash-cleanup-option-hint">
-            Keeps recent deletions recoverable.
-          </span>
-          <span className="trash-cleanup-days-row">
-            <input
-              type="number"
-              min="1"
-              max="3650"
-              value={days}
-              onChange={(event) => {
-                const value = Number(event.target.value);
-                setDays(Number.isNaN(value) ? 0 : Math.floor(value));
+        </label>
+
+        {/* Controls sit outside the <label> so the label's implicit radio
+            activation cannot swallow the click on the input itself. */}
+        <div className="trash-cleanup-days-row">
+          <input
+            type="number"
+            min="1"
+            max={MAX_DAYS}
+            step="1"
+            inputMode="numeric"
+            value={days}
+            aria-label="Retention window in days"
+            onChange={(event) => {
+              const raw = event.target.value.trim();
+              if (raw === "") {
+                setDays("");
+                return;
+              }
+              const parsed = Number(raw);
+              setDays(
+                Number.isFinite(parsed)
+                  ? Math.min(Math.max(Math.floor(parsed), 0), MAX_DAYS)
+                  : "",
+              );
+            }}
+            disabled={busy || scope !== "older_than"}
+          />
+          <span>days old</span>
+        </div>
+
+        <div className="trash-cleanup-presets">
+          {RETENTION_PRESETS.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              className={`trash-cleanup-preset${days === preset ? " active" : ""}`}
+              disabled={busy || scope !== "older_than"}
+              onClick={() => {
+                setScope("older_than");
+                setDays(preset);
               }}
-              onClick={(event) => event.preventDefault()}
-              disabled={scope !== "older_than"}
-            />
-            <span>days old</span>
-          </span>
-        </span>
-      </label>
+            >
+              {preset}d
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* Before a custom date */}
-      <label
+      <div
         className={`trash-cleanup-option${scope === "before" ? " selected" : ""}`}
       >
-        <input
-          type="radio"
-          name="trash-cleanup-scope"
-          checked={scope === "before"}
-          onChange={() => setScope("before")}
-        />
-        <Calendar size={16} className="trash-cleanup-option-icon" />
-        <span className="trash-cleanup-option-text">
-          <span className="trash-cleanup-option-title">
-            Records trashed before a custom date
+        <label className="trash-cleanup-option-head">
+          <input
+            type="radio"
+            name="trash-cleanup-scope"
+            checked={scope === "before"}
+            onChange={() => setScope("before")}
+          />
+          <Calendar size={16} className="trash-cleanup-option-icon" />
+          <span className="trash-cleanup-option-text">
+            <span className="trash-cleanup-option-title">
+              Records trashed before a custom date
+            </span>
+            <span className="trash-cleanup-option-hint">
+              Deletes everything trashed strictly before that day.
+            </span>
           </span>
-          <span className="trash-cleanup-option-hint">
-            Deletes everything trashed strictly before that day.
-          </span>
-          <span className="trash-cleanup-days-row">
-            <input
-              type="date"
+        </label>
+
+        {/* Only mounted for the active scope: the shared DatePicker has no
+            disabled state, and an always-open picker inside an unselected
+            option is confusing. Its popup portals at a higher z-index than
+            this dialog, so it is not clipped. */}
+        {scope === "before" && (
+          <div className="trash-cleanup-days-row trash-cleanup-date-row">
+            <DatePicker
+              name="trashCleanupBefore"
               value={before}
-              max={new Date().toISOString().slice(0, 10)}
               onChange={(event) => setBefore(event.target.value)}
-              onClick={(event) => event.preventDefault()}
-              disabled={scope !== "before"}
+              placeholder="Pick a cutoff date"
+              defaultDate={new Date()}
+              forceBelow
+              allowClear
             />
-          </span>
-        </span>
-      </label>
+          </div>
+        )}
+      </div>
     </>
   );
 
@@ -217,8 +276,7 @@ export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
           <div>
             <h2 className="trash-cleanup-title">Clean up Trash Bin</h2>
             <p className="trash-cleanup-subtitle">
-              Permanently removes records and all their service history. This
-              cannot be undone.
+              This action is IRREVERSIBLE. Permanently removes records and all their service history. These records cannot be recovered once deleted.
             </p>
           </div>
         </div>
@@ -240,7 +298,7 @@ export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
           ) : preview ? (
             <>
               <span className="trash-cleanup-preview-count">
-                <strong>{countLabel}</strong> will be permanently deleted —{" "}
+                <strong>{countLabel}</strong> will be PERMANENTLY DELETED —{" "}
                 {preview.summary}.
               </span>
               {preview.samples?.length > 0 && (
@@ -255,10 +313,17 @@ export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
           ) : null}
         </div>
 
+        {preview && preview.count > 0 && (
+          <div className="trash-cleanup-warning">
+            <AlertTriangle size={16} />
+            <strong>WARNING: This is a destructive operation. Data cannot be recovered.</strong>
+          </div>
+        )}
+
         {/* ── TYPE-TO-CONFIRM ── */}
         <label className="trash-cleanup-confirm-row">
           <span>
-            Type <strong>{CONFIRM_WORD}</strong> to confirm
+            Type <strong>{CONFIRM_WORD}</strong> to acknowledge this irreversible action
           </span>
           <input
             ref={inputRef}
@@ -283,12 +348,20 @@ export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
             type="button"
             className="trash-cleanup-btn trash-cleanup-btn-danger"
             disabled={!isConfirmed || busy || previewing || count === 0}
-            onClick={onConfirm}
+            onClick={() => {
+              const payload =
+                scope === "older_than"
+                  ? { scope, days }
+                  : scope === "before"
+                    ? { scope, before }
+                    : { scope: "all" };
+              onConfirm(payload);
+            }}
           >
             <Trash2 size={14} />
             {busy
               ? "Deleting…"
-              : `Delete ${count > 0 ? count : ""} ${count === 1 ? "record" : "records"} forever`}
+              : `Permanently Delete ${count > 0 ? count : ""} ${count === 1 ? "record" : "records"}`}
           </button>
         </div>
       </div>

@@ -361,6 +361,7 @@ exports.addPreviousServiceRecordsRules = [
   optionalTextRule('records.*.employmentStatusName', 'Employment status name', 128),
   optionalIntegerRule('records.*.placeOfAssignmentId', 'Place of assignment'),
   optionalTextRule('records.*.placeOfAssignment', 'Place of assignment', NAME_MAX),
+  optionalTextRule('records.*.station', 'Station / Place of Assignment', NAME_MAX),
   optionalTextRule('records.*.leaveWithoutPay', 'Leave without pay', 64),
   isoDateRule('records.*.separationDate', 'separation date'),
   optionalTextRule('records.*.separationCause', 'Separation cause', NAME_MAX),
@@ -401,6 +402,11 @@ exports.updateServiceRecordRules = [
   optionalTextRule('designation', 'Designation', NAME_MAX),
   optionalIntegerRule('employment_status_id', 'Employment status'),
   salaryRule('salary'),
+  // The Service Record's Station / Place of Assignment is stored in
+  // service_record.station_name — a separate column from the Plantilla
+  // Information's place_assignment_id / place_name. Accept 'station' as the
+  // canonical key and keep 'place_name' as a backward-compatible fallback.
+  optionalTextRule('station', 'Station / Place of Assignment', NAME_MAX),
   optionalTextRule('place_name', 'Place of assignment', NAME_MAX),
   optionalTextRule('leave_without_pay', 'Leave without pay', 64),
   isoDateRule('separation_date', 'separation date'),

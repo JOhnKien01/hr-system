@@ -9,7 +9,9 @@
     "start": "node server.js",
     "reset": "node scripts/resetData.js",
     "reset:all": "node scripts/resetData.js --all",
-    "reset:dry": "node scripts/resetData.js --dry-run"
+    "reset:dry": "node scripts/resetData.js --dry-run",
+    "seed": "node scripts/batchSeed.js",
+    "seed:dry": "node scripts/batchSeed.js --dry-run"
   },
   "keywords": [
     "hr",
