@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import DashboardLoader from "../components/DashboardLoader";
+import BirthdayCalendar from "../components/BirthdayCalendar";
+import FilterDropdown from "../components/FilterDropdown";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 
 import { Users, UserCheck, Briefcase, TrendingUp } from "lucide-react";
@@ -29,7 +31,7 @@ import {
 
 import { Bar, Doughnut } from "react-chartjs-2";
 
-import { getDashboardStats } from "../api/employeeApi";
+import { getAllEmployees, getDashboardStats } from "../api/employeeApi";
 
 import "../styles/pages/Dashboard.css";
 
@@ -60,6 +62,44 @@ export default function Dashboard() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // Place-of-assignment filter for birthdays. The birthday payload has no
+  // place field, so personnel_id -> place_name is looked up once from the
+  // existing /employees endpoint (no backend changes).
+  const [employeePlaces, setEmployeePlaces] = useState({});
+  const [placeFilter, setPlaceFilter] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    getAllEmployees()
+      .then((rows) => {
+        if (cancelled) return;
+        const map = {};
+        rows.forEach((row) => {
+          if (row.place_name) map[row.employee_id] = row.place_name;
+        });
+        setEmployeePlaces(map);
+      })
+      .catch(() => {
+        // Optional enrichment — the dashboard still works without it.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const placeFilterOptions = useMemo(
+    () =>
+      [...new Set(Object.values(employeePlaces))]
+        .sort()
+        .map((place) => ({ value: place, label: place })),
+    [employeePlaces],
+  );
+
+  const filteredBirthdays = useMemo(() => {
+    if (!placeFilter) return upcomingBirthdays;
+    return upcomingBirthdays.filter((b) => employeePlaces[b.id] === placeFilter);
+  }, [upcomingBirthdays, placeFilter, employeePlaces]);
 
   // Loads dashboard stats. Pass { silent: true } for background auto-refresh
   // polls so they don't show the loader or replace live data with an error.
@@ -206,6 +246,21 @@ export default function Dashboard() {
             </div>
 
             <div className="dashboard-grid">
+              <div className="dashboard-card birthday-card">
+                <div className="card-header">
+                  <h3>Upcoming Birthdays</h3>
+                  <div className="birthday-header-actions">
+                    <FilterDropdown
+                      label="Places of Assignment"
+                      value={placeFilter}
+                      onChange={setPlaceFilter}
+                      options={placeFilterOptions}
+                    />
+                  </div>
+                </div>
+                <BirthdayCalendar birthdays={filteredBirthdays} />
+              </div>
+
               <div className="dashboard-card">
                 <div className="card-header">
                   <h3>Employee Status</h3>
@@ -287,31 +342,6 @@ export default function Dashboard() {
                       },
                     }}
                   />
-                </div>
-              </div>
-
-              <div className="dashboard-card">
-                <div className="card-header">
-                  <h3>Upcoming Birthdays</h3>
-                  <span>Next 6</span>
-                </div>
-                <div className="list-group">
-                  {upcomingBirthdays.length > 0 ? (
-                    upcomingBirthdays.map((employee) => (
-                      <div className="list-item" key={employee.id}>
-                        <span className="list-avatar list-avatar-birthday">
-                          {getInitials(employee.name)}
-                        </span>
-                        <div>
-                          <h4>{employee.name}</h4>
-                          <p>{employee.position}</p>
-                        </div>
-                        <span className="list-item-date">{employee.date}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="empty-list">No upcoming birthdays.</div>
-                  )}
                 </div>
               </div>
 
