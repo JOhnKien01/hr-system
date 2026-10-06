@@ -51,7 +51,8 @@ ChartJS.register(
 export default function Dashboard() {
   const [statistics, setStatistics] = useState({
     totalEmployees: 0,
-    permanent: 0,
+    officialCount: 0,
+    contractCount: 0,
     vacantPlantilla: 0,
     promotions: 0,
   });
@@ -230,7 +231,17 @@ export default function Dashboard() {
                 </div>
                 <div>
                   <span>Official Employees</span>
-                  <h2>{statistics.permanent}</h2>
+                  <h2>{statistics.officialCount}</h2>
+                </div>
+              </div>
+
+              <div className="stat-card">
+                <div className="stat-icon orange">
+                  <Briefcase size={30} />
+                </div>
+                <div>
+                  <span>Contract Employees</span>
+                  <h2>{statistics.contractCount}</h2>
                 </div>
               </div>
 
@@ -251,7 +262,7 @@ export default function Dashboard() {
                 <div>
                   <span>Promotions This Year</span>
                   <h2>{statistics.promotions}</h2>
-                </div>
+</div>
               </div>
             </div>
 
