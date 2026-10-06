@@ -8,6 +8,7 @@ import SortDropdown from "../components/SortDropdown";
 import LoadStateMessage from "../components/LoadStateMessage";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
+import BulkActionBar from "../components/BulkActionBar";
 import SuccessModal from "../components/SuccessModal";
 import EmptyStateLabel from "../components/EmptyStateLabel";
 import {
@@ -95,8 +96,7 @@ export default function EmployeesPage() {
   const [employeeToDelete, setEmployeeToDelete] = useState(null);
 
   // Pending single-row delete dialog — separate flag so the shared
-  // ArchiveConfirmDialog can serve both the bulk (checkbox) flow and
-  // the per-row (hover trash icon) flow with the right count.
+  // ArchiveConfirmDialog can serve both the per-row (hover trash icon) flow.
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   // ── ARCHIVE (preserves the record as historical data) ──
@@ -104,21 +104,17 @@ export default function EmployeesPage() {
   // data + service history and are restorable from the Archive page.
   const [employeeToArchive, setEmployeeToArchive] = useState(null);
   const [showArchiveRowConfirm, setShowArchiveRowConfirm] = useState(false);
-  const [showBulkArchiveConfirm, setShowBulkArchiveConfirm] = useState(false);
   const [archivingRow, setArchivingRow] = useState(false);
 
   // ==========================================
-  // MULTIPLE ARCHIVE STATE
+  // MULTIPLE SELECTION STATE
   //
   // selectedIds holds every checked employee.
-  // The bulk bar only appears once at least one
-  // row is selected, so the page looks unchanged
-  // during normal browsing.
+  // The BulkActionBar appears once at least one
+  // row is selected.
   // ==========================================
 
   const [selectedIds, setSelectedIds] = useState(() => new Set());
-
-  const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
 
   const [archivingSelected, setArchivingSelected] = useState(false);
 
@@ -361,6 +357,49 @@ export default function EmployeesPage() {
     setShowBulkArchiveConfirm(false);
 
     setArchiveResult({ action: "archive", archived: archivedIds.length, failed: failedIds.length });
+  };
+
+  // ==========================================
+  // BULK DELETE — moves selected records to Trash Bin
+  // ==========================================
+
+  const confirmBulkDelete = async () => {
+    const targetIds = Array.from(selectedIds);
+
+    setArchivingSelected(true);
+    setDeletingIds((prev) => new Set([...prev, ...targetIds]));
+
+    const deletedIds = [];
+    const failedIds = [];
+
+    for (const employeeId of targetIds) {
+      try {
+        // Move to Trash Bin server-side.
+        await trashEmployee(employeeId);
+        deletedIds.push(employeeId);
+      } catch (err) {
+        console.error(`Failed to move employee ${employeeId} to Trash Bin:`, err);
+        failedIds.push(employeeId);
+      }
+    }
+
+    setEmployees((currentEmployees) =>
+      currentEmployees.filter(
+        (employee) => !deletedIds.includes(employee.employee_id),
+      ),
+    );
+
+    setDeletingIds((prev) => {
+      const next = new Set(prev);
+      targetIds.forEach((employeeId) => next.delete(employeeId));
+      return next;
+    });
+
+    setSelectedIds(new Set(failedIds));
+
+    setArchivingSelected(false);
+
+    setArchiveResult({ action: "delete", archived: deletedIds.length, failed: failedIds.length });
   };
 
   // ==========================================
@@ -835,54 +874,31 @@ export default function EmployeesPage() {
             />
 
             {/* ==================================
-              BULK ARCHIVE BAR
+                BULK ACTION BAR — floating bottom bar
             ================================== */}
 
-            {selectedCount > 0 && (
-              <div className="employees-bulk-bar">
-                <span className="employees-bulk-count">
-                  {selectedCount} selected
-                </span>
-
-                <div className="employees-bulk-actions">
-                  <button
-                    type="button"
-                    className="employees-bulk-clear"
-                    onClick={clearSelection}
-                    disabled={archivingSelected}
-                  >
-                    <X size={15} />
-                    Clear
-                  </button>
-
-                  {/* Archive selected — historical preservation */}
-                  <button
-                    type="button"
-                    className="employees-bulk-archive employees-bulk-archive-btn"
-                    onClick={() => setShowBulkArchiveConfirm(true)}
-                    disabled={archivingSelected}
-                  >
-                    <Archive size={15} />
-                    {archivingSelected
-                      ? "Archiving…"
-                      : `Archive ${selectedCount}`}
-                  </button>
-
-                  {/* Delete selected — moves to the Trash Bin */}
-                  <button
-                    type="button"
-                    className="employees-bulk-archive"
-                    onClick={() => setShowArchiveConfirm(true)}
-                    disabled={archivingSelected}
-                  >
-                    <Trash2 size={15} />
-                    {archivingSelected
-                      ? "Deleting…"
-                      : `Delete ${selectedCount}`}
-                  </button>
-                </div>
-              </div>
-            )}
+            <BulkActionBar
+              open={selectedCount > 0}
+              count={selectedCount}
+              itemLabel="employee record"
+              itemLabelPlural="employee records"
+              onClear={clearSelection}
+              busy={archivingSelected}
+              actions={[
+                {
+                  icon: Archive,
+                  label: "Archive",
+                  className: "bulk-bar-archive-btn",
+                  onClick: confirmBulkArchive,
+                },
+                {
+                  icon: Trash2,
+                  label: "Move to Trash",
+                  className: "bulk-bar-destructive",
+                  onClick: confirmBulkDelete,
+                },
+              ]}
+            />
 
             {/* ==================================
               ERROR
@@ -937,50 +953,33 @@ export default function EmployeesPage() {
           ================================== */}
 
             <ArchiveConfirmDialog
-              open={showArchiveConfirm || showDeleteConfirm}
-              count={showDeleteConfirm ? 1 : selectedCount}
+              open={showDeleteConfirm}
+              count={1}
               itemLabel="employee record"
               itemLabelPlural="employee records"
-              title={
-                showDeleteConfirm
-                  ? `Move ${employeeToDelete?.full_name ?? "employee"} to Trash?`
-                  : `Move ${selectedCount} ${
-                      selectedCount === 1 ? "employee record" : "employee records"
-                    } to Trash?`
-              }
+              title="Move this record to the Trash Bin?"
               bodyText={
-                showDeleteConfirm && employeeToDelete
-                  ? `${employeeToDelete.full_name} will be moved to the Trash Bin. You can restore the record, or delete it permanently, from there.`
-                  : `${selectedCount} ${
-                      selectedCount === 1 ? "record" : "records"
-                    } will be moved to the Trash Bin. You can restore ${
-                      selectedCount === 1 ? "it" : "them"
-                    }, or delete ${
-                      selectedCount === 1 ? "it" : "them"
-                    } permanently, from there.`
+                employeeToDelete
+                  ? `${employeeToDelete.full_name || "This record"} will be moved to the Trash Bin. You can restore it later, or delete it permanently from there.`
+                  : ""
               }
               confirmWord="trash"
               confirmLabel="Move to Trash"
-              badgeLabel="Trash"
+              badgeLabel="TRASH"
               busyLabel="Moving to Trash…"
               actionType="delete"
-              busy={showDeleteConfirm ? false : archivingSelected}
-              personName={showDeleteConfirm ? employeeToDelete?.full_name : undefined}
+              busy={false}
+              personName={employeeToDelete?.full_name}
               personLabel="Employee"
               onConfirm={() => {
-                if (showDeleteConfirm) {
-                  if (employeeToDelete) {
-                    handleDeleteEmployee(employeeToDelete.employee_id);
-                  }
-                  setShowDeleteConfirm(false);
-                  setEmployeeToDelete(null);
-                } else {
-                  confirmArchiveSelected();
+                if (employeeToDelete) {
+                  handleDeleteEmployee(employeeToDelete.employee_id);
                 }
+                setShowDeleteConfirm(false);
+                setEmployeeToDelete(null);
               }}
               onCancel={() => {
                 setShowDeleteConfirm(false);
-                setShowArchiveConfirm(false);
                 setEmployeeToDelete(null);
               }}
             />
@@ -1020,29 +1019,6 @@ export default function EmployeesPage() {
                 setShowArchiveRowConfirm(false);
                 setEmployeeToArchive(null);
               }}
-            />
-
-            {/* ==================================
-              BULK ARCHIVE VERIFICATION
-              (checkbox selection → Archive)
-          ================================== */}
-
-            <ArchiveConfirmDialog
-              open={showBulkArchiveConfirm}
-              count={selectedCount}
-              itemLabel="employee record"
-              itemLabelPlural="employee records"
-              title={`Archive ${selectedCount} ${
-                selectedCount === 1 ? "employee record" : "employee records"
-              }?`}
-              bodyText={`They will be moved to the Archive with all information and service history preserved, and can be restored to the active list at any time.`}
-              confirmWord="archive"
-              confirmLabel="Archive"
-              busyLabel="Archiving…"
-              actionType="archive"
-              busy={archivingSelected}
-              onConfirm={confirmBulkArchive}
-              onCancel={() => setShowBulkArchiveConfirm(false)}
             />
           </div>
         </div>
