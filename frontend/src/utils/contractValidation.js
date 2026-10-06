@@ -28,6 +28,7 @@ const FIELD_LABELS = {
   employment_status_name: "Employment status",
   contract_start: "Contract start date",
   contract_end: "Contract end date",
+  eligibility: "Eligibility",
 };
 
 const REQUIRED_FIELDS = new Set([
@@ -40,6 +41,7 @@ const REQUIRED_FIELDS = new Set([
   "employment_status_name",
   "contract_start",
   "contract_end",
+  // eligibility is optional (same as Official employees)
 ]);
 
 const SEX_OPTIONS = ["Male", "Female"];
@@ -185,6 +187,16 @@ export function validateContractField(name, value, formData = {}) {
       return "";
     }
 
+    case "eligibility": {
+      // Optional — only sanity-check the value when one is provided.
+      if (!trimmed) return "";
+      if (trimmed.length > 150)
+        return `${label} must be 150 characters or fewer.`;
+      if (!/[A-Za-z0-9]/.test(trimmed))
+        return `${label} appears to be invalid.`;
+      return "";
+    }
+
     default:
       return "";
   }
@@ -207,6 +219,7 @@ const VALIDATION_ORDER = [
   "employment_status_name",
   "contract_start",
   "contract_end",
+  "eligibility",
 ];
 
 /**
@@ -264,6 +277,7 @@ const SERVER_FIELD_ALIASES = {
   engagementDate: "contract_start",
   dateHired: "contract_start",
   separationDate: "contract_end",
+  eligibility: "eligibility",
 };
 
 /**

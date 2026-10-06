@@ -173,6 +173,8 @@ export default function ContractServiceAddForm({
     contract_end: "",
 
     employment_status_name: "",
+
+    eligibility: "",
   });
 
   const [error, setError] = useState("");
@@ -697,6 +699,33 @@ export default function ContractServiceAddForm({
                 onChange={handleChange}
                 error={fieldErrors.contract_end}
               />
+
+            </div>
+
+            {/* ELIGIBILITY */}
+            <div className="contract-service-form-row">
+
+              <label
+                className={`field${
+                  fieldErrors.eligibility ? " field-invalid" : ""
+                }`}
+              >
+                <input
+                  type="text"
+                  name="eligibility"
+                  value={formData.eligibility}
+                  onChange={handleChange}
+                  placeholder="e.g. Career Service Professional"
+                  maxLength={150}
+                />
+                <span className="field-label">Eligibility</span>
+                {fieldErrors.eligibility && (
+                  <span className="field-error-icon" tabIndex={0}>
+                    <AlertCircle size={16} />
+                    <span className="field-error-tooltip">{fieldErrors.eligibility}</span>
+                  </span>
+                )}
+              </label>
 
             </div>
           </section>
