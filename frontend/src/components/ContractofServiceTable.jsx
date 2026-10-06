@@ -1,4 +1,4 @@
-import { Archive, Eye, FileText, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, Check, Eye, FileText, RotateCcw, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { formatDisplayDate } from "../utils/date";
@@ -10,6 +10,15 @@ import "../styles/components/Sorting.css";
 
 import "../styles/components/ContractServiceTable.css";
 
+// Check icon for selected checkbox (matches EmployeeRow pattern)
+function CheckboxCheckIcon() {
+  return (
+    <span className="checkbox-check-icon" aria-hidden="true">
+      <Check size={10} strokeWidth={4} color="white" />
+    </span>
+  );
+}
+
 export default function ContractServiceTable({
     data = [],
     loading = false,
@@ -20,6 +29,9 @@ export default function ContractServiceTable({
     onRestore,
     sortConfig = null,
     onSort,
+    selectedIds,
+    onToggleSelect,
+    onToggleSelectAll,
 }) {
     const navigate = useNavigate();
 
@@ -66,6 +78,9 @@ export default function ContractServiceTable({
             </th>
         );
     };
+    // Selection state (only on default variant)
+    const showSelection = !isArchive && !isTrash;
+    const allVisibleSelected = showSelection && data.length > 0 && data.every((c) => selectedIds?.has(c.employee_id));
 
     // =====================================================
     // OPEN CONTRACT PROFILE
@@ -87,14 +102,20 @@ export default function ContractServiceTable({
         );
     };
 
-    // =====================================================
-    // LOADING
-    // =====================================================
-
     const handleRestoreClick = (employee) => {
         if (!isArchive && !isTrash) return;
 
         onRestore?.(employee);
+    };
+
+    const handleSelectChange = (event, employeeId) => {
+        event.stopPropagation();
+        onToggleSelect?.(employeeId);
+    };
+
+    const handleSelectAll = (event) => {
+        event.stopPropagation();
+        onToggleSelectAll?.(!allVisibleSelected);
     };
 
     // =====================================================
@@ -131,10 +152,45 @@ export default function ContractServiceTable({
                     }
                 >
 
+                    <colgroup>
+                        {showSelection && <col className="col-select" />}
+                        <col className="col-name" />
+                        {!isArchive && !isTrash && <col className="col-sex" />}
+                        {!isArchive && !isTrash && <col className="col-civil" />}
+                        {(isArchive || isTrash) && <col className="col-type" />}
+                        <col className="col-date" />
+                        {(isArchive || isTrash) && <col className="col-sep" />}
+                        {!isArchive && !isTrash && <col className="col-status" />}
+                        {(isArchive || isTrash) && <col className="col-archived" />}
+                        <col className="col-action" />
+                    </colgroup>
+
                     <thead>
+
                         <tr>
 
                             {renderHeader("Full Name", "full_name")}
+                            {showSelection && (
+                                <th className="employee-select-header">
+
+                                    <span className="employee-checkbox-wrap">
+                                        <input
+                                            type="checkbox"
+                                            className="employee-checkbox"
+                                            checked={allVisibleSelected}
+                                            onChange={handleSelectAll}
+                                            aria-label={allVisibleSelected ? "Deselect all" : "Select all"}
+                                        />
+
+                                        {allVisibleSelected && <CheckboxCheckIcon />}
+                                    </span>
+
+                                </th>
+                            )}
+
+                            <th>
+                                Full Name
+                            </th>
 
                             {!isArchive && !isTrash && (
                                 renderHeader("Sex", "sex")
@@ -176,163 +232,156 @@ export default function ContractServiceTable({
                     <tbody>
 
     {data.length ? data.map((employee) => (
+    {data.map((employee, index) => {
 
-        <tr
-            key={employee.employee_id}
-            onClick={() =>
-                handleViewProfile(employee)
-            }
-            className={
-                isArchive
-                    ? "contract-service-clickable-row contract-service-archive-row"
-                    : "contract-service-clickable-row"
-            }
-        >
+        const isSelected = selectedIds?.has(employee.employee_id);
 
+        return (
 
-
-            <td>
-                {employee.full_name || "—"}
-            </td>
-
-
-            {!isArchive && !isTrash && (
-                <td>
-                    {employee.sex || "—"}
-                </td>
-            )}
+            <tr
+                key={employee.employee_id}
+                onClick={() =>
+                    handleViewProfile(employee)
+                }
+                className={
+                    "contract-service-row" +
+                    (isSelected ? " employee-row-selected" : "") +
+                    (isArchive
+                        ? " contract-service-archive-row"
+                        : "")
+                }
+            >
 
 
-            {!isArchive && !isTrash && (
-                <td>
-                    {employee.civil_status || "—"}
-                </td>
-            )}
-
-
-            {(isArchive || isTrash) && (
-                <td>
-                    <span
-                        className={`contract-service-status contract-type-${
-                            employee.employment_status_name
-                                ?.toLowerCase()
-                                .replace(/\s+/g, "-") || ""
-                        }`}
+                {showSelection && (
+                    <td
+                        className="employee-select-cell"
+                        onClick={(e) => handleSelectChange(e, employee.employee_id)}
+                        onContextMenu={(event) => event.stopPropagation()}
                     >
-                        {employee.employment_status_name || "—"}
-                    </span>
-                </td>
-            )}
 
+                        <div className="employee-select-wrap">
 
-            <td>
-                {formatDisplayDate(employee.engagement_date) || "—"}
-            </td>
+                            <span className="employee-checkbox-wrap">
+                                <input
+                                    type="checkbox"
+                                    className="employee-checkbox"
+                                    checked={isSelected}
+                                    onChange={(e) => handleSelectChange(e, employee.employee_id)}
+                                    aria-label={`Select ${employee.full_name || "contract"}`}
+                                />
 
+                                {isSelected && <CheckboxCheckIcon />}
+                            </span>
 
-            {(isArchive || isTrash) && (
-                <td>
-                    {formatDisplayDate(employee.separation_date) || "—"}
-                </td>
-            )}
+                            {/* Row number next to the checkbox */}
+                            <span className="employee-row-number">
+                                {index + 1}
+                            </span>
 
-
-            {!isArchive && !isTrash && (
-                <td>
-
-                    <span
-                        className={`contract-service-status ${
-                            employee.employment_status_name
-                                ?.toLowerCase()
-                                .replace(/\s+/g, "-")
-                            }`}
-                        >
-                            {employee.employment_status_name || "—"}
-                        </span>
+                        </div>
 
                     </td>
                 )}
 
-
-            {(isArchive || isTrash) && (
                 <td>
-                    {formatDisplayDate(
-                        isTrash
-                            ? employee.trashed_at || employee.deleted_at
-                            : employee.archived_at,
-                    ) || "—"}
+                    {employee.full_name || "\u2014"}
                 </td>
-            )}
+
+                {!isArchive && !isTrash && (
+                    <td>
+                        {employee.sex || "\u2014"}
+                    </td>
+                )}
+
+                {!isArchive && !isTrash && (
+                    <td>
+                        {employee.civil_status || "\u2014"}
+                    </td>
+                )}
 
 
-            <td>
-
-                <div
-                    className="contract-service-table-actions"
-                    onClick={(event) =>
-                        event.stopPropagation()
-                    }
-                >
-
-                    {!isArchive && (
-                        <button
-                            type="button"
-                            className="contract-service-view-button"
-                            title="View Profile"
-                            onClick={() =>
-                                handleViewProfile(employee)
-                            }
+                {(isArchive || isTrash) && (
+                    <td>
+                        <span
+                            className={`contract-service-status contract-type-${
+                                employee.employment_status_name
+                                    ?.toLowerCase()
+                                    .replace(/\s+/g, "-") || ""
+                            }`}
                         >
-                            <Eye size={17} />
-                        </button>
-                    )}
+                            {employee.employment_status_name || "\u2014"}
+                        </span>
+                    </td>
+                )}
 
+
+                <td>
+                    {employee.engagement_date ? formatDisplayDate(employee.engagement_date) : "\u2014"}
+                </td>
+
+                {(isArchive || isTrash) && (
+                    <td>
+                        {employee.separation_date ? formatDisplayDate(employee.separation_date) : "\u2014"}
+                    </td>
+                )}
+
+                {!isArchive && !isTrash && (
+                    <td>
+                        {employee.employment_status_name || "\u2014"}
+                    </td>
+                )}
+
+                {(isArchive || isTrash) && (
+                    <td className="archive-date-col">
+                        {isTrash
+                            ? (employee.trashed_at || employee.deleted_at
+                                ? formatDisplayDate(employee.trashed_at || employee.deleted_at)
+                                : "\u2014")
+                            : (employee.archived_at
+                                ? formatDisplayDate(employee.archived_at)
+                                : "\u2014")}
+                    </td>
+                )}
+
+                <td className="contract-service-action-col">
 
                     {isArchive || isTrash ? (
-                        <>
-                            <button
-                                type="button"
-                                className="archive-restore-btn"
-                                title="Restore record"
-                                onClick={() =>
-                                    handleRestoreClick(employee)
-                                }
-                            >
-                                <RotateCcw size={15} />
-                                <span>Restore</span>
-                            </button>
-
-                            {isTrash && (
-                                <button
-                                    type="button"
-                                    className="contract-service-delete-button"
-                                    title="Delete forever"
-                                    onClick={() =>
-                                        onDelete?.(employee)
-                                    }
-                                >
-                                    <Trash2 size={17} />
-                                </button>
-                            )}
-                        </>
+                        <button
+                            type="button"
+                            className="contract-service-restore-button"
+                            onClick={() => handleRestoreClick(employee)}
+                            title="Restore"
+                        >
+                            <RotateCcw size={17} strokeWidth={2.5} />
+                        </button>
                     ) : (
                         <button
                             type="button"
                             className="contract-service-delete-button"
                             title="Move to Trash Bin"
-                            onClick={() =>
-                                onDelete?.(employee)
-                            }
+                            onClick={() => onDelete?.(employee)}
                         >
-                            <Trash2 size={17} />
+                            <Trash2 size={17} strokeWidth={2.5} />
                         </button>
                     )}
 
-                </div>
+                    {isTrash && (
+                        <button
+                            type="button"
+                            className="contract-service-delete-button"
+                            title="Delete forever"
+                            onClick={() => onDelete?.(employee)}
+                        >
+                            <Trash2 size={17} strokeWidth={2.5} />
+                        </button>
+                    )}
 
-            </td>
+                </td>
 
-        </tr>
+            </tr>
+
+        );
 
     )) : (
         <tr>
@@ -344,8 +393,9 @@ export default function ContractServiceTable({
             </td>
         </tr>
     )}
+    })}
 
-</tbody>
+                    </tbody>
 
                 </table>
 
