@@ -27,6 +27,7 @@ export default function EmployeeRow({
   deleteLabel,
   onArchive,
   showSelection = false,
+  selectionMode = false,
 }) {
 
   const isArchive = variant === "archive";
@@ -44,7 +45,16 @@ export default function EmployeeRow({
 
   const handleRowClick = () => {
 
-    if (isDeleting || isArchive || isTrash) {
+    if (isDeleting) {
+      return;
+    }
+
+    if (selectionMode && onToggleSelect) {
+      onToggleSelect(row.employee_id);
+      return;
+    }
+
+    if (isArchive || isTrash) {
       return;
     }
 
@@ -52,6 +62,12 @@ export default function EmployeeRow({
       `/employee/${row.employee_id}`
     );
 
+  };
+
+  const handleProfileClick = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    navigate(`/employee/${row.employee_id}`);
   };
 
 
@@ -224,11 +240,26 @@ export default function EmployeeRow({
 
         <td
           key={`${row.employee_id}-${column.key}`}
+          className={
+            column.key === "employment_status_name"
+              ? "employee-status-cell"
+              : undefined
+          }
         >
 
-          {column.render
-            ? column.render(row)
-            : row[column.key]}
+          {column.key === "full_name" && !isArchive && !isTrash ? (
+            <button
+              type="button"
+              className="employee-name-link"
+              onClick={handleProfileClick}
+            >
+              {column.render ? column.render(row) : row[column.key]}
+            </button>
+          ) : column.render ? (
+            column.render(row)
+          ) : (
+            row[column.key]
+          )}
 
         </td>
 
