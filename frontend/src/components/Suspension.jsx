@@ -1,4 +1,7 @@
+import { ShieldOff } from "lucide-react";
+
 import DatePicker from "./DatePicker";
+import EmptyState from "./EmptyState";
 import "../styles/components/Suspension.css";
 
 export default function Suspension({
@@ -281,9 +284,11 @@ export default function Suspension({
             ================================================== */}
 
         {suspensionHistory.length === 0 ? (
-          <div className="suspension-history-empty">
-            <span>No suspension history.</span>
-          </div>
+          <EmptyState
+            icon={ShieldOff}
+            title="No suspension history."
+            compact
+          />
         ) : (
 
           /* ==================================================

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import ConfirmDialog from "../components/ConfirmDialog";
+import EmptyState from "../components/EmptyState";
 import "../styles/pages/BackupRecovery.css";
 
 const initialBackups = [
@@ -216,8 +217,11 @@ export default function BackupRecoveryPage() {
                   {backups.length === 0 && (
                     <tr>
                       <td colSpan={6} className="backup-empty">
-                        <Inbox size={22} />
-                        No backups yet. Create one to get started.
+                        <EmptyState
+                          icon={Inbox}
+                          title="No backups yet. Create one to get started."
+                          compact
+                        />
                       </td>
                     </tr>
                   )}
@@ -307,8 +311,11 @@ export default function BackupRecoveryPage() {
                   {restoreLogs.length === 0 && (
                     <tr>
                       <td colSpan={5} className="backup-empty">
-                        <Inbox size={22} />
-                        No restore logs available.
+                        <EmptyState
+                          icon={History}
+                          title="No restore logs available."
+                          compact
+                        />
                       </td>
                     </tr>
                   )}
