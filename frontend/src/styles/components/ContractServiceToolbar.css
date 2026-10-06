@@ -16,6 +16,17 @@
     font-family: Arial, sans-serif;
 }
 
+.contract-service-toolbar-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.contract-service-toolbar-wrapper .contract-service-toolbar {
+    margin-bottom: 0;
+}
+
 
 /* ==========================================
    SEARCH
@@ -131,7 +142,7 @@
 
     border-radius: 24px;
 
-    overflow: hidden;
+    overflow: visible;
 
     transition:
         background 0.2s ease,
@@ -144,6 +155,33 @@
 
     box-shadow:
         0 0 0 3px rgba(59, 130, 246, 0.08);
+}
+
+.contract-service-sex-filter {
+    flex-basis: 160px;
+}
+
+.contract-service-status-filter {
+    flex-basis: 210px;
+}
+
+.contract-service-filter .filter-dropdown,
+.contract-service-filter .filter-dropdown-trigger {
+    width: 100%;
+    min-width: 0;
+    height: 48px;
+    box-sizing: border-box;
+}
+
+.contract-service-filter .filter-dropdown-trigger {
+    border: 0;
+    border-radius: 24px;
+    background: transparent;
+    font-size: 14px;
+}
+
+.contract-service-filter::after {
+    display: none;
 }
 
 
@@ -210,6 +248,8 @@
     min-width: 150px;
     width: auto;
     height: 48px;
+    padding-top: 0;
+    box-sizing: border-box;
     border-radius: 24px;
 }
 
@@ -220,6 +260,7 @@
 .contract-service-date-filter .date-picker-field,
 .contract-service-date-filter .date-picker-input-wrapper {
     width: 100%;
+    overflow: visible;
 }
 
 .contract-service-date-filter .date-picker-input {
@@ -242,9 +283,14 @@
 
 .contract-service-date-filter .date-picker-input:focus + .date-picker-label,
 .contract-service-date-filter .date-picker-input:not(:placeholder-shown) + .date-picker-label {
-    left: 18px;
-    color: var(--text-primary);
-    background: var(--bg-secondary);
+    top: 2px;
+    left: 20px;
+    transform: translateY(-50%);
+    padding: 1px 5px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: #185fa5;
+    background: #d8e2f6;
 }
 
 .contract-service-date-filter .date-picker-input:focus {

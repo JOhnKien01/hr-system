@@ -1,7 +1,8 @@
 import "../styles/pages/ContractOfService.css";
 import "../styles/components/ContractServiceToolbar.css";
+import "../styles/components/EmployeeToolbar.css";
 import DatePicker from "../components/DatePicker";
-import { cleanDisplayLabel } from "../utils/display";
+import FilterDropdown from "./FilterDropdown";
 
 export default function ContractofServiceToolbar({
   search,
@@ -17,14 +18,39 @@ export default function ContractofServiceToolbar({
   statusOptions = [],
   sexOptions = [],
 }) {
+  const activeFilters = [
+    search && { key: "search", label: search, clear: () => setSearch("") },
+    sex && { key: "sex", label: sex, clear: () => setSex("") },
+    status && { key: "status", label: status, clear: () => setStatus("") },
+    dateHiredFrom && {
+      key: "dateHiredFrom",
+      label: `Date Hired From: ${dateHiredFrom}`,
+      clear: () => setDateHiredFrom(""),
+    },
+    dateHiredTo && {
+      key: "dateHiredTo",
+      label: `Date Hired To: ${dateHiredTo}`,
+      clear: () => setDateHiredTo(""),
+    },
+  ].filter(Boolean);
+
+  const resetFilters = () => {
+    setSearch("");
+    setSex("");
+    setStatus("");
+    setDateHiredFrom("");
+    setDateHiredTo("");
+  };
+
   return (
-    <div className="contract-service-toolbar">
+    <div className="contract-service-toolbar-wrapper">
+      <div className="contract-service-toolbar">
 
       {/* ==========================================
           SEARCH
       ========================================== */}
 
-      <div className="contract-service-search">
+      <div className="contract-service-search employees-search-wrap">
         <input
           type="text"
           className="contract-service-search-input"
@@ -39,41 +65,29 @@ export default function ContractofServiceToolbar({
           SEX FILTER
       ========================================== */}
 
-      <div className="contract-service-filter">
-        <select
+      <div className="contract-service-filter contract-service-sex-filter">
+        <FilterDropdown
+          label="Sex"
           value={sex}
-          onChange={(e) => setSex(e.target.value)}
-          className="contract-service-filter-select"
-        >
-          <option value="">Sex</option>
-          {sexOptions.map((item) => (
-            <option key={item} value={item}>
-              {cleanDisplayLabel(item)}
-            </option>
-          ))}
-        </select>
+          onChange={setSex}
+          options={sexOptions.map((item) => ({ value: item, label: item }))}
+        />
       </div>
 
       {/* ==========================================
           STATUS FILTER
       ========================================== */}
 
-      <div className="contract-service-filter">
-        <select
+      <div className="contract-service-filter contract-service-status-filter">
+        <FilterDropdown
+          label="Employment Status"
           value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className="contract-service-filter-select"
-        >
-          <option value="">Employment Status</option>
-          {statusOptions.map((item) => (
-            <option
-              key={item.employment_status_name}
-              value={item.employment_status_name}
-            >
-              {cleanDisplayLabel(item.employment_status_name)}
-            </option>
-          ))}
-        </select>
+          onChange={setStatus}
+          options={statusOptions.map((item) => ({
+            value: item.employment_status_name,
+            label: item.employment_status_name,
+          }))}
+        />
       </div>
 
 
@@ -106,6 +120,24 @@ export default function ContractofServiceToolbar({
         />
       </div>
 
+        {activeFilters.length > 0 && (
+          <button type="button" className="employees-clear-all" onClick={resetFilters}>
+            Clear all ({activeFilters.length})
+          </button>
+        )}
+
+      </div>
+
+      {activeFilters.length > 0 && (
+        <div className="employees-active-chips">
+          {activeFilters.map((filter) => (
+            <button type="button" key={filter.key} className="employees-chip" onClick={filter.clear}>
+              {filter.label}
+              <span className="employees-chip-x">×</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
