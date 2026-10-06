@@ -761,7 +761,7 @@ export default function Navbar({ toggleSidebar }) {
 
             <div className="no-notifications">
 
-              <Bell size={38} />
+              <Bell size={30} strokeWidth={1.4} />
 
               <h4>
                 No notifications

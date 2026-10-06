@@ -1417,17 +1417,18 @@ const [promoting, setPromoting] = useState(false);
         count={1}
         itemLabel="employee record"
         itemLabelPlural="employee records"
-        title="Delete this employee?"
+        title="Move this employee to Trash?"
         bodyText={
           <>
             This will move the employee record to the Trash Bin. The record
-            and its related data will be excluded from all active lists but
-            can be restored by an administrator.
+            and its related data will be excluded from all active lists, but
+            you can restore it — or delete it permanently — from there.
           </>
         }
-        confirmWord="delete"
-        confirmLabel="Delete"
-        busyLabel="Deleting…"
+        confirmWord="trash"
+        confirmLabel="Move to Trash"
+        badgeLabel="Trash"
+        busyLabel="Moving to Trash…"
         actionType="delete"
         busy={deletingEmployee}
         personName={employee.fullName}

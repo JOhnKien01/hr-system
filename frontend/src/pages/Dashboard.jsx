@@ -4,6 +4,7 @@ import DashboardLoader from "../components/DashboardLoader";
 import BirthdayCalendar from "../components/BirthdayCalendar";
 import FilterDropdown from "../components/FilterDropdown";
 import LoadStateMessage from "../components/LoadStateMessage";
+import EmptyState from "../components/EmptyState";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 
 import { Users, UserCheck, Briefcase, TrendingUp } from "lucide-react";
@@ -374,7 +375,11 @@ export default function Dashboard() {
                       </div>
                     ))
                   ) : (
-                    <div className="empty-list">No recent promotions.</div>
+                    <EmptyState
+                      icon={TrendingUp}
+                      title="No recent promotions."
+                      compact
+                    />
                   )}
                 </div>
               </div>

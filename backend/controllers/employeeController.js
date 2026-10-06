@@ -56,6 +56,43 @@ async function findDuplicateTin(connection, tin, excludePersonnelId = null) {
   return fullName || true;
 }
 
+// Replaces an employee's eligibility with `value` (a free-text name).
+//
+// The reference row is reused when the exact name already exists, otherwise a
+// new one is created — matching how the Add form has always stored it. Any
+// previous link for the employee is dropped first, so one personnel row always
+// maps to at most one eligibility. An empty/absent value clears the link
+// without touching the shared reference table (other employees may use it).
+// Runs on the caller's connection so it commits or rolls back with the write.
+async function setEligibility(connection, personnelId, value) {
+  await connection.query(
+    'DELETE FROM personnel_eligibility WHERE personnel_id = ?',
+    [personnelId]
+  );
+
+  const name = value && String(value).trim() ? String(value).trim() : null;
+  if (!name) return;
+
+  const [[existing]] = await connection.query(
+    'SELECT eligibility_id FROM eligibility WHERE eligibility_name = ?',
+    [name]
+  );
+
+  let eligibilityId = existing?.eligibility_id;
+  if (!eligibilityId) {
+    const [created] = await connection.query(
+      'INSERT INTO eligibility (eligibility_name) VALUES (?)',
+      [name]
+    );
+    eligibilityId = created.insertId;
+  }
+
+  await connection.query(
+    'INSERT INTO personnel_eligibility (personnel_id, eligibility_id) VALUES (?, ?)',
+    [personnelId, eligibilityId]
+  );
+}
+
 // Builds the friendly duplicate-TIN validation error message.
 function duplicateTinError(duplicate) {
   return typeof duplicate === 'string' && duplicate
@@ -441,18 +478,7 @@ async function createOneEmployee(connection, b) {
     [personnelId, b.emailAddress || null, b.mobileNumber || null, b.residentialAddress || null]);
 
   // 3) Eligibility — reuse existing row or create a new one.
-  if (b.eligibility) {
-    const [[existing]] = await connection.query('SELECT eligibility_id FROM eligibility WHERE eligibility_name = ?', [b.eligibility]);
-    let eligibilityId = existing?.eligibility_id;
-    if (!eligibilityId) {
-      const [created] = await connection.query('INSERT INTO eligibility (eligibility_name) VALUES (?)', [b.eligibility]);
-      eligibilityId = created.insertId;
-    }
-    await connection.query(
-      'INSERT INTO personnel_eligibility (personnel_id, eligibility_id) VALUES (?, ?)',
-      [personnelId, eligibilityId]
-    );
-  }
+  await setEligibility(connection, personnelId, b.eligibility);
 
   // 4) Employment records: contract OR official with plantilla.
   // Contract hires may send either the camelCase payload the Addform uses
@@ -796,6 +822,13 @@ exports.updateEmployee = async (req, res) => {
         plantillaId: b.plantillaId,
       });
     }
+    // 3) Eligibility. Only touched when the key is present, so a caller that
+    // doesn't manage eligibility (partial update) leaves it untouched. An
+    // empty string clears the link.
+    if (Object.prototype.hasOwnProperty.call(b, 'eligibility')) {
+      await setEligibility(pool, req.params.id, b.eligibility);
+    }
+
     log.info('update_employee_ok', { employeeId: req.params.id, plantillaReassigned: Boolean(b.plantillaId) });
     res.json({ message: 'Employee updated successfully' });
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Flag, Ellipsis, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Flag, Ellipsis, Pencil, Plus, ScrollText, Trash2, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import "../styles/pages/Employees.css";
 import { deleteServiceRecord, getDropdownOptions, updateServiceRecord } from "../api/employeeApi";
@@ -10,6 +10,7 @@ import NotSpecified from "./NotSpecified";
 import ServiceComboField from "./ServiceComboField";
 import { CheckboxCheckIcon } from "./EmployeeRow";
 import DatePicker from "./DatePicker";
+import EmptyState from "./EmptyState";
 
 function toDateValue(value) {
   if (!value) return "";
@@ -664,9 +665,11 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
         </table>
 
         {records.length === 0 && (
-          <div className="empty-service-message">
-            No service record available.
-          </div>
+          <EmptyState
+            icon={ScrollText}
+            title="No service record available."
+            compact
+          />
         )}
 
         {contextMenu && (
