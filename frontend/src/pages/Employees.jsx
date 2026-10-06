@@ -4,7 +4,7 @@ import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
 import EmployeeToolbar from "../components/EmployeeToolbar";
 import EmployeeLoader from "../components/EmployeeLoader";
-import FilterDropdown from "../components/FilterDropdown";
+import SortDropdown from "../components/SortDropdown";
 import LoadStateMessage from "../components/LoadStateMessage";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
@@ -15,6 +15,7 @@ import {
   isEmptyStateText,
 } from "../utils/serviceRecord";
 import { cleanDisplayLabel, formatEmployeeName, employeeNameSortKey } from "../utils/display";
+import { nextSortConfig, sortDirectionConfig } from "../utils/tableSort";
 
 import { Archive, Trash2, X } from "lucide-react";
 
@@ -505,17 +506,7 @@ export default function EmployeesPage() {
   // ==========================================
 
   const handleSort = (columnKey) => {
-    setSortConfig((prev) => {
-      if (prev.key !== columnKey) {
-        return { key: columnKey, direction: "asc" };
-      }
-
-      if (prev.direction === "asc") {
-        return { key: columnKey, direction: "desc" };
-      }
-
-      return { key: null, direction: "asc" };
-    });
+    setSortConfig((previous) => nextSortConfig(previous, columnKey));
   };
 
   // Main sort control (stats row) writes to the SAME sortConfig the
@@ -528,16 +519,7 @@ export default function EmployeesPage() {
   };
 
   const handleSortDirToggle = () => {
-    setSortConfig((prev) => {
-      if (!prev.key) {
-        return { key: "full_name", direction: "asc" };
-      }
-
-      return {
-        key: prev.key,
-        direction: prev.direction === "asc" ? "desc" : "asc",
-      };
-    });
+    setSortConfig((previous) => sortDirectionConfig(previous, "full_name"));
   };
 
   const sortedEmployees = useMemo(() => {
@@ -822,40 +804,12 @@ export default function EmployeesPage() {
               Drives the same sortConfig as the table header arrows.
           ==================================== */}
 
-            <div className="employees-sort-control">
-              {sortConfig.key && (
-                <span className="employees-sort-label">Sort by:</span>
-              )}
-
-              <div className="employees-sort-group">
-                <FilterDropdown
-                  label="Sort by"
-                  value={sortConfig.key || ""}
-                  onChange={handleSortKeyChange}
-                  options={sortOptions}
-                />
-
-                <button
-                  type="button"
-                  className="employees-sort-dir"
-                  title={
-                    !sortConfig.key
-                      ? "Sort ascending by Employee Name"
-                      : sortConfig.direction === "asc"
-                        ? "Sorted ascending — click for descending"
-                        : "Sorted descending — click for ascending"
-                  }
-                  aria-label="Toggle sort direction"
-                  onClick={handleSortDirToggle}
-                >
-                  {sortConfig.key
-                    ? sortConfig.direction === "asc"
-                      ? "↑"
-                      : "↓"
-                    : "↕"}
-                </button>
-              </div>
-            </div>
+            <SortDropdown
+              options={sortOptions}
+              sortConfig={sortConfig}
+              onSortKeyChange={handleSortKeyChange}
+              onSortDirToggle={handleSortDirToggle}
+            />
           </div>
 
           {/* ====================================

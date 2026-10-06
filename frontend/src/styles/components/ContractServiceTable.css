@@ -412,33 +412,37 @@
 /* Column 1 — Full Name */
 .contract-service-table th:nth-child(1),
 .contract-service-table td:nth-child(1) {
-    width: 24%;
+    width: 19.4%;
 }
 
 /* Column 2 — Sex */
 .contract-service-table th:nth-child(2),
 .contract-service-table td:nth-child(2) {
-    width: 9%;
+    width: 19.4%;
 }
 
 /* Column 3 — Civil Status */
 .contract-service-table th:nth-child(3),
 .contract-service-table td:nth-child(3) {
-    width: 14%;
+    width: 19.4%;
 }
 
-/* Columns 4–5 — Date Hired / Employment Status */
+/* Column 4 — Date Hired */
 .contract-service-table th:nth-child(4),
-.contract-service-table td:nth-child(4),
+.contract-service-table td:nth-child(4) {
+    width: 19.4%;
+}
+
+/* Column 5 — Employment Status */
 .contract-service-table th:nth-child(5),
 .contract-service-table td:nth-child(5) {
-    width: 18%;
+    width: 19.4%;
 }
 
 /* Last column — action buttons */
 .contract-service-table th:last-child,
 .contract-service-table td:last-child {
-    width: 9%;
+    width: 3%;
 }
 
 .contract-service-table-actions {

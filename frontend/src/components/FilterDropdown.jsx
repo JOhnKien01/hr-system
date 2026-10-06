@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from "react";
 import { ChevronDown } from "lucide-react";
 import { cleanDisplayLabel } from "../utils/display";
 
+import "../styles/components/Sorting.css";
+
 // Lightweight custom dropdown for toolbar filters — a styled trigger button
 // plus a fully custom (non-native) options list, so it can actually be
 // rounded/themed, unlike a native <select>'s popup.

@@ -9,6 +9,7 @@ import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
 import TrashCleanupDialog from "../components/TrashCleanupDialog";
 import LoadStateMessage from "../components/LoadStateMessage";
+import SortDropdown from "../components/SortDropdown";
 
 import {
   getTrashedEmployees,
@@ -20,6 +21,11 @@ import {
 import {
   getTrashedContracts,
 } from "../api/contractApi";
+import {
+  nextSortConfig,
+  sortDirectionConfig,
+  sortRecords,
+} from "../utils/tableSort";
 
 import "../styles/pages/Archive.css";
 
@@ -45,22 +51,27 @@ const trashColumns = [
   {
     key: "plantilla_item_no",
     label: "Plantilla Item Number",
+    sortable: true,
   },
   {
     key: "position_title",
     label: "Position Title",
+    sortable: true,
   },
   {
     key: "full_name",
     label: "Full Name",
+    sortable: true,
   },
   {
     key: "operating_unit_name",
     label: "Operating Unit",
+    sortable: true,
   },
   {
     key: "place_name",
     label: "Place of Assignment",
+    sortable: true,
   },
 ];
 
@@ -68,6 +79,10 @@ export default function TrashBin() {
   const [activeTab, setActiveTab] = useState("employee");
 
   const [search, setSearch] = useState("");
+  const [sortConfig, setSortConfig] = useState({
+    key: null,
+    direction: "asc",
+  });
 
   // Bump to re-fetch both lists from the server (after restore/purge).
   const [refreshKey, setRefreshKey] = useState(0);
@@ -99,6 +114,21 @@ export default function TrashBin() {
   const [result, setResult] = useState(null);
 
   const isEmployeeTab = activeTab === "employee";
+
+  const handleSort = (columnKey) => {
+    setSortConfig((previous) => nextSortConfig(previous, columnKey));
+  };
+
+  const handleSortKeyChange = (key) => {
+    setSortConfig((previous) => ({
+      key: key || null,
+      direction: previous.key === key ? previous.direction : "asc",
+    }));
+  };
+
+  const handleSortDirToggle = () => {
+    setSortConfig((previous) => sortDirectionConfig(previous, "full_name"));
+  };
 
   // Selection helpers
   const handleToggleSelect = (employeeId) => {
@@ -164,6 +194,9 @@ export default function TrashBin() {
   // Each tab reads its own list; the count in the header follows.
   const records = isEmployeeTab ? employeeRecords : contractRecords;
 
+  // The page already owns this manual memoization; keep it explicit while
+  // adding the independent sort memo below.
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const visibleRecords = useMemo(() => {
     const searchValue = search.toLowerCase().trim();
 
@@ -176,6 +209,29 @@ export default function TrashBin() {
         record.position_title?.toLowerCase().includes(searchValue),
     );
   }, [records, search]);
+
+  const sortOptions = isEmployeeTab
+    ? [
+        ...trashColumns.map(({ key, label }) => ({ value: key, label })),
+        { value: "trashed_at", label: "Date Trashed" },
+      ]
+    : [
+        { value: "full_name", label: "Employee Name" },
+        { value: "employment_status_name", label: "Contract Type" },
+        { value: "engagement_date", label: "Date Hired" },
+        { value: "separation_date", label: "Date of Separation" },
+        { value: "trashed_at", label: "Date Trashed" },
+      ];
+
+  const sortedRecords = useMemo(
+    () =>
+      sortRecords(visibleRecords, sortConfig, (record, key) =>
+        key === "trashed_at"
+          ? record.trashed_at || record.deleted_at
+          : record[key],
+      ),
+    [visibleRecords, sortConfig],
+  );
 
   // ── BATCH RESTORE — Trash → Active (multiple records) ──
   const confirmBatchRestore = async () => {
@@ -332,6 +388,7 @@ export default function TrashBin() {
                 onClick={() => {
                   setActiveTab(tab.key);
                   setSearch("");
+                  setSortConfig({ key: null, direction: "asc" });
                 }}
               >
                 <Icon size={16} />
@@ -370,6 +427,36 @@ export default function TrashBin() {
             )}
           </div>
 
+          {isEmployeeTab && hasSelection && (
+            <div className="archive-toolbar-actions">
+              <span className="archive-selection-count">
+                {selectedIds.size} selected
+              </span>
+              <button
+                type="button"
+                className="archive-btn archive-btn-primary"
+                onClick={confirmBatchRestore}
+                disabled={batchRestoring}
+              >
+                <RotateCcw size={14} className={batchRestoring ? "archive-spin" : undefined} />
+                Restore {selectedIds.size}
+              </button>
+              <button
+                type="button"
+                className="archive-btn archive-btn-ghost"
+                onClick={() => setSelectedIds(new Set())}
+              >
+                <X size={13} />
+                Clear
+              </button>
+            </div>
+          )}
+
+          <SortDropdown
+            options={sortOptions}
+            sortConfig={sortConfig}
+            onSortKeyChange={handleSortKeyChange}
+            onSortDirToggle={handleSortDirToggle}
           <BulkActionBar
             open={isEmployeeTab && hasSelection}
             count={selectedIds.size}
@@ -404,7 +491,7 @@ export default function TrashBin() {
           ) : (
             <EmployeeTable
               columns={trashColumns}
-              data={visibleRecords}
+              data={sortedRecords}
               loading={employeeLoading}
               emptyMessage={
                 search
@@ -418,6 +505,8 @@ export default function TrashBin() {
               selectedIds={selectedIds}
               onToggleSelect={handleToggleSelect}
               onToggleSelectAll={handleToggleSelectAll}
+              sortConfig={sortConfig}
+              onSort={handleSort}
             />
           )
         ) : contractError ? (
@@ -428,16 +517,18 @@ export default function TrashBin() {
           />
         ) : (
           <ContractServiceTable
-            data={visibleRecords}
+             data={sortedRecords}
             loading={contractLoading}
             emptyMessage={
               search
                 ? "No trashed records match your search."
                 : "Trash Bin is empty."
             }
-            variant="trash"
-            onRestore={(record) => setRecordToRestore(record)}
-            onDelete={(record) => setRecordToPurge(record)}
+             variant="trash"
+             onRestore={(record) => setRecordToRestore(record)}
+             onDelete={(record) => setRecordToPurge(record)}
+             sortConfig={sortConfig}
+             onSort={handleSort}
           />
         )}
       </div>
