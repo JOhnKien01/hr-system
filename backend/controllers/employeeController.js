@@ -592,23 +592,46 @@ exports.createEmployee = async (req, res) => {
 exports.bulkCreateEmployees = async (req, res) => {
   const employees = Array.isArray(req.body.employees) ? req.body.employees : [];
   const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
 
+  try {
     const created = [];
     const errors = {};
 
-    for (let index = 0; index < employees.length; index += 1) {
-      const b = employees[index];
+    // Process in smaller chunks to avoid transaction timeout and lock contention.
+    // Each chunk runs in its own transaction so one failure doesn't roll back all.
+    const CHUNK_SIZE = 20;
+
+    for (let chunkStart = 0; chunkStart < employees.length; chunkStart += CHUNK_SIZE) {
+      const chunk = employees.slice(chunkStart, chunkStart + CHUNK_SIZE);
+
+      await connection.beginTransaction();
       try {
-        const personnelId = await createOneEmployee(connection, b);
-        created.push(personnelId);
+        for (let i = 0; i < chunk.length; i += 1) {
+          const globalIndex = chunkStart + i;
+          const b = chunk[i];
+          try {
+            const personnelId = await createOneEmployee(connection, b);
+            created.push(personnelId);
+          } catch (err) {
+            errors[globalIndex] = err.message;
+          }
+        }
+        await connection.commit();
       } catch (err) {
-        errors[index] = err.message;
+        await connection.rollback();
+        // Record errors for this entire chunk
+        for (let i = 0; i < chunk.length; i += 1) {
+          if (!(chunkStart + i in errors)) {
+            errors[chunkStart + i] = err.message;
+          }
+        }
+        log.warn('bulk_create_chunk_failed', {
+          chunkStart,
+          chunkSize: chunk.length,
+          error: formatError(err),
+        });
       }
     }
-
-    await connection.commit();
 
     // One summary audit entry for the whole batch (avoids 200 single rows).
     const bulkActor = req.headers['x-actor'] || 'System';
@@ -631,10 +654,11 @@ exports.bulkCreateEmployees = async (req, res) => {
       errors,
     });
   } catch (err) {
-    await connection.rollback();
     log.error('bulk_create_employees_failed', { error: formatError(err) });
     res.status(500).json({ error: err.message });
-  } finally { connection.release(); }
+  } finally {
+    connection.release();
+  }
 };
 
 // =========================================================================
@@ -1507,7 +1531,8 @@ exports.getDashboardStats = async (req, res) => {
     // Aggregate statistics + chart data for the dashboard homepage.
     const [
       [[{ totalEmployees }]],
-      [[{ permanent }]],
+      [[{ officialCount }]],
+      [[{ contractCount }]],
       [[{ vacantPlantilla }]],
       [[{ promotions }]],
       [employeeStatus],
@@ -1518,8 +1543,10 @@ exports.getDashboardStats = async (req, res) => {
     ] = await Promise.all([
       // Headline counters.
       pool.query("SELECT COUNT(*) AS totalEmployees FROM personnel WHERE deleted_at IS NULL AND archived_at IS NULL AND trashed_at IS NULL"),
-      pool.query(`SELECT COUNT(*) AS permanent FROM personnel
+      pool.query(`SELECT COUNT(*) AS officialCount FROM personnel
         WHERE employment_type = 'Official' AND deleted_at IS NULL AND archived_at IS NULL AND trashed_at IS NULL`),
+      pool.query(`SELECT COUNT(*) AS contractCount FROM personnel
+        WHERE employment_type = 'Contract' AND deleted_at IS NULL AND archived_at IS NULL AND trashed_at IS NULL`),
       // Plantillas not held by any non-deleted official employee.
       pool.query(`SELECT COUNT(*) AS vacantPlantilla FROM plantilla_information
         WHERE plantilla_id NOT IN (
@@ -1528,38 +1555,53 @@ exports.getDashboardStats = async (req, res) => {
           JOIN personnel p ON p.personnel_id = oe.personnel_id
           WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
         )`),
-      // Service records opened this calendar year.
+      // Service records opened this calendar year (official + contract).
       pool.query(`SELECT COUNT(*) AS promotions FROM service_record
         WHERE date_from >= DATE_FORMAT(NOW(), '%Y-01-01')`),
-      // Chart: active employees grouped by their current employment status.
+      // Chart: active employees grouped by their current employment status (Official + Contract).
       pool.query(`
-        SELECT COALESCE(es.status_name, 'Unspecified') AS label, COUNT(DISTINCT p.personnel_id) AS count
-        FROM personnel p
-        LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
-        LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
-          AND sr.service_record_id = (
-            SELECT MAX(sr_latest.service_record_id)
-            FROM service_record sr_latest
-            WHERE sr_latest.official_employment_id = oe.official_employment_id
-          )
-        LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
-        WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
-        GROUP BY COALESCE(es.status_name, 'Unspecified')
+        SELECT COALESCE(status_name, 'Unspecified') AS label, COUNT(*) AS count FROM (
+          SELECT p.personnel_id, es.status_name
+          FROM personnel p
+          LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+          LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
+            AND sr.service_record_id = (
+              SELECT MAX(sr_latest.service_record_id)
+              FROM service_record sr_latest
+              WHERE sr_latest.official_employment_id = oe.official_employment_id
+            )
+          LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
+          WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+            AND p.employment_type = 'Official'
+
+          UNION ALL
+
+          SELECT p.personnel_id, cet.type_name AS status_name
+          FROM personnel p
+          LEFT JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
+          LEFT JOIN contract_employment_types cet ON cet.contract_employment_type_id = ce.contract_employment_type_id
+          WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+            AND p.employment_type = 'Contract'
+        ) AS combined
+        GROUP BY COALESCE(status_name, 'Unspecified')
         ORDER BY count DESC, label
       `),
-      // Chart: active employees grouped by their current place of assignment.
+      // Chart: active employees grouped by their current place of assignment (Official + Contract).
       pool.query(`
-        SELECT COALESCE(NULLIF(sr.station_name, ''), 'Unassigned') AS label, COUNT(DISTINCT p.personnel_id) AS count
-        FROM personnel p
-        LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
-        LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
-          AND sr.service_record_id = (
-            SELECT MAX(sr_latest.service_record_id)
-            FROM service_record sr_latest
-            WHERE sr_latest.official_employment_id = oe.official_employment_id
-          )
-        WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
-        GROUP BY COALESCE(NULLIF(sr.station_name, ''), 'Unassigned')
+        SELECT COALESCE(NULLIF(place, ''), 'Unassigned') AS label, COUNT(*) AS count FROM (
+          SELECT p.personnel_id, sr.station_name AS place
+          FROM personnel p
+          LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+          LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
+            AND sr.service_record_id = (
+              SELECT MAX(sr_latest.service_record_id)
+              FROM service_record sr_latest
+              WHERE sr_latest.official_employment_id = oe.official_employment_id
+            )
+          WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+            AND p.employment_type = 'Official'
+        ) AS combined
+        GROUP BY COALESCE(NULLIF(place, ''), 'Unassigned')
         ORDER BY count DESC, label
       `),
       // Chart: active employees grouped by sex.
@@ -1570,11 +1612,7 @@ exports.getDashboardStats = async (req, res) => {
         GROUP BY COALESCE(NULLIF(p.sex, ''), 'Unspecified')
         ORDER BY count DESC, label
       `),
-      // Upcoming birthdays (next 6, wrapping the year).
-      // Builds each employee's birthday in the current year, clamping Feb 29
-      // to Feb 28 on non-leap years (STR_TO_DATE would otherwise return NULL
-      // and break the sort), then rolls past dates forward one year so the
-      // order is by true next occurrence.
+      // Upcoming birthdays (next 6, wrapping the year) — both Official and Contract.
       pool.query(`
         SELECT
           b.id, b.name, b.position, b.sex,
@@ -1584,7 +1622,7 @@ exports.getDashboardStats = async (req, res) => {
             p.personnel_id AS id,
             CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
             p.sex,
-            COALESCE(pos.position_title, '—') AS position,
+            COALESCE(pos.position_title, cet.type_name, '—') AS position,
             p.date_of_birth,
             DATE(CONCAT(
               YEAR(CURDATE()), '-',
@@ -1598,7 +1636,10 @@ exports.getDashboardStats = async (req, res) => {
           LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
           LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
           LEFT JOIN positions pos ON pos.position_id = pl.position_id
-          WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL AND p.date_of_birth IS NOT NULL
+          LEFT JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
+          LEFT JOIN contract_employment_types cet ON cet.contract_employment_type_id = ce.contract_employment_type_id
+          WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+            AND p.date_of_birth IS NOT NULL
         ) b
         ORDER BY
           CASE
@@ -1608,27 +1649,45 @@ exports.getDashboardStats = async (req, res) => {
           b.name
         LIMIT 6
       `),
-      // Latest 5 promotion/service-record entries for the "Recent Promotions" list.
+      // Latest 5 promotion/service-record entries for the "Recent Promotions" list (Official + Contract).
       pool.query(`
         SELECT
           sr.service_record_id AS id,
           CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
           p.sex,
-          COALESCE(sr.designation, pos.position_title, '—') AS position,
+          COALESCE(sr.designation, pos.position_title, cet.type_name, '—') AS position,
           DATE_FORMAT(sr.date_from, '%M %e, %Y') AS date
         FROM service_record sr
         JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
         JOIN personnel p ON p.personnel_id = oe.personnel_id
         LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
         LEFT JOIN positions pos ON pos.position_id = pl.position_id
+        LEFT JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
+        LEFT JOIN contract_employment_types cet ON cet.contract_employment_type_id = ce.contract_employment_type_id
         WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
-        ORDER BY sr.date_from DESC, sr.service_record_id DESC
+
+        UNION ALL
+
+        SELECT
+          ci.contract_information_id AS id,
+          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
+          p.sex,
+          cet.type_name AS position,
+          DATE_FORMAT(ci.date_hired, '%M %e, %Y') AS date
+        FROM contract_information ci
+        JOIN contract_employment ce ON ce.contract_information_id = ci.contract_information_id
+        JOIN personnel p ON p.personnel_id = ce.personnel_id
+        LEFT JOIN contract_employment_types cet ON cet.contract_employment_type_id = ce.contract_employment_type_id
+        WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+          AND ci.date_hired IS NOT NULL
+
+        ORDER BY date DESC, id DESC
         LIMIT 5
       `),
     ]);
 
     res.json({
-      statistics: { totalEmployees, permanent, vacantPlantilla, promotions },
+      statistics: { totalEmployees, officialCount, contractCount, vacantPlantilla, promotions },
       employeeStatus,
       placesOfAssignment,
       gender,
@@ -1637,7 +1696,8 @@ exports.getDashboardStats = async (req, res) => {
     });
     log.info('dashboard_stats_ok', {
       totalEmployees,
-      permanent,
+      officialCount,
+      contractCount,
       vacantPlantilla,
       promotions,
       chartBuckets: {

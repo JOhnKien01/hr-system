@@ -16,8 +16,9 @@
 //   • Official hires need a VACANT plantilla item. The script reads them from
 //     GET /employees/dropdowns and assigns them one per employee, so re-running
 //     never collides with a plantilla that is already taken.
-//   • The endpoint caps a batch at 200 rows, so larger --count values are sent
-//     in automatic chunks.
+//   • Contract hires carry contract dates and employment status (Job Order / Contract of Service).
+//   • The endpoint caps a batch at 200 rows per request (CHUNK_SIZE = 200).
+//     The backend further processes them in smaller transactions (20 per chunk).
 //   • Response is 201 when every row landed, 207 when some rows failed. Failed
 //     rows are printed with their batch row number and the reason.
 //
@@ -55,8 +56,8 @@ const API = (
     : `http://localhost:${process.env.PORT || 5000}/api`
 ).replace(/\/$/, '');
 
-// The endpoint refuses more than 200 rows per request.
-const CHUNK_SIZE = 200;
+// Max rows per HTTP request (validated by middleware).
+const REQUEST_CHUNK_SIZE = 200;
 
 // ── Sample data pools ──────────────────────────────────────────────────────────
 
@@ -90,6 +91,7 @@ const ELIGIBILITIES = [
   'Career Service Eligible',
   'Temporary Employee',
 ];
+const CONTRACT_STATUSES = ['Job Order', 'Contract of Service'];
 
 // ── Deterministic pseudo-randomness ───────────────────────────────────────────
 // A fixed LCG keeps every run reproducible (same --count → same people) and
@@ -114,6 +116,14 @@ function randomInt(min, max) {
 // and never an impossible day like 2023-02-29.
 function randomBirthDate() {
   const year = randomInt(1965, 2004);
+  const month = randomInt(1, 12);
+  const day = randomInt(1, new Date(year, month, 0).getDate());
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+// A date within the last 5 years (for contract engagement/separation dates).
+function randomContractDate() {
+  const year = randomInt(new Date().getFullYear() - 5, new Date().getFullYear());
   const month = randomInt(1, 12);
   const day = randomInt(1, new Date(year, month, 0).getDate());
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -149,9 +159,22 @@ function buildEmployee(index, plantillaId) {
 
   if (CONTRACT) {
     employee.employmentType = 'Contract';
-    // Contract hires carry no plantilla item; they need contract dates instead.
-    employee.statusName = 'Job Order';
-    employee.dateHired = randomBirthDate();
+    employee.statusName = pick(CONTRACT_STATUSES);
+    employee.dateHired = randomContractDate();
+    // ~20% chance of having a separation date (ended contract)
+    if (random() < 0.2) {
+      const hired = new Date(employee.dateHired);
+      const sepYear = randomInt(hired.getFullYear(), new Date().getFullYear());
+      const sepMonth = randomInt(hired.getMonth() + 1, 12);
+      const sepDay = randomInt(1, new Date(sepYear, sepMonth, 0).getDate());
+      employee.dateSeparated = `${sepYear}-${String(sepMonth).padStart(2, '0')}-${String(sepDay).padStart(2, '0')}`;
+      employee.separationCause = pick([
+        'End of Contract',
+        'Resignation',
+        'Non-renewal',
+        'Transfer to Other Agency',
+      ]);
+    }
   } else {
     employee.employmentType = 'Official';
     employee.plantillaId = plantillaId;
@@ -164,35 +187,54 @@ function buildEmployee(index, plantillaId) {
 // ── API helpers ────────────────────────────────────────────────────────────────
 
 async function apiGet(pathname) {
-  const response = await fetch(`${API}${pathname}`, {
-    headers: { 'X-Actor': 'batch-seed' },
-  });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(
-      `GET ${pathname} failed (${response.status}): ${body.error || response.statusText}`,
-    );
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(`${API}${pathname}`, {
+      headers: { 'X-Actor': 'batch-seed' },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(
+        `GET ${pathname} failed (${response.status}): ${body.error || response.statusText}`,
+      );
+    }
+    return body;
+  } catch (err) {
+    clearTimeout(timeout);
+    if (err.name === 'AbortError') throw new Error(`GET ${pathname} timed out after 15s`);
+    throw err;
   }
-  return body;
 }
 
 async function apiPost(pathname, payload) {
-  const response = await fetch(`${API}${pathname}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Actor': 'batch-seed',
-    },
-    body: JSON.stringify(payload),
-  });
-  const body = await response.json().catch(() => ({}));
-  // 201 = every row created, 207 = partial success. Both carry a usable body.
-  if (!response.ok && !body.message) {
-    throw new Error(
-      `POST ${pathname} failed (${response.status}): ${body.error || response.statusText}`,
-    );
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60000);
+  try {
+    const response = await fetch(`${API}${pathname}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Actor': 'batch-seed',
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok && !body.message) {
+      throw new Error(
+        `POST ${pathname} failed (${response.status}): ${body.error || response.statusText}`,
+      );
+    }
+    return body;
+  } catch (err) {
+    clearTimeout(timeout);
+    if (err.name === 'AbortError') throw new Error(`POST ${pathname} timed out after 60s`);
+    throw err;
   }
-  return body;
 }
 
 // ── Run ────────────────────────────────────────────────────────────────────────
@@ -250,27 +292,28 @@ async function main() {
   let created = 0;
   let failed = 0;
 
-  for (const [chunkIndex, batch] of chunk(employees, CHUNK_SIZE).entries()) {
-    const label =
-      employees.length > CHUNK_SIZE ? ` [batch ${chunkIndex + 1}]` : '';
+  for (const [reqChunkIndex, batch] of chunk(employees, REQUEST_CHUNK_SIZE).entries()) {
+    const label = employees.length > REQUEST_CHUNK_SIZE ? ` [request ${reqChunkIndex + 1}]` : '';
     process.stdout.write(`Sending ${batch.length} row(s) to /employees/bulk${label}… `);
 
-    const body = await apiPost('/employees/bulk', { employees: batch });
+    try {
+      const body = await apiPost('/employees/bulk', { employees: batch });
 
-    const batchCreated = (body.created || []).length;
-    const batchErrors = body.errors || {};
+      const batchCreated = (body.created || []).length;
+      const batchErrors = body.errors || {};
 
-    created += batchCreated;
-    failed += Object.keys(batchErrors).length;
+      created += batchCreated;
+      failed += Object.keys(batchErrors).length;
 
-    console.log(
-      `created ${batchCreated}, failed ${Object.keys(batchErrors).length}`,
-    );
+      console.log(`created ${batchCreated}, failed ${Object.keys(batchErrors).length}`);
 
-    // Row numbers are relative to the batch, so re-base them onto the full list.
-    const offset = chunkIndex * CHUNK_SIZE;
-    for (const [row, message] of Object.entries(batchErrors)) {
-      console.log(`  Row ${Number(row) + 1 + offset}: ${message}`);
+      const offset = reqChunkIndex * REQUEST_CHUNK_SIZE;
+      for (const [row, message] of Object.entries(batchErrors)) {
+        console.log(`  Row ${Number(row) + 1 + offset}: ${message}`);
+      }
+    } catch (err) {
+      console.log(`REQUEST FAILED: ${err.message}`);
+      failed += batch.length;
     }
   }
 

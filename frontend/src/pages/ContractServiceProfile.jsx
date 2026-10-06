@@ -85,6 +85,7 @@ export default function ContractServiceProfile() {
       separation_date: (employee.separation_date || "").slice(0, 10),
       employment_status_name: employee.employment_status_name || "",
       separation_cause: employee.separation_cause || "",
+      eligibility: employee.eligibility || "",
     });
     setIsEditing(true);
   };
@@ -370,6 +371,14 @@ const renderInput = (field, type = "text") => {
               <ContractInfoRow
                 label="TIN ID"
                 field="tin_id"
+                isEditing={isEditing}
+                displayValue={displayValue}
+                renderInput={renderInput}
+              />
+
+              <ContractInfoRow
+                label="Eligibility"
+                field="eligibility"
                 isEditing={isEditing}
                 displayValue={displayValue}
                 renderInput={renderInput}
