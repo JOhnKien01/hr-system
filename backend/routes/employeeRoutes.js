@@ -28,6 +28,8 @@ router.get('/employees/state/contracts/archived', recordStateController.getArchi
 router.get('/employees/state/contracts/trash', recordStateController.getTrashedContracts);
 router.post('/employees/state/trash/preview', recordStateController.previewTrashCleanup);
 router.post('/employees/state/trash/purge', recordStateController.purgeTrash);
+router.post('/employees/state/trash/restore', recordStateController.restoreTrashBulk);
+router.post('/employees/state/archived/restore', recordStateController.restoreArchivedBulk);
 router.post('/employees/:id/archive', employeeIdParams, handleValidationErrors, recordStateController.archiveEmployee);
 router.post('/employees/:id/restore', employeeIdParams, handleValidationErrors, recordStateController.restoreEmployee);
 router.post('/employees/:id/trash', employeeIdParams, handleValidationErrors, recordStateController.trashEmployee);
