@@ -40,23 +40,28 @@ export default function FilterDropdown({ label, value, onChange, options = [] })
       </button>
 
       {isOpen && (
-        <ul className="filter-dropdown-menu">
-          <li
-            className={`filter-dropdown-option${!value ? " selected" : ""}`}
-            onClick={() => handleSelect("")}
-          >
-            {label}
-          </li>
-          {options.map((opt) => (
+        <div className="filter-dropdown-menu">
+          {/* Outer box owns the border/radius/clip; the inner list is the
+              single scroll container, so its scrollbar stays inside the
+              rounded dropdown instead of riding its outer edge. */}
+          <ul className="filter-dropdown-list">
             <li
-              key={opt.value}
-              className={`filter-dropdown-option${String(opt.value) === String(value) ? " selected" : ""}`}
-              onClick={() => handleSelect(opt.value)}
+              className={`filter-dropdown-option${!value ? " selected" : ""}`}
+              onClick={() => handleSelect("")}
             >
-              {cleanDisplayLabel(opt.label)}
+              {label}
             </li>
-          ))}
-        </ul>
+            {options.map((opt) => (
+              <li
+                key={opt.value}
+                className={`filter-dropdown-option${String(opt.value) === String(value) ? " selected" : ""}`}
+                onClick={() => handleSelect(opt.value)}
+              >
+                {cleanDisplayLabel(opt.label)}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );
