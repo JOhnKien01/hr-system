@@ -5,6 +5,7 @@ import "../styles/pages/ServiceRecord.css";
 
 import ServiceRecordTable from "../components/ServiceRecordTable";
 import AddServiceRecordForm from "../components/AddServiceRecordForm";
+import LoadStateMessage from "../components/LoadStateMessage";
 import { addPreviousServiceRecord, getServiceRecordHistory } from "../api/employeeApi";
 
 export default function ServiceRecord({ employeeId, refreshKey, onUpdated }) {
@@ -65,9 +66,16 @@ export default function ServiceRecord({ employeeId, refreshKey, onUpdated }) {
         <div className="service-record-card">
 
           {loading ? (
-            <p style={{ padding: 24 }}>Loading service records…</p>
+            <LoadStateMessage
+              variant="loading"
+              title="Loading service records..."
+            />
           ) : error ? (
-            <p style={{ padding: 24, color: "red" }}>Failed to load service records: {error}</p>
+            <LoadStateMessage
+              variant="error"
+              title="Couldn't load service records"
+              detail={error}
+            />
           ) : (
             <ServiceRecordTable
               records={records}

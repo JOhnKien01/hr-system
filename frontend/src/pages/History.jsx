@@ -14,7 +14,6 @@ import {
   Download,
   ChevronDown,
   ChevronUp,
-  AlertTriangle,
   Filter,
   X,
   ChevronLeft,
@@ -30,6 +29,7 @@ import {
 import HistoryTabs from "../components/HistoryTabs";
 import FilterDropdown from "../components/FilterDropdown";
 import HistoryCleanupDialog from "../components/HistoryCleanupDialog";
+import LoadStateMessage from "../components/LoadStateMessage";
 import { getActivityLogs, purgeHistory } from "../api/historyApi";
 import "../styles/pages/History.css";
 
@@ -794,13 +794,11 @@ export default function History() {
             </p>
           </div>
         ) : error ? (
-          <div className="history-empty">
-            <span className="history-empty-icon history-empty-icon-alert">
-              <AlertTriangle size={22} strokeWidth={1.4} />
-            </span>
-            <h2 className="history-empty-title">Entries unavailable</h2>
-            <p className="history-empty-text">{error}</p>
-          </div>
+          <LoadStateMessage
+            variant="error"
+            title="Entries unavailable"
+            detail={error}
+          />
         ) : (
           <LogFeed logs={paginatedLogs} emptyText={emptyText} />
         )}

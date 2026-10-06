@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Briefcase, Building2, RotateCcw, Search, Sparkles, X } from "lucide-react";
 
@@ -7,6 +7,7 @@ import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import TrashCleanupDialog from "../components/TrashCleanupDialog";
+import LoadStateMessage from "../components/LoadStateMessage";
 
 import {
   getTrashedEmployees,
@@ -121,48 +122,44 @@ export default function TrashBin() {
   const hasSelection = selectedIds.size > 0;
 
   // Load trashed employees from the database.
+  const loadTrashedEmployees = useCallback(async () => {
+    setEmployeeLoading(true);
+
+    try {
+      const data = await getTrashedEmployees();
+      setEmployeeRecords(data);
+      setEmployeeError(null);
+    } catch (err) {
+      setEmployeeError(err.message);
+    } finally {
+      setEmployeeLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const data = await getTrashedEmployees();
-        if (!cancelled) {
-          setEmployeeRecords(data);
-          setEmployeeError(null);
-        }
-      } catch (err) {
-        if (!cancelled) setEmployeeError(err.message);
-      } finally {
-        if (!cancelled) setEmployeeLoading(false);
-      }
-    };
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshKey]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadTrashedEmployees();
+  }, [loadTrashedEmployees, refreshKey]);
 
   // Load trashed contracts from the database.
+  const loadTrashedContracts = useCallback(async () => {
+    setContractLoading(true);
+
+    try {
+      const data = await getTrashedContracts();
+      setContractRecords(data);
+      setContractError(null);
+    } catch (err) {
+      setContractError(err.message);
+    } finally {
+      setContractLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const data = await getTrashedContracts();
-        if (!cancelled) {
-          setContractRecords(data);
-          setContractError(null);
-        }
-      } catch (err) {
-        if (!cancelled) setContractError(err.message);
-      } finally {
-        if (!cancelled) setContractLoading(false);
-      }
-    };
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshKey]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadTrashedContracts();
+  }, [loadTrashedContracts, refreshKey]);
 
   // Each tab reads its own list; the count in the header follows.
   const records = isEmployeeTab ? employeeRecords : contractRecords;
@@ -412,9 +409,11 @@ export default function TrashBin() {
 
         {isEmployeeTab ? (
           employeeError ? (
-            <p className="no-data" style={{ padding: 24 }}>
-              Failed to load trash bin: {employeeError}
-            </p>
+            <LoadStateMessage
+              variant="error"
+              title="Couldn't load trashed employees"
+              detail={employeeError}
+            />
           ) : (
             <EmployeeTable
               columns={trashColumns}
@@ -435,9 +434,11 @@ export default function TrashBin() {
             />
           )
         ) : contractError ? (
-          <p className="no-data" style={{ padding: 24 }}>
-            Failed to load trash bin: {contractError}
-          </p>
+          <LoadStateMessage
+            variant="error"
+            title="Couldn't load trashed contracts"
+            detail={contractError}
+          />
         ) : (
           <ContractServiceTable
             data={visibleRecords}

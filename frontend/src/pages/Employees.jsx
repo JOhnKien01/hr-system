@@ -4,6 +4,7 @@ import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
 import EmployeeToolbar from "../components/EmployeeToolbar";
 import EmployeeLoader from "../components/EmployeeLoader";
+import LoadStateMessage from "../components/LoadStateMessage";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
@@ -858,15 +859,12 @@ export default function EmployeesPage() {
           ================================== */}
 
             {error ? (
-              <p
-                className="no-data"
-                style={{
-                  padding: 24,
-                }}
-              >
-                Failed to load employees: {error}
-              </p>
-            ) : (
+<LoadStateMessage
+              variant="error"
+              title="Couldn't load employees"
+              detail={error}
+            />
+          ) : (
               <EmployeeTable
                 columns={columns}
                 data={sortedEmployees}
