@@ -178,6 +178,143 @@ exports.restoreEmployee = async (req, res) => {
 };
 
 // =========================================================================
+// POST /employees/state/trash/restore — bulk restore selected trashed employees
+// =========================================================================
+
+exports.restoreTrashBulk = async (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  if (!ids.length) {
+    return res.status(400).json({ error: 'No employee IDs provided' });
+  }
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const placeholders = ids.map(() => '?').join(',');
+    const [victims] = await connection.query(
+      `SELECT personnel_id, CONCAT(first_name, ' ', last_name) AS full_name
+       FROM personnel
+       WHERE personnel_id IN (${placeholders})
+         AND ${TRASHED_WHERE}`,
+      ids
+    );
+
+    if (victims.length === 0) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'No matching trashed employees found' });
+    }
+
+    const restored = [];
+    for (const v of victims) {
+      await connection.query(
+        `UPDATE personnel
+         SET archived_at = NULL, trashed_at = NULL, deleted_at = NULL
+         WHERE personnel_id = ?`,
+        [v.personnel_id]
+      );
+      restored.push(v);
+    }
+
+    await connection.commit();
+    log.info('restore_trash_bulk_ok', { restored: restored.length });
+
+    // Audit each restore
+    for (const v of restored) {
+      logEmployeeEvent({
+        personnelId: v.personnel_id,
+        employeeName: shortName(v.full_name),
+        action: 'restored employee from trash',
+        category: MODULES.employee,
+        newValue: shortName(v.full_name),
+        actor: actorOf(req),
+      });
+    }
+
+    res.json({
+      message: `Restored ${restored.length} record(s) from the Trash Bin`,
+      restored: restored.length,
+      ids: restored.map((v) => v.personnel_id),
+    });
+  } catch (err) {
+    await connection.rollback();
+    log.error('restore_trash_bulk_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
+  }
+};
+
+// =========================================================================
+// POST /employees/state/archived/restore — bulk restore selected archived employees
+// =========================================================================
+
+exports.restoreArchivedBulk = async (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  if (!ids.length) {
+    return res.status(400).json({ error: 'No employee IDs provided' });
+  }
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const placeholders = ids.map(() => '?').join(',');
+    const [victims] = await connection.query(
+      `SELECT personnel_id, CONCAT(first_name, ' ', last_name) AS full_name
+       FROM personnel
+       WHERE personnel_id IN (${placeholders})
+         AND archived_at IS NOT NULL
+         AND trashed_at IS NULL
+         AND deleted_at IS NULL`,
+      ids
+    );
+
+    if (victims.length === 0) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'No matching archived employees found' });
+    }
+
+    const restored = [];
+    for (const v of victims) {
+      await connection.query(
+        `UPDATE personnel
+         SET archived_at = NULL, trashed_at = NULL, deleted_at = NULL
+         WHERE personnel_id = ?`,
+        [v.personnel_id]
+      );
+      restored.push(v);
+    }
+
+    await connection.commit();
+    log.info('restore_archived_bulk_ok', { restored: restored.length });
+
+    for (const v of restored) {
+      logEmployeeEvent({
+        personnelId: v.personnel_id,
+        employeeName: shortName(v.full_name),
+        action: 'restored employee from archive',
+        category: MODULES.employee,
+        newValue: shortName(v.full_name),
+        actor: actorOf(req),
+      });
+    }
+
+    res.json({
+      message: `Restored ${restored.length} record(s) from the Archive`,
+      restored: restored.length,
+      ids: restored.map((v) => v.personnel_id),
+    });
+  } catch (err) {
+    await connection.rollback();
+    log.error('restore_archived_bulk_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
+  }
+};
+
+// =========================================================================
 // POST /employees/:id/trash — Active or Archived → Trash Bin
 // (soft state change only; nothing is removed from the database)
 // =========================================================================

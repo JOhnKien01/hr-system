@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import { Briefcase, Building2, Search, Sparkles, Trash2, X } from "lucide-react";
+import { Briefcase, Building2, RotateCcw, Search, Sparkles, X } from "lucide-react";
 
-import ConfirmDialog from "../components/ConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
 import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
@@ -14,6 +13,7 @@ import {
   restoreEmployee,
   purgeEmployee,
   purgeTrash,
+  restoreTrashBulk,
 } from "../api/recordStateApi";
 import {
   getTrashedContracts,
@@ -67,6 +67,9 @@ export default function TrashBin() {
 
   const [search, setSearch] = useState("");
 
+  // Bump to re-fetch both lists from the server (after restore/purge).
+  const [refreshKey, setRefreshKey] = useState(0);
+
   // ── DB-backed trashed employees ──
   const [employeeRecords, setEmployeeRecords] = useState([]);
   const [employeeLoading, setEmployeeLoading] = useState(true);
@@ -83,6 +86,11 @@ export default function TrashBin() {
   const [recordToPurge, setRecordToPurge] = useState(null);
   const [purging, setPurging] = useState(false);
 
+  // Bulk restore selection state
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [batchRestoring, setBatchRestoring] = useState(false);
+  const [showBatchRestoreConfirm, setShowBatchRestoreConfirm] = useState(false);
+
   // Bulk cleanup (empty all / older than N days / custom date)
   const [showCleanupDialog, setShowCleanupDialog] = useState(false);
   const [cleaningUp, setCleaningUp] = useState(false);
@@ -90,6 +98,27 @@ export default function TrashBin() {
   const [result, setResult] = useState(null);
 
   const isEmployeeTab = activeTab === "employee";
+
+  // Selection helpers
+  const handleToggleSelect = (employeeId) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(employeeId)) next.delete(employeeId);
+      else next.add(employeeId);
+      return next;
+    });
+  };
+
+  const handleToggleSelectAll = (selectAll) => {
+    if (selectAll) {
+      const allVisible = visibleRecords.map((r) => r.employee_id);
+      setSelectedIds(new Set(allVisible));
+    } else {
+      setSelectedIds(new Set());
+    }
+  };
+
+  const hasSelection = selectedIds.size > 0;
 
   // Load trashed employees from the database.
   useEffect(() => {
@@ -111,7 +140,7 @@ export default function TrashBin() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshKey]);
 
   // Load trashed contracts from the database.
   useEffect(() => {
@@ -133,7 +162,7 @@ export default function TrashBin() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshKey]);
 
   // Each tab reads its own list; the count in the header follows.
   const records = isEmployeeTab ? employeeRecords : contractRecords;
@@ -151,15 +180,31 @@ export default function TrashBin() {
     );
   }, [records, search]);
 
-  // Remove a restored/purged record from whichever tab list it came from.
-  const removeFromList = (employeeId) => {
-    const matcher = (record) =>
-      String(record.employee_id) === String(employeeId);
+  // ── BATCH RESTORE — Trash → Active (multiple records) ──
+  const confirmBatchRestore = async () => {
+    if (!hasSelection || !isEmployeeTab) return;
+    setShowBatchRestoreConfirm(true);
+  };
 
-    if (isEmployeeTab) {
-      setEmployeeRecords((current) => current.filter((r) => !matcher(r)));
-    } else {
-      setContractRecords((current) => current.filter((r) => !matcher(r)));
+  const executeBatchRestore = async () => {
+    setBatchRestoring(true);
+    setShowBatchRestoreConfirm(false);
+
+    try {
+      const ids = Array.from(selectedIds);
+      await restoreTrashBulk(ids);
+
+      // Refresh both lists from server for consistent state.
+      setSelectedIds(new Set());
+      setRefreshKey((k) => k + 1);
+      setResult({
+        title: "Records Restored",
+        message: `${ids.length} ${ids.length === 1 ? "record was" : "records were"} returned to the active list.`,
+      });
+    } catch (err) {
+      alert(`Failed to restore: ${err.message}`);
+    } finally {
+      setBatchRestoring(false);
     }
   };
 
@@ -171,7 +216,8 @@ export default function TrashBin() {
     try {
       await restoreEmployee(recordToRestore.employee_id, "trash");
 
-      removeFromList(recordToRestore.employee_id);
+      // Refresh both lists from server for consistent state.
+      setRefreshKey((k) => k + 1);
 
       setRecordToRestore(null);
       setResult({
@@ -194,7 +240,8 @@ export default function TrashBin() {
     try {
       await purgeEmployee(recordToPurge.employee_id);
 
-      removeFromList(recordToPurge.employee_id);
+      // Refresh both lists from server for consistent state.
+      setRefreshKey((k) => k + 1);
 
       setRecordToPurge(null);
       setResult({
@@ -218,6 +265,8 @@ export default function TrashBin() {
       const data = await purgeTrash(scope);
 
       setShowCleanupDialog(false);
+      // Refresh both lists from server for consistent state.
+      setRefreshKey((k) => k + 1);
       setResult({
         title: "Trash Bin Cleaned",
         message:
@@ -225,22 +274,10 @@ export default function TrashBin() {
             ? `${data.purged} ${data.purged === 1 ? "record was" : "records were"} permanently deleted.`
             : "No matching records to delete.",
       });
-
-      // Reload both lists so counts and tabs reflect the new contents.
-      setEmployeeLoading(true);
-      setContractLoading(true);
-      const [employees, contracts] = await Promise.all([
-        getTrashedEmployees(),
-        getTrashedContracts(),
-      ]);
-      setEmployeeRecords(employees);
-      setContractRecords(contracts);
     } catch (err) {
       alert(`Cleanup failed: ${err.message}`);
     } finally {
       setCleaningUp(false);
-      setEmployeeLoading(false);
-      setContractLoading(false);
     }
   };
 
@@ -340,6 +377,31 @@ export default function TrashBin() {
               </button>
             )}
           </div>
+
+          {isEmployeeTab && hasSelection && (
+            <div className="archive-toolbar-actions">
+              <span className="archive-selection-count">
+                {selectedIds.size} selected
+              </span>
+              <button
+                type="button"
+                className="archive-btn archive-btn-primary"
+                onClick={confirmBatchRestore}
+                disabled={batchRestoring}
+              >
+                <RotateCcw size={14} className={batchRestoring ? "archive-spin" : undefined} />
+                Restore {selectedIds.size}
+              </button>
+              <button
+                type="button"
+                className="archive-btn archive-btn-ghost"
+                onClick={() => setSelectedIds(new Set())}
+              >
+                <X size={13} />
+                Clear
+              </button>
+            </div>
+          )}
         </div>
 
         {/* =================================================
@@ -367,6 +429,9 @@ export default function TrashBin() {
               onRestore={(record) => setRecordToRestore(record)}
               onDelete={(record) => setRecordToPurge(record)}
               deleteLabel="Delete forever"
+              selectedIds={selectedIds}
+              onToggleSelect={handleToggleSelect}
+              onToggleSelectAll={handleToggleSelectAll}
             />
           )
         ) : contractError ? (
@@ -390,23 +455,53 @@ export default function TrashBin() {
       </div>
 
       {/* =====================================================
-          RESTORE CONFIRMATION
+          RESTORE CONFIRMATION (single)
       ===================================================== */}
 
-      <ConfirmDialog
+      <ArchiveConfirmDialog
         open={Boolean(recordToRestore)}
+        count={1}
+        itemLabel="employee record"
+        itemLabelPlural="employee records"
         title="Restore this record?"
-        message={
+        bodyText={
           recordToRestore
             ? `${recordToRestore.full_name || "This record"} will be returned to the active list.`
             : ""
         }
+        confirmWord="restore"
         confirmLabel="Restore"
-        cancelLabel="Cancel"
-        danger={false}
+        busyLabel="Restoring…"
+        actionType="restore"
         busy={restoring}
+        personName={recordToRestore?.full_name}
+        personLabel="Employee"
         onConfirm={confirmRestore}
         onCancel={() => setRecordToRestore(null)}
+      />
+
+      {/* =====================================================
+          BATCH RESTORE CONFIRMATION
+      ===================================================== */}
+
+      <ArchiveConfirmDialog
+        open={showBatchRestoreConfirm}
+        count={selectedIds.size}
+        itemLabel="employee record"
+        itemLabelPlural="employee records"
+        title="Restore selected records?"
+        bodyText={
+          selectedIds.size > 0
+            ? `${selectedIds.size} ${selectedIds.size === 1 ? "record" : "records"} will be returned to the active list.`
+            : ""
+        }
+        confirmWord="restore"
+        confirmLabel="Restore"
+        busyLabel="Restoring…"
+        actionType="restore"
+        busy={batchRestoring}
+        onConfirm={executeBatchRestore}
+        onCancel={() => setShowBatchRestoreConfirm(false)}
       />
 
       {/* =====================================================
@@ -431,8 +526,10 @@ export default function TrashBin() {
         confirmWord="delete"
         confirmLabel="Delete Forever"
         busyLabel="Deleting…"
-        icon={Trash2}
+        actionType="delete"
         busy={purging}
+        personName={recordToPurge?.full_name}
+        personLabel="Employee"
         onConfirm={confirmPurge}
         onCancel={() => setRecordToPurge(null)}
       />
