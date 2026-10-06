@@ -34,6 +34,12 @@ function titleFromAction(action) {
 // Maps an audit_log row (employee-scoped event) into the History page's
 // event shape. Description is composed here because audit_log only stores
 // old/new values, not prose.
+//
+// NOTE ON DERIVED FIELDS: severity, method and employeeCategory are NOT stored.
+// They are recomputed from the `action`/`category` columns on every request
+// (see utils/auditLogger.actionSeverity / actionMethod). details carries the
+// raw stored columns so the UI can show verifiable data instead of implying
+// those derived values were persisted.
 function mapAuditRow(row) {
   const employeeName = row.employee_name || null;
   const categoryModule = row.category || 'Employee Management';
@@ -77,11 +83,21 @@ function mapAuditRow(row) {
     details: {
       fields,
       module: categoryModule,
+      // Raw stored columns.
+      source: 'audit_log',
+      recordId: row.audit_log_id,
+      action,
+      // old_value/new_value are free-text detail (a field list, a date range,
+      // a name) — not a before/after pair — so they travel as one string.
+      detail: row.new_value || row.old_value || null,
+      personnelId: row.personnel_id != null ? String(row.personnel_id) : null,
     },
   };
 }
 
 // Maps a system_log row (system-scoped event) into the same event shape.
+// system_log has no old_value/new_value columns, so details.detail is only
+// populated from the row's own description.
 function mapSystemRow(row) {
   const action = row.action || '';
   return {
@@ -100,6 +116,12 @@ function mapSystemRow(row) {
       module: action.includes('login') || action.includes('logged in')
         ? 'Authentication'
         : 'System',
+      // Raw stored columns.
+      source: 'system_log',
+      recordId: row.system_log_id,
+      action,
+      detail: row.description || null,
+      personnelId: null,
     },
   };
 }

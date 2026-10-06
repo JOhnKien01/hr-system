@@ -14,6 +14,7 @@ import {
 } from "../api/employeeApi";
 import { ArrowLeft, TrendingUp } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog";
+import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
 import ProfileHeader from "../components/ProfileHeader";
 import ProfileTabs from "../components/ProfileTabs";
@@ -1405,17 +1406,29 @@ const [promoting, setPromoting] = useState(false);
       </div>
 
       {/* =====================================================
-          DELETE CONFIRMATION
+          DELETE CONFIRMATION — type-to-confirm
       ===================================================== */}
 
-      <ConfirmDialog
+      <ArchiveConfirmDialog
         open={showDeleteConfirm}
+        count={1}
+        itemLabel="employee record"
+        itemLabelPlural="employee records"
         title="Delete this employee?"
-        message="This will remove the employee from active records. This action can be undone by an administrator."
+        bodyText={
+          <>
+            This will move the employee record to the Trash Bin. The record
+            and its related data will be excluded from all active lists but
+            can be restored by an administrator.
+          </>
+        }
+        confirmWord="delete"
         confirmLabel="Delete"
-        cancelLabel="Cancel"
-        danger={true}
+        busyLabel="Deleting…"
+        actionType="delete"
         busy={deletingEmployee}
+        personName={employee.fullName}
+        personLabel="Employee"
         onConfirm={confirmDelete}
         onCancel={() => setShowDeleteConfirm(false)}
       />

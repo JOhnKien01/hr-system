@@ -26,6 +26,7 @@ export default function EmployeeRow({
   onRestore,
   deleteLabel,
   onArchive,
+  showSelection = false,
 }) {
 
   const isArchive = variant === "archive";
@@ -177,10 +178,11 @@ export default function EmployeeRow({
     >
 
       {/* ========================================
-          SELECT — omitted on the archive table
+          SELECT — shown when showSelection is true (e.g. Archive page batch restore)
+          or on default/trash variants
       ======================================== */}
 
-      {!isArchive && (
+      {(showSelection || !isArchive) && (
         <td
           className="employee-select-cell"
           onClick={handleSelectClick}

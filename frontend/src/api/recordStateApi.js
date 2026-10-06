@@ -82,6 +82,30 @@ export async function previewTrashCleanup(scope) {
   return response.json();
 }
 
+// POST /employees/state/trash/restore — bulk restore selected trashed employees.
+// Response: { message, restored, ids }
+export async function restoreTrashBulk(ids) {
+  const response = await apiFetch(`${API_URL}/employees/state/trash/restore`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// POST /employees/state/archived/restore — bulk restore selected archived employees.
+// Response: { message, restored, ids }
+export async function restoreArchivedBulk(ids) {
+  const response = await apiFetch(`${API_URL}/employees/state/archived/restore`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 // POST /employees/state/trash/purge — permanently delete every trashed
 // record matching the scope. IRREVERSIBLE.
 //   scope = { scope: "all" }
