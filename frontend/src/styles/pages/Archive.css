@@ -34,6 +34,8 @@
 .archive-page-header {
   flex: 0 0 auto;
 
+  position: relative;
+
   margin-bottom: 14px;
 }
 
@@ -181,6 +183,10 @@
 
 /* Clean up button — opens the Trash Bin bulk-cleanup dialog */
 .trash-cleanup-open-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+
   display: inline-flex;
   align-items: center;
   gap: 7px;

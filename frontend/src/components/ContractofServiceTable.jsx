@@ -27,6 +27,7 @@ export default function ContractServiceTable({
     onDelete,
     variant = "default",
     onRestore,
+    onArchive,
     sortConfig = null,
     onSort,
     selectedIds,
@@ -78,9 +79,8 @@ export default function ContractServiceTable({
             </th>
         );
     };
-    // Selection state (only on default variant)
-    const showSelection = !isArchive && !isTrash;
-    const allVisibleSelected = showSelection && data.length > 0 && data.every((c) => selectedIds?.has(c.employee_id));
+    const showSelection = true;
+    const allVisibleSelected = data.length > 0 && data.every((c) => selectedIds?.has(c.employee_id));
 
     // =====================================================
     // OPEN CONTRACT PROFILE
@@ -102,6 +102,21 @@ export default function ContractServiceTable({
         );
     };
 
+    const handleRowClick = (employee) => {
+        if (showSelection && selectedIds?.size && onToggleSelect) {
+            onToggleSelect(employee.employee_id);
+            return;
+        }
+
+        handleViewProfile(employee);
+    };
+
+    const handleProfileClick = (event, employee) => {
+        event.preventDefault();
+        event.stopPropagation();
+        handleViewProfile(employee);
+    };
+
     const handleRestoreClick = (employee) => {
         if (!isArchive && !isTrash) return;
 
@@ -111,6 +126,10 @@ export default function ContractServiceTable({
     const handleSelectChange = (event, employeeId) => {
         event.stopPropagation();
         onToggleSelect?.(employeeId);
+    };
+
+    const handleSelectCellClick = (event) => {
+        event.stopPropagation();
     };
 
     const handleSelectAll = (event) => {
@@ -236,11 +255,9 @@ export default function ContractServiceTable({
 
         return (
 
-            <tr
-                key={employee.employee_id}
-                onClick={() =>
-                    handleViewProfile(employee)
-                }
+                <tr
+                    key={employee.employee_id}
+                onClick={() => handleRowClick(employee)}
                 className={
                     "contract-service-row" +
                     (isSelected ? " employee-row-selected" : "") +
@@ -254,7 +271,7 @@ export default function ContractServiceTable({
                 {showSelection && (
                     <td
                         className="employee-select-cell"
-                        onClick={(e) => handleSelectChange(e, employee.employee_id)}
+                        onClick={handleSelectCellClick}
                         onContextMenu={(event) => event.stopPropagation()}
                     >
 
@@ -283,7 +300,17 @@ export default function ContractServiceTable({
                 )}
 
                 <td>
-                    {employee.full_name || "\u2014"}
+                    {!isArchive && !isTrash ? (
+                        <button
+                            type="button"
+                            className="contract-service-name-button"
+                            onClick={(event) => handleProfileClick(event, employee)}
+                        >
+                            {employee.full_name || "\u2014"}
+                        </button>
+                    ) : (
+                        employee.full_name || "\u2014"
+                    )}
                 </td>
 
                 {!isArchive && !isTrash && (
@@ -326,7 +353,15 @@ export default function ContractServiceTable({
 
                 {!isArchive && !isTrash && (
                     <td>
-                        {employee.employment_status_name || "\u2014"}
+                        <span
+                            className={`contract-service-status contract-type-${
+                                employee.employment_status_name
+                                    ?.toLowerCase()
+                                    .replace(/\s+/g, "-") || ""
+                            }`}
+                        >
+                            {employee.employment_status_name || "\u2014"}
+                        </span>
                     </td>
                 )}
 
@@ -348,20 +383,39 @@ export default function ContractServiceTable({
                         <button
                             type="button"
                             className="contract-service-restore-button"
-                            onClick={() => handleRestoreClick(employee)}
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                handleRestoreClick(employee);
+                            }}
                             title="Restore"
-                        >
-                            <RotateCcw size={17} strokeWidth={2.5} />
-                        </button>
+                            >
+                                <span>Restore</span>
+                            </button>
                     ) : (
-                        <button
-                            type="button"
-                            className="contract-service-delete-button"
-                            title="Move to Trash Bin"
-                            onClick={() => onDelete?.(employee)}
-                        >
-                            <Trash2 size={17} strokeWidth={2.5} />
-                        </button>
+                        <>
+                            <button
+                                type="button"
+                                className="contract-service-archive-button"
+                                title="Archive"
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    onArchive?.(employee);
+                                }}
+                            >
+                                <Archive size={17} strokeWidth={2.5} />
+                            </button>
+                            <button
+                                type="button"
+                                className="contract-service-delete-button"
+                                title="Move to Trash Bin"
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    onDelete?.(employee);
+                                }}
+                            >
+                                <Trash2 size={17} strokeWidth={2.5} />
+                            </button>
+                        </>
                     )}
 
                     {isTrash && (
@@ -369,7 +423,10 @@ export default function ContractServiceTable({
                             type="button"
                             className="contract-service-delete-button"
                             title="Delete forever"
-                            onClick={() => onDelete?.(employee)}
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                onDelete?.(employee);
+                            }}
                         >
                             <Trash2 size={17} strokeWidth={2.5} />
                         </button>

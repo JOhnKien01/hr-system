@@ -457,6 +457,8 @@
     /* Checkbox (16px) + gap (6px) + number (14px) + padding —
        a percentage here would squeeze the pair onto two lines */
     width: 60px;
+    min-width: 60px;
+    max-width: 60px;
   }
 
   colgroup .col-plantilla {
@@ -592,13 +594,13 @@
      spilling into the next column */
   width: 60px;
 
-  padding-left: 12px !important;
+  padding-left: 0 !important;
 
-  padding-right: 4px !important;
+  padding-right: 0 !important;
 
   text-align: center;
 
-  vertical-align: middle;
+  vertical-align: top;
 }
 
 .employee-checkbox {
@@ -634,9 +636,16 @@
    service record table's .service-select-wrap */
 
 .employee-select-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  position: relative;
+  display: block;
+  min-height: 16px;
+}
+
+.employee-select-wrap .employee-checkbox-wrap {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 /* Row number displayed next to the checkbox,
@@ -791,6 +800,74 @@
   font-style: italic;
 
   text-align: center;
+}
+
+.no-service-record {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px !important;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.employee-select-wrap .employee-row-number {
+  position: absolute;
+  top: 1px;
+  left: calc(50% + 12px);
+}
+
+.employee-select-header,
+.employee-select-cell {
+  position: relative;
+  vertical-align: middle;
+}
+
+.employee-select-header {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  min-width: 60px;
+  max-width: 60px;
+  box-sizing: border-box;
+}
+
+.employee-select-cell {
+  min-width: 60px;
+  max-width: 60px;
+  box-sizing: border-box;
+}
+
+.employee-select-cell .employee-select-wrap {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+}
+
+.employee-select-cell .employee-select-wrap .employee-checkbox-wrap {
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.employee-select-cell .employee-select-wrap .employee-row-number {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.employees-table td.employee-status-cell {
+  text-align: center;
+  vertical-align: top;
+}
+
+.employee-name-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: inherit;
+  cursor: pointer;
 }
 
 /* Empty-row variant: the centered EmptyState child supplies its
@@ -1693,4 +1770,17 @@ colgroup .col-status .employee-badge {
   overflow: hidden;
 
   text-overflow: ellipsis;
+}
+
+.employee-select-wrap .employee-checkbox-wrap {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.employee-select-wrap .employee-row-number {
+  position: absolute;
+  top: 1px;
+  left: calc(50% + 12px);
 }
