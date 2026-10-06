@@ -197,10 +197,12 @@ export function validateField(name, value, ctx) {
     }
 
     case "eligibility": {
+      // Optional — only sanity-check the value when one is provided.
+      if (!trimmed) return "";
       if (trimmed.length > ELIGIBILITY_MAX)
         return `${label} must be ${ELIGIBILITY_MAX} characters or fewer.`;
       if (!/[A-Za-z0-9]/.test(trimmed))
-        return `${label} appears to be invalid or empty.`;
+        return `${label} appears to be invalid.`;
       return "";
     }
 

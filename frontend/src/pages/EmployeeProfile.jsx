@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   getEmployeeById,
@@ -28,6 +28,7 @@ import Promote from "../components/Promote";
 import NotSpecified from "../components/NotSpecified";
 import EmptyStateLabel from "../components/EmptyStateLabel";
 import NotFound from "../pages/NotFound";
+import LoadStateMessage from "../components/LoadStateMessage";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { formatDisplayDate } from "../utils/date";
 import { Helmet } from "react-helmet-async";
@@ -207,31 +208,25 @@ const [promoting, setPromoting] = useState(false);
   // LOAD EMPLOYEE
   // =========================================================
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadEmployeeData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
 
-    async function loadEmployee() {
-      setLoading(true);
+    try {
+      const data = await getEmployeeById(id);
 
-      setError(null);
+      // The API attaches the latest ACTIVE suspension (as an array) to the
+      // employee row; the full history (including soft-removed records)
+      // comes from the dedicated endpoint.
+      setEmployeeData({ ...data, suspension: data.suspension || [] });
 
+      let historyRows = [];
       try {
-        const data = await getEmployeeById(id);
-
-        if (cancelled) return;
-
-        // The API attaches the latest ACTIVE suspension (as an array) to the
-        // employee row; the full history (including soft-removed records)
-        // comes from the dedicated endpoint.
-        setEmployeeData({ ...data, suspension: data.suspension || [] });
-
-        let historyRows = [];
-        try {
-          historyRows = normalizeSuspensionHistory(await getSuspensions(id));
-        } catch {
-          historyRows = normalizeSuspensionHistory(data.suspension);
-        }
-        setSuspensionHistory(historyRows);
+        historyRows = normalizeSuspensionHistory(await getSuspensions(id));
+      } catch {
+        historyRows = normalizeSuspensionHistory(data.suspension);
+      }
+      setSuspensionHistory(historyRows);
 
         // -----------------------------------------
         // PERSONAL INFORMATION
@@ -303,22 +298,18 @@ const [promoting, setPromoting] = useState(false);
           remarks: latestSuspension?.remarks || "",
         });
       } catch (err) {
-        if (!cancelled) {
-          setError(err);
-        }
+        setError(err);
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        setLoading(false);
       }
-    }
+  },
+  [id]
+  );
 
-    loadEmployee();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadEmployeeData();
+  }, [loadEmployeeData]);
 
   // =========================================================
   // LOAD SERVICE RECORDS
@@ -843,13 +834,25 @@ const [promoting, setPromoting] = useState(false);
           Back to Employees
         </button>
 
-        <p
-          style={{
-            padding: 24,
-          }}
-        >
-          {error ? `Failed to load employee: ${error.message}` : "Employee not found."}
-        </p>
+        <div style={{ padding: 24 }}>
+          {error ? (
+            <LoadStateMessage
+              variant="error"
+              title="Couldn't load employee profile"
+              detail={error}
+            />
+          ) : (
+            <p
+              style={{
+                padding: 24,
+                color: "var(--text-muted)",
+                textAlign: "center",
+              }}
+            >
+              Employee not found.
+            </p>
+          )}
+        </div>
       </div>
     );
   }
@@ -1414,17 +1417,18 @@ const [promoting, setPromoting] = useState(false);
         count={1}
         itemLabel="employee record"
         itemLabelPlural="employee records"
-        title="Delete this employee?"
+        title="Move this employee to Trash?"
         bodyText={
           <>
             This will move the employee record to the Trash Bin. The record
-            and its related data will be excluded from all active lists but
-            can be restored by an administrator.
+            and its related data will be excluded from all active lists, but
+            you can restore it — or delete it permanently — from there.
           </>
         }
-        confirmWord="delete"
-        confirmLabel="Delete"
-        busyLabel="Deleting…"
+        confirmWord="trash"
+        confirmLabel="Move to Trash"
+        badgeLabel="Trash"
+        busyLabel="Moving to Trash…"
         actionType="delete"
         busy={deletingEmployee}
         personName={employee.fullName}

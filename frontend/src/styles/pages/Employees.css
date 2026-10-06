@@ -848,6 +848,12 @@
   text-align: center;
 }
 
+/* Empty-row variant: the centered EmptyState child supplies its
+   own padding, so the cell itself is flattened. */
+.empty-state-cell {
+  padding: 0;
+}
+
 /* ==========================================
    TABLE SCROLLBAR
 ========================================== */

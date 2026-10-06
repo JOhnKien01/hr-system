@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X, UserRound, ArrowUp } from "lucide-react";
 import { cleanDisplayLabel } from "../utils/display";
 import { formatDisplayDate } from "../utils/date";
@@ -7,6 +7,7 @@ import "../styles/components/Promote.css";
 import { getDropdownOptions } from "../api/employeeApi";
 import DatePicker from "../components/DatePicker";
 import { ComboField } from "./FormFields";
+import LoadStateMessage from "./LoadStateMessage";
 
 // Steps offered for a same-position / step-increment promotion.
 const STEP_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -542,33 +543,25 @@ export default function PromoteForm({
      LOAD DROPDOWNS
   ========================================================= */
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadDropdowns = useCallback(
+    async () => {
+      setDropdownError(null);
 
-    async function loadDropdowns() {
       try {
-        const options =
-          await getDropdownOptions();
+        const options = await getDropdownOptions();
 
-        if (!cancelled) {
-          setDropdowns(options);
-        }
+        setDropdowns(options);
       } catch (err) {
-        if (!cancelled) {
-          setDropdownError(
-            "Failed to load promotion options: " +
-              err.message
-          );
-        }
+        setDropdownError(err);
       }
-    }
+    },
+    []
+  );
 
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadDropdowns();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  }, [loadDropdowns]);
 
   // The "Permanent" default can only be resolved once the status
   // dropdowns finish loading, so fill it in here if the field is
@@ -1076,21 +1069,25 @@ export default function PromoteForm({
       <div className="promote-overlay">
         <div className="promote-modal">
           {dropdownError ? (
-            <div className="promote-loading">
-              {dropdownError}
-              <button
-                type="button"
-                className="promote-cancel"
-                onClick={onClose}
-              >
-                Close
-              </button>
-            </div>
+            <LoadStateMessage
+              variant="error"
+              title="Couldn't load promotion options"
+              detail={dropdownError}
+            />
           ) : (
-            <div className="promote-loading">
-              Loading promotion form...
-            </div>
+            <LoadStateMessage
+              variant="loading"
+              title="Loading promotion form..."
+            />
           )}
+
+          <button
+            type="button"
+            className="promote-cancel"
+            onClick={onClose}
+          >
+            Close
+          </button>
         </div>
       </div>
     );

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { ArrowLeft } from "lucide-react";
@@ -8,6 +8,7 @@ import ContractInfoRow from "../components/ContractInfoRow";
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
 import DatePicker from "../components/DatePicker";
 import NotSpecified from "../components/NotSpecified";
+import LoadStateMessage from "../components/LoadStateMessage";
 
 import {
   getContractEmployeeById,
@@ -33,23 +34,24 @@ export default function ContractServiceProfile() {
 
   const [employee, setEmployee] = useState(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const data = await getContractEmployeeById(employeeId);
-        if (!cancelled) setEmployee(data);
-      } catch (err) {
-        if (!cancelled) setError(err.message);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    load();
-    return () => {
-      cancelled = true;
-    };
+  const loadContractEmployee = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const data = await getContractEmployeeById(employeeId);
+      setEmployee(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   }, [employeeId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadContractEmployee();
+  }, [loadContractEmployee]);
 
   /*
   =========================================================
@@ -227,9 +229,7 @@ const renderInput = (field, type = "text") => {
   if (loading) {
     return (
       <div className="contract-service-profile">
-        <p className="no-data" style={{ padding: 24 }}>
-          Loading contract record…
-        </p>
+        <LoadStateMessage variant="loading" title="Loading contract record..." />
       </div>
     );
   }
@@ -246,9 +246,11 @@ const renderInput = (field, type = "text") => {
           Back to Contract of Service
         </button>
 
-        <p className="no-data" style={{ padding: 24 }}>
-          {error || "Contract record not found."}
-        </p>
+        <LoadStateMessage
+          variant="error"
+          title="Couldn't load contract record"
+          detail={error}
+        />
       </div>
     );
   }

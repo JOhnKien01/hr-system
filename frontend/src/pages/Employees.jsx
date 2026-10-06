@@ -5,6 +5,7 @@ import EmployeeTable from "../components/EmployeeTable";
 import EmployeeToolbar from "../components/EmployeeToolbar";
 import EmployeeLoader from "../components/EmployeeLoader";
 import FilterDropdown from "../components/FilterDropdown";
+import LoadStateMessage from "../components/LoadStateMessage";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
@@ -934,15 +935,12 @@ export default function EmployeesPage() {
           ================================== */}
 
             {error ? (
-              <p
-                className="no-data"
-                style={{
-                  padding: 24,
-                }}
-              >
-                Failed to load employees: {error}
-              </p>
-            ) : (
+<LoadStateMessage
+              variant="error"
+              title="Couldn't load employees"
+              detail={error}
+            />
+          ) : (
               <EmployeeTable
                 columns={columns}
                 data={sortedEmployees}
@@ -991,21 +989,26 @@ export default function EmployeesPage() {
               itemLabelPlural="employee records"
               title={
                 showDeleteConfirm
-                  ? `Delete ${employeeToDelete?.full_name ?? "employee"}?`
-                  : `Delete ${selectedCount} ${
+                  ? `Move ${employeeToDelete?.full_name ?? "employee"} to Trash?`
+                  : `Move ${selectedCount} ${
                       selectedCount === 1 ? "employee record" : "employee records"
-                    }?`
+                    } to Trash?`
               }
               bodyText={
                 showDeleteConfirm && employeeToDelete
-                  ? `You're about to delete ${employeeToDelete.full_name}. The record will be moved to the Trash Bin — restore or permanently delete it there.`
-                  : `You're about to delete ${selectedCount} ${
-                      selectedCount === 1 ? "employee record" : "employee records"
-                    }. They will be moved to the Trash Bin — restore or permanently delete them there.`
+                  ? `${employeeToDelete.full_name} will be moved to the Trash Bin. You can restore the record, or delete it permanently, from there.`
+                  : `${selectedCount} ${
+                      selectedCount === 1 ? "record" : "records"
+                    } will be moved to the Trash Bin. You can restore ${
+                      selectedCount === 1 ? "it" : "them"
+                    }, or delete ${
+                      selectedCount === 1 ? "it" : "them"
+                    } permanently, from there.`
               }
-              confirmWord="delete"
-              confirmLabel="Delete"
-              busyLabel="Deleting…"
+              confirmWord="trash"
+              confirmLabel="Move to Trash"
+              badgeLabel="Trash"
+              busyLabel="Moving to Trash…"
               actionType="delete"
               busy={showDeleteConfirm ? false : archivingSelected}
               personName={showDeleteConfirm ? employeeToDelete?.full_name : undefined}

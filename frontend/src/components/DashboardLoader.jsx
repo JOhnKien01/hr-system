@@ -1,6 +1,6 @@
 import "../styles/components/DashboardLoader.css";
 
-export default function OverviewLoader () {
+export default function OverviewLoader ({ title, message }) {
   return (
     <div className="loader">
 
@@ -151,6 +151,31 @@ export default function OverviewLoader () {
             ))}
 
           </div>
+
+        </div>
+
+      </div>
+
+      {/* ==========================================
+          LOADING STATUS
+      ========================================== */}
+
+      <div className="loader-status">
+
+        <span
+          className="loader-spinner"
+          aria-hidden="true"
+        ></span>
+
+        <div>
+
+          {title && (
+            <h3>{title}</h3>
+          )}
+
+          {message && (
+            <p>{message}</p>
+          )}
 
         </div>
 

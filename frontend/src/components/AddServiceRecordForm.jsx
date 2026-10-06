@@ -5,6 +5,7 @@ import { getDropdownOptions } from "../api/employeeApi";
 import { parseServiceRecordText } from "../utils/serviceRecordImport";
 import DatePicker from "./DatePicker";
 import ServiceComboField from "./ServiceComboField";
+import LoadStateMessage from "./LoadStateMessage";
 import "../styles/components/AddServiceRecordForm.css";
 
 const createEmptyRow = () => ({
@@ -64,6 +65,7 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [optionsError, setOptionsError] = useState(null);
   const [showRequiredErrors, setShowRequiredErrors] = useState(false);
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [pasteText, setPasteText] = useState("");
@@ -120,7 +122,7 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(`Failed to load form options: ${err.message}`);
+          setOptionsError(err);
         }
       })
       .finally(() => {
@@ -537,11 +539,15 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
           className="previous-service-form"
           onSubmit={handleSubmit}
         >
-          {error && (
-            <p className="previous-service-error">
-              {error}
-            </p>
-          )}
+          {optionsError ? (
+            <LoadStateMessage
+              variant="error"
+              title="Couldn't load form options"
+              detail={optionsError}
+            />
+          ) : error ? (
+            <p className="previous-service-error">{error}</p>
+          ) : null}
 
           <div className="previous-service-toolbar">
             <span>

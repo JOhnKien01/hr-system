@@ -1,9 +1,10 @@
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import "../styles/components/Addform.css";
 import DatePicker from "../components/DatePicker";
 import SexRadio from "../components/SexRadio";
 import PlantillaComboField from "../components/PlantillaComboField";
+import LoadStateMessage from "../components/LoadStateMessage";
 
 import Logo from "../assets/Dotr_logo.png";
 import { X, AlertCircle } from "lucide-react";
@@ -121,6 +122,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
   const [dropdowns, setDropdowns] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [optionsError, setOptionsError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [attempted, setAttempted] = useState(false);
   const formDataRef = useRef(initialFormData);
@@ -129,28 +131,21 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     formDataRef.current = formData;
   });
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadDropdowns = useCallback(async () => {
+    setOptionsError(null);
 
-    async function loadDropdowns() {
-      try {
-        const options = await getDropdownOptions();
-        if (!cancelled) {
-          setDropdowns(options);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError("Failed to load form options: " + err.message);
-        }
-      }
+    try {
+      const options = await getDropdownOptions();
+      setDropdowns(options);
+    } catch (err) {
+      setOptionsError(err);
     }
-
-    loadDropdowns();
-
-    return () => {
-      cancelled = true;
-    };
   }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadDropdowns();
+  }, [loadDropdowns]);
 
   const runLiveValidation = (name, data) => {
     if (!attempted) return;
@@ -300,7 +295,15 @@ const today = formatToday();
               </div>
             </div>
           </div>
-          <p style={{ padding: 24 }}>{error ? error : "Loading form…"}</p>
+          {optionsError ? (
+              <LoadStateMessage
+                variant="error"
+                title="Couldn't load form options"
+                detail={optionsError}
+              />
+            ) : (
+              <LoadStateMessage variant="loading" title="Loading form..." />
+            )}
         </div>
       </div>,
       document.body,
@@ -602,12 +605,18 @@ const today = formatToday();
             </div>
           </section>
 
-          {error && (
+          {optionsError ? (
+            <LoadStateMessage
+              variant="error"
+              title="Couldn't load form options"
+              detail={optionsError}
+            />
+          ) : error ? (
             <div className="form-error">
               <AlertCircle size={18} />
               <span>{error}</span>
             </div>
-          )}
+          ) : null}
 
           <div className="form-actions">
             <button

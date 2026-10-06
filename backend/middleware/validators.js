@@ -308,6 +308,7 @@ exports.updateEmployeeRules = [
   dateOfBirthRule('date_of_birth'),
   tinRule('tin'),
   tinRule('tin_number'),
+  eligibilityRule('eligibility'),
   optionalIntegerRule('plantillaId', 'Plantilla item'),
   stepRule('step'),
 ];
