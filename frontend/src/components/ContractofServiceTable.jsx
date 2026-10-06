@@ -6,6 +6,8 @@ import { formatDisplayDate } from "../utils/date";
 import EmptyState from "./EmptyState";
 import LoadStateMessage from "./LoadStateMessage";
 
+import "../styles/components/Sorting.css";
+
 import "../styles/components/ContractServiceTable.css";
 
 export default function ContractServiceTable({
@@ -16,13 +18,54 @@ export default function ContractServiceTable({
     onDelete,
     variant = "default",
     onRestore,
+    sortConfig = null,
+    onSort,
 }) {
     const navigate = useNavigate();
 
     const isArchive = variant === "archive";
     const isTrash = variant === "trash";
+    const sortingEnabled = typeof onSort === "function";
 
     const emptyIcon = isTrash ? Trash2 : isArchive ? Archive : FileText;
+
+    const renderHeader = (label, key, extraClassName = "") => {
+        const isSorted = sortConfig?.key === key;
+        const isSortable = sortingEnabled;
+        const sortDir = isSorted ? sortConfig.direction : null;
+
+        return (
+            <th
+                className={
+                    isSortable
+                        ? `employee-th-sortable${isSorted ? " employee-th-sorted" : ""}${extraClassName ? ` ${extraClassName}` : ""}`
+                        : extraClassName || undefined
+                }
+                {...(isSortable
+                    ? {
+                          onClick: () => onSort(key),
+                          role: "button",
+                          tabIndex: 0,
+                          "aria-sort": isSorted
+                              ? sortDir === "asc"
+                                  ? "ascending"
+                                  : "descending"
+                              : "none",
+                          onKeyDown: (event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                  event.preventDefault();
+                                  onSort(key);
+                              }
+                          },
+                      }
+                    : {})}
+            >
+                <span className="employee-th-content">
+                    <span className="employee-th-label">{label}</span>
+                </span>
+            </th>
+        );
+    };
 
     // =====================================================
     // OPEN CONTRACT PROFILE
@@ -70,21 +113,6 @@ export default function ContractServiceTable({
     }
 
     // =====================================================
-    // EMPTY
-    // =====================================================
-
-    if (!data.length) {
-        return (
-            <div className="contract-service-table-wrapper">
-                <EmptyState
-                    icon={emptyIcon}
-                    title={emptyMessage}
-                />
-            </div>
-        );
-    }
-
-    // =====================================================
     // TABLE
     // =====================================================
 
@@ -106,48 +134,36 @@ export default function ContractServiceTable({
                     <thead>
                         <tr>
 
-                            <th>
-                                Full Name
-                            </th>
+                            {renderHeader("Full Name", "full_name")}
 
                             {!isArchive && !isTrash && (
-                                <th>
-                                    Sex
-                                </th>
+                                renderHeader("Sex", "sex")
                             )}
 
                             {!isArchive && !isTrash && (
-                                <th>
-                                    Civil Status
-                                </th>
+                                renderHeader("Civil Status", "civil_status")
                             )}
 
                             {(isArchive || isTrash) && (
-                                <th>
-                                    Contract Type
-                                </th>
+                                renderHeader("Contract Type", "employment_status_name")
                             )}
 
-                            <th>
-                                Date Hired
-                            </th>
+                            {renderHeader("Date Hired", "engagement_date")}
 
                             {(isArchive || isTrash) && (
-                                <th>
-                                    Date of Separation
-                                </th>
+                                renderHeader("Date of Separation", "separation_date")
                             )}
 
                             {!isArchive && !isTrash && (
-                                <th>
-                                    Employment Status
-                                </th>
+                                renderHeader("Employment Status", "employment_status_name")
                             )}
 
                             {(isArchive || isTrash) && (
-                                <th className="archive-column-header">
-                                    {isTrash ? "Date Trashed" : "Date Archived"}
-                                </th>
+                                renderHeader(
+                                    isTrash ? "Date Trashed" : "Date Archived",
+                                    isTrash ? "trashed_at" : "archived_at",
+                                    "archive-column-header",
+                                )
                             )}
 
                             <th>
@@ -159,7 +175,7 @@ export default function ContractServiceTable({
 
                     <tbody>
 
-    {data.map((employee) => (
+    {data.length ? data.map((employee) => (
 
         <tr
             key={employee.employee_id}
@@ -318,7 +334,16 @@ export default function ContractServiceTable({
 
         </tr>
 
-    ))}
+    )) : (
+        <tr>
+            <td colSpan={6} className="no-data">
+                <EmptyState
+                    icon={emptyIcon}
+                    title={emptyMessage}
+                />
+            </td>
+        </tr>
+    )}
 
 </tbody>
 

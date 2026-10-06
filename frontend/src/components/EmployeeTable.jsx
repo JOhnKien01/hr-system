@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Archive, Trash2, UserX } from "lucide-react";
 
 import EmployeeRow, { CheckboxCheckIcon } from "./EmployeeRow";
+
+import "../styles/components/Sorting.css";
 import EmptyState from "./EmptyState";
 
 
@@ -36,6 +38,7 @@ export default function EmployeeTable({
 
   const isArchive = variant === "archive";
   const isTrash = variant === "trash";
+  const variantDateKey = isTrash ? "trashed_at" : "archived_at";
 
   // Icon follows the table's context so a trashed list and an
   // archived list don't read as the same empty state.
@@ -478,8 +481,39 @@ export default function EmployeeTable({
                 })}
 
                 {(isArchive || isTrash) && (
-                  <th className="employee-archived-header">
-                    {isTrash ? "Date Trashed" : "Date Archived"}
+                  <th
+                    className={
+                      sortingEnabled && sortConfig?.key === variantDateKey
+                        ? "employee-th-sortable employee-th-sorted employee-archived-header"
+                        : sortingEnabled
+                          ? "employee-th-sortable employee-archived-header"
+                          : "employee-archived-header"
+                    }
+                    {...(sortingEnabled
+                      ? {
+                          onClick: () => handleHeaderClick({ key: variantDateKey, sortable: true }),
+                          role: "button",
+                          tabIndex: 0,
+                          "aria-sort":
+                            sortConfig?.key === variantDateKey
+                              ? sortConfig.direction === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : "none",
+                          onKeyDown: (event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              handleHeaderClick({ key: variantDateKey, sortable: true });
+                            }
+                          },
+                        }
+                      : {})}
+                  >
+                    <span className="employee-th-content">
+                      <span className="employee-th-label">
+                        {isTrash ? "Date Trashed" : "Date Archived"}
+                      </span>
+                    </span>
                   </th>
                 )}
 
