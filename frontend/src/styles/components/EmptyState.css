@@ -1,0 +1,129 @@
+/* =========================================================
+   EMPTY STATE
+
+   Shared "nothing to render" treatment. Same layout as the
+   History page's empty state and LoadStateMessage, so a list
+   looks identical whether it is empty, loading, or failed.
+   ========================================================= */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  padding: 64px 24px;
+
+  text-align: center;
+}
+
+/* =========================================================
+   ICON BADGE
+   ========================================================= */
+
+.empty-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 48px;
+  height: 48px;
+  margin-bottom: 6px;
+
+  background: var(--bg-primary);
+
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+
+  color: var(--text-muted);
+}
+
+/* Alert variant tints the badge with the danger palette. */
+
+.empty-state-alert .empty-state-icon {
+  background: var(--danger-bg);
+  border-color: var(--danger-color);
+  color: var(--danger-color);
+}
+
+/* =========================================================
+   TITLE
+   ========================================================= */
+
+.empty-state-title {
+  max-width: 46ch;
+  margin: 0;
+
+  color: var(--text-primary);
+
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* =========================================================
+   DESCRIPTION
+   ========================================================= */
+
+.empty-state-text {
+  max-width: 46ch;
+  margin: 0;
+
+  color: var(--text-muted);
+
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+/* =========================================================
+   INSIDE TABLE CELLS
+
+   A <td> must stay display:table-cell, so the centering lives
+   on the child. Padding is zeroed here because the empty state
+   supplies its own vertical rhythm.
+   ========================================================= */
+
+.empty-state-cell {
+  padding: 0;
+  background: var(--bg-secondary);
+}
+
+/* =========================================================
+   COMPACT
+
+   Small containers — cards, side panels, notification boxes.
+   ========================================================= */
+
+.empty-state-compact {
+  gap: 4px;
+
+  padding: 28px 16px;
+}
+
+.empty-state-compact .empty-state-icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
+}
+
+.empty-state-compact .empty-state-title {
+  font-size: 14px;
+}
+
+.empty-state-compact .empty-state-text {
+  font-size: 12.5px;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 600px) {
+  .empty-state {
+    padding: 40px 18px;
+  }
+
+  .empty-state-compact {
+    padding: 24px 14px;
+  }
+}

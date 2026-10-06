@@ -1,8 +1,9 @@
-import { Eye, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, Eye, FileText, RotateCcw, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { formatDisplayDate } from "../utils/date";
 
+import EmptyState from "./EmptyState";
 import LoadStateMessage from "./LoadStateMessage";
 
 import "../styles/components/ContractServiceTable.css";
@@ -20,6 +21,8 @@ export default function ContractServiceTable({
 
     const isArchive = variant === "archive";
     const isTrash = variant === "trash";
+
+    const emptyIcon = isTrash ? Trash2 : isArchive ? Archive : FileText;
 
     // =====================================================
     // OPEN CONTRACT PROFILE
@@ -73,9 +76,10 @@ export default function ContractServiceTable({
     if (!data.length) {
         return (
             <div className="contract-service-table-wrapper">
-                <div className="contract-service-table-empty">
-                    {emptyMessage}
-                </div>
+                <EmptyState
+                    icon={emptyIcon}
+                    title={emptyMessage}
+                />
             </div>
         );
     }
@@ -299,7 +303,7 @@ export default function ContractServiceTable({
                         <button
                             type="button"
                             className="contract-service-delete-button"
-                            title="Delete"
+                            title="Move to Trash Bin"
                             onClick={() =>
                                 onDelete?.(employee)
                             }

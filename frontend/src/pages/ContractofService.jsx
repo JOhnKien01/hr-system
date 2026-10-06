@@ -407,7 +407,7 @@ export default function ContractOfService() {
             ? `${recordToDelete.full_name || "This record"} will be moved to the Trash Bin. You can restore it later.`
             : ""
         }
-        confirmLabel="Delete"
+        confirmLabel="Move to Trash"
         cancelLabel="Cancel"
         icon={Trash2}
         danger

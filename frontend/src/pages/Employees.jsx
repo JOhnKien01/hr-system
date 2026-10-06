@@ -913,21 +913,26 @@ export default function EmployeesPage() {
               itemLabelPlural="employee records"
               title={
                 showDeleteConfirm
-                  ? `Delete ${employeeToDelete?.full_name ?? "employee"}?`
-                  : `Delete ${selectedCount} ${
+                  ? `Move ${employeeToDelete?.full_name ?? "employee"} to Trash?`
+                  : `Move ${selectedCount} ${
                       selectedCount === 1 ? "employee record" : "employee records"
-                    }?`
+                    } to Trash?`
               }
               bodyText={
                 showDeleteConfirm && employeeToDelete
-                  ? `You're about to delete ${employeeToDelete.full_name}. The record will be moved to the Trash Bin — restore or permanently delete it there.`
-                  : `You're about to delete ${selectedCount} ${
-                      selectedCount === 1 ? "employee record" : "employee records"
-                    }. They will be moved to the Trash Bin — restore or permanently delete them there.`
+                  ? `${employeeToDelete.full_name} will be moved to the Trash Bin. You can restore the record, or delete it permanently, from there.`
+                  : `${selectedCount} ${
+                      selectedCount === 1 ? "record" : "records"
+                    } will be moved to the Trash Bin. You can restore ${
+                      selectedCount === 1 ? "it" : "them"
+                    }, or delete ${
+                      selectedCount === 1 ? "it" : "them"
+                    } permanently, from there.`
               }
-              confirmWord="delete"
-              confirmLabel="Delete"
-              busyLabel="Deleting…"
+              confirmWord="trash"
+              confirmLabel="Move to Trash"
+              badgeLabel="Trash"
+              busyLabel="Moving to Trash…"
               actionType="delete"
               busy={showDeleteConfirm ? false : archivingSelected}
               personName={showDeleteConfirm ? employeeToDelete?.full_name : undefined}

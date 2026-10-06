@@ -65,6 +65,9 @@ export default function ArchiveConfirmDialog({
   bodyText,
   confirmWord = "archive",
   confirmLabel = "Archive",
+  // Short label for the header badge. Defaults to confirmLabel; pass a
+  // shorter string when confirmLabel is a phrase (e.g. "Move to Trash").
+  badgeLabel,
   busyLabel = "Archiving…",
   icon: Icon,
   actionType = "warning", // "restore" | "delete" | "archive" | "warning"
@@ -173,7 +176,7 @@ export default function ArchiveConfirmDialog({
               background: config.accentBg,
               color: config.accent,
             }}>
-              {confirmLabel.toUpperCase()}
+              {badgeLabel ?? confirmLabel.toUpperCase()}
             </span>
           </div>
 
