@@ -1,4 +1,4 @@
-import { Archive, Check, Eye, FileText, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, Check, FileText, RotateCcw, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { formatDisplayDate } from "../utils/date";
@@ -169,7 +169,6 @@ export default function ContractServiceTable({
 
                         <tr>
 
-                            {renderHeader("Full Name", "full_name")}
                             {showSelection && (
                                 <th className="employee-select-header">
 
@@ -231,8 +230,7 @@ export default function ContractServiceTable({
 
                     <tbody>
 
-    {data.length ? data.map((employee) => (
-    {data.map((employee, index) => {
+    {data.length ? data.map((employee, index) => {
 
         const isSelected = selectedIds?.has(employee.employee_id);
 
@@ -383,9 +381,9 @@ export default function ContractServiceTable({
 
         );
 
-    )) : (
+    }) : (
         <tr>
-            <td colSpan={6} className="no-data">
+            <td colSpan={showSelection ? 7 : 6} className="no-data">
                 <EmptyState
                     icon={emptyIcon}
                     title={emptyMessage}
@@ -393,7 +391,6 @@ export default function ContractServiceTable({
             </td>
         </tr>
     )}
-    })}
 
                     </tbody>
 
