@@ -357,8 +357,8 @@
     left: auto;
     min-width: 100%;
     max-width: 300px;
-    max-height: 240px;
-    overflow-y: auto;
+    /* max-height/overflow live on .filter-dropdown-list (inner scroll
+       layer) — keeping them here would give the box a second scrollbar. */
     margin: 0;
     padding: 6px;
     list-style: none;
