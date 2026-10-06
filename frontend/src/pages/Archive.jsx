@@ -3,6 +3,7 @@ import { Helmet } from "react-helmet-async";
 import { Briefcase, Building2, RotateCcw, Search, X } from "lucide-react";
 
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
+import BulkActionBar from "../components/BulkActionBar";
 import SuccessModal from "../components/SuccessModal";
 import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
@@ -60,7 +61,6 @@ export default function ArchivePage() {
   // Batch restore selection state (employee tab only)
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [batchRestoring, setBatchRestoring] = useState(false);
-  const [showBatchRestoreConfirm, setShowBatchRestoreConfirm] = useState(false);
 
   const [restoreResult, setRestoreResult] = useState(null);
 
@@ -178,12 +178,7 @@ export default function ArchivePage() {
   // ── BATCH RESTORE — Archive → Active (multiple records, employee tab only) ──
   const confirmBatchRestore = async () => {
     if (!hasSelection || !isEmployeeTab) return;
-    setShowBatchRestoreConfirm(true);
-  };
-
-  const executeBatchRestore = async () => {
     setBatchRestoring(true);
-    setShowBatchRestoreConfirm(false);
 
     try {
       const ids = Array.from(selectedIds);
@@ -395,6 +390,21 @@ export default function ArchivePage() {
             sortConfig={sortConfig}
             onSortKeyChange={handleSortKeyChange}
             onSortDirToggle={handleSortDirToggle}
+          <BulkActionBar
+            open={isEmployeeTab && hasSelection}
+            count={selectedIds.size}
+            itemLabel="archived record"
+            itemLabelPlural="archived records"
+            onClear={() => setSelectedIds(new Set())}
+            busy={batchRestoring}
+            actions={[
+              {
+                icon: RotateCcw,
+                label: "Restore",
+                className: "bulk-bar-archive-btn",
+                onClick: confirmBatchRestore,
+              },
+            ]}
           />
         </div>
 
@@ -481,29 +491,7 @@ export default function ArchivePage() {
         onCancel={() => setRecordToRestore(null)}
       />
 
-      {/* =====================================================
-          BATCH RESTORE CONFIRMATION
-      ===================================================== */}
-
-      <ArchiveConfirmDialog
-        open={showBatchRestoreConfirm}
-        count={selectedIds.size}
-        itemLabel="employee record"
-        itemLabelPlural="employee records"
-        title="Restore selected records?"
-        bodyText={
-          selectedIds.size > 0
-            ? `${selectedIds.size} ${selectedIds.size === 1 ? "record" : "records"} will be returned to the active list.`
-            : ""
-        }
-        confirmWord="restore"
-        confirmLabel="Restore"
-        busyLabel="Restoring…"
-        actionType="restore"
-        busy={batchRestoring}
-        onConfirm={executeBatchRestore}
-        onCancel={() => setShowBatchRestoreConfirm(false)}
-      />
+      
 
       {/* =====================================================
           RESTORE RESULT

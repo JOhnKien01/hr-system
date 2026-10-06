@@ -598,3 +598,197 @@
 
     color: #7c3aed;
 }
+
+
+/* Checkbox column — narrow, centered, no text transform. */
+
+.contract-service-checkbox-col {
+    width: 48px;
+    min-width: 48px;
+    max-width: 48px;
+
+    padding: 12px 8px;
+
+    text-align: center;
+
+    text-transform: none;
+}
+
+.contract-service-checkbox-col input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+
+    accent-color: var(--primary-color);
+
+    cursor: pointer;
+}
+
+
+/* =========================================================
+   SELECTION COLUMN (mirrors Employees page)
+========================================================= */
+
+/* Column width for select column */
+.col-select {
+    width: 60px;
+}
+
+.col-name {
+    width: 20%;
+}
+
+.col-sex,
+.col-civil {
+    width: 10%;
+}
+
+.col-type {
+    width: 14%;
+}
+
+.col-date,
+.col-sep {
+    width: 12%;
+}
+
+.col-status {
+    width: 14%;
+}
+
+.col-archived {
+    width: 14%;
+}
+
+.col-action {
+    width: 60px;
+}
+
+/* Header / cell for select column */
+.employee-select-header,
+.employee-select-cell {
+    width: 60px;
+    padding-left: 12px !important;
+    padding-right: 4px !important;
+    text-align: center;
+    vertical-align: middle;
+}
+
+/* Custom checkbox (matches Employees page) */
+.employee-checkbox {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    border: 2px solid var(--border-color);
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    vertical-align: middle;
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        transform 0.15s ease;
+}
+
+.employee-checkbox-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.checkbox-check-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.employee-checkbox:checked {
+    background: var(--primary-color, #185fa5);
+    border-color: var(--primary-color, #185fa5);
+    box-shadow: 0 0 0 3px rgba(24, 95, 165, 0.18);
+}
+
+.employee-checkbox:checked .checkbox-check-icon {
+    animation: employee-checkbox-pop 0.2s ease;
+}
+
+.employee-checkbox:hover:not(:disabled):not(:checked) {
+    border-color: var(--primary-color, #185fa5);
+}
+
+.employee-checkbox:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(24, 95, 165, 0.35);
+}
+
+.employee-checkbox:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+@keyframes employee-checkbox-pop {
+    0% { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
+    50% { transform: translate(-50%, -50%) scale(1.15); }
+    100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+
+/* Flex wrapper that keeps the checkbox and its row
+   number side by side, same pattern as the
+   service record table's .service-select-wrap */
+.employee-select-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Row number displayed next to the checkbox */
+.employee-row-number {
+    display: inline-block;
+    min-width: 14px;
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+}
+
+/* Selected row highlighting (matches Employees page) */
+.contract-service-row.employee-row-selected td {
+    background: var(--primary-light, #e6f1fb);
+}
+
+.contract-service-row.employee-row-selected:hover td {
+    background: var(--primary-light, #dbeafe);
+}
+
+/* Archive variant selected row */
+.contract-service-row.contract-service-archive-row.employee-row-selected td {
+    background: var(--primary-light, #e6f1fb);
+}
+
+.contract-service-row.contract-service-archive-row.employee-row-selected:hover td {
+    background: var(--primary-light, #dbeafe);
+}
+
+/* Dark mode */
+:root[data-theme="dark"] .contract-service-row.employee-row-selected td {
+    background: #1e3a5f;
+}
+
+:root[data-theme="dark"] .contract-service-row.employee-row-selected:hover td {
+    background: #24466e;
+}
+
+/* Responsive column widths */
+@media (max-width: 768px) {
+    .col-select,
+    .employee-select-header,
+    .employee-select-cell {
+        width: 52px;
+    }
+}

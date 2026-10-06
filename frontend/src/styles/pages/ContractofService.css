@@ -1,28 +1,4 @@
 /* =========================================================
-   CONTRACT OF SERVICE PAGE
-========================================================= */
-
-.contract-service-page-shell {
-    height: calc(100vh - 70px);
-    min-height: 0;
-    width: 100%;
-    box-sizing: border-box;
-
-    padding: 20px 24px 12px;
-
-    display: flex;
-    flex-direction: column;
-
-    overflow: hidden;
-
-    background: var(--bg-primary);
-    color: var(--text-primary);
-
-    font-family: Arial, sans-serif;
-}
-
-
-/* =========================================================
    PAGE HEADER
 ========================================================= */
 
@@ -878,4 +854,301 @@
         flex: 1 1 100%;
         min-width: 0;
     }
+}
+
+
+/* =========================================================
+   BULK ACTION BAR
+========================================================= */
+
+.contract-service-bulk-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 16px;
+
+    padding: 8px 16px;
+
+    background: var(--bg-tertiary);
+
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    margin-top: 12px;
+}
+
+.contract-service-bulk-count {
+    color: var(--text-secondary);
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.contract-service-bulk-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.contract-service-bulk-clear,
+.contract-service-bulk-archive,
+.contract-service-bulk-delete {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    padding: 7px 14px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+
+    background: var(--bg-primary);
+    color: var(--text-primary);
+
+    font-size: 12.5px;
+    font-weight: 600;
+
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.contract-service-bulk-clear:hover {
+    background: var(--bg-secondary);
+    border-color: var(--primary-color);
+}
+
+.contract-service-bulk-archive {
+    border-color: #d97706;
+    color: #d97706;
+    background: #fef3c7;
+}
+
+.contract-service-bulk-archive:hover {
+    background: #fde68a;
+    border-color: #b45309;
+    color: #b45309;
+}
+
+.contract-service-bulk-delete {
+    border-color: #dc2626;
+    color: #dc2626;
+    background: #fee2e2;
+}
+
+.contract-service-bulk-delete:hover {
+    background: #fecaca;
+    border-color: #b91c1c;
+    color: #b91c1c;
+}
+
+
+/* =========================================================
+   BULK ACTION BAR (mirrors Employees page)
+========================================================= */
+
+.employees-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  flex-wrap: wrap;
+
+  gap: 12px;
+
+  padding: 10px 16px;
+
+  margin-bottom: 12px;
+
+  border: 1px solid var(--primary-color);
+
+  border-radius: 12px;
+
+  background: var(--primary-light, #e6f1fb);
+
+  animation: employeesBulkBarIn 0.16s ease-out;
+}
+
+@keyframes employeesBulkBarIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.employees-bulk-count {
+  color: var(--primary-color, #185fa5);
+
+  font-family: Arial, sans-serif;
+
+  font-size: 14px;
+
+  font-weight: 700;
+}
+
+.employees-bulk-actions {
+  display: flex;
+
+  align-items: center;
+
+  gap: 8px;
+}
+
+.employees-bulk-clear,
+.employees-bulk-archive {
+  display: inline-flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 7px;
+
+  height: 36px;
+
+  padding: 0 16px;
+
+  border-radius: 20px;
+
+  font-family: Arial, sans-serif;
+
+  font-size: 13px;
+
+  font-weight: 600;
+
+  cursor: pointer;
+
+  white-space: nowrap;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s ease;
+}
+
+.employees-bulk-clear {
+  border: 1px solid var(--border-color);
+
+  background: var(--bg-secondary);
+
+  color: var(--text-secondary);
+}
+
+.employees-bulk-clear:hover:not(:disabled) {
+  border-color: var(--primary-color);
+
+  color: var(--text-primary);
+}
+
+.employees-bulk-archive {
+  border: 1px solid #dc2626;
+
+  background: #dc2626;
+
+  color: #ffffff;
+}
+
+.employees-bulk-archive:hover:not(:disabled) {
+  background: #b91c1c;
+
+  border-color: #b91c1c;
+
+  box-shadow: 0 5px 12px rgba(220, 38, 38, 0.22);
+}
+
+.employees-bulk-archive:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.employees-bulk-clear:disabled,
+.employees-bulk-archive:disabled {
+  opacity: 0.6;
+
+  cursor: not-allowed;
+}
+
+/* Bulk ARCHIVE (preserve) button — blue primary, distinct from the red
+   delete button so the two bulk actions can't be confused. */
+
+.employees-bulk-archive-btn {
+  border: 1px solid var(--primary-color, #185fa5);
+
+  background: var(--primary-color, #185fa5);
+
+  color: #ffffff;
+}
+
+.employees-bulk-archive-btn:hover:not(:disabled) {
+  background: var(--primary-color-deep, #124a85);
+
+  border-color: var(--primary-color-deep, #124a85);
+
+  box-shadow: 0 5px 12px rgba(24, 95, 165, 0.22);
+}
+
+.employees-bulk-archive-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Dark mode */
+
+:root[data-theme="dark"] .employees-bulk-bar {
+  border-color: var(--primary-color);
+
+  background: #1e293b;
+}
+
+:root[data-theme="dark"] .employees-bulk-count {
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .employees-bulk-archive {
+  border-color: #ef4444;
+
+  background: #ef4444;
+}
+
+:root[data-theme="dark"] .employees-bulk-archive-btn {
+  border-color: #3b82f6;
+
+  background: #3b82f6;
+}
+
+:root[data-theme="dark"] .employees-bulk-archive-btn:hover:not(:disabled) {
+  background: #2563eb;
+
+  border-color: #2563eb;
+}
+
+:root[data-theme="dark"] .employees-bulk-archive:hover:not(:disabled) {
+  background: #dc2626;
+
+  border-color: #dc2626;
+}
+
+/* Responsive */
+
+@media (max-width: 768px) {
+  .employees-bulk-bar {
+    flex-direction: column;
+
+    align-items: stretch;
+
+    gap: 10px;
+  }
+
+  .employees-bulk-actions {
+    width: 100%;
+  }
+
+  .employees-bulk-clear,
+  .employees-bulk-archive {
+    flex: 1;
+  }
 }
