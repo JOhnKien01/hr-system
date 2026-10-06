@@ -390,6 +390,7 @@ export default function ArchivePage() {
             sortConfig={sortConfig}
             onSortKeyChange={handleSortKeyChange}
             onSortDirToggle={handleSortDirToggle}
+          />
           <BulkActionBar
             open={isEmployeeTab && hasSelection}
             count={selectedIds.size}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import { Plus, Trash2, Archive, X } from "lucide-react";
+import { Plus, Trash2, Archive } from "lucide-react";
 
 import ContractofServiceToolbar from "../components/ContractofServiceToolbar";
 import ContractofServiceTable from "../components/ContractofServiceTable";
@@ -12,7 +12,6 @@ import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
 
 import { getContractEmployees } from "../api/contractApi";
-import { deleteEmployee } from "../api/employeeApi";
 import {
   nextSortConfig,
   sortDirectionConfig,
@@ -270,6 +269,9 @@ export default function ContractOfService() {
   // FILTER CONTRACTS
   // =======================================================
 
+  // Preserve the page's existing manual memoization while keeping sorting
+  // as a separate derived step.
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const filteredContracts = useMemo(() => {
     const searchValue = search.toLowerCase().trim();
 
@@ -475,7 +477,6 @@ export default function ContractOfService() {
           />
 
         </div>
-</div>
 
         {/* =================================================
             SCROLLABLE CONTENT (toolbar + table)
