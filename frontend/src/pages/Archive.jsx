@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Briefcase, Building2, RotateCcw, Search, X } from "lucide-react";
 
@@ -6,6 +6,7 @@ import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
 import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
+import LoadStateMessage from "../components/LoadStateMessage";
 
 import { getArchivedEmployees, restoreEmployee, restoreArchivedBulk } from "../api/recordStateApi";
 import { getArchivedContracts } from "../api/contractApi";
@@ -77,48 +78,50 @@ export default function ArchivePage() {
   const hasSelection = selectedIds.size > 0;
 
   // Load archived employees from the database.
+  const loadArchivedEmployees = useCallback(async () => {
+    // Defer so setState isn't synchronous with the effect call stack.
+    await Promise.resolve();
+
+    setDbLoading(true);
+
+    try {
+      const data = await getArchivedEmployees();
+      setDbEmployees(data);
+      setDbError(null);
+    } catch (err) {
+      setDbError(err.message);
+    } finally {
+      setDbLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const data = await getArchivedEmployees();
-        if (!cancelled) {
-          setDbEmployees(data);
-          setDbError(null);
-        }
-      } catch (err) {
-        if (!cancelled) setDbError(err.message);
-      } finally {
-        if (!cancelled) setDbLoading(false);
-      }
-    };
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshKey]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadArchivedEmployees();
+  }, [loadArchivedEmployees, refreshKey]);
 
   // Load archived contracts from the database.
+  const loadArchivedContracts = useCallback(async () => {
+    // Defer so setState isn't synchronous with the effect call stack.
+    await Promise.resolve();
+
+    setContractLoading(true);
+
+    try {
+      const data = await getArchivedContracts();
+      setDbContracts(data);
+      setContractError(null);
+    } catch (err) {
+      setContractError(err.message);
+    } finally {
+      setContractLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const data = await getArchivedContracts();
-        if (!cancelled) {
-          setDbContracts(data);
-          setContractError(null);
-        }
-      } catch (err) {
-        if (!cancelled) setContractError(err.message);
-      } finally {
-        if (!cancelled) setContractLoading(false);
-      }
-    };
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshKey]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadArchivedContracts();
+  }, [loadArchivedContracts, refreshKey]);
 
   // Each tab feeds its own table shape from its own endpoint.
   const records = isEmployeeTab ? dbEmployees : dbContracts;
@@ -345,9 +348,11 @@ export default function ArchivePage() {
 
         {isEmployeeTab ? (
           dbError ? (
-            <p className="no-data" style={{ padding: 24 }}>
-              Failed to load archived employees: {dbError}
-            </p>
+            <LoadStateMessage
+              variant="error"
+              title="Couldn't load archived employees"
+              detail={dbError}
+            />
           ) : (
             <EmployeeTable
               columns={employeeColumns}
@@ -367,9 +372,11 @@ export default function ArchivePage() {
             />
           )
         ) : contractError ? (
-          <p className="no-data" style={{ padding: 24 }}>
-            Failed to load archived contracts: {contractError}
-          </p>
+          <LoadStateMessage
+            variant="error"
+            title="Couldn't load archived contracts"
+            detail={contractError}
+          />
         ) : (
           <ContractServiceTable
             data={visibleRecords}

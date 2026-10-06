@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Plus, Trash2 } from "lucide-react";
 
@@ -7,6 +7,7 @@ import ContractofServiceTable from "../components/ContractofServiceTable";
 import ContractServiceAddForm from "../components/ContractServiceAddForm";
 import ConfirmDialog from "../components/ConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
+import LoadStateMessage from "../components/LoadStateMessage";
 
 import { getContractEmployees } from "../api/contractApi";
 import { deleteEmployee } from "../api/employeeApi";
@@ -36,26 +37,24 @@ export default function ContractOfService() {
   const [result, setResult] = useState(null);
 
   // Load contract employees from the database.
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const data = await getContractEmployees();
-        if (!cancelled) {
-          setContracts(data);
-          setError(null);
-        }
-      } catch (err) {
-        if (!cancelled) setError(err.message);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-    load();
-    return () => {
-      cancelled = true;
-    };
+  const loadContracts = useCallback(async () => {
+    setLoading(true);
+
+    try {
+      const data = await getContractEmployees();
+      setContracts(data);
+      setError(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadContracts();
+  }, [loadContracts]);
 
   // =======================================================
   // ADD FORM
@@ -373,13 +372,16 @@ export default function ContractOfService() {
         ================================================= */}
 
         {error ? (
-          <p className="no-data" style={{ padding: 24 }}>
-            Failed to load contract records: {error}
-          </p>
+          <LoadStateMessage
+            variant="error"
+            title="Couldn't load contract records"
+            detail={error}
+          />
         ) : (
           <ContractofServiceTable
             data={filteredContracts}
             loading={loading}
+            loadingMessage="Loading Contract of Service records..."
             emptyMessage={
               search || status || sex || dateHiredFrom || dateHiredTo
                 ? "No Contract of Service records match your filters."
