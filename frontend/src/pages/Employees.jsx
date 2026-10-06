@@ -14,6 +14,7 @@ import EmptyStateLabel from "../components/EmptyStateLabel";
 import {
   getEmploymentStatusDisplay,
   isEmptyStateText,
+  NO_SERVICE_RECORD,
 } from "../utils/serviceRecord";
 import { cleanDisplayLabel, formatEmployeeName, employeeNameSortKey } from "../utils/display";
 import { nextSortConfig, sortDirectionConfig } from "../utils/tableSort";
@@ -471,6 +472,16 @@ export default function EmployeesPage() {
 
         // Empty states ("No service record yet") keep the placeholder look.
         if (isEmptyStateText(display)) {
+          if (display === NO_SERVICE_RECORD) {
+            return (
+              <span className="not-specified no-service-record">
+                No service
+                <br />
+                record yet
+              </span>
+            );
+          }
+
           return <EmptyStateLabel value={display} />;
         }
 
@@ -482,7 +493,15 @@ export default function EmployeesPage() {
               .toLowerCase()
               .replace(/\s+/g, "-")}`}
           >
-            {display}
+            {display === "Presidential Appointment" ? (
+              <>
+                Presidential
+                <br />
+                Appointment
+              </>
+            ) : (
+              display
+            )}
           </span>
         );
       },

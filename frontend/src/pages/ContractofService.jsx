@@ -44,6 +44,7 @@ export default function ContractOfService() {
 
   // Single-row delete (hover trash icon) opens the type-to-confirm dialog.
   const [contractToDelete, setContractToDelete] = useState(null);
+  const [contractToArchive, setContractToArchive] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
   // Bulk action dialogs
@@ -180,6 +181,29 @@ export default function ContractOfService() {
     }
   };
 
+  const handleSingleArchive = (contract) => {
+    setContractToArchive(contract);
+    setArchiveConfirmOpen(true);
+  };
+
+  const confirmSingleArchive = async () => {
+    if (!contractToArchive) return;
+
+    try {
+      await archiveEmployee(contractToArchive.employee_id);
+      setContracts((previous) =>
+        previous.filter(
+          (contract) => contract.employee_id !== contractToArchive.employee_id,
+        ),
+      );
+      setContractToArchive(null);
+      setArchiveConfirmOpen(false);
+      setResult({ action: "archive", archived: 1, failed: 0 });
+    } catch (err) {
+      alert(`Failed to archive: ${err.message}`);
+    }
+  };
+
   // =======================================================
   // ADD CONTRACT — the form posts to POST /employees with
   // employmentType "Contract"; the page reloads the list from
@@ -278,15 +302,9 @@ export default function ContractOfService() {
     return contracts.filter((contract) => {
       const matchesSearch =
         !searchValue ||
-        contract.full_name
-          ?.toLowerCase()
-          .includes(searchValue) ||
-        contract.tin_id
-          ?.toLowerCase()
-          .includes(searchValue) ||
-        contract.email
-          ?.toLowerCase()
-          .includes(searchValue);
+        [contract.full_name, contract.tin_id, contract.email].some((value) =>
+          String(value ?? "").toLowerCase().includes(searchValue),
+        );
 
       const matchesStatus =
         !status ||
@@ -556,6 +574,7 @@ export default function ContractOfService() {
             selectedIds={selectedIds}
             onToggleSelect={toggleSelect}
             onToggleSelectAll={toggleSelectAll}
+            onArchive={handleSingleArchive}
             onDelete={setContractToDelete}
           />
         )}
@@ -595,12 +614,14 @@ export default function ContractOfService() {
 
       <ArchiveConfirmDialog
         open={archiveConfirmOpen}
-        count={selectedIds.size}
+        count={contractToArchive ? 1 : selectedIds.size}
         itemLabel="contract record"
         itemLabelPlural="contract records"
-        title="Archive selected records?"
+        title={contractToArchive ? "Archive this record?" : "Archive selected records?"}
         bodyText={
-          selectedIds.size === 1
+          contractToArchive
+            ? `${contractToArchive.full_name || "This record"} will be moved to the Archive. It will be removed from the active list but preserved for reference.`
+            : selectedIds.size === 1
             ? "The selected contract will be moved to the Archive. It will be removed from the active list but preserved for reference."
             : "The selected contracts will be moved to the Archive. They will be removed from the active list but preserved for reference."
         }
@@ -610,8 +631,11 @@ export default function ContractOfService() {
         icon={Archive}
         actionType="archive"
         busy={false}
-        onConfirm={handleBulkArchive}
-        onCancel={() => setArchiveConfirmOpen(false)}
+        onConfirm={contractToArchive ? confirmSingleArchive : handleBulkArchive}
+        onCancel={() => {
+          setContractToArchive(null);
+          setArchiveConfirmOpen(false);
+        }}
       />
 
       {/* =====================================================

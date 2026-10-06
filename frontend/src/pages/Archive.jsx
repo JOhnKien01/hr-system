@@ -60,6 +60,7 @@ export default function ArchivePage() {
 
   // Batch restore selection state (employee tab only)
   const [selectedIds, setSelectedIds] = useState(new Set());
+  const [selectedContractIds, setSelectedContractIds] = useState(new Set());
   const [batchRestoring, setBatchRestoring] = useState(false);
 
   const [restoreResult, setRestoreResult] = useState(null);
@@ -98,6 +99,21 @@ export default function ArchivePage() {
     } else {
       setSelectedIds(new Set());
     }
+  };
+
+  const handleToggleContractSelect = (contractId) => {
+    setSelectedContractIds((current) => {
+      const next = new Set(current);
+      if (next.has(contractId)) next.delete(contractId);
+      else next.add(contractId);
+      return next;
+    });
+  };
+
+  const handleToggleContractSelectAll = (selectAll) => {
+    setSelectedContractIds(
+      selectAll ? new Set(sortedRecords.map((record) => record.employee_id)) : new Set(),
+    );
   };
 
   const hasSelection = selectedIds.size > 0;
@@ -186,6 +202,23 @@ export default function ArchivePage() {
 
       // Refresh both lists from server for consistent state.
       setSelectedIds(new Set());
+      setRefreshKey((k) => k + 1);
+      setRestoreResult(`${ids.length} ${ids.length === 1 ? "record was" : "records were"} returned to the active list.`);
+    } catch (err) {
+      alert(`Failed to restore: ${err.message}`);
+    } finally {
+      setBatchRestoring(false);
+    }
+  };
+
+  const confirmContractBatchRestore = async () => {
+    const ids = Array.from(selectedContractIds);
+    if (!ids.length || isEmployeeTab) return;
+
+    setBatchRestoring(true);
+    try {
+      await restoreArchivedBulk(ids);
+      setSelectedContractIds(new Set());
       setRefreshKey((k) => k + 1);
       setRestoreResult(`${ids.length} ${ids.length === 1 ? "record was" : "records were"} returned to the active list.`);
     } catch (err) {
@@ -315,6 +348,10 @@ export default function ArchivePage() {
                 aria-selected={isActive}
                 className={`archive-tab${isActive ? " active" : ""}`}
                 onClick={() => {
+                  if (tab.key !== activeTab) {
+                    setSelectedIds(new Set());
+                    setSelectedContractIds(new Set());
+                  }
                   setActiveTab(tab.key);
                   setSearch("");
                   setSortConfig({ key: null, direction: "asc" });
@@ -407,6 +444,22 @@ export default function ArchivePage() {
               },
             ]}
           />
+          <BulkActionBar
+            open={!isEmployeeTab && selectedContractIds.size > 0}
+            count={selectedContractIds.size}
+            itemLabel="archived contract"
+            itemLabelPlural="archived contracts"
+            onClear={() => setSelectedContractIds(new Set())}
+            busy={batchRestoring}
+            actions={[
+              {
+                icon: RotateCcw,
+                label: "Restore",
+                className: "bulk-bar-archive-btn",
+                onClick: confirmContractBatchRestore,
+              },
+            ]}
+          />
         </div>
 
         {/* =================================================
@@ -459,6 +512,9 @@ export default function ArchivePage() {
                 : "No archived records yet."
             }
             variant="archive"
+            selectedIds={selectedContractIds}
+            onToggleSelect={handleToggleContractSelect}
+            onToggleSelectAll={handleToggleContractSelectAll}
             onRestore={(record) => setRecordToRestore(record)}
             sortConfig={sortConfig}
             onSort={handleSort}

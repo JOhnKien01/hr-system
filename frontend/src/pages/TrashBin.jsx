@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import { Briefcase, Building2, RotateCcw, Search, Sparkles, X } from "lucide-react";
+import { Briefcase, Building2, RotateCcw, Search, Sparkles, X, Trash2 } from "lucide-react";
 
 import SuccessModal from "../components/SuccessModal";
 import EmployeeTable from "../components/EmployeeTable";
@@ -105,6 +105,7 @@ export default function TrashBin() {
 
   // Bulk restore selection state
   const [selectedIds, setSelectedIds] = useState(new Set());
+  const [selectedContractIds, setSelectedContractIds] = useState(new Set());
   const [batchRestoring, setBatchRestoring] = useState(false);
 
   // Bulk cleanup (empty all / older than N days / custom date)
@@ -147,6 +148,21 @@ export default function TrashBin() {
     } else {
       setSelectedIds(new Set());
     }
+  };
+
+  const handleToggleContractSelect = (contractId) => {
+    setSelectedContractIds((current) => {
+      const next = new Set(current);
+      if (next.has(contractId)) next.delete(contractId);
+      else next.add(contractId);
+      return next;
+    });
+  };
+
+  const handleToggleContractSelectAll = (selectAll) => {
+    setSelectedContractIds(
+      selectAll ? new Set(sortedRecords.map((record) => record.employee_id)) : new Set(),
+    );
   };
 
   const hasSelection = selectedIds.size > 0;
@@ -244,6 +260,26 @@ export default function TrashBin() {
 
       // Refresh both lists from server for consistent state.
       setSelectedIds(new Set());
+      setRefreshKey((k) => k + 1);
+      setResult({
+        title: "Records Restored",
+        message: `${ids.length} ${ids.length === 1 ? "record was" : "records were"} returned to the active list.`,
+      });
+    } catch (err) {
+      alert(`Failed to restore: ${err.message}`);
+    } finally {
+      setBatchRestoring(false);
+    }
+  };
+
+  const confirmContractBatchRestore = async () => {
+    const ids = Array.from(selectedContractIds);
+    if (!ids.length || isEmployeeTab) return;
+
+    setBatchRestoring(true);
+    try {
+      await restoreTrashBulk(ids);
+      setSelectedContractIds(new Set());
       setRefreshKey((k) => k + 1);
       setResult({
         title: "Records Restored",
@@ -386,6 +422,10 @@ export default function TrashBin() {
                 aria-selected={isActive}
                 className={`archive-tab${isActive ? " active" : ""}`}
                 onClick={() => {
+                  if (tab.key !== activeTab) {
+                    setSelectedIds(new Set());
+                    setSelectedContractIds(new Set());
+                  }
                   setActiveTab(tab.key);
                   setSearch("");
                   setSortConfig({ key: null, direction: "asc" });
@@ -452,6 +492,31 @@ export default function TrashBin() {
             </div>
           )}
 
+          {!isEmployeeTab && selectedContractIds.size > 0 && (
+            <div className="archive-toolbar-actions">
+              <span className="archive-selection-count">
+                {selectedContractIds.size} selected
+              </span>
+              <button
+                type="button"
+                className="archive-btn archive-btn-primary"
+                onClick={confirmContractBatchRestore}
+                disabled={batchRestoring}
+              >
+                <RotateCcw size={14} className={batchRestoring ? "archive-spin" : undefined} />
+                Restore {selectedContractIds.size}
+              </button>
+              <button
+                type="button"
+                className="archive-btn archive-btn-ghost"
+                onClick={() => setSelectedContractIds(new Set())}
+              >
+                <X size={13} />
+                Clear
+              </button>
+            </div>
+          )}
+
           <SortDropdown
             options={sortOptions}
             sortConfig={sortConfig}
@@ -471,6 +536,22 @@ export default function TrashBin() {
                 label: "Restore",
                 className: "bulk-bar-archive-btn",
                 onClick: confirmBatchRestore,
+              },
+            ]}
+          />
+          <BulkActionBar
+            open={!isEmployeeTab && selectedContractIds.size > 0}
+            count={selectedContractIds.size}
+            itemLabel="trashed contract"
+            itemLabelPlural="trashed contracts"
+            onClear={() => setSelectedContractIds(new Set())}
+            busy={batchRestoring}
+            actions={[
+              {
+                icon: RotateCcw,
+                label: "Restore",
+                className: "bulk-bar-archive-btn",
+                onClick: confirmContractBatchRestore,
               },
             ]}
           />
@@ -526,6 +607,9 @@ export default function TrashBin() {
                 : "Trash Bin is empty."
             }
              variant="trash"
+             selectedIds={selectedContractIds}
+             onToggleSelect={handleToggleContractSelect}
+             onToggleSelectAll={handleToggleContractSelectAll}
              onRestore={(record) => setRecordToRestore(record)}
              onDelete={(record) => setRecordToPurge(record)}
              sortConfig={sortConfig}

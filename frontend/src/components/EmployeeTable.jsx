@@ -585,6 +585,8 @@ export default function EmployeeTable({
                       onToggleSelect
                     }
 
+                    selectionMode={Boolean(selectedIds?.size)}
+
                     variant={variant}
 
                     onRestore={onRestore}

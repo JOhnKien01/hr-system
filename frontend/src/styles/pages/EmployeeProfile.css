@@ -24,35 +24,53 @@
    BACK TO EMPLOYEES
 ========================================================= */
 
-.profile-back-button {
+.profile-back-wrapper {
     display: flex;
-    align-items: center;
+    justify-content: flex-end;
+    margin-bottom: 16px;
+}
 
+.profile-back-button {
+    display: inline-flex;
+    align-items: center;
     gap: 7px;
 
-    padding: 6px 12px;
-    margin-bottom: 5px;
+    height: 40px;
+    padding: 0 20px;
 
-    border: none;
-    border-radius: 6px;
+    border: 2px solid var(--primary-color);
+    border-radius: 24px;
 
-    background: transparent;
+    background: var(--bg-primary);
     color: var(--primary-color);
 
     font-family: Arial, sans-serif;
-    font-size: 16px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
 
     cursor: pointer;
 
+    box-shadow: 0 4px 16px rgba(24, 95, 165, 0.25);
+
     transition:
-        background-color 0.2s ease,
-        color 0.2s ease;
+        background 0.15s ease,
+        border-color 0.15s ease,
+        color 0.15s ease,
+        box-shadow 0.15s ease,
+        transform 0.1s ease;
 }
 
 .profile-back-button:hover {
-    background: var(--hover-bg);
-    color: #000000;
+    background: var(--primary-color);
+    color: #ffffff;
+    border-color: var(--primary-color);
+    box-shadow: 0 4px 14px rgba(24, 95, 165, 0.3);
+    transform: translateY(-1px);
+}
+
+.profile-back-button:active {
+    transform: translateY(0) scale(0.98);
 }
 
 .profile-back-button svg {
