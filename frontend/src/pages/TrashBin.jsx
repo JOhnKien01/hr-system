@@ -457,6 +457,7 @@ export default function TrashBin() {
             sortConfig={sortConfig}
             onSortKeyChange={handleSortKeyChange}
             onSortDirToggle={handleSortDirToggle}
+          />
           <BulkActionBar
             open={isEmployeeTab && hasSelection}
             count={selectedIds.size}
