@@ -4,6 +4,7 @@ import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
 import EmployeeToolbar from "../components/EmployeeToolbar";
 import EmployeeLoader from "../components/EmployeeLoader";
+import FilterDropdown from "../components/FilterDropdown";
 import LoadStateMessage from "../components/LoadStateMessage";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
@@ -448,6 +449,19 @@ export default function EmployeesPage() {
     },
   ];
 
+  // Sort options for the main "Sort by" control — derived from the
+  // same column definitions so the menu can never drift from the table.
+  // Sex/Status stay filter + table-header-sort only; they appear in the
+  // menu while active so the control never lies about the current sort.
+  const sortOptions = columns
+    .filter(
+      (column) =>
+        column.sortable &&
+        ((column.key !== "sex" && column.key !== "employment_status_name") ||
+          column.key === sortConfig.key),
+    )
+    .map((column) => ({ value: column.key, label: column.label }));
+
   // ==========================================
   // FILTER EMPLOYEES
   // ==========================================
@@ -501,6 +515,28 @@ export default function EmployeesPage() {
       }
 
       return { key: null, direction: "asc" };
+    });
+  };
+
+  // Main sort control (stats row) writes to the SAME sortConfig the
+  // header arrows use, so both stay in sync and share one sort pass.
+  const handleSortKeyChange = (key) => {
+    setSortConfig((prev) => ({
+      key: key || null,
+      direction: prev.key === key ? prev.direction : "asc",
+    }));
+  };
+
+  const handleSortDirToggle = () => {
+    setSortConfig((prev) => {
+      if (!prev.key) {
+        return { key: "full_name", direction: "asc" };
+      }
+
+      return {
+        key: prev.key,
+        direction: prev.direction === "asc" ? "desc" : "asc",
+      };
     });
   };
 
@@ -780,6 +816,46 @@ export default function EmployeesPage() {
                 <span className="stat-chip-value">{stat.count}</span>
               </button>
             ))}
+
+            {/* ====================================
+              MAIN SORT CONTROL — far right of the stats row.
+              Drives the same sortConfig as the table header arrows.
+          ==================================== */}
+
+            <div className="employees-sort-control">
+              {sortConfig.key && (
+                <span className="employees-sort-label">Sort by:</span>
+              )}
+
+              <div className="employees-sort-group">
+                <FilterDropdown
+                  label="Sort by"
+                  value={sortConfig.key || ""}
+                  onChange={handleSortKeyChange}
+                  options={sortOptions}
+                />
+
+                <button
+                  type="button"
+                  className="employees-sort-dir"
+                  title={
+                    !sortConfig.key
+                      ? "Sort ascending by Employee Name"
+                      : sortConfig.direction === "asc"
+                        ? "Sorted ascending — click for descending"
+                        : "Sorted descending — click for ascending"
+                  }
+                  aria-label="Toggle sort direction"
+                  onClick={handleSortDirToggle}
+                >
+                  {sortConfig.key
+                    ? sortConfig.direction === "asc"
+                      ? "↑"
+                      : "↓"
+                    : "↕"}
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* ====================================

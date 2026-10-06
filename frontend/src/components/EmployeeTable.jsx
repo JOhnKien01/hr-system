@@ -438,6 +438,10 @@ export default function EmployeeTable({
                   const isSorted = sortConfig?.key === column.key;
                   const sortDir = isSorted ? sortConfig.direction : null;
 
+                  // No arrow/icon here: the main "Sort by" control is the
+                  // only sort control, and the active column is identified
+                  // solely by a subtle highlight (employee-th-sorted).
+                  // Headers stay clickable and keep aria-sort.
                   return (
                     <th
                       key={column.key}
@@ -468,21 +472,6 @@ export default function EmployeeTable({
                     >
                       <span className="employee-th-content">
                         <span className="employee-th-label">{column.label}</span>
-                        {isSortable && (
-                          <span
-                            className={
-                              "employee-th-arrow" +
-                              (isSorted
-                                ? sortDir === "asc"
-                                  ? " employee-th-arrow-asc"
-                                  : " employee-th-arrow-desc"
-                                : "")
-                            }
-                            aria-hidden="true"
-                          >
-                            {isSorted ? (sortDir === "asc" ? "▲" : "▼") : "↕"}
-                          </span>
-                        )}
                       </span>
                     </th>
                   );
