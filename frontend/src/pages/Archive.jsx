@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import { Briefcase, Building2, Search, X } from "lucide-react";
+import { Briefcase, Building2, RotateCcw, Search, X } from "lucide-react";
 
-import ConfirmDialog from "../components/ConfirmDialog";
+import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
 import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
 
-import { getArchivedEmployees, restoreEmployee } from "../api/recordStateApi";
+import { getArchivedEmployees, restoreEmployee, restoreArchivedBulk } from "../api/recordStateApi";
 import { getArchivedContracts } from "../api/contractApi";
 
 import "../styles/pages/Archive.css";
@@ -30,20 +30,51 @@ export default function ArchivePage() {
 
   const [search, setSearch] = useState("");
 
+  // Bump to re-fetch both lists from the server (after restore).
+  const [refreshKey, setRefreshKey] = useState(0);
+
   // ── DB-backed archived employees (official records) ──
   const [dbEmployees, setDbEmployees] = useState([]);
   const [dbLoading, setDbLoading] = useState(true);
   const [dbError, setDbError] = useState(null);
-  const [refreshKey, setRefreshKey] = useState(0);
 
   // ── DB-backed archived contracts ──
   const [dbContracts, setDbContracts] = useState([]);
   const [contractLoading, setContractLoading] = useState(true);
   const [contractError, setContractError] = useState(null);
 
+  // Single restore target
   const [recordToRestore, setRecordToRestore] = useState(null);
 
+  // Batch restore selection state (employee tab only)
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [batchRestoring, setBatchRestoring] = useState(false);
+  const [showBatchRestoreConfirm, setShowBatchRestoreConfirm] = useState(false);
+
   const [restoreResult, setRestoreResult] = useState(null);
+
+  const isEmployeeTab = activeTab === "employee";
+
+  // Selection helpers
+  const handleToggleSelect = (employeeId) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(employeeId)) next.delete(employeeId);
+      else next.add(employeeId);
+      return next;
+    });
+  };
+
+  const handleToggleSelectAll = (selectAll) => {
+    if (selectAll) {
+      const allVisible = visibleRecords.map((r) => r.employee_id);
+      setSelectedIds(new Set(allVisible));
+    } else {
+      setSelectedIds(new Set());
+    }
+  };
+
+  const hasSelection = selectedIds.size > 0;
 
   // Load archived employees from the database.
   useEffect(() => {
@@ -87,9 +118,7 @@ export default function ArchivePage() {
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  const isEmployeeTab = activeTab === "employee";
+  }, [refreshKey]);
 
   // Each tab feeds its own table shape from its own endpoint.
   const records = isEmployeeTab ? dbEmployees : dbContracts;
@@ -115,6 +144,31 @@ export default function ArchivePage() {
     });
   }, [records, search]);
 
+  // ── BATCH RESTORE — Archive → Active (multiple records, employee tab only) ──
+  const confirmBatchRestore = async () => {
+    if (!hasSelection || !isEmployeeTab) return;
+    setShowBatchRestoreConfirm(true);
+  };
+
+  const executeBatchRestore = async () => {
+    setBatchRestoring(true);
+    setShowBatchRestoreConfirm(false);
+
+    try {
+      const ids = Array.from(selectedIds);
+      await restoreArchivedBulk(ids);
+
+      // Refresh both lists from server for consistent state.
+      setSelectedIds(new Set());
+      setRefreshKey((k) => k + 1);
+      setRestoreResult(`${ids.length} ${ids.length === 1 ? "record was" : "records were"} returned to the active list.`);
+    } catch (err) {
+      alert(`Failed to restore: ${err.message}`);
+    } finally {
+      setBatchRestoring(false);
+    }
+  };
+
   // ── RESTORE — both tabs flip the server-side state back to Active. ──
   const confirmRestore = async () => {
     if (!recordToRestore) return;
@@ -124,22 +178,8 @@ export default function ArchivePage() {
     try {
       await restoreEmployee(target.employee_id, "archive");
 
-      if (isEmployeeTab) {
-        setDbEmployees((current) =>
-          current.filter(
-            (record) =>
-              String(record.employee_id) !== String(target.employee_id),
-          ),
-        );
-        setRefreshKey((key) => key + 1); // refresh counts on next mount too
-      } else {
-        setDbContracts((current) =>
-          current.filter(
-            (record) =>
-              String(record.employee_id) !== String(target.employee_id),
-          ),
-        );
-      }
+      // Refresh both lists from server for consistent state.
+      setRefreshKey((k) => k + 1);
 
       setRecordToRestore(null);
       setRestoreResult(target.full_name || "The record");
@@ -269,6 +309,31 @@ export default function ArchivePage() {
               </button>
             )}
           </div>
+
+          {isEmployeeTab && hasSelection && (
+            <div className="archive-toolbar-actions">
+              <span className="archive-selection-count">
+                {selectedIds.size} selected
+              </span>
+              <button
+                type="button"
+                className="archive-btn archive-btn-primary"
+                onClick={confirmBatchRestore}
+                disabled={batchRestoring}
+              >
+                <RotateCcw size={14} className={batchRestoring ? "archive-spin" : undefined} />
+                Restore {selectedIds.size}
+              </button>
+              <button
+                type="button"
+                className="archive-btn archive-btn-ghost"
+                onClick={() => setSelectedIds(new Set())}
+              >
+                <X size={13} />
+                Clear
+              </button>
+            </div>
+          )}
         </div>
 
         {/* =================================================
@@ -295,6 +360,10 @@ export default function ArchivePage() {
               }
               variant="archive"
               onRestore={(record) => setRecordToRestore(record)}
+              selectedIds={selectedIds}
+              onToggleSelect={handleToggleSelect}
+              onToggleSelectAll={handleToggleSelectAll}
+              showSelection={true}
             />
           )
         ) : contractError ? (
@@ -317,22 +386,53 @@ export default function ArchivePage() {
       </div>
 
       {/* =====================================================
-          RESTORE CONFIRMATION
+          RESTORE CONFIRMATION (single)
       ===================================================== */}
 
-      <ConfirmDialog
+      <ArchiveConfirmDialog
         open={Boolean(recordToRestore)}
+        count={1}
+        itemLabel="employee record"
+        itemLabelPlural="employee records"
         title="Restore this record?"
-        message={
+        bodyText={
           recordToRestore
             ? `${recordToRestore.full_name || "This record"} will be returned to the active list.`
             : ""
         }
+        confirmWord="restore"
         confirmLabel="Restore"
-        cancelLabel="Cancel"
-        danger={false}
+        busyLabel="Restoring…"
+        actionType="restore"
+        busy={false}
+        personName={recordToRestore?.full_name}
+        personLabel="Employee"
         onConfirm={confirmRestore}
         onCancel={() => setRecordToRestore(null)}
+      />
+
+      {/* =====================================================
+          BATCH RESTORE CONFIRMATION
+      ===================================================== */}
+
+      <ArchiveConfirmDialog
+        open={showBatchRestoreConfirm}
+        count={selectedIds.size}
+        itemLabel="employee record"
+        itemLabelPlural="employee records"
+        title="Restore selected records?"
+        bodyText={
+          selectedIds.size > 0
+            ? `${selectedIds.size} ${selectedIds.size === 1 ? "record" : "records"} will be returned to the active list.`
+            : ""
+        }
+        confirmWord="restore"
+        confirmLabel="Restore"
+        busyLabel="Restoring…"
+        actionType="restore"
+        busy={batchRestoring}
+        onConfirm={executeBatchRestore}
+        onCancel={() => setShowBatchRestoreConfirm(false)}
       />
 
       {/* =====================================================

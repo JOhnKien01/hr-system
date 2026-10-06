@@ -4,7 +4,6 @@ import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
 import EmployeeToolbar from "../components/EmployeeToolbar";
 import EmployeeLoader from "../components/EmployeeLoader";
-import ConfirmDialog from "../components/ConfirmDialog";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
@@ -931,8 +930,10 @@ export default function EmployeesPage() {
               confirmWord="delete"
               confirmLabel="Delete"
               busyLabel="Deleting…"
-              icon={Trash2}
+              actionType="delete"
               busy={showDeleteConfirm ? false : archivingSelected}
+              personName={showDeleteConfirm ? employeeToDelete?.full_name : undefined}
+              personLabel="Employee"
               onConfirm={() => {
                 if (showDeleteConfirm) {
                   if (employeeToDelete) {
@@ -959,18 +960,24 @@ export default function EmployeesPage() {
               page. Not a delete.
           ================================== */}
 
-            <ConfirmDialog
+            <ArchiveConfirmDialog
               open={showArchiveRowConfirm}
+              count={1}
+              itemLabel="employee record"
+              itemLabelPlural="employee records"
               title={`Archive ${employeeToArchive?.full_name ?? "employee"}?`}
-              message={
+              bodyText={
                 employeeToArchive
                   ? `${employeeToArchive.full_name} will be moved to the Archive. All information and service history are preserved, and the record can be restored to the active list at any time.`
                   : ""
               }
+              confirmWord="archive"
               confirmLabel="Archive"
-              cancelLabel="Cancel"
-              danger={false}
+              busyLabel="Archiving…"
+              actionType="archive"
               busy={archivingRow}
+              personName={employeeToArchive?.full_name}
+              personLabel="Employee"
               onConfirm={() => {
                 if (employeeToArchive) {
                   handleArchiveEmployee(employeeToArchive.employee_id);
@@ -987,15 +994,19 @@ export default function EmployeesPage() {
               (checkbox selection → Archive)
           ================================== */}
 
-            <ConfirmDialog
+            <ArchiveConfirmDialog
               open={showBulkArchiveConfirm}
+              count={selectedCount}
+              itemLabel="employee record"
+              itemLabelPlural="employee records"
               title={`Archive ${selectedCount} ${
                 selectedCount === 1 ? "employee record" : "employee records"
               }?`}
-              message={`They will be moved to the Archive with all information and service history preserved, and can be restored to the active list at any time.`}
+              bodyText={`They will be moved to the Archive with all information and service history preserved, and can be restored to the active list at any time.`}
+              confirmWord="archive"
               confirmLabel="Archive"
-              cancelLabel="Cancel"
-              danger={false}
+              busyLabel="Archiving…"
+              actionType="archive"
               busy={archivingSelected}
               onConfirm={confirmBulkArchive}
               onCancel={() => setShowBulkArchiveConfirm(false)}

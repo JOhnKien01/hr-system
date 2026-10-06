@@ -21,6 +21,7 @@ export default function EmployeeTable({
   onArchive,
   sortConfig = null,
   onSort,
+  showSelection = false,
 }) {
 
   // Sorting is opt-in: only columns the page registered as sortable get
@@ -374,7 +375,7 @@ export default function EmployeeTable({
           <table className="employees-table">
 
             <colgroup>
-              {!isArchive && <col className="col-select" />}
+              {(showSelection || !isArchive) && <col className="col-select" />}
               <col className="col-plantilla" />
               <col className="col-position" />
               <col className="col-name" />
@@ -393,7 +394,7 @@ export default function EmployeeTable({
 
               <tr>
 
-                {!isArchive && (
+                {(showSelection || !isArchive) && (
                   <th className="employee-select-header">
 
                     <span className="employee-checkbox-wrap">
@@ -563,6 +564,8 @@ export default function EmployeeTable({
                     deleteLabel={deleteLabel}
 
                     onArchive={onArchive}
+
+                    showSelection={showSelection}
                   />
 
                 ))

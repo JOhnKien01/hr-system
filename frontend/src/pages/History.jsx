@@ -14,8 +14,6 @@ import {
   Download,
   ChevronDown,
   ChevronUp,
-  Activity,
-  ShieldCheck,
   AlertTriangle,
   Filter,
   X,
@@ -25,20 +23,28 @@ import {
   Briefcase,
   FileSignature,
   Trash2,
+  ScrollText,
+  ArrowDown,
 } from "lucide-react";
 
 import HistoryTabs from "../components/HistoryTabs";
 import FilterDropdown from "../components/FilterDropdown";
-import NotSpecified from "../components/NotSpecified";
 import HistoryCleanupDialog from "../components/HistoryCleanupDialog";
 import { getActivityLogs, purgeHistory } from "../api/historyApi";
 import "../styles/pages/History.css";
 
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 10;
 
 const CATEGORY_LABELS = {
   official: "Official",
   contract: "Contract of Service",
+};
+
+const SEVERITY_LABELS = {
+  info: "Informational",
+  success: "Successful",
+  warning: "Warning",
+  error: "Error",
 };
 
 // "2026-08-04 09:15:00" (or ISO) → "2026-08-04T09:15:00" so every browser
@@ -48,6 +54,10 @@ function parseTimestamp(ts) {
   const value = String(ts).includes("T") ? ts : String(ts).replace(" ", "T");
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? new Date() : date;
+}
+
+function toMachineDate(ts) {
+  return parseTimestamp(ts).toISOString();
 }
 
 // Icon selection is resolved to a string key, then looked up in this static
@@ -85,6 +95,39 @@ const LOG_ICONS = {
   KeyRound,
   Server,
 };
+
+function formatMethodLabel(method, action) {
+  if (!method) return "";
+
+  // Use raw action for more precise labels
+  const actionLower = String(action || "").toLowerCase();
+
+  if (actionLower.startsWith("restored") || actionLower.includes("restored")) {
+    return "Restored";
+  }
+  if (actionLower.startsWith("created") || actionLower.startsWith("added")) {
+    return "Added";
+  }
+
+  // Fallback to HTTP method
+  switch (method) {
+    case "POST": return "Added";
+    case "PUT": return "Updated";
+    case "DELETE": return "Removed";
+    default: return method;
+  }
+}
+
+function formatSeverityLabel(severity) {
+  if (!severity) return "Unknown";
+  switch (severity) {
+    case "info": return "Informational";
+    case "success": return "Completed";
+    case "warning": return "Attention needed";
+    case "error": return "Failed";
+    default: return severity;
+  }
+}
 
 function relativeTime(ts) {
   const now = new Date();
@@ -130,9 +173,9 @@ function formatGroupLabel(ts) {
 function formatTimestamp(ts) {
   const date = parseTimestamp(ts);
   return date.toLocaleTimeString(undefined, {
-    hour: "numeric",
+    hour: "2-digit",
     minute: "2-digit",
-    hour12: true,
+    hour12: false,
   });
 }
 
@@ -192,158 +235,229 @@ function exportToCSV(logs) {
   URL.revokeObjectURL(url);
 }
 
-function SummaryCards({ logs }) {
-  const total = logs.length;
-  const infoCount = logs.filter((l) => l.severity === "info").length;
-  const successCount = logs.filter((l) => l.severity === "success").length;
-  const warningCount = logs.filter(
-    (l) => l.severity === "warning" || l.severity === "error",
-  ).length;
+/* ── METRIC STRIP ──────────────────────────────────────────
+   A flat, ruled summary band. Each figure is separated by a
+   hairline rule and carries a severity accent on its left
+   edge, so it reads as a report header rather than a row of
+   decorative cards.                                         */
 
-  const cards = [
-    { label: "Total Events", value: total, icon: Activity, color: "primary" },
-    { label: "Informational", value: infoCount, icon: Server, color: "info" },
+function MetricStrip({ logs }) {
+  const metrics = [
     {
-      label: "Success",
-      value: successCount,
-      icon: ShieldCheck,
-      color: "success",
+      label: "Total Entries",
+      value: logs.length,
+      tone: "neutral",
     },
     {
-      label: "Warnings",
-      value: warningCount,
-      icon: AlertTriangle,
-      color: "warning",
+      label: "Informational",
+      value: logs.filter((l) => l.severity === "info").length,
+      tone: "info",
+    },
+    {
+      label: "Successful",
+      value: logs.filter((l) => l.severity === "success").length,
+      tone: "success",
+    },
+    {
+      label: "Requires Attention",
+      value: logs.filter(
+        (l) => l.severity === "warning" || l.severity === "error",
+      ).length,
+      tone: "warning",
     },
   ];
 
   return (
-    <div className="history-summary">
-      {cards.map((card) => {
-        const Icon = card.icon;
-        return (
-          <div
-            key={card.label}
-            className={`history-summary-card history-summary-${card.color}`}
-          >
-            <div className="history-summary-icon">
-              <Icon size={20} />
-            </div>
-            <div className="history-summary-content">
-              <span className="history-summary-value">{card.value}</span>
-              <span className="history-summary-label">{card.label}</span>
-            </div>
-          </div>
-        );
-      })}
+    <div className="history-metrics">
+      {metrics.map((metric) => (
+        <div
+          key={metric.label}
+          className={`history-metric history-metric-${metric.tone}`}
+        >
+          <span className="history-metric-label">{metric.label}</span>
+          <span className="history-metric-value">{metric.value}</span>
+        </div>
+      ))}
     </div>
   );
 }
 
+/* ── LOG ENTRY ─────────────────────────────────────────────
+   A ruled, table-like record: event icon, narrative block,
+   aligned timestamp column, and a disclosure affordance for
+   the structured metadata.                              */
+
 function LogEntry({ log }) {
   const [expanded, setExpanded] = useState(false);
   const Icon = LOG_ICONS[getLogIconKey(log)] || Server;
+  const detailsId = `history-record-details-${log.id}`;
+  const fields = log.details?.fields ?? [];
 
   return (
-    <div className="history-entry">
-      <div className="history-timeline-track">
-        <div className={`history-dot history-dot-${log.severity}`}>
-          <Icon size={14} />
-        </div>
-        <div className="history-line" />
-      </div>
-
-      <div
-        className={`history-entry-card history-entry-${log.severity} ${expanded ? "history-entry-expanded" : ""}`}
+    <article
+      className={`history-record history-record-${log.severity}${expanded ? " history-record-open" : ""}`}
+    >
+      <button
+        type="button"
+        className="history-record-toggle"
+        onClick={() => setExpanded(!expanded)}
+        aria-expanded={expanded}
+        aria-controls={detailsId}
       >
-        <button
-          type="button"
-          className="history-entry-toggle"
-          onClick={() => setExpanded(!expanded)}
-          aria-expanded={expanded}
-        >
-          <div className="history-entry-main">
-            <div className="history-entry-header">
-              <h3 className="history-entry-title">{log.title}</h3>
-              <span className="history-entry-time" title={log.timestamp}>
-                {relativeTime(log.timestamp)}
+        <span className="history-record-icon">
+          <Icon size={15} />
+        </span>
+
+        <span className="history-record-narrative">
+          <span className="history-record-headline">
+            <span className="history-record-title">{log.title}</span>
+
+            <span className="history-record-flags">
+              {log.employeeCategory && (
+                <span
+                  className={`history-flag history-flag-${log.employeeCategory}`}
+                >
+                  {CATEGORY_LABELS[log.employeeCategory] ||
+                    log.employeeCategory}
+                </span>
+              )}
+              {log.method && (
+                <span
+                  className={`history-flag history-flag-method history-flag-${log.method.toLowerCase()}`}
+                >
+                  {formatMethodLabel(log.method, log.details?.action)}
+                </span>
+              )}
+            </span>
+          </span>
+
+          <span className="history-record-summary">{log.description}</span>
+
+          <span className="history-record-parties">
+            <span className="history-party">
+              <span className="history-party-role">Performed by</span>
+              <span className="history-party-name">{log.actor}</span>
+            </span>
+            {log.employee && (
+              <span className="history-party">
+                <span className="history-party-role">Subject</span>
+                <span className="history-party-name">{log.employee}</span>
               </span>
+            )}
+          </span>
+        </span>
+
+        <span className="history-record-when">
+          <time className="history-record-clock" dateTime={toMachineDate(log.timestamp)}>
+            {formatTimestamp(log.timestamp)}
+          </time>
+          <span className="history-record-elapsed">
+            {relativeTime(log.timestamp)}
+          </span>
+        </span>
+
+        <span className="history-record-disclosure">
+          {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        </span>
+      </button>
+
+      {expanded && (
+        <div className="history-record-details" id={detailsId}>
+          <div className="history-detail-section">
+            <h4 className="history-detail-section-title">What happened</h4>
+            <p className="history-detail-narrative">
+              {log.details?.detail || log.description}
+            </p>
+          </div>
+
+          <div className="history-detail-grid">
+            <div className="history-detail-item">
+              <dt>Date & Time</dt>
+              <dd>
+                {formatGroupLabel(log.timestamp)} at {formatTimestamp(log.timestamp)}
+              </dd>
             </div>
 
-            <p className="history-entry-desc">{log.description}</p>
+            {log.details?.module && (
+              <div className="history-detail-item">
+                <dt>Category</dt>
+                <dd>{log.details.module}</dd>
+              </div>
+            )}
 
-            <div className="history-entry-footer">
-              <span className="history-entry-actor">
-                {log.employee ? (
-                  <>
-                    <strong>{log.actor}</strong>
-                    <span className="history-arrow">&rarr;</span>
-                    <span>{log.employee}</span>
-                  </>
-                ) : (
-                  <strong>{log.actor}</strong>
-                )}
-              </span>
+            <div className="history-detail-item">
+              <dt>Severity</dt>
+              <dd className={`history-severity-badge history-severity-${log.severity}`}>
+                {formatSeverityLabel(log.severity)}
+              </dd>
+            </div>
 
-              <div className="history-entry-meta">
-                {log.employeeCategory && (
-                  <span
-                    className={`history-badge history-badge-category history-badge-${log.employeeCategory}`}
-                  >
+            {log.employeeCategory && (
+              <div className="history-detail-item">
+                <dt>Employee Type</dt>
+                <dd>
+                  <span className={`history-category-badge history-category-${log.employeeCategory}`}>
                     {CATEGORY_LABELS[log.employeeCategory] || log.employeeCategory}
                   </span>
-                )}
-                {log.method && (
-                  <span
-                    className={`history-badge history-badge-${log.method.toLowerCase()}`}
-                  >
-                    {log.method}
-                  </span>
-                )}
-                <span className="history-expand-icon">
-                  {expanded ? (
-                    <ChevronUp size={14} />
-                  ) : (
-                    <ChevronDown size={14} />
-                  )}
-                </span>
+                </dd>
               </div>
-            </div>
-          </div>
-        </button>
+            )}
 
-        {expanded && (
-          <div className="history-entry-details">
-            <div className="history-detail-grid">
+            {log.method && (
               <div className="history-detail-item">
-                <span className="history-detail-label">Timestamp</span>
-                <span className="history-detail-value">
-                  {formatGroupLabel(log.timestamp)} at {formatTimestamp(log.timestamp)}
-                </span>
+                <dt>Action Type</dt>
+                <dd>
+                  <span className={`history-method-badge history-method-${log.method.toLowerCase()}`}>
+                    {formatMethodLabel(log.method, log.details?.action)}
+                  </span>
+                </dd>
               </div>
+            )}
+
+            {log.details?.personnelId && (
               <div className="history-detail-item">
-                <span className="history-detail-label">Module</span>
-                <span className="history-detail-value">
-                  {log.details?.module || <NotSpecified />}
-                </span>
+                <dt>Employee ID</dt>
+                <dd className="history-detail-ref">{log.details.personnelId}</dd>
               </div>
-              {log.details?.fields && log.details.fields.length > 0 && (
-                <div className="history-detail-item history-detail-full">
-                  <span className="history-detail-label">Affected Fields</span>
-                  <div className="history-detail-tags">
-                    {log.details.fields.map((field) => (
-                      <span key={field} className="history-detail-tag">
-                        {field}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
+            )}
+
+            {log.details?.recordId != null && (
+              <div className="history-detail-item">
+                <dt>Record #</dt>
+                <dd className="history-detail-ref">#{log.details.recordId}</dd>
+              </div>
+            )}
           </div>
-        )}
-      </div>
-    </div>
+
+          {fields.length > 0 && (
+            <div className="history-detail-section">
+              <h4 className="history-detail-section-title">Changed fields</h4>
+              <div className="history-detail-tags">
+                {fields.map((field) => (
+                  <span key={field} className="history-detail-tag">
+                    {field}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {log.details?.source && (
+            <div className="history-detail-technical">
+              <span className="history-technical-label">Technical</span>
+              <span>
+                {log.details.source === "audit_log"
+                  ? "Audit log"
+                  : log.details.source === "system_log"
+                    ? "System log"
+                    : "Activity log"}
+                {log.details.recordId != null && ` • #${log.details.recordId}`}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -353,10 +467,10 @@ function LogFeed({ logs, emptyText }) {
   if (groups.length === 0) {
     return (
       <div className="history-empty">
-        <div className="history-empty-icon">
-          <Search size={48} strokeWidth={1.2} />
-        </div>
-        <h3 className="history-empty-title">No results found</h3>
+        <span className="history-empty-icon">
+          <ScrollText size={22} strokeWidth={1.4} />
+        </span>
+        <h2 className="history-empty-title">No matching entries</h2>
         <p className="history-empty-text">{emptyText}</p>
       </div>
     );
@@ -365,20 +479,22 @@ function LogFeed({ logs, emptyText }) {
   return (
     <div className="history-feed">
       {groups.map((group) => (
-        <div key={group.label} className="history-group">
+        <section key={group.label} className="history-group">
           <div className="history-group-header">
-            <span className="history-group-label">{group.label}</span>
+            <h2 className="history-group-label">{group.label}</h2>
+            <span className="history-group-rule" />
             <span className="history-group-count">
-              {group.items.length} events
+              {group.items.length}{" "}
+              {group.items.length === 1 ? "entry" : "entries"}
             </span>
           </div>
 
-          <div className="history-timeline">
+          <div className="history-group-list">
             {group.items.map((log) => (
               <LogEntry key={log.id} log={log} />
             ))}
           </div>
-        </div>
+        </section>
       ))}
     </div>
   );
@@ -478,6 +594,13 @@ export default function History() {
     currentPage * PAGE_SIZE,
   );
 
+  const firstResultIndex =
+    filteredLogs.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
+  const lastResultIndex = Math.min(
+    currentPage * PAGE_SIZE,
+    filteredLogs.length,
+  );
+
   const handleTabChange = (tab) => {
     setActiveTab(tab);
     setCurrentPage(1);
@@ -528,98 +651,51 @@ export default function History() {
       </Helmet>
 
       <div className="history-page">
-        <div className="history-header">
-          <div className="history-header-text">
-            <p className="history-eyebrow">Audit & Monitoring Center</p>
-            <h1 className="history-title">History Logs</h1>
-            <p className="history-description">
-              Track all system activity and employee changes in one place.
+        <div className="history-page-header">
+          <div className="history-heading">
+            <p className="history-kicker">Audit &amp; Monitoring Register</p>
+            <h1 className="history-page-title">History Logs</h1>
+            <p className="history-page-subtitle">
+              Authoritative record of system activity and employee record
+              changes, listed newest first.
             </p>
           </div>
 
-          <div className="history-actions">
+          <div className="history-page-actions">
             <button
               type="button"
               className="history-btn history-btn-outline"
               onClick={() => exportToCSV(filteredLogs)}
-              title="Export filtered logs to CSV"
+              title="Export the filtered results to CSV"
             >
-              <Download size={15} />
-              Export
+              <Download size={14} />
+              Export CSV
             </button>
             <button
               type="button"
               className="history-btn history-btn-outline"
               onClick={handleRefresh}
               disabled={loading}
-              title="Reload logs from the database"
+              title="Reload entries from the database"
             >
-              <RefreshCw size={15} className={loading ? "spin" : undefined} />
+              <RefreshCw size={14} className={loading ? "history-spin" : undefined} />
               Refresh
             </button>
             <button
               type="button"
               className="history-btn history-btn-danger"
               onClick={() => setShowCleanupDialog(true)}
-              title="Permanently delete history logs"
+              title="Permanently delete history entries"
             >
-              <Trash2 size={15} />
-              Clean up
+              <Trash2 size={14} />
+              Clean Up
             </button>
           </div>
         </div>
 
-        <SummaryCards logs={logs} />
+        <MetricStrip logs={logs} />
 
-        <div className="history-toolbar">
-          <label className="history-search">
-            <Search size={15} />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={handleSearchChange}
-              placeholder="Search logs... (Ctrl+K)"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                className="history-search-clear"
-                onClick={() => setSearchTerm("")}
-                aria-label="Clear search"
-              >
-                <X size={14} />
-              </button>
-            )}
-          </label>
-
-          <div className="history-filters">
-            <div className="history-filter-group">
-              <Filter size={14} />
-              <FilterDropdown
-                label="Severity"
-                value={severityFilter === "all" ? "" : severityFilter}
-                onChange={(val) => handleSeverityChange(val || "all")}
-                options={[
-                  { value: "all", label: "All Severity" },
-                  { value: "info", label: "Info" },
-                  { value: "success", label: "Success" },
-                  { value: "warning", label: "Warning" },
-                ]}
-              />
-            </div>
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                className="history-btn history-btn-ghost"
-                onClick={clearFilters}
-              >
-                <X size={14} />
-                Clear filters
-              </button>
-            )}
-          </div>
-
+        <div className="history-filter-panel">
           <HistoryTabs
             activeTab={activeTab}
             setActiveTab={handleTabChange}
@@ -639,31 +715,90 @@ export default function History() {
               ).length,
             }}
           />
+
+          <div className="history-tools">
+            <label className="history-search">
+              <Search size={14} />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={handleSearchChange}
+                placeholder="Search entries by title, actor or record"
+                aria-label="Search history entries"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  className="history-search-clear"
+                  onClick={() => setSearchTerm("")}
+                  aria-label="Clear search"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </label>
+
+            <div className="history-tool-group">
+              <Filter size={13} />
+              <FilterDropdown
+                label="Severity"
+                value={severityFilter === "all" ? "" : severityFilter}
+                onChange={(val) => handleSeverityChange(val || "all")}
+                options={[
+                  { value: "all", label: "All" },
+                  { value: "info", label: "Notice" },
+                  { value: "success", label: "Warning" },
+                  { value: "warning", label: "Critical" },
+                ]}
+              />
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="history-btn history-btn-ghost"
+                onClick={clearFilters}
+              >
+                <X size={13} />
+                Reset
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="history-results-info">
-          <span className="history-results-count">
-            {filteredLogs.length}{" "}
-            {filteredLogs.length === 1 ? "result" : "results"}
+        <div className="history-results-bar">
+          <span className="history-results-text">
+            {loading
+              ? "Loading entries…"
+              : filteredLogs.length === 0
+                ? "No entries"
+                : `Showing ${firstResultIndex}–${lastResultIndex} of ${
+                    filteredLogs.length
+                  } ${filteredLogs.length === 1 ? "entry" : "entries"}`}
+          </span>
+
+          <span className="history-results-sort">
+            <ArrowDown size={12} />
+            Newest first
           </span>
         </div>
 
         {loading ? (
           <div className="history-empty">
-            <div className="history-empty-icon">
-              <Clock size={48} strokeWidth={1.2} />
-            </div>
-            <h3 className="history-empty-title">Loading history…</h3>
+            <span className="history-empty-icon">
+              <Clock size={22} strokeWidth={1.4} />
+            </span>
+            <h2 className="history-empty-title">Loading history</h2>
             <p className="history-empty-text">
-              Fetching activity logs from the database.
+              Retrieving activity entries from the database.
             </p>
           </div>
         ) : error ? (
           <div className="history-empty">
-            <div className="history-empty-icon">
-              <AlertTriangle size={48} strokeWidth={1.2} />
-            </div>
-            <h3 className="history-empty-title">Could not load history</h3>
+            <span className="history-empty-icon history-empty-icon-alert">
+              <AlertTriangle size={22} strokeWidth={1.4} />
+            </span>
+            <h2 className="history-empty-title">Entries unavailable</h2>
             <p className="history-empty-text">{error}</p>
           </div>
         ) : (
@@ -671,42 +806,52 @@ export default function History() {
         )}
 
         {!loading && !error && totalPages > 1 && (
-          <div className="history-pagination">
-            <button
-              type="button"
-              className="history-page-btn"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => p - 1)}
-            >
-              <ChevronLeft size={16} />
-            </button>
+          <nav className="history-pagination" aria-label="History pages">
+            <span className="history-pagination-status">
+              Page {currentPage} of {totalPages}
+            </span>
 
-            <div className="history-page-numbers">
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                (page) => (
-                  <button
-                    key={page}
-                    type="button"
-                    className={`history-page-num ${page === currentPage ? "active" : ""}`}
-                    onClick={() => setCurrentPage(page)}
-                  >
-                    {page}
-                  </button>
-                ),
-              )}
+            <div className="history-pagination-controls">
+              <button
+                type="button"
+                className="history-page-btn"
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((p) => p - 1)}
+                aria-label="Previous page"
+              >
+                <ChevronLeft size={15} />
+              </button>
+
+              <div className="history-page-numbers">
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                  (page) => (
+                    <button
+                      key={page}
+                      type="button"
+                      className={`history-page-num${page === currentPage ? " active" : ""}`}
+                      onClick={() => setCurrentPage(page)}
+                      aria-current={page === currentPage ? "page" : undefined}
+                    >
+                      {page}
+                    </button>
+                  ),
+                )}
+              </div>
+
+              <button
+                type="button"
+                className="history-page-btn"
+                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage((p) => p + 1)}
+                aria-label="Next page"
+              >
+                <ChevronRight size={15} />
+              </button>
             </div>
-
-            <button
-              type="button"
-              className="history-page-btn"
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((p) => p + 1)}
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
+          </nav>
         )}
       </div>
+
       {showCleanupDialog && (
         <HistoryCleanupDialog
           busy={cleaningUp}
