@@ -3,11 +3,14 @@ import { useNavigate } from "react-router-dom";
 
 import { formatDisplayDate } from "../utils/date";
 
+import LoadStateMessage from "./LoadStateMessage";
+
 import "../styles/components/ContractServiceTable.css";
 
 export default function ContractServiceTable({
     data = [],
     loading = false,
+    loadingMessage = "Loading records...",
     emptyMessage = "No Contract of Service records found.",
     onDelete,
     variant = "default",
@@ -55,9 +58,10 @@ export default function ContractServiceTable({
     if (loading) {
         return (
             <div className="contract-service-table-wrapper">
-                <div className="contract-service-table-loading">
-                    Loading Contract of Service records...
-                </div>
+                <LoadStateMessage
+                    variant="loading"
+                    title={loadingMessage}
+                />
             </div>
         );
     }
