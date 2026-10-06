@@ -834,17 +834,6 @@
 
 .empty-service-message {
     width: 100%;
-    padding: 20px 5px 10px;
-
-    text-align: center;
-
-    background: transparent;
-    color: var(--text-muted);
-
-    font-size: 14px;
-    font-weight: 500;
-
-    border: none;
 }
 
 

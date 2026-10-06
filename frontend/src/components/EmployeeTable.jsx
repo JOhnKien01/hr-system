@@ -1,8 +1,9 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Archive, Trash2, UserX } from "lucide-react";
 
 import EmployeeRow, { CheckboxCheckIcon } from "./EmployeeRow";
+import EmptyState from "./EmptyState";
 
 
 export default function EmployeeTable({
@@ -35,6 +36,10 @@ export default function EmployeeTable({
 
   const isArchive = variant === "archive";
   const isTrash = variant === "trash";
+
+  // Icon follows the table's context so a trashed list and an
+  // archived list don't read as the same empty state.
+  const emptyIcon = isTrash ? Trash2 : isArchive ? Archive : UserX;
 
   const navigate = useNavigate();
 
@@ -578,9 +583,14 @@ export default function EmployeeTable({
                     colSpan={
                       columns.length + 2
                     }
-                    className="no-data"
+                    className="empty-state-cell"
                   >
-                    {emptyMessage}
+
+                    <EmptyState
+                      icon={emptyIcon}
+                      title={emptyMessage}
+                    />
+
                   </td>
 
                 </tr>
