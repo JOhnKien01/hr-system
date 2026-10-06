@@ -318,17 +318,6 @@
 
 .contract-service-table-empty {
     min-height: 180px;
-
-    display: flex;
-
-    align-items: center;
-    justify-content: center;
-
-    padding: 30px;
-
-    color: var(--text-muted);
-
-    font-size: 14px;
 }
 
 

@@ -3,6 +3,8 @@ import { Helmet } from "react-helmet-async";
 import DashboardLoader from "../components/DashboardLoader";
 import BirthdayCalendar from "../components/BirthdayCalendar";
 import FilterDropdown from "../components/FilterDropdown";
+import LoadStateMessage from "../components/LoadStateMessage";
+import EmptyState from "../components/EmptyState";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 
 import { Users, UserCheck, Briefcase, TrendingUp } from "lucide-react";
@@ -61,7 +63,7 @@ export default function Dashboard() {
   const [recentPromotions, setRecentPromotions] = useState([]);
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
 
   // Place-of-assignment filter for birthdays. The birthday payload has no
   // place field, so personnel_id -> place_name is looked up once from the
@@ -115,10 +117,12 @@ export default function Dashboard() {
       setGender(data.gender ?? []);
       setUpcomingBirthdays(data.upcomingBirthdays);
       setRecentPromotions(data.recentPromotions);
-    } catch (error) {
+
+      if (!silent) setError(null);
+    } catch (err) {
       if (!silent) {
-        console.error("Dashboard loading error:", error);
-        setError("Unable to load dashboard data: " + error.message);
+        console.error("Dashboard loading error:", err);
+        setError(err);
       }
     } finally {
       if (!silent) setLoading(false);
@@ -199,7 +203,13 @@ export default function Dashboard() {
           />
         )}
 
-        {error && <div className="dashboard-error">{error}</div>}
+        {!loading && error && (
+          <LoadStateMessage
+            variant="error"
+            title="Couldn't load the dashboard"
+            detail={error}
+          />
+        )}
 
         {!loading && !error && (
           <>
@@ -365,7 +375,11 @@ export default function Dashboard() {
                       </div>
                     ))
                   ) : (
-                    <div className="empty-list">No recent promotions.</div>
+                    <EmptyState
+                      icon={TrendingUp}
+                      title="No recent promotions."
+                      compact
+                    />
                   )}
                 </div>
               </div>

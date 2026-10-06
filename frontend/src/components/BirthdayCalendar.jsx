@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarX2, ChevronLeft, ChevronRight } from "lucide-react";
+
+import EmptyState from "./EmptyState";
 
 import "../styles/components/BirthdayCalendar.css";
 
@@ -149,9 +151,15 @@ export default function BirthdayCalendar({ birthdays = [] }) {
               ))}
             </ul>
           ) : (
-            <div className="bday-empty">
-              {selectedItems === null ? "No upcoming birthdays." : "No birthdays on this date."}
-            </div>
+            <EmptyState
+              icon={CalendarX2}
+              title={
+                selectedItems === null
+                  ? "No upcoming birthdays."
+                  : "No birthdays on this date."
+              }
+              compact
+            />
           )}
         </aside>
       </div>
