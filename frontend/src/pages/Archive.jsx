@@ -8,9 +8,15 @@ import SuccessModal from "../components/SuccessModal";
 import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
 import LoadStateMessage from "../components/LoadStateMessage";
+import SortDropdown from "../components/SortDropdown";
 
 import { getArchivedEmployees, restoreEmployee, restoreArchivedBulk } from "../api/recordStateApi";
 import { getArchivedContracts } from "../api/contractApi";
+import {
+  nextSortConfig,
+  sortDirectionConfig,
+  sortRecords,
+} from "../utils/tableSort";
 
 import "../styles/pages/Archive.css";
 
@@ -31,6 +37,10 @@ export default function ArchivePage() {
   const [activeTab, setActiveTab] = useState("employee");
 
   const [search, setSearch] = useState("");
+  const [sortConfig, setSortConfig] = useState({
+    key: null,
+    direction: "asc",
+  });
 
   // Bump to re-fetch both lists from the server (after restore).
   const [refreshKey, setRefreshKey] = useState(0);
@@ -55,6 +65,21 @@ export default function ArchivePage() {
   const [restoreResult, setRestoreResult] = useState(null);
 
   const isEmployeeTab = activeTab === "employee";
+
+  const handleSort = (columnKey) => {
+    setSortConfig((previous) => nextSortConfig(previous, columnKey));
+  };
+
+  const handleSortKeyChange = (key) => {
+    setSortConfig((previous) => ({
+      key: key || null,
+      direction: previous.key === key ? previous.direction : "asc",
+    }));
+  };
+
+  const handleSortDirToggle = () => {
+    setSortConfig((previous) => sortDirectionConfig(previous, "full_name"));
+  };
 
   // Selection helpers
   const handleToggleSelect = (employeeId) => {
@@ -132,6 +157,9 @@ export default function ArchivePage() {
     contract: dbContracts.length,
   };
 
+  // The page already owns this manual memoization; keep it explicit while
+  // adding the independent sort memo below.
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const visibleRecords = useMemo(() => {
     const searchValue = search.toLowerCase().trim();
 
@@ -200,28 +228,51 @@ export default function ArchivePage() {
     {
       key: "plantilla_item_no",
       label: "Plantilla Item Number",
+      sortable: true,
     },
 
     {
       key: "position_title",
       label: "Position Title",
+      sortable: true,
     },
 
     {
       key: "full_name",
       label: "Full Name",
+      sortable: true,
     },
 
     {
       key: "operating_unit_name",
       label: "Operating Unit",
+      sortable: true,
     },
 
     {
       key: "place_name",
       label: "Place of Assignment",
+      sortable: true,
     },
   ];
+
+  const sortOptions = isEmployeeTab
+    ? [
+        ...employeeColumns.map(({ key, label }) => ({ value: key, label })),
+        { value: "archived_at", label: "Date Archived" },
+      ]
+    : [
+        { value: "full_name", label: "Employee Name" },
+        { value: "employment_status_name", label: "Contract Type" },
+        { value: "engagement_date", label: "Date Hired" },
+        { value: "separation_date", label: "Date of Separation" },
+        { value: "archived_at", label: "Date Archived" },
+      ];
+
+  const sortedRecords = useMemo(
+    () => sortRecords(visibleRecords, sortConfig),
+    [visibleRecords, sortConfig],
+  );
 
   return (
     <>
@@ -266,6 +317,7 @@ export default function ArchivePage() {
                 onClick={() => {
                   setActiveTab(tab.key);
                   setSearch("");
+                  setSortConfig({ key: null, direction: "asc" });
                 }}
               >
                 <Icon size={16} />
@@ -308,6 +360,36 @@ export default function ArchivePage() {
             )}
           </div>
 
+          {isEmployeeTab && hasSelection && (
+            <div className="archive-toolbar-actions">
+              <span className="archive-selection-count">
+                {selectedIds.size} selected
+              </span>
+              <button
+                type="button"
+                className="archive-btn archive-btn-primary"
+                onClick={confirmBatchRestore}
+                disabled={batchRestoring}
+              >
+                <RotateCcw size={14} className={batchRestoring ? "archive-spin" : undefined} />
+                Restore {selectedIds.size}
+              </button>
+              <button
+                type="button"
+                className="archive-btn archive-btn-ghost"
+                onClick={() => setSelectedIds(new Set())}
+              >
+                <X size={13} />
+                Clear
+              </button>
+            </div>
+          )}
+
+          <SortDropdown
+            options={sortOptions}
+            sortConfig={sortConfig}
+            onSortKeyChange={handleSortKeyChange}
+            onSortDirToggle={handleSortDirToggle}
           <BulkActionBar
             open={isEmployeeTab && hasSelection}
             count={selectedIds.size}
@@ -343,7 +425,7 @@ export default function ArchivePage() {
           ) : (
             <EmployeeTable
               columns={employeeColumns}
-              data={visibleRecords}
+              data={sortedRecords}
               loading={dbLoading}
               emptyMessage={
                 search
@@ -356,6 +438,8 @@ export default function ArchivePage() {
               onToggleSelect={handleToggleSelect}
               onToggleSelectAll={handleToggleSelectAll}
               showSelection={true}
+              sortConfig={sortConfig}
+              onSort={handleSort}
             />
           )
         ) : contractError ? (
@@ -366,7 +450,7 @@ export default function ArchivePage() {
           />
         ) : (
           <ContractServiceTable
-            data={visibleRecords}
+            data={sortedRecords}
             loading={loading}
             emptyMessage={
               search
@@ -375,6 +459,8 @@ export default function ArchivePage() {
             }
             variant="archive"
             onRestore={(record) => setRecordToRestore(record)}
+            sortConfig={sortConfig}
+            onSort={handleSort}
           />
         )}
       </div>

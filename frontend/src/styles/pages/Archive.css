@@ -285,6 +285,18 @@
     box-shadow 0.2s ease;
 }
 
+/* Match the shared sort control height to the archive search field.
+   Trash Bin reuses this toolbar, so both pages stay aligned. */
+.archive-toolbar .employees-sort-group {
+  height: 38px;
+}
+
+.archive-toolbar .employees-sort-control .filter-dropdown-trigger {
+  height: 36px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
 .archive-search::placeholder {
   color: var(--text-muted);
 }

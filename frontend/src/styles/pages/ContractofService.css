@@ -236,6 +236,12 @@
     color: #dc2626;
 }
 
+/* Keep the shared sorting pill aligned with the statistics row. */
+.contract-service-stats-row .employees-sort-control {
+    margin-left: auto;
+    margin-right: 0;
+}
+
 
 /* =========================================================
    MAIN CONTENT AREA

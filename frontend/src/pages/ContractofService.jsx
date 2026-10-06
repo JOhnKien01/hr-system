@@ -9,8 +9,15 @@ import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
 import SuccessModal from "../components/SuccessModal";
 import LoadStateMessage from "../components/LoadStateMessage";
+import SortDropdown from "../components/SortDropdown";
 
 import { getContractEmployees } from "../api/contractApi";
+import { deleteEmployee } from "../api/employeeApi";
+import {
+  nextSortConfig,
+  sortDirectionConfig,
+  sortRecords,
+} from "../utils/tableSort";
 import { archiveEmployee, trashEmployee } from "../api/recordStateApi";
 
 import "../styles/pages/ContractofService.css";
@@ -229,6 +236,36 @@ export default function ContractOfService() {
   const [dateHiredFrom, setDateHiredFrom] = useState("");
   const [dateHiredTo, setDateHiredTo] = useState("");
 
+  const [sortConfig, setSortConfig] = useState({
+    key: null,
+    direction: "asc",
+  });
+
+  const sortOptions = [
+    { value: "full_name", label: "Full Name" },
+    { value: "sex", label: "Sex" },
+    { value: "civil_status", label: "Civil Status" },
+    { value: "engagement_date", label: "Date Hired" },
+    { value: "employment_status_name", label: "Employment Status" },
+  ];
+
+  const handleSort = (columnKey) => {
+    setSortConfig((previous) => nextSortConfig(previous, columnKey));
+  };
+
+  const handleSortKeyChange = (key) => {
+    setSortConfig((previous) => ({
+      key: key || null,
+      direction: previous.key === key ? previous.direction : "asc",
+    }));
+  };
+
+  const handleSortDirToggle = () => {
+    setSortConfig((previous) =>
+      sortDirectionConfig(previous, "full_name"),
+    );
+  };
+
   // =======================================================
   // FILTER CONTRACTS
   // =======================================================
@@ -287,6 +324,11 @@ export default function ContractOfService() {
     dateHiredFrom,
     dateHiredTo,
   ]);
+
+  const sortedContracts = useMemo(
+    () => sortRecords(filteredContracts, sortConfig),
+    [filteredContracts, sortConfig],
+  );
 
   // =======================================================
   // SEX OPTIONS
@@ -424,6 +466,15 @@ export default function ContractOfService() {
 
           </div>
 
+          <SortDropdown
+            options={sortOptions}
+            sortConfig={sortConfig}
+            onSortKeyChange={handleSortKeyChange}
+            onSortDirToggle={handleSortDirToggle}
+            directionFormat="alpha"
+          />
+
+        </div>
 </div>
 
         {/* =================================================
@@ -491,7 +542,9 @@ export default function ContractOfService() {
           />
         ) : (
           <ContractofServiceTable
-            data={filteredContracts}
+            data={sortedContracts}
+            sortConfig={sortConfig}
+            onSort={handleSort}
             loading={loading}
             loadingMessage="Loading Contract of Service records..."
             emptyMessage={
