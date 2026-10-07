@@ -3,9 +3,9 @@
 ========================================== */
 
 .employees-page-shell {
-  height: calc(100vh - 70px);
+  height: calc(100vh - 50px);
   min-height: 0;
-  padding: 20px 24px;
+  padding: 10px 15px;
   box-sizing: border-box;
   overflow: hidden;
   display: flex;
@@ -29,7 +29,7 @@
 
   background: var(--bg-primary);
 
-  padding: 16px 0;
+  padding: 10px 0;
 
   display: flex;
   flex-direction: column;
@@ -553,13 +553,13 @@
 ========================================== */
 
 .employees-table td {
-  padding: 14px 16px;
+  padding: 0px 5px;
 
   background: var(--bg-secondary);
 
   color: var(--text-primary);
 
-  font-size: 14px;
+  font-size:14px;
 
   border-bottom: 1px solid var(--border-color);
 
@@ -1473,7 +1473,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
 }
 
 .stat-chip {
