@@ -19,14 +19,26 @@ import {
 import { cleanDisplayLabel, formatEmployeeName, employeeNameSortKey } from "../utils/display";
 import { nextSortConfig, sortDirectionConfig } from "../utils/tableSort";
 
-import { Archive, Trash2, X } from "lucide-react";
+import { Archive, Trash2, X, Download, FileSignature, FileSpreadsheet } from "lucide-react";
 
 import {
   getAllEmployees,
   getDropdownOptions,
+  getServiceRecordHistory,
+  getSuspensions,
 } from "../api/employeeApi";
 
 import { trashEmployee, archiveEmployee } from "../api/recordStateApi";
+
+import ExportMenu from "../components/ExportMenu";
+
+import {
+  exportEmployeeListCSV,
+  exportEmployeeListPDF,
+  exportEmployeeRecord,
+  exportFullDetailsXLSX,
+  exportEmployeeDataOnlyXLSX,
+} from "../utils/employeeExport";
 
 import { Helmet } from "react-helmet-async";
 
@@ -606,6 +618,102 @@ export default function EmployeesPage() {
   }, [filteredEmployees, sortConfig]);
 
   // ==========================================
+  // EXPORT (CSV / PDF)
+  // ==========================================
+
+  // Exports respect the current view: sorting/search/status/unit/place/sex
+  // filters narrow which employees are written, while Full Details still
+  // emits every field for those employees.
+  //   variant "core" → compact Employee Data Only roster
+  //   variant "full" → section-based Full Employee Details report
+  const filtersActive = Boolean(
+    search || operatingUnit || status || placeOfAssignment || sex,
+  );
+  const exportCount = sortedEmployees.length;
+  const exportScope = `${exportCount} ${exportCount === 1 ? "employee" : "employees"} · ${
+    filtersActive ? "current filtered view" : "all active employees"
+  }`;
+
+  const handleExport = (variant, format) => {
+    const list = sortedEmployees;
+    if (format === "pdf") {
+      exportEmployeeListPDF(list, variant);
+    } else if (format === "xlsx") {
+      if (variant === "core") {
+        exportEmployeeDataOnlyXLSX(list);
+      } else {
+        exportFullDetailsXLSX(list);
+      }
+    } else {
+      exportEmployeeListCSV(list, variant);
+    }
+  };
+
+  const exportOptions = [
+    { heading: true, label: "Employee Data Only", hint: `Compact roster · ${exportScope}` },
+    {
+      label: "CSV",
+      hint: "One row per employee",
+      icon: <Download size={15} />,
+      onClick: () => handleExport("core", "csv"),
+    },
+    {
+      label: "PDF",
+      hint: "Roster table, landscape",
+      icon: <FileSignature size={15} />,
+      onClick: () => handleExport("core", "pdf"),
+    },
+    {
+      label: "XLSX",
+      hint: "Formatted spreadsheet with auto-fit, filters, freeze panes",
+      icon: <FileSpreadsheet size={15} />,
+      onClick: () => handleExport("core", "xlsx"),
+    },
+    {
+      heading: true,
+      label: "Full Employee Details",
+      hint: `Every available field · ${exportScope}`,
+      divider: true,
+    },
+    {
+      label: "CSV",
+      hint: "All fields, one row per employee",
+      icon: <Download size={15} />,
+      onClick: () => handleExport("full", "csv"),
+    },
+    {
+      label: "PDF",
+      hint: "Section-based report per employee",
+      icon: <FileSignature size={15} />,
+      onClick: () => handleExport("full", "pdf"),
+    },
+    {
+      label: "XLSX",
+      hint: "Structured spreadsheet with grouped headers, auto-fit, filters, freeze panes",
+      icon: <FileSpreadsheet size={15} />,
+      onClick: () => handleExport("full", "xlsx"),
+    },
+  ];
+
+  // Solo export — fired from the per-row context menu. Loads the
+  // employee's service-record + suspension history first so the file
+  // contains everything related to them (like the profile export).
+  const handleExportEmployee = async (employee, format) => {
+    const related = { serviceRecords: [], suspensions: [] };
+    try {
+      const [serviceRecords, suspensions] = await Promise.all([
+        getServiceRecordHistory(employee.employee_id),
+        getSuspensions(employee.employee_id),
+      ]);
+      related.serviceRecords = serviceRecords;
+      related.suspensions = suspensions;
+    } catch {
+      // Falls back to the row data alone when history is unavailable.
+    }
+    exportEmployeeRecord(employee, related, format);
+  };
+
+  // ==========================================
   // SELECTION
   //
   // Toggling "select all" only affects the rows
@@ -783,13 +891,20 @@ export default function EmployeesPage() {
               <span className="employees-total-number">{totalEmployees}</span>
             </h1>
 
-            <button
-              type="button"
-              className="add-employee-btn"
-              onClick={() => setIsOpen(true)}
-            >
-              + Add Employee
-            </button>
+            <div className="employees-page-actions">
+              <ExportMenu
+                label="Export"
+                options={exportOptions}
+              />
+
+              <button
+                type="button"
+                className="add-employee-btn"
+                onClick={() => setIsOpen(true)}
+              >
+                + Add Employee
+              </button>
+            </div>
           </div>
 
           {/* ====================================
@@ -944,6 +1059,7 @@ export default function EmployeesPage() {
                   setEmployeeToArchive(employee);
                   setShowArchiveRowConfirm(true);
                 }}
+                onExport={handleExportEmployee}
                 deletingIds={deletingIds}
                 selectedIds={selectedIds}
                 onToggleSelect={toggleSelect}
