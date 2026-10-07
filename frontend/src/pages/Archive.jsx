@@ -28,7 +28,7 @@ const TABS = [
   },
   {
     key: "contract",
-    label: "Contract of Service",
+    label: "Contract of Service/Job Order",
     icon: Briefcase,
   },
 ];
