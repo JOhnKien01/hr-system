@@ -171,9 +171,25 @@ function autoSizeRows(ws, rows, colWidths) {
 }
 
 function exportFullDetailsXLSX(employees = [], { fileName } = {}) {
+  if (!employees || employees.length === 0) {
+    alert("No employee data available for export.");
+    return;
+  }
+
   const wb = XLSX.utils.book_new();
   const sheetData = buildSheetData(employees);
+
+  if (!sheetData || sheetData.length === 0) {
+    alert("Failed to generate export data.");
+    return;
+  }
+
   const ws = XLSX.utils.aoa_to_sheet(sheetData, { cellStyles: true });
+
+  if (!ws || Object.keys(ws).length === 0) {
+    alert("Failed to create worksheet.");
+    return;
+  }
 
   const columns = FULL_DETAILS_COLUMNS;
   const colWidths = computeColumnWidths(sheetData, columns);
@@ -202,6 +218,13 @@ function exportFullDetailsXLSX(employees = [], { fileName } = {}) {
 
   const printRows = Math.min(9999, headerRowCount + dataRowCount);
   ws["!print"] = { printArea: `A1:${lastCol}${printRows}`, repeatRows: `1:${headerRowCount}` };
+
+  XLSX.utils.book_append_sheet(wb, ws, "Employee Full Details");
+
+  if (!wb.SheetNames || wb.SheetNames.length === 0) {
+    alert("Failed to append worksheet to workbook.");
+    return;
+  }
 
   const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const defaultName = `employees-full-details-${stamp}.xlsx`;
@@ -238,9 +261,25 @@ function buildCoreSheetData(employees) {
 }
 
 function exportEmployeeDataOnlyXLSX(employees = [], { fileName } = {}) {
+  if (!employees || employees.length === 0) {
+    alert("No employee data available for export.");
+    return;
+  }
+
   const wb = XLSX.utils.book_new();
   const sheetData = buildCoreSheetData(employees);
+
+  if (!sheetData || sheetData.length === 0) {
+    alert("Failed to generate export data.");
+    return;
+  }
+
   const ws = XLSX.utils.aoa_to_sheet(sheetData, { cellStyles: true });
+
+  if (!ws || Object.keys(ws).length === 0) {
+    alert("Failed to create worksheet.");
+    return;
+  }
 
   const colWidths = CORE_COLUMNS.map((c) => ({
     wch: Math.max(c.width?.min ?? 8, Math.min(c.width?.max ?? 40, c.label.length + 4)),
@@ -266,6 +305,13 @@ function exportEmployeeDataOnlyXLSX(employees = [], { fileName } = {}) {
   };
   ws["!margins"] = pageSetup.margins;
   ws["!pageSetup"] = pageSetup;
+
+  XLSX.utils.book_append_sheet(wb, ws, "Employee Data");
+
+  if (!wb.SheetNames || wb.SheetNames.length === 0) {
+    alert("Failed to append worksheet to workbook.");
+    return;
+  }
 
   const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const defaultName = `employees-data-${stamp}.xlsx`;
