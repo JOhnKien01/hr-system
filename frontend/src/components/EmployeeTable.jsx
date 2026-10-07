@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { Archive, Trash2, UserX, Download, FileSignature } from "lucide-react";
+import { Archive, Trash2, UserX, Download, FileSignature, CheckSquare } from "lucide-react";
 
 import EmployeeRow, { CheckboxCheckIcon } from "./EmployeeRow";
 
@@ -228,35 +228,7 @@ export default function EmployeeTable({
       `/employee/${employeeId}`
     );
 
-  };
-
-
-  // ==========================================
-  // EDIT
-  // ==========================================
-
-  const handleEdit = () => {
-
-    if (!contextMenu?.employee) {
-      return;
-    }
-
-
-    const employeeId =
-      contextMenu.employee.employee_id;
-
-
-    setContextMenu(null);
-
-
-    navigate(
-      `/employee/${employeeId}/edit`
-    );
-
-  };
-
-
-  // ==========================================
+};
   // SELECT FROM CONTEXT MENU
   // ==========================================
 
@@ -474,14 +446,18 @@ export default function EmployeeTable({
                   // only sort control, and the active column is identified
                   // solely by a subtle highlight (employee-th-sorted).
                   // Headers stay clickable and keep aria-sort.
+                  const isStatusCol = column.key === "employment_status_name";
+                  const isSexCol = column.key === "sex";
                   return (
                     <th
                       key={column.key}
                       className={
-                        isSortable
+                        (isSortable
                           ? "employee-th-sortable" +
                             (isSorted ? " employee-th-sorted" : "")
-                          : undefined
+                          : undefined) +
+                        (isStatusCol ? " employee-status-header" : "") +
+                        (isSexCol ? " employee-sex-header" : "")
                       }
                       {...(isSortable
                         ? {
@@ -704,24 +680,6 @@ export default function EmployeeTable({
           </button>
 
 
-          {/* EDIT */}
-
-          <button
-            type="button"
-            onClick={handleEdit}
-          >
-
-            <span className="context-menu-icon">
-              ✎
-            </span>
-
-            <span>
-              Edit
-            </span>
-
-          </button>
-
-
           {/* SELECT */}
 
           <button
@@ -730,7 +688,7 @@ export default function EmployeeTable({
           >
 
             <span className="context-menu-icon">
-              ☑
+              <CheckSquare size={15} />
             </span>
 
             <span>
