@@ -41,6 +41,8 @@ const displayDate = (value) => {
   return Number.isNaN(date.getTime()) ? str : date.toLocaleDateString();
 };
 
+export { money, displayDate };
+
 const EMPLOYEE_FIELDS = [
   // Personal
   { key: "employee_id", label: "Employee ID", weight: 9, core: true, forceText: true, section: "Personal Information" },
@@ -381,6 +383,227 @@ export function exportEmployeeRecord(employee, related = {}, format = "csv") {
   if (format === "pdf") return exportEmployeeProfilePDF(employee, related);
   exportEmployeeProfileCSV(employee, related);
   return undefined;
+}
+
+// ─────────────────────────────────────────────────────────────
+// SECTION-SPECIFIC EXPORTS (Employee Profile tabs)
+// ─────────────────────────────────────────────────────────────
+
+// Personal Information + Plantilla + Appointment
+const PERSONAL_SECTION_FIELDS = [
+  { key: "employee_id", label: "Employee ID" },
+  { key: "full_name", label: "Full Name", get: formatEmployeeName },
+  { key: "last_name", label: "Last Name" },
+  { key: "first_name", label: "First Name" },
+  { key: "middle_name", label: "Middle Name" },
+  { key: "sex", label: "Sex" },
+  { key: "date_of_birth", label: "Date of Birth", pdfFormat: displayDate },
+  { key: "civil_status_code", label: "Civil Status" },
+  { key: "citizenship_code", label: "Citizenship" },
+  { key: "tin", label: "TIN" },
+  { key: "eligibility", label: "Eligibility" },
+  { key: "email_address", label: "Email Address" },
+  { key: "mobile_number", label: "Mobile Number" },
+  { key: "residential_address", label: "Residential Address" },
+  { key: "position_title", label: "Position Title" },
+  { key: "position_code", label: "Position Code" },
+  { key: "salary_grade", label: "Salary Grade" },
+  { key: "step", label: "Step" },
+  { key: "plantilla_item_no", label: "Plantilla Item No." },
+  { key: "item_number", label: "Item No." },
+  { key: "plantilla_year", label: "Plantilla Year" },
+  { key: "position_level_name", label: "Position Level" },
+  { key: "p_pa_attribute", label: "P/A Attribute" },
+  { key: "operating_unit_name", label: "Operating Unit" },
+  { key: "place_name", label: "Place of Assignment" },
+  { key: "area_name", label: "Area" },
+  { key: "area_type_name", label: "Area Type" },
+  { key: "employment_type", label: "Employment Type" },
+  { key: "employment_status_name", label: "Employment Status" },
+  { key: "designation", label: "Designation" },
+  { key: "salary", label: "Monthly Salary", pdfFormat: money },
+  { key: "origin_appointment", label: "Original Appointment", pdfFormat: displayDate },
+  { key: "last_promotion", label: "Last Promotion", pdfFormat: displayDate },
+  { key: "last_promotion_designation", label: "Last Promotion Designation" },
+];
+
+export function exportEmployeePersonalCSV(employee) {
+  const rows = PERSONAL_SECTION_FIELDS.map((field) => [
+    field.label,
+    csvCell(employee, field),
+  ]);
+  downloadCSVFile(`employee-${employee?.employee_id ?? "unknown"}-personal-${stampDate()}.csv`, ["Field", "Value"], rows);
+}
+
+export function exportEmployeePersonalPDF(employee) {
+  const blocks = [{
+    kind: "fields",
+    title: "Personal Information",
+    fields: PERSONAL_SECTION_FIELDS.map((field) => ({
+      label: field.label,
+      value: field.pdfFormat ? field.pdfFormat(employee?.[field.key]) : pdfString(employee, field),
+    })),
+  }];
+  return drawReportPDF({
+    fileName: `employee-${employee?.employee_id ?? "unknown"}-personal-${stampDate()}.pdf`,
+    title: "Employee Personal Information",
+    subtitle: [formatEmployeeName(employee) || employee?.full_name || `Employee ${employee?.employee_id ?? ""}`.trim(), ...reportSubtitle()],
+    meta: [
+      `Employee ID: ${employee?.employee_id ?? "—"}`,
+      `Position: ${employee?.position_title ?? "—"}`,
+      `Employment Status: ${employee?.employment_status_name ?? "—"}`,
+    ],
+    organization: orgLabel,
+    blocks,
+  });
+}
+
+// Service Records
+const SERVICE_RECORD_HEADERS = [
+  "FROM",
+  "TO",
+  "DESIGNATION",
+  "STATUS",
+  "SALARY",
+  "STATION / PLACE OF ASSIGNMENT",
+  "W/O PAY",
+  "ORIGINAL APPT.",
+  "DATE",
+  "CAUSE",
+];
+
+export function exportEmployeeServiceRecordsCSV(employee, serviceRecords = []) {
+  const rows = [SERVICE_RECORD_HEADERS];
+  serviceRecords.forEach((record) => {
+    rows.push([
+      record.date_from || "",
+      record.date_to ? record.date_to : "Present",
+      record.designation || "",
+      record.status || record.employment_status_name || "",
+      record.salary || "",
+      record.station || record.station_name || "",
+      record.leave_without_pay || "None",
+      Number(record.is_original_appointment) ? "Yes" : "",
+      record.separation_date || "—",
+      record.separation_cause || "—",
+    ]);
+  });
+  downloadCSVFile(`employee-${employee?.employee_id ?? "unknown"}-service-records-${stampDate()}.csv`, [], rows);
+}
+
+export function exportEmployeeServiceRecordsPDF(employee, serviceRecords = []) {
+  const blocks = [];
+  const name = formatEmployeeName(employee) || employee?.full_name || `Employee ${employee?.employee_id ?? ""}`.trim();
+  
+  blocks.push({
+    kind: "fields",
+    title: "Employee",
+    fields: [
+      { label: "Name", value: name },
+      { label: "Position", value: employee?.position_title ?? "—" },
+      { label: "Plantilla Item No.", value: employee?.plantilla_item_no ?? "—" },
+    ],
+  });
+
+  if (serviceRecords.length) {
+    blocks.push({
+      kind: "table",
+      title: "Service Record History",
+      headers: SERVICE_RECORD_HEADERS,
+      colWeights: [16, 16, 22, 18, 16, 22, 14, 14, 11, 11],
+      rows: serviceRecords.map((record) => [
+        displayDate(record.date_from),
+        record.date_to ? displayDate(record.date_to) : "Present",
+        record.designation || "—",
+        record.status || record.employment_status_name || "—",
+        money(record.salary),
+        record.station || record.station_name || "—",
+        record.leave_without_pay || "None",
+        Number(record.is_original_appointment) ? "Yes" : "—",
+        record.separation_date || "—",
+        record.separation_cause || "—",
+      ]),
+    });
+  } else {
+    blocks.push({
+      kind: "fields",
+      title: "Service Record History",
+      fields: [{ label: "Service Records", value: "No service records on file." }],
+    });
+  }
+
+  return drawReportPDF({
+    fileName: `employee-${employee?.employee_id ?? "unknown"}-service-records-${stampDate()}.pdf`,
+    title: "Employee Service Records",
+    subtitle: [name, ...reportSubtitle()],
+    meta: [`Total Records: ${serviceRecords.length}`],
+    organization: orgLabel,
+    blocks,
+  });
+}
+
+// Suspension Records
+const SUSPENSION_HEADERS = ["No.", "Start Date", "End Date", "Remarks", "Status"];
+
+export function exportEmployeeSuspensionRecordsCSV(employee, suspensionRecords = []) {
+  const rows = [SUSPENSION_HEADERS];
+  suspensionRecords.forEach((suspension, index) => {
+    rows.push([
+      index + 1,
+      suspension.start_date || "",
+      suspension.end_date || "",
+      suspension.remarks || "",
+      suspension.status || "",
+    ]);
+  });
+  downloadCSVFile(`employee-${employee?.employee_id ?? "unknown"}-suspensions-${stampDate()}.csv`, [], rows);
+}
+
+export function exportEmployeeSuspensionRecordsPDF(employee, suspensionRecords = []) {
+  const blocks = [];
+  const name = formatEmployeeName(employee) || employee?.full_name || `Employee ${employee?.employee_id ?? ""}`.trim();
+
+  blocks.push({
+    kind: "fields",
+    title: "Employee",
+    fields: [
+      { label: "Employee ID", value: employee?.employee_id ?? "—" },
+      { label: "Name", value: name },
+      { label: "Position", value: employee?.position_title ?? "—" },
+      { label: "Plantilla Item No.", value: employee?.plantilla_item_no ?? "—" },
+    ],
+  });
+
+  if (suspensionRecords.length) {
+    blocks.push({
+      kind: "table",
+      title: "Suspension History",
+      headers: SUSPENSION_HEADERS,
+      colWeights: [8, 20, 20, 32, 20],
+      rows: suspensionRecords.map((suspension, index) => [
+        index + 1,
+        displayDate(suspension.start_date),
+        suspension.end_date ? displayDate(suspension.end_date) : "—",
+        suspension.remarks || "—",
+        suspension.status || "—",
+      ]),
+    });
+  } else {
+    blocks.push({
+      kind: "fields",
+      title: "Suspension History",
+      fields: [{ label: "Suspension Records", value: "No suspension records on file." }],
+    });
+  }
+
+  return drawReportPDF({
+    fileName: `employee-${employee?.employee_id ?? "unknown"}-suspensions-${stampDate()}.pdf`,
+    title: "Employee Suspension Records",
+    subtitle: [name, ...reportSubtitle()],
+    meta: [`Total Records: ${suspensionRecords.length}`],
+    organization: orgLabel,
+    blocks,
+  });
 }
 
 export { exportFullDetailsXLSX, exportEmployeeDataOnlyXLSX };

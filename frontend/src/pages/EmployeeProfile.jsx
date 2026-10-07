@@ -31,7 +31,16 @@ import NotFound from "../pages/NotFound";
 import LoadStateMessage from "../components/LoadStateMessage";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { formatDisplayDate } from "../utils/date";
-import { exportEmployeeRecord } from "../utils/employeeExport";
+import {
+  exportEmployeePersonalCSV,
+  exportEmployeePersonalPDF,
+  exportEmployeeServiceRecordsCSV,
+  exportEmployeeServiceRecordsPDF,
+  exportEmployeeSuspensionRecordsCSV,
+  exportEmployeeSuspensionRecordsPDF,
+} from "../utils/employeeExport";
+
+import { exportEmployeeServiceRecordsXLSX } from "../utils/exportServiceRecordXLSX";
 import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/EmployeeProfile.css";
@@ -1007,26 +1016,35 @@ const [promoting, setPromoting] = useState(false);
   };
 
   // =========================================================
-  // SOLO EXPORT (CSV / PDF)
-  //
-  // Exports this single employee's record. Uses the raw
-  // employeeData row so the exported file covers every detail.
+  // SECTION-SPECIFIC EXPORTS (based on active tab)
   // =========================================================
 
-  const handleExportCSV = () => {
-    exportEmployeeRecord(
-      employeeData,
-      { serviceRecords, suspensions: suspensionHistory },
-      "csv",
-    );
+  const handleExportPersonalCSV = () => {
+    exportEmployeePersonalCSV(employeeData);
   };
 
-  const handleExportPDF = () => {
-    exportEmployeeRecord(
-      employeeData,
-      { serviceRecords, suspensions: suspensionHistory },
-      "pdf",
-    );
+  const handleExportPersonalPDF = () => {
+    exportEmployeePersonalPDF(employeeData);
+  };
+
+  const handleExportServiceCSV = () => {
+    exportEmployeeServiceRecordsCSV(employeeData, serviceRecords);
+  };
+
+  const handleExportServicePDF = () => {
+    exportEmployeeServiceRecordsPDF(employeeData, serviceRecords);
+  };
+
+  const handleExportServiceXLSX = () => {
+    exportEmployeeServiceRecordsXLSX(employeeData, serviceRecords);
+  };
+
+  const handleExportSuspensionCSV = () => {
+    exportEmployeeSuspensionRecordsCSV(employeeData, suspensionHistory);
+  };
+
+  const handleExportSuspensionPDF = () => {
+    exportEmployeeSuspensionRecordsPDF(employeeData, suspensionHistory);
   };
 
   // =========================================================
@@ -1070,8 +1088,13 @@ const [promoting, setPromoting] = useState(false);
             setShowPromoteForm(true);
           }}
           onDelete={handleDelete}
-          onExportCSV={handleExportCSV}
-          onExportPDF={handleExportPDF}
+          onExportPersonalCSV={handleExportPersonalCSV}
+          onExportPersonalPDF={handleExportPersonalPDF}
+          onExportServiceCSV={handleExportServiceCSV}
+          onExportServicePDF={handleExportServicePDF}
+          onExportServiceXLSX={handleExportServiceXLSX}
+          onExportSuspensionCSV={handleExportSuspensionCSV}
+          onExportSuspensionPDF={handleExportSuspensionPDF}
           suspensionBadgeText={suspensionBadgeText}
           actionsDisabled={Boolean(activeField)}
         />
