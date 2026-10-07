@@ -252,9 +252,33 @@ URL.revokeObjectURL(url);
 /* ── PDF EXPORT ──────────────────────────────────────────────
    Generates a professional government/enterprise-style audit log
    report PDF with title, metadata, filtered dataset, and a clean
-   table. Uses jsPDF with autoTable for the table component.      */
+   table. Prompts a Save dialog (File System Access API) so the
+   user chooses the destination folder; falls back to a plain
+   browser download where the API is unavailable.                */
 
-function exportToPDF(logs) {
+// Opens a Save dialog so the user can pick the folder/filename,
+// then writes the PDF there. Falls back to doc.save() when the
+// File System Access API is missing or the write fails.
+async function savePDFDocument(doc, fileName) {
+  if (typeof window.showSaveFilePicker !== "function") {
+    doc.save(fileName);
+    return;
+  }
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName: fileName,
+      types: [{ description: "PDF File", accept: { "application/pdf": [".pdf"] } }],
+    });
+    const writable = await handle.createWritable();
+    await writable.write(doc.output("blob"));
+    await writable.close();
+  } catch (err) {
+    if (err && err.name === "AbortError") return; // user cancelled the dialog
+    doc.save(fileName); // picker blocked/unsupported → normal download
+  }
+}
+
+async function exportToPDF(logs) {
   const doc = new jsPDF("p", "mm", "a4");
 
   // ── Report metadata ───────────────────────────────────────
@@ -267,22 +291,9 @@ function exportToPDF(logs) {
   // Helper: format timestamp for PDF
   const fmt = (ts) => {
     if (!ts) return "—";
-    const d = new Date(ts);
+    const d = parseTimestamp(ts);
     return isNaN(d.getTime()) ? "—" : `${d.toLocaleDateString()} ${d.toLocaleTimeString()}`;
   };
-
-  // Table data: each row = [date, user, action, module, record, description, status]
-  const tableRows = logs.map((log) => [
-    fmt(log.timestamp),
-    log.actor || "—",
-    fmtMethod(log.method),
-    log.details?.module || "—",
-    log.details?.recordId !== undefined && log.details.recordId !== null
-      ? `#${log.details.recordId}`
-      : "—",
-    truncate(log.description, 40),
-    log.severity || "—",
-  ]);
 
   // Helper: format method label
   function fmtMethod(method) {
@@ -301,17 +312,51 @@ function exportToPDF(logs) {
     return str.substring(0, maxLen) + "…";
   }
 
-  // Column widths for the table (autocalculated by autoTable)
-  const columnKeys = ["date", "user", "action", "module", "record", "description", "status"];
+  const headers = ["Date/Time", "User", "Action", "Module", "Record", "Description", "Status"];
+
+  // Row payload matching the header order
+  const rowValues = (log) => [
+    fmt(log.timestamp),
+    log.actor || "—",
+    fmtMethod(log.method),
+    log.details?.module || "—",
+    log.details?.recordId !== undefined && log.details.recordId !== null
+      ? `#${log.details.recordId}`
+      : "—",
+    truncate(log.description, 60),
+    SEVERITY_LABELS[log.severity] || log.severity || "—",
+  ];
 
   // ── Build PDF ─────────────────────────────────────────────
   const pageWidth = doc.getPageWidth(); // typically 210mm (A4)
+  const pageHeight = doc.getPageHeight(); // typically 297mm (A4)
+  const topMargin = 15;
+  const bottomMargin = 20;
   const leftMargin = 15;
-  const rightMargin = 15;
-  const usableWidth = pageWidth - leftMargin - rightMargin;
+  const usableWidth = pageWidth - leftMargin - 15;
 
   const headerFontSize = 7;
   const cellFontSize = 6;
+  const rowHeight = 5;
+
+  // Column widths, distributed proportionally across the usable width
+  const colWeights = [30, 24, 18, 24, 14, 50, 20];
+  const weightTotal = colWeights.reduce((sum, w) => sum + w, 0);
+  const colWidth = colWeights.map((w) => (w / weightTotal) * usableWidth);
+  const colX = [];
+  let cursorX = leftMargin;
+  colWidth.forEach((w) => {
+    colX.push(cursorX);
+    cursorX += w;
+  });
+
+  // Trim text so it never spills into the neighbouring column
+  const fitText = (text, maxWidth) => {
+    if (doc.getTextWidth(text) <= maxWidth) return text;
+    let t = text;
+    while (t.length > 1 && doc.getTextWidth(`${t}…`) > maxWidth) t = t.slice(0, -1);
+    return `${t}…`;
+  };
 
   // Title block
   doc.setFontSize(18);
@@ -333,94 +378,82 @@ function exportToPDF(logs) {
   let yPos = 58;
   doc.setFontSize(9);
   doc.setFont("helvetica", "italic");
-  doc.text("Filters Applied:", 15, yPos);
+  doc.setTextColor(0);
+  doc.text("Filters Applied:", leftMargin, yPos);
   yPos += 5;
 
-  // Determine filters from the UI state (we'll show basic ones)
-  // Since we don't have direct access to filter state here, show "Full Dataset"
-  // In a real implementation, pass filter info as a parameter
-  doc.text("Date Range: All records", 15, yPos);
+  doc.text("Date Range: All records", leftMargin, yPos);
   yPos += 4;
-  doc.text("User: All users", 15, yPos);
+  doc.text("User: All users", leftMargin, yPos);
   yPos += 4;
-  doc.text("Action: All actions", 15, yPos);
-  yPos += 6;
+  doc.text("Action: All actions", leftMargin, yPos);
+  yPos += 8;
 
-  // Table - autoTable starts at yPos
-  // Draw table header
-  yPos += 2;
-  doc.setFontSize(headerFontSize);
-  doc.setFont("helvetica", "bold");
-  doc.setFillColor(0x1a, 0x3c, 0x6e);
-  doc.setTextColor(255);
+  // Table header (also re-drawn after a page break)
+  const drawTableHeader = (y) => {
+    doc.setFontSize(headerFontSize);
+    doc.setFont("helvetica", "bold");
+    doc.setFillColor(0x1a, 0x3c, 0x6e);
+    doc.setTextColor(255);
+    for (let i = 0; i < headers.length; i++) {
+      doc.rect(colX[i], y, colWidth[i], 6, "F");
+      doc.text(headers[i], colX[i] + 1, y + 4);
+    }
+    return y + 6;
+  };
 
-  const headers = ["Date/Time", "User", "Action", "Module", "Record", "Description", "Status"];
-  const numCols = headers.length;
+  yPos = drawTableHeader(yPos);
 
-  // Draw each header cell
-  for (let i = 0; i < numCols; i++) {
-    const x = colX[i];
-    const w = colWidth[i];
-    doc.rect(x, yPos, w, 5, "F");
-    doc.text(headers[i], x, yPos + 3.5);
-  }
-
-  yPos += 6;
-
-  // Draw table data rows
+  // Table data rows (start a new page when the footer is reached)
   doc.setFontSize(cellFontSize);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(0x00, 0x00, 0x00);
+  doc.setDrawColor(220, 224, 230);
+
+  if (!logs.length) {
+    doc.setFont("helvetica", "italic");
+    doc.text("No records match the current filters.", leftMargin, yPos + 4);
+    yPos += 8;
+  }
 
   logs.forEach((log, rowIdx) => {
-    const values = [
-      fmt(log.timestamp),
-      log.actor || "—",
-      fmtMethod(log.method),
-      log.details?.module || "—",
-      log.details?.recordId !== undefined && log.details.recordId !== null
-        ? `#${log.details.recordId}`
-        : "—",
-      truncate(log.description, 40),
-      log.severity || "—",
-    ];
-
-    let rowStartY = yPos;
-
-    for (let i = 0; i < numCols; i++) {
-      const x = colX[i];
-      const w = colWidth[i];
-      // Alternate row background
-      if (rowIdx % 2 === 0) {
-        doc.setFillColor(240, 240, 240);
-        doc.rect(x, rowStartY, w, 4, "F");
-      }
-      doc.text(values[i], x + 0.5, rowStartY + 2.5);
-      rowStartY += 4;
+    if (yPos + rowHeight > pageHeight - bottomMargin) {
+      doc.addPage();
+      yPos = drawTableHeader(topMargin);
     }
 
-    yPos = rowStartY + 2;
+    if (rowIdx % 2 === 0) {
+      doc.setFillColor(244, 246, 250);
+      doc.rect(leftMargin, yPos, usableWidth, rowHeight, "F");
+    }
+
+    const values = rowValues(log);
+    for (let i = 0; i < headers.length; i++) {
+      doc.text(fitText(values[i], colWidth[i] - 2), colX[i] + 1, yPos + 3.4);
+    }
+    doc.line(leftMargin, yPos + rowHeight, leftMargin + usableWidth, yPos + rowHeight);
+
+    yPos += rowHeight;
   });
 
   // Page numbers - add footer to each page
   const totalPages = doc.getNumberOfPages();
-  if (totalPages > 1) {
-    for (let i = 1; i <= totalPages; i++) {
-      doc.setPage(i);
-      doc.setFontSize(8);
-      doc.setFont("helvetica", "italic");
-      doc.text(
-        `Page ${i} of ${totalPages}`,
-        pageWidth / 2,
-        pageWidth - 10,
-        { align: "center" }
-      );
-    }
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "italic");
+    doc.setTextColor(120);
+    doc.text(
+      `Page ${i} of ${totalPages}`,
+      pageWidth / 2,
+      pageHeight - 10,
+      { align: "center" }
+    );
   }
 
-  // Save PDF with timestamp filename
+  // Save PDF via the folder picker (or plain download as fallback)
   const safeDate = generatedAt.toISOString().replace(/[:.]/g, "-").slice(0, 16);
-  doc.save(`audit-log-report-${safeDate}.pdf`);
+  await savePDFDocument(doc, `audit-log-report-${safeDate}.pdf`);
 }
 function MetricStrip({ logs }) {
   const metrics = [
