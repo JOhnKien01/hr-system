@@ -313,8 +313,6 @@ export async function drawReportPDF({
     doc.setDrawColor(...REPORT.colors.grid);
 
     rows.forEach((values, rowIdx) => {
-      doc.setFontSize(REPORT.cellFontSize);
-      doc.setFont("helvetica", "normal");
       const cellLines = headers.map((_, i) =>
         doc.splitTextToSize(String(values[i] ?? ""), colWidth[i] - padX * 2),
       );
@@ -326,13 +324,17 @@ export async function drawReportPDF({
         rowTop = drawTableHeader(contentTop());
       }
 
+      // Reset font/color for body rows (drawTableHeader leaves font in bold).
+      doc.setFontSize(REPORT.cellFontSize);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(20, 33, 56);
+
       if (rowIdx % 2 === 0) {
         doc.setFillColor(...REPORT.colors.zebra);
         doc.rect(left, rowTop, usableWidth, rowHeight, "F");
       }
 
       for (let i = 0; i < headers.length; i++) {
-        doc.setTextColor(20, 33, 56);
         cellLines[i].forEach((line, li) => {
           doc.text(line, colX[i] + padX, rowTop + padY + (li + 1) * lineHeight - 1.2);
         });
