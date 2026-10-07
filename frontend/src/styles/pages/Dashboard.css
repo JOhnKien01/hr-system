@@ -490,6 +490,102 @@
 
 
 /* ==========================================
+   CHART DETAILS (Below charts)
+========================================== */
+
+.chart-details {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
+}
+
+.chart-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.total-label {
+    font-size: 13px;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.total-value {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.chart-breakdown {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    justify-content: center;
+}
+
+.breakdown-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+
+.breakdown-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background-color: var(--item-color);
+    flex-shrink: 0;
+}
+
+.breakdown-label {
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+.breakdown-value {
+    color: var(--text-primary);
+    font-weight: 700;
+    font-size: 12px;
+    background: var(--bg-tertiary);
+    padding: 2px 8px;
+    border-radius: 999px;
+    min-width: 40px;
+    text-align: center;
+}
+
+@media (max-width: 768px) {
+    .chart-breakdown {
+        gap: 8px 12px;
+    }
+    .breakdown-value {
+        padding: 1px 6px;
+        min-width: 36px;
+        font-size: 11px;
+    }
+}
+
+@media (max-width: 480px) {
+    .chart-breakdown {
+        gap: 6px 10px;
+    }
+    .breakdown-item {
+        font-size: 11px;
+    }
+    .total-value {
+        font-size: 18px;
+    }
+}
+
+
+/* ==========================================
    INFORMATION PANELS
 ========================================== */
 
