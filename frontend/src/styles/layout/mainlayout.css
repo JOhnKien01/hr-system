@@ -156,7 +156,7 @@ body {
     width: 100%;
     box-sizing: border-box;
     overflow-y: auto;
-
+    
     overflow-x: hidden;
 
     background: var(--bg-primary);
