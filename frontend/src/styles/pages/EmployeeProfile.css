@@ -20,16 +20,7 @@
 }
 
 
-/* =========================================================
-   BACK TO EMPLOYEES
-========================================================= */
-
-.profile-back-wrapper {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 16px;
-}
-
+/* Back button used by the error/not-loaded fallback state */
 .profile-back-button {
     display: inline-flex;
     align-items: center;
@@ -50,142 +41,153 @@
     white-space: nowrap;
 
     cursor: pointer;
-
-    box-shadow: 0 4px 16px rgba(24, 95, 165, 0.25);
-
-    transition:
-        background 0.15s ease,
-        border-color 0.15s ease,
-        color 0.15s ease,
-        box-shadow 0.15s ease,
-        transform 0.1s ease;
 }
 
 .profile-back-button:hover {
     background: var(--primary-color);
     color: #ffffff;
-    border-color: var(--primary-color);
-    box-shadow: 0 4px 14px rgba(24, 95, 165, 0.3);
-    transform: translateY(-1px);
-}
-
-.profile-back-button:active {
-    transform: translateY(0) scale(0.98);
-}
-
-.profile-back-button svg {
-    width: 22px;
-    height: 22px;
-    transition: transform 0.2s ease;
-}
-
-.profile-back-button:hover svg {
-    transform: translateX(-2px);
 }
 
 
 /* =========================================================
-   PROFILE HEADER
+   PROFILE HEADER CARD
+   Left = employee info, right = 2-col action grid.
+   The back tab is a folder-style tab attached to the card's
+   top-right edge (sits above the card, shares its background).
 ========================================================= */
 
-.profile-header {
-    display: flex;
+.profile-header-card {
+    position: relative;
 
-    /* The avatar + text group centers vertically as one unit
-       against the action-button stack, while staying anchored
-       to the left edge of the header. */
-    align-items: center;
-    justify-content: space-between;
-
-    gap: 24px;
-
-    padding: 10px 20px;
+    margin-top: 44px;
     margin-bottom: 5px;
 
     background: var(--bg-secondary);
 
     border: 1px solid var(--border-color);
-    border-radius: 10px;
+    border-radius: 14px;
 
-    box-shadow:
-        0 2px 8px var(--card-shadow);
-
-    position: relative;
-
-    transition:
-        background 0.3s ease,
-        border-color 0.3s ease,
-        box-shadow 0.3s ease;
+    box-shadow: 0 2px 12px var(--card-shadow);
 }
 
+.profile-back-tab {
+    position: absolute;
+    top: -43px;
+    right: 24px;
 
-/* =========================================================
-   PROFILE LEFT
-========================================================= */
-
-.profile-left {
-    display: flex;
-
-    /* Center the avatar with the name/position block. */
+    display: inline-flex;
     align-items: center;
+    gap: 8px;
 
-    gap: 18px;
+    height: 44px;
+    padding: 0 20px;
+    box-sizing: border-box;
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border-color);
+    border-bottom: none;
+    border-radius: 10px 10px 0 0;
+
+    color: var(--primary-color);
+
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+
+    cursor: pointer;
+
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.profile-back-tab:hover {
+    background: var(--primary-light);
+    color: var(--primary-color-deep);
+}
+
+.profile-back-tab svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+}
+
+.profile-back-tab:hover svg:last-of-type {
+    transform: translateX(-2px);
+}
+
+.profile-header-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 32px;
+
+    padding: 10px 24px;
+}
+
+/* LEFT — avatar + name / position / plantilla, anchored left */
+.profile-left-section {
+    display: flex;
+    align-items: center;
+    gap: 20px;
 
     flex: 1;
     min-width: 0;
 }
 
-
-/* =========================================================
-   PROFILE AVATAR
-========================================================= */
+.profile-avatar-wrap {
+    position: relative;
+    flex: 0 0 90px;
+}
 
 .profile-avatar {
     display: flex;
     align-items: center;
     justify-content: center;
 
-    width: 75px;
-    height: 75px;
-
-    flex-shrink: 0;
+    width: 90px;
+    height: 90px;
 
     overflow: hidden;
 
     border-radius: 999px;
 
-    background: linear-gradient(
-        135deg,
-        #2563eb,
-        #3b82f6
-    );
+    background: linear-gradient(135deg, #2563eb, #3b82f6);
 
     color: #ffffff;
 
-    font-size: 28px;
+    font-size: 32px;
     font-weight: 700;
 }
 
-.profile-avatar-wrap {
-    position: relative;
-    flex: 0 0 82px;
+.profile-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 .profile-photo-button {
     position: absolute;
-    right: 2px;
-    bottom: -3px;
+    right: 0;
+    bottom: 0;
+
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+
+    width: 30px;
+    height: 30px;
     padding: 0;
+
     border: 2px solid var(--bg-secondary);
     border-radius: 50%;
+
     background: #2563eb;
     color: #ffffff;
+
     cursor: pointer;
+
     transition: background 0.2s ease, transform 0.2s ease;
 }
 
@@ -198,26 +200,9 @@
     display: none;
 }
 
-.profile-avatar img {
-    width: 100%;
-    height: 100%;
-
-    object-fit: cover;
-}
-
-
-/* =========================================================
-   PROFILE DETAILS
-========================================================= */
-
 .profile-details {
     display: flex;
-
     flex-direction: column;
-
-    /* Vertically center the name, position and meta text
-       against the avatar, left-aligned right beside it —
-       the whole group stays anchored to the header's left. */
     justify-content: center;
 
     flex: 1;
@@ -229,39 +214,31 @@
 
     color: var(--text-primary);
 
-    font-size: 20px;
+    font-size: 22px;
     font-weight: 700;
-
     line-height: 1.3;
 
     word-break: break-word;
 }
 
 .profile-position {
-    margin: 0 0 12px;
+    margin: 0 0 8px;
 
     color: var(--text-secondary);
 
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
 }
-
-
-/* =========================================================
-   PROFILE META
-========================================================= */
 
 .profile-meta {
     display: flex;
     flex-direction: column;
-
-    gap: 8px;
+    gap: 6px;
 }
 
 .profile-meta span {
     display: flex;
     align-items: center;
-
     gap: 7px;
 
     color: var(--text-muted);
@@ -271,7 +248,6 @@
 
 .profile-meta svg {
     flex-shrink: 0;
-
     color: var(--primary-color);
 }
 
@@ -1386,13 +1362,14 @@
         max-width: 100%;
     }
 
-    .profile-header {
+    .profile-header-content {
         flex-direction: column;
+        align-items: stretch;
 
         gap: 18px;
     }
 
-    .profile-left {
+    .profile-left-section {
         width: 100%;
     }
 
@@ -1424,11 +1401,11 @@
         padding: 14px 16px;
     }
 
-    .profile-header {
+    .profile-header-content {
         padding: 18px;
     }
 
-    .profile-left {
+    .profile-left-section {
         gap: 14px;
     }
 
@@ -1647,11 +1624,11 @@
         padding: 10px;
     }
 
-    .profile-header {
+    .profile-header-content {
         padding: 15px;
     }
 
-    .profile-left {
+    .profile-left-section {
         flex-direction: column;
 
         align-items: flex-start;
