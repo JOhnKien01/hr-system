@@ -411,6 +411,93 @@
 
 
 /* =========================================================
+   PROFILE SOLO EXPORT BUTTONS (CSV / PDF)
+   Outlined pills above the Promote stack — secondary action.
+========================================================= */
+
+.profile-export-stack {
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: stretch;
+
+    gap: 8px;
+}
+
+.profile-export-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 7px;
+
+    height: 30px;
+
+    min-width: 88px;
+
+    padding: 0 14px;
+
+    box-sizing: border-box;
+
+    border-radius: 60px;
+    corner-shape: squircle; 
+
+    border: 1px solid #185fa5;
+
+    background: transparent;
+
+    color: #185fa5;
+
+    font-family: Arial, sans-serif;
+
+    font-size: 12px;
+    font-weight: 600;
+
+    line-height: 1;
+
+    cursor: pointer;
+
+    white-space: nowrap;
+
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.15s ease;
+}
+
+.profile-export-btn svg {
+    flex-shrink: 0;
+}
+
+.profile-export-btn:hover:not(:disabled) {
+    background: #185fa5;
+
+    border-color: #185fa5;
+
+    color: #ffffff;
+
+    box-shadow:
+        0 4px 10px
+        rgba(24, 95, 165, 0.25);
+
+    transform: translateY(-1px);
+}
+
+.profile-export-btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+.profile-export-btn:disabled {
+    opacity: 0.5;
+
+    cursor: not-allowed;
+}
+
+
+/* =========================================================
    STEP INCREMENT BUTTON
    Same pill shape as Promote, in amber to distinguish the
    two flows at a glance.

@@ -31,6 +31,7 @@ import NotFound from "../pages/NotFound";
 import LoadStateMessage from "../components/LoadStateMessage";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { formatDisplayDate } from "../utils/date";
+import { exportEmployeeRecord } from "../utils/employeeExport";
 import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/EmployeeProfile.css";
@@ -1006,6 +1007,29 @@ const [promoting, setPromoting] = useState(false);
   };
 
   // =========================================================
+  // SOLO EXPORT (CSV / PDF)
+  //
+  // Exports this single employee's record. Uses the raw
+  // employeeData row so the exported file covers every detail.
+  // =========================================================
+
+  const handleExportCSV = () => {
+    exportEmployeeRecord(
+      employeeData,
+      { serviceRecords, suspensions: suspensionHistory },
+      "csv",
+    );
+  };
+
+  const handleExportPDF = () => {
+    exportEmployeeRecord(
+      employeeData,
+      { serviceRecords, suspensions: suspensionHistory },
+      "pdf",
+    );
+  };
+
+  // =========================================================
   // PAGE
   // =========================================================
 
@@ -1046,6 +1070,8 @@ const [promoting, setPromoting] = useState(false);
             setShowPromoteForm(true);
           }}
           onDelete={handleDelete}
+          onExportCSV={handleExportCSV}
+          onExportPDF={handleExportPDF}
           suspensionBadgeText={suspensionBadgeText}
           actionsDisabled={Boolean(activeField)}
         />
