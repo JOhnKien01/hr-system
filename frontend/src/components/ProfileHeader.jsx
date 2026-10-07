@@ -3,6 +3,8 @@ import {
   Trash2,
   ArrowUp,
   TrendingUp,
+  Download,
+  FileSignature,
 } from "lucide-react";
 import { useRef, useState } from "react";
 
@@ -17,6 +19,8 @@ export default function ProfileHeader({
   onPromote,
   onStepIncrement,
   onDelete,
+  onExportCSV,
+  onExportPDF,
   suspensionBadgeText,
   actionsDisabled = false,
 }) {
@@ -127,6 +131,31 @@ export default function ProfileHeader({
 
         {(activeTab === "personal" || activeTab === "history") && (
           <>
+            {/* Solo export — Download this employee's record as CSV / PDF */}
+            <div className="profile-export-stack">
+              <button
+                type="button"
+                className="profile-export-btn"
+                onClick={onExportCSV}
+                disabled={actionsDisabled}
+                title="Export this employee's record as CSV"
+              >
+                <Download size={15} />
+                <span>Export CSV</span>
+              </button>
+
+              <button
+                type="button"
+                className="profile-export-btn"
+                onClick={onExportPDF}
+                disabled={actionsDisabled}
+                title="Export this employee's record as PDF"
+              >
+                <FileSignature size={15} />
+                <span>Export PDF</span>
+              </button>
+            </div>
+
             {/* Promote + Step Increment stacked vertically with
                 Delete at the bottom — step increment is its own
                 entry point now and no longer a promotion type

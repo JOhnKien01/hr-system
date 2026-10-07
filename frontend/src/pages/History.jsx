@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import jsPDF from "jspdf";
+import { downloadCSVFile, savePDFDocument } from "../utils/exportFile";
 import {
   DatabaseBackup,
   RefreshCw,
@@ -201,14 +202,6 @@ function groupByDate(logs) {
 }
 
 function exportToCSV(logs) {
-  const escapeCsv = (value) => {
-    const str = String(value == null || value === undefined ? "" : value);
-    if (str.includes(",") || str.includes('"') || str.includes("\n") || str.includes("\r")) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
-
   const headers = [
     "ID",
     "Type",
@@ -222,31 +215,21 @@ function exportToCSV(logs) {
     "Timestamp",
   ];
 
-  const headerRow = headers.map(escapeCsv).join(",");
-
   const dataRows = logs.map((log) => [
-    escapeCsv(log.id),
-    escapeCsv(log.type),
-    escapeCsv(log.employeeCategory || "Not specified"),
-    escapeCsv(log.method || "Not specified"),
-    escapeCsv(log.title),
-    escapeCsv(log.description),
-    escapeCsv(log.actor),
-    escapeCsv(log.employee || "Not specified"),
-    escapeCsv(log.severity),
-    escapeCsv(log.timestamp),
+    log.id,
+    log.type,
+    log.employeeCategory || "Not specified",
+    log.method || "Not specified",
+    log.title,
+    log.description,
+    log.actor,
+    log.employee || "Not specified",
+    log.severity,
+    log.timestamp,
   ]);
 
-  const rows = dataRows.map((r) => r.join(",")).join("\n");
-  const csv = [headerRow, rows].join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "-");
-  a.download = `audit-log-${dateStr}.csv`;
-  a.click();
-URL.revokeObjectURL(url);
+  downloadCSVFile(`audit-log-${dateStr}.csv`, headers, dataRows);
 }
 
 /* ── PDF EXPORT ──────────────────────────────────────────────
@@ -255,28 +238,6 @@ URL.revokeObjectURL(url);
    table. Prompts a Save dialog (File System Access API) so the
    user chooses the destination folder; falls back to a plain
    browser download where the API is unavailable.                */
-
-// Opens a Save dialog so the user can pick the folder/filename,
-// then writes the PDF there. Falls back to doc.save() when the
-// File System Access API is missing or the write fails.
-async function savePDFDocument(doc, fileName) {
-  if (typeof window.showSaveFilePicker !== "function") {
-    doc.save(fileName);
-    return;
-  }
-  try {
-    const handle = await window.showSaveFilePicker({
-      suggestedName: fileName,
-      types: [{ description: "PDF File", accept: { "application/pdf": [".pdf"] } }],
-    });
-    const writable = await handle.createWritable();
-    await writable.write(doc.output("blob"));
-    await writable.close();
-  } catch (err) {
-    if (err && err.name === "AbortError") return; // user cancelled the dialog
-    doc.save(fileName); // picker blocked/unsupported → normal download
-  }
-}
 
 async function exportToPDF(logs) {
   const doc = new jsPDF("p", "mm", "a4");

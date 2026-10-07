@@ -1,0 +1,134 @@
+/* ==========================================
+   EXPORT MENU (header action dropdown)
+   Trigger mirrors the page's export pills; the panel mirrors the
+   toolbar's filter dropdown so both feel like the same UI kit.
+========================================== */
+
+.export-menu {
+  position: relative;
+}
+
+.export-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border: 1px solid #185fa5;
+  border-radius: 20px;
+  background: transparent;
+  color: #185fa5;
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.export-menu-trigger:hover {
+  background: #185fa5;
+  border-color: #185fa5;
+  color: #ffffff;
+  box-shadow: 0 5px 12px rgba(24, 95, 165, 0.25);
+}
+
+.export-menu-chevron {
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.export-menu-chevron.open {
+  transform: rotate(180deg);
+}
+
+.export-menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 320px;
+  padding: 6px;
+  background: var(--bg-secondary, #ffffff);
+  border: 1px solid var(--border-color, #dfe3ea);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  z-index: 1000;
+}
+
+.export-menu-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.export-menu-item:hover {
+  background: var(--hover-bg, #f2f5f9);
+}
+
+.export-menu-item-icon {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 1px;
+  color: #185fa5;
+}
+
+.export-menu-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.export-menu-item-label {
+  color: var(--text-primary, #1f2a3d);
+  font-family: Arial, sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.export-menu-item-hint {
+  color: var(--text-secondary, #6b7583);
+  font-family: Arial, sans-serif;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.export-menu-divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--border-color, #dfe3ea);
+}
+
+.export-menu-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  pointer-events: none;
+}
+
+.export-menu-heading-label {
+  color: var(--text-primary, #1f2a3d);
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.export-menu-heading-hint {
+  color: var(--text-secondary, #6b7583);
+  font-family: Arial, sans-serif;
+  font-size: 11px;
+  line-height: 1.35;
+}

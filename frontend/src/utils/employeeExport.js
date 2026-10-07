@@ -1,0 +1,386 @@
+import { downloadCSVFile, drawReportPDF } from "./exportFile";
+import { formatEmployeeName } from "./display";
+import { exportFullDetailsXLSX, exportEmployeeDataOnlyXLSX } from "./exportXLSX";
+
+// ─────────────────────────────────────────────────────────────
+// FIELD CATALOG — the single source of truth for every flat field the
+// employee API exposes (GET /employees and GET /employees/:id both return
+// the full joined employeeQuery row). Every export below is derived from
+// this list, so a new column only has to be added in one place.
+//
+//   key         property on the employee row
+//   label       CSV header / PDF label
+//   get         optional accessor when the value is computed
+//   weight      relative table column width (roster PDF)
+//   core        included in the compact "Employee Data Only" export
+//   forceText   identifier — CSV emits it as text so Excel never turns it
+//               into scientific notation or drops leading zeros
+//   pdfFormat   value formatter used only in PDFs (CSV stays raw)
+//   section     Full Details / Profile group
+// ─────────────────────────────────────────────────────────────
+
+const money = (value) => {
+  if (value === null || value === undefined || value === "") return "—";
+  const num = Number(value);
+  return Number.isNaN(num)
+    ? String(value)
+    : `PHP ${num.toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
+};
+
+const displayDate = (value) => {
+  if (!value) return "—";
+  const str = String(value);
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
+    const [year, month, day] = str.split("-");
+    return `${month}/${day}/${year}`;
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? str : date.toLocaleDateString();
+};
+
+const EMPLOYEE_FIELDS = [
+  // Personal
+  { key: "employee_id", label: "Employee ID", weight: 9, core: true, forceText: true, section: "Personal Information" },
+  { key: "full_name", label: "Full Name", weight: 24, core: true, get: formatEmployeeName, section: "Personal Information" },
+  { key: "last_name", label: "Last Name", weight: 16, section: "Personal Information" },
+  { key: "first_name", label: "First Name", weight: 16, section: "Personal Information" },
+  { key: "middle_name", label: "Middle Name", weight: 14, section: "Personal Information" },
+  { key: "sex", label: "Sex", weight: 7, core: true, section: "Personal Information" },
+  { key: "date_of_birth", label: "Date of Birth", weight: 12, section: "Personal Information", pdfFormat: displayDate },
+  { key: "civil_status_code", label: "Civil Status", weight: 10, section: "Personal Information" },
+  { key: "citizenship_code", label: "Citizenship", weight: 10, section: "Personal Information" },
+  { key: "tin", label: "TIN", weight: 14, forceText: true, section: "Personal Information" },
+  { key: "email_address", label: "Email Address", weight: 20, core: true, section: "Personal Information" },
+  { key: "mobile_number", label: "Mobile Number", weight: 13, forceText: true, section: "Personal Information" },
+  { key: "residential_address", label: "Residential Address", weight: 28, section: "Personal Information" },
+
+  // Employment
+  { key: "employment_type", label: "Employment Type", weight: 13, section: "Employment Information" },
+  { key: "employment_status_name", label: "Employment Status", weight: 16, core: true, section: "Employment Information" },
+  { key: "eligibility", label: "Eligibility", weight: 18, section: "Employment Information" },
+  { key: "origin_appointment", label: "Original Appointment", weight: 13, section: "Employment Information", pdfFormat: displayDate },
+  { key: "salary", label: "Monthly Salary", weight: 14, core: true, section: "Employment Information", pdfFormat: money },
+  { key: "step", label: "Step", weight: 6, section: "Employment Information" },
+  { key: "separation_date", label: "Separation Date", weight: 12, section: "Employment Information", pdfFormat: displayDate },
+  { key: "separation_cause", label: "Separation Cause", weight: 16, section: "Employment Information" },
+
+  // Position
+  { key: "position_title", label: "Position Title", weight: 22, core: true, section: "Position Information" },
+  { key: "position_code", label: "Position Code", weight: 12, forceText: true, section: "Position Information" },
+  { key: "plantilla_item_no", label: "Plantilla Item No.", weight: 24, core: true, forceText: true, section: "Position Information" },
+  { key: "item_number", label: "Item No.", weight: 8, forceText: true, section: "Position Information" },
+  { key: "plantilla_year", label: "Plantilla Year", weight: 10, section: "Position Information" },
+  { key: "salary_grade", label: "Salary Grade", weight: 9, core: true, section: "Position Information" },
+  { key: "position_level_name", label: "Position Level", weight: 14, section: "Position Information" },
+  { key: "designation", label: "Designation", weight: 18, section: "Position Information" },
+  { key: "p_pa_attribute", label: "P/A Attribute", weight: 14, section: "Position Information" },
+
+  // Assignment
+  { key: "operating_unit_name", label: "Operating Unit", weight: 20, core: true, section: "Assignment Information" },
+  { key: "place_name", label: "Place of Assignment", weight: 18, core: true, section: "Assignment Information" },
+  { key: "area_name", label: "Area", weight: 14, section: "Assignment Information" },
+  { key: "area_code", label: "Area Code", weight: 9, forceText: true, section: "Assignment Information" },
+  { key: "area_type_name", label: "Area Type", weight: 12, section: "Assignment Information" },
+
+  // Career / service
+  { key: "last_promotion", label: "Last Promotion", weight: 13, section: "Career / Service Information", pdfFormat: displayDate },
+  { key: "last_promotion_designation", label: "Last Promotion Designation", weight: 18, section: "Career / Service Information" },
+];
+
+const SECTION_ORDER = [
+  "Personal Information",
+  "Employment Information",
+  "Position Information",
+  "Assignment Information",
+  "Career / Service Information",
+];
+
+export { EMPLOYEE_FIELDS, SECTION_ORDER };
+
+const FULL_FIELDS = EMPLOYEE_FIELDS;
+
+// Employee Data Only — exactly 8 columns matching the template order
+// "No." is a generated sequence number (not Employee ID).
+const CORE_FIELDS = [
+  { key: "__seq__", label: "No.", weight: 5, core: true, get: () => "" },
+  { key: "plantilla_item_no", label: "PLANTILLA ITEM NUMBER", weight: 26, core: true, forceText: true },
+  { key: "position_title", label: "POSITION TITLE", weight: 30, core: true },
+  { key: "full_name", label: "EMPLOYEE NAME", weight: 24, core: true, get: formatEmployeeName },
+  { key: "operating_unit_name", label: "OPERATING UNIT", weight: 26, core: true },
+  { key: "place_name", label: "PLACE OF ASSIGNMENT", weight: 28, core: true },
+  { key: "sex", label: "SEX", weight: 12, core: true },
+  { key: "employment_status_name", label: "STATUS", weight: 16, core: true },
+];
+
+// ─────────────────────────────────────────────────────────────
+// VALUE HELPERS
+// ─────────────────────────────────────────────────────────────
+
+const valueOf = (employee, field) =>
+  field.get ? field.get(employee) : employee?.[field.key];
+
+const rawString = (value) =>
+  value === null || value === undefined ? "" : String(value);
+
+const pdfString = (employee, field) => {
+  if (field.pdfFormat) return field.pdfFormat(valueOf(employee, field));
+  const value = valueOf(employee, field);
+  return value === null || value === undefined || value === "" ? "—" : String(value);
+};
+
+// CSV cell. Identifiers (TIN, employee ID, item/plantilla numbers, codes)
+// are emitted as the Excel text formula `="..."` so a long digit string is
+// never displayed as 1.2E+11 / 3.3E+14 or stripped of leading zeros. The
+// quoted CSV form round-trips to the literal `="..."` for generic parsers.
+// ponytail: Excel-specific helper; if a downstream importer chokes on the
+// leading `=`, switch to a real .xlsx writer or prefix a tab instead.
+const csvCell = (employee, field) => {
+  const raw = rawString(valueOf(employee, field));
+  if (raw === "" || !field.forceText) return raw;
+  return `="${raw}"`;
+};
+
+// ─────────────────────────────────────────────────────────────
+// REPORT METADATA
+// ─────────────────────────────────────────────────────────────
+
+function stampDate() {
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+const orgLabel =
+  typeof window !== "undefined"
+    ? localStorage.getItem("hris_org_name") || "HR Audit System"
+    : "HR Audit System";
+
+function reportSubtitle() {
+  const generatedBy =
+    typeof window !== "undefined"
+      ? localStorage.getItem("hris_actor_email") || "System"
+      : "System";
+  return [
+    `Organization: ${orgLabel}`,
+    `Report Generated: ${new Date().toLocaleString()}`,
+    `Generated By: ${generatedBy}`,
+  ];
+}
+
+// ─────────────────────────────────────────────────────────────
+// EMPLOYEE LIST EXPORTS (Employees page)
+//
+// Two report types × two formats, all driven by FULL_FIELDS / CORE_FIELDS:
+//   "full" → section-based Full Details report (every field)
+//   "core" → compact roster table (Employee Data Only)
+// ─────────────────────────────────────────────────────────────
+
+function listFields(variant) {
+  return variant === "core" ? CORE_FIELDS : FULL_FIELDS;
+}
+
+function listFileName(variant, ext) {
+  const stem = variant === "core" ? "employees-data" : "employees-full-details";
+  return `${stem}-${stampDate()}.${ext}`;
+}
+
+export function exportEmployeeListCSV(employees = [], variant = "core") {
+  const fields = listFields(variant);
+  downloadCSVFile(
+    listFileName(variant, "csv"),
+    fields.map((field) => field.label),
+    employees.map((employee, idx) =>
+      fields.map((field) =>
+        field.key === "__seq__" ? csvCell({ __seq__: idx + 1 }, field) : csvCell(employee, field),
+      ),
+    ),
+  );
+}
+
+// Sections for one employee — shared by the Full Details report and the
+// single-employee Profile document.
+function sectionBlocks(employee) {
+  return SECTION_ORDER.map((section) => {
+    const fields = EMPLOYEE_FIELDS.filter((field) => field.section === section);
+    return {
+      kind: "fields",
+      title: section,
+      fields: fields.map((field) => ({ label: field.label, value: pdfString(employee, field) })),
+    };
+  });
+}
+
+const employeeName = (employee) =>
+  formatEmployeeName(employee) ||
+  employee?.full_name ||
+  `Employee ${employee?.employee_id ?? ""}`.trim();
+
+export function exportEmployeeListPDF(employees = [], variant = "core") {
+  if (variant === "core") {
+    // Compact roster: one row per employee, landscape so wider text fields
+    // (position, operating unit, place, email) stay readable.
+    return drawReportPDF({
+      fileName: listFileName("core", "pdf"),
+      title: "Employee Roster",
+      subtitle: reportSubtitle(),
+      meta: [`Employees in Report: ${employees.length}`],
+      landscape: true,
+      organization: orgLabel,
+      blocks: [
+        {
+          kind: "table",
+          title: "Employee Data",
+          headers: CORE_FIELDS.map((field) => field.label),
+          colWeights: CORE_FIELDS.map((field) => field.weight),
+          rows: employees.map((employee, idx) =>
+            CORE_FIELDS.map((field) =>
+              field.key === "__seq__" ? String(idx + 1) : pdfString(employee, field),
+            ),
+          ),
+        },
+      ],
+    });
+  }
+
+  // Full Details: a section-based document per employee (never a giant
+  // table). Each new employee starts on a fresh page so records never mix.
+  const blocks = [];
+  employees.forEach((employee, index) => {
+    blocks.push({
+      kind: "heading",
+      text: `${index + 1}. ${employeeName(employee)}`,
+      pageBreakBefore: index > 0,
+    });
+    blocks.push(...sectionBlocks(employee));
+  });
+
+  return drawReportPDF({
+    fileName: listFileName("full", "pdf"),
+    title: "Employee Roster — Full Details",
+    subtitle: reportSubtitle(),
+    meta: [`Employees in Report: ${employees.length}`],
+    organization: orgLabel,
+    blocks,
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+// EMPLOYEE PROFILE EXPORT (single employee)
+// ─────────────────────────────────────────────────────────────
+
+const serviceRecordsOf = (related) => related?.serviceRecords || [];
+const suspensionsOf = (related) => related?.suspensions || [];
+
+function profileFileName(employee, ext) {
+  return `employee-${employee?.employee_id ?? "unknown"}-${stampDate()}.${ext}`;
+}
+
+// Field,Value rows across every available employee field, followed by the
+// service-record and suspension ledgers (also as Field/Value rows).
+export function exportEmployeeProfileCSV(employee, related = {}) {
+  const rows = EMPLOYEE_FIELDS.map((field) => [
+    field.label,
+    csvCell(employee, field),
+  ]);
+
+  serviceRecordsOf(related).forEach((record, index) => {
+    const prefix = `Service Record ${index + 1} - `;
+    rows.push([`${prefix}Date From`, rawString(record.date_from)]);
+    rows.push([`${prefix}Date To`, record.date_to ? rawString(record.date_to) : "Present"]);
+    rows.push([`${prefix}Designation`, rawString(record.designation)]);
+    rows.push([`${prefix}Employment Status`, rawString(record.status || record.employment_status_name)]);
+    rows.push([`${prefix}Monthly Salary`, rawString(record.salary)]);
+    rows.push([`${prefix}Station`, rawString(record.station || record.station_name)]);
+    rows.push([`${prefix}Leave Without Pay`, rawString(record.leave_without_pay)]);
+    rows.push([`${prefix}Original Appointment`, Number(record.is_original_appointment) ? "Yes" : ""]);
+    rows.push([`${prefix}Separation Cause`, rawString(record.separation_cause)]);
+  });
+
+  suspensionsOf(related).forEach((suspension, index) => {
+    const prefix = `Suspension ${index + 1} - `;
+    rows.push([`${prefix}Start Date`, rawString(suspension.start_date)]);
+    rows.push([`${prefix}End Date`, rawString(suspension.end_date)]);
+    rows.push([`${prefix}Remarks`, rawString(suspension.remarks)]);
+  });
+
+  downloadCSVFile(profileFileName(employee, "csv"), ["Field", "Value"], rows);
+}
+
+export function exportEmployeeProfilePDF(employee, related = {}) {
+  const blocks = sectionBlocks(employee);
+
+  const serviceRecords = serviceRecordsOf(related);
+  if (serviceRecords.length) {
+    blocks.push({
+      kind: "table",
+      title: "Service / Employment History",
+      headers: [
+        "Date From",
+        "Date To",
+        "Designation",
+        "Employment Status",
+        "Monthly Salary",
+        "Station",
+        "Leave Without Pay",
+        "Original Appt.",
+        "Separation Cause",
+      ],
+      colWeights: [16, 15, 30, 20, 16, 22, 14, 12, 22],
+      rows: serviceRecords.map((record) => [
+        displayDate(record.date_from),
+        record.date_to ? displayDate(record.date_to) : "Present",
+        record.designation || "—",
+        record.status || record.employment_status_name || "—",
+        money(record.salary),
+        record.station || record.station_name || "—",
+        record.leave_without_pay || "None",
+        Number(record.is_original_appointment) ? "Yes" : "—",
+        record.separation_cause || "—",
+      ]),
+    });
+  }
+
+  const suspensions = suspensionsOf(related);
+  if (suspensions.length) {
+    blocks.push({
+      kind: "table",
+      title: "Suspension History",
+      headers: ["Start Date", "End Date", "Remarks"],
+      colWeights: [20, 20, 100],
+      rows: suspensions.map((suspension) => [
+        displayDate(suspension.start_date),
+        suspension.end_date ? displayDate(suspension.end_date) : "—",
+        suspension.remarks || "—",
+      ]),
+    });
+  }
+
+  return drawReportPDF({
+    fileName: profileFileName(employee, "pdf"),
+    title: "Employee Profile",
+    subtitle: [employeeName(employee), ...reportSubtitle()],
+    meta: [
+      `Employee ID: ${pdfString(employee, EMPLOYEE_FIELDS[0])}`,
+      `Position: ${pdfString(employee, EMPLOYEE_FIELDS.find((f) => f.key === "position_title"))}`,
+      `Employment Status: ${pdfString(employee, EMPLOYEE_FIELDS.find((f) => f.key === "employment_status_name"))}`,
+    ],
+    organization: orgLabel,
+    blocks,
+  });
+}
+
+// One employee → profile document in either format. Shared by the profile
+// page header and the employees-list context menu.
+export function exportEmployeeRecord(employee, related = {}, format = "csv") {
+  if (!employee) return undefined;
+  if (format === "pdf") return exportEmployeeProfilePDF(employee, related);
+  exportEmployeeProfileCSV(employee, related);
+  return undefined;
+}
+
+export { exportFullDetailsXLSX, exportEmployeeDataOnlyXLSX };
