@@ -64,7 +64,7 @@ export default function EmployeeRow({
 
   };
 
-  const handleProfileClick = (event) => {
+const handleProfileClick = (event) => {
     event.preventDefault();
     event.stopPropagation();
     navigate(`/employee/${row.employee_id}`);
@@ -236,13 +236,15 @@ export default function EmployeeRow({
           EMPLOYEE DATA
       ======================================== */}
 
-      {columns.map((column) => (
+{columns.map((column) => (
 
         <td
           key={`${row.employee_id}-${column.key}`}
           className={
             column.key === "employment_status_name"
               ? "employee-status-cell"
+              : column.key === "sex"
+              ? "employee-sex-cell"
               : undefined
           }
         >

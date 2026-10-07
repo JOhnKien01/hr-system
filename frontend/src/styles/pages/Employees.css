@@ -3,9 +3,9 @@
 ========================================== */
 
 .employees-page-shell {
-  height: calc(100vh - 70px);
+  height: calc(100vh - 50px);
   min-height: 0;
-  padding: 20px 24px;
+  padding: 10px 15px;
   box-sizing: border-box;
   overflow: hidden;
   display: flex;
@@ -29,7 +29,7 @@
 
   background: var(--bg-primary);
 
-  padding: 16px 0;
+  padding: 10px 0;
 
   display: flex;
   flex-direction: column;
@@ -450,58 +450,57 @@
    TABLE
 ========================================== */
 
+/* ==========================================
+   TABLE
+========================================== */
+
 .employees-table {
   width: 100%;
-
   min-width: 0;
-
   max-width: 100%;
-
   border-collapse: collapse;
-
-  table-layout: auto;
+  table-layout: fixed;
 
   /* Column width distribution (9 cols: select + 7 data + 1 action) */
   /* Select | Plantilla | Position | Name | OpUnit | Place | Sex | Status | Action */
-  colgroup .col-select {
-    /* Checkbox (16px) + gap (6px) + number (14px) + padding —
-       a percentage here would squeeze the pair onto two lines */
-    width: 60px;
-    min-width: 60px;
-    max-width: 60px;
-  }
+}
 
-  colgroup .col-plantilla {
-    width: 12%;
-  }
+.employees-table colgroup .col-select {
+  width: 60px;
+  min-width: 60px;
+  max-width: 60px;
+}
 
-  colgroup .col-position {
-    width: 16%;
-  }
+.employees-table colgroup .col-plantilla {
+  width: 12%;
+}
 
-  colgroup .col-name {
-    width: 16%;
-  }
+.employees-table colgroup .col-position {
+  width: 16%;
+}
 
-  colgroup .col-opunit {
-    width: 15%;
-  }
+.employees-table colgroup .col-name {
+  width: 16%;
+}
 
-  colgroup .col-place {
-    width: 14%;
-  }
+.employees-table colgroup .col-opunit {
+  width: 15%;
+}
 
-  colgroup .col-sex {
-    width: 8%;
-  }
+.employees-table colgroup .col-place {
+  width: 14%;
+}
 
-  colgroup .col-status {
-    width: 13%;
-  }
+.employees-table colgroup .col-sex {
+  width: 8%;
+}
 
-  colgroup .col-action {
-    width: 3%;
-  }
+.employees-table colgroup .col-status {
+  width: 13%;
+}
+
+.employees-table colgroup .col-action {
+  width: 3%;
 }
 
 /* ==========================================
@@ -510,42 +509,35 @@
 
 .employees-table thead {
   position: sticky;
-
   top: 0;
-
   z-index: 5;
-
   background: var(--bg-tertiary);
-
   border-bottom: 2px solid var(--border-color);
-
   box-shadow: 0 1px 0 var(--border-color);
 }
 
 .employees-table th {
-  padding: 10px 10px;
+  padding: 10px 5px;
 
   background: var(--bg-tertiary);
-
   color: var(--text-primary);
-
   font-size: 13px;
-
   font-weight: 700;
-
   text-align: left;
-
   text-transform: uppercase;
-
   letter-spacing: 0.3px;
-
   white-space: normal;
-
   overflow-wrap: normal;
-
   word-break: normal;
-
   border-bottom: 2px solid var(--border-color);
+}
+
+.employees-table th.employee-status-header {
+  text-align: center;
+}
+
+.employees-table th.employee-sex-header {
+  text-align: center;
 }
 
 /* ==========================================
@@ -553,44 +545,26 @@
 ========================================== */
 
 .employees-table td {
-  padding: 14px 16px;
+  padding: 10px 5px;
 
   background: var(--bg-secondary);
-
   color: var(--text-primary);
-
-  font-size: 14px;
-
+  font-size: 13px;
   border-bottom: 1px solid var(--border-color);
-
   white-space: normal;
-
   overflow-wrap: normal;
-
   word-break: normal;
-
   transition:
     background 0.2s ease,
     color 0.2s ease,
     border-color 0.2s ease;
 }
 
-/* Constrain text so it can't overflow the cell horizontally.
-   For names (multi-word) wrap at spaces; for codes/IDs that
-   have no spaces, break inside the word as a last resort. */
+/* Constrain text so it can't overflow the cell horizontally. */
 .employees-table td > *,
 .employees-table th > * {
   max-width: 100%;
   overflow-wrap: break-word;
-}
-
-.employees-table {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-
-  border-collapse: collapse;
-  table-layout: fixed;
 }
 
 /* ==========================================
@@ -866,7 +840,12 @@
 
 .employees-table td.employee-status-cell {
   text-align: center;
-  vertical-align: top;
+  vertical-align: middle;
+}
+
+.employees-table td.employee-sex-cell {
+  text-align: center;
+  vertical-align: middle;
 }
 
 .employee-name-link {
@@ -878,6 +857,13 @@
   font-weight: 700;
   text-align: inherit;
   cursor: pointer;
+  text-transform: uppercase;
+  transition: color 0.15s ease, text-decoration 0.15s ease;
+}
+
+.employee-name-link:hover {
+  color: #1767ad;
+  text-decoration: underline;
 }
 
 /* Empty-row variant: the centered EmptyState child supplies its
@@ -1473,7 +1459,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
 }
 
 .stat-chip {

@@ -1041,24 +1041,11 @@ const [promoting, setPromoting] = useState(false);
 
       <div className="employee-profile">
         {/* =================================================
-            BACK TO EMPLOYEES
-        ================================================= */}
-
-        <div className="profile-back-wrapper">
-          <button
-            onClick={() => navigate("/employees")}
-            className="profile-back-button"
-          >
-            <ArrowLeft size={22} />
-            Back to Employees
-          </button>
-        </div>
-
-        {/* =================================================
             PROFILE HEADER
         ================================================= */}
 
         <ProfileHeader
+          backToEmployees={() => navigate("/employees")}
           employee={employee}
           activeTab={activeTab}
           onPromote={() => {

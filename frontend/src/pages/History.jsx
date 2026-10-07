@@ -825,7 +825,7 @@ export default function History() {
         <title>History Logs | DOTr Human Resource Information System</title>
       </Helmet>
 
-      <div className="history-page">
+      <div className="history-page archive-page-shell">
         <div className="history-page-header">
           <div className="history-heading">
             <p className="history-kicker">Audit &amp; Monitoring Register</p>
