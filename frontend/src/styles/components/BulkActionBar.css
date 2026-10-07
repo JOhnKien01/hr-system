@@ -47,7 +47,7 @@
   flex-wrap: wrap;
 
   width: 100%;
-  max-width: calc(100% - 32px);
+  max-width: calc(98% - 200px);
 
   padding: 14px 24px;
 
@@ -168,6 +168,25 @@
 .bulk-bar-action:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* =========================================================
+   SIDEBAR STATE ADJUSTMENTS — uses CSS variable from layout
+   ========================================================= */
+
+.layout.sidebar-open .bulk-bar-overlay {
+  left: var(--sidebar-width, 240px);
+  right: 0;
+}
+
+.layout.sidebar-close .bulk-bar-overlay {
+  left: var(--sidebar-width, 78px);
+  right: 0;
+}
+
+/* Bar width constrained to content area */
+.layout .bulk-bar {
+  max-width: calc(100% - 200px);
 }
 
 /* =========================================================
