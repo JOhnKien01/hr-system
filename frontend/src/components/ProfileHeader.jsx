@@ -34,10 +34,13 @@ export default function ProfileHeader({
 }) {
   const fileInputRef = useRef(null);
   const exportMenuRef = useRef(null);
-  const [photo, setPhoto] = useState(employee.photo);
+  const [photo, setPhoto] = useState(employee?.photo || "");
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
-  // Close dropdown on outside click or Escape
+  useEffect(() => {
+    setPhoto(employee?.photo || "");
+  }, [employee?.photo]);
+
   useEffect(() => {
     if (!exportMenuOpen) return;
 
@@ -62,9 +65,7 @@ export default function ProfileHeader({
     };
   }, [exportMenuOpen]);
 
-  // Close dropdown when tab changes
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setExportMenuOpen(false);
   }, [activeTab]);
 
@@ -92,9 +93,10 @@ export default function ProfileHeader({
       default:
         return null;
     }
+  };
 
   const getInitials = () => {
-    const nameParts = employee.fullName?.trim().split(/\s+/).filter(Boolean) || [];
+    const nameParts = employee?.fullName?.trim().split(/\s+/).filter(Boolean) || [];
     return `${nameParts[0]?.[0] || ""}${nameParts[nameParts.length - 1]?.[0] || ""}`.toUpperCase();
   };
 
@@ -106,10 +108,7 @@ export default function ProfileHeader({
     }
   };
 
-  const getInitials = () => {
-    const nameParts = employee.fullName?.trim().split(/\s+/).filter(Boolean) || [];
-    return `${nameParts[0]?.[0] || ""}${nameParts[nameParts.length - 1]?.[0] || ""}`.toUpperCase();
-  };
+  const config = getExportConfig();
 
   return (
     <div className="profile-header-card">
@@ -130,7 +129,7 @@ export default function ProfileHeader({
           <div className="profile-avatar-wrap">
             <div className="profile-avatar">
               {photo ? (
-                <img src={photo} alt={`${employee.fullName} profile`} />
+                <img src={photo} alt={`${employee?.fullName || "Employee"} profile`} />
               ) : (
                 <span>{getInitials()}</span>
               )}
@@ -156,39 +155,26 @@ export default function ProfileHeader({
           </div>
 
           <div className="profile-details">
-            <h1>{employee.fullName}</h1>
-
-            <p className="profile-position">{employee.position}</p>
+            <h1>{employee?.fullName}</h1>
+            <p className="profile-position">{employee?.position}</p>
 
             <div className="profile-meta">
-              <span>{employee.plantillaNo}</span>
+              <span>{employee?.plantillaNo}</span>
             </div>
           </div>
         </div>
 
-      </div>
+        <div className="profile-right">
+          {activeTab === "suspension" && suspensionBadgeText && (
+            <span className="profile-suspension-badge">{suspensionBadgeText}</span>
+          )}
 
-
-      {/* =================================================
-          RIGHT SIDE
-      ================================================= */}
-
-      <div className="profile-right">
-
-        {activeTab === "suspension" && suspensionBadgeText && (
-          <span className="profile-suspension-badge">{suspensionBadgeText}</span>
-        )}
-
-        {/* =========================================================
-            EXPORT MENU — reflects active tab
-        ========================================================= */}
-        {(() => {
-          const config = getExportConfig();
-          if (!config) return null;
-
-          return (
+          {config && (
             <div className="profile-export-menu" ref={exportMenuRef}>
-              <div className="profile-export-trigger" onClick={() => setExportMenuOpen(!exportMenuOpen)}>
+              <div
+                className="profile-export-trigger"
+                onClick={() => setExportMenuOpen((prev) => !prev)}
+              >
                 <Download size={15} />
                 <span>{config.label}</span>
                 <ChevronDown size={14} className={exportMenuOpen ? "open" : ""} />
@@ -200,30 +186,41 @@ export default function ProfileHeader({
                     type="button"
                     className="profile-export-menu-item"
                     role="menuitem"
-                    onClick={() => { config.csvHandler(); setExportMenuOpen(false); }}
+                    onClick={() => {
+                      config.csvHandler?.();
+                      setExportMenuOpen(false);
+                    }}
                     disabled={actionsDisabled}
                     title="Export as CSV"
                   >
                     <Download size={14} />
                     <span>CSV</span>
                   </button>
+
                   <button
                     type="button"
                     className="profile-export-menu-item"
                     role="menuitem"
-                    onClick={() => { config.pdfHandler(); setExportMenuOpen(false); }}
+                    onClick={() => {
+                      config.pdfHandler?.();
+                      setExportMenuOpen(false);
+                    }}
                     disabled={actionsDisabled}
                     title="Export as PDF"
                   >
                     <FileSignature size={14} />
                     <span>PDF</span>
                   </button>
+
                   {config.xlsxHandler && (
                     <button
                       type="button"
                       className="profile-export-menu-item"
                       role="menuitem"
-                      onClick={() => { config.xlsxHandler(); setExportMenuOpen(false); }}
+                      onClick={() => {
+                        config.xlsxHandler();
+                        setExportMenuOpen(false);
+                      }}
                       disabled={actionsDisabled}
                       title="Export as XLSX"
                     >
@@ -234,108 +231,39 @@ export default function ProfileHeader({
                 </div>
               )}
             </div>
-          );
-        })()}
-
-        {/* Promote + Step Increment stacked vertically with
-            Delete at the bottom — step increment is its own
-            entry point now and no longer a promotion type
-            inside the Promote form. */}
-            <div className="profile-promote-stack">
-              <button
-                type="button"
-                className="profile-promote-btn"
-                onClick={onPromote}
-                disabled={actionsDisabled}
-              >
-                <ArrowUp size={17} />
-                <span>Promote</span>
-              </button>
-
-              <button
-                type="button"
-                className="profile-stepincrement-btn"
-                onClick={onStepIncrement}
-                disabled={actionsDisabled}
-              >
-                <TrendingUp size={17} />
-                <span>Step Increment</span>
-              </button>
-
-              <button
-                type="button"
-                className="profile-btn delete-btn"
-                onClick={onDelete}
-                disabled={actionsDisabled}
-              >
-                <Trash2 size={18} />
-                <span>Delete</span>
-              </button>
-            </div>
-        <div className="profile-right">
-          {activeTab === "suspension" && suspensionBadgeText && (
-            <span className="profile-suspension-badge">{suspensionBadgeText}</span>
           )}
 
-          {(activeTab === "personal" || activeTab === "history") && (
-            <>
-              <div className="profile-export-stack">
-                <button
-                  type="button"
-                  className="profile-export-btn"
-                  onClick={onExportCSV}
-                  disabled={actionsDisabled}
-                  title="Export this employee's record as CSV"
-                >
-                  <Download size={15} />
-                  <span>Export CSV</span>
-                </button>
+          <div className="profile-promote-stack">
+            <button
+              type="button"
+              className="profile-promote-btn"
+              onClick={onPromote}
+              disabled={actionsDisabled}
+            >
+              <ArrowUp size={17} />
+              <span>Promote</span>
+            </button>
 
-                <button
-                  type="button"
-                  className="profile-export-btn"
-                  onClick={onExportPDF}
-                  disabled={actionsDisabled}
-                  title="Export this employee's record as PDF"
-                >
-                  <FileSignature size={15} />
-                  <span>Export PDF</span>
-                </button>
-              </div>
+            <button
+              type="button"
+              className="profile-stepincrement-btn"
+              onClick={onStepIncrement}
+              disabled={actionsDisabled}
+            >
+              <TrendingUp size={17} />
+              <span>Step Increment</span>
+            </button>
 
-              <div className="profile-promote-stack">
-                <button
-                  type="button"
-                  className="profile-promote-btn"
-                  onClick={onPromote}
-                  disabled={actionsDisabled}
-                >
-                  <ArrowUp size={17} />
-                  <span>Promote</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="profile-stepincrement-btn"
-                  onClick={onStepIncrement}
-                  disabled={actionsDisabled}
-                >
-                  <TrendingUp size={17} />
-                  <span>Step Increment</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="profile-btn delete-btn"
-                  onClick={onDelete}
-                  disabled={actionsDisabled}
-                >
-                  <Trash2 size={18} />
-                  <span>Delete</span>
-                </button>
-              </div>
-            </>
-          )}
+            <button
+              type="button"
+              className="profile-btn delete-btn"
+              onClick={onDelete}
+              disabled={actionsDisabled}
+            >
+              <Trash2 size={18} />
+              <span>Delete</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
