@@ -48,6 +48,22 @@ ChartJS.register(
   Legend,
 );
 
+const statusColors = {
+  "Unspecified": "#2563eb",
+  "Job Order": "#16a34a",
+  "Permanent": "#ea580c",
+  "Casual": "#ef4444",
+  "Contract of Service": "#7c3aed",
+};
+
+const genderColors = {
+  "Male": "#2563eb",
+  "Female": "#ec4899",
+};
+
+const getStatusColor = (label) => statusColors[label] || "#6b7280";
+const getGenderColor = (label) => genderColors[label] || "#6b7280";
+
 export default function Dashboard() {
   const [statistics, setStatistics] = useState({
     totalEmployees: 0,
@@ -267,21 +283,6 @@ export default function Dashboard() {
             </div>
 
             <div className="dashboard-grid">
-              <div className="dashboard-card birthday-card">
-                <div className="card-header">
-                  <h3>Upcoming Birthdays</h3>
-                  <div className="birthday-header-actions">
-                    <FilterDropdown
-                      label="Places of Assignment"
-                      value={placeFilter}
-                      onChange={setPlaceFilter}
-                      options={placeFilterOptions}
-                    />
-                  </div>
-                </div>
-                <BirthdayCalendar birthdays={filteredBirthdays} />
-              </div>
-
               <div className="dashboard-card">
                 <div className="card-header">
                   <h3>Employee Status</h3>
@@ -294,75 +295,43 @@ export default function Dashboard() {
                       responsive: true,
                       maintainAspectRatio: false,
                       plugins: {
-                        legend: {
-                          position: "bottom",
-                          labels: {
-                            font: { family: "Arial", size: 13 },
-                            padding: 15,
+                        legend: { display: false },
+                        tooltip: {
+                          enabled: true,
+                          backgroundColor: "#1f2937",
+                          titleColor: "#ffffff",
+                          bodyColor: "#ffffff",
+                          padding: 12,
+                          cornerRadius: 8,
+                          titleFont: { family: "Arial", size: 13, weight: "bold" },
+                          bodyFont: { family: "Arial", size: 12 },
+                          callbacks: {
+                            label: (context) => {
+                              const value = context.raw;
+                              const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                              const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                              return `${context.label}: ${value} (${percentage}%)`;
+                            },
                           },
                         },
                       },
                     }}
                   />
                 </div>
-              </div>
-
-              <div className="dashboard-card">
-                <div className="card-header">
-                  <h3>Employees by Place of Assignment</h3>
-                  <span>Current Workforce</span>
-                </div>
-                <div className="chart-container">
-                  <Bar
-                    data={placeOfAssignmentChart}
-                    options={{
-                      responsive: true,
-                      maintainAspectRatio: false,
-                      plugins: { legend: { display: false } },
-                      scales: {
-                        x: { ticks: { font: { family: "Arial" } } },
-                        y: {
-                          beginAtZero: true,
-                          ticks: { font: { family: "Arial" } },
-                        },
-                      },
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="dashboard-bottom">
-              <div className="dashboard-card">
-                <div className="card-header">
-                  <h3>Male vs Female</h3>
-                  <span>Employee Population</span>
-                </div>
-                <div className="chart-container gender-chart-container">
-                  <Doughnut
-                    data={genderChart}
-                    options={{
-                      responsive: true,
-                      maintainAspectRatio: false,
-                      layout: {
-                        padding: { top: 10, bottom: 15, left: 10, right: 10 },
-                      },
-                      plugins: {
-                        legend: {
-                          position: "bottom",
-                          align: "center",
-                          labels: {
-                            usePointStyle: true,
-                            pointStyle: "circle",
-                            padding: 18,
-                            boxWidth: 10,
-                            boxHeight: 10,
-                            font: { family: "Arial", size: 13, weight: "600" },
-                          },
-                        },
-                      },
-                    }}
-                  />
+                <div className="chart-details">
+                  <div className="chart-total">
+                    <span className="total-label">Total Employees</span>
+                    <span className="total-value">{employeeStatus.reduce((sum, item) => sum + item.count, 0)}</span>
+                  </div>
+                  <div className="chart-breakdown">
+                    {employeeStatus.map((item) => (
+                      <div key={item.label} className="breakdown-item" style={{ "--item-color": getStatusColor(item.label) }}>
+                        <span className="breakdown-dot" />
+                        <span className="breakdown-label">{item.label}</span>
+                        <span className="breakdown-value">{item.count} ({(item.count / employeeStatus.reduce((s, i) => s + i.count, 0) * 100).toFixed(1)}%)</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -392,6 +361,112 @@ export default function Dashboard() {
                       compact
                     />
                   )}
+                </div>
+              </div>
+
+              <div className="dashboard-card birthday-card">
+                <div className="card-header">
+                  <h3>Upcoming Birthdays</h3>
+                  <div className="birthday-header-actions">
+                    <FilterDropdown
+                      label="Places of Assignment"
+                      value={placeFilter}
+                      onChange={setPlaceFilter}
+                      options={placeFilterOptions}
+                    />
+                  </div>
+                </div>
+                <BirthdayCalendar birthdays={filteredBirthdays} />
+              </div>
+
+              <div className="dashboard-card">
+                <div className="card-header">
+                  <h3>Employees by Place of Assignment</h3>
+                  <span>Current Workforce</span>
+                </div>
+                <div className="chart-container">
+                  <Bar
+                    data={placeOfAssignmentChart}
+                    options={{
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      plugins: { legend: { display: false } },
+                      scales: {
+                        x: { ticks: { font: { family: "Arial" } } },
+                        y: {
+                          beginAtZero: true,
+                          ticks: { font: { family: "Arial" } },
+                        },
+                      },
+                    }}
+                  />
+                </div>
+                <div className="chart-details">
+                  <div className="chart-total">
+                    <span className="total-label">Total Employees</span>
+                    <span className="total-value">{placesOfAssignment.reduce((sum, item) => sum + item.count, 0)}</span>
+                  </div>
+                  <div className="chart-breakdown">
+                    {placesOfAssignment.map((item) => (
+                      <div key={item.label} className="breakdown-item" style={{ "--item-color": "#2563eb" }}>
+                        <span className="breakdown-dot" />
+                        <span className="breakdown-label">{item.label}</span>
+                        <span className="breakdown-value">{item.count}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="dashboard-card">
+                <div className="card-header">
+                  <h3>Male vs Female</h3>
+                  <span>Employee Population</span>
+                </div>
+                <div className="chart-container gender-chart-container">
+                  <Doughnut
+                    data={genderChart}
+                    options={{
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                          enabled: true,
+                          backgroundColor: "#1f2937",
+                          titleColor: "#ffffff",
+                          bodyColor: "#ffffff",
+                          padding: 12,
+                          cornerRadius: 8,
+                          titleFont: { family: "Arial", size: 13, weight: "bold" },
+                          bodyFont: { family: "Arial", size: 12 },
+                          callbacks: {
+                            label: (context) => {
+                              const value = context.raw;
+                              const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                              const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                              return `${context.label}: ${value} (${percentage}%)`;
+                            },
+                          },
+                        },
+                      },
+                    }}
+                  />
+                </div>
+                <div className="chart-details">
+                  <div className="chart-total">
+                    <span className="total-label">Total Employees</span>
+                    <span className="total-value">{gender.reduce((sum, item) => sum + item.count, 0)}</span>
+                  </div>
+                  <div className="chart-breakdown">
+                    {gender.map((item) => (
+                      <div key={item.label} className="breakdown-item" style={{ "--item-color": getGenderColor(item.label) }}>
+                        <span className="breakdown-dot" />
+                        <span className="breakdown-label">{item.label}</span>
+                        <span className="breakdown-value">{item.count} ({(item.count / gender.reduce((s, i) => s + i.count, 0) * 100).toFixed(1)}%)</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
