@@ -6,7 +6,7 @@
 // Add Employee form.
 //
 // Usage:
-//   node scripts/batchSeed.js                 # seed 25 official employees
+//   node scripts/batchSeed.js                 # seed 100 official employees
 //   node scripts/batchSeed.js --count 100     # seed up to 100 employees
 //   node scripts/batchSeed.js --type contract # seed Contract of Service hires
 //   node scripts/batchSeed.js --dry-run       # print the payload, POST nothing
@@ -44,9 +44,9 @@ const CONTRACT = hasFlag('--type') && args[args.indexOf('--type') + 1] === 'cont
 
 const countIdx = args.indexOf('--count');
 const COUNT = (() => {
-  if (countIdx === -1) return 25;
+  if (countIdx === -1) return 100;
   const parsed = Number(args[countIdx + 1]);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : 25;
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : 100;
 })();
 
 const apiIdx = args.indexOf('--api');
