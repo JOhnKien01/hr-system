@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { Archive, Trash2, UserX } from "lucide-react";
+import { Archive, Trash2, UserX, Download, FileSignature } from "lucide-react";
 
 import EmployeeRow, { CheckboxCheckIcon } from "./EmployeeRow";
 
@@ -25,6 +25,7 @@ export default function EmployeeTable({
   sortConfig = null,
   onSort,
   showSelection = false,
+  onExport,
 }) {
 
   // Sorting is opt-in: only columns the page registered as sortable get
@@ -275,6 +276,34 @@ export default function EmployeeTable({
 
     onToggleSelect?.(
       employee.employee_id
+    );
+
+  };
+
+
+  // ==========================================
+  // EXPORT FROM CONTEXT MENU
+  // ==========================================
+
+  const handleContextExport = (
+    format
+  ) => {
+
+    const employee =
+      contextMenu?.employee;
+
+
+    setContextMenu(null);
+
+
+    if (!employee) {
+      return;
+    }
+
+
+    onExport?.(
+      employee,
+      format
     );
 
   };
@@ -716,6 +745,49 @@ export default function EmployeeTable({
 
 
           {/* DIVIDER */}
+
+          <div className="context-menu-divider" />
+
+
+          {/* EXPORT CSV */}
+
+          <button
+            type="button"
+            onClick={() =>
+              handleContextExport("csv")
+            }
+          >
+
+            <span className="context-menu-icon">
+              <Download size={15} />
+            </span>
+
+            <span>
+              Export CSV
+            </span>
+
+          </button>
+
+
+          {/* EXPORT PDF */}
+
+          <button
+            type="button"
+            onClick={() =>
+              handleContextExport("pdf")
+            }
+          >
+
+            <span className="context-menu-icon">
+              <FileSignature size={15} />
+            </span>
+
+            <span>
+              Export PDF
+            </span>
+
+          </button>
+
 
           <div className="context-menu-divider" />
 
