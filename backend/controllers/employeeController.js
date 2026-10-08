@@ -515,9 +515,11 @@ async function createOneEmployee(connection, b) {
     //    Service Record form, so no initial record is seeded here.
     //    The Service Record is the single source of truth: the earliest
     //    record added there becomes the employee's Original Appointment.
+    //    A new appointment always starts its own step cycle at Step 1 —
+    //    it must NEVER inherit a step from a previous occupant.
     await connection.query(
-      'INSERT INTO official_employment (personnel_id, plantilla_id, appointment_id, step) VALUES (?, ?, ?, ?)',
-      [personnelId, b.plantillaId, null, b.step || 1]
+      'INSERT INTO official_employment (personnel_id, plantilla_id, appointment_id, step) VALUES (?, ?, ?, 1)',
+      [personnelId, b.plantillaId, null]
     );
   }
 
@@ -956,8 +958,8 @@ exports.appendServiceRecord = async (req, res) => {
 
     // A step increment must move the employee UP the step ladder: the
     // requested step has to be strictly higher than the step currently on
-    // file. (Promotions to a new position reset the ladder, so they are
-    // exempt — the form always starts a new position at Step 1.)
+    // file. (Promotions to a new position reset the ladder — the backend
+    // forces Step 1 there — so they are exempt from this check.)
     const requestedStep =
       b.step === undefined || b.step === null || String(b.step).trim() === ''
         ? null
@@ -1007,9 +1009,12 @@ exports.appendServiceRecord = async (req, res) => {
     let stationName = b.officeEntityDivision || b.stationName || null;
 
     // If promoting to a plantilla item, prefill designation/station from
-    // that item and update the official_employment link + step. Salary is
-    // NOT taken from the item's salary grade — a grade number is not an
-    // annual salary amount, so the salary carries over instead.
+    // that item and update the official_employment link + step. A promotion
+    // to a NEW position always restarts the step cycle at Step 1 — the old
+    // position's step is never carried over (it stays in the closed service
+    // record). Salary is NOT taken from the item's salary grade — a grade
+    // number is not an annual salary amount, so the salary carries over
+    // instead.
     if (b.plantillaId) {
       const [[plantilla]] = await connection.query(
         `SELECT pos.position_title, pa.place_name AS place_name
@@ -1027,8 +1032,8 @@ exports.appendServiceRecord = async (req, res) => {
       }
 
       await connection.query(
-        'UPDATE official_employment SET plantilla_id = ?, step = ? WHERE official_employment_id = ?',
-        [b.plantillaId, b.step || 1, employment.official_employment_id]
+        'UPDATE official_employment SET plantilla_id = ?, step = 1 WHERE official_employment_id = ?',
+        [b.plantillaId, employment.official_employment_id]
       );
     } else if (b.step) {
       await connection.query(

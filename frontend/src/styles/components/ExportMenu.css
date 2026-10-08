@@ -13,10 +13,10 @@
   align-items: center;
   gap: 7px;
   padding: 10px 16px;
-  border: 1px solid #185fa5;
+  border: 1px solid #1769AA;
   border-radius: 20px;
-  background: transparent;
-  color: #185fa5;
+  background: #FFFFFF;
+  color: #1769AA;
   font-family: Arial, sans-serif;
   font-size: 14px;
   font-weight: 500;
@@ -25,15 +25,13 @@
   transition:
     background 0.2s ease,
     color 0.2s ease,
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+    border-color 0.2s ease;
 }
 
 .export-menu-trigger:hover {
-  background: #185fa5;
-  border-color: #185fa5;
-  color: #ffffff;
-  box-shadow: 0 5px 12px rgba(24, 95, 165, 0.25);
+  background: #EAF3FA;
+  border-color: #1769AA;
+  color: #1769AA;
 }
 
 .export-menu-chevron {
