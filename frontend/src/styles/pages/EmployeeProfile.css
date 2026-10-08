@@ -59,21 +59,22 @@
 .profile-header-card {
     position: relative;
 
-    margin-top: 44px;
+    margin-top: 54px;
     margin-bottom: 5px;
 
     background: var(--bg-secondary);
 
     border: 1px solid var(--border-color);
     border-radius: 14px;
+    border-top-right-radius: 0;
 
     box-shadow: 0 2px 12px var(--card-shadow);
 }
 
 .profile-back-tab {
     position: absolute;
-    top: -43px;
-    right: 24px;
+    top: -44px;
+    right: -1px;
 
     display: inline-flex;
     align-items: center;
@@ -87,7 +88,7 @@
 
     border: 1px solid var(--border-color);
     border-bottom: none;
-    border-radius: 10px 10px 0 0;
+    border-radius: 12px 12px 0 0;
 
     color: var(--primary-color);
 
@@ -827,7 +828,7 @@
     background: var(--bg-secondary);
 
     border-bottom: 1px solid var(--border-color);
-
+    border-radius: 12px;
     transition:
         background 0.3s ease,
         border-color 0.3s ease;
@@ -896,7 +897,7 @@
 
     width: 100%;
 
-    padding: 15px;
+    padding: 15px 0px;
 }
 
 
