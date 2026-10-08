@@ -1,5 +1,4 @@
 import {
-  Camera,
   Trash2,
   ArrowUp,
   TrendingUp,
@@ -32,14 +31,8 @@ export default function ProfileHeader({
   actionsDisabled = false,
   backToEmployees,
 }) {
-  const fileInputRef = useRef(null);
   const exportMenuRef = useRef(null);
-  const [photo, setPhoto] = useState(employee?.photo || "");
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
-
-  useEffect(() => {
-    setPhoto(employee?.photo || "");
-  }, [employee?.photo]);
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -100,14 +93,6 @@ export default function ProfileHeader({
     return `${nameParts[0]?.[0] || ""}${nameParts[nameParts.length - 1]?.[0] || ""}`.toUpperCase();
   };
 
-  const handlePhotoChange = (event) => {
-    const selectedFile = event.target.files?.[0];
-
-    if (selectedFile) {
-      setPhoto(URL.createObjectURL(selectedFile));
-    }
-  };
-
   const config = getExportConfig();
 
   return (
@@ -128,30 +113,8 @@ export default function ProfileHeader({
         <div className="profile-left-section">
           <div className="profile-avatar-wrap">
             <div className="profile-avatar">
-              {photo ? (
-                <img src={photo} alt={`${employee?.fullName || "Employee"} profile`} />
-              ) : (
-                <span>{getInitials()}</span>
-              )}
+              <span>{getInitials()}</span>
             </div>
-
-            <button
-              type="button"
-              className="profile-photo-button"
-              aria-label="Change profile picture"
-              title="Change profile picture"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Camera size={16} />
-            </button>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="profile-photo-input"
-              onChange={handlePhotoChange}
-            />
           </div>
 
           <div className="profile-details">
@@ -169,8 +132,19 @@ export default function ProfileHeader({
             <span className="profile-suspension-badge">{suspensionBadgeText}</span>
           )}
 
-          {config && (
-            <div className="profile-export-menu" ref={exportMenuRef}>
+          <div className="profile-actions-grid">
+            <button
+              type="button"
+              className="profile-promote-btn"
+              onClick={onPromote}
+              disabled={actionsDisabled}
+            >
+              <ArrowUp size={17} />
+              <span>Promote</span>
+            </button>
+
+            {config && (
+              <div className="profile-export-menu" ref={exportMenuRef}>
               <div
                 className="profile-export-trigger"
                 onClick={() => setExportMenuOpen((prev) => !prev)}
@@ -232,17 +206,6 @@ export default function ProfileHeader({
               )}
             </div>
           )}
-
-          <div className="profile-promote-stack">
-            <button
-              type="button"
-              className="profile-promote-btn"
-              onClick={onPromote}
-              disabled={actionsDisabled}
-            >
-              <ArrowUp size={17} />
-              <span>Promote</span>
-            </button>
 
             <button
               type="button"
