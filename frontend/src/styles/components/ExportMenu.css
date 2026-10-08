@@ -132,3 +132,52 @@
   font-size: 11px;
   line-height: 1.35;
 }
+
+/* Scope selector: lets a roster export target the selection or the whole
+   view without guessing ("Selected (N)" vs "All in view (M)"). */
+.export-menu-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 8px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--border-color, #dfe3ea);
+}
+
+.export-menu-scope-label {
+  color: var(--text-secondary, #6b7583);
+  font-family: Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.export-menu-scope-options {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.export-menu-scope-option {
+  padding: 4px 10px;
+  border: 1px solid var(--border-color, #dfe3ea);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary, #6b7583);
+  font-family: Arial, sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.export-menu-scope-option:hover {
+  border-color: #185fa5;
+  color: #185fa5;
+}
+
+.export-menu-scope-option.active {
+  background: #185fa5;
+  border-color: #185fa5;
+  color: #ffffff;
+}

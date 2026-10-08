@@ -38,6 +38,7 @@ export default function ProfileHeader({
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing local photo state to a prop change
     setPhoto(employee?.photo || "");
   }, [employee?.photo]);
 
@@ -66,6 +67,7 @@ export default function ProfileHeader({
   }, [exportMenuOpen]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- close the dropdown whenever the active tab changes
     setExportMenuOpen(false);
   }, [activeTab]);
 

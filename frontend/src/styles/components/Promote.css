@@ -1134,6 +1134,297 @@
 
 
 /* =========================================================
+   STEP UP — STEP FLOW
+   Same-position flow shows the current step advancing by one.
+========================================================= */
+
+.promote-step-flow {
+    display: flex;
+
+    align-items: stretch;
+
+    justify-content: center;
+
+    gap: 12px;
+
+    margin-bottom: 12px;
+}
+
+
+.promote-step-card {
+    flex: 1;
+
+    min-width: 0;
+
+    padding: 10px 12px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+
+    background: var(--bg-tertiary);
+
+    text-align: center;
+}
+
+
+.promote-step-card small {
+    display: block;
+
+    margin-bottom: 4px;
+
+    color: var(--text-muted);
+
+    font-size: 10px;
+    font-weight: 600;
+
+    text-transform: uppercase;
+}
+
+
+.promote-step-card strong {
+    display: block;
+
+    color: var(--text-primary);
+
+    font-size: 16px;
+}
+
+
+.promote-step-card--new {
+    border-color: var(--primary-color);
+
+    background: var(--primary-light);
+}
+
+
+.promote-step-card--new strong {
+    color: var(--primary-color);
+}
+
+
+.promote-step-arrow {
+    flex: 0 0 auto;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    color: var(--text-muted);
+}
+
+
+/* =========================================================
+   STEP UP — SALARY BEFORE / AFTER PREVIEW
+========================================================= */
+
+.promote-salary-preview {
+    display: grid;
+
+    grid-template-columns: 1fr auto 1fr;
+
+    align-items: stretch;
+
+    gap: 10px;
+
+    margin-bottom: 12px;
+}
+
+
+.promote-salary-card {
+    min-width: 0;
+
+    padding: 10px 12px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+
+    background: var(--bg-tertiary);
+}
+
+
+.promote-salary-card--new {
+    border-color: rgba(37, 99, 235, 0.35);
+}
+
+
+.promote-salary-card-title {
+    display: block;
+
+    margin-bottom: 6px;
+
+    padding-bottom: 6px;
+
+    border-bottom: 1px solid var(--border-color);
+
+    color: var(--text-muted);
+
+    font-size: 10px;
+    font-weight: 600;
+
+    text-transform: uppercase;
+}
+
+
+.promote-salary-card--new .promote-salary-card-title {
+    color: var(--primary-color);
+}
+
+
+.promote-salary-card-row {
+    display: flex;
+
+    align-items: baseline;
+
+    justify-content: space-between;
+
+    gap: 8px;
+
+    margin-top: 4px;
+}
+
+
+.promote-salary-card-row span {
+    color: var(--text-muted);
+
+    font-size: 11px;
+}
+
+
+.promote-salary-card-row strong {
+    color: var(--text-primary);
+
+    font-size: 12px;
+
+    text-align: right;
+
+    overflow-wrap: anywhere;
+}
+
+
+.promote-salary-unchanged {
+    color: var(--text-muted);
+
+    font-size: 10px;
+
+    font-style: normal;
+}
+
+
+.promote-salary-arrow {
+    align-self: center;
+
+    color: var(--text-muted);
+
+    font-size: 16px;
+}
+
+
+/* =========================================================
+   STEP UP — MAX STEP REACHED
+========================================================= */
+
+.promote-max-step {
+    padding: 12px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+
+    background: var(--bg-tertiary);
+
+    text-align: center;
+}
+
+
+.promote-max-step strong {
+    display: block;
+
+    color: var(--text-primary);
+
+    font-size: 13px;
+}
+
+
+.promote-max-step small {
+    display: block;
+
+    margin-top: 4px;
+
+    color: var(--text-muted);
+
+    font-size: 11px;
+
+    line-height: 1.4;
+}
+
+
+/* =========================================================
+   STEP UP — MANUAL STEP ADJUSTMENT (opt-in override)
+========================================================= */
+
+.promote-manual-adjust {
+    margin-top: 4px;
+
+    padding-top: 10px;
+
+    border-top: 1px solid var(--border-color);
+}
+
+
+.promote-manual-toggle {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 6px;
+
+    padding: 0;
+
+    border: none;
+
+    background: transparent;
+
+    color: var(--text-secondary);
+
+    font-family: Arial, sans-serif;
+
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition: color 0.2s ease;
+}
+
+
+.promote-manual-toggle:hover {
+    color: var(--primary-color);
+}
+
+
+.promote-manual-toggle-icon {
+    transition: transform 0.2s ease;
+}
+
+
+.promote-manual-toggle-icon.open {
+    transform: rotate(180deg);
+}
+
+
+.promote-manual-adjust-body {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 8px;
+
+    margin-top: 10px;
+}
+
+
+/* =========================================================
    DARK MODE
 ========================================================= */
 
@@ -1263,6 +1554,14 @@
 
     .promote-type-buttons {
         grid-template-columns: 1fr;
+    }
+
+    .promote-salary-preview {
+        grid-template-columns: 1fr;
+    }
+
+    .promote-salary-arrow {
+        transform: rotate(90deg);
     }
 
     .promote-actions {

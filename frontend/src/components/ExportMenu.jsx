@@ -7,7 +7,11 @@ import "../styles/components/ExportMenu.css";
 // { label, onClick, icon?, hint?, divider?, heading? } — `heading` renders
 // a non-clickable group label (with optional hint); `divider` draws a
 // separator above the entry.
-export default function ExportMenu({ label = "Export", options = [] }) {
+//
+// When `scope` is provided the panel shows a small scope selector above the
+// options: { options: [{ value, label }], value, onChange }. Clicking a scope
+// keeps the menu open so the user can pick scope then format.
+export default function ExportMenu({ label = "Export", options = [], scope = null }) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef(null);
 
@@ -42,6 +46,27 @@ export default function ExportMenu({ label = "Export", options = [] }) {
 
       {open && (
         <div className="export-menu-panel" role="menu">
+          {scope && (
+            <div className="export-menu-scope" role="group" aria-label="Export scope">
+              <span className="export-menu-scope-label">Export scope</span>
+              <div className="export-menu-scope-options">
+                {scope.options.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={`export-menu-scope-option${
+                      scope.value === option.value ? " active" : ""
+                    }`}
+                    role="menuitemradio"
+                    aria-checked={scope.value === option.value}
+                    onClick={() => scope.onChange(option.value)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {options.map((option, idx) => (
             <div key={`${idx}-${option.label}`}>
               {option.divider && <div className="export-menu-divider" />}
