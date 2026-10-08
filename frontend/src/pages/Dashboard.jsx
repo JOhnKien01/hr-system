@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import DashboardLoader from "../components/DashboardLoader";
 import BirthdayCalendar from "../components/BirthdayCalendar";
-import FilterDropdown from "../components/FilterDropdown";
 import LoadStateMessage from "../components/LoadStateMessage";
 import EmptyState from "../components/EmptyState";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
@@ -33,7 +32,7 @@ import {
 
 import { Bar, Doughnut } from "react-chartjs-2";
 
-import { getAllEmployees, getDashboardStats } from "../api/employeeApi";
+import { getDashboardStats } from "../api/employeeApi";
 
 import "../styles/pages/Dashboard.css";
 
@@ -81,44 +80,6 @@ export default function Dashboard() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
-  // Place-of-assignment filter for birthdays. The birthday payload has no
-  // place field, so personnel_id -> place_name is looked up once from the
-  // existing /employees endpoint (no backend changes).
-  const [employeePlaces, setEmployeePlaces] = useState({});
-  const [placeFilter, setPlaceFilter] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-    getAllEmployees()
-      .then((rows) => {
-        if (cancelled) return;
-        const map = {};
-        rows.forEach((row) => {
-          if (row.place_name) map[row.employee_id] = row.place_name;
-        });
-        setEmployeePlaces(map);
-      })
-      .catch(() => {
-        // Optional enrichment — the dashboard still works without it.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const placeFilterOptions = useMemo(
-    () =>
-      [...new Set(Object.values(employeePlaces))]
-        .sort()
-        .map((place) => ({ value: place, label: place })),
-    [employeePlaces],
-  );
-
-  const filteredBirthdays = useMemo(() => {
-    if (!placeFilter) return upcomingBirthdays;
-    return upcomingBirthdays.filter((b) => employeePlaces[b.id] === placeFilter);
-  }, [upcomingBirthdays, placeFilter, employeePlaces]);
 
   // Loads dashboard stats. Pass { silent: true } for background auto-refresh
   // polls so they don't show the loader or replace live data with an error.
@@ -286,7 +247,7 @@ export default function Dashboard() {
               <div className="dashboard-card">
                 <div className="card-header">
                   <h3>Employee Status</h3>
-                  <span>Distribution</span>
+                
                 </div>
                 <div className="chart-container">
                   <Doughnut
@@ -338,7 +299,7 @@ export default function Dashboard() {
               <div className="dashboard-card">
                 <div className="card-header">
                   <h3>Recent Promotions</h3>
-                  <span>Latest Updates</span>
+                  
                 </div>
                 <div className="list-group">
                   {recentPromotions.length > 0 ? (
@@ -367,22 +328,14 @@ export default function Dashboard() {
               <div className="dashboard-card birthday-card">
                 <div className="card-header">
                   <h3>Upcoming Birthdays</h3>
-                  <div className="birthday-header-actions">
-                    <FilterDropdown
-                      label="Places of Assignment"
-                      value={placeFilter}
-                      onChange={setPlaceFilter}
-                      options={placeFilterOptions}
-                    />
-                  </div>
                 </div>
-                <BirthdayCalendar birthdays={filteredBirthdays} />
+                <BirthdayCalendar birthdays={upcomingBirthdays} />
               </div>
 
               <div className="dashboard-card">
                 <div className="card-header">
                   <h3>Employees by Place of Assignment</h3>
-                  <span>Current Workforce</span>
+                 
                 </div>
                 <div className="chart-container">
                   <Bar
@@ -420,8 +373,8 @@ export default function Dashboard() {
 
               <div className="dashboard-card">
                 <div className="card-header">
-                  <h3>Male vs Female</h3>
-                  <span>Employee Population</span>
+                  <h3>Employee Population</h3>
+                  <span>Male vs. Female</span>
                 </div>
                 <div className="chart-container gender-chart-container">
                   <Doughnut
