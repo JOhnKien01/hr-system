@@ -27,7 +27,6 @@ export default function ProfileHeader({
   onExportServiceXLSX,
   onExportSuspensionCSV,
   onExportSuspensionPDF,
-  suspensionBadgeText,
   actionsDisabled = false,
   backToEmployees,
 }) {
@@ -128,10 +127,6 @@ export default function ProfileHeader({
         </div>
 
         <div className="profile-right">
-          {activeTab === "suspension" && suspensionBadgeText && (
-            <span className="profile-suspension-badge">{suspensionBadgeText}</span>
-          )}
-
           <div className="profile-actions-grid">
             <button
               type="button"
