@@ -422,14 +422,14 @@ export default function ContractServiceProfile() {
 
   if (error || !employee) {
     return (
-      <div className="employee-profile profile-error-state">
+      <div className="employee-profile">
         <button
           type="button"
-          className="profile-back-tab"
+          className="profile-back-button"
           onClick={() => navigate("/contract-of-service")}
         >
-          <ArrowLeft size={14} />
-          <span>Back to Contract of Service</span>
+          <ArrowLeft size={22} />
+          Back to Contract of Service
         </button>
 
         <LoadStateMessage
