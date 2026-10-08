@@ -20,32 +20,20 @@
 }
 
 
-/* Back button used by the error/not-loaded fallback state */
-.profile-back-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-
-    height: 40px;
-    padding: 0 20px;
-
-    border: 2px solid var(--primary-color);
-    border-radius: 24px;
-
-    background: var(--bg-primary);
-    color: var(--primary-color);
-
-    font-family: Arial, sans-serif;
-    font-size: 14px;
-    font-weight: 700;
-    white-space: nowrap;
-
-    cursor: pointer;
+.profile-error-state {
+    position: relative;
 }
 
-.profile-back-button:hover {
-    background: var(--primary-color);
-    color: #ffffff;
+.profile-error-state .profile-back-tab {
+    top: 27px;
+    right: 34px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+}
+
+.profile-error-state .profile-back-tab:hover {
+    background: transparent;
 }
 
 
@@ -73,14 +61,14 @@
 
 .profile-back-tab {
     position: absolute;
-    top: -44px;
+    top: -35px;
     right: -1px;
 
     display: inline-flex;
     align-items: center;
     gap: 8px;
 
-    height: 44px;
+    height: 35px;
     padding: 0 20px;
     box-sizing: border-box;
 
@@ -820,8 +808,11 @@
 
     gap: 0;
 
+    width: fit-content;
+    max-width: 100%;
+
     margin-bottom: 1px;
-    padding: 0 20px;
+    padding: 1px 20px;
 
     overflow-x: auto;
 

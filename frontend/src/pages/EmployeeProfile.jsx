@@ -835,13 +835,14 @@ const [promoting, setPromoting] = useState(false);
     }
 
     return (
-      <div className="employee-profile">
+      <div className="employee-profile profile-error-state">
         <button
+          type="button"
           onClick={() => navigate("/employees")}
-          className="profile-back-button"
+          className="profile-back-tab profile-error-back-tab"
         >
-          <ArrowLeft size={22} />
-          Back to Employees
+          <ArrowLeft size={14} />
+          <span>Back to Employees</span>
         </button>
 
         <div style={{ padding: 24 }}>
@@ -1556,4 +1557,3 @@ const [promoting, setPromoting] = useState(false);
     </>
   );
   }
-
