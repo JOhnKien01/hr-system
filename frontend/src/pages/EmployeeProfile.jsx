@@ -911,21 +911,6 @@ const [promoting, setPromoting] = useState(false);
       ? employeeData.suspension[0]
       : employeeData.suspension) || {};
 
-  const suspensionBadgeText =
-    activeTab === "suspension"
-      ? (suspension.start_date ||
-          suspension.startDate ||
-          suspension.from_date ||
-          suspension.fromDate ||
-          suspension.end_date ||
-          suspension.endDate ||
-          suspension.to_date ||
-          suspension.toDate ||
-          suspension.remarks)
-        ? "Recorded"
-        : "No Record"
-      : null;
-
   // =========================================================
   // EMPLOYEE OBJECT
   // =========================================================
@@ -1082,7 +1067,6 @@ const [promoting, setPromoting] = useState(false);
           onExportServiceXLSX={handleExportServiceXLSX}
           onExportSuspensionCSV={handleExportSuspensionCSV}
           onExportSuspensionPDF={handleExportSuspensionPDF}
-          suspensionBadgeText={suspensionBadgeText}
           actionsDisabled={Boolean(activeField)}
         />
 

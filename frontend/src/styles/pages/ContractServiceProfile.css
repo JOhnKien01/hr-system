@@ -582,6 +582,21 @@ select.contract-profile-input {
 
 
 /* =========================================================
+   HEADER ACTION STACK — Export sits above Delete and both
+   stretch to the same width (scoped here so the employee
+   page's own button sizing is untouched).
+========================================================= */
+
+.contract-actions-stack .profile-export-menu {
+    width: 100%;
+}
+
+.contract-actions-stack .profile-export-trigger {
+    width: 100%;
+}
+
+
+/* =========================================================
    SAVE CONTAINER
 ========================================================= */
 
