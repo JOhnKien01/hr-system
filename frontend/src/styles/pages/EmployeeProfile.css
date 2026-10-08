@@ -387,6 +387,34 @@
 
 
 /* =========================================================
+   PROFILE ACTIONS GRID
+   2x2 arrangement: Promote + Export on top,
+   Step Increment + Delete below.
+========================================================= */
+
+.profile-actions-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, auto);
+
+    gap: 8px;
+
+    align-items: center;
+}
+
+.profile-actions-grid .profile-btn,
+.profile-actions-grid .profile-promote-btn,
+.profile-actions-grid .profile-stepincrement-btn,
+.profile-actions-grid .profile-export-menu,
+.profile-actions-grid .profile-export-trigger {
+    width: 100%;
+
+    min-width: 0;
+}
+
+
+/* =========================================================
    PROFILE SOLO EXPORT BUTTONS (CSV / PDF)
    Outlined pills above the Promote stack — secondary action.
 ========================================================= */
@@ -1631,9 +1659,13 @@
         font-size: 13px;
     }
 
-    /* The promote/step-increment stack spans the full row. */
+    /* The action grids span the full row. */
 
     .profile-promote-stack {
+        grid-column: 1 / -1;
+    }
+
+    .profile-actions-grid {
         grid-column: 1 / -1;
     }
 
