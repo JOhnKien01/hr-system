@@ -59,21 +59,22 @@
 .profile-header-card {
     position: relative;
 
-    margin-top: 44px;
+    margin-top: 54px;
     margin-bottom: 5px;
 
     background: var(--bg-secondary);
 
     border: 1px solid var(--border-color);
     border-radius: 14px;
+    border-top-right-radius: 0;
 
     box-shadow: 0 2px 12px var(--card-shadow);
 }
 
 .profile-back-tab {
     position: absolute;
-    top: -43px;
-    right: 24px;
+    top: -44px;
+    right: -1px;
 
     display: inline-flex;
     align-items: center;
@@ -87,7 +88,7 @@
 
     border: 1px solid var(--border-color);
     border-bottom: none;
-    border-radius: 10px 10px 0 0;
+    border-radius: 12px 12px 0 0;
 
     color: var(--primary-color);
 
@@ -383,6 +384,34 @@
 .profile-promote-stack .profile-promote-btn,
 .profile-promote-stack .profile-stepincrement-btn {
     width: 100%;
+}
+
+
+/* =========================================================
+   PROFILE ACTIONS GRID
+   2x2 arrangement: Promote + Export on top,
+   Step Increment + Delete below.
+========================================================= */
+
+.profile-actions-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, auto);
+
+    gap: 8px;
+
+    align-items: center;
+}
+
+.profile-actions-grid .profile-btn,
+.profile-actions-grid .profile-promote-btn,
+.profile-actions-grid .profile-stepincrement-btn,
+.profile-actions-grid .profile-export-menu,
+.profile-actions-grid .profile-export-trigger {
+    width: 100%;
+
+    min-width: 0;
 }
 
 
@@ -799,7 +828,7 @@
     background: var(--bg-secondary);
 
     border-bottom: 1px solid var(--border-color);
-
+    border-radius: 12px;
     transition:
         background 0.3s ease,
         border-color 0.3s ease;
@@ -868,7 +897,7 @@
 
     width: 100%;
 
-    padding: 15px;
+    padding: 15px 0px;
 }
 
 
@@ -1631,9 +1660,13 @@
         font-size: 13px;
     }
 
-    /* The promote/step-increment stack spans the full row. */
+    /* The action grids span the full row. */
 
     .profile-promote-stack {
+        grid-column: 1 / -1;
+    }
+
+    .profile-actions-grid {
         grid-column: 1 / -1;
     }
 
