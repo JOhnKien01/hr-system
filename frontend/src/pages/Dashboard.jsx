@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import DashboardLoader from "../components/DashboardLoader";
 import BirthdayCalendar from "../components/BirthdayCalendar";
@@ -6,7 +8,7 @@ import LoadStateMessage from "../components/LoadStateMessage";
 import EmptyState from "../components/EmptyState";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 
-import { Users, UserCheck, Briefcase, TrendingUp } from "lucide-react";
+import { Users, UserCheck, Briefcase, TrendingUp, X } from "lucide-react";
 
 // Builds display initials from a full name (e.g. "Juan Dela Cruz" -> "JC").
 const getInitials = (name) => {
@@ -32,7 +34,7 @@ import {
 
 import { Bar, Doughnut } from "react-chartjs-2";
 
-import { getDashboardStats } from "../api/employeeApi";
+import { getDashboardStats, getDropdownOptions } from "../api/employeeApi";
 
 import "../styles/pages/Dashboard.css";
 
@@ -64,6 +66,13 @@ const getStatusColor = (label) => statusColors[label] || "#6b7280";
 const getGenderColor = (label) => genderColors[label] || "#6b7280";
 
 export default function Dashboard() {
+  const navigate = useNavigate();
+  const recentPromotionsRef = useRef(null);
+  const [activeDialog, setActiveDialog] = useState(null);
+  const [vacantPositions, setVacantPositions] = useState([]);
+  const [vacantPositionsLoading, setVacantPositionsLoading] = useState(false);
+  const [vacantPositionsError, setVacantPositionsError] = useState(null);
+
   const [statistics, setStatistics] = useState({
     totalEmployees: 0,
     officialCount: 0,
@@ -80,6 +89,37 @@ export default function Dashboard() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  const loadVacantPositions = useCallback(async () => {
+    setVacantPositionsLoading(true);
+    setVacantPositionsError(null);
+
+    try {
+      const options = await getDropdownOptions();
+      setVacantPositions(options.vacantPlantillaItems ?? []);
+    } catch (err) {
+      console.error("Dashboard vacant positions loading error:", err);
+      setVacantPositionsError(err);
+    } finally {
+      setVacantPositionsLoading(false);
+    }
+  }, []);
+
+  const openVacantPositions = () => {
+    setActiveDialog("vacancies");
+    loadVacantPositions();
+  };
+
+  useEffect(() => {
+    if (!activeDialog) return undefined;
+
+    const handleEscape = (event) => {
+      if (event.key === "Escape") setActiveDialog(null);
+    };
+
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [activeDialog]);
 
   // Loads dashboard stats. Pass { silent: true } for background auto-refresh
   // polls so they don't show the loader or replace live data with an error.
@@ -192,55 +232,88 @@ export default function Dashboard() {
         {!loading && !error && (
           <>
             <div className="stats-grid">
-              <div className="stat-card">
-                <div className="stat-icon blue">
+              <button
+                type="button"
+                className="stat-card"
+                aria-haspopup="dialog"
+                aria-label={`Total Employees: ${statistics.totalEmployees}. Choose an employee directory.`}
+                onClick={() => setActiveDialog("employee-directories")}
+              >
+                <span className="stat-icon blue">
                   <Users size={30} />
-                </div>
-                <div>
+                </span>
+                <span className="stat-card-copy">
                   <span>Total Employees</span>
-                  <h2>{statistics.totalEmployees}</h2>
-                </div>
-              </div>
+                  <span className="stat-value">{statistics.totalEmployees}</span>
+                </span>
+              </button>
 
-              <div className="stat-card">
-                <div className="stat-icon green">
+              <button
+                type="button"
+                className="stat-card"
+                aria-label={`Official Employees: ${statistics.officialCount}. Open the official employee directory.`}
+                onClick={() => navigate("/employees")}
+              >
+                <span className="stat-icon green">
                   <UserCheck size={30} />
-                </div>
-                <div>
+                </span>
+                <span className="stat-card-copy">
                   <span>Official Employees</span>
-                  <h2>{statistics.officialCount}</h2>
-                </div>
-              </div>
+                  <span className="stat-value">{statistics.officialCount}</span>
+                </span>
+              </button>
 
-              <div className="stat-card">
-                <div className="stat-icon orange">
+              <button
+                type="button"
+                className="stat-card"
+                aria-label={`Contract Employees: ${statistics.contractCount}. Open the Contract of Service directory.`}
+                onClick={() => navigate("/contract-of-service")}
+              >
+                <span className="stat-icon orange">
                   <Briefcase size={30} />
-                </div>
-                <div>
+                </span>
+                <span className="stat-card-copy">
                   <span>Contract Employees</span>
-                  <h2>{statistics.contractCount}</h2>
-                </div>
-              </div>
+                  <span className="stat-value">{statistics.contractCount}</span>
+                </span>
+              </button>
 
-              <div className="stat-card">
-                <div className="stat-icon orange">
+              <button
+                type="button"
+                className="stat-card"
+                aria-haspopup="dialog"
+                aria-label={`Vacant Positions: ${statistics.vacantPlantilla}. View available vacant positions.`}
+                onClick={openVacantPositions}
+              >
+                <span className="stat-icon orange">
                   <Briefcase size={30} />
-                </div>
-                <div>
+                </span>
+                <span className="stat-card-copy">
                   <span>Vacant Positions</span>
-                  <h2>{statistics.vacantPlantilla}</h2>
-                </div>
-              </div>
+                  <span className="stat-value">{statistics.vacantPlantilla}</span>
+                </span>
+              </button>
 
-              <div className="stat-card">
-                <div className="stat-icon purple">
+              <button
+                type="button"
+                className="stat-card"
+                aria-label={`Promotions This Year: ${statistics.promotions}. Go to recent promotions.`}
+                onClick={() => {
+                  recentPromotionsRef.current?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center",
+                  });
+                  recentPromotionsRef.current?.focus({ preventScroll: true });
+                }}
+              >
+                <span className="stat-icon purple">
                   <TrendingUp size={30} />
-                </div>
-                <div>
+                </span>
+                <span className="stat-card-copy">
                   <span>Promotions This Year</span>
-                  <h2>{statistics.promotions}</h2>
-</div>
-              </div>
+                  <span className="stat-value">{statistics.promotions}</span>
+                </span>
+              </button>
             </div>
 
             <div className="dashboard-grid">
@@ -296,7 +369,12 @@ export default function Dashboard() {
                 </div>
               </div>
 
-              <div className="dashboard-card">
+              <div
+                className="dashboard-card"
+                id="recent-promotions"
+                ref={recentPromotionsRef}
+                tabIndex={-1}
+              >
                 <div className="card-header">
                   <h3>Recent Promotions</h3>
                   
@@ -426,6 +504,118 @@ export default function Dashboard() {
           </>
         )}
       </div>
+
+      {activeDialog &&
+        createPortal(
+          <div
+            className="dashboard-dialog-backdrop"
+            onMouseDown={() => setActiveDialog(null)}
+          >
+            <section
+              className="dashboard-drilldown-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="dashboard-drilldown-title"
+              onMouseDown={(event) => event.stopPropagation()}
+            >
+              <div className="dashboard-dialog-header">
+                <div>
+                  <h2 id="dashboard-drilldown-title">
+                    {activeDialog === "employee-directories"
+                      ? "Total Employees"
+                      : "Vacant Positions"}
+                  </h2>
+                  <p>
+                    {activeDialog === "employee-directories"
+                      ? "Choose an employee directory to view."
+                      : `${statistics.vacantPlantilla} available plantilla positions`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="dashboard-dialog-close"
+                  aria-label="Close dialog"
+                  onClick={() => setActiveDialog(null)}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {activeDialog === "employee-directories" ? (
+                <div className="dashboard-directory-options">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveDialog(null);
+                      navigate("/employees");
+                    }}
+                  >
+                    <span>Official Employees</span>
+                    <strong>{statistics.officialCount}</strong>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveDialog(null);
+                      navigate("/contract-of-service");
+                    }}
+                  >
+                    <span>Contract Employees</span>
+                    <strong>{statistics.contractCount}</strong>
+                  </button>
+                </div>
+              ) : (
+                <div className="dashboard-vacancy-list">
+                  {vacantPositionsLoading ? (
+                    <LoadStateMessage
+                      variant="loading"
+                      title="Loading vacant positions..."
+                    />
+                  ) : vacantPositionsError ? (
+                    <div className="dashboard-vacancy-error">
+                      <LoadStateMessage
+                        variant="error"
+                        title="Couldn't load vacant positions"
+                        detail={vacantPositionsError}
+                      />
+                      <button
+                        type="button"
+                        onClick={loadVacantPositions}
+                      >
+                        Try again
+                      </button>
+                    </div>
+                  ) : vacantPositions.length === 0 ? (
+                    <EmptyState
+                      icon={Briefcase}
+                      title="No vacant positions."
+                      compact
+                    />
+                  ) : (
+                    <ul>
+                      {vacantPositions.map((position) => (
+                        <li key={position.plantilla_id}>
+                          <div>
+                            <strong>{position.position_title}</strong>
+                            <span>
+                              {position.operating_unit_name ||
+                                position.plantilla_place_name ||
+                                "Assignment not specified"}
+                            </span>
+                          </div>
+                          <span className="dashboard-vacancy-code">
+                            {`${position.office_code || "OSEC-DOTrB"}-${position.position_code}-${position.item_number}-${position.plantilla_year}`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
