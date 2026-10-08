@@ -2,20 +2,53 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { ArrowLeft } from "lucide-react";
-import { cleanDisplayLabel } from "../utils/display";
 
-import ContractInfoRow from "../components/ContractInfoRow";
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
-import DatePicker from "../components/DatePicker";
+import InfoCard from "../components/InfoCard";
+import EditableRow from "../components/EditableRow";
 import NotSpecified from "../components/NotSpecified";
 import LoadStateMessage from "../components/LoadStateMessage";
+import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
+import ConfirmDialog from "../components/ConfirmDialog";
+import SuccessModal from "../components/SuccessModal";
+import DatePicker from "../components/DatePicker";
+import SexRadio from "../components/SexRadio";
+import AutoGrowTextarea from "../components/AutoGrowTextarea";
+import { ComboField } from "../components/FormFields";
+import { formatDisplayDate } from "../utils/date";
+import {
+  exportEmployeePersonalCSV,
+  exportEmployeePersonalPDF,
+} from "../utils/employeeExport";
 
 import {
   getContractEmployeeById,
   updateContractEmployee,
 } from "../api/contractApi";
+import { deleteEmployee } from "../api/employeeApi";
 
+import "../styles/pages/EmployeeProfile.css";
 import "../styles/pages/ContractServiceProfile.css";
+
+// Fixed dropdown options (same values the old contract form offered).
+const CIVIL_STATUS_OPTIONS = [
+  { value: "Single", label: "Single" },
+  { value: "Married", label: "Married" },
+  { value: "Widowed", label: "Widowed" },
+  { value: "Separated", label: "Separated" },
+  { value: "Divorced", label: "Divorced" },
+];
+
+const CONTRACT_STATUS_OPTIONS = [
+  { value: "Job Order", label: "Job Order" },
+  { value: "Contract of Service", label: "Contract of Service" },
+];
+
+const SEPARATION_CAUSE_OPTIONS = [
+  { value: "Resignation", label: "Resignation" },
+  { value: "Did Not Renew Contract", label: "Did Not Renew Contract" },
+  { value: "Termination", label: "Termination" },
+];
 
 export default function ContractServiceProfile() {
   const navigate = useNavigate();
@@ -55,72 +88,240 @@ export default function ContractServiceProfile() {
 
   /*
   =========================================================
-  EDIT MODE
+  INLINE FIELD EDITING — same pattern as the employee
+  profile: hovering a row reveals a pencil; clicking it
+  turns just that row into an editor. Enter or the check
+  button saves that single field, Escape or the x button
+  cancels.
   =========================================================
   */
 
-  const [isEditing, setIsEditing] = useState(false);
+  // Which field is being edited right now — or null when no
+  // editor is open.
+  const [activeField, setActiveField] = useState(null);
 
-  /*
-  =========================================================
-  TEMPORARY EDIT DATA
-  =========================================================
-  */
+  // Draft value while a field is open, so Cancel can simply
+  // discard it without touching the loaded record.
+  const [fieldDraft, setFieldDraft] = useState("");
 
-  const [editedEmployee, setEditedEmployee] = useState(null);
+  // Separate drafts for the Full Name row's three inputs.
+  const [nameDraft, setNameDraft] = useState({
+    first_name: "",
+    middle_name: "",
+    last_name: "",
+  });
 
-  const handleEdit = () => {
-    setEditedEmployee({
-      first_name: employee.first_name || "",
-      middle_name: employee.middle_name || "",
-      last_name: employee.last_name || "",
-      sex: employee.sex || "",
-      date_of_birth: (employee.date_of_birth || "").slice(0, 10),
-      civil_status: employee.civil_status || "",
-      citizenship: employee.citizenship || "",
-      tin_id: employee.tin_id || "",
-      email: employee.email || "",
-      contact_number: employee.contact_number || "",
-      engagement_date: (employee.engagement_date || "").slice(0, 10),
-      separation_date: (employee.separation_date || "").slice(0, 10),
-      employment_status_name: employee.employment_status_name || "",
-      separation_cause: employee.separation_cause || "",
-      eligibility: employee.eligibility || "",
-    });
-    setIsEditing(true);
+  const [savingField, setSavingField] = useState(false);
+
+  // Outside-click guard: while a field editor is open, clicking
+  // anywhere outside it asks whether to keep editing or discard.
+  const [showEditAwayDialog, setShowEditAwayDialog] = useState(false);
+
+  // Full Name is one display row backed by three inputs —
+  // edited and saved together.
+  const isNameEditing = activeField === "full_name";
+
+  const isFieldActive = (field) => activeField === field;
+
+  const handleFieldActivate = (field, currentValue) => {
+    setActiveField(field);
+    setFieldDraft(currentValue ?? "");
+
+    if (field === "full_name") {
+      setNameDraft({
+        first_name: employee.first_name || "",
+        middle_name: employee.middle_name || "",
+        last_name: employee.last_name || "",
+      });
+    }
   };
 
-  /*
-  =========================================================
-  CANCEL
-  =========================================================
-  */
-
-  const handleCancel = () => {
-    setIsEditing(false);
-  };
-
-  /*
-  =========================================================
-  HANDLE INPUT
-  =========================================================
-  */
-
-  const handleChange = (field, value) => {
-    setEditedEmployee((previous) => ({
+  const handleNameDraftChange = (name, value) => {
+    setNameDraft((previous) => ({
       ...previous,
-      [field]: value,
+      [name]: value,
     }));
   };
 
+  const cancelFieldEdit = () => {
+    setActiveField(null);
+    setFieldDraft("");
+    setShowEditAwayDialog(false);
+  };
+
+  // While an editor is open, capture clicks anywhere on the page.
+  // Clicks inside the open editor row are ignored; anything else
+  // opens the "keep editing / discard" dialog instead of closing.
+  useEffect(() => {
+    if (!activeField) return undefined;
+
+    const handlePointerDown = (event) => {
+      const target = event.target;
+
+      if (!(target instanceof Element)) return;
+
+      // Ignore clicks inside the open editor row, or inside any
+      // portal overlay (dialogs, success modal, date picker popup).
+      if (
+        target.closest(".editable-row.editing") ||
+        target.closest(".date-picker-popup") ||
+        target.closest(".confirm-overlay") ||
+        target.closest(".success-overlay")
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      setShowEditAwayDialog(true);
+    };
+
+    document.addEventListener("mousedown", handlePointerDown, true);
+
+    return () =>
+      document.removeEventListener("mousedown", handlePointerDown, true);
+  }, [activeField]);
+
+  // Columns the contract PUT accepts — always send the full record
+  // with just the edited field (or the three name parts) overridden.
+  const buildContractPayload = (overrides) => ({
+    first_name: employee.first_name || "",
+    middle_name: employee.middle_name || "",
+    last_name: employee.last_name || "",
+    sex: employee.sex || "",
+    date_of_birth: (employee.date_of_birth || "").slice(0, 10),
+    civil_status: employee.civil_status || "",
+    citizenship: employee.citizenship || "",
+    tin_id: employee.tin_id || "",
+    email: employee.email || "",
+    contact_number: employee.contact_number || "",
+    engagement_date: (employee.engagement_date || "").slice(0, 10),
+    separation_date: (employee.separation_date || "").slice(0, 10),
+    employment_status_name: employee.employment_status_name || "",
+    separation_cause: employee.separation_cause || "",
+    eligibility: employee.eligibility || "",
+    ...overrides,
+  });
+
+  const handleFieldSave = async () => {
+    if (!activeField || savingField) {
+      return;
+    }
+
+    const field = activeField;
+
+    setSavingField(true);
+
+    try {
+      const editedValues =
+        field === "full_name"
+          ? {
+              first_name: nameDraft.first_name,
+              middle_name: nameDraft.middle_name,
+              last_name: nameDraft.last_name,
+            }
+          : { [field]: fieldDraft };
+
+      await updateContractEmployee(employeeId, buildContractPayload(editedValues));
+
+      // Re-fetch so the UI shows the stored (cleaned) values.
+      const refreshed = await getContractEmployeeById(employeeId);
+      setEmployee(refreshed);
+
+      cancelFieldEdit();
+
+      setSuccessConfig({
+        title: "Changes Saved",
+        message: "The contract record has been updated successfully.",
+        onClose: null,
+      });
+      setShowSuccessModal(true);
+    } catch (err) {
+      if (err.fields) {
+        // Server-side validation failures carry a fields map —
+        // summarize the first message; anything else alerts.
+        const firstField = Object.keys(err.fields)[0];
+        const firstMessage = firstField
+          ? `${firstField}: ${err.fields[firstField]}`
+          : "";
+        alert(`Failed to save changes: ${firstMessage || err.message}`);
+      } else {
+        alert(`Failed to save changes: ${err.message}`);
+      }
+    } finally {
+      setSavingField(false);
+    }
+  };
+
+  // SexRadio fires onSelect(name, value) — map it into the draft.
+  const handleSexDraftSelect = (name, value) => {
+    setFieldDraft(value);
+  };
+
+  // ComboField fires onSelect(name, value); the draft just carries
+  // the selected value.
+  const handleComboDraftSelect = (name, value) => {
+    setFieldDraft(value);
+  };
+
+  // DatePicker fires onChange({ target: { name, value } }).
+  const handleDateDraftChange = (e) => {
+    setFieldDraft(e.target.value);
+  };
+
+  // Enter saves, Escape cancels (for text/date inputs).
+  const handleFieldEditorKeyDown = (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      handleFieldSave();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      cancelFieldEdit();
+    }
+  };
+
+  // Full Name row: Enter saves all three name inputs at once.
+  const handleNameEditorKeyDown = (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      handleFieldSave();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      cancelFieldEdit();
+    }
+  };
+
+  // Eligibility textarea: Ctrl+Enter saves so newlines still work;
+  // Escape still cancels.
+  const handleEligibilityEditorKeyDown = (event) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      handleFieldSave();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      cancelFieldEdit();
+    }
+  };
+
   /*
   =========================================================
-  SAVE CHANGES — PUT /employees/contract/:id, then refresh
-  the local record from the response.
+  DELETE — mirrors the employee profile flow: confirm first
+  (type-to-confirm "trash"), soft-delete via the shared
+  personnel endpoint, then success modal + navigate back.
   =========================================================
   */
 
-  const [saving, setSaving] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deletingRecord, setDeletingRecord] = useState(false);
+
+  /*
+  =========================================================
+  SHARED SUCCESS MODAL
+  =========================================================
+  */
+
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [successConfig, setSuccessConfig] = useState({ title: "", message: "", onClose: null });
 
   const fullName = employee
     ? [employee.first_name, employee.middle_name, employee.last_name]
@@ -128,108 +329,92 @@ export default function ContractServiceProfile() {
         .join(" ")
     : "";
 
-  const handleSave = async () => {
-    setSaving(true);
+  /*
+  =========================================================
+  EXPORT — reuses the employee personal-information export
+  with this contract record's data mapped onto the field
+  names the export helpers read (no hard-coded values).
+  =========================================================
+  */
+
+  const exportRecord = employee
+    ? {
+        ...employee,
+        civil_status_code: employee.civil_status,
+        citizenship_code: employee.citizenship,
+        tin: employee.tin_id,
+        email_address: employee.email,
+        mobile_number: employee.contact_number,
+      }
+    : null;
+
+  const handleExportPersonalCSV = () => {
+    if (exportRecord) exportEmployeePersonalCSV(exportRecord);
+  };
+
+  const handleExportPersonalPDF = () => {
+    if (exportRecord) exportEmployeePersonalPDF(exportRecord);
+  };
+
+  /*
+  =========================================================
+  DELETE
+  =========================================================
+  */
+
+  const handleDelete = () => {
+    setShowDeleteConfirm(true);
+  };
+
+  const confirmDelete = async () => {
+    setDeletingRecord(true);
 
     try {
-      await updateContractEmployee(employeeId, editedEmployee);
+      // Contracts are personnel rows, so the shared endpoint applies —
+      // soft delete sends the record to the Trash Bin (restorable there).
+      await deleteEmployee(employeeId);
 
-      // Apply the edits locally — no reload needed.
-      setEmployee((previous) => ({
-        ...previous,
-        ...editedEmployee,
-        full_name: [
-          editedEmployee.first_name,
-          editedEmployee.middle_name,
-          editedEmployee.last_name,
-        ]
-          .filter(Boolean)
-          .join(" "),
-      }));
-      setIsEditing(false);
+      setShowDeleteConfirm(false);
+
+      setSuccessConfig({
+        title: "Contract Record Deleted",
+        message: "The contract record has been deleted successfully.",
+        onClose: () => navigate("/contract-of-service"),
+      });
+      setShowSuccessModal(true);
     } catch (err) {
-      alert(`Failed to save: ${err.message}`);
-    } finally {
-      setSaving(false);
+      alert(`Failed to delete contract record: ${err.message}`);
+
+      setDeletingRecord(false);
+
+      setShowDeleteConfirm(false);
     }
   };
 
   /*
   =========================================================
-  DISPLAY VALUE
+  DISPLAY VALUES — view mode. Empty values render the same
+  "Not specified" marker the employee profile uses.
   =========================================================
   */
 
   const displayValue = (field) => {
-    const source = isEditing ? editedEmployee : employee || {};
-    const value = source[field];
+    const value = (employee || {})[field];
 
     return value || <NotSpecified />;
   };
 
-  /*
-  =========================================================
-  INPUT
-  =========================================================
-  */
+  const displayDate = (field) => {
+    const value = (employee || {})[field];
+    if (!value) return <NotSpecified />;
 
-const renderInput = (field, type = "text") => {
-  if (type === "date") {
-    return (
-      <DatePicker
-        value={editedEmployee[field] || ""}
-        onChange={(value) => handleChange(field, value)}
-      />
-    );
-  }
-
-  if (type === "textarea") {
-    return (
-      <textarea
-        value={editedEmployee[field] || ""}
-        onChange={(event) => handleChange(field, event.target.value)}
-        className="contract-profile-textarea"
-        rows={4}
-      />
-    );
-  }
-
-  return (
-    <input
-      type={type}
-      value={editedEmployee[field] || ""}
-      onChange={(event) => handleChange(field, event.target.value)}
-      className="contract-profile-input"
-    />
-  );
-};
-
-  /*
-  =========================================================
-  SELECT
-  =========================================================
-  */
-
-  const renderSelect = (field, options) => (
-    <select
-      value={editedEmployee[field] || ""}
-      onChange={(event) => handleChange(field, event.target.value)}
-      className="contract-profile-input"
-    >
-      <option value="">Select</option>
-
-      {options.map((option) => (
-        <option key={option} value={option}>
-          {cleanDisplayLabel(option)}
-        </option>
-      ))}
-    </select>
-  );
+    return formatDisplayDate(value) || value;
+  };
 
   // ── LOADING / ERROR / NOT FOUND ──
   if (loading) {
     return (
-      <div className="contract-service-profile">
+      <div className="employee-profile">
         <LoadStateMessage variant="loading" title="Loading contract record..." />
       </div>
     );
@@ -237,13 +422,13 @@ const renderInput = (field, type = "text") => {
 
   if (error || !employee) {
     return (
-      <div className="contract-service-profile">
+      <div className="employee-profile">
         <button
           type="button"
-          className="contract-back-button"
+          className="profile-back-button"
           onClick={() => navigate("/contract-of-service")}
         >
-          <ArrowLeft size={18} />
+          <ArrowLeft size={22} />
           Back to Contract of Service
         </button>
 
@@ -264,237 +449,398 @@ const renderInput = (field, type = "text") => {
         </title>
       </Helmet>
 
-      <div className="contract-service-profile">
+      <div className="employee-profile">
         {/* =================================================
-            BACK BUTTON
-        ================================================= */}
-
-        <button
-          type="button"
-          className="contract-back-button"
-          onClick={() => navigate("/contract-of-service")}
-        >
-          <ArrowLeft size={18} />
-          Back to Contract of Service
-        </button>
-
-        {/* =================================================
-            PROFILE HEADER
+            PROFILE HEADER (back tab sits on the card's
+            top-right edge, same as the employee profile)
         ================================================= */}
 
         <ContractServiceProfileHeader
-          employee={{
-            ...employee,
-            fullName,
-          }}
-          isEditing={isEditing}
-          onEdit={handleEdit}
-          onCancel={handleCancel}
+          fullName={fullName}
+          statusText={employee.employment_status_name}
+          hiredText={
+            employee.engagement_date
+              ? `Hired ${formatDisplayDate(employee.engagement_date) || employee.engagement_date}`
+              : ""
+          }
+          actionsDisabled={Boolean(activeField)}
+          onExportCSV={handleExportPersonalCSV}
+          onExportPDF={handleExportPersonalPDF}
+          onDelete={handleDelete}
+          onBack={() => navigate("/contract-of-service")}
         />
 
         {/* =================================================
             PROFILE INFORMATION
         ================================================= */}
 
-        <div className="contract-profile-grid">
-          {/* =================================================
-              PERSONAL INFORMATION
-          ================================================= */}
+        <div className="personal-info-content">
+          <div className="profile-grid">
+            {/* =================================================
+                PERSONAL INFORMATION
+            ================================================= */}
 
-          <section className="contract-info-card">
-            <div className="contract-card-header">
-              <h2>Personal Information</h2>
-            </div>
+            <InfoCard title="Personal Information">
+              <EditableRow
+                label="Full Name"
+                active={isNameEditing}
+                saving={savingField}
+                pencilLabel="Edit name"
+                hideLabelWhenEditing
+                onActivate={() => handleFieldActivate("full_name")}
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+                onEditorKeyDown={handleNameEditorKeyDown}
+              >
+                {isNameEditing ? (
+                  <div className="editable-name-inputs">
+                    <label className="editable-name-field">
+                      <span className="editable-name-label">First Name</span>
+                      <input
+                        name="first_name"
+                        value={nameDraft.first_name}
+                        onChange={(e) => handleNameDraftChange("first_name", e.target.value)}
+                        aria-label="First name"
+                      />
+                    </label>
+                    <label className="editable-name-field">
+                      <span className="editable-name-label">Middle Name</span>
+                      <input
+                        name="middle_name"
+                        value={nameDraft.middle_name}
+                        onChange={(e) => handleNameDraftChange("middle_name", e.target.value)}
+                        aria-label="Middle name"
+                      />
+                    </label>
+                    <label className="editable-name-field">
+                      <span className="editable-name-label">Last Name</span>
+                      <input
+                        name="last_name"
+                        value={nameDraft.last_name}
+                        onChange={(e) => handleNameDraftChange("last_name", e.target.value)}
+                        aria-label="Last name"
+                      />
+                    </label>
+                  </div>
+                ) : (
+                  fullName || <NotSpecified />
+                )}
+              </EditableRow>
 
-            <div className="contract-card-body">
-              {!isEditing ? (                <ContractInfoRow
-                  label="Full Name"
-                  field="fullName"
-                  isEditing={isEditing}
-                  displayValue={() => fullName || <NotSpecified />}
-                  renderInput={renderInput}
-                />
-              ) : (
-                <>
-                  <ContractInfoRow
-                    label="First Name"
-                    field="first_name"
-                    isEditing={isEditing}
-                    displayValue={displayValue}
-                    renderInput={renderInput}
-                  />
-
-                  <ContractInfoRow
-                    label="Middle Name"
-                    field="middle_name"
-                    isEditing={isEditing}
-                    displayValue={displayValue}
-                    renderInput={renderInput}
-                  />
-                  <ContractInfoRow
-                    label="Last Name"
-                    field="last_name"
-                    isEditing={isEditing}
-                    displayValue={displayValue}
-                    renderInput={renderInput}
-                  />
-                </>
-              )}
-
-              <ContractInfoRow
+              <EditableRow
                 label="Sex"
-                field="sex"
-                options={["Male", "Female"]}
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderSelect={renderSelect}
-              />
+                active={isFieldActive("sex")}
+                saving={savingField}
+                onActivate={() => handleFieldActivate("sex", employee.sex)}
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+              >
+                {isFieldActive("sex") ? (
+                  <SexRadio
+                    name="sex"
+                    value={fieldDraft}
+                    onSelect={handleSexDraftSelect}
+                  />
+                ) : (
+                  displayValue("sex")
+                )}
+              </EditableRow>
 
-              <ContractInfoRow
+              <EditableRow
                 label="Date of Birth"
-                field="date_of_birth"
-                type="date"
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderInput={renderInput}
-              />
+                active={isFieldActive("date_of_birth")}
+                saving={savingField}
+                onActivate={() =>
+                  handleFieldActivate("date_of_birth", (employee.date_of_birth || "").slice(0, 10))
+                }
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+                onEditorKeyDown={handleFieldEditorKeyDown}
+              >
+                {isFieldActive("date_of_birth") ? (
+                  <DatePicker
+                    name="date_of_birth"
+                    value={fieldDraft}
+                    onChange={handleDateDraftChange}
+                    allowClear
+                  />
+                ) : (
+                  displayDate("date_of_birth")
+                )}
+              </EditableRow>
 
-              <ContractInfoRow
+              <EditableRow
                 label="Civil Status"
-                field="civil_status"
-                options={["Single", "Married", "Widowed", "Separated", "Divorced"]}
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderSelect={renderSelect}
-              />
+                active={isFieldActive("civil_status")}
+                saving={savingField}
+                onActivate={() => handleFieldActivate("civil_status", employee.civil_status)}
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+              >
+                {isFieldActive("civil_status") ? (
+                  <ComboField
+                    label="Civil Status"
+                    name="civil_status"
+                    value={fieldDraft}
+                    onSelect={handleComboDraftSelect}
+                    options={CIVIL_STATUS_OPTIONS}
+                  />
+                ) : (
+                  displayValue("civil_status")
+                )}
+              </EditableRow>
 
-              <ContractInfoRow
+              <EditableRow
                 label="TIN ID"
-                field="tin_id"
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderInput={renderInput}
-              />
+                active={isFieldActive("tin_id")}
+                saving={savingField}
+                onActivate={() => handleFieldActivate("tin_id", employee.tin_id)}
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+                onEditorKeyDown={handleFieldEditorKeyDown}
+              >
+                {isFieldActive("tin_id") ? (
+                  <input
+                    type="text"
+                    value={fieldDraft}
+                    onChange={(e) => setFieldDraft(e.target.value)}
+                    placeholder="Enter TIN ID"
+                  />
+                ) : (
+                  displayValue("tin_id")
+                )}
+              </EditableRow>
 
-              <ContractInfoRow
+              <EditableRow
                 label="Eligibility"
-                field="eligibility"
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderInput={renderInput}
-              />
-            </div>
-          </section>
+                active={isFieldActive("eligibility")}
+                saving={savingField}
+                onActivate={() => handleFieldActivate("eligibility", employee.eligibility)}
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+                onEditorKeyDown={handleEligibilityEditorKeyDown}
+              >
+                {isFieldActive("eligibility") ? (
+                  <AutoGrowTextarea
+                    value={fieldDraft}
+                    onChange={(e) => setFieldDraft(e.target.value)}
+                    placeholder="Enter eligibility"
+                  />
+                ) : (
+                  displayValue("eligibility")
+                )}
+              </EditableRow>
+            </InfoCard>
 
           {/* =================================================
               CONTRACT INFORMATION
           ================================================= */}
 
-          <section className="contract-info-card">
-            <div className="contract-card-header">
-              <h2>Contract Information</h2>
-            </div>
-
-            <div className="contract-card-body">
-              <ContractInfoRow
+            <InfoCard title="Contract Information">
+              <EditableRow
                 label="Date Hired"
-                field="engagement_date"
-                type="date"
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderInput={renderInput}
-              />
+                active={isFieldActive("engagement_date")}
+                saving={savingField}
+                onActivate={() =>
+                  handleFieldActivate("engagement_date", (employee.engagement_date || "").slice(0, 10))
+                }
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+                onEditorKeyDown={handleFieldEditorKeyDown}
+              >
+                {isFieldActive("engagement_date") ? (
+                  <DatePicker
+                    name="engagement_date"
+                    value={fieldDraft}
+                    onChange={handleDateDraftChange}
+                    allowClear
+                  />
+                ) : (
+                  displayDate("engagement_date")
+                )}
+              </EditableRow>
 
-              <ContractInfoRow
+              <EditableRow
                 label="Date of Separation"
-                field="separation_date"
-                type="date"
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderInput={renderInput}
-              />
+                active={isFieldActive("separation_date")}
+                saving={savingField}
+                onActivate={() =>
+                  handleFieldActivate("separation_date", (employee.separation_date || "").slice(0, 10))
+                }
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+                onEditorKeyDown={handleFieldEditorKeyDown}
+              >
+                {isFieldActive("separation_date") ? (
+                  <DatePicker
+                    name="separation_date"
+                    value={fieldDraft}
+                    onChange={handleDateDraftChange}
+                    allowClear
+                  />
+                ) : (
+                  displayDate("separation_date")
+                )}
+              </EditableRow>
 
-              <ContractInfoRow
+              <EditableRow
                 label="Status"
-                field="employment_status_name"
-                options={["Job Order", "Contract of Service"]}
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderSelect={renderSelect}
-              />
+                active={isFieldActive("employment_status_name")}
+                saving={savingField}
+                onActivate={() =>
+                  handleFieldActivate("employment_status_name", employee.employment_status_name)
+                }
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+              >
+                {isFieldActive("employment_status_name") ? (
+                  <ComboField
+                    label="Status"
+                    name="employment_status_name"
+                    value={fieldDraft}
+                    onSelect={handleComboDraftSelect}
+                    options={CONTRACT_STATUS_OPTIONS}
+                  />
+                ) : (
+                  displayValue("employment_status_name")
+                )}
+              </EditableRow>
 
-              <ContractInfoRow
+              <EditableRow
                 label="Reason for Separation"
-                field="separation_cause"
-                options={[
-                  "Resignation",
-                  "Did Not Renew Contract",
-                  "Termination",
-                ]}
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderSelect={renderSelect}
-              />
-            </div>
-          </section>
+                active={isFieldActive("separation_cause")}
+                saving={savingField}
+                onActivate={() =>
+                  handleFieldActivate("separation_cause", employee.separation_cause)
+                }
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+              >
+                {isFieldActive("separation_cause") ? (
+                  <ComboField
+                    label="Reason for Separation"
+                    name="separation_cause"
+                    value={fieldDraft}
+                    onSelect={handleComboDraftSelect}
+                    options={SEPARATION_CAUSE_OPTIONS}
+                  />
+                ) : (
+                  displayValue("separation_cause")
+                )}
+              </EditableRow>
+            </InfoCard>
 
           {/* =================================================
               CONTACT INFORMATION
           ================================================= */}
 
-          <section className="contract-info-card">
-            <div className="contract-card-header">
-              <h2>Contact Information</h2>
-            </div>
-
-            <div className="contract-card-body">
-              <ContractInfoRow
+            <InfoCard title="Contact Information">
+              <EditableRow
                 label="Email"
-                field="email"
-                type="email"
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderInput={renderInput}
-              />
+                active={isFieldActive("email")}
+                saving={savingField}
+                onActivate={() => handleFieldActivate("email", employee.email)}
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+                onEditorKeyDown={handleFieldEditorKeyDown}
+              >
+                {isFieldActive("email") ? (
+                  <input
+                    type="email"
+                    value={fieldDraft}
+                    onChange={(e) => setFieldDraft(e.target.value)}
+                    placeholder="Enter email"
+                  />
+                ) : (
+                  displayValue("email")
+                )}
+              </EditableRow>
 
-              <ContractInfoRow
+              <EditableRow
                 label="Phone Number"
-                field="contact_number"
-                type="tel"
-                isEditing={isEditing}
-                displayValue={displayValue}
-                renderInput={renderInput}
-              />
-            </div>
-          </section>
+                active={isFieldActive("contact_number")}
+                saving={savingField}
+                onActivate={() => handleFieldActivate("contact_number", employee.contact_number)}
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+                onEditorKeyDown={handleFieldEditorKeyDown}
+              >
+                {isFieldActive("contact_number") ? (
+                  <input
+                    type="tel"
+                    value={fieldDraft}
+                    onChange={(e) => setFieldDraft(e.target.value)}
+                    placeholder="Enter phone number"
+                  />
+                ) : (
+                  displayValue("contact_number")
+                )}
+              </EditableRow>
+            </InfoCard>
+          </div>
         </div>
 
-        {/* =================================================
-            SAVE / CANCEL
-            ONLY VISIBLE IN EDIT MODE
-        ================================================= */}
-
-        {isEditing && (
-          <div className="contract-save-container">
-            <button
-              type="button"
-              className="contract-cancel-button"
-              onClick={handleCancel}
-            >
-              Cancel
-            </button>
-
-            <button
-              type="button"
-              className="contract-save-button"
-              onClick={handleSave}
-              disabled={saving}
-            >
-              {saving ? "Saving…" : "Save Changes"}
-            </button>
-          </div>
-        )}
       </div>
+
+      {/* =================================================
+          EDIT-AWAY CONFIRMATION
+          Shown when the user clicks outside an open field editor.
+      ================================================= */}
+
+      <ConfirmDialog
+        open={showEditAwayDialog}
+        title="Discard changes?"
+        message="You have unsaved edits in this field. Discard them, or go back to finish saving."
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        danger={true}
+        onConfirm={cancelFieldEdit}
+        onCancel={() => setShowEditAwayDialog(false)}
+      />
+
+      {/* =================================================
+          DELETE CONFIRMATION — type-to-confirm
+      ================================================= */}
+
+      <ArchiveConfirmDialog
+        open={showDeleteConfirm}
+        count={1}
+        itemLabel="contract record"
+        itemLabelPlural="contract records"
+        title="Move this contract record to Trash?"
+        bodyText={
+          <>
+            This will move the contract record to the Trash Bin. The record
+            and its related data will be excluded from all active lists, but
+            you can restore it — or delete it permanently — from there.
+          </>
+        }
+        confirmWord="trash"
+        confirmLabel="Move to Trash"
+        badgeLabel="Trash"
+        busyLabel="Moving to Trash…"
+        actionType="delete"
+        busy={deletingRecord}
+        personName={fullName}
+        personLabel="Contract Employee"
+        onConfirm={confirmDelete}
+        onCancel={() => setShowDeleteConfirm(false)}
+      />
+
+      {/* =====================================================
+          SHARED SUCCESS MODAL
+      ===================================================== */}
+
+      <SuccessModal
+        open={showSuccessModal}
+        title={successConfig.title}
+        message={successConfig.message}
+        autoCloseMs={2000}
+        onClose={() => {
+          if (successConfig.onClose) successConfig.onClose();
+          setShowSuccessModal(false);
+        }}
+      />
     </>
   );
 }
