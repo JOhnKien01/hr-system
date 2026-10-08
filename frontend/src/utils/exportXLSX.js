@@ -7,6 +7,8 @@ const SUBHEADER_BG = "D6E4F0";
 const SUBHEADER_FG = "1A3C6E";
 const ZEBRA_ODD = "F4F6FA";
 const BORDER_COLOR = "CCD0E0";
+// Fixed height for wrapped text lines in data rows (Excel won't autofit).
+const LINE_HEIGHT = 15;
 
 function columnLetter(idx) {
   let out = "";
@@ -60,6 +62,8 @@ function textCell(value) {
   return cell;
 }
 
+// Identifiers (TIN, item/plantilla numbers, codes) are forced to text so
+// Excel never shows scientific notation or strips leading zeros.
 function identifierCell(value) {
   const cell = { v: String(value ?? ""), t: "s", z: "@" };
   return cell;
@@ -72,54 +76,92 @@ const IDENTIFIER_KEYS = new Set([
   "position_code",
   "item_number",
   "area_code",
+  "mobile_number",
+  "area_type_code",
+  "position_level_initial",
+  "p_pa_attribute",
 ]);
 
 function cellForField(employee, field) {
   const raw = field.get ? field.get(employee) : employee?.[field.key];
   if (raw === null || raw === undefined || raw === "") return textCell("");
   const key = field.key;
-  if (IDENTIFIER_KEYS.has(key)) return identifierCell(raw);
+  if (field.isIdentifier || IDENTIFIER_KEYS.has(key)) return identifierCell(raw);
   if (typeof raw === "number" || (typeof raw === "string" && /^\d+$/.test(raw) && key !== "plantilla_year" && key !== "step")) {
     return identifierCell(raw);
   }
   return textCell(String(raw));
 }
 
+// Full Employee Data: every field the employee API actually returns, grouped
+// into the same sections the detail reports use. Widths are FIXED (column
+// config, not longest-content autofit); long values wrap.
+const SECTION = {
+  PERSONAL: "Personal Information",
+  EMPLOYMENT: "Employment Information",
+  POSITION: "Position Information",
+  ASSIGNMENT: "Assignment Information",
+  CAREER: "Career / Service Information",
+};
+
 const FULL_DETAILS_COLUMNS = [
-  { key: "__seq__", label: "No.", width: { min: 5, max: 7 } },
-  { key: "operating_unit_name", label: "OFFICE / AREA", section: "ASSIGNMENT" },
-  { key: "plantilla_item_no", label: "PLANTILLA ITEM NUMBER", section: "POSITION", isIdentifier: true },
-  { key: "position_title", label: "POSITION TITLE", section: "POSITION" },
-  { key: "salary_grade", label: "SG", section: "POSITION" },
-  { key: "step", label: "STEP", section: "POSITION" },
-  { key: "position_code", label: "CODE", section: "POSITION", isIdentifier: true },
-  { key: "employment_type", label: "TYPE", section: "POSITION" },
-  { key: "position_level_name", label: "LEVEL", section: "POSITION" },
-  { key: "p_pa_attribute", label: "P/A ATTRIBUTE", section: "POSITION" },
-  { key: "place_name", label: "PLACE OF ASSIGNMENT", section: "ASSIGNMENT" },
-  { key: "full_name", label: "NAME OF INCUMBENT", get: formatEmployeeName, section: "EMPLOYEE" },
-  { key: "sex", label: "SEX", section: "EMPLOYEE" },
-  { key: "date_of_birth", label: "DATE OF BIRTH", section: "EMPLOYEE" },
-  { key: "tin", label: "TIN", section: "EMPLOYEE", isIdentifier: true },
-  { key: "origin_appointment", label: "DATE OF ORIGINAL APPOINTMENT", section: "EMPLOYMENT" },
-  { key: "last_promotion", label: "DATE OF LAST PROMOTION", section: "EMPLOYMENT" },
-  { key: "employment_status_name", label: "STATUS", section: "EMPLOYMENT" },
-  { key: "eligibility", label: "ELIGIBILITY", section: "EMPLOYMENT" },
+  // ── Personal ──────────────────────────────────────────────
+  { key: "__seq__", label: "No.", width: 6 },
+  { key: "employee_id", label: "EMPLOYEE ID", width: 12, section: SECTION.PERSONAL, isIdentifier: true },
+  { key: "full_name", label: "FULL NAME", width: 26, section: SECTION.PERSONAL, get: formatEmployeeName },
+  { key: "last_name", label: "LAST NAME", width: 15, section: SECTION.PERSONAL },
+  { key: "first_name", label: "FIRST NAME", width: 15, section: SECTION.PERSONAL },
+  { key: "middle_name", label: "MIDDLE NAME", width: 14, section: SECTION.PERSONAL },
+  { key: "sex", label: "SEX", width: 8, section: SECTION.PERSONAL },
+  { key: "date_of_birth", label: "DATE OF BIRTH", width: 14, section: SECTION.PERSONAL },
+  { key: "civil_status_code", label: "CIVIL STATUS", width: 12, section: SECTION.PERSONAL },
+  { key: "citizenship_code", label: "CITIZENSHIP", width: 12, section: SECTION.PERSONAL },
+  { key: "tin", label: "TIN", width: 15, section: SECTION.PERSONAL, isIdentifier: true },
+  { key: "email_address", label: "EMAIL ADDRESS", width: 26, section: SECTION.PERSONAL },
+  { key: "mobile_number", label: "MOBILE NUMBER", width: 15, section: SECTION.PERSONAL, isIdentifier: true },
+  { key: "residential_address", label: "RESIDENTIAL ADDRESS", width: 30, section: SECTION.PERSONAL },
+
+  // ── Employment (Appointment) ──────────────────────────────
+  { key: "employment_type", label: "EMPLOYMENT TYPE", width: 15, section: SECTION.EMPLOYMENT },
+  { key: "employment_status_name", label: "EMPLOYMENT STATUS", width: 18, section: SECTION.EMPLOYMENT },
+  { key: "eligibility", label: "ELIGIBILITY", width: 22, section: SECTION.EMPLOYMENT },
+  { key: "origin_appointment", label: "DATE OF ORIGINAL APPOINTMENT", width: 24, section: SECTION.EMPLOYMENT },
+  { key: "salary", label: "MONTHLY SALARY", width: 15, section: SECTION.EMPLOYMENT },
+  { key: "step", label: "STEP", width: 6, section: SECTION.EMPLOYMENT },
+  { key: "separation_date", label: "SEPARATION DATE", width: 14, section: SECTION.EMPLOYMENT },
+  { key: "separation_cause", label: "SEPARATION CAUSE", width: 22, section: SECTION.EMPLOYMENT },
+
+  // ── Position (Plantilla) ──────────────────────────────────
+  { key: "position_title", label: "POSITION TITLE", width: 26, section: SECTION.POSITION },
+  { key: "position_code", label: "POSITION CODE", width: 13, section: SECTION.POSITION, isIdentifier: true },
+  { key: "plantilla_item_no", label: "PLANTILLA ITEM NUMBER", width: 26, section: SECTION.POSITION, isIdentifier: true },
+  { key: "item_number", label: "ITEM NO.", width: 10, section: SECTION.POSITION, isIdentifier: true },
+  { key: "plantilla_year", label: "PLANTILLA YEAR", width: 12, section: SECTION.POSITION },
+  { key: "salary_grade", label: "SALARY GRADE", width: 12, section: SECTION.POSITION },
+  { key: "position_level_name", label: "POSITION LEVEL", width: 16, section: SECTION.POSITION },
+  { key: "designation", label: "DESIGNATION", width: 22, section: SECTION.POSITION },
+  { key: "p_pa_attribute", label: "P/A ATTRIBUTE", width: 15, section: SECTION.POSITION },
+
+  // ── Assignment ────────────────────────────────────────────
+  { key: "operating_unit_name", label: "OPERATING UNIT", width: 26, section: SECTION.ASSIGNMENT },
+  { key: "place_name", label: "PLACE OF ASSIGNMENT", width: 26, section: SECTION.ASSIGNMENT },
+  { key: "area_name", label: "AREA", width: 15, section: SECTION.ASSIGNMENT },
+  { key: "area_code", label: "AREA CODE", width: 10, section: SECTION.ASSIGNMENT, isIdentifier: true },
+  { key: "area_type_name", label: "AREA TYPE", width: 12, section: SECTION.ASSIGNMENT },
+
+  // ── Career / Service ──────────────────────────────────────
+  { key: "last_promotion", label: "DATE OF LAST PROMOTION", width: 22, section: SECTION.CAREER },
+  { key: "last_promotion_designation", label: "LAST PROMOTION DESIGNATION", width: 24, section: SECTION.CAREER },
 ];
 
 function buildSheetData(employees) {
-  const sectionLabels = FULL_DETAILS_COLUMNS.map((c) => c.section || "");
   const rows = [];
 
-  rows.push(FULL_DETAILS_COLUMNS.map((c) => {
-    const cell = textCell(c.label);
-    return headerStyle(cell);
-  }));
+  rows.push(FULL_DETAILS_COLUMNS.map((c) => headerStyle(textCell(c.label))));
 
-  rows.push(FULL_DETAILS_COLUMNS.map((c, i) => {
-    const cell = textCell(sectionLabels[i] || "");
-    if (sectionLabels[i]) return subHeaderStyle(cell);
-    return headerStyle(cell);
+  rows.push(FULL_DETAILS_COLUMNS.map((c) => {
+    const cell = textCell(c.section || "");
+    return c.section ? subHeaderStyle(cell) : headerStyle(cell);
   }));
 
   employees.forEach((employee, idx) => {
@@ -131,46 +173,38 @@ function buildSheetData(employees) {
   return rows;
 }
 
-function computeColumnWidths(rows, columns) {
-  const colCount = rows[0].length;
-  const widths = new Array(colCount).fill(0);
-
-  for (let c = 0; c < colCount; c++) {
-    let maxLen = columns[c].label.length;
-    for (let r = 0; r < rows.length; r++) {
-      const val = String(rows[r][c]?.v ?? "");
-      const lines = val.split("\n");
-      for (const line of lines) {
-        if (line.length > maxLen) maxLen = line.length;
-      }
+function estimatedLines(value, width) {
+  const charsPerLine = Math.max(1, Math.round(width * 0.9));
+  let lines = 1;
+  let len = 0;
+  for (const word of String(value ?? "").split(/\s+/).filter(Boolean)) {
+    if (len && len + 1 + word.length <= charsPerLine) {
+      len += 1 + word.length;
+      continue;
     }
-    const min = columns[c].width?.min ?? 8;
-    const max = columns[c].width?.max ?? 45;
-    widths[c] = Math.max(min, Math.min(max, maxLen + 2));
+    if (len) lines++;
+    lines += Math.floor((word.length - 1) / charsPerLine);
+    len = ((word.length - 1) % charsPerLine) + 1;
   }
-  return widths;
+  return lines;
 }
 
-function autoSizeRows(ws, rows, colWidths) {
-  const rowCount = rows.length;
-  for (let r = 0; r < rowCount; r++) {
+function sizeRows(ws, rows, colCount) {
+  const cols = FULL_DETAILS_COLUMNS;
+  for (let r = 0; r < rows.length; r++) {
     let maxLines = 1;
-    for (let c = 0; c < colWidths.length; c++) {
+    for (let c = 0; c < colCount; c++) {
       const cell = ws[XLSX.utils.encode_cell({ c, r })];
-      if (!cell || !cell.v) continue;
-      const val = String(cell.v);
-      const width = colWidths[c] * 7;
-      const charsPerLine = Math.max(1, Math.floor(width / 7));
-      const lines = val.length / charsPerLine;
-      if (lines > maxLines) maxLines = lines;
+      if (!cell || cell.v === undefined || cell.v === null) continue;
+      maxLines = Math.max(maxLines, estimatedLines(cell.v, cols[c].width));
     }
-    const height = Math.min(200, Math.max(15, maxLines * 15 + 4));
     ws["!rows"] = ws["!rows"] || [];
-    ws["!rows"][r] = { hpt: height };
+    const isHeader = r < 2;
+    ws["!rows"][r] = { hpt: isHeader ? 32 : Math.max(15, maxLines * LINE_HEIGHT) };
   }
 }
 
-function exportFullDetailsXLSX(employees = [], { fileName } = {}) {
+export function exportFullDetailsXLSX(employees = []) {
   if (!employees || employees.length === 0) {
     alert("No employee data available for export.");
     return;
@@ -191,19 +225,19 @@ function exportFullDetailsXLSX(employees = [], { fileName } = {}) {
     return;
   }
 
-  const columns = FULL_DETAILS_COLUMNS;
-  const colWidths = computeColumnWidths(sheetData, columns);
-  ws["!cols"] = colWidths.map((w) => ({ wch: w }));
+  // Fixed column widths only — never autofit from content.
+  ws["!cols"] = FULL_DETAILS_COLUMNS.map((c) => ({ wch: c.width }));
 
-  autoSizeRows(ws, sheetData, colWidths);
+  sizeRows(ws, sheetData, FULL_DETAILS_COLUMNS.length);
 
-  const headerRowCount = 2;
-  const dataRowCount = employees.length;
-  ws["!freeze"] = { xSplit: 1, ySplit: headerRowCount };
+  // ponytail: community SheetJS drops freeze panes + pageSetup on write (verify:
+  // pane/pageSetup absent from the emitted sheet XML). Widths, autofilter and
+  // margins DO persist. Swap to xlsx-js-style/ExcelJS if freeze must reach the file.
+  ws["!freeze"] = { xSplit: 1, ySplit: 2 };
 
-  const lastCol = columnLetter(columns.length - 1);
-  const lastRow = headerRowCount + dataRowCount;
-  ws["!autofilter"] = { ref: `A${headerRowCount}:${lastCol}${lastRow}` };
+  const lastCol = columnLetter(FULL_DETAILS_COLUMNS.length - 1);
+  const lastRow = 2 + employees.length;
+  ws["!autofilter"] = { ref: `A1:${lastCol}${lastRow}` };
 
   const pageSetup = {
     orientation: "landscape",
@@ -216,8 +250,7 @@ function exportFullDetailsXLSX(employees = [], { fileName } = {}) {
   ws["!margins"] = pageSetup.margins;
   ws["!pageSetup"] = pageSetup;
 
-  const printRows = Math.min(9999, headerRowCount + dataRowCount);
-  ws["!print"] = { printArea: `A1:${lastCol}${printRows}`, repeatRows: `1:${headerRowCount}` };
+  ws["!print"] = { printArea: `A1:${lastCol}${lastRow}`, repeatRows: "1:2" };
 
   XLSX.utils.book_append_sheet(wb, ws, "Employee Full Details");
 
@@ -227,95 +260,5 @@ function exportFullDetailsXLSX(employees = [], { fileName } = {}) {
   }
 
   const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-  const defaultName = `employees-full-details-${stamp}.xlsx`;
-  XLSX.writeFile(wb, fileName || defaultName, { bookType: "xlsx" });
+  XLSX.writeFile(wb, `employees-full-details-${stamp}.xlsx`, { bookType: "xlsx" });
 }
-
-const CORE_COLUMNS = [
-  { key: "__seq__", label: "No.", width: { min: 4, max: 6 } },
-  { key: "plantilla_item_no", label: "PLANTILLA ITEM NUMBER", isIdentifier: true },
-  { key: "position_title", label: "POSITION TITLE" },
-  { key: "full_name", label: "EMPLOYEE NAME", get: formatEmployeeName },
-  { key: "operating_unit_name", label: "OPERATING UNIT" },
-  { key: "place_name", label: "PLACE OF ASSIGNMENT" },
-  { key: "sex", label: "SEX" },
-  { key: "employment_status_name", label: "STATUS" },
-];
-
-function buildCoreSheetData(employees) {
-  const headerLabels = CORE_COLUMNS.map((c) => c.label);
-  const rows = [headerLabels];
-
-  employees.forEach((employee, idx) => {
-    const row = CORE_COLUMNS.map((c) => {
-      if (c.key === "__seq__") return textCell(idx + 1);
-      const raw = c.get ? c.get(employee) : employee?.[c.key];
-      if (raw === null || raw === undefined || raw === "") return textCell("");
-      if (c.isIdentifier) return identifierCell(raw);
-      return textCell(String(raw));
-    });
-    rows.push(row);
-  });
-
-  return rows;
-}
-
-function exportEmployeeDataOnlyXLSX(employees = [], { fileName } = {}) {
-  if (!employees || employees.length === 0) {
-    alert("No employee data available for export.");
-    return;
-  }
-
-  const wb = XLSX.utils.book_new();
-  const sheetData = buildCoreSheetData(employees);
-
-  if (!sheetData || sheetData.length === 0) {
-    alert("Failed to generate export data.");
-    return;
-  }
-
-  const ws = XLSX.utils.aoa_to_sheet(sheetData, { cellStyles: true });
-
-  if (!ws || Object.keys(ws).length === 0) {
-    alert("Failed to create worksheet.");
-    return;
-  }
-
-  const colWidths = CORE_COLUMNS.map((c) => ({
-    wch: Math.max(c.width?.min ?? 8, Math.min(c.width?.max ?? 40, c.label.length + 4)),
-  }));
-  ws["!cols"] = colWidths;
-
-  const rowCount = sheetData.length;
-  for (let r = 0; r < rowCount; r++) {
-    ws["!rows"] = ws["!rows"] || [];
-    ws["!rows"][r] = { hpt: 18 };
-  }
-
-  ws["!freeze"] = { xSplit: 1, ySplit: 1 };
-  const lastCol = columnLetter(CORE_COLUMNS.length - 1);
-  ws["!autofilter"] = { ref: `A1:${lastCol}${rowCount}` };
-
-  const pageSetup = {
-    orientation: "landscape",
-    fitToWidth: 1,
-    paperSize: 9,
-    margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5 },
-    horizontalCentered: true,
-  };
-  ws["!margins"] = pageSetup.margins;
-  ws["!pageSetup"] = pageSetup;
-
-  XLSX.utils.book_append_sheet(wb, ws, "Employee Data");
-
-  if (!wb.SheetNames || wb.SheetNames.length === 0) {
-    alert("Failed to append worksheet to workbook.");
-    return;
-  }
-
-  const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-  const defaultName = `employees-data-${stamp}.xlsx`;
-  XLSX.writeFile(wb, fileName || defaultName, { bookType: "xlsx" });
-}
-
-export { exportFullDetailsXLSX, exportEmployeeDataOnlyXLSX };

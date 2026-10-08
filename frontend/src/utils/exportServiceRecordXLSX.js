@@ -1,21 +1,20 @@
 import JSZip from "jszip";
 import { formatDisplayDate } from "./date";
+import { cellXml, fetchTemplateBuffer, saveBytes, wrapLines } from "./templateXLSX";
 
-// Template-based Service Record export. The official workbook
-// (public/templates/service-record-template.xlsx) is loaded read-only into memory,
-// its sheet XML is patched cell-by-cell, and the result is saved as a NEW file —
-// so logos, merges, fonts, borders and the certification block are untouched.
+// Service Record export, built by filling the official template
+// (public/templates/service-record-template.xlsx): everything about the look
+// (logos, merges, fonts, borders, certification block) comes from the
+// template — only the white cells below are written per employee.
 //
-// Cell map (from the template):
+// Cell map:
 //   B10 family name · D10 given name · F10 middle name · B13 date of birth
 //   D13 place of birth (not stored by the app → left blank)
 //   rows 22–61 record rows (A From, B To, C Designation, D Status, E Salary,
 //   F Station, G W/O Pay, H Date/Cause) · row 62 note · rows 64–69 certification
 
-const TEMPLATE_URL = `${import.meta.env?.BASE_URL ?? "/"}templates/service-record-template.xlsx`;
-// ponytail: single-sheet template, path hardcoded; resolve via workbook.xml rels if more sheets are added.
 const SHEET_PATH = "xl/worksheets/sheet1.xml";
-const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const TEMPLATE_NAME = "service-record-template.xlsx";
 
 const FIRST_ROW = 22;
 const LAST_ROW = 61;
@@ -23,22 +22,8 @@ const NOTE_ROW = LAST_ROW + 1;
 const COLS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 // Style of the template's example record cells (Times 12, centered, wrapped, bordered).
 const RECORD_STYLE = 33;
-// ponytail: Excel won't auto-fit rows on open, so height is estimated from ~12 chars per
-// default-width column; swap for real font metrics if long values still clip.
 const CHARS_PER_LINE = 12;
 const LINE_HEIGHT = 15.75;
-
-const esc = (value) =>
-  String(value)
-    .replace(/(?![\t\n\r])\p{Cc}/gu, "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-
-const cellXml = (ref, style, text) =>
-  text === "" || text == null
-    ? `<c r="${ref}" s="${style}"/>`
-    : `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${esc(text)}</t></is></c>`;
 
 // Replace the value of an existing template cell, keeping its style.
 function setCell(xml, ref, text) {
@@ -49,23 +34,8 @@ function setCell(xml, ref, text) {
   return xml.replace(pattern, () => cellXml(ref, style, text));
 }
 
-function wrapLines(text) {
-  let lines = 1;
-  let len = 0;
-  for (const word of String(text).split(/\s+/).filter(Boolean)) {
-    if (len && len + 1 + word.length <= CHARS_PER_LINE) {
-      len += 1 + word.length;
-      continue;
-    }
-    if (len) lines++;
-    lines += Math.floor((word.length - 1) / CHARS_PER_LINE);
-    len = ((word.length - 1) % CHARS_PER_LINE) + 1;
-  }
-  return lines;
-}
-
 const recordRowXml = (rowNum, values) => {
-  const lines = Math.max(1, ...values.map(wrapLines));
+  const lines = Math.max(1, ...values.map((value) => wrapLines(value, CHARS_PER_LINE)));
   const cells = COLS.map((col, i) => cellXml(`${col}${rowNum}`, RECORD_STYLE, values[i])).join("");
   return `<row r="${rowNum}" ht="${lines * LINE_HEIGHT}" customHeight="1">${cells}</row>`;
 };
@@ -143,17 +113,11 @@ export async function exportEmployeeServiceRecordsXLSX(employee, serviceRecords)
     return;
   }
   try {
-    const response = await fetch(TEMPLATE_URL);
-    if (!response.ok) throw new Error(`Template not found (${response.status})`);
-    const bytes = await buildServiceRecordXLSX(await response.arrayBuffer(), employee, serviceRecords);
+    const buffer = await fetchTemplateBuffer(TEMPLATE_NAME);
+    const built = await buildServiceRecordXLSX(buffer, employee, serviceRecords);
 
     const name = [fileSafe(employee.first_name), fileSafe(employee.last_name)].filter(Boolean).join("_") || "Employee";
-    const url = URL.createObjectURL(new Blob([bytes], { type: XLSX_MIME }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${name}_Service_Record.xlsx`;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveBytes(built, `${name}_Service_Record.xlsx`);
   } catch (err) {
     console.error("Service Record XLSX export failed:", err);
     alert(`Could not export the Service Record: ${err.message}`);

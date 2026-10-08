@@ -58,6 +58,7 @@ export default function ProfileHeader({
   }, [exportMenuOpen]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- close the dropdown whenever the active tab changes
     setExportMenuOpen(false);
   }, [activeTab]);
 
