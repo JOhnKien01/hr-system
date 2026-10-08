@@ -1493,6 +1493,11 @@ const [promoting, setPromoting] = useState(false);
       {showPromoteForm && (
         <Promote
           employee={employee}
+          currentSalary={
+            (serviceRecords || []).find(
+              (record) => !record.date_to
+            )?.salary
+          }
           initialPromotionType={promotionMode}
           onClose={() => setShowPromoteForm(false)}
           onSubmit={handlePromotion}

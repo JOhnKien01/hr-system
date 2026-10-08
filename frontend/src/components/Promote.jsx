@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { X, UserRound, ArrowUp } from "lucide-react";
+import { X, UserRound, ArrowUp, ChevronDown } from "lucide-react";
 import { cleanDisplayLabel } from "../utils/display";
 import { formatDisplayDate } from "../utils/date";
 
@@ -37,6 +37,16 @@ const salaryLimitMessage = (value) => {
     return "Salary must be at most 99,999,999.99.";
   }
   return "";
+};
+
+// Display-only currency formatting for the step-up before/after preview.
+const formatSalaryAmount = (value) => {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return "";
+  return `₱${num.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 };
 
 // Type-to-filter searchable combo field for Plantilla Item Number — mirrors
@@ -214,6 +224,9 @@ export default function PromoteForm({
   onClose,
   onSubmit,
   minPromotionDate = "",
+  // Current salary from the employee's open service record — used for the
+  // step-up before/after preview. Optional; preview hides when absent.
+  currentSalary,
   // The step-increment entry point opens this form locked to
   // "same-position"; the Promote button opens "new-position".
   // There is no in-form type picker.
@@ -225,11 +238,14 @@ export default function PromoteForm({
   const [error, setError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
 
+  // Opt-in administrative override — normally a step-up is automatic
+  // (current + 1). Expanded only when HR needs to pick a specific step.
+  const [showManualAdjustment, setShowManualAdjustment] = useState(false);
+
   // Promotion Type picker removed — the flow is fixed by the entry
   // point: the Promote button opens new-position, Step Increment opens
   // same-position. promotionType still drives wording and validation.
-  const [promotionType, setPromotionType] =
-    useState(initialPromotionType);
+  const [promotionType] = useState(initialPromotionType);
 
   /* =========================================================
      OFFICE / ENTITY DIVISION
@@ -328,13 +344,19 @@ export default function PromoteForm({
       employee?.step
     );
 
-  // Numeric current step (0 when unknown) — used to offer only higher
-  // steps in the step-increment dropdown and to validate the submit.
+  // Numeric current step (0 when unknown) — a step increment always moves
+  // up exactly one step, and the backend re-validates on submit.
   const currentStepNumber = Number(getEmployeeStep()) || 0;
 
-  // For a step increment, only steps above the employee's current step
-  // are offered — a step increment moves UP the ladder, never down or
-  // sideways. The backend enforces the same rule.
+  // Highest attainable step. Nothing can be granted at/above it.
+  const MAX_STEP = Math.max(...STEP_OPTIONS);
+  const maxStepReached = currentStepNumber >= MAX_STEP;
+
+  // The step a normal step-up lands on: always exactly current + 1.
+  const nextStepNumber = currentStepNumber + 1;
+
+  // Manual step adjustment: only steps above the employee's current step
+  // are offered — it never moves down or sideways, and never past Step 8.
   const availableStepOptions = STEP_OPTIONS.filter(
     (stepOption) => stepOption > currentStepNumber
   );
@@ -347,17 +369,17 @@ export default function PromoteForm({
     ? "Step Increment Employee"
     : "Promote Employee";
   const submitButtonLabel = isStepIncrement
-    ? "Record Step Increment"
+    ? "Confirm Step Up"
     : "Promote Employee";
   const submittingButtonLabel = isStepIncrement
-    ? "Recording..."
+    ? "Confirming..."
     : "Promoting...";
   const effectiveDateLabel = isStepIncrement
     ? "Date of Step Increment"
-    : "Date of Promotion";
+    : "Effective Date of Promotion";
   const effectiveDateErrorLabel = isStepIncrement
     ? "Date of Step Increment."
-    : "Date of Promotion.";
+    : "Effective Date of Promotion.";
   const dateTooEarlyError = isStepIncrement
     ? `Step increment date cannot be earlier than the current record's start date (${minPromotionDate}).`
     : `Promotion date cannot be earlier than the current record's start date (${minPromotionDate}).`;
@@ -537,6 +559,20 @@ export default function PromoteForm({
   // the close button — keeps stale text out of the next open.
   useEffect(() => {
     return () => setOfficeEntityDivision("");
+  }, []);
+
+  // A step increment defaults to exactly one step above the current step —
+  // the normal Step Up flow. Manual adjustment (below) is opt-in. Skipped
+  // at the max step (nothing left to grant) and in the new-position flow.
+  useEffect(() => {
+    if (!isStepIncrement || maxStepReached) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fill-in-once default step for the step-up flow
+    setFormData((previous) =>
+      previous.step
+        ? previous
+        : { ...previous, step: String(nextStepNumber) }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- employee snapshot is stable for the form's lifetime
   }, []);
 
   /* =========================================================
@@ -828,6 +864,20 @@ export default function PromoteForm({
         ),
     }));
 
+    // Office/Entity Division is normally the plantilla's office code — fill
+    // it in when still blank so HR doesn't retype plantilla data. Editable.
+    setOfficeEntityDivision((previous) =>
+      previous.trim()
+        ? previous
+        : getValue(selectedItem?.office_code, "")
+    );
+    setFieldErrors((previous) => {
+      if (!("officeEntityDivision" in previous)) return previous;
+      const next = { ...previous };
+      delete next.officeEntityDivision;
+      return next;
+    });
+
     setError(null);
     setFieldErrors((previous) => {
       if (!("plantillaId" in previous)) return previous;
@@ -843,22 +893,20 @@ export default function PromoteForm({
      while the form is open.
   ========================================================= */
 
-  /* =========================================================
-     SUBMIT
-  ========================================================= */
+/* =========================================================
+     VALIDATION — extracted so the submit button can stay
+     disabled until all required fields are valid.
+   ========================================================= */
 
-  const handleSubmit = async (
-    event
-  ) => {
-    event.preventDefault();
-
-    setError(null);
-
+  const validateForm = () => {
     const nextFieldErrors = {};
 
-    if (!formData.step) {
+    if (maxStepReached) {
       nextFieldErrors.step =
-        "Please choose a Step Increment.";
+        "Maximum step reached.";
+    } else if (!formData.step) {
+      nextFieldErrors.step =
+        "Please choose a Step.";
     } else if (
       promotionType === "same-position" &&
       currentStepNumber > 0 &&
@@ -928,6 +976,22 @@ export default function PromoteForm({
       nextFieldErrors.salary =
         "Salary must be between 0 and 99,999,999.99.";
     }
+
+    return nextFieldErrors;
+  };
+
+  /* =========================================================
+     SUBMIT
+   ========================================================= */
+
+  const handleSubmit = async (
+    event
+  ) => {
+    event.preventDefault();
+
+    setError(null);
+
+    const nextFieldErrors = validateForm();
 
     if (Object.keys(nextFieldErrors).length > 0) {
       setFieldErrors(nextFieldErrors);
@@ -1059,6 +1123,22 @@ export default function PromoteForm({
   const currentStep =
     getEmployeeStep() ||
     "—";
+
+  // The step the preview/confirm shows: the auto-filled next step by
+  // default, or the specific step chosen via Manual Step Adjustment.
+  const effectiveStep = Number(formData.step) || nextStepNumber;
+
+  // Current salary drives the before/after preview — available when the
+  // employee's open service record has an amount.
+  const hasCurrentSalary =
+    currentSalary !== undefined &&
+    currentSalary !== null &&
+    currentSalary !== "" &&
+    Number.isFinite(Number(currentSalary));
+
+  // Form is valid when all required fields pass validation — used to
+  // keep the Confirm button disabled until the form is complete.
+  const formIsValid = Object.keys(validateForm()).length === 0;
 
   /* =========================================================
      LOADING
@@ -1210,6 +1290,18 @@ export default function PromoteForm({
                 </strong>
               </div>
 
+              <div>
+                <span>
+                  Salary
+                </span>
+
+                <strong>
+                  {hasCurrentSalary
+                    ? formatSalaryAmount(currentSalary)
+                    : "—"}
+                </strong>
+              </div>
+
             </div>
 
           </div>
@@ -1245,14 +1337,13 @@ export default function PromoteForm({
 
                     <div>
                       <h3>
-                        Plantilla Information
+                        New Position
                       </h3>
 
                       <p className="promote-section-description">
-                        Type to search by Plantilla Item Number, then select from the dropdown. 
-                        The connected
-                        Plantilla information will
-                        automatically be filled.
+                        Select the new Plantilla Item Number. The position's
+                        details (title, Salary Grade, Type, Level) are filled
+                        in automatically from the plantilla.
                       </p>
                     </div>
 
@@ -1313,7 +1404,8 @@ export default function PromoteForm({
 
                     </div>
 
-                    {/* STEP IS AUTOMATICALLY 1 */}
+                    {/* STEP IS AUTOMATICALLY 1 — a new appointment starts a
+                        fresh step cycle; the previous step is not carried. */}
 
                     <div className="promote-field">
 
@@ -1322,10 +1414,14 @@ export default function PromoteForm({
                       </label>
 
                       <input
-                        type="number"
+                        type="text"
                         value="1"
                         readOnly
                       />
+
+                      <small className="promote-field-hint">
+                        New appointments always start at Step 1.
+                      </small>
 
                     </div>
 
@@ -1362,7 +1458,8 @@ export default function PromoteForm({
                     ) &&
                       !fieldErrors.salary && (
                         <small className="promote-field-hint">
-                          Maximum: 99,999,999.99
+                          No salary schedule is configured — enter the new salary
+                          for the Salary Grade and Step manually.
                         </small>
                       )}
 
@@ -1428,9 +1525,9 @@ export default function PromoteForm({
 
                 </div>
 
-                {/* ASSIGNMENT — Place of Assignment is no longer
-                    auto-filled here; Office/Entity Division is a
-                    user-entered field saved to the service record. */}
+                {/* ASSIGNMENT — filled from the selected plantilla's associated
+                    assignment data (office, unit, P/P/A attribution, place).
+                    Only Office/Entity Division is editable. */}
 
                 <div className="promote-section">
 
@@ -1441,6 +1538,9 @@ export default function PromoteForm({
                         Assignment
                       </h3>
 
+                      <p className="promote-section-description">
+                        Populated automatically from the selected plantilla.
+                      </p>
 
                     </div>
 
@@ -1523,6 +1623,27 @@ export default function PromoteForm({
 
                     </div>
 
+                    <div className="promote-field">
+
+                      <label>
+                        Place of Assignment
+                      </label>
+
+                      <input
+                        type="text"
+                        value={
+                          selectedPlantilla
+                            ? getValue(
+                                selectedPlantilla?.plantilla_place_name,
+                                ""
+                              )
+                            : ""
+                        }
+                        readOnly
+                      />
+
+                    </div>
+
                   </div>
 
                 </div>
@@ -1542,72 +1663,146 @@ export default function PromoteForm({
 
                   <div>
                     <h3>
-                      Step Increment
+                      Step Up
                     </h3>
 
                     <p className="promote-section-description">
-                      The employee keeps the same position and plantilla item,
-                      but moves up to the selected step with its salary.
+                      The employee keeps the same position, plantilla item and Salary
+                      Grade — only the Step moves up. A normal step up advances one
+                      Step (Step {currentStepNumber || "—"} to Step {nextStepNumber}).
                     </p>
                   </div>
 
                 </div>
 
-                <div className="promote-grid">
+                {maxStepReached ? (
 
-                  <div className="promote-field">
+                  <div className="promote-max-step">
+                    <strong>
+                      Maximum step reached.
+                    </strong>
 
-                    <label>
-                      Step Increment
-                    </label>
+                    <small>
+                      This employee is already at the highest step (Step {MAX_STEP})
+                      and can no longer receive a step increment.
+                    </small>
+                  </div>
 
-                    <select
-                      value={formData.step}
-                      onChange={(e) =>
-                        handleChange(
-                          "step",
-                          e.target.value
-                        )
-                      }
-                      required
-                    >
-                      <option value="">
-                        Select step
-                      </option>
+                ) : (
 
-                      {availableStepOptions.map(
-                        (stepOption) => (
-                          <option
-                            key={stepOption}
-                            value={String(stepOption)}
-                          >
-                            Step {stepOption}
-                          </option>
-                        )
-                      )}
-                    </select>
+                <>
 
-                    {availableStepOptions.length === 0 && (
-                      <small className="promote-field-hint">
-                        Already at the highest step (Step {Math.max(...STEP_OPTIONS)}).
-                      </small>
-                    )}
+                {/* STEP FLOW: CURRENT → NEW */}
 
-                    {getEmployeeStep() && (
-                      <small>
-                        Currently at Step {currentStep}.
-                      </small>
-                    )}
+                <div className="promote-step-flow">
 
-                    {fieldErrors.step && (
-                      <small className="promote-field-error">
-                        {fieldErrors.step}
-                      </small>
-                    )}
+                  <div className="promote-step-card">
+
+                    <small>
+                      Current Step
+                    </small>
+
+                    <strong>
+                      Step {currentStepNumber || "—"}
+                    </strong>
 
                   </div>
 
-<div className="promote-field">
+                  <div
+                    className="promote-step-arrow"
+                    aria-hidden="true"
+                  >
+                    <ArrowUp size={16} />
+                  </div>
+
+                  <div className="promote-step-card promote-step-card--new">
+
+                    <small>
+                      New Step
+                    </small>
+
+                    <strong>
+                      Step {effectiveStep}
+                    </strong>
+
+                  </div>
+
+                </div>
+
+                {/* SALARY BEFORE / AFTER PREVIEW — shown when the current
+                    salary is known so HR sees the resulting pay at a glance. */}
+
+                {hasCurrentSalary && (
+                  <div className="promote-salary-preview">
+
+                    <div className="promote-salary-card">
+
+                      <span className="promote-salary-card-title">
+                        Current
+                      </span>
+
+                      <div className="promote-salary-card-row">
+                        <span>Salary Grade</span>
+                        <strong>{currentSalaryGrade || "—"}</strong>
+                      </div>
+
+                      <div className="promote-salary-card-row">
+                        <span>Step</span>
+                        <strong>Step {currentStepNumber || "—"}</strong>
+                      </div>
+
+                      <div className="promote-salary-card-row">
+                        <span>Salary</span>
+                        <strong>
+                          {formatSalaryAmount(currentSalary)}
+                        </strong>
+                      </div>
+
+                    </div>
+
+                    <div
+                      className="promote-salary-arrow"
+                      aria-hidden="true"
+                    >
+                      →
+                    </div>
+
+                    <div className="promote-salary-card promote-salary-card--new">
+
+                      <span className="promote-salary-card-title">
+                        New
+                      </span>
+
+                      <div className="promote-salary-card-row">
+                        <span>Salary Grade</span>
+                        <strong>
+                          {currentSalaryGrade || "—"}{" "}
+                          <em className="promote-salary-unchanged">
+                            (unchanged)
+                          </em>
+                        </strong>
+                      </div>
+
+                      <div className="promote-salary-card-row">
+                        <span>Step</span>
+                        <strong>Step {effectiveStep}</strong>
+                      </div>
+
+                      <div className="promote-salary-card-row">
+                        <span>Salary</span>
+                        <strong>
+                          {formatSalaryAmount(formData.salary) || "—"}
+                        </strong>
+                      </div>
+
+                    </div>
+
+                  </div>
+                )}
+
+                {/* NEW SALARY — entered by HR; feeds the "New" preview above. */}
+
+                <div className="promote-field">
 
                   <label>
                     New Salary{" "}
@@ -1661,7 +1856,69 @@ export default function PromoteForm({
 
                 </div>
 
+                {fieldErrors.step && (
+                  <small className="promote-field-error">
+                    {fieldErrors.step}
+                  </small>
+                )}
+
+                {/* MANUAL STEP ADJUSTMENT — opt-in override for exceptions.
+                    Normal step ups auto-advance; expand this only when a
+                    specific step must be chosen instead. */}
+
+                <div className="promote-manual-adjust">
+
+                  <button
+                    type="button"
+                    className="promote-manual-toggle"
+                    onClick={() =>
+                      setShowManualAdjustment(
+                        (visible) => !visible
+                      )
+                    }
+                    aria-expanded={showManualAdjustment}
+                  >
+                    Manual Step Adjustment
+                    <ChevronDown
+                      size={14}
+                      className={
+                        "promote-manual-toggle-icon" +
+                        (showManualAdjustment ? " open" : "")
+                      }
+                    />
+                  </button>
+
+                  {showManualAdjustment && (
+                    <div className="promote-manual-adjust-body">
+
+                      <small className="promote-field-hint">
+                        Normally a step moves up one at a time (Step {currentStepNumber || "—"} to
+                        Step {nextStepNumber}). Choose only the exact step for an
+                        exceptional adjustment.
+                      </small>
+
+                      <ComboField
+                        name="step"
+                        label="Step"
+                        value={formData.step}
+                        onSelect={handleChange}
+                        options={availableStepOptions.map(
+                          (stepOption) => ({
+                            value: String(stepOption),
+                            label: `Step ${stepOption}`,
+                          })
+                        )}
+                        error={fieldErrors.step}
+                        scrollIntoViewOnOpen
+                      />
+
+                    </div>
+                  )}
+
                 </div>
+
+                </>
+                )}
 
               </div>
             )}
@@ -1788,6 +2045,109 @@ export default function PromoteForm({
 
             </div>
 
+            {/* PROMOTION SUMMARY — new-position only, shows when a plantilla
+                is selected so HR can verify the before/after before saving. */}
+
+            {promotionType === "new-position" && selectedPlantilla && (
+              <div className="promote-section">
+
+                <div className="promote-section-header">
+
+                  <div>
+                    <h3>
+                      Promotion Summary
+                    </h3>
+
+                    <p className="promote-section-description">
+                      Verify the changes before confirming the promotion.
+                    </p>
+
+                  </div>
+
+                </div>
+
+                <div className="promote-salary-preview">
+
+                  <div className="promote-salary-card">
+
+                    <span className="promote-salary-card-title">
+                      CURRENT
+                    </span>
+
+                    <div className="promote-salary-card-row">
+                      <span>Position</span>
+                      <strong>{currentPosition || "—"}</strong>
+                    </div>
+
+                    <div className="promote-salary-card-row">
+                      <span>Salary Grade</span>
+                      <strong>{currentSalaryGrade || "—"}</strong>
+                    </div>
+
+                    <div className="promote-salary-card-row">
+                      <span>Step</span>
+                      <strong>Step {currentStepNumber || "—"}</strong>
+                    </div>
+
+                    <div className="promote-salary-card-row">
+                      <span>Salary</span>
+                      <strong>
+                        {hasCurrentSalary
+                          ? formatSalaryAmount(currentSalary)
+                          : "—"}
+                      </strong>
+                    </div>
+
+                  </div>
+
+                  <div
+                    className="promote-salary-arrow"
+                    aria-hidden="true"
+                  >
+                    ↓
+                  </div>
+
+                  <div className="promote-salary-card promote-salary-card--new">
+
+                    <span className="promote-salary-card-title">
+                      NEW
+                    </span>
+
+                    <div className="promote-salary-card-row">
+                      <span>Position</span>
+                      <strong>
+                        {getPositionTitle(selectedPlantilla) || "—"}
+                      </strong>
+                    </div>
+
+                    <div className="promote-salary-card-row">
+                      <span>Salary Grade</span>
+                      <strong>
+                        {getSalaryGrade(selectedPlantilla) || "—"}
+                      </strong>
+                    </div>
+
+                    <div className="promote-salary-card-row">
+                      <span>Step</span>
+                      <strong>Step 1</strong>
+                    </div>
+
+                    <div className="promote-salary-card-row">
+                      <span>Salary</span>
+                      <strong>
+                        {formData.salary
+                          ? formatSalaryAmount(formData.salary)
+                          : "—"}
+                      </strong>
+                    </div>
+
+                  </div>
+
+                </div>
+
+              </div>
+            )}
+
             {/* ERROR */}
 
             {error && (
@@ -1812,7 +2172,7 @@ export default function PromoteForm({
               <button
                 type="submit"
                 className="promote-submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || !formIsValid}
               >
                 <ArrowUp size={18} />
 

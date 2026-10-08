@@ -19,7 +19,7 @@ import {
 import { cleanDisplayLabel, formatEmployeeName, employeeNameSortKey } from "../utils/display";
 import { nextSortConfig, sortDirectionConfig } from "../utils/tableSort";
 
-import { Archive, Trash2, X, Download, FileSignature, FileSpreadsheet } from "lucide-react";
+import { Archive, Trash2, Download, FileSignature, FileSpreadsheet } from "lucide-react";
 
 import {
   getAllEmployees,
@@ -36,9 +36,13 @@ import {
   exportEmployeeListCSV,
   exportEmployeeListPDF,
   exportEmployeeRecord,
+  exportEmployeeServiceRecordsCSV,
+  exportEmployeeServiceRecordsPDF,
   exportFullDetailsXLSX,
   exportEmployeeDataOnlyXLSX,
 } from "../utils/employeeExport";
+
+import { exportEmployeeServiceRecordsXLSX } from "../utils/exportServiceRecordXLSX";
 
 import { Helmet } from "react-helmet-async";
 
@@ -367,7 +371,6 @@ export default function EmployeesPage() {
     setSelectedIds(new Set(failedIds));
 
     setArchivingSelected(false);
-    setShowBulkArchiveConfirm(false);
 
     setArchiveResult({ action: "archive", archived: archivedIds.length, failed: failedIds.length });
   };
@@ -618,24 +621,35 @@ export default function EmployeesPage() {
   }, [filteredEmployees, sortConfig]);
 
   // ==========================================
-  // EXPORT (CSV / PDF)
+  // EXPORT (CSV / PDF / XLSX)
   // ==========================================
 
-  // Exports respect the current view: sorting/search/status/unit/place/sex
-  // filters narrow which employees are written, while Full Details still
-  // emits every field for those employees.
-  //   variant "core" → compact Employee Data Only roster
-  //   variant "full" → section-based Full Employee Details report
+  // Scope control: with rows selected the menu defaults to exporting exactly
+  // those rows; "All in view" drops back to the whole filtered/sorted list.
+  // The list is fetched unfiltered from the API, so a full export always
+  // covers every employee the user can see — never just a page.
+  const [exportScope, setExportScope] = useState("selected");
+
+  const selectedEmployees = useMemo(
+    () => sortedEmployees.filter((employee) => selectedIds.has(employee.employee_id)),
+    [sortedEmployees, selectedIds],
+  );
+
+  const usingSelected = selectedIds.size > 0 && exportScope === "selected";
+  const scopeEmployees = usingSelected ? selectedEmployees : sortedEmployees;
+
   const filtersActive = Boolean(
     search || operatingUnit || status || placeOfAssignment || sex,
   );
-  const exportCount = sortedEmployees.length;
-  const exportScope = `${exportCount} ${exportCount === 1 ? "employee" : "employees"} · ${
-    filtersActive ? "current filtered view" : "all active employees"
-  }`;
+
+  const scopeLabel = usingSelected
+    ? `${selectedIds.size} ${selectedIds.size === 1 ? "employee" : "employees"} selected`
+    : `${sortedEmployees.length} ${sortedEmployees.length === 1 ? "employee" : "employees"} · ${
+        filtersActive ? "current filtered view" : "all active employees"
+      }`;
 
   const handleExport = (variant, format) => {
-    const list = sortedEmployees;
+    const list = scopeEmployees;
     if (format === "pdf") {
       exportEmployeeListPDF(list, variant);
     } else if (format === "xlsx") {
@@ -649,11 +663,28 @@ export default function EmployeesPage() {
     }
   };
 
+  // The official Service Record form is a single-employee document → offered
+  // only when exactly one employee is in scope. Its history is fetched on
+  // demand so the file matches what the profile's Service Record table shows.
+  const handleExportServiceRecords = async (format) => {
+    if (scopeEmployees.length !== 1) return;
+    const [employee] = scopeEmployees;
+    let records = [];
+    try {
+      records = await getServiceRecordHistory(employee.employee_id);
+    } catch (err) {
+      console.error("Failed to load service records for export:", err);
+    }
+    if (format === "xlsx") exportEmployeeServiceRecordsXLSX(employee, records);
+    else if (format === "pdf") exportEmployeeServiceRecordsPDF(employee, records);
+    else exportEmployeeServiceRecordsCSV(employee, records);
+  };
+
   const exportOptions = [
-    { heading: true, label: "Employee Data Only", hint: `Compact roster · ${exportScope}` },
+    { heading: true, label: "Employee Data Only", hint: `Compact roster · ${scopeLabel}` },
     {
       label: "CSV",
-      hint: "One row per employee",
+      hint: "One row per employee, template header",
       icon: <Download size={15} />,
       onClick: () => handleExport("core", "csv"),
     },
@@ -665,14 +696,14 @@ export default function EmployeesPage() {
     },
     {
       label: "XLSX",
-      hint: "Formatted spreadsheet with auto-fit, filters, freeze panes",
+      hint: "Official fixed-width template, filters & freeze",
       icon: <FileSpreadsheet size={15} />,
       onClick: () => handleExport("core", "xlsx"),
     },
     {
       heading: true,
-      label: "Full Employee Details",
-      hint: `Every available field · ${exportScope}`,
+      label: "Full Employee Data",
+      hint: `Every available field · ${scopeLabel}`,
       divider: true,
     },
     {
@@ -689,11 +720,40 @@ export default function EmployeesPage() {
     },
     {
       label: "XLSX",
-      hint: "Structured spreadsheet with grouped headers, auto-fit, filters, freeze panes",
+      hint: "All fields grouped by section, filters & freeze",
       icon: <FileSpreadsheet size={15} />,
       onClick: () => handleExport("full", "xlsx"),
     },
   ];
+
+  if (scopeEmployees.length === 1) {
+    exportOptions.push(
+      {
+        heading: true,
+        label: "Service Records",
+        hint: "Official Service Record form (this employee only)",
+        divider: true,
+      },
+      {
+        label: "CSV",
+        hint: "Service record rows, template column layout",
+        icon: <Download size={15} />,
+        onClick: () => handleExportServiceRecords("csv"),
+      },
+      {
+        label: "PDF",
+        hint: "Service record history",
+        icon: <FileSignature size={15} />,
+        onClick: () => handleExportServiceRecords("pdf"),
+      },
+      {
+        label: "XLSX",
+        hint: "Official Service Record template",
+        icon: <FileSpreadsheet size={15} />,
+        onClick: () => handleExportServiceRecords("xlsx"),
+      },
+    );
+  }
 
   // Solo export — fired from the per-row context menu. Loads the
   // employee's service-record + suspension history first so the file
@@ -756,59 +816,6 @@ export default function EmployeesPage() {
   };
 
   const selectedCount = selectedIds.size;
-
-  // ==========================================
-  // ARCHIVE SELECTED
-  //
-  // Each record is archived individually so one
-  // failure doesn't discard the rest — successful
-  // IDs leave the list, failed ones stay selected
-  // so the user can retry.
-  // ==========================================
-
-  const confirmArchiveSelected = async () => {
-    const targetIds = Array.from(selectedIds);
-
-    setArchivingSelected(true);
-    setDeletingIds((prev) => new Set([...prev, ...targetIds]));
-
-    const archivedIds = [];
-    const failedIds = [];
-
-    for (const employeeId of targetIds) {
-      try {
-        // Bulk path also moves records to the Trash Bin server-side.
-        await trashEmployee(employeeId);
-        archivedIds.push(employeeId);
-      } catch (err) {
-        console.error(`Failed to move employee ${employeeId} to Trash Bin:`, err);
-        failedIds.push(employeeId);
-      }
-    }
-
-    setEmployees((currentEmployees) =>
-      currentEmployees.filter(
-        (employee) => !archivedIds.includes(employee.employee_id),
-      ),
-    );
-
-    setDeletingIds((prev) => {
-      const next = new Set(prev);
-      targetIds.forEach((employeeId) => next.delete(employeeId));
-      return next;
-    });
-
-    setSelectedIds(new Set(failedIds));
-
-    setArchivingSelected(false);
-    setShowArchiveConfirm(false);
-
-    setArchiveResult({
-      action: "delete",
-      archived: archivedIds.length,
-      failed: failedIds.length,
-    });
-  };
 
   // ==========================================
   // TOTAL EMPLOYEE COUNT
@@ -895,6 +902,18 @@ export default function EmployeesPage() {
               <ExportMenu
                 label="Export"
                 options={exportOptions}
+                scope={
+                  selectedIds.size > 0
+                    ? {
+                        options: [
+                          { value: "selected", label: `Selected (${selectedIds.size})` },
+                          { value: "all", label: `All in view (${sortedEmployees.length})` },
+                        ],
+                        value: exportScope,
+                        onChange: setExportScope,
+                      }
+                    : null
+                }
               />
 
               <button

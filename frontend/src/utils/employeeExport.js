@@ -1,6 +1,7 @@
 import { downloadCSVFile, drawReportPDF } from "./exportFile";
 import { formatEmployeeName } from "./display";
-import { exportFullDetailsXLSX, exportEmployeeDataOnlyXLSX } from "./exportXLSX";
+import { exportFullDetailsXLSX } from "./exportXLSX";
+import { exportEmployeeDataOnlyXLSX } from "./exportEmployeeDataOnlyXLSX";
 
 // ─────────────────────────────────────────────────────────────
 // FIELD CATALOG — the single source of truth for every flat field the
@@ -33,10 +34,8 @@ const money = (value) => {
 const displayDate = (value) => {
   if (!value) return "—";
   const str = String(value);
-  if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
-    const [year, month, day] = str.split("-");
-    return `${month}/${day}/${year}`;
-  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
+  if (match) return `${match[2]}/${match[3]}/${match[1]}`;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? str : date.toLocaleDateString();
 };
@@ -117,6 +116,24 @@ const CORE_FIELDS = [
   { key: "employment_status_name", label: "STATUS", weight: 16, core: true },
 ];
 
+// Keys whose values are identifiers — exported as TEXT everywhere so Excel
+// never renders them as scientific notation, drops leading zeros, or opens a
+// numeric format. Checked in csvCell IN ADDITION to a field's own forceText
+// flag, so any field catalog (including PERSONAL_SECTION_FIELDS below) is
+// covered automatically without repeating the flag on every entry.
+const IDENTIFIER_KEYS = new Set([
+  "employee_id",
+  "tin",
+  "mobile_number",
+  "position_code",
+  "plantilla_item_no",
+  "item_number",
+  "area_code",
+  "area_type_code",
+  "position_level_initial",
+  "p_pa_attribute",
+]);
+
 // ─────────────────────────────────────────────────────────────
 // VALUE HELPERS
 // ─────────────────────────────────────────────────────────────
@@ -137,12 +154,16 @@ const pdfString = (employee, field) => {
 // are emitted as the Excel text formula `="..."` so a long digit string is
 // never displayed as 1.2E+11 / 3.3E+14 or stripped of leading zeros. The
 // quoted CSV form round-trips to the literal `="..."` for generic parsers.
+// Dates are never leaked as ISO timestamps: a datetime string is normalized
+// to the app's MM/DD/YYYY convention while bare YYYY-MM-DD passes through.
 // ponytail: Excel-specific helper; if a downstream importer chokes on the
 // leading `=`, switch to a real .xlsx writer or prefix a tab instead.
 const csvCell = (employee, field) => {
   const raw = rawString(valueOf(employee, field));
-  if (raw === "" || !field.forceText) return raw;
-  return `="${raw}"`;
+  if (raw === "") return raw;
+  const value = /T\d{2}:\d{2}/.test(raw) ? displayDate(raw) : raw;
+  if (!field.forceText && !IDENTIFIER_KEYS.has(field.key)) return value;
+  return `="${value}"`;
 };
 
 // ─────────────────────────────────────────────────────────────
@@ -458,37 +479,47 @@ export function exportEmployeePersonalPDF(employee) {
   });
 }
 
-// Service Records
+// Service Records — mirrors the official template column structure
+// (service-record-template-csv.csv): one "Separation - Date/Cause" column,
+// never a hand-joined "/" of date plus cause.
 const SERVICE_RECORD_HEADERS = [
-  "FROM",
-  "TO",
-  "DESIGNATION",
-  "STATUS",
-  "SALARY",
-  "STATION / PLACE OF ASSIGNMENT",
-  "W/O PAY",
-  "ORIGINAL APPT.",
-  "DATE",
-  "CAUSE",
+  "Services - From",
+  "Services - To",
+  "Record of Appointment - Designation",
+  "Record of Appointment - Status",
+  "Record of Appointment - Salary",
+  "Office Entity/Division - Station / Place of Assignment",
+  "L/V Abs - W/O Pay",
+  "Separation - Date/Cause",
 ];
 
+// Same value mapping the Service Record table/XLSX uses: the Original
+// Appointment marker or the stored separation cause.
+const serviceRecordRow = (record) => [
+  record.date_from || "",
+  record.date_to ? record.date_to : "Present",
+  record.designation || "",
+  record.status || record.employment_status_name || "",
+  record.salary ?? "",
+  record.station || record.station_name || "",
+  record.leave_without_pay || "None",
+  Number(record.is_original_appointment) ? "Original Appointment" : (record.separation_cause || ""),
+];
+
+const serviceRecordFileName = (employee, ext) => {
+  const name = String(
+    [employee?.first_name, employee?.last_name].filter(Boolean).join(" ") ||
+      employee?.full_name ||
+      `Employee ${employee?.employee_id ?? ""}`,
+  )
+    .trim()
+    .replace(/[\\/:*?"<>|]+/g, "")
+    .replace(/\s+/g, "_");
+  return `${name}_Service_Records.${ext}`;
+};
+
 export function exportEmployeeServiceRecordsCSV(employee, serviceRecords = []) {
-  const rows = [SERVICE_RECORD_HEADERS];
-  serviceRecords.forEach((record) => {
-    rows.push([
-      record.date_from || "",
-      record.date_to ? record.date_to : "Present",
-      record.designation || "",
-      record.status || record.employment_status_name || "",
-      record.salary || "",
-      record.station || record.station_name || "",
-      record.leave_without_pay || "None",
-      Number(record.is_original_appointment) ? "Yes" : "",
-      record.separation_date || "—",
-      record.separation_cause || "—",
-    ]);
-  });
-  downloadCSVFile(`employee-${employee?.employee_id ?? "unknown"}-service-records-${stampDate()}.csv`, [], rows);
+  downloadCSVFile(serviceRecordFileName(employee, "csv"), SERVICE_RECORD_HEADERS, serviceRecords.map(serviceRecordRow));
 }
 
 export function exportEmployeeServiceRecordsPDF(employee, serviceRecords = []) {
@@ -510,7 +541,7 @@ export function exportEmployeeServiceRecordsPDF(employee, serviceRecords = []) {
       kind: "table",
       title: "Service Record History",
       headers: SERVICE_RECORD_HEADERS,
-      colWeights: [16, 16, 22, 18, 16, 22, 14, 14, 11, 11],
+      colWeights: [22, 22, 42, 26, 26, 42, 24, 30],
       rows: serviceRecords.map((record) => [
         displayDate(record.date_from),
         record.date_to ? displayDate(record.date_to) : "Present",
@@ -519,9 +550,7 @@ export function exportEmployeeServiceRecordsPDF(employee, serviceRecords = []) {
         money(record.salary),
         record.station || record.station_name || "—",
         record.leave_without_pay || "None",
-        Number(record.is_original_appointment) ? "Yes" : "—",
-        record.separation_date || "—",
-        record.separation_cause || "—",
+        Number(record.is_original_appointment) ? "Original Appointment" : (record.separation_cause || "—"),
       ]),
     });
   } else {
@@ -533,7 +562,7 @@ export function exportEmployeeServiceRecordsPDF(employee, serviceRecords = []) {
   }
 
   return drawReportPDF({
-    fileName: `employee-${employee?.employee_id ?? "unknown"}-service-records-${stampDate()}.pdf`,
+    fileName: serviceRecordFileName(employee, "pdf"),
     title: "Employee Service Records",
     subtitle: [name, ...reportSubtitle()],
     meta: [`Total Records: ${serviceRecords.length}`],
