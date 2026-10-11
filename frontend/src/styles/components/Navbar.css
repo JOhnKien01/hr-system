@@ -594,6 +594,28 @@
     padding: 12px;
 }
 
+.notification-load-error {
+    padding: 12px;
+    margin-bottom: 10px;
+    color: var(--text-primary);
+    background: var(--danger-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.notification-load-error button {
+    display: block;
+    margin-top: 8px;
+    padding: 4px 10px;
+    color: var(--text-primary);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    cursor: pointer;
+}
+
 /* ==========================================
    NOTIFICATION SCROLLBAR
 ========================================== */

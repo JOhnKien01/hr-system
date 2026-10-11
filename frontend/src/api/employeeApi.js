@@ -238,4 +238,3 @@ export async function deleteServiceRecord(employeeId, srId) {
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
-
