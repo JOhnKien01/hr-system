@@ -112,17 +112,7 @@
     font-weight: 600;
     line-height: 1;
 }
-/* Birthday marker: soft highlighted cell + cake badge in the corner */
-.bday-mark {
-    position: absolute;
-    top: 4px;
-    right: 5px;
-    font-size: 0.66rem;
-    line-height: 1;
-    white-space: nowrap;
-    color: var(--primary-color);
-    font-weight: 700;
-}
+/* Birthday dates remain highlighted without a cake badge. */
 .bday-cell.has-birthday {
     background: var(--primary-light);
 }
@@ -226,10 +216,5 @@
     }
     .bday-weekday {
         font-size: 0.6rem;
-    }
-    .bday-mark {
-        font-size: 0.58rem;
-        top: 3px;
-        right: 3px;
     }
 }
