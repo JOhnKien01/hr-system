@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -19,9 +19,81 @@ import menuIcon from "../assets/menu-icon.png";
 import menuWhite from "../assets/menu-white.png";
 
 import AutoRefreshIndicator from "./AutoRefreshIndicator";
+import { getDashboardStats } from "../api/employeeApi";
 
 import "../styles/components/Navbar.css";
 import { useTheme } from "../context/ThemeContext.jsx";
+
+const BIRTHDAY_NOTIFICATION_STATE_KEY = "hrms-birthday-notification-state";
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+function getBirthdayCountdown(birthdayDate, today = new Date()) {
+  const match = /^([A-Za-z]+)\s+(\d{1,2})$/.exec(
+    String(birthdayDate || "").trim(),
+  );
+  if (!match) return null;
+
+  const month = MONTHS.indexOf(match[1]);
+  const day = Number(match[2]);
+  if (month < 0 || day < 1 || day > 31) return null;
+
+  const todayDate = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  const makeBirthday = (year) =>
+    new Date(year, month, Math.min(day, new Date(year, month + 1, 0).getDate()));
+
+  let nextBirthday = makeBirthday(todayDate.getFullYear());
+  if (nextBirthday < todayDate) {
+    nextBirthday = makeBirthday(todayDate.getFullYear() + 1);
+  }
+
+  const utcToday = Date.UTC(
+    todayDate.getFullYear(),
+    todayDate.getMonth(),
+    todayDate.getDate(),
+  );
+  const utcBirthday = Date.UTC(
+    nextBirthday.getFullYear(),
+    nextBirthday.getMonth(),
+    nextBirthday.getDate(),
+  );
+
+  return {
+    daysUntil: Math.round((utcBirthday - utcToday) / 86_400_000),
+    birthdayYear: nextBirthday.getFullYear(),
+  };
+}
+
+function readBirthdayNotificationStates() {
+  try {
+    const stored = localStorage.getItem(BIRTHDAY_NOTIFICATION_STATE_KEY);
+    const states = stored ? JSON.parse(stored) : {};
+    if (!states || typeof states !== "object" || Array.isArray(states)) {
+      throw new Error("Stored birthday notification state is invalid.");
+    }
+    return states;
+  } catch (error) {
+    console.error("Failed to read birthday notification state:", error);
+    return {};
+  }
+}
+
+function persistBirthdayNotificationStates(states) {
+  try {
+    localStorage.setItem(
+      BIRTHDAY_NOTIFICATION_STATE_KEY,
+      JSON.stringify(states),
+    );
+  } catch (error) {
+    console.error("Failed to save birthday notification state:", error);
+  }
+}
 
 export default function Navbar({ toggleSidebar }) {
   const { isDarkMode, toggleTheme } = useTheme();
@@ -56,16 +128,6 @@ export default function Navbar({ toggleSidebar }) {
 
     {
       id: 2,
-      title: "Upcoming Birthday",
-      message:
-        "Maria Cruz has an upcoming birthday on August 5.",
-      time: "1 hour ago",
-      type: "birthday",
-      read: false,
-    },
-
-    {
-      id: 3,
       title: "Employee Promotion",
       message:
         "Michael Ramos has been promoted to Administrative Officer III.",
@@ -75,7 +137,7 @@ export default function Navbar({ toggleSidebar }) {
     },
 
     {
-      id: 4,
+      id: 3,
       title: "System Backup",
       message:
         "The latest system backup was completed successfully.",
@@ -84,6 +146,90 @@ export default function Navbar({ toggleSidebar }) {
       read: true,
     },
   ]);
+  const [birthdayAlerts, setBirthdayAlerts] = useState([]);
+  const [birthdayNotificationStates, setBirthdayNotificationStates] =
+    useState(readBirthdayNotificationStates);
+  const [birthdayNotificationError, setBirthdayNotificationError] =
+    useState(null);
+
+  const loadBirthdayAlerts = useCallback(async (isCancelled = () => false) => {
+    try {
+      const dashboardStats = await getDashboardStats();
+      if (!Array.isArray(dashboardStats.upcomingBirthdays)) {
+        throw new Error("Dashboard response did not include upcoming birthdays.");
+      }
+
+      const alerts = dashboardStats.upcomingBirthdays
+        .map((birthday) => {
+          const countdown = getBirthdayCountdown(birthday.date);
+          return countdown && countdown.daysUntil <= 3
+            ? { ...birthday, ...countdown }
+            : null;
+        })
+        .filter(Boolean);
+
+      if (isCancelled()) return;
+      setBirthdayAlerts(alerts);
+      setBirthdayNotificationError(null);
+    } catch (error) {
+      console.error("Failed to load birthday notifications:", error);
+      if (!isCancelled()) setBirthdayNotificationError(error);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => loadBirthdayAlerts(() => cancelled);
+    const loadWhenVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+
+    load();
+    const refreshTimer = window.setInterval(load, 60 * 60 * 1000);
+    window.addEventListener("focus", load);
+    document.addEventListener("visibilitychange", loadWhenVisible);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(refreshTimer);
+      window.removeEventListener("focus", load);
+      document.removeEventListener("visibilitychange", loadWhenVisible);
+    };
+  }, [loadBirthdayAlerts]);
+
+  const liveBirthdayNotifications = birthdayAlerts
+    .map((birthday) => {
+      const id = `birthday-${birthday.id}-${birthday.birthdayYear}`;
+      const status = birthdayNotificationStates[id] || {};
+      const timeLabel =
+        birthday.daysUntil === 0
+          ? "Today"
+          : birthday.daysUntil === 1
+            ? "Tomorrow"
+            : `In ${birthday.daysUntil} days`;
+      const birthdayDate =
+        birthday.daysUntil === 0
+          ? "today"
+          : birthday.daysUntil === 1
+            ? "tomorrow"
+            : `in ${birthday.daysUntil} days`;
+
+      return {
+        id,
+        title: "Upcoming Birthday",
+        message: `${birthday.name}'s birthday is ${birthdayDate} (${birthday.date}).`,
+        time: timeLabel,
+        type: "birthday",
+        read: Boolean(status.read),
+        dismissed: Boolean(status.dismissed),
+      };
+    })
+    .filter((notification) => !notification.dismissed);
+
+  const visibleNotifications = [
+    ...notifications,
+    ...liveBirthdayNotifications,
+  ];
 
   // =========================================================
   // AUTO REFRESH STATE
@@ -117,9 +263,22 @@ export default function Navbar({ toggleSidebar }) {
   // COUNT UNREAD NOTIFICATIONS
   // =========================================================
 
-  const unreadCount = notifications.filter(
+  const unreadCount = visibleNotifications.filter(
     (notification) => !notification.read
   ).length;
+
+  const updateBirthdayNotificationState = (id, updates) => {
+    const nextStates = {
+      ...birthdayNotificationStates,
+      [id]: {
+        ...(birthdayNotificationStates[id] || {}),
+        ...updates,
+      },
+    };
+
+    setBirthdayNotificationStates(nextStates);
+    persistBirthdayNotificationStates(nextStates);
+  };
 
   // =========================================================
   // TOGGLE NOTIFICATIONS
@@ -175,6 +334,10 @@ export default function Navbar({ toggleSidebar }) {
   // =========================================================
 
   const markAsRead = (id) => {
+    const isBirthdayNotification = liveBirthdayNotifications.some(
+      (notification) => notification.id === id,
+    );
+
     setNotifications(
       (previousNotifications) =>
         previousNotifications.map((notification) =>
@@ -186,6 +349,10 @@ export default function Navbar({ toggleSidebar }) {
             : notification
         )
     );
+
+    if (isBirthdayNotification) {
+      updateBirthdayNotificationState(id, { read: true });
+    }
   };
 
   // =========================================================
@@ -200,6 +367,18 @@ export default function Navbar({ toggleSidebar }) {
           read: true,
         }))
     );
+
+    if (liveBirthdayNotifications.length > 0) {
+      const nextStates = { ...birthdayNotificationStates };
+      liveBirthdayNotifications.forEach(({ id }) => {
+        nextStates[id] = {
+          ...(nextStates[id] || {}),
+          read: true,
+        };
+      });
+      setBirthdayNotificationStates(nextStates);
+      persistBirthdayNotificationStates(nextStates);
+    }
   };
 
   // =========================================================
@@ -214,6 +393,10 @@ export default function Navbar({ toggleSidebar }) {
             notification.id !== id
         )
     );
+
+    if (liveBirthdayNotifications.some((notification) => notification.id === id)) {
+      updateBirthdayNotificationState(id, { dismissed: true });
+    }
   };
 
   // =========================================================
@@ -669,8 +852,18 @@ export default function Navbar({ toggleSidebar }) {
 
         <div className="notification-list">
 
-          {notifications.length > 0 ? (
-            notifications.map(
+          {birthdayNotificationError && (
+            <div className="notification-load-error" role="alert">
+              Couldn't load upcoming birthday notifications:{" "}
+              {birthdayNotificationError.message}
+              <button type="button" onClick={() => loadBirthdayAlerts()}>
+                Retry
+              </button>
+            </div>
+          )}
+
+          {visibleNotifications.length > 0 ? (
+            visibleNotifications.map(
               (notification) => (
 
                 <div

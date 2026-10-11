@@ -90,11 +90,6 @@ export default function BirthdayCalendar({ birthdays = [] }) {
         aria-label={`${MONTHS[view.month]} ${day}${dayItems.length > 0 ? `, ${names.replace(/\n/g, ", ")}` : ""}`}
       >
         <span className="bday-day-number">{day}</span>
-        {dayItems.length > 0 && (
-          <span className="bday-mark">
-            {dayItems.length > 1 ? `🎂 ${dayItems.length}` : "🎂"}
-          </span>
-        )}
       </button>,
     );
   }
