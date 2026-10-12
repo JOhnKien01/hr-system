@@ -15,6 +15,8 @@ import { useEffect, useRef, useState } from "react";
 // styling come from the shared employee profile stylesheet.
 export default function ContractServiceProfileHeader({
   fullName,
+  firstName,
+  lastName,
   statusText,
   hiredText,
   actionsDisabled = false,
@@ -51,8 +53,10 @@ export default function ContractServiceProfileHeader({
   }, [exportMenuOpen]);
 
   const getInitials = () => {
-    const nameParts = (fullName || "").trim().split(/\s+/).filter(Boolean);
-    return `${nameParts[0]?.[0] || ""}${nameParts[nameParts.length - 1]?.[0] || ""}`.toUpperCase();
+    const first = (firstName || "").trim();
+    const last = (lastName || "").trim();
+    if (!first && !last) return "?";
+    return `${first[0] || ""}${last[0] || ""}`.toUpperCase();
   };
 
   return (
@@ -96,7 +100,7 @@ export default function ContractServiceProfileHeader({
                 className="profile-export-trigger"
                 title="Export Personal Information"
                 onClick={() => {
-                  if (!actionsDisabled) setExportMenuOpen((prev) => !prev);
+                  setExportMenuOpen((prev) => !prev);
                 }}
               >
                 <Download size={15} />
@@ -114,7 +118,6 @@ export default function ContractServiceProfileHeader({
                       onExportCSV?.();
                       setExportMenuOpen(false);
                     }}
-                    disabled={actionsDisabled}
                     title="Export as CSV"
                   >
                     <Download size={14} />
@@ -129,7 +132,6 @@ export default function ContractServiceProfileHeader({
                       onExportPDF?.();
                       setExportMenuOpen(false);
                     }}
-                    disabled={actionsDisabled}
                     title="Export as PDF"
                   >
                     <FileSignature size={14} />

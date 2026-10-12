@@ -10,14 +10,12 @@ import { useAutoRefresh } from "../utils/useAutoRefresh";
 
 import { Users, UserCheck, Briefcase, TrendingUp, X } from "lucide-react";
 
-// Builds display initials from a full name (e.g. "Juan Dela Cruz" -> "JC").
-const getInitials = (name) => {
-  if (!name) return "?";
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  const first = parts[0][0];
-  const last = parts.length > 1 ? parts[parts.length - 1][0] : parts[0][1] ?? "";
-  return (first + last).toUpperCase();
+// Builds display initials from first + last name ("Juan Dela Cruz" -> "JD").
+const getInitials = (firstName, lastName) => {
+  const first = (firstName || "").trim();
+  const last = (lastName || "").trim();
+  if (!first && !last) return "?";
+  return `${first[0] || ""}${last[0] || ""}`.toUpperCase();
 };
 
 import {
@@ -384,7 +382,7 @@ export default function Dashboard() {
                     recentPromotions.map((employee) => (
                       <div className="list-item" key={employee.id}>
                         <span className="list-avatar list-avatar-promotion">
-                          {getInitials(employee.name)}
+                          {getInitials(employee.first_name, employee.last_name)}
                         </span>
                         <div>
                           <h4>{employee.name}</h4>

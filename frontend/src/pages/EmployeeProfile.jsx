@@ -923,15 +923,11 @@ const [promoting, setPromoting] = useState(false);
 
     fullName,
 
-    initials: fullName
+    firstName: personalData.first_name,
 
-      .split(" ")
+    lastName: personalData.last_name,
 
-      .filter(Boolean)
-
-      .map((n) => n[0])
-
-      .join(""),
+    initials: `${(personalData.first_name || "").trim()[0] || ""}${(personalData.last_name || "").trim()[0] || ""}`.toUpperCase(),
 
     employeeNo: employeeData.plantilla_item_no,
 

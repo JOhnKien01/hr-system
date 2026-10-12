@@ -457,6 +457,8 @@ export default function ContractServiceProfile() {
 
         <ContractServiceProfileHeader
           fullName={fullName}
+          firstName={employee?.first_name}
+          lastName={employee?.last_name}
           statusText={employee.employment_status_name}
           hiredText={
             employee.engagement_date

@@ -25,12 +25,24 @@ body {
 /* ===========================
    MAIN LAYOUT
 =========================== */
-
 .layout {
+
+    /* Sidebar geometry and motion, shared with Sidebar.css.
+       Solved spring from the WorkMate reference tokens. */
+    --sidebar-w: 272px;
+    --rail-w: 76px;
+    --sidebar-gap: 16px;
+    --sidebar-width: calc(var(--sidebar-w) + 2 * var(--sidebar-gap));
+    --ease-spring: linear(0, 0.0941 5.6%, 0.2736 11.1%, 0.4548 16.7%, 0.6076 22.2%, 0.7255 27.8%, 0.8119 33.3%, 0.8732 38.9%, 0.9156 44.4%, 0.9444 50%, 0.9636 55.6%, 0.9764 61.1%, 0.9848 66.7%, 0.9902 72.2%, 0.9938 77.8%, 0.996 83.3%, 0.9975 88.9%, 0.9984 94.4%, 1 100%);
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --dur-press: 100ms;
+    --dur-fast: 440ms;
+    --dur-base: 500ms;
+
     display: grid;
 
     grid-template-columns:
-        78px
+        var(--sidebar-width)
         minmax(0, 1fr);
 
     grid-template-rows:
@@ -52,7 +64,7 @@ body {
     overflow: hidden;
 
     transition:
-        grid-template-columns 0.3s ease,
+        grid-template-columns var(--dur-base) var(--ease-spring),
         background 0.3s ease,
         color 0.3s ease;
 }
@@ -63,8 +75,10 @@ body {
 =========================== */
 
 .layout.sidebar-open {
+    --sidebar-width: calc(var(--sidebar-w) + 2 * var(--sidebar-gap));
+
     grid-template-columns:
-        240px
+        var(--sidebar-width)
         minmax(0, 1fr);
 }
 
@@ -74,8 +88,10 @@ body {
 =========================== */
 
 .layout.sidebar-close {
+    --sidebar-width: calc(var(--rail-w) + 2 * var(--sidebar-gap));
+
     grid-template-columns:
-        78px
+        var(--sidebar-width)
         minmax(0, 1fr);
 }
 
@@ -120,13 +136,9 @@ body {
 .layout-sidebar {
     grid-area: sidebar;
 
-    background: var(--sidebar-bg);
-
-    color: var(--sidebar-text);
-
-    border-right:
-        1px solid
-        var(--border-color);
+    /* The card (Sidebar.css) carries its own surface, radius and shadow;
+       this cell only reserves the column and positions the floating card. */
+    background: transparent;
 
     overflow: visible;
 
@@ -141,7 +153,6 @@ body {
 
     transition:
         background 0.3s ease,
-        border-color 0.3s ease,
         color 0.3s ease;
 }
 
@@ -204,6 +215,9 @@ body {
 @media (max-width: 768px) {
 
     .layout {
+        /* Tighter float gap so the rail leaves more room for content. */
+        --sidebar-gap: 10px;
+
         grid-template-rows:
             65px
             minmax(0, 1fr);
@@ -211,6 +225,22 @@ body {
 
     .layout-content {
         padding: 0;
+    }
+
+}
+
+
+/* ===========================
+   REDUCED MOTION
+=========================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .layout {
+        --dur-fast: 160ms;
+        --dur-base: 180ms;
+        --ease-spring: ease;
+        --ease-out: ease;
     }
 
 }
