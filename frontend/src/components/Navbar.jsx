@@ -15,11 +15,10 @@ import {
 } from "lucide-react";
 
 import dotrLogo from "../assets/Dotr_logo.png";
-import menuIcon from "../assets/menu-icon.png";
-import menuWhite from "../assets/menu-white.png";
 
 import AutoRefreshIndicator from "./AutoRefreshIndicator";
 import { getDashboardStats } from "../api/employeeApi";
+import { useAccountDisplay } from "../context/account";
 
 import "../styles/components/Navbar.css";
 import { useTheme } from "../context/ThemeContext.jsx";
@@ -95,10 +94,11 @@ function persistBirthdayNotificationStates(states) {
   }
 }
 
-export default function Navbar({ toggleSidebar }) {
+export default function Navbar() {
   const { isDarkMode, toggleTheme } = useTheme();
 
   const navigate = useNavigate();
+  const { name: accountName, role: accountRole } = useAccountDisplay();
 
   // =========================================================
   // PROFILE DROPDOWN
@@ -440,28 +440,7 @@ export default function Navbar({ toggleSidebar }) {
 
         <div className="navbar-left">
 
-          <button
-            className="menu-button"
-            onClick={toggleSidebar}
-            type="button"
-            aria-label="Toggle sidebar"
-          >
-            <img
-              src={
-                isDarkMode
-                  ? menuWhite
-                  : menuIcon
-              }
-              alt="Menu"
-              className="menu-icon"
-            />
-          </button>
-
-          <img
-            src={dotrLogo}
-            alt="DOTr Logo"
-            className="navbar-logo"
-          />
+      
 
           <h2 className="navbar-title">
             DOTr-Human Resource Information System
@@ -530,17 +509,17 @@ export default function Navbar({ toggleSidebar }) {
             >
 
               <span className="profile-av">
-                <User size={20} />
+                <img src={dotrLogo} alt="" aria-hidden />
               </span>
 
               <span className="profile-info">
 
                 <span className="profile-name">
-                  John
+                  {accountName}
                 </span>
 
                 <span className="profile-role">
-                  Administrator
+                  {accountRole}
                 </span>
 
               </span>
@@ -570,17 +549,17 @@ export default function Navbar({ toggleSidebar }) {
                 <div className="profile-dropdown-header">
 
                   <div className="profile-dropdown-avatar">
-                    <User size={22} />
+                    <img src={dotrLogo} alt="" aria-hidden />
                   </div>
 
                   <div>
 
                     <h4>
-                      John
+                      {accountName}
                     </h4>
 
                     <p>
-                      Administrator
+                      {accountRole}
                     </p>
 
                   </div>

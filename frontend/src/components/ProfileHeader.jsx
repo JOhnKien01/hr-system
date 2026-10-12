@@ -37,7 +37,10 @@ export default function ProfileHeader({
     if (!exportMenuOpen) return;
 
     const handleClickOutside = (event) => {
-      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target)) {
+      if (
+        exportMenuRef.current &&
+        !exportMenuRef.current.contains(event.target)
+      ) {
         setExportMenuOpen(false);
       }
     };
@@ -89,8 +92,10 @@ export default function ProfileHeader({
   };
 
   const getInitials = () => {
-    const nameParts = employee?.fullName?.trim().split(/\s+/).filter(Boolean) || [];
-    return `${nameParts[0]?.[0] || ""}${nameParts[nameParts.length - 1]?.[0] || ""}`.toUpperCase();
+    const first = (employee?.firstName || "").trim();
+    const last = (employee?.lastName || "").trim();
+    if (!first && !last) return "?";
+    return `${first[0] || ""}${last[0] || ""}`.toUpperCase();
   };
 
   const config = getExportConfig();
@@ -141,67 +146,67 @@ export default function ProfileHeader({
 
             {config && (
               <div className="profile-export-menu" ref={exportMenuRef}>
-              <div
-                className="profile-export-trigger"
-                onClick={() => setExportMenuOpen((prev) => !prev)}
-              >
-                <Download size={15} />
-                <span>{config.label}</span>
-                <ChevronDown size={14} className={exportMenuOpen ? "open" : ""} />
-              </div>
+                <div
+                  className="profile-export-trigger"
+                  onClick={() => setExportMenuOpen((prev) => !prev)}
+                >
+                  <Download size={15} />
+                  <span>{config.label}</span>
+                  <ChevronDown
+                    size={14}
+                    className={exportMenuOpen ? "open" : ""}
+                  />
+                </div>
 
-              {exportMenuOpen && (
-                <div className="profile-export-menu-panel" role="menu">
-                  <button
-                    type="button"
-                    className="profile-export-menu-item"
-                    role="menuitem"
-                    onClick={() => {
-                      config.csvHandler?.();
-                      setExportMenuOpen(false);
-                    }}
-                    disabled={actionsDisabled}
-                    title="Export as CSV"
-                  >
-                    <Download size={14} />
-                    <span>CSV</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="profile-export-menu-item"
-                    role="menuitem"
-                    onClick={() => {
-                      config.pdfHandler?.();
-                      setExportMenuOpen(false);
-                    }}
-                    disabled={actionsDisabled}
-                    title="Export as PDF"
-                  >
-                    <FileSignature size={14} />
-                    <span>PDF</span>
-                  </button>
-
-                  {config.xlsxHandler && (
+                {exportMenuOpen && (
+                  <div className="profile-export-menu-panel" role="menu">
                     <button
                       type="button"
                       className="profile-export-menu-item"
                       role="menuitem"
                       onClick={() => {
-                        config.xlsxHandler();
+                        config.csvHandler?.();
                         setExportMenuOpen(false);
                       }}
-                      disabled={actionsDisabled}
-                      title="Export as XLSX"
+                      title="Export as CSV"
                     >
-                      <FileSpreadsheet size={14} />
-                      <span>XLSX</span>
+                      <Download size={14} />
+                      <span>CSV</span>
                     </button>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+
+                    <button
+                      type="button"
+                      className="profile-export-menu-item"
+                      role="menuitem"
+                      onClick={() => {
+                        config.pdfHandler?.();
+                        setExportMenuOpen(false);
+                      }}
+                      title="Export as PDF"
+                    >
+                      <FileSignature size={14} />
+                      <span>PDF</span>
+                    </button>
+
+                    {config.xlsxHandler && (
+                      <button
+                        type="button"
+                        className="profile-export-menu-item"
+                        role="menuitem"
+                        onClick={() => {
+                          config.xlsxHandler();
+                          setExportMenuOpen(false);
+                        }}
+                        title="Export as XLSX"
+                      >
+                        <FileSpreadsheet size={14} />
+                        <span>XLSX</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             <button
               type="button"
