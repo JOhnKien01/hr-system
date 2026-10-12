@@ -559,9 +559,12 @@
 }
 
 .profile-export-trigger:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
 
     cursor: not-allowed;
+    pointer-events: none;
+    transform: none;
+    box-shadow: none;
 }
 
 .profile-export-trigger svg {
@@ -621,8 +624,11 @@
 }
 
 .profile-export-menu-item:disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
+    pointer-events: none;
+    transform: none;
+    box-shadow: none;
 }
 
 .profile-export-menu-item svg {

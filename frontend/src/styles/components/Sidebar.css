@@ -1,525 +1,405 @@
-/* ==========================================
-   SIDEBAR
-========================================== */
+/*
+ * Sidebar. Floating card ported from the WorkMate reference repository.
+ * Geometry rule: every icon is centered on x = 38px, the middle of the 76px rail,
+ * so collapsing never moves an icon.
+ * Motion: transform, opacity and size only, on the spring curves from mainlayout.css.
+ */
 
-.sidebar {
-    width: 78px;
+/* ---------- Card (shared shell: float wrapper + scrolling panel) ---------- */
 
-    min-width: 78px;
-
-    max-width: 260px;
-
-    height: 100%;
-
-    background: var(--sidebar-bg);
-
-    color: var(--text-primary);
-
-    display: flex;
-
-    flex-direction: column;
-
-    overflow: hidden;
-
-    box-sizing: border-box;
-
-    border-right:
-        1px solid
-        var(--border-color);
-
-    box-shadow:
-        2px 0 12px
-        var(--sidebar-shadow);
-
-    position: relative;
-
-    z-index: 20;
-
-    white-space: nowrap;
-
-    transition:
-        width 0.28s ease,
-        background 0.3s ease,
-        border-color 0.3s ease,
-        box-shadow 0.3s ease;
+.sb-float {
+  position: absolute;
+  z-index: 20;
+  inset: var(--sidebar-gap);
+  display: flex;
 }
 
+.sb-panel {
+  --item-h: 55px;
+  --icon-x: 26px; /* left edge of every 24px icon: (76 - 24) / 2 */
 
-/* ==========================================
-   SIDEBAR OPEN / HOVER
-========================================== */
-
-.sidebar:hover,
-.sidebar.open {
-    width: 240px;
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  max-height: 100%;
+  padding-bottom: 14px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  background: var(--sidebar-bg);
+  border-radius: 24px;
+  box-shadow: var(--card-shadow);
+  color: var(--sidebar-text);
 }
 
-
-/* ==========================================
-   LOGO
-========================================== */
-
-.sidebar-logo {
-    display: flex;
-
-    align-items: center;
-
-    gap: 15px;
-
-    padding:
-        20px
-        22px;
-
-    min-height: 72px;
-
-    flex-shrink: 0;
+/* Labels leave fast and arrive a beat after the card has opened. */
+.sb-fade {
+  transition: opacity 240ms var(--ease-out) 90ms;
+}
+.sb-panel[data-collapsed="true"] .sb-fade {
+  opacity: 0;
+  transition: opacity 110ms ease-out;
 }
 
+/* ---------- Header: profile on a soft band, big picture with a blue check ---------- */
 
-.sidebar-logo-img {
-    width: 38px;
+.sb-head {
+  --pic: 112px;
 
-    height: 38px;
-
-    object-fit: contain;
-
-    flex-shrink: 0;
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 16px 12px;
+  text-align: center;
 }
 
-
-.sidebar-title {
-    font-size: 20px;
-
-    font-weight: 700;
-
-    color: var(--text-primary);
-
-    opacity: 0;
-
-    visibility: hidden;
-
-    transition:
-        opacity 0.18s ease 0.18s,
-        visibility 0.18s ease 0.18s;
+/* The band ends at the picture's middle, so the picture overlaps its edge. */
+.sb-head::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(36px + var(--pic) / 2); /* top padding + profile gap + half the picture */
+  background: var(--primary-color);
+  transition: opacity 240ms var(--ease-out) 60ms;
 }
 
-
-.sidebar.open .sidebar-title,
-.sidebar:hover .sidebar-title {
-    opacity: 1;
-
-    visibility: visible;
+.sb-profile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 18px;
+  border-radius: 12px;
 }
 
-
-/* ==========================================
-   MENU
-========================================== */
-
-.sidebar-menu {
-    display: flex;
-
-    flex-direction: column;
-
-    gap: 25px;
-
-    padding:
-        20px
-        12px
-        0;
+.sb-pic {
+  position: relative;
+  display: block;
+  width: var(--pic);
+  height: var(--pic);
+  transition:
+    width var(--dur-base) var(--ease-spring),
+    height var(--dur-base) var(--ease-spring);
 }
 
-
-/* ==========================================
-   SIDEBAR ITEMS
-========================================== */
-
-.sidebar-item {
-    display: flex;
-
-    align-items: center;
-
-    justify-content: center;
-
-    gap: 18px;
-
-    height: 50px;
-
-    min-height: 50px;
-
-    border-radius: 999px;
-
-    padding:
-        0
-        18px;
-
-    margin:
-        0
-        6px;
-
-    color: var(--sidebar-text);
-
-    text-decoration: none;
-
-    transition:
-        background 0.25s ease,
-        color 0.25s ease,
-        transform 0.25s ease,
-        box-shadow 0.25s ease;
-
-    position: relative;
-
-    overflow: visible;
-
-    box-sizing: border-box;
+.sb-pic__img {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--sidebar-hover);
+  box-shadow: 0 0 0 4px var(--sidebar-bg);
+  color: var(--text-muted);
+  transition: box-shadow 180ms ease, transform var(--dur-press) ease-out;
+}
+.sb-pic__img > svg {
+  width: 60%;
+  height: 60%;
+}
+.sb-pic__img > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.sb-profile:hover .sb-pic__img {
+  box-shadow:
+    0 0 0 4px var(--sidebar-bg),
+    0 0 0 6px var(--primary-color);
+}
+/* Press feedback on the picture, never on .sb-pic itself. */
+.sb-profile:active .sb-pic__img {
+  transform: scale(0.97);
 }
 
-
-/* ==========================================
-   CONTRACT OF SERVICE / JOB ORDER
-========================================== */
-
-.contract-service-item {
-    gap: 12px;
+.sb-profile__name {
+  margin-top: 12px;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  transition:
+    opacity 240ms var(--ease-out) 90ms,
+    height var(--dur-base) var(--ease-spring),
+    margin var(--dur-base) var(--ease-spring);
+}
+.sb-profile__role {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  transition:
+    opacity 240ms var(--ease-out) 90ms,
+    height var(--dur-base) var(--ease-spring),
+    margin var(--dur-base) var(--ease-spring);
 }
 
+/* On the rail: the band fades, the text rows fold to zero height, the picture shrinks. */
+.sb-panel[data-collapsed="true"] .sb-head::before {
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+.sb-panel[data-collapsed="true"] .sb-profile__name,
+.sb-panel[data-collapsed="true"] .sb-profile__role {
+  height: 0;
+  margin: 0;
+  opacity: 0;
+  transition:
+    opacity 110ms ease-out,
+    height var(--dur-base) var(--ease-spring),
+    margin var(--dur-base) var(--ease-spring);
+}
+.sb-panel[data-collapsed="true"] .sb-pic {
+  width: 44px;
+  height: 44px;
+}
 
-/* Text container */
+/* ---------- Body and separator ---------- */
 
+.sb-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* ---------- Nav ---------- */
+
+.sb-list {
+  position: relative;
+}
+
+.sb-group__label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding-left: var(--icon-x);
+  color: var(--text-secondary);
+  /* System mono stands in for the reference's IBM Plex Mono eyebrows. */
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+/* On the rail the group name becomes a short tick, under the icons. */
+.sb-group__label::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: var(--icon-x);
+  width: 20px;
+  height: 1px;
+  background: var(--input-border);
+  opacity: 0;
+  transition: opacity 110ms ease-out;
+}
+.sb-panel[data-collapsed="true"] .sb-group__label::after {
+  opacity: 1;
+  transition: opacity 240ms var(--ease-out) 90ms;
+}
+
+.sb-item {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  height: var(--item-h);
+  padding: 0 20px 0 var(--icon-x);
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.sb-item:focus-visible {
+  outline: none; /* the sliding highlight is the focus indicator */
+}
+.sb-item--active {
+  color: var(--primary-hover);
+}
+.sb-item:hover,
+.sb-item:focus-visible {
+  color: var(--primary-hover);
+}
+
+.sb-item__icon {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  transition: transform var(--dur-press) ease-out;
+}
+.sb-item:active .sb-item__icon {
+  transform: scale(0.88);
+}
+
+/* Breathing room between menu items. */
+.sb-item + .sb-item {
+  margin-top: 6px;
+}
+
+/* Two-line menu label (Contract of Service / Job Order). */
 .contract-service-text {
-    display: flex;
-
-    flex-direction: column;
-
-    align-items: flex-start;
-
-    justify-content: center;
-
-    line-height: 1.15;
-
-    white-space: nowrap;
-
-    min-width: 0;
-
-    flex: 1;
-
-    font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.contract-service-text > span {
+  display: block;
+  white-space: nowrap;
 }
 
-
-/* Each line */
-
-.contract-service-text span {
-    display: block;
-
-    white-space: nowrap;
-
-    margin: 0;
-
-    padding: 0;
+/* Hover highlight: a light tile inset from the edges that exists only under the
+   pointer (or keyboard focus), glides between rows, and fades out in place. */
+.sb-indicator {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  z-index: 0;
+  width: calc(100% - 16px);
+  height: var(--item-h);
+  border-radius: 10px;
+  background: var(--hover-bg);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+  transition: opacity 200ms ease;
+}
+.sb-indicator[data-visible="true"] {
+  opacity: 1;
+}
+.sb-indicator[data-ready="true"] {
+  transition:
+    transform var(--dur-fast) var(--ease-spring),
+    opacity 200ms ease;
+}
+/* On the rail the tile hugs the icon instead of running into the edge. */
+.sb-panel[data-collapsed="true"] .sb-indicator {
+  left: 12px;
+  width: 52px;
 }
 
-
-/* ==========================================
-   SIDEBAR ICON
-========================================== */
-
-.sidebar-item svg {
-    min-width: 20px;
-
-    width: 20px;
-
-    height: 20px;
-
-    flex-shrink: 0;
-
-    display: block;
-
-    color: currentColor;
-
-    transition:
-        color 0.25s ease;
+/* On the rail the card stops right below the last item instead of filling the column. */
+.sb-float[data-collapsed="true"] .sb-panel {
+  align-self: flex-start;
+  height: auto;
 }
 
+/* ---------- Collapse toggle: sits half outside the card's right edge and rides it ---------- */
 
-/* ==========================================
-   SIDEBAR TEXT
-========================================== */
-
-.sidebar-item > span:not(.contract-service-text) {
-    opacity: 0;
-
-    visibility: hidden;
-
-    transition:
-        opacity 0.18s ease 0.18s,
-        visibility 0.18s ease 0.18s;
-
-    white-space: nowrap;
-
-    display: inline-block;
+.sb-toggle {
+  position: absolute;
+  z-index: 2;
+  top: 78px; /* centered on the picture row: 18px pad + 18px gap + 112px pic / 2 - 14px */
+  left: calc(100% - 14px);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--input-border);
+  border-radius: 50%;
+  background: var(--sidebar-bg);
+  color: var(--text-secondary);
+  transition:
+    color 140ms ease,
+    background-color 140ms ease;
+}
+.sb-toggle:hover {
+  color: var(--primary-hover);
+}
+/* Press feedback and the caret flip go on the icon. */
+.sb-toggle > svg {
+  transition: transform var(--dur-base) var(--ease-spring), scale var(--dur-press) ease-out;
+}
+.sb-toggle:active > svg {
+  scale: 0.8;
+}
+.sb-float[data-collapsed="true"] .sb-toggle > svg {
+  transform: rotate(180deg);
 }
 
+/* ---------- Tooltips: the toggle's own, and the rail's shared one that follows the icon ---------- */
 
-/* ==========================================
-   SHOW TEXT WHEN OPEN
-========================================== */
-
-.sidebar.open .sidebar-item > span:not(.contract-service-text),
-.sidebar:hover .sidebar-item > span:not(.contract-service-text) {
-    opacity: 1;
-
-    visibility: visible;
+.sb-toggle__tip,
+.sb-tip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--text-primary);
+  color: var(--bg-primary);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
 }
 
-
-/* ==========================================
-   CONTRACT TEXT WHEN OPEN
-========================================== */
-
-.sidebar.open .contract-service-text,
-.sidebar:hover .contract-service-text {
-    opacity: 1;
-
-    visibility: visible;
+.sb-toggle__tip {
+  top: 50%;
+  left: calc(100% + 10px);
+  transform: translate(-4px, -50%);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+.sb-toggle__tip kbd {
+  font: inherit;
+  font-size: 11px;
+  opacity: 0.6;
+}
+.sb-toggle:hover .sb-toggle__tip,
+.sb-toggle:focus-visible .sb-toggle__tip {
+  opacity: 1;
+  transform: translate(0, -50%);
+  transition:
+    opacity 160ms ease 250ms,
+    transform var(--dur-fast) var(--ease-spring) 250ms;
 }
 
-
-/* ==========================================
-   CONTRACT TEXT WHEN COLLAPSED
-========================================== */
-
-.sidebar:not(.open):not(:hover) .contract-service-text {
-    display: none;
-
-    width: 0;
-
-    margin: 0;
+.sb-tip {
+  top: 0;
+  left: calc(var(--rail-w) + 12px);
+  transform: translateY(calc(var(--tip-y) - 50%));
+  transition: opacity 120ms ease, transform var(--dur-fast) var(--ease-spring);
+}
+.sb-tip[data-visible="true"] {
+  opacity: 1;
 }
 
-
-/* ==========================================
-   COLLAPSED SIDEBAR
-========================================== */
-
-.sidebar:not(.open):not(:hover) .sidebar-item {
-    justify-content: center;
-
-    padding: 0;
-
-    width: 50px;
-
-    min-width: 50px;
-
-    margin:
-        0
-        auto;
-
-    overflow: visible;
-}
-
-
-.sidebar:not(.open):not(:hover) .sidebar-item > span {
-    display: none;
-
-    width: 0;
-
-    margin: 0;
-}
-
-
-/* ==========================================
-   OPEN SIDEBAR ITEMS
-========================================== */
-
-.sidebar.open .sidebar-item,
-.sidebar:hover .sidebar-item {
-    margin:
-        0
-        8px;
-
-    padding:
-        0
-        12px;
-
-    justify-content: flex-start;
-}
-
-
-/* ==========================================
-   CONTRACT ITEM WHEN OPEN
-========================================== */
-
-.sidebar.open .contract-service-item,
-.sidebar:hover .contract-service-item {
-    padding:
-        0
-        12px;
-
-    gap: 12px;
-
-    justify-content: flex-start;
-}
-
-
-/* ==========================================
-   HOVER
-========================================== */
-
-.sidebar-item:hover {
-    background: var(--sidebar-hover);
-
-    color: var(--primary-color);
-
-    transform: translateX(2px);
-}
-
-
-/* ==========================================
-   ACTIVE
-========================================== */
-
-.sidebar-item.active {
-    background:
-        linear-gradient(
-            90deg,
-            #2563eb,
-            #3b82f6
-        );
-
-    color: #ffffff;
-
-    box-shadow:
-        0 8px 20px
-        rgba(
-            37,
-            99,
-            235,
-            0.30
-        );
-
-    border-radius: 999px;
-}
-
-
-.sidebar-item.active svg {
-    color: #ffffff;
-}
-
-
-/* ==========================================
-   ACTIVE CONTRACT TEXT
-========================================== */
-
-.sidebar-item.active .contract-service-text {
-    color: #ffffff;
-}
-
-
-/* ==========================================
-   FOOTER
-========================================== */
-
-.sidebar-footer {
-    margin-top: auto;
-
-    padding-bottom: 20px;
-
-    flex-shrink: 0;
-}
-
-
-/* ==========================================
-   SCROLLBAR
-========================================== */
-
-.sidebar::-webkit-scrollbar {
-    width: 6px;
-}
-
-
-.sidebar::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-}
-
-
-.sidebar::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-
-    border-radius: 20px;
-}
-
-
-.sidebar::-webkit-scrollbar-thumb:hover {
-    background: var(--scrollbar-thumb-hover);
-}
-
-
-/* ==========================================
-   DARK MODE EXTRA
-========================================== */
-
-[data-theme="dark"] .sidebar {
-    box-shadow:
-        2px 0 15px
-        rgba(
-            0,
-            0,
-            0,
-            0.25
-        );
-}
-
-
-/* ==========================================
-   MOBILE
-========================================== */
-
-@media (max-width: 768px) {
-
-    .sidebar {
-        width: 78px;
-
-        min-width: 78px;
-    }
-
-
-    .sidebar:hover,
-    .sidebar.open {
-        width: 240px;
-    }
-
-
-    .sidebar-logo {
-        padding:
-            18px
-            20px;
-    }
-
-
-    .sidebar-title {
-        font-size: 18px;
-    }
-
-
-    .sidebar-menu {
-        gap: 18px;
-    }
-
-
-    .sidebar.open .contract-service-item,
-    .sidebar:hover .contract-service-item {
-        padding:
-            0
-            10px;
-
-        gap: 10px;
-    }
-
-
-    .contract-service-text {
-        font-size: 13px;
-
-        line-height: 1.15;
-    }
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-panel,
+  .sb-toggle,
+  .sb-pic,
+  .sb-profile__name,
+  .sb-profile__role {
+    transition-duration: 1ms;
+  }
 }

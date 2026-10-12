@@ -1,144 +1,212 @@
-import "../styles/components/Sidebar.css";
+import { useRef, useState, useEffect, useLayoutEffect } from "react";
 import { NavLink } from "react-router-dom";
 
 import {
   LayoutDashboard,
   Users,
-  History,
   FileUser,
   Archive,
   Trash2,
+  History,
+  ChevronLeft,
 } from "lucide-react";
 
-export default function Sidebar({ isOpen }) {
+import dotrLogo from "../assets/Dotr_logo.png";
+import { useAccountDisplay } from "../context/account";
+import "../styles/components/Sidebar.css";
+
+const NAV_ITEMS = [
+  { id: "overview", to: "/dashboard", label: "Overview", Icon: LayoutDashboard },
+  { id: "employees", to: "/employees", label: "Employees", Icon: Users },
+  {
+    id: "contract-of-service",
+    to: "/contract-of-service",
+    label: "Contract of Service / Job Order",
+    Icon: FileUser,
+    twoLine: true,
+  },
+  { id: "archive", to: "/archive", label: "Archive", Icon: Archive },
+  { id: "trash-bin", to: "/trash-bin", label: "Trash Bin", Icon: Trash2 },
+  { id: "history", to: "/history", label: "History", Icon: History },
+];
+
+export default function Sidebar({ isOpen, onToggle }) {
+  const rootRef = useRef(null);
+  const listRef = useRef(null);
+  const indicatorRef = useRef(null);
+  const { name: accountName, role: accountRole } = useAccountDisplay();
+  const [hoverId, setHoverId] = useState(null);
+  const [tip, setTip] = useState({ label: "", y: 0, visible: false });
+
+  // Ctrl+B collapse, matching the toggle's kbd hint.
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.ctrlKey && (event.key === "b" || event.key === "B")) {
+        event.preventDefault();
+        onToggle?.();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onToggle]);
+
+  // Sliding hover highlight: one tile per list that exists only under the pointer
+  // (or keyboard focus); it fades in where you point and glides between rows.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const indicator = indicatorRef.current;
+    if (!list || !indicator) return;
+    const place = () => {
+      const target = hoverId ? list.querySelector(`[data-nav-id="${hoverId}"]`) : null;
+      if (!target) {
+        indicator.dataset.visible = "false";
+        return;
+      }
+      const wasHidden = indicator.dataset.visible !== "true";
+      if (wasHidden) indicator.dataset.ready = "false";
+      indicator.style.transform = `translateY(${target.offsetTop}px)`;
+      indicator.dataset.visible = "true";
+      if (wasHidden) {
+        requestAnimationFrame(() => {
+          indicator.dataset.ready = "true";
+        });
+      }
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [hoverId]);
+
+  // The collapsed rail shows the hovered item's label beside it. The last label is kept
+  // while the tooltip fades out so it never empties mid-fade.
+  const onHoverChange = (target) => {
+    const root = rootRef.current;
+    if (!target || !root) {
+      setTip((current) => ({ ...current, visible: false }));
+      return;
+    }
+    const rootTop = root.getBoundingClientRect().top;
+    const box = target.element.getBoundingClientRect();
+    setTip({ label: target.label, y: box.top - rootTop + box.height / 2, visible: true });
+  };
+
+  const hover = (id, label, element) => {
+    setHoverId(id);
+    onHoverChange({ label, element });
+  };
+
+  const clearHover = () => {
+    setHoverId(null);
+    onHoverChange(null);
+  };
+
+  // Keyboard focus leaving the list clears the highlight, same as the pointer leaving.
+  const onListBlur = (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) clearHover();
+  };
+
   return (
     <aside
-      className={`sidebar ${
-        isOpen ? "open" : ""
-      }`}
+      ref={rootRef}
+      className="sidebar sb-float"
+      data-collapsed={!isOpen}
+      aria-label="Sidebar"
     >
+      <div className="sb-panel" data-collapsed={!isOpen}>
+        <div className="sb-head">
+          <NavLink
+            to="/settings/profile-settings"
+            className="sb-profile"
+            onPointerEnter={(event) =>
+              onHoverChange({ label: accountName, element: event.currentTarget })
+            }
+            onPointerLeave={() => onHoverChange(null)}
+            onFocus={(event) =>
+              onHoverChange({ label: accountName, element: event.currentTarget })
+            }
+            onBlur={() => onHoverChange(null)}
+          >
+            <span className="sb-pic">
+              <span className="sb-pic__img">
+                <img src={dotrLogo} alt="" aria-hidden />
+              </span>
+            </span>
+            <span className="sb-profile__name sb-fade">{accountName}</span>
+            <span className="sb-profile__role sb-fade">{accountRole}</span>
+          </NavLink>
+        </div>
 
-      {/* =================================================
-          NAVIGATION
-      ================================================= */}
+        <div className="sb-body">
+          <nav aria-label="Main">
+            <div
+              ref={listRef}
+              className="sb-list"
+              onPointerLeave={clearHover}
+              onBlur={onListBlur}
+            >
+              <span ref={indicatorRef} className="sb-indicator" aria-hidden />
 
-      <nav className="sidebar-menu">
+              <div className="sb-group" role="group" aria-label="Menu">
+                <div className="sb-group__label" aria-hidden={!isOpen || undefined}>
+                  <span className="sb-fade">Menu</span>
+                </div>
 
-        {/* OVERVIEW */}
-        <NavLink
-          to="/dashboard"
-          className={({ isActive }) =>
-            isActive
-              ? "sidebar-item active"
-              : "sidebar-item"
-          }
-        >
-          <LayoutDashboard size={20} />
+                {NAV_ITEMS.map(({ id, to, label, Icon, twoLine }) => (
+                  <NavLink
+                    key={id}
+                    to={to}
+                    data-nav-id={id}
+                    className={({ isActive }) =>
+                      isActive ? "sb-item sb-item--active" : "sb-item"
+                    }
+                    onPointerEnter={(event) => hover(id, label, event.currentTarget)}
+                    onFocus={(event) => hover(id, label, event.currentTarget)}
+                  >
+                    <span className="sb-item__icon">
+                      <Icon size={24} aria-hidden />
+                    </span>
 
-          <span>
-            Overview
-          </span>
-        </NavLink>
-
-
-        {/* EMPLOYEES */}
-        <NavLink
-          to="/employees"
-          className={({ isActive }) =>
-            isActive
-              ? "sidebar-item active"
-              : "sidebar-item"
-          }
-        >
-          <Users size={20} />
-
-          <span>
-            Employees
-          </span>
-        </NavLink>
-
-
-        {/* CONTRACT OF SERVICE / JOB ORDER */}
-        <NavLink
-          to="/contract-of-service"
-          className={({ isActive }) =>
-            isActive
-              ? "sidebar-item contract-service-item active"
-              : "sidebar-item contract-service-item"
-          }
-        >
-
-          <FileUser size={20} />
-
-          <span className="contract-service-text">
-            <span>Contract of Service /</span>
-            <span>Job Order</span>
-          </span>
-
-        </NavLink>
-
-
-        {/* ARCHIVE */}
-        <NavLink
-          to="/archive"
-          className={({ isActive }) =>
-            isActive
-              ? "sidebar-item active"
-              : "sidebar-item"
-          }
-        >
-          <Archive size={20} />
-
-          <span>
-            Archive
-          </span>
-        </NavLink>
-
-
-        {/* TRASH BIN */}
-        <NavLink
-          to="/trash-bin"
-          className={({ isActive }) =>
-            isActive
-              ? "sidebar-item active"
-              : "sidebar-item"
-          }
-        >
-          <Trash2 size={20} />
-
-          <span>
-            Trash Bin
-          </span>
-        </NavLink>
-
-
-        {/* HISTORY */}
-        <NavLink
-          to="/history"
-          className={({ isActive }) =>
-            isActive
-              ? "sidebar-item active"
-              : "sidebar-item"
-          }
-        >
-          <History size={20} />
-
-          <span>
-            History
-          </span>
-        </NavLink>
-
-      </nav>
-
-
-      {/* =================================================
-          FOOTER
-      ================================================= */}
-
-      <div className="sidebar-footer">
-
+                    {twoLine ? (
+                      <span className="sb-item__label contract-service-text sb-fade">
+                        <span>Contract of Service /</span>
+                        <span>Job Order</span>
+                      </span>
+                    ) : (
+                      <span className="sb-item__label sb-fade">{label}</span>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+          </nav>
+        </div>
       </div>
 
+      <button
+        type="button"
+        className="sb-toggle"
+        onClick={onToggle}
+        aria-expanded={isOpen}
+        aria-label={isOpen ? "Collapse sidebar" : "Expand sidebar"}
+        aria-keyshortcuts="Control+B"
+      >
+        <ChevronLeft size={20} strokeWidth={2.5} aria-hidden />
+
+        <span className="sb-toggle__tip" aria-hidden>
+          {isOpen ? "Collapse" : "Expand"}
+          <kbd>Ctrl B</kbd>
+        </span>
+      </button>
+
+      <span
+        className="sb-tip"
+        aria-hidden
+        data-visible={!isOpen && tip.visible}
+        style={{ "--tip-y": `${tip.y}px` }}
+      >
+        {tip.label}
+      </span>
     </aside>
   );
 }

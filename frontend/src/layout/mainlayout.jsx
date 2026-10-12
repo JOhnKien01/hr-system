@@ -3,6 +3,7 @@ import { Outlet } from "react-router-dom";
 
 import Navbar from "../components/Navbar";
 import Sidebar from "../components/Sidebar";
+import { AccountProvider } from "../context/AccountContext";
 
 import "../styles/layout/mainlayout.css";
 
@@ -14,25 +15,27 @@ export default function MainLayout() {
   };
 
   return (
-    <div
-      className={`layout ${
-        isSidebarOpen ? "sidebar-open" : "sidebar-close"
-      }`}
-    >
-      {/* Navbar */}
-      <header className="layout-navbar">
-        <Navbar toggleSidebar={toggleSidebar} />
-      </header>
+    <AccountProvider>
+      <div
+        className={`layout ${
+          isSidebarOpen ? "sidebar-open" : "sidebar-close"
+        }`}
+      >
+        {/* Navbar */}
+        <header className="layout-navbar">
+          <Navbar />
+        </header>
 
-      {/* Sidebar */}
-      <aside className="layout-sidebar">
-        <Sidebar isOpen={isSidebarOpen} />
-      </aside>
+        {/* Sidebar */}
+        <aside className="layout-sidebar">
+          <Sidebar isOpen={isSidebarOpen} onToggle={toggleSidebar} />
+        </aside>
 
-      {/* Main Content */}
-      <main className="layout-content">
-        <Outlet />
-      </main>
-    </div>
+        {/* Main Content */}
+        <main className="layout-content">
+          <Outlet />
+        </main>
+      </div>
+    </AccountProvider>
   );
 }
