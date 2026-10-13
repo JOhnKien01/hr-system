@@ -16,6 +16,28 @@ export default function OverviewLoader ({ title, message }) {
           STAT CARDS SKELETON
       ========================================== */}
 
+ <div className="loader-status">
+
+        <span
+          className="loader-spinner"
+          aria-hidden="true"
+        ></span>
+
+        <div>
+
+          {title && (
+            <h3>{title}</h3>
+          )}
+
+          {message && (
+            <p>{message}</p>
+          )}
+
+        </div>
+
+      </div>
+
+
       <div className="loader-stats-grid">
 
         {[1, 2, 3, 4].map((item) => (
@@ -160,26 +182,7 @@ export default function OverviewLoader ({ title, message }) {
           LOADING STATUS
       ========================================== */}
 
-      <div className="loader-status">
-
-        <span
-          className="loader-spinner"
-          aria-hidden="true"
-        ></span>
-
-        <div>
-
-          {title && (
-            <h3>{title}</h3>
-          )}
-
-          {message && (
-            <p>{message}</p>
-          )}
-
-        </div>
-
-      </div>
+     
 
     </div>
   );

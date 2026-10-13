@@ -369,6 +369,7 @@
 }
 
 .profile-promote-stack .profile-btn.delete-btn,
+.profile-promote-stack .profile-certificate-btn,
 .profile-promote-stack .profile-promote-btn,
 .profile-promote-stack .profile-stepincrement-btn {
     width: 100%;
@@ -377,19 +378,46 @@
 
 /* =========================================================
    PROFILE ACTIONS GRID
-   2x2 arrangement: Promote + Export on top,
-   Step Increment + Delete below.
+   3 columns x 2 rows:
+   [blank]  [Promote]         [Export]
+   [Generate] [Step Increment] [Delete]
+   Explicit placement — blank first cell as designed.
 ========================================================= */
 
 .profile-actions-grid {
     display: grid;
 
     grid-template-columns:
-        repeat(2, auto);
+        repeat(3, auto);
 
     gap: 8px;
 
     align-items: center;
+}
+
+.profile-actions-grid .profile-promote-btn {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.profile-actions-grid .profile-export-menu {
+    grid-column: 3;
+    grid-row: 1;
+}
+
+.profile-actions-grid .profile-certificate-btn {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+.profile-actions-grid .profile-stepincrement-btn {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+.profile-actions-grid .profile-btn.delete-btn {
+    grid-column: 3;
+    grid-row: 2;
 }
 
 .profile-actions-grid .profile-btn,
@@ -739,12 +767,41 @@
     transform: scale(0.97);
 }
 
+.profile-certificate-btn {
+    border: 1px solid #7c3aed;
+
+    background: transparent;
+
+    color: #7c3aed;
+}
+
+.profile-certificate-btn:hover:not(:disabled) {
+    background: #7c3aed;
+
+    border-color: #7c3aed;
+
+    color: #ffffff;
+
+    box-shadow:
+        0 4px 10px
+        rgba(124, 58, 237, 0.20);
+
+    transform: translateY(-1px);
+}
+
+.profile-certificate-btn:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
 
 /* =========================================================
    DISABLED STATE (locked when Update popup is open)
 ========================================================= */
 
 .profile-btn.delete-btn:disabled,
+.profile-certificate-btn:disabled,
+.profile-export-btn:disabled,
+.profile-stepincrement-btn:disabled,
 .profile-promote-btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
@@ -1665,6 +1722,26 @@
 
     .profile-actions-grid {
         grid-column: 1 / -1;
+
+        grid-template-columns:
+            repeat(2, 1fr);
+    }
+
+    .profile-actions-grid .profile-certificate-btn {
+        grid-column: 1 / -1;
+
+        grid-row: auto;
+    }
+
+    .profile-actions-grid .profile-promote-btn,
+    .profile-actions-grid .profile-export-menu,
+    .profile-actions-grid .profile-stepincrement-btn,
+    .promote-actions-grid .profile-certificate-btn,
+     .promote-actions-grid .profile-export-btn,
+    .profile-actions-grid .profile-btn.delete-btn {
+        grid-column: auto;
+
+        grid-row: auto;
     }
 
 

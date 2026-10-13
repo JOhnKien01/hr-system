@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   ArrowLeft,
   FolderOpen,
+  Award,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -27,6 +28,7 @@ export default function ProfileHeader({
   onExportServiceXLSX,
   onExportSuspensionCSV,
   onExportSuspensionPDF,
+  onGenerateCertificate,
   actionsDisabled = false,
   backToEmployees,
 }) {
@@ -134,6 +136,16 @@ export default function ProfileHeader({
 
         <div className="profile-right">
           <div className="profile-actions-grid">
+            <button
+              type="button"
+              className="profile-btn profile-certificate-btn"
+              onClick={onGenerateCertificate}
+              disabled={actionsDisabled}
+            >
+              <Award size={17} />
+              <span>Generate Certificate</span>
+            </button>
+
             <button
               type="button"
               className="profile-promote-btn"
