@@ -39,7 +39,7 @@
 
     align-items: center;
 
-    margin-bottom: 15px;
+    margin-bottom: 10px;
 }
 
 
@@ -1171,4 +1171,261 @@ button {
     color: var(--text-muted);
 
     white-space: nowrap;
+}
+
+/* ==========================================
+   RETIREMENT MONITORING CARD
+========================================== */
+
+.retirement-card {
+    grid-column: 1 / -1;
+}
+
+.retirement-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-primary);
+}
+
+.retirement-title h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.retirement-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.retirement-controls {
+    display: flex;
+    flex: 1;
+    gap: 8px;
+}
+
+.retirement-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.retirement-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-family: Arial, sans-serif;
+    cursor: pointer;
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.retirement-tab:hover {
+    border-color: var(--text-muted);
+    color: var(--text-primary);
+}
+
+.retirement-tab-active {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+}
+
+.retirement-tab-count {
+    font-weight: 700;
+}
+
+.retirement-search {
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-family: Arial, sans-serif;
+    min-width: 400px;
+}
+
+.retirement-sort-wrap {
+    position: relative;
+}
+
+/* Sort dropdown sits on the card's right edge — open its menu leftward
+   so it never overflows the viewport. */
+.retirement-card .filter-dropdown-menu {
+    left: auto;
+    right: 0;
+}
+
+.retirement-card .filter-dropdown-trigger {
+    min-width: 0;
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
+.retirement-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 320px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.retirement-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--bg-secondary);
+}
+
+.retirement-name {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.retirement-meta {
+    margin: 4px 0 0;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.retirement-row-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+}
+
+.retirement-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--badge-color, #6b7280);
+    border: 1px solid var(--badge-color, #6b7280);
+    background: transparent;
+}
+
+.retirement-milestone {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+}
+
+@media (max-width: 640px) {
+    .retirement-toolbar {
+        align-items: stretch;
+    }
+
+    .retirement-controls {
+        width: 100%;
+    }
+
+    .retirement-search {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .retirement-row-side {
+        align-items: flex-start;
+        width: 100%;
+    }
+}
+
+/* ==========================================
+   COS / JOB ORDER POPULATION CARD
+========================================== */
+
+.cos-jo-body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: center;
+}
+
+.cos-jo-donut {
+    flex: 1 1 320px;
+    min-width: 0;
+}
+
+.cos-jo-legend {
+    margin-top: 10px;
+}
+
+.cos-jo-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-family: Arial, sans-serif;
+}
+
+.cos-jo-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 0 0 auto;
+    min-width: 220px;
+}
+
+.cos-jo-summary-item {
+    padding: 10px 14px;
+    text-align: center;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--bg-secondary);
+}
+
+.cos-jo-summary-label {
+    display: block;
+    font-size: 0.75rem;
+    font-family: Arial, sans-serif;
+    color: var(--text-muted);
+}
+
+.cos-jo-summary-value {
+    display: block;
+    margin-top: 2px;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+@media (max-width: 768px) {
+    .cos-jo-body {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .cos-jo-summary {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .cos-jo-summary-item {
+        flex: 1 1 140px;
+    }
 }
