@@ -78,8 +78,8 @@ export default function Sidebar({ isOpen, onToggle }) {
     return () => observer.disconnect();
   }, [hoverId]);
 
-  // The collapsed rail shows the hovered item's label beside it. The last label is kept
-  // while the tooltip fades out so it never empties mid-fade.
+  // The collapsed rail expands each icon into a CSS pill (see Sidebar.css);
+  // hoverId only drives the sliding highlight. Profile name keeps the shared tip.
   const onHoverChange = (target) => {
     const root = rootRef.current;
     if (!target || !root) {
@@ -91,10 +91,7 @@ export default function Sidebar({ isOpen, onToggle }) {
     setTip({ label: target.label, y: box.top - rootTop + box.height / 2, visible: true });
   };
 
-  const hover = (id, label, element) => {
-    setHoverId(id);
-    onHoverChange({ label, element });
-  };
+  const hover = (id) => setHoverId(id);
 
   const clearHover = () => {
     setHoverId(null);
@@ -160,8 +157,8 @@ export default function Sidebar({ isOpen, onToggle }) {
                     className={({ isActive }) =>
                       isActive ? "sb-item sb-item--active" : "sb-item"
                     }
-                    onPointerEnter={(event) => hover(id, label, event.currentTarget)}
-                    onFocus={(event) => hover(id, label, event.currentTarget)}
+                    onPointerEnter={() => hover(id)}
+                    onFocus={() => hover(id)}
                   >
                     <span className="sb-item__icon">
                       <Icon size={24} aria-hidden />
