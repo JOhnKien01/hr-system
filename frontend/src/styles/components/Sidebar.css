@@ -1,7 +1,6 @@
 /*
  * Sidebar. Floating card ported from the WorkMate reference repository.
- * Geometry rule: every icon is centered on x = 38px, the middle of the 76px rail,
- * so collapsing never moves an icon.
+ * Geometry rule: every icon is centered in the rail, so collapsing never moves an icon.
  * Motion: transform, opacity and size only, on the spring curves from mainlayout.css.
  */
 
@@ -16,7 +15,7 @@
 
 .sb-panel {
   --item-h: 55px;
-  --icon-x: 26px; /* left edge of every 24px icon: (76 - 24) / 2 */
+  --icon-x: calc((var(--rail-w) - 24px) / 2);
 
   position: relative;
   display: flex;
@@ -298,14 +297,62 @@
 }
 /* On the rail the tile hugs the icon instead of running into the edge. */
 .sb-panel[data-collapsed="true"] .sb-indicator {
-  left: 12px;
-  width: 52px;
+  left: 8px;
+  width: 34px;
 }
 
 /* On the rail the card stops right below the last item instead of filling the column. */
 .sb-float[data-collapsed="true"] .sb-panel {
   align-self: flex-start;
   height: auto;
+}
+
+/* ---------- Collapsed rail: hover pill that expands to the right ---------- */
+
+/* The pill (and its label) must paint outside the rail, so the collapsed
+   card drops its clip. Collapsed content always fits — no scroll to lose. */
+.sb-panel[data-collapsed="true"] {
+  flex: 0 0 var(--rail-w);
+  min-width: 0;
+  overflow: visible;
+}
+
+/* Soft light-blue pill behind the icon; widens rightward on hover/focus.
+   Lives in the item's own stacking context (item z-index: 1), so it rides
+   above the sliding indicator and the page content without any JS. */
+.sb-panel[data-collapsed="true"] .sb-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 8px;
+  z-index: -1;
+  width: 60px;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary-light, #eff6ff);
+  box-shadow:
+    0 10px 25px -5px rgba(37, 99, 235, 0.25),
+    0 4px 10px -4px rgba(37, 99, 235, 0.15);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    width 300ms ease-out,
+    opacity 200ms ease-out,
+    background-color 200ms ease;
+}
+
+@media (hover: hover) {
+  .sb-panel[data-collapsed="true"] .sb-item:hover::before,
+  .sb-panel[data-collapsed="true"] .sb-item:focus-visible::before {
+    width: 250px; /* fits the longest label ("Contract of Service / Job Order") */
+    opacity: 1;
+  }
+
+  .sb-panel[data-collapsed="true"] .sb-item:hover .sb-fade,
+  .sb-panel[data-collapsed="true"] .sb-item:focus-visible .sb-fade {
+    opacity: 1;
+    transition: opacity 200ms ease-out 80ms;
+  }
 }
 
 /* ---------- Collapse toggle: sits half outside the card's right edge and rides it ---------- */
@@ -399,7 +446,8 @@
   .sb-toggle,
   .sb-pic,
   .sb-profile__name,
-  .sb-profile__role {
+  .sb-profile__role,
+  .sb-panel[data-collapsed="true"] .sb-item::before {
     transition-duration: 1ms;
   }
 }

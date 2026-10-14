@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  Award,
   ChevronDown,
   Download,
   FileSignature,
@@ -20,6 +21,7 @@ export default function ContractServiceProfileHeader({
   statusText,
   hiredText,
   actionsDisabled = false,
+  onGenerateCertificate,
   onExportCSV,
   onExportPDF,
   onDelete,
@@ -140,6 +142,16 @@ export default function ContractServiceProfileHeader({
                 </div>
               )}
             </div>
+
+            <button
+              type="button"
+              className="profile-btn profile-certificate-btn"
+              onClick={onGenerateCertificate}
+              disabled={actionsDisabled}
+            >
+              <Award size={17} />
+              <span>Generate Certificate</span>
+            </button>
 
             <button
               type="button"
