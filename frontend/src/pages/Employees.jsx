@@ -8,6 +8,7 @@ import SortDropdown from "../components/SortDropdown";
 import LoadStateMessage from "../components/LoadStateMessage";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
+import ConfirmDialog from "../components/ConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
 import SuccessModal from "../components/SuccessModal";
 import EmptyStateLabel from "../components/EmptyStateLabel";
@@ -134,6 +135,11 @@ export default function EmployeesPage() {
   const [selectedIds, setSelectedIds] = useState(() => new Set());
 
   const [archivingSelected, setArchivingSelected] = useState(false);
+
+  // Bulk (multi-select) Delete / Archive confirmation dialogs. Bulk actions use
+  // the shared type-to-confirm dialog; single-row actions use the simple one.
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkArchiveOpen, setBulkArchiveOpen] = useState(false);
 
   const [archiveResult, setArchiveResult] = useState(null);
 
@@ -1042,13 +1048,13 @@ export default function EmployeesPage() {
                   icon: Archive,
                   label: "Archive",
                   className: "bulk-bar-archive-btn",
-                  onClick: confirmBulkArchive,
+                  onClick: () => setBulkArchiveOpen(true),
                 },
                 {
                   icon: Trash2,
                   label: "Move to Trash",
                   className: "bulk-bar-destructive",
-                  onClick: confirmBulkDelete,
+                  onClick: () => setBulkDeleteOpen(true),
                 },
               ]}
             />
@@ -1098,33 +1104,23 @@ export default function EmployeesPage() {
             )}
 
             {/* ==================================
-              DELETE VERIFICATION — moves the
-              record to the TRASH BIN (single row
-              via hover trash icon, and bulk via
-              checkbox selection).
-              Type-to-confirm, so a multi-record
-              action can't fire by accident.
+              DELETE CONFIRMATION — single row via
+              the hover trash icon. Simple confirm
+              (no type-to-confirm for one record).
           ================================== */}
 
-            <ArchiveConfirmDialog
+            <ConfirmDialog
               open={showDeleteConfirm}
-              count={1}
-              itemLabel="employee record"
-              itemLabelPlural="employee records"
               title="Move this record to the Trash Bin?"
-              bodyText={
+              message={
                 employeeToDelete
                   ? `${employeeToDelete.full_name || "This record"} will be moved to the Trash Bin. You can restore it later, or delete it permanently from there.`
                   : ""
               }
-              confirmWord="trash"
               confirmLabel="Move to Trash"
-              badgeLabel="TRASH"
-              busyLabel="Moving to Trash…"
-              actionType="delete"
+              cancelLabel="Cancel"
+              danger
               busy={false}
-              personName={employeeToDelete?.full_name}
-              personLabel="Employee"
               onConfirm={() => {
                 if (employeeToDelete) {
                   handleDeleteEmployee(employeeToDelete.employee_id);
@@ -1139,31 +1135,25 @@ export default function EmployeesPage() {
             />
 
             {/* ==================================
-              ARCHIVE VERIFICATION — single row
+              ARCHIVE CONFIRMATION — single row
               via the hover archive icon.
               Preserves the record as historical
               data; restorable from the Archive
               page. Not a delete.
           ================================== */}
 
-            <ArchiveConfirmDialog
+            <ConfirmDialog
               open={showArchiveRowConfirm}
-              count={1}
-              itemLabel="employee record"
-              itemLabelPlural="employee records"
               title={`Archive ${employeeToArchive?.full_name ?? "employee"}?`}
-              bodyText={
+              message={
                 employeeToArchive
                   ? `${employeeToArchive.full_name} will be moved to the Archive. All information and service history are preserved, and the record can be restored to the active list at any time.`
                   : ""
               }
-              confirmWord="archive"
               confirmLabel="Archive"
-              busyLabel="Archiving…"
-              actionType="archive"
+              cancelLabel="Cancel"
+              danger={false}
               busy={archivingRow}
-              personName={employeeToArchive?.full_name}
-              personLabel="Employee"
               onConfirm={() => {
                 if (employeeToArchive) {
                   handleArchiveEmployee(employeeToArchive.employee_id);
@@ -1173,6 +1163,59 @@ export default function EmployeesPage() {
                 setShowArchiveRowConfirm(false);
                 setEmployeeToArchive(null);
               }}
+            />
+
+            {/* ==================================
+              BULK DELETE VERIFICATION — moves the
+              selected records to the TRASH BIN.
+              Type-to-confirm, so a multi-record
+              action can't fire by accident.
+          ================================== */}
+
+            <ArchiveConfirmDialog
+              open={bulkDeleteOpen}
+              count={selectedCount}
+              itemLabel="employee record"
+              itemLabelPlural="employee records"
+              title="Move selected records to the Trash Bin?"
+              bodyText={`${selectedCount} ${selectedCount === 1 ? "record" : "records"} will be moved to the Trash Bin. You can restore them later, or delete them permanently from there.`}
+              confirmWord="trash"
+              confirmLabel="Move to Trash"
+              badgeLabel="TRASH"
+              busyLabel="Moving to Trash…"
+              actionType="delete"
+              busy={archivingSelected}
+              onConfirm={async () => {
+                await confirmBulkDelete();
+                setBulkDeleteOpen(false);
+              }}
+              onCancel={() => setBulkDeleteOpen(false)}
+            />
+
+            {/* ==================================
+              BULK ARCHIVE VERIFICATION — moves the
+              selected records to the Archive.
+              Type-to-confirm, so a multi-record
+              action can't fire by accident.
+          ================================== */}
+
+            <ArchiveConfirmDialog
+              open={bulkArchiveOpen}
+              count={selectedCount}
+              itemLabel="employee record"
+              itemLabelPlural="employee records"
+              title="Archive selected records?"
+              bodyText={`${selectedCount} ${selectedCount === 1 ? "record" : "records"} will be moved to the Archive. All information and service history are preserved, and the records can be restored at any time.`}
+              confirmWord="archive"
+              confirmLabel="Archive"
+              busyLabel="Archiving…"
+              actionType="archive"
+              busy={archivingSelected}
+              onConfirm={async () => {
+                await confirmBulkArchive();
+                setBulkArchiveOpen(false);
+              }}
+              onCancel={() => setBulkArchiveOpen(false)}
             />
           </div>
         </div>

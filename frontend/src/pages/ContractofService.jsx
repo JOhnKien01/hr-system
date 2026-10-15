@@ -6,6 +6,7 @@ import ContractofServiceToolbar from "../components/ContractofServiceToolbar";
 import ContractofServiceTable from "../components/ContractofServiceTable";
 import ContractServiceAddForm from "../components/ContractServiceAddForm";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
+import ConfirmDialog from "../components/ConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
 import SuccessModal from "../components/SuccessModal";
 import LoadStateMessage from "../components/LoadStateMessage";
@@ -42,14 +43,15 @@ export default function ContractOfService() {
   // The bulk bar only appears once at least one row is checked.
   const [selectedIds, setSelectedIds] = useState(() => new Set());
 
-  // Single-row delete (hover trash icon) opens the type-to-confirm dialog.
+  // Single-row delete/archive (hover icons) open the simple confirm dialog.
   const [contractToDelete, setContractToDelete] = useState(null);
   const [contractToArchive, setContractToArchive] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Bulk action dialogs
-  const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  // Bulk (multi-select) delete/archive use the shared type-to-confirm dialog.
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkArchiveOpen, setBulkArchiveOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   // Result toast (bulk or single)
   const [result, setResult] = useState(null);
@@ -98,6 +100,7 @@ export default function ContractOfService() {
     const targetIds = Array.from(selectedIds);
     if (!targetIds.length) return;
 
+    setBulkBusy(true);
     const archivedIds = [];
 
     for (const employeeId of targetIds) {
@@ -115,6 +118,7 @@ export default function ContractOfService() {
       prev.filter((c) => !archivedIds.includes(c.employee_id))
     );
     clearSelection();
+    setBulkBusy(false);
 
     setResult({
       action: "archive",
@@ -128,6 +132,7 @@ export default function ContractOfService() {
     const targetIds = Array.from(selectedIds);
     if (!targetIds.length) return;
 
+    setBulkBusy(true);
     const trashedIds = [];
 
     for (const employeeId of targetIds) {
@@ -145,6 +150,7 @@ export default function ContractOfService() {
       prev.filter((c) => !trashedIds.includes(c.employee_id))
     );
     clearSelection();
+    setBulkBusy(false);
 
     setResult({
       action: "delete",
@@ -153,7 +159,7 @@ export default function ContractOfService() {
     });
   };
 
-  // ── SINGLE DELETE (type-to-confirm) ──
+  // ── SINGLE DELETE (simple confirm) ──
   const confirmSingleDelete = async () => {
     if (!contractToDelete) return;
     setDeleting(true);
@@ -183,7 +189,6 @@ export default function ContractOfService() {
 
   const handleSingleArchive = (contract) => {
     setContractToArchive(contract);
-    setArchiveConfirmOpen(true);
   };
 
   const confirmSingleArchive = async () => {
@@ -197,7 +202,6 @@ export default function ContractOfService() {
         ),
       );
       setContractToArchive(null);
-      setArchiveConfirmOpen(false);
       setResult({ action: "archive", archived: 1, failed: 0 });
     } catch (err) {
       alert(`Failed to archive: ${err.message}`);
@@ -532,19 +536,19 @@ export default function ContractOfService() {
   itemLabel="contract record"
   itemLabelPlural="contract records"
   onClear={clearSelection}
-  busy={false}
+  busy={bulkBusy}
   actions={[
     {
       icon: Archive,
       label: "Archive",
       className: "bulk-bar-archive-btn",
-      onClick: handleBulkArchive,
+      onClick: () => setBulkArchiveOpen(true),
     },
     {
       icon: Trash2,
       label: "Move to Trash",
       className: "bulk-bar-destructive",
-      onClick: handleBulkDelete,
+      onClick: () => setBulkDeleteOpen(true),
     },
   ]}
 />
@@ -584,66 +588,78 @@ export default function ContractOfService() {
       </div>
 
       {/* =====================================================
-          SINGLE DELETE CONFIRMATION (type-to-confirm)
+          SINGLE DELETE CONFIRMATION (simple)
       ===================================================== */}
 
-      <ArchiveConfirmDialog
+      <ConfirmDialog
         open={Boolean(contractToDelete)}
-        count={1}
-        itemLabel="contract record"
-        itemLabelPlural="contract records"
         title="Move this record to the Trash Bin?"
-        bodyText={
+        message={
           contractToDelete
             ? `${contractToDelete.full_name || "This record"} will be moved to the Trash Bin. You can restore it later.`
             : ""
         }
-        confirmWord="trash"
         confirmLabel="Move to Trash"
-        badgeLabel="TRASH"
-        icon={Trash2}
-        actionType="delete"
+        cancelLabel="Cancel"
+        danger
         busy={deleting}
         onConfirm={confirmSingleDelete}
         onCancel={() => setContractToDelete(null)}
       />
 
       {/* =====================================================
-          BULK ARCHIVE CONFIRMATION
+          SINGLE ARCHIVE CONFIRMATION (simple)
+      ===================================================== */}
+
+      <ConfirmDialog
+        open={Boolean(contractToArchive)}
+        title="Archive this record?"
+        message={
+          contractToArchive
+            ? `${contractToArchive.full_name || "This record"} will be moved to the Archive. It will be removed from the active list but preserved for reference.`
+            : ""
+        }
+        confirmLabel="Archive"
+        cancelLabel="Cancel"
+        danger={false}
+        busy={false}
+        onConfirm={confirmSingleArchive}
+        onCancel={() => setContractToArchive(null)}
+      />
+
+      {/* =====================================================
+          BULK ARCHIVE CONFIRMATION (type-to-confirm)
       ===================================================== */}
 
       <ArchiveConfirmDialog
-        open={archiveConfirmOpen}
-        count={contractToArchive ? 1 : selectedIds.size}
+        open={bulkArchiveOpen}
+        count={selectedIds.size}
         itemLabel="contract record"
         itemLabelPlural="contract records"
-        title={contractToArchive ? "Archive this record?" : "Archive selected records?"}
+        title="Archive selected records?"
         bodyText={
-          contractToArchive
-            ? `${contractToArchive.full_name || "This record"} will be moved to the Archive. It will be removed from the active list but preserved for reference.`
-            : selectedIds.size === 1
+          selectedIds.size === 1
             ? "The selected contract will be moved to the Archive. It will be removed from the active list but preserved for reference."
             : "The selected contracts will be moved to the Archive. They will be removed from the active list but preserved for reference."
         }
         confirmWord="archive"
         confirmLabel="Archive"
         badgeLabel="ARCHIVE"
-        icon={Archive}
         actionType="archive"
-        busy={false}
-        onConfirm={contractToArchive ? confirmSingleArchive : handleBulkArchive}
-        onCancel={() => {
-          setContractToArchive(null);
-          setArchiveConfirmOpen(false);
+        busy={bulkBusy}
+        onConfirm={async () => {
+          await handleBulkArchive();
+          setBulkArchiveOpen(false);
         }}
+        onCancel={() => setBulkArchiveOpen(false)}
       />
 
       {/* =====================================================
-          BULK DELETE CONFIRMATION (Move to Trash)
+          BULK DELETE CONFIRMATION (type-to-confirm, Move to Trash)
       ===================================================== */}
 
       <ArchiveConfirmDialog
-        open={deleteConfirmOpen}
+        open={bulkDeleteOpen}
         count={selectedIds.size}
         itemLabel="contract record"
         itemLabelPlural="contract records"
@@ -656,11 +672,13 @@ export default function ContractOfService() {
         confirmWord="trash"
         confirmLabel="Move to Trash"
         badgeLabel="TRASH"
-        icon={Trash2}
         actionType="delete"
-        busy={false}
-        onConfirm={handleBulkDelete}
-        onCancel={() => setDeleteConfirmOpen(false)}
+        busy={bulkBusy}
+        onConfirm={async () => {
+          await handleBulkDelete();
+          setBulkDeleteOpen(false);
+        }}
+        onCancel={() => setBulkDeleteOpen(false)}
       />
 
       {/* =====================================================
