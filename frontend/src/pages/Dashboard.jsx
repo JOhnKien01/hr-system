@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import DashboardLoader from "../components/DashboardLoader";
 import BirthdayCalendar from "../components/BirthdayCalendar";
+import RetirementMonitoringCard from "../components/RetirementMonitoringCard";
 import LoadStateMessage from "../components/LoadStateMessage";
 import EmptyState from "../components/EmptyState";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
@@ -18,34 +19,15 @@ const getInitials = (firstName, lastName) => {
   return `${first[0] || ""}${last[0] || ""}`.toUpperCase();
 };
 
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  ArcElement,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend,
-} from "chart.js";
+import "../utils/chartSetup";
 
-import { Bar, Doughnut } from "react-chartjs-2";
+import { Doughnut } from "react-chartjs-2";
 
 import { getDashboardStats, getDropdownOptions } from "../api/employeeApi";
 
-import "../styles/pages/Dashboard.css";
+import { getContractEmployees } from "../api/contractApi";
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  ArcElement,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend,
-);
+import "../styles/pages/Dashboard.css";
 
 const statusColors = {
   "Unspecified": "#2563eb",
@@ -80,10 +62,12 @@ export default function Dashboard() {
   });
 
   const [employeeStatus, setEmployeeStatus] = useState([]);
-  const [placesOfAssignment, setPlacesOfAssignment] = useState([]);
   const [gender, setGender] = useState([]);
+  // Contract of Service / Job Order list — feeds the COS population graph.
+  const [contractEmployees, setContractEmployees] = useState([]);
   const [upcomingBirthdays, setUpcomingBirthdays] = useState([]);
   const [recentPromotions, setRecentPromotions] = useState([]);
+  const [retirementMonitoring, setRetirementMonitoring] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -125,14 +109,25 @@ export default function Dashboard() {
     if (!silent) setLoading(true);
 
     try {
+      // Contract list feeds the COS population graph. It runs in parallel
+      // with the stats call; its failure never blanks the dashboard — the
+      // graph alone falls back to the last data it had.
+      const contractsPromise = getContractEmployees().catch((err) => {
+        console.error("Dashboard contract list loading error:", err);
+        return null;
+      });
+
       const data = await getDashboardStats();
+
+      const contracts = await contractsPromise;
 
       setStatistics(data.statistics);
       setEmployeeStatus(data.employeeStatus ?? []);
-      setPlacesOfAssignment(data.placesOfAssignment ?? []);
       setGender(data.gender ?? []);
+      if (contracts) setContractEmployees(contracts);
       setUpcomingBirthdays(data.upcomingBirthdays);
       setRecentPromotions(data.recentPromotions);
+      setRetirementMonitoring(data.retirementMonitoring ?? []);
 
       if (!silent) setError(null);
     } catch (err) {
@@ -174,18 +169,6 @@ export default function Dashboard() {
     ],
   };
 
-  const placeOfAssignmentChart = {
-    labels: placesOfAssignment.map((item) => item.label),
-    datasets: [
-      {
-        label: "Employees",
-        data: placesOfAssignment.map((item) => item.count),
-        backgroundColor: "#2563eb",
-        borderRadius: 8,
-      },
-    ],
-  };
-
   const genderChart = {
     labels: gender.map((item) => item.label),
     datasets: [
@@ -195,6 +178,86 @@ export default function Dashboard() {
         borderWidth: 0,
       },
     ],
+  };
+
+  // COS/JO population by sex — split by contract type (employment_status_name).
+  // Unknown or missing sex stays Unspecified, never folded into Male or Female.
+  const countSex = (employees) =>
+    employees.reduce(
+      (counts, employee) => {
+        const sex = String(employee.sex || "").trim();
+        if (sex === "Male") counts.Male += 1;
+        else if (sex === "Female") counts.Female += 1;
+        else counts.Unspecified += 1;
+        return counts;
+      },
+      { Male: 0, Female: 0, Unspecified: 0 },
+    );
+
+  const contractTypeLabel = (employee) =>
+    String(employee.employment_status_name || "").trim();
+
+  const cosCounts = countSex(
+    contractEmployees.filter((c) => contractTypeLabel(c) === "Contract of Service"),
+  );
+  const joCounts = countSex(
+    contractEmployees.filter((c) => contractTypeLabel(c) === "Job Order"),
+  );
+
+  const cosSexTotal = cosCounts.Male + cosCounts.Female + cosCounts.Unspecified;
+  const joSexTotal = joCounts.Male + joCounts.Female + joCounts.Unspecified;
+  const combinedPopulation = cosSexTotal + joSexTotal;
+
+  // One donut: four segments. COS keeps blue/pink; JO gets its own colors
+  // so the two categories are distinguishable at a glance.
+  const cosJoDonutRows = [
+    { label: "COS Male", count: cosCounts.Male, color: "#2563eb", pctBase: cosSexTotal },
+    { label: "COS Female", count: cosCounts.Female, color: "#ec4899", pctBase: cosSexTotal },
+    { label: "JO Male", count: joCounts.Male, color: "#0891b2", pctBase: joSexTotal },
+    { label: "JO Female", count: joCounts.Female, color: "#a855f7", pctBase: joSexTotal },
+    ...(cosCounts.Unspecified > 0
+      ? [{ label: "COS Unspecified", count: cosCounts.Unspecified, color: "#6b7280", pctBase: cosSexTotal }]
+      : []),
+    ...(joCounts.Unspecified > 0
+      ? [{ label: "JO Unspecified", count: joCounts.Unspecified, color: "#9ca3af", pctBase: joSexTotal }]
+      : []),
+  ];
+
+  const cosJoDonutChart = {
+    labels: cosJoDonutRows.map((row) => row.label),
+    datasets: [
+      {
+        data: cosJoDonutRows.map((row) => row.count),
+        backgroundColor: cosJoDonutRows.map((row) => row.color),
+        borderWidth: 0,
+      },
+    ],
+  };
+
+  const sexDoughnutOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        enabled: true,
+        backgroundColor: "#1f2937",
+        titleColor: "#ffffff",
+        bodyColor: "#ffffff",
+        padding: 12,
+        cornerRadius: 8,
+        titleFont: { family: "Arial", size: 13, weight: "bold" },
+        bodyFont: { family: "Arial", size: 12 },
+        callbacks: {
+          label: (context) => {
+            const value = context.raw;
+            const total = context.dataset.data.reduce((a, b) => a + b, 0);
+            const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+            return `${context.label}: ${value} (${percentage}%)`;
+          },
+        },
+      },
+    },
   };
 
   return (
@@ -410,45 +473,6 @@ export default function Dashboard() {
 
               <div className="dashboard-card">
                 <div className="card-header">
-                  <h3>Employees by Place of Assignment</h3>
-                 
-                </div>
-                <div className="chart-container">
-                  <Bar
-                    data={placeOfAssignmentChart}
-                    options={{
-                      responsive: true,
-                      maintainAspectRatio: false,
-                      plugins: { legend: { display: false } },
-                      scales: {
-                        x: { ticks: { font: { family: "Arial" } } },
-                        y: {
-                          beginAtZero: true,
-                          ticks: { font: { family: "Arial" } },
-                        },
-                      },
-                    }}
-                  />
-                </div>
-                <div className="chart-details">
-                  <div className="chart-total">
-                    <span className="total-label">Total Employees</span>
-                    <span className="total-value">{placesOfAssignment.reduce((sum, item) => sum + item.count, 0)}</span>
-                  </div>
-                  <div className="chart-breakdown">
-                    {placesOfAssignment.map((item) => (
-                      <div key={item.label} className="breakdown-item" style={{ "--item-color": "#2563eb" }}>
-                        <span className="breakdown-dot" />
-                        <span className="breakdown-label">{item.label}</span>
-                        <span className="breakdown-value">{item.count}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="dashboard-card">
-                <div className="card-header">
                   <h3>Employee Population</h3>
                   <span>Male vs. Female</span>
                 </div>
@@ -498,6 +522,57 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
+
+              <div className="dashboard-card">
+                <div className="card-header">
+                  <h3>Contract of Service/Job Order Population</h3>
+                  <span>Male vs. Female</span>
+                </div>
+
+                <div className="cos-jo-body">
+                  <div className="cos-jo-donut">
+                    <div className="chart-container gender-chart-container">
+                      {combinedPopulation > 0 ? (
+                        <Doughnut data={cosJoDonutChart} options={sexDoughnutOptions} />
+                      ) : (
+                        <div className="cos-jo-empty">No records</div>
+                      )}
+                    </div>
+                    <div className="chart-breakdown cos-jo-legend">
+                      {cosJoDonutRows.map((row) => (
+                        <div
+                          key={row.label}
+                          className="breakdown-item"
+                          style={{ "--item-color": row.color }}
+                        >
+                          <span className="breakdown-dot" />
+                          <span className="breakdown-label">{row.label}</span>
+                          <span className="breakdown-value">
+                            {row.count} ({row.pctBase > 0 ? ((row.count / row.pctBase) * 100).toFixed(1) : "0.0"}%)
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="cos-jo-summary">
+                    <div className="cos-jo-summary-item">
+                      <span className="cos-jo-summary-label">Combined Total Population</span>
+                      <span className="cos-jo-summary-value">{combinedPopulation}</span>
+                    </div>
+                    <div className="cos-jo-summary-item">
+                      <span className="cos-jo-summary-label">Total COS Population</span>
+                      <span className="cos-jo-summary-value">{cosSexTotal}</span>
+                    </div>
+                    <div className="cos-jo-summary-item">
+                      <span className="cos-jo-summary-label">Total JO Population</span>
+                      <span className="cos-jo-summary-value">{joSexTotal}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <RetirementMonitoringCard employees={retirementMonitoring} />
             </div>
           </>
         )}
