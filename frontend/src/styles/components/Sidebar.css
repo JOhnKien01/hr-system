@@ -230,13 +230,20 @@
   transition: color 140ms ease;
   -webkit-tap-highlight-color: transparent;
 }
+
+.sb-panel[data-collapsed="true"] .sb-item {
+  width: var(--rail-w);
+  justify-content: center;
+  padding: 0;
+  overflow: visible;
+}
 .sb-item:focus-visible {
   outline: none; /* the sliding highlight is the focus indicator */
 }
 .sb-item--active {
   color: var(--primary-hover);
 }
-.sb-item:hover,
+.sb-panel[data-collapsed="false"] .sb-item:hover,
 .sb-item:focus-visible {
   color: var(--primary-hover);
 }
@@ -341,14 +348,23 @@
     background-color 200ms ease;
 }
 
+.sb-panel[data-collapsed="true"] .sb-item__label {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  width: 230px;
+  transform: translateY(-50%);
+  text-align: center;
+}
+
 @media (hover: hover) {
-  .sb-panel[data-collapsed="true"] .sb-item:hover::before,
+  .sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"]::before,
   .sb-panel[data-collapsed="true"] .sb-item:focus-visible::before {
-    width: 250px; /* fits the longest label ("Contract of Service / Job Order") */
+    width: 230px;
     opacity: 1;
   }
 
-  .sb-panel[data-collapsed="true"] .sb-item:hover .sb-fade,
+  .sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"] .sb-fade,
   .sb-panel[data-collapsed="true"] .sb-item:focus-visible .sb-fade {
     opacity: 1;
     transition: opacity 200ms ease-out 80ms;

@@ -376,7 +376,9 @@ export default function EmployeeTable({
       <div className={
         isArchive
           ? "employees-table-container archive-employees-container"
-          : "employees-table-container"
+          : isTrash
+            ? "employees-table-container trash-employees-container"
+            : "employees-table-container"
       }>
 
         <div className="employees-table-wrapper">

@@ -389,6 +389,7 @@ export default function ContractServiceTable({
                             }}
                             title="Restore"
                             >
+                                <RotateCcw size={15} />
                                 <span>Restore</span>
                             </button>
                     ) : (

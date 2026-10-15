@@ -98,6 +98,31 @@ export default function Sidebar({ isOpen, onToggle }) {
     onHoverChange(null);
   };
 
+  const handleItemPointerEnter = (id, event) => {
+    if (!isOpen) {
+      const item = event.currentTarget;
+      const rect = item.getBoundingClientRect();
+      const rootRect = rootRef.current?.getBoundingClientRect();
+      const pointerX = event.clientX ?? rect.left;
+      const pointerY = event.clientY ?? rect.top;
+      const withinIconArea =
+        pointerX >= rect.left &&
+        pointerX <= rect.right &&
+        pointerY >= rect.top &&
+        pointerY <= rect.bottom;
+      const withinSidebarBounds =
+        rootRect &&
+        pointerX >= rootRect.left &&
+        pointerX <= rootRect.right &&
+        pointerY >= rootRect.top &&
+        pointerY <= rootRect.bottom;
+
+      if (withinSidebarBounds && withinIconArea) {
+        hover(id);
+      }
+    }
+  };
+
   // Keyboard focus leaving the list clears the highlight, same as the pointer leaving.
   const onListBlur = (event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) clearHover();
@@ -157,10 +182,24 @@ export default function Sidebar({ isOpen, onToggle }) {
                     className={({ isActive }) =>
                       isActive ? "sb-item sb-item--active" : "sb-item"
                     }
-                    onPointerEnter={() => hover(id)}
+                    data-hover-active={hoverId === id}
+                    onPointerEnter={(event) => {
+                      if (isOpen) hover(id);
+                      else handleItemPointerEnter(id, event);
+                    }}
+                    onPointerLeave={() => {
+                      if (!isOpen) {
+                        setHoverId((current) => (current === id ? null : current));
+                      }
+                    }}
                     onFocus={() => hover(id)}
                   >
-                    <span className="sb-item__icon">
+                    <span
+                      className="sb-item__icon"
+                      onPointerEnter={(event) => {
+                        if (!isOpen) handleItemPointerEnter(id, event);
+                      }}
+                    >
                       <Icon size={24} aria-hidden />
                     </span>
 

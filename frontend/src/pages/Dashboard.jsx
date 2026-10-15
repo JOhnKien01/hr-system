@@ -45,7 +45,7 @@ const statusColors = {
 
 const genderColors = {
   "Male": "#2563eb",
-  "Female": "#ec4899",
+  "Female": "#ef4444",
 };
 
 const getStatusColor = (label) => statusColors[label] || "#6b7280";
@@ -180,7 +180,7 @@ export default function Dashboard() {
     datasets: [
       {
         data: gender.map((item) => item.count),
-        backgroundColor: ["#2563eb", "#ec4899"],
+        backgroundColor: gender.map((item) => getGenderColor(item.label)),
         borderWidth: 0,
       },
     ],
@@ -325,7 +325,7 @@ export default function Dashboard() {
                   <UserCheck size={30} />
                 </span>
                 <span className="stat-card-copy">
-                  <span>Official Employees</span>
+                  <span> Employees</span>
                   <span className="stat-value">{statistics.officialCount}</span>
                 </span>
               </button>
@@ -340,7 +340,7 @@ export default function Dashboard() {
                   <Briefcase size={30} />
                 </span>
                 <span className="stat-card-copy">
-                  <span>Contract Employees</span>
+                  <span>Contract od Service/Job Order Employees</span>
                   <span className="stat-value">{statistics.contractCount}</span>
                 </span>
               </button>
