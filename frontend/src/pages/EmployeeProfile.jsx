@@ -917,6 +917,30 @@ const [promoting, setPromoting] = useState(false);
 
   const appointmentSummary = getAppointmentSummary(serviceRecords);
 
+  // Promotion baseline: the still-open service record (current appointment),
+  // falling back to the newest record when none is open. Mirrors the backend
+  // so an employee whose only record is a closed historical entry can still be
+  // promoted. Null only when the employee has no service records at all — the
+  // case in which the Promote / Step Increment buttons are disabled.
+  const promotionBaseline =
+    serviceRecords && serviceRecords.length
+      ? serviceRecords.find((record) => !record.date_to) ||
+        serviceRecords[serviceRecords.length - 1]
+      : null;
+
+  // Earliest date the Promote form may use: the current appointment's start,
+  // or the day after a closed record ended (so the new period can't overlap
+  // it). Mirrors the backend's date validation.
+  const minPromotionDate = (() => {
+    if (!promotionBaseline) return "";
+    if (!promotionBaseline.date_to) {
+      return promotionBaseline.date_from?.slice(0, 10) || "";
+    }
+    const next = new Date(`${String(promotionBaseline.date_to).slice(0, 10)}T00:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    return Number.isNaN(next.getTime()) ? "" : next.toISOString().slice(0, 10);
+  })();
+
   const employee = {
     id: employeeData.employee_id,
 
@@ -1064,6 +1088,7 @@ const [promoting, setPromoting] = useState(false);
           onExportSuspensionCSV={handleExportSuspensionCSV}
           onExportSuspensionPDF={handleExportSuspensionPDF}
           actionsDisabled={Boolean(activeField)}
+          promoteDisabled={serviceRecords !== null && serviceRecords.length === 0}
         />
 
         {/* =================================================
@@ -1476,18 +1501,11 @@ const [promoting, setPromoting] = useState(false);
       {showPromoteForm && (
         <Promote
           employee={employee}
-          currentSalary={
-            (serviceRecords || []).find(
-              (record) => !record.date_to
-            )?.salary
-          }
+          currentSalary={promotionBaseline?.salary}
           initialPromotionType={promotionMode}
           onClose={() => setShowPromoteForm(false)}
           onSubmit={handlePromotion}
-          minPromotionDate={
-            (serviceRecords || []).find((record) => !record.date_to)
-              ?.date_from?.slice(0, 10) || ""
-          }
+          minPromotionDate={minPromotionDate}
         />
       )}
 

@@ -21,6 +21,18 @@ function nullableDate(value) {
   return value && String(value).trim() ? value : null;
 }
 
+// Chooses the promotion baseline from an employee's service records (already
+// ordered newest-first by the caller). The still-open record — the employee's
+// current appointment — wins. When none is open (e.g. the employee's only
+// record is a closed historical entry) the most recent record is used instead,
+// so a personnel with a single valid service record can still be promoted.
+// Returns null only when the employee has no service records at all, which is
+// the sole ineligibility case for a promotion.
+function selectPromotionBaseline(records) {
+  if (!Array.isArray(records) || records.length === 0) return null;
+  return records.find((record) => record.date_to == null) || records[0];
+}
+
 // Normalizes a TIN for comparison: digits only ("123-456-789" → "123456789").
 // Mirrors the frontend's buildPayload() TIN normalization so a TIN entered
 // with dashes can never collide with the same TIN entered without them.
@@ -228,6 +240,8 @@ function normalizeSuspensionField(value) {
 // are driven by the relationships themselves so a drifted column can never
 // put someone on the wrong page (or on both).
 // =========================================================================
+
+exports.selectPromotionBaseline = selectPromotionBaseline;
 
 exports.getAllEmployees = async (req, res) => {
   try {
@@ -1042,26 +1056,31 @@ exports.appendServiceRecord = async (req, res) => {
       );
     }
 
-    // Find the currently-open record so it can be closed out first, and so
-    // any value not supplied by the caller can carry over from it.
-    const [[openRecord]] = await connection.query(
-      `SELECT service_record_id, designation, salary, employment_status_id,
+    // Load the employee's service records (newest first) to pick a promotion
+    // baseline: the open record is closed out, and any value the caller didn't
+    // supply can carry over from it. An employee whose only record is a closed
+    // historical entry still has a baseline (the newest record), so they remain
+    // promotable; only an employee with no service records at all is ineligible.
+    const [recordRows] = await connection.query(
+      `SELECT service_record_id, date_to, designation, salary, employment_status_id,
               station_name,
-              DATE_FORMAT(date_from, '%Y-%m-%d') AS date_from_iso
+              DATE_FORMAT(date_from, '%Y-%m-%d') AS date_from_iso,
+              DATE_FORMAT(date_to, '%Y-%m-%d') AS date_to_iso
        FROM service_record
-       WHERE official_employment_id = ? AND date_to IS NULL
+       WHERE official_employment_id = ?
        ORDER BY date_from DESC, service_record_id DESC
-       LIMIT 1 FOR UPDATE`,
+       FOR UPDATE`,
       [employment.official_employment_id]
     );
+    const openRecord = selectPromotionBaseline(recordRows);
     if (!openRecord) {
       await connection.rollback();
-      log.warn('append_service_record_no_open_record', {
+      log.warn('append_service_record_no_service_record', {
         employeeId: req.params.id,
         officialEmploymentId: employment.official_employment_id,
         dateFrom,
       });
-      return res.status(400).json({ error: 'Employee has no open service record to close' });
+      return res.status(400).json({ error: 'Employee has no service record to promote from' });
     }
 
     // The ledger must stay chronological: the promotion date cannot precede
@@ -1079,6 +1098,20 @@ exports.appendServiceRecord = async (req, res) => {
       });
     }
 
+    // When the baseline record is already closed, the new appointment must
+    // start after it ended, otherwise the two service periods would overlap.
+    if (openRecord.date_to_iso && String(dateFrom) <= openRecord.date_to_iso) {
+      await connection.rollback();
+      log.warn('append_service_record_date_overlaps_record', {
+        employeeId: req.params.id,
+        dateFrom,
+        baselineEnd: openRecord.date_to_iso,
+      });
+      return res.status(400).json({
+        error: `Promotion date must be after the last service record ended (${openRecord.date_to_iso}).`,
+      });
+    }
+
     // Carry over anything still unset from the open record so a promotion
     // without a plantilla item (same position / step increment) still
     // produces a complete service record row that matches the old one.
@@ -1087,10 +1120,11 @@ exports.appendServiceRecord = async (req, res) => {
     stationName = stationName || openRecord.station_name || null;
     employmentStatusId = employmentStatusId || openRecord.employment_status_id || null;
 
-    // Close out the open record one day before the new entry's start date,
+    // Close out the baseline record one day before the new entry's start date,
     // recording why the period ended in the service record's Date/Cause
     // column ("Step Increment (Step X → Step Y)" / "Promotion"), unless
-    // the caller supplied its own cause.
+    // the caller supplied its own cause. A record that was already closed is
+    // left untouched — there is no open period to close.
     const closeCause =
       b.separationCause ||
       (b.plantillaId
@@ -1101,13 +1135,15 @@ exports.appendServiceRecord = async (req, res) => {
             : `Step Increment (Step ${requestedStep})`
           : null);
 
-    await connection.query(
-      `UPDATE service_record
-       SET date_to = DATE_SUB(?, INTERVAL 1 DAY),
-           separation_cause = ?
-       WHERE service_record_id = ?`,
-      [dateFrom, closeCause, openRecord.service_record_id]
-    );
+    if (openRecord.date_to == null) {
+      await connection.query(
+        `UPDATE service_record
+         SET date_to = DATE_SUB(?, INTERVAL 1 DAY),
+             separation_cause = ?
+         WHERE service_record_id = ?`,
+        [dateFrom, closeCause, openRecord.service_record_id]
+      );
+    }
 
     // Insert the new (open) service record row.
     const [newRecord] = await connection.query(
@@ -1531,6 +1567,32 @@ exports.deleteServiceRecord = async (req, res) => {
 // DASHBOARD STATISTICS
 // =========================================================================
 
+// Authoritative promotion source. A service_record is a promotion when it is
+// NOT the employee's Original Appointment and its designation differs from the
+// employee's previous record; step increments (unchanged designation) are not
+// promotions. This mirrors frontend/src/utils/serviceRecord.js
+// (getAppointmentSummary) so the dashboard and the employee profile agree.
+// NOTE: audit_log is deliberately not a source here — it is a separate,
+// independently clearable trail; the service_record ledger is the transaction
+// record of truth.
+const promotionSource = `
+  SELECT
+    sr.service_record_id,
+    sr.official_employment_id,
+    sr.date_from,
+    sr.designation,
+    sr.is_original_appointment,
+    LAG(sr.designation) OVER (
+      PARTITION BY sr.official_employment_id
+      ORDER BY sr.date_from, sr.service_record_id
+    ) AS prev_designation,
+    ROW_NUMBER() OVER (
+      PARTITION BY sr.official_employment_id
+      ORDER BY sr.date_from, sr.service_record_id
+    ) AS rn
+  FROM service_record sr
+`;
+
 exports.getDashboardStats = async (req, res) => {
   try {
     // Aggregate statistics + chart data for the dashboard homepage.
@@ -1560,9 +1622,17 @@ exports.getDashboardStats = async (req, res) => {
           JOIN personnel p ON p.personnel_id = oe.personnel_id
           WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
         )`),
-      // Service records opened this calendar year (official + contract).
-      pool.query(`SELECT COUNT(*) AS promotions FROM service_record
-        WHERE date_from >= DATE_FORMAT(NOW(), '%Y-01-01')`),
+      // Genuine promotions effective this calendar year (designation changed),
+      // not every service record. Mirrors the Recent Promotions rule below.
+      pool.query(`SELECT COUNT(*) AS promotions
+        FROM (${promotionSource}) pr
+        JOIN official_employment oe ON oe.official_employment_id = pr.official_employment_id
+        JOIN personnel p ON p.personnel_id = oe.personnel_id
+        WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+          AND pr.date_from >= DATE_FORMAT(NOW(), '%Y-01-01')
+          AND pr.rn > 1
+          AND COALESCE(pr.is_original_appointment, 0) = 0
+          AND COALESCE(pr.designation, '') <> COALESCE(pr.prev_designation, '')`),
       // Chart: active employees grouped by their current employment status (Official + Contract).
       pool.query(`
         SELECT COALESCE(status_name, 'Unspecified') AS label, COUNT(*) AS count FROM (
@@ -1636,39 +1706,31 @@ exports.getDashboardStats = async (req, res) => {
           b.name
         LIMIT 6
       `),
-      // Latest 5 promotion/service-record entries for the "Recent Promotions" list (Official + Contract).
+      // Latest 5 genuine promotions for the "Recent Promotions" list.
+      // A promotion is a service_record (the authoritative transaction ledger)
+      // whose designation differs from the employee's previous record — so the
+      // Original Appointment and step increments are never listed, and contract
+      // engagements (hires, not promotions) are excluded. audit_log is
+      // deliberately NOT a source here: it can be cleared independently.
       pool.query(`
         SELECT
-          sr.service_record_id AS id,
+          pr.service_record_id AS id,
+          p.first_name,
+          p.last_name,
           CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
           p.sex,
-          COALESCE(sr.designation, pos.position_title, cet.type_name, '—') AS position,
-          DATE_FORMAT(sr.date_from, '%M %e, %Y') AS date
-        FROM service_record sr
-        JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+          COALESCE(NULLIF(pr.designation, ''), pos.position_title, '—') AS position,
+          DATE_FORMAT(pr.date_from, '%M %e, %Y') AS date
+        FROM (${promotionSource}) pr
+        JOIN official_employment oe ON oe.official_employment_id = pr.official_employment_id
         JOIN personnel p ON p.personnel_id = oe.personnel_id
         LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
         LEFT JOIN positions pos ON pos.position_id = pl.position_id
-        LEFT JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
-        LEFT JOIN contract_employment_types cet ON cet.contract_employment_type_id = ce.contract_employment_type_id
         WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
-
-        UNION ALL
-
-        SELECT
-          ci.contract_information_id AS id,
-          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
-          p.sex,
-          cet.type_name AS position,
-          DATE_FORMAT(ci.date_hired, '%M %e, %Y') AS date
-        FROM contract_information ci
-        JOIN contract_employment ce ON ce.contract_information_id = ci.contract_information_id
-        JOIN personnel p ON p.personnel_id = ce.personnel_id
-        LEFT JOIN contract_employment_types cet ON cet.contract_employment_type_id = ce.contract_employment_type_id
-        WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
-          AND ci.date_hired IS NOT NULL
-
-        ORDER BY date DESC, id DESC
+          AND pr.rn > 1
+          AND COALESCE(pr.is_original_appointment, 0) = 0
+          AND COALESCE(pr.designation, '') <> COALESCE(pr.prev_designation, '')
+        ORDER BY pr.date_from DESC, pr.service_record_id DESC
         LIMIT 5
       `),
       // Retirement Monitoring: active employees aged 60+ (official +
