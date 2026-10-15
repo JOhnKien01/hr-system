@@ -30,6 +30,10 @@ export default function ProfileHeader({
   onExportSuspensionPDF,
   onGenerateCertificate,
   actionsDisabled = false,
+  // True when the employee has no service record yet. Promote / Step Increment
+  // both need an existing record as their baseline, so they stay disabled
+  // until one exists — matching the backend, which rejects such a request.
+  promoteDisabled = false,
   backToEmployees,
 }) {
   const exportMenuRef = useRef(null);
@@ -150,7 +154,8 @@ export default function ProfileHeader({
               type="button"
               className="profile-promote-btn"
               onClick={onPromote}
-              disabled={actionsDisabled}
+              disabled={actionsDisabled || promoteDisabled}
+              title={promoteDisabled ? "Add a service record before promoting" : undefined}
             >
               <ArrowUp size={17} />
               <span>Promote</span>
@@ -224,7 +229,8 @@ export default function ProfileHeader({
               type="button"
               className="profile-stepincrement-btn"
               onClick={onStepIncrement}
-              disabled={actionsDisabled}
+              disabled={actionsDisabled || promoteDisabled}
+              title={promoteDisabled ? "Add a service record before incrementing the step" : undefined}
             >
               <TrendingUp size={17} />
               <span>Step Increment</span>
