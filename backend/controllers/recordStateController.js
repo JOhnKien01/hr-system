@@ -81,7 +81,8 @@ exports.getTrashedEmployees = async (req, res) => {
   try {
     const [rows] = await pool.query(
       `${employeeSelect}
-       WHERE (p.trashed_at IS NOT NULL OR p.deleted_at IS NOT NULL)
+       WHERE oe.official_employment_id IS NOT NULL
+         AND (p.trashed_at IS NOT NULL OR p.deleted_at IS NOT NULL)
          AND p.archived_at IS NULL
        ORDER BY COALESCE(p.trashed_at, p.deleted_at) DESC`
     );

@@ -5,7 +5,7 @@ import "../styles/pages/Employees.css";
 import { deleteServiceRecord, getDropdownOptions, updateServiceRecord } from "../api/employeeApi";
 import { formatDisplayDate } from "../utils/date";
 import ConfirmDialog from "./ConfirmDialog";
-import TypeToConfirmDialog from "./TypeToConfirmDialog";
+import ArchiveConfirmDialog from "./ArchiveConfirmDialog";
 import NotSpecified from "./NotSpecified";
 import ServiceComboField from "./ServiceComboField";
 import { CheckboxCheckIcon } from "./EmployeeRow";
@@ -730,14 +730,18 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
         onCancel={() => setDeleteTarget(null)}
       />
 
-      <TypeToConfirmDialog
+      <ArchiveConfirmDialog
         open={bulkDeleteOpen}
+        count={selectedIds.length}
+        itemLabel="service record"
+        itemLabelPlural="service records"
         title={`Delete ${selectedIds.length} service record${selectedIds.length === 1 ? "" : "s"}?`}
-        message="This permanently removes the selected records from the employee's history. This cannot be undone."
+        bodyText="This permanently removes the selected records from the employee's history. This cannot be undone."
         confirmWord="delete"
         confirmLabel="Delete Selected"
+        badgeLabel="Delete"
         busyLabel="Deleting…"
-        icon={Trash2}
+        actionType="delete"
         busy={bulkDeleting}
         onConfirm={confirmBulkDelete}
         onCancel={() => setBulkDeleteOpen(false)}
