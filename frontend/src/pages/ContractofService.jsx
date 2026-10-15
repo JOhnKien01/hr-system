@@ -426,7 +426,7 @@ export default function ContractOfService() {
           <div className="contract-service-title-row">
 
             <h1 className="contract-service-page-title">
-              Contract of Service
+              Contract of Service / Job Order
             </h1>
 
             <span className="contract-service-total-number">
