@@ -24,10 +24,11 @@ Owns all auth HTTP against `VITE_API_URL`. No hardcoded hosts. Functions:
 - `getCurrentUser()` → `GET /auth/me`
 - `updateProfile(data)` → `POST /account/update-profile`
 - `changePassword({ currentPassword, newPassword })` → `POST /account/change-password`
-- `logout()` → clears stored token, best-effort server call
+- `logout()` → clears the stored token client-side (no invented server endpoint)
 
 Expected contract. Requests send JSON; authenticated calls add
-`Authorization: Bearer <server-issued-token>`. Success login returns
+`Authorization: Bearer <server-issued-token>`, plus `credentials: "include"`
+so a future cookie-based backend works with no frontend change. Success login returns
 `{ token, user }`; register returns the created user (plus a token if the
 backend issues one — the Register page still redirects to Login afterward).
 `GET /auth/me` returns `{ user }` or the user object
