@@ -295,22 +295,42 @@ const handleProfileClick = (event) => {
       <td className="employee-action-cell">
 
         {isArchive || isTrash ? (
-          <button
-            type="button"
-            className="archive-restore-btn"
-            title="Restore record"
+          <>
+            <button
+              type="button"
+              className="archive-restore-btn"
+              title="Restore record"
 
-            disabled={isDeleting}
+              disabled={isDeleting}
 
-            onClick={handleRestoreClick}
+              onClick={handleRestoreClick}
 
-            onContextMenu={(event) =>
-              event.stopPropagation()
-            }
-          >
-            <RotateCcw size={15} />
-            <span>Restore</span>
-          </button>
+              onContextMenu={(event) =>
+                event.stopPropagation()
+              }
+            >
+              <RotateCcw size={15} />
+              <span>Restore</span>
+            </button>
+
+            {isTrash && (
+              <button
+                type="button"
+                className="employee-trash-delete-btn"
+                title="Delete forever"
+
+                disabled={isDeleting}
+
+                onClick={handleDeleteClick}
+
+                onContextMenu={(event) =>
+                  event.stopPropagation()
+                }
+              >
+                <Trash2 size={17} strokeWidth={2.5} />
+              </button>
+            )}
+          </>
         ) : (
           <>
             {/* Archive — preserve as historical data (not shown on the

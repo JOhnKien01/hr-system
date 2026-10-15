@@ -395,7 +395,31 @@ export default function ContractServiceAddForm({
 
             <div className="contract-service-form-row">
 
-              {/* FIRST NAME */}
+              {/* LAST NAME */}
+              <div className={`contract-service-field${
+                fieldErrors.last_name ? " field-invalid" : ""
+              }`}>
+                <input
+                  type="text"
+                  name="last_name"
+                  value={formData.last_name}
+                  onChange={handleChange}
+                  autoComplete="family-name"
+                  maxLength={255}
+                  placeholder=" "
+                />
+
+                <span className="contract-service-field-label">Last Name</span>
+
+                {fieldErrors.last_name && (
+                  <span className="field-error-icon" tabIndex={0}>
+                    <AlertCircle size={16} />
+                    <span className="field-error-tooltip">{fieldErrors.last_name}</span>
+                  </span>
+                )}
+              </div>
+
+                            {/* FIRST NAME */}
               <div className={`contract-service-field${
                 fieldErrors.first_name ? " field-invalid" : ""
               }`}>
@@ -439,30 +463,6 @@ export default function ContractServiceAddForm({
                   <span className="field-error-icon" tabIndex={0}>
                     <AlertCircle size={16} />
                     <span className="field-error-tooltip">{fieldErrors.middle_name}</span>
-                  </span>
-                )}
-              </div>
-
-              {/* LAST NAME */}
-              <div className={`contract-service-field${
-                fieldErrors.last_name ? " field-invalid" : ""
-              }`}>
-                <input
-                  type="text"
-                  name="last_name"
-                  value={formData.last_name}
-                  onChange={handleChange}
-                  autoComplete="family-name"
-                  maxLength={255}
-                  placeholder=" "
-                />
-
-                <span className="contract-service-field-label">Last Name</span>
-
-                {fieldErrors.last_name && (
-                  <span className="field-error-icon" tabIndex={0}>
-                    <AlertCircle size={16} />
-                    <span className="field-error-tooltip">{fieldErrors.last_name}</span>
                   </span>
                 )}
               </div>

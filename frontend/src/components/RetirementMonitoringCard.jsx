@@ -88,7 +88,6 @@ export default function RetirementMonitoringCard({ employees }) {
           employeeId: employee.employee_id,
           employmentType: employee.employment_type,
           fullName: employee.full_name,
-          place: employee.place || "Unassigned",
           age,
           category,
           dobLabel: formatLongDate(dob),
@@ -194,7 +193,7 @@ export default function RetirementMonitoringCard({ employees }) {
               <div>
                 <h4 className="retirement-name">{row.fullName}</h4>
                 <p className="retirement-meta">
-                  Age {row.age} · Born {row.dobLabel} · {row.place}
+                  Age: {row.age}  ;  Born: {row.dobLabel}
                 </p>
               </div>
 
