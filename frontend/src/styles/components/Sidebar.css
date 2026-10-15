@@ -355,6 +355,12 @@
   width: 230px;
   transform: translateY(-50%);
   text-align: center;
+  /* Invisible (opacity 0 via .sb-fade) but still inside the clickable
+     NavLink and stretching 230px into the content area. Opacity does
+     not remove hit-testing, so keep it click-through until the hover
+     pill makes it visible — otherwise the invisible strip steals
+     content clicks (e.g. table checkboxes) and navigates. */
+  pointer-events: none;
 }
 
 @media (hover: hover) {
@@ -368,6 +374,13 @@
   .sb-panel[data-collapsed="true"] .sb-item:focus-visible .sb-fade {
     opacity: 1;
     transition: opacity 200ms ease-out 80ms;
+  }
+
+  /* Visible pill keeps its clicks; hidden labels stay click-through. */
+  .sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"] .sb-item__label,
+  .sb-panel[data-collapsed="true"] .sb-item:focus-visible .sb-item__label,
+  .sb-panel[data-collapsed="true"] .sb-item:focus-within .sb-item__label {
+    pointer-events: auto;
   }
 }
 
