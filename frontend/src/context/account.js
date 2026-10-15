@@ -1,10 +1,17 @@
 import { createContext, useContext } from "react";
 
-// Shape: { account, loading, error, reload } — provided by AccountProvider.
+// Shape: { user, account, token, loading, error, login, register, logout,
+// reload } — provided by AccountProvider. `user` is the authenticated
+// account from the backend; `account` is the same object for compatibility.
 export const AccountContext = createContext({
+  user: null,
   account: null,
+  token: "",
   loading: true,
   error: "",
+  login: async () => {},
+  register: async () => {},
+  logout: () => {},
   reload: async () => {},
 });
 
@@ -13,13 +20,11 @@ export function useAccount() {
 }
 
 export function useAccountDisplay() {
-  const { account } = useAccount();
-  const name = [account?.firstName, account?.middleName, account?.lastName]
-    .filter(Boolean)
-    .join(" ");
+  const { account, user } = useAccount();
+  const source = user ?? account;
   return {
-    name: name || "Account",
-    role: account?.position || "—",
-    email: account?.email || "",
+    name: source?.username || "Account",
+    role: source?.position || "—",
+    email: source?.email || "",
   };
 }
