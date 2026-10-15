@@ -921,14 +921,18 @@
     max-width: 170px;
 }
 
+.contract-service-table-trash .contract-service-delete-button {
+    margin-left: 8px;
+    margin-right: 8px;
+}
+
 .contract-service-restore-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 7px;
-    width: 86px;
     height: 30px;
-    padding: 0 14px;
+    padding: 0 12px;
     box-sizing: border-box;
     border: 1px solid var(--primary-color);
     border-radius: 20px;
