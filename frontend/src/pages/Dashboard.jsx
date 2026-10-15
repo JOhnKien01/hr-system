@@ -12,11 +12,17 @@ import { useAutoRefresh } from "../utils/useAutoRefresh";
 import { Users, UserCheck, Briefcase, TrendingUp, X } from "lucide-react";
 
 // Builds display initials from first + last name ("Juan Dela Cruz" -> "JD").
-const getInitials = (firstName, lastName) => {
+// Falls back to the full name (first + last token) when the split fields are
+// missing, so the avatar never degrades to "?" for a personnel with a name.
+const getInitials = (firstName, lastName, fullName) => {
   const first = (firstName || "").trim();
   const last = (lastName || "").trim();
-  if (!first && !last) return "?";
-  return `${first[0] || ""}${last[0] || ""}`.toUpperCase();
+  if (first || last) return `${first[0] || ""}${last[0] || ""}`.toUpperCase();
+  const parts = (fullName || "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  const head = parts[0][0];
+  const tail = parts.length > 1 ? parts[parts.length - 1][0] : parts[0][1] || "";
+  return `${head}${tail}`.toUpperCase();
 };
 
 import "../utils/chartSetup";
@@ -445,7 +451,7 @@ export default function Dashboard() {
                     recentPromotions.map((employee) => (
                       <div className="list-item" key={employee.id}>
                         <span className="list-avatar list-avatar-promotion">
-                          {getInitials(employee.first_name, employee.last_name)}
+                          {getInitials(employee.first_name, employee.last_name, employee.name)}
                         </span>
                         <div>
                           <h4>{employee.name}</h4>
