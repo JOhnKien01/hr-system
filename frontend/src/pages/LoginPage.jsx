@@ -1,37 +1,42 @@
 import {useNavigate} from "react-router-dom";
 import { useState } from "react";
 import { Helmet } from "react-helmet-async";
-import { Eye, EyeOff, Mail, Lock } from "lucide-react";
+import { Eye, EyeOff, User, Lock } from "lucide-react";
 import "../styles/pages/login.css";
 import dotrLogo from "../assets/Dotr_logo.png";
 import {Link} from "react-router-dom";
+import { useAccount } from "../context/account";
 import { setActor, recordSystemLog } from "../api/historyApi";
 
 export default function EmployeeLogin() {
-  const [email, setEmail] = useState("admin@gmail.com");
-  const [password, setPassword] = useState("admin123");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const navigate = useNavigate();
+  const { login } = useAccount();
 
-  const handleLogin = () => {
-    if (!email.trim() || !password.trim()) {
-      setError("Enter your email address and password to continue.");
+  const handleLogin = async () => {
+    if (submitting) return;
+    const normalizedUsername = username.trim().toLowerCase();
+    if (!normalizedUsername || !password) {
+      setError("Enter your username and password to continue.");
       return;
-    }    setError("");
-    // Temporary only 
-
-    localStorage.setItem("token", "sample_token");
-
-   console.log("Logging in:", { email, password });
-
-    // Audit trail: remember who is signed in and record the login event so it
-    // shows up on the History page. Fire-and-forget — never blocks navigation.
-    setActor(email.trim());
-    recordSystemLog("user logged in", `Signed in from this device.`);
-
-    navigate("/dashboard");
+    }
+    setError("");
+    setSubmitting(true);
+    try {
+      await login({ username: normalizedUsername, password });
+      setActor(normalizedUsername);
+      recordSystemLog("user logged in", `Signed in from this device.`);
+      navigate("/dashboard");
+    } catch (err) {
+      setError(err.message || "Sign in failed. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleKeyDown = (e) => {
@@ -66,22 +71,23 @@ export default function EmployeeLogin() {
           {/* Error message */}
           {error && <div className="login-error">{error}</div>}
 
-          {/* Email field */}
+          {/* Username field */}
           <div className="login-field">
             <div className="login-input-group floating-input">
-              <Mail size={16} className="login-input-icon" />
+              <User size={16} className="login-input-icon" />
               <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder=" "
                 className="login-input"
                 required
+                disabled={submitting}
               />
 
               <label className="floating-label">
-                Email address
+                Username
               </label>
             </div>
           </div>
@@ -127,8 +133,8 @@ export default function EmployeeLogin() {
           </div>
 
           {/* Login button */}
-          <div className="login-button" onClick={handleLogin}>
-              <p>Sign In</p>
+          <div className="login-button" onClick={handleLogin} aria-disabled={submitting}>
+              <p>{submitting ? "Signing In…" : "Sign In"}</p>
           </div>
 
           <div className="login-register-row">
