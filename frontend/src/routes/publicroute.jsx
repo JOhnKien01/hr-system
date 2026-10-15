@@ -1,11 +1,11 @@
 import { Navigate, Outlet } from "react-router-dom";
+import { useAccount } from "../context/account";
 
 export default function PublicRoute() {
-  const token = localStorage.getItem("token");
+  const { user, loading } = useAccount();
 
-  const isAuthenticated = token !== null && token !== "";
-
-  if (isAuthenticated) {
+  if (loading) return null;
+  if (user) {
     return <Navigate to="/dashboard" replace />;
   }
 
