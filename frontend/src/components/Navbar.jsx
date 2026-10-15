@@ -115,37 +115,7 @@ export default function Navbar() {
   const [isNotificationOpen, setIsNotificationOpen] =
     useState(false);
 
-  const [notifications, setNotifications] = useState([
-    {
-      id: 1,
-      title: "New Employee Added",
-      message:
-        "A new employee record has been added to the system.",
-      time: "5 minutes ago",
-      type: "employee",
-      read: false,
-    },
-
-    {
-      id: 2,
-      title: "Employee Promotion",
-      message:
-        "Michael Ramos has been promoted to Administrative Officer III.",
-      time: "3 hours ago",
-      type: "promotion",
-      read: false,
-    },
-
-    {
-      id: 3,
-      title: "System Backup",
-      message:
-        "The latest system backup was completed successfully.",
-      time: "Yesterday",
-      type: "system",
-      read: true,
-    },
-  ]);
+  const [notifications, setNotifications] = useState([]);
   const [birthdayAlerts, setBirthdayAlerts] = useState([]);
   const [birthdayNotificationStates, setBirthdayNotificationStates] =
     useState(readBirthdayNotificationStates);

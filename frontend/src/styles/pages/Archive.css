@@ -842,3 +842,61 @@
     transform: rotate(360deg);
   }
 }
+
+/* ==========================================
+   TRASH EMPLOYEES — DELETE FOREVER
+
+   Trash rows show Restore + a delete-forever icon,
+   styled like the contract-of-service trash table
+   (bordered square button, red trash icon).
+========================================== */
+
+.archive-page-shell .trash-employees-container colgroup .col-action {
+  width: 12%;
+}
+
+.archive-page-shell .trash-employees-container .employee-action-header,
+.archive-page-shell .trash-employees-container .employee-action-cell {
+  width: 150px;
+}
+
+.archive-page-shell .trash-employees-container .employee-action-cell {
+  text-align: right;
+  vertical-align: middle;
+}
+
+.trash-employees-container .employee-trash-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 34px;
+  height: 34px;
+  padding: 0;
+
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+
+  background: var(--bg-secondary);
+
+  color: #dc2626;
+
+  cursor: pointer;
+
+  margin-left: 8px;
+
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.trash-employees-container .employee-trash-delete-btn:hover {
+  background: #fff1f1;
+  border-color: #fecaca;
+}
+
+.trash-employees-container .employee-trash-delete-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

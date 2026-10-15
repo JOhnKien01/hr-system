@@ -39,18 +39,24 @@
   overflow: hidden;
 }
 
+.history-page.archive-page-shell {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+}
+
 /* =========================================================
    1. DOCUMENT HEADER
    ========================================================= */
 
 .history-page-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
 
-  gap: 24px;
+  gap: 16px;
 
-  padding: 22px 24px 20px;
+  padding: 10px 16px;
 
   border-bottom: 1px solid var(--border-color);
 
@@ -68,7 +74,7 @@
   align-items: center;
   gap: 8px;
 
-  margin: 0 0 10px;
+  margin: 0 0 4px;
 
   font-size: 10.5px;
   font-weight: 700;
@@ -90,9 +96,9 @@
 }
 
 .history-page-title {
-  margin: 0 0 6px;
+  margin: 0 0 3px;
 
-  font-size: 23px;
+  font-size: 21px;
   font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1.2;
@@ -105,8 +111,8 @@
 
   margin: 0;
 
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.4;
 
   color: var(--text-secondary);
 }
@@ -236,9 +242,9 @@
 .history-metric {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
 
-  padding: 14px 20px;
+  padding: 8px 14px;
 
   /* A 3px accent rule on the leading edge carries the tone; a
      hairline on the trailing edge separates the figures. */
@@ -278,7 +284,7 @@
 }
 
 .history-metric-value {
-  font-size: 21px;
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.01em;
@@ -294,13 +300,13 @@
 
 .history-filter-panel {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
 
-  gap: 20px;
-  flex-wrap: wrap;
+  gap: 10px;
+  flex-wrap: nowrap;
 
-  padding: 14px 24px;
+  padding: 5px 12px;
 
   border-bottom: 1px solid var(--border-color);
 
@@ -310,9 +316,12 @@
 .history-tools {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  min-width: 0;
 }
 
 .history-search {
@@ -330,8 +339,9 @@
 
   color: var(--text-muted);
 
-  flex: 1 1 240px;
-  max-width: 340px;
+  flex: 1 1 150px;
+  min-width: 120px;
+  max-width: 300px;
 
   transition:
     border-color 0.15s ease,
@@ -408,7 +418,7 @@
 }
 
 .history-tool-group .filter-dropdown-trigger {
-  min-width: 132px;
+  min-width: 112px;
 
   height: 34px;
   padding: 0 12px;
@@ -440,10 +450,11 @@
 
 .history-tabs-wrapper {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
 
+  flex: 0 0 auto;
   min-width: 0;
 }
 
@@ -542,7 +553,7 @@
 
 /* Sub-scopes sit indented under the active scope. */
 .history-subtabs {
-  padding-left: 12px;
+  padding-left: 6px;
 
   border-bottom: none;
 }
@@ -553,7 +564,7 @@
   gap: 6px;
 
   height: 26px;
-  padding: 0 10px;
+  padding: 0 7px;
 
   border: 1px solid transparent;
   border-radius: 4px;
@@ -619,7 +630,7 @@
 
   gap: 12px;
 
-  padding: 10px 24px;
+  padding: 6px 12px;
 
   border-bottom: 1px solid var(--border-color);
 
@@ -658,7 +669,9 @@
 
 .history-feed {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
+  min-height: 0;
 }
 
 .history-group + .history-group {
@@ -768,11 +781,11 @@
   grid-template-columns: 26px minmax(0, 1fr) 118px 20px;
   align-items: start;
 
-  gap: 14px;
+  gap: 10px;
 
   width: 100%;
 
-  padding: 13px 24px 13px 21px;
+  padding: 8px 18px 8px 16px;
 
   border: none;
 
@@ -830,7 +843,7 @@
 .history-record-narrative {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 
   min-width: 0;
 }
@@ -863,11 +876,11 @@
 .history-record-parties {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 12px;
 
   flex-wrap: wrap;
 
-  margin-top: 3px;
+  margin-top: 1px;
 }
 
 .history-party {
@@ -1308,6 +1321,7 @@
 
 .history-pagination {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
 
@@ -1483,6 +1497,16 @@
   .history-filter-panel {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .history-tabs-wrapper {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .history-tools {
+    flex-wrap: wrap;
+    justify-content: flex-start;
   }
 
   .history-search {
