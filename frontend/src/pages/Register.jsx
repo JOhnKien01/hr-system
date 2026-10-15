@@ -13,6 +13,8 @@ import { Link, useNavigate } from "react-router-dom";
 
 import dotrLogo from "../assets/Dotr_logo.png";
 
+import { useAccount } from "../context/account";
+
 import "../styles/pages/register.css";
 
 
@@ -23,11 +25,14 @@ import "../styles/pages/register.css";
 export default function Register() {
 
     const navigate = useNavigate();
+    const { register: registerAccount } = useAccount();
 
 
     // =====================================================
     // FORM STATES
     // =====================================================
+
+    const [username, setUsername] = useState("");
 
     const [firstName, setFirstName] = useState("");
 
@@ -38,6 +43,10 @@ export default function Register() {
     const [password, setPassword] = useState("");
 
     const [confirmPassword, setConfirmPassword] = useState("");
+
+    const [submitting, setSubmitting] = useState(false);
+
+    const [fieldErrors, setFieldErrors] = useState({});
 
 
     // =====================================================
@@ -92,7 +101,7 @@ export default function Register() {
     // PASSWORD STRENGTH
     // =====================================================
 
-    let passwordStrength = "";
+    let passwordStrength;
 
     if (passwordScore === 0) {
 
@@ -129,16 +138,23 @@ export default function Register() {
 
         e.preventDefault();
 
+        if (submitting) return;
+
         setError("");
 
         setSuccess("");
+
+        setFieldErrors({});
 
 
         // =================================================
         // REQUIRED FIELDS
         // =================================================
 
+        const normalizedUsername = username.trim().toLowerCase();
+
         if (
+            !normalizedUsername ||
             !firstName.trim() ||
             !lastName.trim() ||
             !email.trim() ||
@@ -204,42 +220,47 @@ export default function Register() {
 
 
         // =================================================
-        // TEMPORARY REGISTRATION
+        // SUBMIT TO BACKEND
         // =================================================
 
-        console.log("Registering user:", {
-            firstName,
-            lastName,
-            email,
+        setSubmitting(true);
+
+        registerAccount({
+            username: normalizedUsername,
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            email: email.trim().toLowerCase(),
             password,
-        });
+        })
+            .then(() => {
+                setSuccess(
+                    "Registration successful. You can now sign in."
+                );
 
+                setUsername("");
+                setFirstName("");
+                setLastName("");
+                setEmail("");
+                setPassword("");
+                setConfirmPassword("");
 
-        setSuccess(
-            "Registration successful. You can now sign in."
-        );
+                setTimeout(() => {
 
+                    navigate("/");
 
-        // =================================================
-        // CLEAR FORM
-        // =================================================
-
-        setFirstName("");
-        setLastName("");
-        setEmail("");
-        setPassword("");
-        setConfirmPassword("");
-
-
-        // =================================================
-        // OPTIONAL REDIRECT
-        // =================================================
-
-        setTimeout(() => {
-
-            navigate("/");
-
-        }, 1500);
+                }, 1500);
+            })
+            .catch((err) => {
+                if (err.fields && typeof err.fields === "object") {
+                    setFieldErrors(err.fields);
+                }
+                setError(
+                    err.message || "Registration failed. Please try again."
+                );
+            })
+            .finally(() => {
+                setSubmitting(false);
+            });
     };
 
 
@@ -361,6 +382,53 @@ export default function Register() {
                             className="register-form"
                             onSubmit={handleRegister}
                         >
+
+
+                            {/* =================================================
+                                USERNAME
+                            ================================================= */}
+
+                            <div className="register-field">
+
+                                <div className="register-input-group floating-input">
+
+                                    <User
+                                        size={16}
+                                        className="register-input-icon"
+                                    />
+
+
+                                    <input
+                                        type="text"
+                                        value={username}
+                                        onChange={(e) =>
+                                            setUsername(
+                                                e.target.value
+                                            )
+                                        }
+                                        onKeyDown={handleKeyDown}
+                                        placeholder=" "
+                                        className="register-input"
+                                        required
+                                        autoComplete="username"
+                                    />
+
+
+                                    <label className="register-floating-label">
+
+                                        Username
+
+                                    </label>
+
+                                </div>
+
+                                {fieldErrors.username && (
+                                    <div className="register-field-error">
+                                        {fieldErrors.username}
+                                    </div>
+                                )}
+
+                            </div>
 
 
                             {/* =================================================
@@ -844,9 +912,10 @@ export default function Register() {
                             <button
                                 type="submit"
                                 className="register-button"
+                                disabled={submitting}
                             >
 
-                                Create Account
+                                {submitting ? "Creating Account…" : "Create Account"}
 
                             </button>
 
