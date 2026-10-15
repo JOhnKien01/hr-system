@@ -8,7 +8,6 @@ import InfoCard from "../components/InfoCard";
 import EditableRow from "../components/EditableRow";
 import NotSpecified from "../components/NotSpecified";
 import LoadStateMessage from "../components/LoadStateMessage";
-import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import ConfirmDialog from "../components/ConfirmDialog";
 import SuccessModal from "../components/SuccessModal";
 import DatePicker from "../components/DatePicker";
@@ -801,30 +800,17 @@ export default function ContractServiceProfile() {
       />
 
       {/* =================================================
-          DELETE CONFIRMATION — type-to-confirm
+          DELETE CONFIRMATION — simple confirm
       ================================================= */}
 
-      <ArchiveConfirmDialog
+      <ConfirmDialog
         open={showDeleteConfirm}
-        count={1}
-        itemLabel="contract record"
-        itemLabelPlural="contract records"
         title="Move this contract record to Trash?"
-        bodyText={
-          <>
-            This will move the contract record to the Trash Bin. The record
-            and its related data will be excluded from all active lists, but
-            you can restore it — or delete it permanently — from there.
-          </>
-        }
-        confirmWord="trash"
+        message={`${fullName || "This contract record"} will be moved to the Trash Bin. The record and its related data will be excluded from all active lists, but you can restore it — or delete it permanently — from there.`}
         confirmLabel="Move to Trash"
-        badgeLabel="Trash"
-        busyLabel="Moving to Trash…"
-        actionType="delete"
+        cancelLabel="Cancel"
+        danger
         busy={deletingRecord}
-        personName={fullName}
-        personLabel="Contract Employee"
         onConfirm={confirmDelete}
         onCancel={() => setShowDeleteConfirm(false)}
       />
