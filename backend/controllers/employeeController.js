@@ -1541,10 +1541,10 @@ exports.getDashboardStats = async (req, res) => {
       [[{ vacantPlantilla }]],
       [[{ promotions }]],
       [employeeStatus],
-      [placesOfAssignment],
       [gender],
       [upcomingBirthdays],
       [recentPromotions],
+      [retirementMonitoring],
     ] = await Promise.all([
       // Headline counters.
       pool.query("SELECT COUNT(*) AS totalEmployees FROM personnel WHERE deleted_at IS NULL AND archived_at IS NULL AND trashed_at IS NULL"),
@@ -1589,24 +1589,6 @@ exports.getDashboardStats = async (req, res) => {
             AND p.employment_type = 'Contract'
         ) AS combined
         GROUP BY COALESCE(status_name, 'Unspecified')
-        ORDER BY count DESC, label
-      `),
-      // Chart: active employees grouped by their current place of assignment (Official + Contract).
-      pool.query(`
-        SELECT COALESCE(NULLIF(place, ''), 'Unassigned') AS label, COUNT(*) AS count FROM (
-          SELECT p.personnel_id, sr.station_name AS place
-          FROM personnel p
-          LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
-          LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
-            AND sr.service_record_id = (
-              SELECT MAX(sr_latest.service_record_id)
-              FROM service_record sr_latest
-              WHERE sr_latest.official_employment_id = oe.official_employment_id
-            )
-          WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
-            AND p.employment_type = 'Official'
-        ) AS combined
-        GROUP BY COALESCE(NULLIF(place, ''), 'Unassigned')
         ORDER BY count DESC, label
       `),
       // Chart: active employees grouped by sex.
@@ -1689,15 +1671,43 @@ exports.getDashboardStats = async (req, res) => {
         ORDER BY date DESC, id DESC
         LIMIT 5
       `),
+      // Retirement Monitoring: active employees aged 60+ (official +
+      // contract), with DOB so the client can compute exact age and the
+      // date they turn 60 / 65. GROUP BY keeps one row per person even
+      // if an official holds multiple employment rows. NULL/invalid DOB
+      // and under-60 employees are excluded here.
+      pool.query(`
+        SELECT
+          p.personnel_id AS employee_id,
+          p.employment_type,
+          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+          p.date_of_birth,
+          COALESCE(NULLIF(MAX(sr.station_name), ''), 'Unassigned') AS place
+        FROM personnel p
+        LEFT JOIN official_employment oe
+          ON oe.personnel_id = p.personnel_id AND p.employment_type = 'Official'
+        LEFT JOIN service_record sr
+          ON sr.official_employment_id = oe.official_employment_id
+          AND sr.service_record_id = (
+            SELECT MAX(sr_latest.service_record_id)
+            FROM service_record sr_latest
+            WHERE sr_latest.official_employment_id = oe.official_employment_id
+          )
+        WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+          AND p.date_of_birth IS NOT NULL
+          AND p.date_of_birth <= DATE_SUB(CURDATE(), INTERVAL 60 YEAR)
+        GROUP BY p.personnel_id, p.employment_type, p.first_name, p.middle_name, p.last_name, p.date_of_birth
+        ORDER BY p.date_of_birth
+      `),
     ]);
 
     res.json({
       statistics: { totalEmployees, officialCount, contractCount, vacantPlantilla, promotions },
       employeeStatus,
-      placesOfAssignment,
       gender,
       upcomingBirthdays,
       recentPromotions,
+      retirementMonitoring,
     });
     log.info('dashboard_stats_ok', {
       totalEmployees,
@@ -1707,10 +1717,10 @@ exports.getDashboardStats = async (req, res) => {
       promotions,
       chartBuckets: {
         employeeStatus: employeeStatus.length,
-        placesOfAssignment: placesOfAssignment.length,
         gender: gender.length,
         upcomingBirthdays: upcomingBirthdays.length,
         recentPromotions: recentPromotions.length,
+        retirementMonitoring: retirementMonitoring.length,
       },
     });
   } catch (err) {
