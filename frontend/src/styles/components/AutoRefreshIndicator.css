@@ -6,7 +6,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: #22c55e;
+    color: var(--success-color);
     vertical-align: middle;
     flex-shrink: 0;
     transition:
@@ -16,7 +16,7 @@
 
 /* Rotate the refresh icon while refreshing */
 .auto-refresh-indicator.is-active {
-    color: #2563eb;
+    color: var(--primary-color);
 
     animation: auto-refresh-rotate 1.5s linear infinite;
 }

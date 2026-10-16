@@ -10,7 +10,7 @@
   position: fixed;
   inset: 0;
 
-  background: rgba(34, 39, 43, 0.6);
+  background: var(--overlay-bg);
   backdrop-filter: blur(4px);
 
   z-index: 100001;
@@ -40,7 +40,7 @@
   color: var(--text-primary);
   font-family: Arial, sans-serif;
 
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--card-shadow);
   overflow: hidden;
 
   animation: archiveModalAppear 0.18s ease-out;
@@ -62,7 +62,7 @@
   height: 4px;
   width: 100%;
   margin: -1px -1px 0 -1px;
-  background: var(--archive-accent, #d97706);
+  background: var(--archive-accent);
   border-radius: 14px 14px 0 0;
 }
 
@@ -177,17 +177,17 @@
   margin: 16px 0 20px;
   padding: 14px 16px;
 
-  border: 2px solid var(--archive-accent, #d97706);
+  border: 2px solid var(--archive-accent);
   border-radius: 10px;
 
-  background: linear-gradient(90deg, var(--archive-accent, #d97706) 0.05%, transparent 0.06%);
+  background: linear-gradient(90deg, var(--archive-accent) 0.05%, transparent 0.06%);
 
   animation: archivePersonPulse 2.5s ease-in-out infinite;
 }
 
 @keyframes archivePersonPulse {
-  0%, 100% { box-shadow: 0 0 0 0 var(--archive-accent, #d97706)00; }
-  50% { box-shadow: 0 0 0 6px var(--archive-accent, #d97706)10; }
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--archive-accent) 6%, transparent); }
 }
 
 .archive-person-label {
@@ -242,8 +242,8 @@
 }
 
 .archive-modal-input:focus {
-  border-color: var(--archive-accent, #d97706);
-  box-shadow: 0 0 0 4px var(--archive-accent, #d97706)15;
+  border-color: var(--archive-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--archive-accent) 8%, transparent);
 }
 
 .archive-modal-input:disabled {
@@ -314,11 +314,11 @@
 }
 
 .archive-modal-confirm:not(:disabled) {
-  background: var(--archive-accent, #d97706);
-  border-color: var(--archive-accent, #d97706);
-  color: #fff;
+  background: var(--archive-accent);
+  border-color: var(--archive-accent);
+  color: var(--on-accent);
   cursor: pointer;
-  box-shadow: 0 4px 14px var(--archive-accent, #d97706)33;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--archive-accent) 20%, transparent);
 }
 
 .archive-modal-confirm:not(:disabled):hover {
@@ -347,35 +347,9 @@
    DARK MODE
 ========================================== */
 
-:root[data-theme="dark"] .archive-overlay {
-  background: rgba(0, 0, 0, 0.65);
-}
-
-:root[data-theme="dark"] .archive-modal {
-  background: var(--bg-secondary);
-  border-color: var(--border-color);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
-}
-
-:root[data-theme="dark"] .archive-modal-cancel {
-  border-color: var(--border-color);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-}
-
-:root[data-theme="dark"] .archive-modal-cancel:hover:not(:disabled) {
-  background: var(--hover-bg);
-  color: var(--text-primary);
-}
-
-:root[data-theme="dark"] .archive-modal-confirm:disabled {
-  background: var(--bg-tertiary);
-  border-color: var(--border-color);
-  color: var(--text-muted);
-}
-
-:root[data-theme="dark"] .archive-modal-confirm:not(:disabled) {
-  box-shadow: 0 4px 14px var(--archive-accent, #d97706)40;
+/* Only the stronger accent glow survives as a dark-only difference. */
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .archive-modal-confirm:not(:disabled) {
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--archive-accent) 25%, transparent);
 }
 
 /* ==========================================

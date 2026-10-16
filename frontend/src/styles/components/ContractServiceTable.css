@@ -159,7 +159,7 @@
 
 
 .contract-service-name-button:hover {
-    color: #1767ad;
+    color: var(--primary-color);
     text-decoration: underline;
 }
 
@@ -190,18 +190,18 @@
 /* ACTIVE */
 
 .contract-service-status.active {
-    background: #e8f7ee;
+    background: var(--success-bg);
 
-    color: #18864b;
+    color: var(--success-color);
 }
 
 
 /* EXPIRED */
 
 .contract-service-status.expired {
-    background: #fef0f0;
+    background: var(--danger-bg);
 
-    color: #dc2626;
+    color: var(--danger-color);
 }
 
 
@@ -250,23 +250,23 @@
 
 
 .contract-service-view-button {
-    color: #1767ad;
+    color: var(--primary-color);
 }
 
 .contract-service-archive-button {
-    color: #1767ad;
+    color: var(--primary-color);
 }
 
 .contract-service-archive-button:hover {
-    background: #edf6ff;
-    border-color: #b8d5f0;
+    background: var(--primary-light);
+    border-color: var(--border-color);
 }
 
 
 .contract-service-view-button:hover {
-    background: #edf6ff;
+    background: var(--primary-light);
 
-    border-color: #b8d5f0;
+    border-color: var(--border-color);
 }
 
 
@@ -275,14 +275,14 @@
 ========================================================= */
 
 .contract-service-delete-button {
-    color: #dc2626;
+    color: var(--danger-color);
 }
 
 
 .contract-service-delete-button:hover {
-    background: #fff1f1;
+    background: var(--danger-bg);
 
-    border-color: #fecaca;
+    border-color: var(--danger-color);
 }
 
 
@@ -365,7 +365,7 @@
 /* Whole row highlights */
 
 .contract-service-clickable-row:hover {
-    background: #f4f8fc !important;
+    background: var(--bg-primary) !important;
 }
 
 
@@ -598,15 +598,16 @@
 ========================================================= */
 
 .contract-service-status.contract-type-job-order {
-    background: #eaf1fb;
+    background: var(--primary-light);
 
-    color: #185fa5;
+    color: var(--primary-color);
 }
 
 .contract-service-status.contract-type-contract-of-service {
-    background: #f3ecfb;
+    /* theme-independent: purple contract-type accent; no matching token */
+    background: var(--warning-bg);
 
-    color: #7c3aed;
+    color: var(--warning-color);
 }
 
 
@@ -720,7 +721,7 @@
 .employee-checkbox:checked {
     background: var(--primary-color, #185fa5);
     border-color: var(--primary-color, #185fa5);
-    box-shadow: 0 0 0 3px rgba(24, 95, 165, 0.18);
+    box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .employee-checkbox:checked .checkbox-check-icon {
@@ -733,7 +734,7 @@
 
 .employee-checkbox:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px rgba(24, 95, 165, 0.35);
+    box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .employee-checkbox:disabled {
@@ -786,12 +787,12 @@
 }
 
 /* Dark mode */
-:root[data-theme="dark"] .contract-service-row.employee-row-selected td {
-    background: #1e3a5f;
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .contract-service-row.employee-row-selected td {
+    background: var(--primary-color);
 }
 
-:root[data-theme="dark"] .contract-service-row.employee-row-selected:hover td {
-    background: #24466e;
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .contract-service-row.employee-row-selected:hover td {
+    background: var(--primary-hover);
 }
 
 /* Responsive column widths */
@@ -924,6 +925,18 @@
 .contract-service-table-trash .contract-service-delete-button {
     margin-left: 8px;
     margin-right: 8px;
+
+    /* Same box as the 30px Restore pill it sits next to: unequal
+       heights leave the icon-only button off-centre on the row. */
+    width: 30px;
+    height: 30px;
+}
+
+/* Belt and braces — centres both boxes on the row line. */
+
+.contract-service-table-trash .contract-service-restore-button,
+.contract-service-table-trash .contract-service-delete-button {
+    vertical-align: middle;
 }
 
 .contract-service-restore-button {
@@ -952,7 +965,8 @@
 
 .contract-service-restore-button:hover {
     background: var(--primary-color);
-    color: #ffffff;
+    color: var(--on-accent);
+    /* theme-independent: decorative hover glow */
     box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
 }
 
@@ -1090,13 +1104,13 @@
 
 .contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
     .contract-service-delete-button {
-    color: #dc2626;
+    color: var(--danger-color);
 }
 
 .contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
     .contract-service-delete-button:hover {
-    background: #fee2e2;
-    color: #b91c1c;
+    background: var(--danger-bg);
+    color: var(--danger-color);
 }
 
 .contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)

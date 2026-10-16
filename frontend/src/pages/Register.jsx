@@ -237,7 +237,11 @@ export default function Register() {
 
         setTimeout(() => {
 
-            navigate("/");
+            // Hand the just-registered address to the Login page so the sign-in
+            // field is prefilled with the account's email. Passed through router
+            // state (in memory only): nothing is written to storage, and no
+            // credential check is faked — the mock auth contract is unchanged.
+            navigate("/", { state: { email: email.trim() } });
 
         }, 1500);
     };

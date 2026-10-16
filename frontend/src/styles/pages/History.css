@@ -1062,7 +1062,7 @@
 
   color: var(--text-secondary);
 
-  font-family: ui-monospace, Consolas, "Courier New", monospace;
+  font-family: Arial, sans-serif;
   font-size: 11px;
 }
 
@@ -1115,7 +1115,7 @@
 
 /* Monospace code value for recorded action. */
 .history-detail-code {
-  font-family: ui-monospace, Consolas, "Courier New", monospace;
+  font-family: Arial, sans-serif;
   font-size: 11.5px;
   font-weight: 500;
 
@@ -1180,7 +1180,7 @@
 
 .history-severity-warning {
   background: var(--warning-bg);
-  color: #b91c1c;
+  color: var(--warning-color);
 }
 
 .history-severity-error {
@@ -1199,13 +1199,15 @@
 }
 
 .history-category-official {
+  /* theme-independent: translucent tinted badge, no token for a 12% wash */
   background: rgba(71, 85, 105, 0.12);
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .history-category-contract {
+  /* theme-independent: translucent tinted badge, no token for a 12% wash */
   background: rgba(37, 99, 235, 0.12);
-  color: #2563eb;
+  color: var(--primary-color);
 }
 
 .history-method-badge {
@@ -1215,7 +1217,7 @@
   border-radius: 4px;
   font-size: 11px;
   font-weight: 700;
-  font-family: ui-monospace, Consolas, "Courier New", monospace;
+  font-family: Arial, sans-serif;
 }
 
 .history-method-post {
@@ -1292,7 +1294,7 @@
 }
 
 .history-flag-method {
-  font-family: ui-monospace, Consolas, "Courier New", monospace;
+  font-family: Arial, sans-serif;
   letter-spacing: 0.04em;
 }
 
@@ -1398,7 +1400,7 @@
 .history-page-num.active {
   background: var(--primary-color);
   border-color: var(--primary-color);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .history-page-numbers {
