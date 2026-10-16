@@ -38,11 +38,11 @@
 
     padding: 10px 20px;
 
-    border: 1px solid #185fa5;
+    border: 1px solid var(--primary-color);
     border-radius: 20px;
 
-    background: #185fa5;
-    color: #ffffff;
+    background: var(--primary-color);
+    color: var(--on-accent);
 
     font-family: Arial, sans-serif;
     font-size: 14px;
@@ -59,8 +59,8 @@
 }
 
 .backup-create-btn:hover:not(:disabled) {
-    background: #0c447c;
-    border-color: #0c447c;
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
     box-shadow: 0 5px 12px rgba(24, 95, 165, 0.25);
 }
 
@@ -371,7 +371,7 @@
 
 .backup-action-btn.delete:hover {
     background: var(--danger-bg);
-    color: #b91c1c;
+    color: var(--danger-color);
     transform: translateY(-1px);
 }
 
@@ -388,25 +388,6 @@
 .backup-empty {
     padding: 0 !important;
     white-space: normal !important;
-}
-
-/* ==========================================
-   DARK MODE
-========================================== */
-
-:root[data-theme="dark"] .backup-create-btn {
-    border-color: #2563eb;
-    background: #2563eb;
-}
-
-:root[data-theme="dark"] .backup-create-btn:hover:not(:disabled) {
-    background: #1d4ed8;
-    border-color: #1d4ed8;
-}
-
-:root[data-theme="dark"] .backup-action-btn.delete:hover {
-    background: #3b1d1d;
-    color: #fca5a5;
 }
 
 /* ==========================================

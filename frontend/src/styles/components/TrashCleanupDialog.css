@@ -12,7 +12,7 @@
   justify-content: center;
   padding: 20px;
 
-  background: rgba(15, 23, 42, 0.55);
+  background: var(--overlay-bg);
   backdrop-filter: blur(2px);
 
   animation: trashCleanupOverlayIn 0.15s ease-out;
@@ -42,7 +42,7 @@
   border: 1px solid var(--border-color, #e5e7eb);
   border-radius: 16px;
 
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--card-shadow);
 
   animation: trashCleanupDialogIn 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.15);
 }
@@ -107,8 +107,8 @@
   height: 40px;
   border-radius: 12px;
 
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--danger-bg);
+  color: var(--danger-color);
 }
 
 .trash-cleanup-title {
@@ -170,18 +170,18 @@
 }
 
 .trash-cleanup-option:hover {
-  border-color: #fca5a5;
+  border-color: var(--danger-color);
 }
 
 .trash-cleanup-option.selected {
-  border-color: #dc2626;
-  background: #fef2f2;
+  border-color: var(--danger-color);
+  background: var(--danger-bg);
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.08);
 }
 
 .trash-cleanup-option input[type="radio"] {
   margin-top: 3px;
-  accent-color: #dc2626;
+  accent-color: var(--danger-color);
   cursor: pointer;
 }
 
@@ -193,7 +193,7 @@
 }
 
 .trash-cleanup-option.selected .trash-cleanup-option-icon {
-  color: #dc2626;
+  color: var(--danger-color);
 }
 
 .trash-cleanup-option-text {
@@ -264,14 +264,14 @@
 }
 
 .trash-cleanup-preset:hover:not(:disabled) {
-  border-color: #fca5a5;
-  color: #dc2626;
+  border-color: var(--danger-color);
+  color: var(--danger-color);
 }
 
 .trash-cleanup-preset.active {
-  border-color: #dc2626;
-  background: #fee2e2;
-  color: #991b1b;
+  border-color: var(--danger-color);
+  background: var(--danger-bg);
+  color: var(--danger-color);
 }
 
 .trash-cleanup-preset:disabled {
@@ -299,7 +299,7 @@
 
 .trash-cleanup-days-row input[type="number"]:focus {
   outline: none;
-  border-color: #dc2626;
+  border-color: var(--danger-color);
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
 }
 
@@ -336,10 +336,10 @@
   padding: 11px 13px;
   margin-bottom: 14px;
 
-  border: 1px dashed #fca5a5;
+  border: 1px dashed var(--danger-color);
   border-radius: 10px;
 
-  background: #fef2f2;
+  background: var(--danger-bg);
 
   min-height: 44px;
 }
@@ -348,19 +348,19 @@
   font-family: Arial, sans-serif;
   font-size: 12.5px;
   line-height: 1.45;
-  color: #7f1d1d;
+  color: var(--danger-color);
 }
 
 .trash-cleanup-preview-count strong {
   font-size: 13.5px;
-  color: #b91c1c;
+  color: var(--danger-color);
 }
 
 .trash-cleanup-preview-samples {
   font-family: Arial, sans-serif;
   font-size: 11.5px;
   line-height: 1.45;
-  color: #991b1b;
+  color: var(--danger-color);
 }
 
 .trash-cleanup-preview-loading,
@@ -371,11 +371,11 @@
 
   font-family: Arial, sans-serif;
   font-size: 12.5px;
-  color: #7f1d1d;
+  color: var(--danger-color);
 }
 
 .trash-cleanup-preview-error {
-  color: #b91c1c;
+  color: var(--danger-color);
 }
 
 .trash-cleanup-preview-loading .spin {
@@ -422,7 +422,7 @@
 
 .trash-cleanup-confirm-row input:focus {
   outline: none;
-  border-color: #dc2626;
+  border-color: var(--danger-color);
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
 }
 
@@ -470,14 +470,14 @@
 }
 
 .trash-cleanup-btn-danger {
-  border: 1px solid #dc2626;
-  background: #dc2626;
-  color: #ffffff;
+  border: 1px solid var(--danger-color);
+  background: var(--danger-color);
+  color: var(--on-accent);
 }
 
 .trash-cleanup-btn-danger:hover:not(:disabled) {
-  background: #b91c1c;
-  border-color: #b91c1c;
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
   box-shadow: 0 5px 12px rgba(220, 38, 38, 0.25);
 }
 
@@ -492,71 +492,25 @@
 
 /* ── DARK MODE ─────────────────────────────────────────── */
 
-:root[data-theme="dark"] .trash-cleanup-dialog {
-  background: #1e293b;
-  border-color: #334155;
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .trash-cleanup-close:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text-primary);
 }
 
-:root[data-theme="dark"] .trash-cleanup-close:hover:not(:disabled) {
-  background: #334155;
-  color: #e2e8f0;
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .trash-cleanup-days-row input {
+  background: var(--bg-primary);
+  border-color: var(--border-color);
+  color: var(--text-primary);
 }
 
-:root[data-theme="dark"] .trash-cleanup-icon {
-  background: #451a1a;
-  color: #f87171;
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .trash-cleanup-btn-ghost {
+  border-color: var(--border-color);
+  color: var(--text-muted);
 }
 
-:root[data-theme="dark"] .trash-cleanup-option {
-  background: #0f172a;
-  border-color: #334155;
-}
-
-:root[data-theme="dark"] .trash-cleanup-option:hover {
-  border-color: #7f1d1d;
-}
-
-:root[data-theme="dark"] .trash-cleanup-option.selected {
-  border-color: #ef4444;
-  background: #2a1215;
-}
-
-:root[data-theme="dark"] .trash-cleanup-days-row input {
-  background: #0f172a;
-  border-color: #334155;
-  color: #e2e8f0;
-}
-
-:root[data-theme="dark"] .trash-cleanup-preview {
-  background: #2a1215;
-  border-color: #7f1d1d;
-}
-
-:root[data-theme="dark"] .trash-cleanup-preview-count,
-:root[data-theme="dark"] .trash-cleanup-preview-loading,
-:root[data-theme="dark"] .trash-cleanup-preview-error {
-  color: #fecaca;
-}
-
-:root[data-theme="dark"] .trash-cleanup-preview-count strong,
-:root[data-theme="dark"] .trash-cleanup-preview-samples {
-  color: #fca5a5;
-}
-
-:root[data-theme="dark"] .trash-cleanup-confirm-row input {
-  background: #0f172a;
-  border-color: #334155;
-  color: #e2e8f0;
-}
-
-:root[data-theme="dark"] .trash-cleanup-btn-ghost {
-  border-color: #334155;
-  color: #94a3b8;
-}
-
-:root[data-theme="dark"] .trash-cleanup-btn-ghost:hover:not(:disabled) {
-  border-color: #64748b;
-  color: #e2e8f0;
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .trash-cleanup-btn-ghost:hover:not(:disabled) {
+  border-color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 
@@ -567,15 +521,15 @@
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(239, 68, 68, 0.12);
+  background: rgba(239, 68, 68, 0.12); /* theme-independent: translucent danger tint */
   border: 1px solid rgba(239, 68, 68, 0.45);
-  color: #991b1b;
+  color: var(--danger-color);
   font-size: 12px;
   line-height: 1.4;
 }
 
 .trash-cleanup-warning svg {
-  color: #dc2626;
+  color: var(--danger-color);
   flex-shrink: 0;
   margin-top: 1px;
 }

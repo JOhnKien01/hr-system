@@ -142,9 +142,9 @@
 
     border-radius: 999px;
 
-    background: linear-gradient(135deg, #2563eb, #3b82f6);
+    background: var(--primary-color);
 
-    color: #ffffff;
+    color: var(--on-accent);
 
     font-size: 32px;
     font-weight: 700;
@@ -172,8 +172,8 @@
     border: 2px solid var(--bg-secondary);
     border-radius: 50%;
 
-    background: #2563eb;
-    color: #ffffff;
+    background: var(--primary-color);
+    color: var(--on-accent);
 
     cursor: pointer;
 
@@ -181,7 +181,7 @@
 }
 
 .profile-photo-button:hover {
-    background: #1d4ed8;
+    background: var(--primary-hover);
     transform: scale(1.06);
 }
 
@@ -326,19 +326,19 @@
 ========================================================= */
 
 .profile-btn.delete-btn {
-    border: 1px solid #dc2626;
+    border: 1px solid var(--danger-color);
 
     background: transparent;
 
-    color: #dc2626;
+    color: var(--danger-color);
 }
 
 .profile-btn.delete-btn:hover {
-    background: #dc2626;
+    background: var(--danger-color);
 
-    border-color: #dc2626;
+    border-color: var(--danger-color);
 
-    color: #ffffff;
+    color: var(--on-accent);
 
     box-shadow:
         0 4px 10px
@@ -464,11 +464,11 @@
     border-radius: 60px;
     corner-shape: squircle; 
 
-    border: 1px solid #185fa5;
+    border: 1px solid var(--primary-color);
 
     background: transparent;
 
-    color: #185fa5;
+    color: var(--primary-color);
 
     font-family: Arial, sans-serif;
 
@@ -494,11 +494,11 @@
 }
 
 .profile-export-btn:hover:not(:disabled) {
-    background: #185fa5;
+    background: var(--primary-color);
 
-    border-color: #185fa5;
+    border-color: var(--primary-color);
 
-    color: #ffffff;
+    color: var(--on-accent);
 
     box-shadow:
         0 4px 10px
@@ -543,11 +543,11 @@
     border-radius: 60px;
     corner-shape: squircle; 
 
-    border: 1px solid #185fa5;
+    border: 1px solid var(--primary-color);
 
     background: transparent;
 
-    color: #185fa5;
+    color: var(--primary-color);
 
     font-family: Arial, sans-serif;
 
@@ -569,11 +569,11 @@
 }
 
 .profile-export-trigger:hover:not(:disabled) {
-    background: #185fa5;
+    background: var(--primary-color);
 
-    border-color: #185fa5;
+    border-color: var(--primary-color);
 
-    color: #ffffff;
+    color: var(--on-accent);
 
     box-shadow:
         0 4px 10px
@@ -661,7 +661,7 @@
 
 .profile-export-menu-item svg {
     flex-shrink: 0;
-    color: #185fa5;
+    color: var(--primary-color);
 }
 
 
@@ -716,19 +716,19 @@
 ========================================================= */
 
 .profile-stepincrement-btn {
-    border: 1px solid #d97706;
+    border: 1px solid var(--warning-color);
 
     background: transparent;
 
-    color: #d97706;
+    color: var(--warning-color);
 }
 
 .profile-stepincrement-btn:hover:not(:disabled) {
-    background: #d97706;
+    background: var(--warning-color);
 
-    border-color: #d97706;
+    border-color: var(--warning-color);
 
-    color: #ffffff;
+    color: var(--on-accent);
 
     box-shadow:
         0 4px 10px
@@ -742,19 +742,19 @@
 }
 
 .profile-promote-btn {
-    border: 1px solid #16a34a;
+    border: 1px solid var(--success-color);
 
     background: transparent;
 
-    color: #16a34a;
+    color: var(--success-color);
 }
 
 .profile-promote-btn:hover {
-    background: #15803d;
+    background: var(--success-hover);
 
-    border-color: #15803d;
+    border-color: var(--success-hover);
 
-    color: #ffffff;
+    color: var(--on-accent);
 
     box-shadow:
         0 4px 10px
@@ -768,19 +768,19 @@
 }
 
 .profile-certificate-btn {
-    border: 1px solid #7c3aed;
+    border: 1px solid var(--primary-color);
 
     background: transparent;
 
-    color: #7c3aed;
+    color: var(--primary-color);
 }
 
 .profile-certificate-btn:hover:not(:disabled) {
-    background: #7c3aed;
+    background: var(--primary-color);
 
-    border-color: #7c3aed;
+    border-color: var(--primary-color);
 
-    color: #ffffff;
+    color: var(--on-accent);
 
     box-shadow:
         0 4px 10px
@@ -837,8 +837,8 @@
 ========================================================= */
 
 .status.permanent {
-    background: #dbeafe;
-    color: #1e40af;
+    background: var(--info-bg);
+    color: var(--info-color);
 }
 
 
@@ -847,8 +847,8 @@
 ========================================================= */
 
 .status.temporary {
-    background: #fef3c7;
-    color: #92400e;
+    background: var(--warning-bg);
+    color: var(--warning-color);
 }
 
 
@@ -857,8 +857,8 @@
 ========================================================= */
 
 .status.presidential {
-    background: #ede9fe;
-    color: #6d28d9;
+    background: var(--success-bg);
+    color: var(--success-color);
 }
 
 
@@ -1421,7 +1421,7 @@
 
     background: var(--primary-color);
 
-    color: #ffffff;
+    color: var(--on-accent);
 }
 
 .promotion-submit-btn:hover {
@@ -1451,13 +1451,13 @@
 
     margin-bottom: 16px;
 
-    border: 1px solid #fecaca;
+    border: 1px solid color-mix(in srgb, var(--danger-color) 30%, transparent);
 
     border-radius: 7px;
 
-    background: #fef2f2;
+    background: var(--danger-bg);
 
-    color: #b91c1c;
+    color: var(--danger-color);
 
     font-size: 13px;
 }
@@ -1483,96 +1483,6 @@
             translateY(0)
             scale(1);
     }
-}
-
-
-/* =========================================================
-   DARK MODE - APPOINTMENT STATUS
-========================================================= */
-
-[data-theme="dark"] .status.permanent {
-    background: #1e3a5f;
-    color: #93c5fd;
-}
-
-[data-theme="dark"] .status.temporary {
-    background: #4a3b18;
-    color: #fcd34d;
-}
-
-[data-theme="dark"] .status.presidential {
-    background: #3b2667;
-    color: #c4b5fd;
-}
-
-
-/* =========================================================
-   DARK MODE - DELETE BUTTON
-========================================================= */
-
-[data-theme="dark"] .profile-btn.delete-btn {
-    border-color: #ef4444;
-
-    color: #f87171;
-}
-
-[data-theme="dark"] .profile-btn.delete-btn:hover {
-    background: #3b1d1d;
-
-    border-color: #f87171;
-
-    color: #fca5a5;
-}
-
-
-/* =========================================================
-   DARK MODE - STEP INCREMENT BUTTON
-========================================================= */
-
-[data-theme="dark"] .profile-stepincrement-btn {
-    border-color: #fbbf24;
-
-    color: #fbbf24;
-}
-
-[data-theme="dark"] .profile-stepincrement-btn:hover:not(:disabled) {
-    background: #d97706;
-
-    border-color: #d97706;
-
-    color: #ffffff;
-}
-
-
-/* =========================================================
-   DARK MODE - PROMOTE BUTTON
-========================================================= */
-
-[data-theme="dark"] .profile-promote-btn {
-    border-color: #22c55e;
-
-    color: #4ade80;
-}
-
-[data-theme="dark"] .profile-promote-btn:hover {
-    background: #15803d;
-
-    border-color: #15803d;
-
-    color: #ffffff;
-}
-
-
-/* =========================================================
-   DARK MODE - PROMOTION ERROR
-========================================================= */
-
-[data-theme="dark"] .promotion-form-error {
-    background: #3b1d1d;
-
-    border-color: #7f1d1d;
-
-    color: #fca5a5;
 }
 
 

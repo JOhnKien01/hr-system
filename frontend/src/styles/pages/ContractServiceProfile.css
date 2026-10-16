@@ -44,7 +44,7 @@
 }
 
 .contract-back-button:hover {
-    color: #1767ad;
+    color: var(--primary-color);
 }
 
 
@@ -114,8 +114,8 @@
 
     border-radius: 999px;
 
-    background: #e6f1fb;
-    color: #1767ad;
+    background: var(--primary-light);
+    color: var(--primary-color);
 
     font-size: 23px;
     font-weight: 700;
@@ -133,15 +133,15 @@
     padding: 0;
     border: 2px solid var(--bg-secondary);
     border-radius: 50%;
-    background: #1767ad;
-    color: #ffffff;
+    background: var(--primary-color);
+    color: var(--on-accent);
     cursor: pointer;
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
     transition: background 0.2s ease, transform 0.2s ease;
 }
 
 .contract-profile-photo-button:hover {
-    background: #0c447c;
+    background: var(--primary-hover);
     transform: scale(1.06);
 }
 
@@ -237,16 +237,16 @@
 /* CONTRACT OF SERVICE */
 
 .contract-profile-meta .status.contractofservice {
-    background: #e8f7ee;
-    color: #18864b;
+    background: var(--success-bg);
+    color: var(--success-color);
 }
 
 
 /* JOB ORDER */
 
 .contract-profile-meta .status.joborder {
-    background: #fff4df;
-    color: #b66a00;
+    background: var(--warning-bg);
+    color: var(--warning-color);
 }
 
 
@@ -310,7 +310,7 @@
 .contract-profile-btn.export-btn:hover {
     background: var(--bg-hover);
 
-    border-color: #b8c9da;
+    border-color: var(--border-color);
 }
 
 
@@ -319,15 +319,15 @@
 ========================================================= */
 
 .contract-profile-btn.edit-btn {
-    border: 1px solid #1767ad;
+    border: 1px solid var(--primary-color);
 
-    background: #1767ad;
-    color: #ffffff;
+    background: var(--primary-color);
+    color: var(--on-accent);
 }
 
 .contract-profile-btn.edit-btn:hover {
-    background: #145d9d;
-    border-color: #145d9d;
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
 }
 
 
@@ -336,16 +336,16 @@
 ========================================================= */
 
 .contract-profile-btn.cancel-edit-btn {
-    border: 1px solid #dc2626;
+    border: 1px solid var(--danger-color);
 
-    background: #ffffff;
-    color: #dc2626;
+    background: var(--bg-secondary);
+    color: var(--danger-color);
 }
 
 .contract-profile-btn.cancel-edit-btn:hover {
-    background: #fff1f1;
+    background: var(--danger-bg);
 
-    border-color: #dc2626;
+    border-color: var(--danger-color);
 }
 
 
@@ -513,10 +513,10 @@
 }
 
 .contract-profile-input:focus {
-    border-color: #1767ad;
+    border-color: var(--primary-color);
 
     box-shadow:
-        0 0 0 3px rgba(23, 103, 173, 0.10);
+        0 0 0 3px var(--focus-ring);
 }
 
 .contract-profile-input::placeholder {
@@ -566,9 +566,9 @@ select.contract-profile-input {
 }
 
 .contract-profile-textarea:focus {
-    border-color: #1767ad;
+    border-color: var(--primary-color);
     box-shadow:
-        0 0 0 3px rgba(23, 103, 173, 0.10);
+        0 0 0 3px var(--focus-ring);
 }
 
 .contract-profile-textarea::placeholder {
@@ -643,7 +643,7 @@ select.contract-profile-input {
 .contract-cancel-button:hover {
     background: var(--bg-hover);
 
-    border-color: #b8c9da;
+    border-color: var(--border-color);
 }
 
 
@@ -656,11 +656,11 @@ select.contract-profile-input {
 
     padding: 0 18px;
 
-    border: 1px solid #1767ad;
+    border: 1px solid var(--primary-color);
     border-radius: 8px;
 
-    background: #1767ad;
-    color: #ffffff;
+    background: var(--primary-color);
+    color: var(--on-accent);
 
     font-family: Arial, sans-serif;
     font-size: 13px;
@@ -674,37 +674,8 @@ select.contract-profile-input {
 }
 
 .contract-save-button:hover {
-    background: #145d9d;
-    border-color: #145d9d;
-}
-
-
-/* =========================================================
-   DARK MODE
-========================================================= */
-
-[data-theme="dark"] .contract-profile-avatar {
-    background: #1e3a5f;
-    color: #93c5fd;
-}
-
-[data-theme="dark"] .contract-profile-meta .status.contractofservice {
-    background: #173b29;
-    color: #86efac;
-}
-
-[data-theme="dark"] .contract-profile-meta .status.joborder {
-    background: #3d301b;
-    color: #fbbf24;
-}
-
-[data-theme="dark"] .contract-profile-btn.cancel-edit-btn {
-    background: var(--bg-secondary);
-    color: #f87171;
-}
-
-[data-theme="dark"] .contract-profile-btn.cancel-edit-btn:hover {
-    background: #3b1d1d;
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
 }
 
 

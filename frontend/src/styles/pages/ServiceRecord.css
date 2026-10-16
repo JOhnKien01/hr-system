@@ -116,13 +116,13 @@
 
     flex-shrink: 0;
 
-    border: 1px solid #1767ad;
+    border: 1px solid var(--primary-color);
 
     border-radius: 999px;
 
-    background: #1767ad;
+    background: var(--primary-color);
 
-    color: #ffffff;
+    color: var(--on-accent);
 
     font-family: Arial, sans-serif;
 
@@ -142,7 +142,7 @@
 
 
 .service-record-add-button:hover {
-    background: #145d9d;
+    background: var(--primary-hover);
 
     box-shadow:
         0 5px 15px rgba(23, 103, 173, 0.18);
@@ -264,9 +264,9 @@
 .service-record-close-button:hover {
     background: var(--bg-secondary);
 
-    color: #dc2626;
+    color: var(--danger-color);
 
-    border-color: #fecaca;
+    border-color: var(--danger-color);
 }
 
 
@@ -374,10 +374,10 @@
 .service-record-form-field input:focus,
 .service-record-form-field select:focus,
 .service-record-form-field textarea:focus {
-    border-color: #1767ad;
+    border-color: var(--primary-color);
 
     box-shadow:
-        0 0 0 3px rgba(23, 103, 173, 0.08);
+        0 0 0 3px var(--focus-ring);
 }
 
 
@@ -445,7 +445,7 @@
 .service-record-cancel-button:hover {
     background: var(--bg-primary);
 
-    border-color: #c4d3e2;
+    border-color: var(--border-color);
 }
 
 
@@ -466,13 +466,13 @@
 
     padding: 0 17px;
 
-    border: 1px solid #1767ad;
+    border: 1px solid var(--primary-color);
 
     border-radius: 999px;
 
-    background: #1767ad;
+    background: var(--primary-color);
 
-    color: #ffffff;
+    color: var(--on-accent);
 
     font-family: Arial, sans-serif;
 
@@ -489,7 +489,7 @@
 
 
 .service-record-save-button:hover {
-    background: #145d9d;
+    background: var(--primary-hover);
 }
 
 

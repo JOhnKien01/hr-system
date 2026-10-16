@@ -583,7 +583,7 @@ export default function TrashBin() {
               variant="trash"
               onRestore={(record) => setRecordToRestore(record)}
               onDelete={(record) => setRecordToPurge(record)}
-              deleteLabel="Delete forever"
+              deleteLabel="Delete Permanently"
               selectedIds={selectedIds}
               onToggleSelect={handleToggleSelect}
               onToggleSelectAll={handleToggleSelectAll}
@@ -666,7 +666,7 @@ export default function TrashBin() {
             : ""
         }
         confirmWord="delete"
-        confirmLabel="Delete Forever"
+        confirmLabel="Delete Permanently"
         busyLabel="Deleting…"
         actionType="delete"
         busy={purging}

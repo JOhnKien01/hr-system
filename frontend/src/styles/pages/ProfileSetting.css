@@ -86,11 +86,11 @@
     height: 150px;
     margin: 0 auto 18px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--primary-color), #7c3aed);
+    background: var(--primary-color);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 6px 20px rgba(37, 99, 235, 0.25);
+    box-shadow: 0 6px 20px var(--focus-ring);
 }
 
 .profile-summary-logo {
@@ -112,7 +112,7 @@
     border-radius: 50%;
     border: 2.5px solid var(--bg-secondary);
     background: var(--primary-color);
-    color: #ffffff;
+    color: var(--on-accent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -329,7 +329,7 @@
 
 .profile-input-wrapper:focus-within {
     border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    box-shadow: 0 0 0 3px var(--focus-ring);
     background: var(--bg-secondary);
 }
 
@@ -446,7 +446,7 @@
     border: none;
     border-radius: 10px;
     background: var(--primary-color);
-    color: #ffffff;
+    color: var(--on-accent);
     font-family: Arial, sans-serif;
     font-size: 14px;
     font-weight: 600;
@@ -472,7 +472,7 @@
 }
 
 .security-btn:hover {
-    background: #15803d;
+    background: var(--success-hover);
     box-shadow: 0 4px 14px rgba(22, 163, 74, 0.25);
 }
 
@@ -675,7 +675,7 @@
 .profile-field-error {
     display: block;
     margin-top: 5px;
-    color: #dc2626;
+    color: var(--danger-color);
     font-family: Arial, sans-serif;
     font-size: 12px;
     font-weight: 500;
@@ -692,7 +692,7 @@
 }
 
 .profile-setting-status--error {
-    color: #dc2626;
+    color: var(--danger-color);
 }
 
 .profile-spin {
@@ -720,7 +720,7 @@
     border: none;
     border-radius: 10px;
     background: var(--primary-color);
-    color: #ffffff;
+    color: var(--on-accent);
     font-family: Arial, sans-serif;
     font-size: 14px;
     font-weight: 600;
@@ -791,7 +791,7 @@
     align-items: center;
     justify-content: center;
     padding: 20px;
-    background: rgba(15, 23, 42, 0.45);
+    background: var(--overlay-bg);
     animation: fadeInUp 0.2s ease;
 }
 
@@ -802,7 +802,7 @@
     border: 1px solid var(--border-color);
     border-radius: 14px;
     background: var(--bg-secondary, #ffffff);
-    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.22);
+    box-shadow: 0 20px 48px var(--card-shadow);
 }
 
 .profile-modal-header {
@@ -827,7 +827,7 @@
     width: 34px;
     height: 34px;
     border-radius: 10px;
-    background: rgba(37, 99, 235, 0.1);
+    background: var(--primary-light);
     color: var(--primary-color);
 }
 
@@ -878,10 +878,10 @@
     gap: 7px;
     margin-top: 10px;
     padding: 10px 12px;
-    border: 1px solid rgba(220, 38, 38, 0.35);
+    border: 1px solid var(--danger-color);
     border-radius: 10px;
-    background: rgba(220, 38, 38, 0.07);
-    color: #dc2626;
+    background: var(--danger-bg);
+    color: var(--danger-color);
     font-family: Arial, sans-serif;
     font-size: 13px;
     font-weight: 500;
@@ -914,5 +914,210 @@
     .profile-modal-actions .profile-save-btn,
     .profile-modal-actions .profile-cancel-btn {
         width: 100%;
+    }
+}
+
+
+/* ==========================================
+   ACCOUNT SECURITY — OVERVIEW ROW
+========================================== */
+
+.profile-security-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.profile-security-rows .profile-security-row + .profile-security-row {
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
+}
+
+.profile-security-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.profile-security-row-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--hover-bg);
+    color: var(--text-secondary);
+    transition:
+        background-color 0.3s ease,
+        color 0.3s ease;
+}
+
+.profile-security-row-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.profile-security-row-text h3 {
+    margin: 0 0 3px;
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.profile-security-row-text p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.profile-security-notice {
+    margin-top: 16px;
+}
+
+/* Pending state, deliberately not styled as success: the address is only
+   requested, not the login email yet. */
+.profile-security-pending {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 16px;
+    color: var(--primary-color);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.45;
+    animation: fadeInUp 0.3s ease;
+}
+
+.profile-security-pending svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+
+/* ==========================================
+   CHANGE PASSWORD MODAL
+========================================== */
+
+.profile-modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.profile-input-wrapper.is-invalid {
+    border-color: var(--danger-color);
+}
+
+.profile-input-wrapper.is-invalid:focus-within {
+    border-color: var(--danger-color);
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1); /* theme-independent: error focus ring, red not primary */
+}
+
+.profile-input-wrapper.is-invalid .profile-input-icon {
+    color: var(--danger-color);
+}
+
+/* Locked field: always looks non-editable, edit mode or not. */
+.profile-input-wrapper.is-locked,
+.profile-input-wrapper.is-locked:focus-within {
+    background: var(--hover-bg, #f3f5f9);
+    border-color: var(--border-color);
+    box-shadow: none;
+}
+
+.profile-input-wrapper.is-locked .profile-input-icon,
+.profile-input-wrapper.is-locked:focus-within .profile-input-icon {
+    color: var(--text-muted);
+}
+
+.profile-input-wrapper.is-locked input {
+    cursor: default;
+    color: var(--text-primary);
+}
+
+
+/* STRENGTH + REQUIREMENTS */
+
+.profile-password-strength {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.profile-strength-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.profile-strength-text.strength-weak {
+    color: var(--danger-color);
+}
+
+.profile-strength-text.strength-medium {
+    color: var(--warning-color);
+}
+
+.profile-strength-text.strength-strong {
+    color: var(--success-color);
+}
+
+.profile-strength-bar {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--hover-bg);
+    overflow: hidden;
+}
+
+.profile-strength-progress {
+    height: 100%;
+    border-radius: 999px;
+    transition:
+        width 0.25s ease,
+        background-color 0.25s ease;
+}
+
+.profile-strength-progress.progress-weak {
+    background: var(--danger-color);
+}
+
+.profile-strength-progress.progress-medium {
+    background: var(--warning-color);
+}
+
+.profile-strength-progress.progress-strong {
+    background: var(--success-color);
+}
+
+.profile-password-requirements {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+}
+
+.profile-password-requirement {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.profile-password-requirement.requirement-valid {
+    color: var(--success-color);
+}
+
+@media (max-width: 768px) {
+    .profile-security-row {
+        flex-wrap: wrap;
     }
 }
