@@ -5,7 +5,6 @@ import Dashboard from "../pages/Dashboard";
 import Employees from "../pages/Employees";
 import EmployeeProfile from "../pages/EmployeeProfile";
 import History from "../pages/History";
-import Settings from "../pages/Settings";
 import UnderMaintenance from "../pages/UnderMaintenance";
 import ResetPassword from "../pages/ResetPassword";
 import ProfileSetting from "../pages/ProfileSetting";
@@ -114,10 +113,12 @@ export const router = createBrowserRouter([
             element: <History />,
           },
 
-          // SETTINGS
+          // SETTINGS — the standalone landing page is retired; appearance
+          // preferences live at /settings/display, reached from the account
+          // dropdown. The old URL redirects so existing links keep working.
           {
             path: "/settings",
-            element: <Settings />,
+            element: <Navigate to="/settings/display" replace />,
           },
 
           // BACKUP & RECOVERY

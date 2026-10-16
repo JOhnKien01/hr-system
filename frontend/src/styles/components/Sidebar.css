@@ -130,26 +130,13 @@
     height var(--dur-base) var(--ease-spring),
     margin var(--dur-base) var(--ease-spring);
 }
-.sb-profile__role {
-  margin-top: 2px;
-  color: var(--text-muted);
-  font-size: 13px;
-  line-height: 1.35;
-  white-space: nowrap;
-  overflow: hidden;
-  transition:
-    opacity 240ms var(--ease-out) 90ms,
-    height var(--dur-base) var(--ease-spring),
-    margin var(--dur-base) var(--ease-spring);
-}
 
 /* On the rail: the band fades, the text rows fold to zero height, the picture shrinks. */
 .sb-panel[data-collapsed="true"] .sb-head::before {
   opacity: 0;
   transition: opacity 120ms ease-out;
 }
-.sb-panel[data-collapsed="true"] .sb-profile__name,
-.sb-panel[data-collapsed="true"] .sb-profile__role {
+.sb-panel[data-collapsed="true"] .sb-profile__name {
   height: 0;
   margin: 0;
   opacity: 0;
@@ -185,7 +172,7 @@
   padding-left: var(--icon-x);
   color: var(--text-secondary);
   /* System mono stands in for the reference's IBM Plex Mono eyebrows. */
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: Arial, sans-serif;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -338,7 +325,7 @@
   border-radius: 999px;
   background: var(--primary-light, #eff6ff);
   box-shadow:
-    0 10px 25px -5px rgba(37, 99, 235, 0.25),
+    0 10px 25px -5px rgba(37, 99, 235, 0.25), /* theme-independent: accent glow, no matching token */
     0 4px 10px -4px rgba(37, 99, 235, 0.15);
   opacity: 0;
   pointer-events: none;
@@ -475,7 +462,6 @@
   .sb-toggle,
   .sb-pic,
   .sb-profile__name,
-  .sb-profile__role,
   .sb-panel[data-collapsed="true"] .sb-item::before {
     transition-duration: 1ms;
   }

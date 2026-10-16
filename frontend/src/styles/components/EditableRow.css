@@ -105,9 +105,9 @@
 }
 
 .editable-row-pencil:hover {
-    background: rgba(37, 99, 235, 0.12);
+    background: var(--primary-light);
 
-    color: #2563eb;
+    color: var(--primary-color);
 
     transform: scale(1.08);
 }
@@ -248,12 +248,12 @@
     background: var(--bg-secondary);
 
     box-shadow:
-        0 0 0 3px rgba(37, 99, 235, 0.12);
+        0 0 0 3px var(--focus-ring);
 }
 
 .editable-row-editor input::placeholder,
 .editable-row-editor textarea::placeholder {
-    color: #94a3b8;
+    color: var(--input-placeholder);
 
     font-weight: 400;
 }
@@ -372,18 +372,19 @@
 /* Confirm (check) */
 
 .editable-row-btn.confirm {
-    border-color: #2563eb;
+    border-color: var(--primary-color);
 
-    background: #2563eb;
+    background: var(--primary-color);
 
-    color: #ffffff;
+    color: var(--on-accent);
 }
 
 .editable-row-btn.confirm:hover:not(:disabled) {
-    background: #1d4ed8;
+    background: var(--primary-hover);
 
-    border-color: #1d4ed8;
+    border-color: var(--primary-hover);
 
+    /* theme-independent: decorative hover glow */
     box-shadow: 0 3px 8px rgba(37, 99, 235, 0.25);
 
     transform: translateY(-1px);
@@ -400,11 +401,11 @@
 }
 
 .editable-row-btn.cancel:hover:not(:disabled) {
-    border-color: #f87171;
+    border-color: var(--danger-color);
 
-    background: #fef2f2;
+    background: var(--danger-bg);
 
-    color: #dc2626;
+    color: var(--danger-color);
 }
 
 .editable-row-btn:active:not(:disabled) {
@@ -452,23 +453,4 @@
    expands on hover. */
 .editable-row.editing {
     z-index: 10;
-}
-
-
-/* =========================================================
-   DARK MODE
-========================================================= */
-
-[data-theme="dark"] .editable-row-pencil:hover {
-    background: rgba(96, 165, 250, 0.18);
-
-    color: #60a5fa;
-}
-
-[data-theme="dark"] .editable-row-btn.cancel:hover:not(:disabled) {
-    border-color: #f87171;
-
-    background: #3b1d1d;
-
-    color: #fca5a5;
 }

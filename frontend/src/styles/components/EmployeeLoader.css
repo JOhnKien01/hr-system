@@ -484,7 +484,7 @@
    DARK MODE
 ========================================== */
 
-:root[data-theme="dark"]
+:is(:root[data-theme="dark"], :root[data-theme="midnight"])
 .employee-loader .loader-skeleton::after {
 
     background:

@@ -84,9 +84,9 @@
 
   border-radius: 999px;
 
-  background: #e6f1fb;
+  background: var(--primary-light);
 
-  color: #185fa5;
+  color: var(--primary-color);
 
   font-family: Arial, sans-serif;
 
@@ -222,17 +222,17 @@
 }
 
 .employees-bulk-archive {
-  border: 1px solid #dc2626;
+  border: 1px solid var(--danger-color);
 
-  background: #dc2626;
+  background: var(--danger-color);
 
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .employees-bulk-archive:hover:not(:disabled) {
-  background: #b91c1c;
+  background: var(--danger-hover);
 
-  border-color: #b91c1c;
+  border-color: var(--danger-hover);
 
   box-shadow: 0 5px 12px rgba(220, 38, 38, 0.22);
 }
@@ -285,9 +285,9 @@
 .employees-search:focus {
   outline: none;
 
-  border-color: #378add;
+  border-color: var(--primary-color);
 
-  box-shadow: 0 0 0 3px rgba(55, 138, 221, 0.16);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 /* ==========================================
@@ -335,9 +335,9 @@
 .employees-filter:focus {
   outline: none;
 
-  border-color: #378add;
+  border-color: var(--primary-color);
 
-  box-shadow: 0 0 0 3px rgba(55, 138, 221, 0.16);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 /* ==========================================
@@ -347,13 +347,13 @@
 .add-employee-btn {
   padding: 10px 20px;
 
-  border: 1px solid #185fa5;
+  border: 1px solid var(--primary-color);
 
   border-radius: 20px;
 
-  background: #185fa5;
+  background: var(--primary-color);
 
-  color: #ffffff;
+  color: var(--on-accent);
 
   font-family: Arial, sans-serif;
 
@@ -373,9 +373,9 @@
 }
 
 .add-employee-btn:hover {
-  background: #0c447c;
+  background: var(--primary-hover);
 
-  border-color: #0c447c;
+  border-color: var(--primary-hover);
 
   box-shadow: 0 5px 12px rgba(24, 95, 165, 0.25);
 }
@@ -499,8 +499,13 @@
   width: 13%;
 }
 
+/* Wide enough for the two 32px icon buttons (Archive + Delete) that
+   sit side by side on hover; table-layout: fixed takes the width from
+   this col, so a narrower column would stack them. */
 .employees-table colgroup .col-action {
-  width: 3%;
+  width: 90px;
+  min-width: 90px;
+  max-width: 90px;
 }
 
 /* ==========================================
@@ -651,21 +656,21 @@
 }
 
 .employee-checkbox:hover:not(:disabled) {
-  border-color: #223af4;
+  border-color: var(--primary-color);
 }
 
 /* Show the circle in black when hovering anywhere on the row */
 
 .employee-row:hover .employee-checkbox:not(:checked):not(:disabled) {
-  border-color: #2600fe;
+  border-color: var(--primary-color);
 }
 
 .employee-checkbox:checked {
-  border-color: #2563eb;
+  border-color: var(--primary-color);
 
-  background-color: #2563eb;
+  background-color: var(--primary-color);
 
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 
   animation: employee-checkbox-pop 0.2s ease;
 }
@@ -702,7 +707,7 @@
 .employee-checkbox:focus-visible {
   outline: none;
 
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.3);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 @keyframes employee-checkbox-pop {
@@ -740,12 +745,12 @@
 }
 
 .employee-row-suspended td {
-  background: #fde5e5;
+  background: var(--danger-bg);
 }
 
 
 .employee-row-suspended:hover td {
-  background: #ff8b8b;
+  background: var(--danger-color);
 }
 
 .employee-row-deleting td {
@@ -862,7 +867,7 @@
 }
 
 .employee-name-link:hover {
-  color: #1767ad;
+  color: var(--primary-color);
   text-decoration: underline;
 }
 
@@ -901,19 +906,22 @@
 ========================================== */
 
 .employee-action-header {
-  width: 70px;
+  width: 90px;
 
   text-align: center !important;
 }
 
 .employee-action-cell {
-  width: 70px;
+  width: 90px;
 
   padding-left: 8px !important;
 
   padding-right: 8px !important;
 
   text-align: center;
+
+  /* Archive + Delete stay on one row instead of stacking. */
+  white-space: nowrap;
 }
 
 /* ==========================================
@@ -939,7 +947,7 @@
 
   background: transparent;
 
-  color: #dc2626;
+  color: var(--danger-color);
 
   cursor: pointer;
 
@@ -974,9 +982,9 @@
 ========================================== */
 
 .employee-delete-btn:hover {
-  background: #fee2e2;
+  background: var(--danger-bg);
 
-  color: #b91c1c;
+  color: var(--danger-color);
 }
 
 /* ==========================================
@@ -1049,16 +1057,6 @@
   transform: scale(0.92);
 }
 
-:root[data-theme="dark"] .employee-archive-btn {
-  color: #93c5fd;
-}
-
-:root[data-theme="dark"] .employee-archive-btn:hover {
-  background: #1e3a5f;
-
-  color: #bfdbfe;
-}
-
 /* ==========================================
    CONTEXT MENU
 ========================================== */
@@ -1074,7 +1072,7 @@
 
   border-radius: 10px;
 
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--card-shadow);
 
   z-index: 9999;
 
@@ -1156,13 +1154,13 @@
 ========================================== */
 
 .employee-context-menu .context-delete {
-  color: #dc2626;
+  color: var(--danger-color);
 }
 
 .employee-context-menu .context-delete:hover {
-  background: #fef2f2;
+  background: var(--danger-bg);
 
-  color: #b91c1c;
+  color: var(--danger-color);
 }
 
 /* ==========================================
@@ -1187,46 +1185,15 @@
    DARK MODE
 ========================================== */
 
-:root[data-theme="dark"] .employees-total-number {
-  background: #1e3a5f;
-
-  color: #93c5fd;
-}
-
-:root[data-theme="dark"] .employees-filter {
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-filter {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23a3a3a3' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
 }
 
-:root[data-theme="dark"] .employee-delete-btn {
-  color: #f87171;
-}
-
-:root[data-theme="dark"] .employee-delete-btn:hover {
-  background: #3b1d1d;
-
-  color: #fca5a5;
-}
-
-:root[data-theme="dark"] .employee-context-menu .context-delete:hover {
-  background: #3b1d1d;
-
-  color: #fca5a5;
-}
-
-:root[data-theme="dark"] .employees-bulk-bar {
+/* Dark theme uses the plain card surface for the bulk bar. */
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-bulk-bar {
   border-color: var(--primary-color);
 
-  background: #1e293b;
-}
-
-:root[data-theme="dark"] .employees-bulk-count {
-  color: #93c5fd;
-}
-
-:root[data-theme="dark"] .employees-bulk-archive {
-  border-color: #ef4444;
-
-  background: #ef4444;
+  background: var(--bg-secondary);
 }
 
 /* Bulk ARCHIVE (preserve) button — blue outline, distinct from the red
@@ -1236,7 +1203,7 @@
 
   background: var(--primary-color, #185fa5);
 
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .employees-bulk-archive-btn:hover:not(:disabled) {
@@ -1251,30 +1218,18 @@
   transform: scale(0.97);
 }
 
-:root[data-theme="dark"] .employees-bulk-archive-btn {
-  border-color: #3b82f6;
+/* Dark theme needs a lighter hover than the fixed --primary-color-deep. */
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-bulk-archive-btn:hover:not(:disabled) {
+  background: var(--primary-hover);
 
-  background: #3b82f6;
+  border-color: var(--primary-hover);
 }
 
-:root[data-theme="dark"] .employees-bulk-archive-btn:hover:not(:disabled) {
-  background: #2563eb;
+/* Dark theme hovers the bulk-archive button to a brighter red. */
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-bulk-archive:hover:not(:disabled) {
+  background: var(--danger-color);
 
-  border-color: #2563eb;
-}
-
-:root[data-theme="dark"] .employees-bulk-archive:hover:not(:disabled) {
-  background: #dc2626;
-
-  border-color: #dc2626;
-}
-
-:root[data-theme="dark"] .employee-row-selected td {
-  background: #1e3a5f;
-}
-
-:root[data-theme="dark"] .employee-row-selected:hover td {
-  background: #24466e;
+  border-color: var(--danger-color);
 }
 
 /* ==========================================
@@ -1379,11 +1334,11 @@
   }
 
   .employee-action-header {
-    width: 55px;
+    width: 80px;
   }
 
   .employee-action-cell {
-    width: 55px;
+    width: 80px;
 
     padding-left: 4px !important;
 
@@ -1502,7 +1457,7 @@
 .stat-chip-active {
   border-color: var(--primary-color);
   background: var(--primary-light);
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .stat-chip-label {
@@ -1522,13 +1477,13 @@
 ========================================== */
 
 .stat-chip-male {
-  border-color: #bfdbfe;
+  border-color: var(--primary-color);
 
-  background: #eff6ff;
+  background: var(--primary-light);
 }
 
 .stat-chip-male .stat-chip-value {
-  color: #1d4ed8;
+  color: var(--primary-color);
 }
 
 /* ==========================================
@@ -1536,12 +1491,14 @@
 ========================================== */
 
 .stat-chip-female {
+  /* theme-independent: pink gender coding has no token */
   border-color: #fbcfe8;
 
   background: #fdf2f8;
 }
 
 .stat-chip-female .stat-chip-value {
+  /* theme-independent: pink gender coding has no token */
   color: #be185d;
 }
 
@@ -1550,46 +1507,33 @@
 ========================================== */
 
 .stat-chip-status .stat-chip-value {
-  color: #185fa5;
+  color: var(--primary-color);
 }
 
 /* ==========================================
    DARK MODE
 ========================================== */
 
-:root[data-theme="dark"] .stat-chip {
-  border-color: var(--border-color);
-
-  background: var(--bg-secondary);
-}
-
-:root[data-theme="dark"] .stat-chip:hover {
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .stat-chip:hover {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
-:root[data-theme="dark"] .stat-chip-active {
+/* Dark theme keeps the male chip on the neutral card surface. */
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .stat-chip-male {
+  background: var(--bg-secondary);
+
   border-color: var(--primary-color);
-  background: var(--primary-light);
-  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.2);
 }
 
-:root[data-theme="dark"] .stat-chip-male {
-  background: #1e293b;
-
-  border-color: #1e3a5f;
-}
-
-:root[data-theme="dark"] .stat-chip-male .stat-chip-value {
-  color: #93c5fd;
-}
-
-:root[data-theme="dark"] .stat-chip-female {
+/* theme-independent: dark pink gender coding has no token */
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .stat-chip-female {
   background: #2a1a24;
 
   border-color: #4a1d3a;
 }
 
-:root[data-theme="dark"] .stat-chip-female .stat-chip-value {
+/* theme-independent: dark pink gender coding has no token */
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .stat-chip-female .stat-chip-value {
   color: #f9a8d4;
 }
 
@@ -1721,41 +1665,43 @@
 /* ── Sex ── */
 
 .employee-badge-male {
-  background: #eaf1fb;
+  background: var(--primary-light);
 
-  color: #185fa5;
+  color: var(--primary-color);
 }
 
 .employee-badge-female {
+  /* theme-independent: pink gender coding has no token */
   background: #fdeaf3;
 
+  /* theme-independent: pink gender coding has no token */
   color: #be185d;
 }
 
 /* ── Employment status ── */
 
 .employee-badge-permanent {
-  background: #e8f7ee;
+  background: var(--success-bg);
 
-  color: #18864b;
+  color: var(--success-color);
 }
 
 .employee-badge-temporary {
-  background: #fff4e5;
+  background: var(--warning-bg);
 
-  color: #b45309;
+  color: var(--warning-color);
 }
 
 .employee-badge-casual {
-  background: #eaf1fb;
+  background: var(--primary-light);
 
-  color: #1d4ed8;
+  color: var(--primary-color);
 }
 
 .employee-badge-presidential-appointment {
-  background: #f3ecfb;
+  background: var(--primary-light);
 
-  color: #7c3aed;
+  color: var(--primary-color);
 }
 
 /* Longer status pills should not stretch rows */

@@ -13,7 +13,7 @@
 
     padding: 20px;
 
-    background: rgba(15, 23, 42, 0.45);
+    background: var(--overlay-bg);
 
     backdrop-filter: blur(3px);
     -webkit-backdrop-filter: blur(3px);
@@ -389,7 +389,7 @@
 
     background: var(--primary-color);
 
-    color: #ffffff;
+    color: var(--on-accent);
 
     box-shadow:
         0 3px 10px rgba(37, 99, 235, 0.15);
@@ -584,11 +584,11 @@
     border: 1px solid var(--primary-color);
     border-radius: 10px;
 
-    background: #ffffff;
+    background: var(--bg-secondary);
 
     box-shadow:
-        0 0 0 2px rgba(37, 99, 235, 0.10),
-        0 8px 24px rgba(0, 0, 0, 0.14);
+        0 0 0 2px var(--focus-ring),
+        var(--card-shadow-hover);
 }
 
 
@@ -654,7 +654,7 @@
 
 
 /* Keep the requested white list readable in dark mode too. */
-[data-theme="dark"] .promote-field .combo-field .combo-dropdown {
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .promote-field .combo-field .combo-dropdown {
     background: var(--bg-secondary);
 }
 
@@ -865,7 +865,7 @@
 
     margin-top: 6px;
 
-    color: #dc2626;
+    color: var(--danger-color);
 
     font-size: 12px;
 
@@ -877,7 +877,7 @@
 
     margin-top: 4px;
 
-    color: #6b7280;
+    color: var(--text-muted);
 
     font-size: 11px;
 
@@ -904,12 +904,12 @@
 
     padding: 10px 12px;
 
-    border: 1px solid rgba(220, 38, 38, 0.25);
+    border: 1px solid color-mix(in srgb, var(--danger-color) 30%, transparent);
     border-radius: 8px;
 
-    background: rgba(220, 38, 38, 0.08);
+    background: var(--danger-bg);
 
-    color: #dc2626;
+    color: var(--danger-color);
 
     font-size: 12px;
 
@@ -991,7 +991,7 @@
 
     background: var(--primary-color);
 
-    color: #ffffff;
+    color: var(--on-accent);
 
     font-family: Arial, sans-serif;
 
@@ -1063,23 +1063,23 @@
 ========================================================= */
 
 .promote-required-mark {
-    color: #dc2626;
+    color: var(--danger-color);
 
     font-weight: 700;
 }
 
 
 .promote-input-missing {
-    border-color: #dc2626 !important;
+    border-color: var(--danger-color) !important;
 
-    background: rgba(220, 38, 38, 0.06) !important;
+    background: var(--danger-bg) !important;
 }
 
 
 .promote-input-missing:focus {
-    border-color: #dc2626 !important;
+    border-color: var(--danger-color) !important;
 
-    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger-color) 20%, transparent) !important;
 }
 
 
@@ -1088,29 +1088,29 @@
    whole field cell red while the value is missing. */
 .promote-input-missing-wrap .field,
 .promote-input-missing-wrap .date-picker-field {
-    border-color: #dc2626;
+    border-color: var(--danger-color);
 }
 
 
 .promote-input-missing-wrap .field input,
 .promote-input-missing-wrap .date-picker-input {
-    border-color: #dc2626 !important;
+    border-color: var(--danger-color) !important;
 
-    background: rgba(220, 38, 38, 0.06) !important;
+    background: var(--danger-bg) !important;
 }
 
 
 .promote-input-missing-wrap .field input:focus,
 .promote-input-missing-wrap .date-picker-input:focus {
-    border-color: #dc2626 !important;
+    border-color: var(--danger-color) !important;
 
-    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger-color) 20%, transparent) !important;
 }
 
 
 .promote-input-missing-wrap .field-label,
 .promote-input-missing-wrap .date-picker-label {
-    color: #b91c1c;
+    color: var(--danger-color);
 }
 
 
@@ -1119,7 +1119,7 @@
 .promote-input-missing-wrap .field-label::after,
 .promote-input-missing-wrap .date-picker-label::after {
     content: " *";
-    color: #dc2626;
+    color: var(--danger-color);
 
     font-weight: 700;
 }
@@ -1428,22 +1428,7 @@
    DARK MODE
 ========================================================= */
 
-[data-theme="dark"] .promote-overlay {
-    background: rgba(0, 0, 0, 0.60);
-}
-
-
-[data-theme="dark"] .promote-type-button.active {
-    color: #ffffff;
-}
-
-
-[data-theme="dark"] .promote-field input[readonly] {
-    background: var(--bg-tertiary);
-}
-
-
-[data-theme="dark"] .promote-combo-input-wrap select {
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .promote-combo-input-wrap select {
     background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23AEB4BF' stroke-width='1.6'%3e%3cpath d='M5 7l5 5 5-5' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
 }
 

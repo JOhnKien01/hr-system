@@ -109,9 +109,9 @@
 
     border-radius: 999px;
 
-    background: #e6f1fb;
+    background: var(--primary-light);
 
-    color: #185fa5;
+    color: var(--primary-color);
 
     font-size: 0.78rem;
 
@@ -181,7 +181,7 @@
 
     background: var(--primary-color);
 
-    color: #ffffff;
+    color: var(--on-accent);
 
     font-size: 0.95rem;
 
@@ -198,7 +198,7 @@
 
 .not-found-btn:hover {
 
-    background: #1d4ed8;
+    background: var(--primary-hover);
 
     transform: translateY(-3px);
 
@@ -217,26 +217,6 @@
 
     transform:
         translateY(-1px);
-}
-
-
-/* ==========================================
-   DARK MODE
-========================================== */
-
-:root[data-theme="dark"]
-.not-found-badge {
-
-    background: #1e3a5f;
-
-    color: #93c5fd;
-}
-
-
-:root[data-theme="dark"]
-.not-found-btn:hover {
-
-    background: #3b82f6;
 }
 
 
