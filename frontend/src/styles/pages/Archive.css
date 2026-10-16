@@ -67,8 +67,8 @@
 
   border-radius: 999px;
 
-  background: #e6f1fb;
-  color: #185fa5;
+  background: var(--primary-light);
+  color: var(--primary-color);
 
   font-size: 20px;
   font-weight: 800;
@@ -146,7 +146,7 @@
 .archive-tab.active {
   background: var(--primary-color);
 
-  color: #ffffff;
+  color: var(--on-accent);
 
   box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
 }
@@ -174,7 +174,7 @@
 .archive-tab.active .archive-tab-count {
   background: rgba(255, 255, 255, 0.22);
 
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 /* ==========================================
@@ -194,11 +194,11 @@
   height: 38px;
   padding: 0 16px;
 
-  border: 1px solid #dc2626;
+  border: 1px solid var(--danger-color);
   border-radius: 20px;
 
-  background: #dc2626;
-  color: #ffffff;
+  background: var(--danger-color);
+  color: var(--on-accent);
 
   font-family: Arial, sans-serif;
   font-size: 13px;
@@ -215,8 +215,8 @@
 }
 
 .trash-cleanup-open-btn:hover {
-  background: #b91c1c;
-  border-color: #b91c1c;
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
   box-shadow: 0 5px 12px rgba(220, 38, 38, 0.22);
 }
 
@@ -224,14 +224,10 @@
   transform: scale(0.97);
 }
 
-:root[data-theme="dark"] .trash-cleanup-open-btn {
-  border-color: #ef4444;
-  background: #ef4444;
-}
-
-:root[data-theme="dark"] .trash-cleanup-open-btn:hover {
-  background: #dc2626;
-  border-color: #dc2626;
+/* Dark theme keeps a brighter hover than the base rule. */
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .trash-cleanup-open-btn:hover {
+  background: var(--danger-color);
+  border-color: var(--danger-color);
 }
 
 .archive-toolbar {
@@ -308,9 +304,9 @@
 }
 
 .archive-search:focus {
-  border-color: #378add;
+  border-color: var(--primary-color);
 
-  box-shadow: 0 0 0 3px rgba(55, 138, 221, 0.16);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .archive-search-clear {
@@ -667,7 +663,7 @@
 .archive-restore-btn:hover {
   background: var(--primary-color);
 
-  color: #ffffff;
+  color: var(--on-accent);
 
   box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
 }
@@ -719,16 +715,6 @@
 
 .archive-table-wrapper::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
-}
-
-/* ==========================================
-   DARK MODE
-========================================== */
-
-:root[data-theme="dark"] .archive-total-number {
-  background: #1e3a5f;
-
-  color: #93c5fd;
 }
 
 /* ==========================================
@@ -808,7 +794,7 @@
 .archive-btn-primary {
   background: var(--primary-color);
   border-color: var(--primary-color);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .archive-btn-primary:hover:not(:disabled) {
@@ -852,16 +838,34 @@
 ========================================== */
 
 .archive-page-shell .trash-employees-container colgroup .col-action {
-  width: 12%;
+  width: 190px;
+  min-width: 190px;
+  max-width: 190px;
 }
 
 .archive-page-shell .trash-employees-container .employee-action-header,
 .archive-page-shell .trash-employees-container .employee-action-cell {
-  width: 150px;
+  width: 190px;
+  min-width: 190px;
+
+  /* Restore + Delete forever sit on one line. nowrap keeps the
+     column's min-content width equal to both buttons, so the
+     auto-layout table can no longer squeeze them into a stack
+     (the Employees table here has no fixed layout of its own). */
+  white-space: nowrap;
 }
 
 .archive-page-shell .trash-employees-container .employee-action-cell {
   text-align: right;
+  vertical-align: middle;
+}
+
+/* One row means the two buttons share a baseline line: align them
+   on their vertical centres so the icon-only delete button does not
+   sit lower than the labeled Restore pill. */
+
+.trash-employees-container .archive-restore-btn,
+.trash-employees-container .employee-trash-delete-btn {
   vertical-align: middle;
 }
 
@@ -870,8 +874,10 @@
   align-items: center;
   justify-content: center;
 
-  width: 34px;
-  height: 34px;
+  /* Same box as the 30px Restore pill it sits beside, so the pair
+     shares one row line instead of the icon hanging 4px lower. */
+  width: 30px;
+  height: 30px;
   padding: 0;
 
   border: 1px solid var(--border-color);
@@ -879,7 +885,7 @@
 
   background: var(--bg-secondary);
 
-  color: #dc2626;
+  color: var(--danger-color);
 
   cursor: pointer;
 
@@ -892,11 +898,66 @@
 }
 
 .trash-employees-container .employee-trash-delete-btn:hover {
-  background: #fff1f1;
-  border-color: #fecaca;
+  background: var(--danger-bg);
+  border-color: var(--danger-color);
 }
 
 .trash-employees-container .employee-trash-delete-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* ==========================================
+   ONE ACTION COLUMN (ARCHIVE + TRASH)
+
+   The employee table and the contract table each end in a
+   Restore pill, but each sized and placed it on its own: the
+   employee cell centred a 92.7px pill 11.7px off the table
+   edge, the contract cell right-aligned a 91.7px pill flush
+   against it (icon gap 7px vs 6px).
+
+   One shared spec — 30px pill, 12px side padding, 7px icon
+   gap, right-aligned 8px in from the table edge — keeps the
+   button identical on all four tabs. 8px is the inset the
+   trash tables already use for their delete icon.
+========================================== */
+
+.archive-page-shell .employees-table .employee-action-header,
+.archive-page-shell .employees-table .employee-action-cell,
+.archive-page-shell .contract-service-table th:last-child,
+.archive-page-shell .contract-service-table td:last-child {
+  text-align: right;
+
+  padding-right: 8px !important;
+}
+
+/* Same fixed column as the contract table. At 7% the column shrank
+   with the viewport and squeezed the pill down to 68px at 1024px
+   while the contract pill stayed 92.7px. */
+
+.archive-page-shell .archive-employees-container colgroup .col-action,
+.archive-page-shell .archive-employees-container .employee-action-header,
+.archive-page-shell .archive-employees-container .employee-action-cell {
+  width: 120px;
+
+  min-width: 120px;
+}
+
+.archive-page-shell .archive-restore-btn,
+.archive-page-shell .contract-service-table .contract-service-restore-button {
+  height: 30px;
+
+  padding: 0 12px;
+
+  gap: 7px;
+
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* The trash contract cell now owns the 8px inset, so its delete
+   button stops adding a second one of its own. */
+
+.archive-page-shell .contract-service-table .contract-service-delete-button {
+  margin-right: 0;
 }

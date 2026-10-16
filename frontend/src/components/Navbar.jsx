@@ -8,7 +8,7 @@ import {
   Sun,
   Moon,
   User,
-  Settings,
+  Palette,
   DatabaseBackup,
   LogOut,
   ChevronDown,
@@ -98,7 +98,7 @@ export default function Navbar() {
   const { isDarkMode, toggleTheme } = useTheme();
 
   const navigate = useNavigate();
-  const { name: accountName, role: accountRole } = useAccountDisplay();
+  const { name: accountName } = useAccountDisplay();
 
   // =========================================================
   // PROFILE DROPDOWN
@@ -370,15 +370,6 @@ export default function Navbar() {
   };
 
   // =========================================================
-  // ACCOUNT SETTINGS
-  // =========================================================
-
-  const handleSettings = () => {
-    setIsProfileOpen(false);
-    navigate("/settings");
-  };
-
-  // =========================================================
   // SIGN OUT
   // =========================================================
 
@@ -488,10 +479,6 @@ export default function Navbar() {
                   {accountName}
                 </span>
 
-                <span className="profile-role">
-                  {accountRole}
-                </span>
-
               </span>
 
               <ChevronDown
@@ -528,10 +515,6 @@ export default function Navbar() {
                       {accountName}
                     </h4>
 
-                    <p>
-                      {accountRole}
-                    </p>
-
                   </div>
 
                 </div>
@@ -561,30 +544,6 @@ export default function Navbar() {
 
                     <span>
                       My Profile
-                    </span>
-
-                  </span>
-
-                </button>
-
-                {/* =================================================
-                    SETTINGS
-                ================================================= */}
-
-                <button
-                  type="button"
-                  className="profile-menu-item"
-                  onClick={handleSettings}
-                >
-
-                  <span className="profile-menu-left">
-
-                    <span className="profile-menu-icon">
-                      <Settings size={17} />
-                    </span>
-
-                    <span>
-                      Settings
                     </span>
 
                   </span>
@@ -678,6 +637,35 @@ export default function Navbar() {
                   </button>
 
                 </div>
+
+                {/* =================================================
+                    DISPLAY & PREFERENCES
+                ================================================= */}
+
+                <button
+                  type="button"
+                  className="profile-menu-item"
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    navigate(
+                      "/settings/display"
+                    );
+                  }}
+                >
+
+                  <span className="profile-menu-left">
+
+                    <span className="profile-menu-icon">
+                      <Palette size={17} />
+                    </span>
+
+                    <span>
+                      Display & Preferences
+                    </span>
+
+                  </span>
+
+                </button>
 
                 <div className="profile-divider" />
 

@@ -7,7 +7,7 @@
   position: fixed;
   inset: 0;
 
-  background: rgba(34, 39, 43, 0.55);
+  background: var(--overlay-bg);
 
   overflow-y: auto;
 
@@ -24,9 +24,9 @@
 ========================================================= */
 
 .contract-service-modal {
-  background: #FFFFFF;
+  background: var(--bg-secondary);
 
-  border: 2px solid #E2E4E8;
+  border: 2px solid var(--border-color);
 
   border-radius: 12px;
 
@@ -43,9 +43,9 @@
 .contract-service-modal-header {
   padding: 24px 30px 12px;
 
-  border-bottom: 1px solid #E2E4E8;
+  border-bottom: 1px solid var(--border-color);
 
-  background: #F7F8FA;
+  background: var(--bg-primary);
 
   border-radius: 12px 12px 0 0;
 }
@@ -81,11 +81,11 @@
 
   border-radius: 50%;
 
-  border: 1px solid #D3D1C7;
+  border: 1px solid var(--border-color);
 
-  background: #F1EFE8;
+  background: var(--hover-bg);
 
-  color: #5F5E5A;
+  color: var(--text-secondary);
 
   cursor: pointer;
 
@@ -102,11 +102,11 @@
 }
 
 .contract-service-close-btn:hover {
-  background: #FCEBEB;
+  background: var(--danger-bg);
 
-  color: #A32D2D;
+  color: var(--danger-color);
 
-  border-color: #F09595;
+  border-color: var(--danger-color);
 }
 
 
@@ -125,7 +125,7 @@
 
   border-radius: 50%;
 
-  border: 1px solid #D3D1C7;
+  border: 1px solid var(--border-color);
 
   overflow: hidden;
 
@@ -135,7 +135,7 @@
 
   justify-content: center;
 
-  background: #F1EFE8;
+  background: var(--hover-bg);
 }
 
 .contract-service-logo-placeholder img {
@@ -171,7 +171,7 @@
 .contract-service-time-today {
   font-size: 14px;
 
-  color: #5F5E5A;
+  color: var(--text-secondary);
 }
 
 
@@ -184,7 +184,7 @@
 
   margin: 0;
 
-  color: #042C53;
+  color: var(--text-primary);
 }
 
 
@@ -196,7 +196,7 @@
 .contract-service-modal-body {
   padding: 20px 30px 30px;
 
-  background: #FFFFFF;
+  background: var(--bg-secondary);
 
   border-bottom-right-radius: 30px;
 
@@ -213,9 +213,9 @@
 
   margin-bottom: 20px;
 
-  background: #FAFBFC;
+  background: var(--bg-primary);
 
-  border: 1px solid #E8EDF3;
+  border: 1px solid var(--border-color);
 
   border-radius: 16px;
 }
@@ -236,7 +236,7 @@
   margin-top: 0;
   font-size: 20px;
 
-  color: #0F172A;
+  color: var(--text-primary);
 
   font-weight: 700;
 }
@@ -253,7 +253,7 @@
 
   letter-spacing: 0.6px;
 
-  color: #0912bc;
+  color: var(--primary-color);
 
   margin: 18px 0 12px;
 
@@ -307,15 +307,15 @@
 
   border-radius: 14px;
 
-  border: 1.5px solid #D3D1C7;
+  border: 1.5px solid var(--input-border);
 
-  background: #FAFBFC;
+  background: var(--input-bg);
 
   font-family: inherit;
 
   font-size: 14px;
 
-  color: #2C2C2A;
+  color: var(--text-primary);
 
   transition:
     border-color 0.18s ease,
@@ -341,9 +341,9 @@
   height: 56px;
   padding: 20px 40px 8px 14px;
   border-radius: 14px;
-  border: 1.5px solid #D3D1C7;
-  background: #FAFBFC;
-  color: #2C2C2A;
+  border: 1.5px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--text-primary);
   font: inherit;
   font-size: 14px;
   text-align: left;
@@ -359,17 +359,17 @@
   top: 22px;
   width: 8px;
   height: 8px;
-  border-right: 2px solid #185FA5;
-  border-bottom: 2px solid #185FA5;
+  border-right: 2px solid var(--primary-color);
+  border-bottom: 2px solid var(--primary-color);
   transform: rotate(45deg);
 }
 
 .contract-service-select-trigger:focus,
 .contract-service-select-trigger[aria-expanded="true"] {
   outline: none;
-  border-color: #378ADD;
-  box-shadow: 0 0 0 3px #E6F1FB;
-  background: #FAFBFC;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  background: var(--input-bg);
 }
 
 .contract-service-select-trigger[aria-expanded="true"]::after {
@@ -382,10 +382,10 @@
   top: calc(100% + 6px);
   left: 0;
   right: 0;
-  background: #FFFFFF;
-  border: 1px solid #185FA5;
+  background: var(--bg-secondary);
+  border: 1px solid var(--primary-color);
   border-radius: 14px;
-  box-shadow: 0 8px 24px rgba(24, 95, 165, 0.18);
+  box-shadow: var(--card-shadow);
   list-style: none;
   margin: 0;
   padding: 6px;
@@ -398,15 +398,15 @@
   padding: 10px 14px;
   border-radius: 10px;
   font-size: 14px;
-  color: #2C2C2A;
+  color: var(--text-primary);
   cursor: pointer;
   transition: background 0.12s ease;
 }
 
 .contract-service-combo-option.highlighted,
 .contract-service-combo-option:hover {
-  background: #E6F1FB;
-  color: #185FA5;
+  background: var(--primary-light);
+  color: var(--primary-color);
 }
 
 .contract-service-combo-dropdown::-webkit-scrollbar {
@@ -414,7 +414,7 @@
 }
 
 .contract-service-combo-dropdown::-webkit-scrollbar-thumb {
-  background: #C7D9EA;
+  background: var(--scrollbar-thumb);
   border-radius: 8px;
 }
 
@@ -438,7 +438,7 @@
 
   font-size: 14px;
 
-  color: #5F5E5A;
+  color: var(--text-secondary);
 
   font-weight: 500;
 
@@ -446,7 +446,7 @@
 
   transition: all 0.2s ease;
 
-  background: #FAFBFC;
+  background: var(--input-bg);
 
   padding: 0 5px;
 
@@ -458,8 +458,8 @@
   left: 20px;
   font-size: 13px;
   font-weight: 500;
-  color: #185FA5;
-  background: #d8e2f6;
+  color: var(--primary-color);
+  background: var(--primary-light);
   border-radius: 6px;
   padding: 1px 5px;
   transform: translateY(-50%);
@@ -475,26 +475,26 @@
   display: flex;
   align-items: center;
   border-radius: 20px;
-  border: 1px solid #D3D1C7;
-  background: #FAFBFC;
+  border: 1px solid var(--border-color);
+  background: var(--input-bg);
   overflow: hidden;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .phone-input-group:focus-within {
-  border-color: #378ADD;
-  box-shadow: 0 0 0 3px #E6F1FB;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .phone-prefix {
   padding: 20px 8px 12px 12px;
-  color: #5F5E5A;
+  color: var(--text-secondary);
   font-weight: 300;
   font-size: inherit;
   padding-top: 18px;
   padding-left: 15px;
   user-select: none;
-  border-right: 1px solid #E2E4E8;
+  border-right: 1px solid var(--border-color);
   margin-right: 8px;
 }
 
@@ -508,7 +508,7 @@
   padding-left: 5px;
   font-family: inherit;
   font-size: inherit;
-  color: #2C2C2A;
+  color: var(--text-primary);
 }
 
 .phone-input-group input:focus {
@@ -516,7 +516,7 @@
 }
 
 .phone-input-group input::placeholder {
-  color: #9A9890;
+  color: var(--input-placeholder);
   opacity: 1;
 }
 
@@ -525,8 +525,8 @@
   left: 50px;
   top: 53%;
   font-size: 14px;
-  color: #5F5E5A;
-  background: #FAFBFC;
+  color: var(--text-secondary);
+  background: var(--input-bg);
   font-weight: 500;
   pointer-events: none;
   transition: all 0.2s ease;
@@ -541,26 +541,26 @@
   left: 20px;
   font-size: 13px;
   font-weight: 500;
-  color: #185FA5;
-  background: #d8e2f6;
+  color: var(--primary-color);
+  background: var(--primary-light);
   border-radius: 6px;
   padding: 1px 5px;
   transform: translateY(-50%);
 }
 
 .field-invalid .phone-input-group {
-  border-color: #DC2626;
-  background: #f7f8fa;
+  border-color: var(--danger-color);
+  background: var(--input-bg);
 }
 
 .field-invalid .phone-input-group:focus-within {
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15); /* theme-independent: red invalid-field ring, no danger focus-ring token */
 }
 
 .contract-service-modal-body .date-picker-input:focus + .date-picker-label,
 .contract-service-modal-body .date-picker-input:not(:placeholder-shown) + .date-picker-label {
-  color: #185FA5;
-  background: #d8e2f6;
+  color: var(--primary-color);
+  background: var(--primary-light);
 }
 
 
@@ -587,9 +587,9 @@
 
   font-weight: 500;
 
-  color: #185FA5;
+  color: var(--primary-color);
 
-  background: #d8e2f6;
+  background: var(--primary-light);
 
   border-radius: 6px;
 
@@ -607,11 +607,11 @@
 .contract-service-field select:focus {
   outline: none;
 
-  border-color: #378ADD;
+  border-color: var(--primary-color);
 
-  box-shadow: 0 0 0 3px #E6F1FB;
+  box-shadow: 0 0 0 3px var(--focus-ring);
 
-  background: #FAFBFC;
+  background: var(--input-bg);
 }
 
 
@@ -644,11 +644,11 @@
 
   gap: 10px;
 
-  background: #FDEDED;
+  background: var(--danger-bg);
 
-  border: 1px solid #F5C6CB;
+  border: 1px solid var(--danger-color);
 
-  border-left: 4px solid #DC3545;
+  border-left: 4px solid var(--danger-color);
 
   border-radius: 8px;
 
@@ -658,7 +658,7 @@
 
   margin-bottom: 12px;
 
-  color: #611A15;
+  color: var(--danger-color);
 
   font-size: 14px;
 
@@ -668,7 +668,7 @@
 .contract-service-form-error svg {
   flex-shrink: 0;
 
-  color: #DC3545;
+  color: var(--danger-color);
 }
 
 
@@ -696,7 +696,7 @@
 
   border-radius: 20px;
 
-  border: 1px solid #D3D1C7;
+  border: 1px solid var(--border-color);
 
   cursor: pointer;
 
@@ -713,9 +713,9 @@
 ========================================================= */
 
 .contract-service-cancel-btn {
-  background: #F1EFE8;
+  background: var(--hover-bg);
 
-  color: #5F5E5A;
+  color: var(--text-secondary);
 
   border-top-right-radius: 0 !important;
 
@@ -723,11 +723,11 @@
 }
 
 .contract-service-cancel-btn:hover {
-  background: #FCEBEB;
+  background: var(--danger-bg);
 
-  color: #A32D2D;
+  color: var(--danger-color);
 
-  border-color: #F09595;
+  border-color: var(--danger-color);
 }
 
 
@@ -736,11 +736,11 @@
 ========================================================= */
 
 .contract-service-submit-btn {
-  background: #185FA5;
+  background: var(--primary-color);
 
-  color: #FFFFFF;
+  color: var(--on-accent);
 
-  border-color: #185FA5 !important;
+  border-color: var(--primary-color) !important;
 
   border-top-left-radius: 0 !important;
 
@@ -748,9 +748,9 @@
 }
 
 .contract-service-submit-btn:hover {
-  background: #0C447C;
+  background: var(--primary-hover);
 
-  border-color: #0C447C !important;
+  border-color: var(--primary-hover) !important;
 }
 
 
@@ -763,14 +763,14 @@
 .contract-service-modal-body input:-webkit-autofill:focus,
 .contract-service-modal-body input:-webkit-autofill:active {
   -webkit-box-shadow:
-    0 0 0 1000px #f5f7fa inset !important;
+    0 0 0 1000px var(--input-bg) inset !important;
 
   box-shadow:
-    0 0 0 1000px #f5f7fa inset !important;
+    0 0 0 1000px var(--input-bg) inset !important;
 
-  -webkit-text-fill-color: #111827 !important;
+  -webkit-text-fill-color: var(--text-primary) !important;
 
-  caret-color: #111827 !important;
+  caret-color: var(--text-primary) !important;
 
   transition:
     background-color 9999s ease-in-out 0s;
@@ -789,7 +789,7 @@
 }
 
 .contract-service-overlay::-webkit-scrollbar-thumb {
-  background: #C7D9EA;
+  background: var(--scrollbar-thumb);
 
   border-radius: 8px;
 }
@@ -849,21 +849,21 @@
 
 .contract-service-field.field-invalid input:focus,
 .contract-service-field.field-invalid .contract-service-select-trigger:focus {
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15); /* theme-independent: red invalid-field ring, no danger focus-ring token */
 }
 
 .contract-service-field.field-invalid input,
 .contract-service-field.field-invalid .contract-service-select-trigger {
-  border-color: #DC3545;
+  border-color: var(--danger-color);
 }
 
 .contract-service-field .field-error-icon {
   position: absolute;
   top: -8px;
   right: -8px;
-  background: #FFFFFF;
+  background: var(--bg-secondary);
   border-radius: 50%;
-  color: #DC3545;
+  color: var(--danger-color);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -878,8 +878,8 @@
   position: absolute;
   bottom: calc(100% + 6px);
   right: -8px;
-  background: #DC3545;
-  color: #FFFFFF;
+  background: var(--danger-color);
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 600;
   padding: 6px 10px;
@@ -899,7 +899,7 @@
   top: 100%;
   right: 16px;
   border: 5px solid transparent;
-  border-top-color: #DC3545;
+  border-top-color: var(--danger-color);
 }
 
 .contract-service-field .field-error-icon:hover .field-error-tooltip,

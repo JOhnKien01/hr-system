@@ -67,8 +67,8 @@
 
     border-radius: 999px;
 
-    background: #e6f1fb;
-    color: #185fa5;
+    background: var(--primary-light);
+    color: var(--primary-color);
 
     font-size: 18px;
     font-weight: 800;
@@ -90,11 +90,11 @@
 
     padding: 10px 20px;
 
-    border: 1px solid #185fa5;
+    border: 1px solid var(--primary-color);
     border-radius: 20px;
 
-    background: #185fa5;
-    color: #ffffff;
+    background: var(--primary-color);
+    color: var(--on-accent);
 
     font-family: Arial, sans-serif;
     font-size: 14px;
@@ -112,8 +112,8 @@
 }
 
 .contract-service-add-button:hover {
-    background: #0c447c;
-    border-color: #0c447c;
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
 
     box-shadow:
         0 5px 12px rgba(24, 95, 165, 0.25);
@@ -127,7 +127,7 @@
     outline: none;
 
     box-shadow:
-        0 0 0 3px rgba(23, 103, 173, 0.18);
+        0 0 0 3px var(--focus-ring);
 }
 
 
@@ -219,12 +219,12 @@
 ========================================================= */
 
 .contract-stat-active {
-    border-color: #bfdbfe;
-    background: #f5f9ff;
+    border-color: var(--primary-color);
+    background: var(--primary-light);
 }
 
 .contract-stat-active .contract-stat-value {
-    color: #185fa5;
+    color: var(--primary-color);
 }
 
 
@@ -233,12 +233,12 @@
 ========================================================= */
 
 .contract-stat-expired {
-    border-color: #fecaca;
-    background: #fff7f7;
+    border-color: var(--danger-color);
+    background: var(--danger-bg);
 }
 
 .contract-stat-expired .contract-stat-value {
-    color: #dc2626;
+    color: var(--danger-color);
 }
 
 /* Keep the shared sorting pill aligned with the statistics row. */
@@ -310,7 +310,7 @@
 
     padding: 0 19px;
 
-    border: 1px solid #dbe4ee;
+    border: 1px solid var(--border-color);
     border-radius: 999px;
 
     outline: none;
@@ -334,7 +334,7 @@
 ========================================================= */
 
 .contract-service-search-input::placeholder {
-    color: #58708a;
+    color: var(--input-placeholder);
     opacity: 1;
 }
 
@@ -344,7 +344,7 @@
 ========================================================= */
 
 .contract-service-search-input:hover {
-    border-color: #c4d3e2;
+    border-color: var(--border-color);
 }
 
 
@@ -353,10 +353,10 @@
 ========================================================= */
 
 .contract-service-search-input:focus {
-    border-color: #1767ad;
+    border-color: var(--primary-color);
 
     box-shadow:
-        0 0 0 3px rgba(24, 95, 165, 0.08);
+        0 0 0 3px var(--focus-ring);
 }
 
 
@@ -385,7 +385,7 @@
 
     padding: 0 44px 0 18px;
 
-    border: 1px solid #dbe4ee;
+    border: 1px solid var(--border-color);
     border-radius: 999px;
 
     outline: none;
@@ -414,7 +414,7 @@
 ========================================================= */
 
 .contract-service-filter-select:hover {
-    border-color: #c4d3e2;
+    border-color: var(--border-color);
 }
 
 
@@ -423,10 +423,10 @@
 ========================================================= */
 
 .contract-service-filter-select:focus {
-    border-color: #1767ad;
+    border-color: var(--primary-color);
 
     box-shadow:
-        0 0 0 3px rgba(24, 95, 165, 0.08);
+        0 0 0 3px var(--focus-ring);
 }
 
 
@@ -445,8 +445,8 @@
     width: 8px;
     height: 8px;
 
-    border-right: 2px solid #526477;
-    border-bottom: 2px solid #526477;
+    border-right: 2px solid var(--text-muted);
+    border-bottom: 2px solid var(--text-muted);
 
     transform:
         translateY(-65%)
@@ -691,42 +691,8 @@
    DARK MODE
 ========================================================= */
 
-[data-theme="dark"] .contract-service-total-number {
-    background: #1e3a5f;
-    color: #93c5fd;
-}
-
-
-[data-theme="dark"] .contract-stat-active {
-    background: #1e293b;
-    border-color: #1e3a5f;
-}
-
-
-[data-theme="dark"] .contract-stat-active .contract-stat-value {
-    color: #93c5fd;
-}
-
-
-[data-theme="dark"] .contract-stat-expired {
-    background: #3b1d1d;
-    border-color: #5f2525;
-}
-
-
-[data-theme="dark"] .contract-stat-expired .contract-stat-value {
-    color: #fca5a5;
-}
-
-
-[data-theme="dark"] .contract-service-search-input,
-[data-theme="dark"] .contract-service-filter-select {
-    border-color: var(--border-color);
-}
-
-
-[data-theme="dark"] .contract-service-filter::after {
-    border-color: #aab8c8;
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .contract-stat-active {
+    background: var(--bg-secondary);
 }
 
 /* Match the Employees page layout and toolbar rhythm. */
@@ -901,27 +867,27 @@
 }
 
 .contract-service-bulk-archive {
-    border-color: #d97706;
-    color: #d97706;
-    background: #fef3c7;
+    border-color: var(--warning-color);
+    color: var(--warning-color);
+    background: var(--warning-bg);
 }
 
 .contract-service-bulk-archive:hover {
-    background: #fde68a;
-    border-color: #b45309;
-    color: #b45309;
+    background: color-mix(in srgb, var(--warning-color) 22%, var(--warning-bg));
+    border-color: var(--warning-color);
+    color: var(--warning-color);
 }
 
 .contract-service-bulk-delete {
-    border-color: #dc2626;
-    color: #dc2626;
-    background: #fee2e2;
+    border-color: var(--danger-color);
+    color: var(--danger-color);
+    background: var(--danger-bg);
 }
 
 .contract-service-bulk-delete:hover {
-    background: #fecaca;
-    border-color: #b91c1c;
-    color: #b91c1c;
+    background: color-mix(in srgb, var(--danger-color) 22%, var(--danger-bg));
+    border-color: var(--danger-color);
+    color: var(--danger-color);
 }
 
 
@@ -1030,17 +996,17 @@
 }
 
 .employees-bulk-archive {
-  border: 1px solid #dc2626;
+  border: 1px solid var(--danger-color);
 
-  background: #dc2626;
+  background: var(--danger-color);
 
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .employees-bulk-archive:hover:not(:disabled) {
-  background: #b91c1c;
+  background: var(--danger-hover);
 
-  border-color: #b91c1c;
+  border-color: var(--danger-hover);
 
   box-shadow: 0 5px 12px rgba(220, 38, 38, 0.22);
 }
@@ -1064,7 +1030,7 @@
 
   background: var(--primary-color, #185fa5);
 
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .employees-bulk-archive-btn:hover:not(:disabled) {
@@ -1081,38 +1047,26 @@
 
 /* Dark mode */
 
-:root[data-theme="dark"] .employees-bulk-bar {
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-bulk-bar {
+  background: var(--bg-secondary);
+}
+
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-bulk-archive-btn {
+  border-color: var(--primary-hover);
+
+  background: var(--primary-hover);
+}
+
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-bulk-archive-btn:hover:not(:disabled) {
+  background: var(--primary-color);
+
   border-color: var(--primary-color);
-
-  background: #1e293b;
 }
 
-:root[data-theme="dark"] .employees-bulk-count {
-  color: #93c5fd;
-}
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-bulk-archive:hover:not(:disabled) {
+  background: var(--danger-color);
 
-:root[data-theme="dark"] .employees-bulk-archive {
-  border-color: #ef4444;
-
-  background: #ef4444;
-}
-
-:root[data-theme="dark"] .employees-bulk-archive-btn {
-  border-color: #3b82f6;
-
-  background: #3b82f6;
-}
-
-:root[data-theme="dark"] .employees-bulk-archive-btn:hover:not(:disabled) {
-  background: #2563eb;
-
-  border-color: #2563eb;
-}
-
-:root[data-theme="dark"] .employees-bulk-archive:hover:not(:disabled) {
-  background: #dc2626;
-
-  border-color: #dc2626;
+  border-color: var(--danger-color);
 }
 
 /* Responsive */

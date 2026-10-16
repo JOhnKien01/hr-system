@@ -44,8 +44,8 @@
     border-radius: 50%;
     border: 3px solid var(--border-color);
 
-    background: #e6f1fb;
-    color: #1767ad;
+    background: var(--primary-light);
+    color: var(--primary-color);
 
     font-size: 52px;
     font-weight: 700;
@@ -81,8 +81,8 @@
     border: 2px solid var(--bg-secondary);
     border-radius: 50%;
 
-    background: #1767ad;
-    color: #ffffff;
+    background: var(--primary-color);
+    color: var(--on-accent);
 
     cursor: pointer;
 
@@ -92,7 +92,7 @@
 }
 
 .csp-header-photo-button:hover {
-    background: #0c447c;
+    background: var(--primary-hover);
     transform: scale(1.08);
 }
 
@@ -240,35 +240,25 @@
 }
 
 .csp-header-btn-primary {
-    border: 1px solid #1767ad;
-    background: #1767ad;
-    color: #ffffff;
+    border: 1px solid var(--primary-color);
+    background: var(--primary-color);
+    color: var(--on-accent);
 }
 
 .csp-header-btn-primary:hover {
-    background: #0c447c;
-    border-color: #0c447c;
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
     box-shadow: 0 4px 10px rgba(23, 103, 173, 0.2);
 }
 
 .csp-header-btn-danger {
     border: 1px solid var(--danger-color);
-    background: #ffffff;
+    background: var(--bg-secondary);
     color: var(--danger-color);
 }
 
 .csp-header-btn-danger:hover {
     background: var(--danger-bg);
-}
-
-/* =========================================================
-   DARK MODE
-========================================================= */
-
-:root[data-theme="dark"] .csp-header-avatar {
-    background: #1e3a5f;
-    color: #93c5fd;
-    border-color: var(--border-color);
 }
 
 /* =========================================================

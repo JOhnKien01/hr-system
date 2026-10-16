@@ -34,7 +34,7 @@ export default function Sidebar({ isOpen, onToggle }) {
   const rootRef = useRef(null);
   const listRef = useRef(null);
   const indicatorRef = useRef(null);
-  const { name: accountName, role: accountRole } = useAccountDisplay();
+  const { name: accountName } = useAccountDisplay();
   const [hoverId, setHoverId] = useState(null);
   const [tip, setTip] = useState({ label: "", y: 0, visible: false });
 
@@ -155,7 +155,6 @@ export default function Sidebar({ isOpen, onToggle }) {
               </span>
             </span>
             <span className="sb-profile__name sb-fade">{accountName}</span>
-            <span className="sb-profile__role sb-fade">{accountRole}</span>
           </NavLink>
         </div>
 

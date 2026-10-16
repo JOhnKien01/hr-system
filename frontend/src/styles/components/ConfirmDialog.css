@@ -1,7 +1,7 @@
 .confirm-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(34, 39, 43, 0.55);
+  background: var(--overlay-bg);
   backdrop-filter: blur(3px);
   z-index: 100001; /* above the dropdown add/edit modal (99999/100000) */
   display: flex;
@@ -11,13 +11,13 @@
 }
 
 .confirm-modal {
-  background: #FFFFFF;
-  border: 1px solid #E2E4E8;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
   border-radius: 14px;
   width: 100%;
   max-width: 380px;
   padding: 24px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--card-shadow);
 }
 
 .confirm-heading {
@@ -43,26 +43,26 @@
 }
 
 .confirm-icon.danger {
-  background: #fee2e2;
-  color: #dc2626;
+  background: var(--danger-bg);
+  color: var(--danger-color);
 }
 
 .confirm-icon.neutral {
-  background: #e6f1fb;
-  color: #185fa5;
+  background: var(--primary-light);
+  color: var(--primary-color);
 }
 
 .confirm-title {
   margin: 0;
   font-size: 17px;
-  color: #0F172A;
+  color: var(--text-primary);
   font-weight: 700;
 }
 
 .confirm-message {
   margin: 0 0 20px;
   font-size: 14px;
-  color: #5F5E5A;
+  color: var(--text-secondary);
   line-height: 1.5;
 }
 
@@ -75,7 +75,7 @@
 .confirm-actions button {
   padding: 9px 18px;
   border-radius: 20px;
-  border: 1px solid #D3D1C7;
+  border: 1px solid var(--border-color);
   cursor: pointer;
   font-weight: 500;
   font-size: 14px;
@@ -88,32 +88,32 @@
 }
 
 .confirm-cancel-btn {
-  background: #F1EFE8;
-  color: #5F5E5A;
+  background: var(--hover-bg);
+  color: var(--text-secondary);
 }
 
 .confirm-cancel-btn:hover:not(:disabled) {
-  background: #E9E7E0;
+  background: var(--hover-bg);
 }
 
 .confirm-danger-btn {
-  background: #DC2626;
-  color: #FFFFFF;
-  border-color: #DC2626;
+  background: var(--danger-color);
+  color: var(--on-accent);
+  border-color: var(--danger-color);
 }
 
 .confirm-danger-btn:hover:not(:disabled) {
-  background: #B91C1C;
-  border-color: #B91C1C;
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
 }
 
 .confirm-primary-btn {
-  background: #185FA5;
-  color: #FFFFFF;
-  border-color: #185FA5;
+  background: var(--primary-color);
+  color: var(--on-accent);
+  border-color: var(--primary-color);
 }
 
 .confirm-primary-btn:hover:not(:disabled) {
-  background: #0C447C;
-  border-color: #0C447C;
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
 }

@@ -71,7 +71,7 @@
 .service-table td {
     border:
         1px solid
-        #000000;
+        var(--border-color);
 
     padding: 2px;
 
@@ -87,15 +87,6 @@
         border-color 0.3s ease;
 }
 
-
-/* ==========================================
-   DARK MODE - WHITE TABLE LINES
-========================================== */
-
-[data-theme="dark"] .service-table th,
-[data-theme="dark"] .service-table td {
-    border-color: #ffffff;
-}
 
 .service-actions-header,
 .service-record-actions {
@@ -200,21 +191,21 @@
 }
 
 .service-row-checkbox:hover:not(:disabled):not(:checked) {
-    border-color: #2563eb;
+    border-color: var(--primary-color);
 
-    background-color: rgba(37, 99, 235, 0.10);
+    background-color: var(--primary-light);
 }
 
 /* Show the circle in blue when hovering anywhere on the row */
 
 .service-table tbody tr:hover .service-row-checkbox:not(:checked):not(:disabled) {
-    border-color: #2563eb;
+    border-color: var(--primary-color);
 }
 
 .service-row-checkbox:checked {
-    border-color: #2563eb;
-    background-color: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+    border-color: var(--primary-color);
+    background-color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--focus-ring);
     animation: service-checkbox-pop 0.2s ease;
 }
 
@@ -242,7 +233,7 @@
 
 .service-row-checkbox:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.3);
+    box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 @keyframes service-checkbox-pop {
@@ -276,15 +267,15 @@
     gap: 12px;
     padding: 8px 14px;
     margin-top: 8px;
-    border: 1px solid #bcd0f7;
+    border: 1px solid var(--border-color);
     border-radius: 8px;
-    background: #e8f0fe;
+    background: var(--primary-light);
 }
 
 .service-bulk-count {
     font-size: 13px;
     font-weight: 600;
-    color: #1d4ed8;
+    color: var(--primary-color);
 }
 
 .service-bulk-actions {
@@ -308,10 +299,10 @@
     align-items: center;
     gap: 6px;
     padding: 6px 12px;
-    border: 1px solid #b42318;
+    border: 1px solid var(--danger-color);
     border-radius: 7px;
-    background: #b42318;
-    color: #fff;
+    background: var(--danger-color);
+    color: var(--on-accent);
     font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
@@ -360,7 +351,7 @@
     align-items: center;
     gap: 6px;
     font-size: 11.5px;
-    color: #1d4ed8;
+    color: var(--primary-color);
     cursor: pointer;
     user-select: none;
     white-space: nowrap;
@@ -373,26 +364,26 @@
     width: 20px;
     height: 20px;
     padding: 0;
-    border: 1px solid #c7d2e5;
+    border: 1px solid var(--border-color);
     border-radius: 5px;
-    background: #fff;
-    color: #9aa7bd;
+    background: var(--bg-secondary);
+    color: var(--text-muted);
     cursor: pointer;
     flex-shrink: 0;
     transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
 .service-oa-icon:hover {
-    color: #2563eb;
-    border-color: #93b4f5;
+    color: var(--primary-color);
+    border-color: var(--primary-color);
     transform: scale(1.08);
 }
 
 .service-oa-icon-active {
-    background: #e8f0fe;
-    border-color: #2563eb;
-    color: #1d4ed8;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+    background: var(--primary-light);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--focus-ring);
     animation: service-oa-pop 0.25s ease;
 }
 
@@ -412,10 +403,10 @@
     justify-content: center;
     gap: 5px;
     padding: 3px 10px;
-    border: 1px solid #bcd0f7;
+    border: 1px solid var(--border-color);
     border-radius: 999px;
-    background: #e8f0fe;
-    color: #1d4ed8;
+    background: var(--primary-light);
+    color: var(--primary-color);
     font-size: 11.5px;
     font-weight: 600;
     letter-spacing: 0.2px;
@@ -524,14 +515,14 @@
 
 .service-row-actions .service-action-edit:hover {
     background: var(--hover-bg);
-    color: #1767ad;
+    color: var(--primary-color);
     border-color: var(--border-color);
 }
 
 .service-row-actions .service-action-delete:hover {
-    background: #fef2f2;
-    color: #dc2626;
-    border-color: #fecaca;
+    background: var(--danger-bg);
+    color: var(--danger-color);
+    border-color: var(--danger-color);
 }
 
 
@@ -689,9 +680,9 @@
 
 .service-action-edit,
 .service-action-save {
-    border: 1px solid #1767ad;
-    background: #1767ad;
-    color: #fff;
+    border: 1px solid var(--primary-color);
+    background: var(--primary-color);
+    color: var(--on-accent);
 }
 
 .service-action-delete,
@@ -702,11 +693,11 @@
 }
 
 .service-action-delete {
-    color: #b42318;
+    color: var(--danger-color);
 }
 
 .service-action-delete:disabled {
-    color: #c9cfd8;
+    color: var(--disabled-text);
     cursor: not-allowed;
     opacity: 0.55;
 }
@@ -744,7 +735,7 @@
 .service-table thead tr:first-child th {
     padding: 8px 6px;
 
-    background: rgba(37, 99, 235, 0.14);
+    background: var(--primary-light);
     
 
     color: var(--primary-color);
@@ -770,6 +761,7 @@
 .service-table thead tr:nth-child(2) th {
     padding: 7px 6px;
 
+    /* theme-independent: gradient header band left as-is */
     background: linear-gradient(
         180deg,
         rgba(37, 99, 235, 0.14),

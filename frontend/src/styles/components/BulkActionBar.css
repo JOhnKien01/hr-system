@@ -56,7 +56,7 @@
 
   background: var(--bg-primary);
   box-shadow:
-    0 -4px 24px rgba(0, 0, 0, 0.18);
+    var(--card-shadow);
 
   opacity: 0;
 
@@ -135,27 +135,27 @@
 .bulk-bar-action {
   border-color: var(--primary-color, #185fa5);
   background: var(--primary-color, #185fa5);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .bulk-bar-action:hover:not(:disabled) {
-  background: var(--primary-color-deep, #124a85);
-  border-color: var(--primary-color-deep, #124a85);
-  box-shadow: 0 4px 14px rgba(24, 95, 165, 0.3);
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  box-shadow: 0 4px 14px rgba(24, 95, 165, 0.3); /* theme-independent: accent glow, no matching token */
   transform: translateY(-1px);
 }
 
 /* Red destructive variant */
 .bulk-bar-action.bulk-bar-destructive {
-  border-color: #dc2626;
-  background: #dc2626;
-  color: #ffffff;
+  border-color: var(--danger-color);
+  background: var(--danger-color);
+  color: var(--on-accent);
 }
 
 .bulk-bar-action.bulk-bar-destructive:hover:not(:disabled) {
-  background: #b91c1c;
-  border-color: #b91c1c;
-  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.3);
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.3); /* theme-independent: accent glow, no matching token */
 }
 
 /* Active/disabled states */
@@ -193,49 +193,15 @@
    DARK MODE
    ========================================================= */
 
-:root[data-theme="dark"] .bulk-bar-overlay {
-  /* no background */
-}
+/* The bar, clear button and accent buttons now inherit the theme tokens.
+   Only the two genuine dark-only surface tones below are kept. */
 
-:root[data-theme="dark"] .bulk-bar {
-  border-color: var(--primary-color);
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .bulk-bar {
   background: var(--bg-tertiary);
-  box-shadow:
-    0 -4px 24px rgba(0, 0, 0, 0.35);
 }
 
-:root[data-theme="dark"] .bulk-bar-clear {
-  border-color: var(--border-color);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-}
-
-:root[data-theme="dark"] .bulk-bar-clear:hover:not(:disabled) {
-  border-color: var(--primary-color);
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .bulk-bar-clear:hover:not(:disabled) {
   background: var(--bg-primary);
-  color: var(--text-primary);
-}
-
-:root[data-theme="dark"] .bulk-bar-action {
-  border-color: #3b82f6;
-  background: #3b82f6;
-}
-
-:root[data-theme="dark"] .bulk-bar-action:hover:not(:disabled) {
-  background: #2563eb;
-  border-color: #2563eb;
-  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
-}
-
-:root[data-theme="dark"] .bulk-bar-action.bulk-bar-destructive {
-  border-color: #ef4444;
-  background: #ef4444;
-}
-
-:root[data-theme="dark"] .bulk-bar-action.bulk-bar-destructive:hover:not(:disabled) {
-  background: #dc2626;
-  border-color: #dc2626;
-  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
 }
 
 /* =========================================================

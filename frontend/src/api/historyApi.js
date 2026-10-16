@@ -18,12 +18,17 @@ export function setActor(email) {
   }
 }
 
-export function getActor() {
+// The sign-in email, or "" when nobody has signed in on this device.
+export function getActorEmail() {
   try {
-    return localStorage.getItem(ACTOR_KEY) || "System";
+    return localStorage.getItem(ACTOR_KEY) || "";
   } catch {
-    return "System";
+    return "";
   }
+}
+
+export function getActor() {
+  return getActorEmail() || "System";
 }
 
 // Shared error shape identical to employeeApi's extractError.

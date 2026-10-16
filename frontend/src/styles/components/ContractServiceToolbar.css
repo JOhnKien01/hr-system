@@ -84,7 +84,7 @@
 }
 
 .contract-service-search-input::placeholder {
-    color: #55708e;
+    color: var(--input-placeholder);
 
     opacity: 1;
 }
@@ -151,10 +151,10 @@
 }
 
 .contract-service-filter:focus-within {
-    border-color: #9bb9d8;
+    border-color: var(--border-color);
 
     box-shadow:
-        0 0 0 3px rgba(59, 130, 246, 0.08);
+        0 0 0 3px var(--focus-ring);
 }
 
 .contract-service-sex-filter {
@@ -289,8 +289,8 @@
     padding: 1px 5px;
     border-radius: 6px;
     font-size: 13px;
-    color: #185fa5;
-    background: #d8e2f6;
+    color: var(--primary-color);
+    background: var(--primary-light);
 }
 
 .contract-service-date-filter .date-picker-input:focus {

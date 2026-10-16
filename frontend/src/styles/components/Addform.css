@@ -1,7 +1,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(34, 39, 43, 0.55);
+  background: var(--overlay-bg);
   overflow-y: auto;
   z-index: 99999;
   padding: 40px 0;
@@ -9,8 +9,8 @@
 }
 
 .modal {
-  background: #FFFFFF;
-  border: 2px solid #E2E4E8;
+  background: var(--bg-secondary);
+  border: 2px solid var(--border-color);
   border-radius: 12px;
   width: 750px;
   margin: 0 auto;
@@ -18,15 +18,15 @@
 
 .modal-header {
   padding: 24px 30px 12px;
-  border-bottom: 1px solid #E2E4E8;
-  background: #F7F8FA;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-primary);
   border-radius: 12px 12px 0 0;
 }
 
 
 .modal-body {
   padding: 20px 30px 30px;
-  background: #FFFFFF;
+  background: var(--bg-secondary);
   border-bottom-right-radius: 30px ;
   border-bottom-left-radius: 30px ;
 }
@@ -44,9 +44,9 @@
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  border: 1px solid #D3D1C7;
-  background: #F1EFE8;
-  color: #5F5E5A;
+  border: 1px solid var(--border-color);
+  background: var(--hover-bg);
+  color: var(--text-secondary);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -55,9 +55,9 @@
 }
 
 .close-btn:hover {
-  background: #FCEBEB;
-  color: #A32D2D;
-  border-color: #F09595;
+  background: var(--danger-bg);
+  color: var(--danger-color);
+  border-color: var(--danger-color);
 }
 
 .logo-placeholder {
@@ -66,12 +66,12 @@
   width: 80px;
   height: 80px;
   border-radius: 50%;
-  border: 1px solid #D3D1C7;
+  border: 1px solid var(--border-color);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #F1EFE8;
+  background: var(--hover-bg);
 }
 
 .logo-placeholder img {
@@ -93,20 +93,20 @@
 .date-today,
 .time-today {
   font-size: 14px;
-  color: #5F5E5A;
+  color: var(--text-secondary);
 }
 
 .form-title {
   text-align: center;
   margin: 0;
-  color: #042C53;
+  color: var(--text-primary);
 }
 
 .form-section {
     padding:0 24px;
     margin-bottom:20px;
-    background:#FAFBFC;
-    border:1px solid #E8EDF3;
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
     border-radius:16px;
 }
 
@@ -120,7 +120,7 @@
 
     font-size:22px;
 
-    color:#0F172A;
+    color: var(--text-primary);
 
     font-weight:700;
 }
@@ -129,7 +129,7 @@
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.6px;
-  color: #0912bc;
+  color: var(--primary-color);
   margin: 18px 0 12px;
   font-weight: 600;
 }
@@ -138,7 +138,7 @@
    fields (moved off the individual field labels). Sized larger
    than the heading text so it reads at a glance. */
 .subheading-required-mark {
-  color: #DC2626;
+  color: var(--danger-color);
 
   font-size: 15px;
 
@@ -169,11 +169,11 @@
     top: 50%;
     transform: translateY(-50%);
     font-size: 14px;
-    color: #5F5E5A;
+    color: var(--text-secondary);
     font-weight: 500;
     pointer-events: none;
     transition: all 0.2s ease;
-    background: #FAFBFC;
+    background: var(--input-bg);
     padding: 0 5px;
     z-index: 1;
 }
@@ -185,11 +185,11 @@
     height: 56px;
     padding: 20px 14px 8px;
     border-radius: 14px;
-    border: 1.5px solid #D3D1C7;
-    background: #FAFBFC;
+    border: 1.5px solid var(--input-border);
+    background: var(--input-bg);
     font-family: inherit;
     font-size: 14px;
-    color: #2C2C2A;
+    color: var(--text-primary);
     transition:
         border-color 0.18s ease,
         box-shadow 0.18s ease;
@@ -198,9 +198,9 @@
 .field input:focus,
 .field select:focus {
   outline: none;
-  border-color: #378ADD;
-  box-shadow: 0 0 0 3px #E6F1FB;
-  background: #FAFBFC;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  background: var(--input-bg);
 }
 
 .field input:focus + .field-label,
@@ -210,8 +210,8 @@
   left: 20px;
   font-size: 13px;
   font-weight: 500;
-  color: #185FA5;
-  background: #d8e2f6;
+  color: var(--primary-color);
+  background: var(--primary-light);
   border-radius: 6px;
   /*border: 1px solid #185FA5;
     background: #F7F8FA;*/
@@ -222,7 +222,7 @@
 /* Red asterisk for required fields — rendered inside the floating
    label via the components' `required` prop. */
 .required-mark {
-  color: #DC2626;
+  color: var(--danger-color);
 
   font-weight: 700;
 }
@@ -245,9 +245,9 @@
 }
 
 .preview-value {
-  font-family: monospace;
+  font-family: Arial, sans-serif;
   font-size: 13px;
-  color: #2C2C2A;
+  color: var(--text-primary);
   padding: 0;
   background: transparent;
   border: none;
@@ -264,36 +264,36 @@
 .form-actions button {
   padding: 10px 30px;
   border-radius: 20px;
-  border: 1px solid #D3D1C7;
+  border: 1px solid var(--border-color);
   cursor: pointer;
   font-weight: 500;
   transition: background 0.15s, border-color 0.15s;
 }
 
 .form-actions .cancel-btn {
-  background: #F1EFE8;
-  color: #5F5E5A;
+  background: var(--hover-bg);
+  color: var(--text-secondary);
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
 
 .form-actions .cancel-btn:hover {
-  background: #FCEBEB;
-  color: #A32D2D;
-  border-color: #F09595;
+  background: var(--danger-bg);
+  color: var(--danger-color);
+  border-color: var(--danger-color);
 }
 
 .form-actions .submit-btn {
-  background: #185FA5;
-  color: #FFFFFF;
-  border-color: #185FA5;
+  background: var(--primary-color);
+  color: var(--on-accent);
+  border-color: var(--primary-color);
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
 }
 
 .form-actions .submit-btn:hover {
-  background: #0C447C;
-  border-color: #0C447C;
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
 }
 
 /* ---------- CUSTOM COMBO DROPDOWN (not native browser style) ---------- */
@@ -306,10 +306,10 @@
   top: calc(100% + 6px);
   left: 0;
   right: 0;
-  background: #FFFFFF;
-  border: 1px solid #185FA5;
+  background: var(--bg-secondary);
+  border: 1px solid var(--primary-color);
   border-radius: 14px;
-  box-shadow: 0 8px 24px rgba(24, 95, 165, 0.18);
+  box-shadow: var(--card-shadow);
   list-style: none;
   margin: 0;
   padding: 6px;
@@ -322,26 +322,26 @@
   padding: 10px 14px;
   border-radius: 10px;
   font-size: 14px;
-  color: #2C2C2A;
+  color: var(--text-primary);
   cursor: pointer;
   transition: background 0.12s ease;
 }
 
 .combo-option.highlighted,
 .combo-option:hover {
-  background: #E6F1FB;
-  color: #185FA5;
+  background: var(--primary-light);
+  color: var(--primary-color);
 }
 
 .combo-option.combo-empty {
-  color: #9A9890;
+  color: var(--text-muted);
   cursor: default;
   font-style: italic;
 }
 
 .combo-option.combo-empty:hover {
   background: transparent;
-  color: #9A9890;
+  color: var(--text-muted);
 }
 
 /* Custom scrollbar for the dropdown, so it doesn't look like a default browser list */
@@ -349,7 +349,7 @@
   width: 8px;
 }
 .combo-dropdown::-webkit-scrollbar-thumb {
-  background: #C7D9EA;
+  background: var(--scrollbar-thumb);
   border-radius: 8px;
 }
 .combo-dropdown::-webkit-scrollbar-track {
@@ -361,33 +361,33 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #FDEDED;
-  border: 1px solid #F5C6CB;
-  border-left: 4px solid #DC3545;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-color);
+  border-left: 4px solid var(--danger-color);
   border-radius: 8px;
   padding: 12px 16px;
   margin-top: 4px;
   margin-bottom: 12px;
-  color: #611A15;
+  color: var(--danger-color);
   font-size: 14px;
   font-weight: 600;
 }
 
 .form-error svg {
   flex-shrink: 0;
-  color: #DC3545;
+  color: var(--danger-color);
 }
 
 /* ---------- INVALID FIELD STATE ---------- */
 .field-invalid input,
 .field-invalid.combo-field input {
-  border-color: #DC2626;
-  background: #f7f8fa;
+  border-color: var(--danger-color);
+  background: var(--input-bg);
 }
 
 .field-invalid input:focus,
 .field-invalid.combo-field input:focus {
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15); /* theme-independent: red invalid-field ring, no danger focus-ring token */
 }
 
 /* ---------- POPUP-STYLE FIELD ERROR (corner badge + hover tooltip) ---------- */
@@ -395,9 +395,9 @@
   position: absolute;
   top: -8px;
   right: -8px;
-  background: #FFFFFF;
+  background: var(--bg-secondary);
   border-radius: 50%;
-  color: #DC3545;
+  color: var(--danger-color);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -412,8 +412,8 @@
   position: absolute;
   bottom: calc(100% + 6px);
   right: -8px;
-  background: #DC3545;
-  color: #FFFFFF;
+  background: var(--danger-color);
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 600;
   padding: 6px 10px;
@@ -433,7 +433,7 @@
   top: 100%;
   right: 16px;
   border: 5px solid transparent;
-  border-top-color: #DC3545;
+  border-top-color: var(--danger-color);
 }
 
 .field-error-icon:hover .field-error-tooltip,
@@ -448,14 +448,14 @@
 /* Append this to frontend/src/styles/components/Addform.css and adjust to match your existing look */
 
 .field input[disabled] {
-  background: #f3f4f6;
-  color: #4b5563;
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
   cursor: not-allowed;
 }
 
 .form-hint {
   font-size: 13px;
-  color: #6b7280;
+  color: var(--text-muted);
   margin: 4px 0 12px;
 }
 
@@ -463,14 +463,14 @@
 /* Append this to frontend/src/styles/components/Addform.css and adjust to match your existing look */
 
 .field input[disabled] {
-  background: #FAFBFC;
-  color: #4b5563;
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
   cursor: not-allowed;
 }
 
 .form-hint {
   font-size: 13px;
-  color: #6b7280;
+  color: var(--text-muted);
   margin: 4px 0 12px;
 }
 
@@ -499,14 +499,14 @@
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: #9ca3af;
+  color: var(--text-muted);
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
 .combo-clear-btn:hover {
-  background: #e5e7eb;
-  color: #374151;
+  background: var(--hover-bg);
+  color: var(--text-secondary);
 }
 
 /* When both the clear button and the error icon are present, push the
@@ -537,24 +537,24 @@
   display: flex;
   align-items: center;
   border-radius: 20px;
-  border: 1px solid #D3D1C7;
-  background: #FAFBFC;
+  border: 1px solid var(--border-color);
+  background: var(--input-bg);
   overflow: hidden;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .phone-input-group:focus-within {
-  border-color: #378ADD;
-  box-shadow: 0 0 0 3px #E6F1FB;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .phone-prefix {
   padding: 20px 4px 12px 12px;
-  color: #5F5E5A;
+  color: var(--text-secondary);
   font-weight: 600;
   font-size: inherit;
   user-select: none;
-  border-right: 1px solid #E2E4E8;
+  border-right: 1px solid var(--border-color);
   margin-right: 8px;
 }
 
@@ -567,7 +567,7 @@
   padding-top: 20px;
   font-family: inherit;
   font-size: inherit;
-  color: #2C2C2A;
+  color: var(--text-primary);
 }
 
 .phone-input-group input:focus {
@@ -575,7 +575,7 @@
 }
 
 .phone-input-group input::placeholder {
-  color: #9A9890;
+  color: var(--input-placeholder);
   opacity: 1;
 }
 
@@ -584,8 +584,8 @@
   left: 50px;
   top: 50%;
   font-size: 14px;
-  color: #5F5E5A;
-  background: #FAFBFC;
+  color: var(--text-secondary);
+  background: var(--input-bg);
   font-weight: 500;
   pointer-events: none;
   transition: all 0.2s ease;
@@ -600,31 +600,31 @@
   left: 20px;
   font-size: 13px;
   font-weight: 500;
-  color: #185FA5;
-  background: #d8e2f6;
+  color: var(--primary-color);
+  background: var(--primary-light);
   border-radius: 6px;
   padding: 1px 5px;
   transform: translateY(-50%);
 }
 
 .field-invalid .phone-input-group {
-  border-color: #DC2626;
-  background: #f7f8fa;
+  border-color: var(--danger-color);
+  background: var(--input-bg);
 }
 
 .field-invalid .phone-input-group:focus-within {
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15); /* theme-independent: red invalid-field ring, no danger focus-ring token */
 }
 
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus,
 input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0 1000px #f5f7fa inset !important;
-  box-shadow: 0 0 0 1000px #f5f7fa inset !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--input-bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--input-bg) inset !important;
 
-  -webkit-text-fill-color: #111827 !important;
-  caret-color: #111827 !important;
+  -webkit-text-fill-color: var(--text-primary) !important;
+  caret-color: var(--text-primary) !important;
 
   transition: background-color 9999s ease-in-out 0s;
 }

@@ -6,7 +6,7 @@
   align-items: center;
   justify-content: center;
   padding: 5px 0 50px;
-  background: rgba(15, 23, 42, 0.48);
+  background: var(--overlay-bg);
   backdrop-filter: blur(3px);
 }
 
@@ -21,7 +21,7 @@
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: 14px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--card-shadow);
   color: var(--text-primary);
 }
 
@@ -93,7 +93,7 @@
 
 .previous-service-error {
   margin: 0;
-  color: #b42318;
+  color: var(--danger-color);
   font-size: 13px;
 }
 
@@ -232,16 +232,16 @@
 }
 
 .previous-service-import-button:hover {
-  background: #eef6fd;
-  border-color: #93b4f5;
+  background: var(--primary-light);
+  border-color: var(--primary-color);
 }
 
 .previous-service-pastebox {
   margin: 4px 0 10px;
   padding: 10px;
-  border: 1px dashed #93b4f5;
+  border: 1px dashed var(--primary-color);
   border-radius: 8px;
-  background: #f7fafd;
+  background: var(--bg-primary);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -268,8 +268,8 @@
   padding: 6px 14px;
   border: none;
   border-radius: 6px;
-  background: #2563eb;
-  color: #fff;
+  background: var(--primary-color);
+  color: var(--on-accent);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
@@ -279,7 +279,7 @@
   padding: 6px 14px;
   border: 1px solid var(--border-color, #d7dce3);
   border-radius: 6px;
-  background: #fff;
+  background: var(--bg-secondary);
   color: var(--text-primary, #1f2937);
   font-size: 12.5px;
   cursor: pointer;
@@ -306,12 +306,12 @@
   gap: 6px;
   max-width: 100%;
   padding: 3px 8px;
-  border: 1px solid #dbe6f5;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
-  background: #f7fafd;
+  background: var(--bg-primary);
   font-size: 11px;
   line-height: 1.25;
-  color: #1d4ed8;
+  color: var(--primary-color);
   cursor: pointer;
   user-select: none;
   white-space: normal;
@@ -319,8 +319,8 @@
 }
 
 .previous-service-oa-flag:has(.previous-service-oa-icon-active) {
-  border-color: #93b4f5;
-  background: #e8f0fe;
+  border-color: var(--primary-color);
+  background: var(--primary-light);
 }
 
 .previous-service-oa-flag:active {
@@ -334,26 +334,26 @@
   width: 20px;
   height: 20px;
   padding: 0;
-  border: 1px solid #c7d2e5;
+  border: 1px solid var(--border-color);
   border-radius: 5px;
-  background: #fff;
-  color: #9aa7bd;
+  background: var(--bg-secondary);
+  color: var(--text-muted);
   cursor: pointer;
   flex-shrink: 0;
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
 .previous-service-oa-icon:hover {
-  color: #2563eb;
-  border-color: #93b4f5;
+  color: var(--primary-color);
+  border-color: var(--primary-color);
   transform: scale(1.08);
 }
 
 .previous-service-oa-icon-active {
-  background: #e8f0fe;
-  border-color: #2563eb;
-  color: #1d4ed8;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+  background: var(--primary-light);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  box-shadow: 0 0 0 3px var(--focus-ring);
   animation: previous-service-oa-pop 0.25s ease;
 }
 
@@ -376,7 +376,7 @@
   top: 0;
   z-index: 4;
   padding: 12px 8px;
-  background: #eaf4fb;
+  background: var(--primary-light);
   color: var(--text-primary);
   font-size: 12.5px;
   font-weight: 700;
@@ -522,7 +522,7 @@
 
 .previous-service-table input::placeholder,
 .previous-service-table textarea::placeholder {
-  color: #9ca3af;
+  color: var(--input-placeholder);
   opacity: 1;
   font: 13px/18px Arial, sans-serif;
   text-align: center;
@@ -539,29 +539,29 @@
 .previous-service-table textarea:focus,
 .previous-service-table select:focus {
   background: var(--bg-primary);
-  border-color: #1767ad;
-  box-shadow: 0 0 0 2px rgba(23, 103, 173, 0.1);
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
 .previous-service-table .previous-service-required-field,
 .previous-service-table .previous-service-required-field textarea,
 .previous-service-table .previous-service-required-cell .date-picker-input {
-  border-color: #dc2626;
-  background: #fef2f2;
+  border-color: var(--danger-color);
+  background: var(--danger-bg);
 }
 
 .previous-service-table .previous-service-required-field:focus,
 .previous-service-table .previous-service-required-field textarea:focus,
 .previous-service-table .previous-service-required-cell .date-picker-input:focus {
-  border-color: #dc2626;
-  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.14);
+  border-color: var(--danger-color);
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.14); /* theme-independent: red invalid-field ring */
 }
 
 /* Empty required fields marked after a failed submit: the wrapper
    carries the class, the inner textarea gets the red ring. */
 .previous-service-combo.previous-service-required-field textarea {
-  border-color: #dc2626;
-  background: #fef2f2;
+  border-color: var(--danger-color);
+  background: var(--danger-bg);
 }
 
 .previous-service-combo.previous-service-required-field textarea:focus {
@@ -646,9 +646,9 @@
   overflow-y: auto;
   list-style: none;
   background: var(--bg-secondary);
-  border: 1px solid #185fa5;
+  border: 1px solid var(--primary-color);
   border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(24, 95, 165, 0.18);
+  box-shadow: var(--card-shadow);
 }
 
 .previous-service-combo-dropdown.opens-upward {
@@ -666,8 +666,8 @@
 
 .previous-service-combo-dropdown li.highlighted,
 .previous-service-combo-dropdown li:hover {
-  background: #e6f1fb;
-  color: #185fa5;
+  background: var(--primary-light);
+  color: var(--primary-color);
 }
 
 .previous-service-combo-dropdown li.combo-empty {
@@ -686,7 +686,7 @@
 }
 
 .previous-service-combo-dropdown::-webkit-scrollbar-thumb {
-  background: #c7d9ea;
+  background: var(--scrollbar-thumb);
   border-radius: 8px;
 }
 
@@ -741,7 +741,7 @@
 }
 
 .previous-service-table .date-picker-input::placeholder {
-  color: #9ca3af;
+  color: var(--input-placeholder);
   opacity: 1;
   font: 13px/18px Arial, sans-serif;
   text-align: center;
@@ -751,7 +751,7 @@
 .previous-service-table .date-picker-input:hover,
 .previous-service-table .date-picker-input:focus {
   background: var(--bg-primary);
-  border-color: #1767ad;
+  border-color: var(--primary-color);
 }
 
 .previous-service-table .date-picker-icon {
@@ -800,7 +800,7 @@
   height: 30px;
   padding: 0;
   margin: 0 auto;
-  color: #b42318;
+  color: var(--danger-color);
 }
 
 /* ==========================================
@@ -845,16 +845,16 @@
 }
 
 .previous-service-save {
-  border: 1px solid #1767ad;
-  background: #1767ad;
-  color: #fff;
+  border: 1px solid var(--primary-color);
+  background: var(--primary-color);
+  color: var(--on-accent);
 }
 
 /* ==========================================
    DARK MODE
 ========================================== */
 
-:root[data-theme="dark"] .previous-service-table thead th {
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .previous-service-table thead th {
   background: var(--bg-tertiary);
 }
 
