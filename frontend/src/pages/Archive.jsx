@@ -4,13 +4,14 @@ import { Briefcase, Building2, RotateCcw, Search, X } from "lucide-react";
 
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
+import RestoreConflictDialog from "../components/RestoreConflictDialog";
 import SuccessModal from "../components/SuccessModal";
 import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
 import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
 
-import { getArchivedEmployees, restoreEmployee, restoreArchivedBulk } from "../api/recordStateApi";
+import { restoreErrorPayload, getArchivedEmployees, restoreEmployee, restoreArchivedBulk } from "../api/recordStateApi";
 import { getArchivedContracts } from "../api/contractApi";
 import {
   nextSortConfig,
@@ -66,6 +67,8 @@ export default function ArchivePage() {
   const [showBulkRestoreDialog, setShowBulkRestoreDialog] = useState(false);
 
   const [restoreResult, setRestoreResult] = useState(null);
+  // Failed restore shown in the styled validation dialog (never alert()).
+  const [restoreError, setRestoreError] = useState(null);
 
   const isEmployeeTab = activeTab === "employee";
 
@@ -194,20 +197,33 @@ export default function ArchivePage() {
   }, [records, search]);
 
   // ── BATCH RESTORE — Archive → Active (multiple records, employee tab only) ──
+  // Records whose plantilla item is already occupied are skipped by the
+  // backend (skipped: [{ full_name, reason }]) and stay in the archive list.
+  const skippedNote = (result) => {
+    const skipped = Array.isArray(result?.skipped) ? result.skipped : [];
+    if (!skipped.length) return "";
+    return ` ${skipped.length} ${skipped.length === 1 ? "record" : "records"} could not be restored: ${skipped
+      .map((s) => `${s.full_name ? `${s.full_name}: ` : ""}${s.reason}`)
+      .join("\n")}`;
+  };
+
+  const RESTORE_CONFLICT_NOTE =
+    "The employee remains in the archive and no changes were applied. Resolve the plantilla assignment conflict before attempting restoration again.";
+
   const confirmBatchRestore = async () => {
     if (!hasSelection || !isEmployeeTab) return;
     setBatchRestoring(true);
 
     try {
       const ids = Array.from(selectedIds);
-      await restoreArchivedBulk(ids);
+      const result = await restoreArchivedBulk(ids);
 
       // Refresh both lists from server for consistent state.
       setSelectedIds(new Set());
       setRefreshKey((k) => k + 1);
-      setRestoreResult(`${ids.length} ${ids.length === 1 ? "record was" : "records were"} returned to the active list.`);
+      setRestoreResult(`${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`);
     } catch (err) {
-      alert(`Failed to restore: ${err.message}`);
+      setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
       setBatchRestoring(false);
     }
@@ -219,12 +235,12 @@ export default function ArchivePage() {
 
     setBatchRestoring(true);
     try {
-      await restoreArchivedBulk(ids);
+      const result = await restoreArchivedBulk(ids);
       setSelectedContractIds(new Set());
       setRefreshKey((k) => k + 1);
-      setRestoreResult(`${ids.length} ${ids.length === 1 ? "record was" : "records were"} returned to the active list.`);
+      setRestoreResult(`${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`);
     } catch (err) {
-      alert(`Failed to restore: ${err.message}`);
+      setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
       setBatchRestoring(false);
     }
@@ -259,7 +275,7 @@ export default function ArchivePage() {
     } catch (err) {
       setRecordToRestore(null);
       setRestoreResult(null);
-      alert(`Failed to restore: ${err.message}`);
+      setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     }
   };
 
@@ -581,6 +597,21 @@ export default function ArchivePage() {
         message={restoreResult || ""}
         autoCloseMs={2000}
         onClose={() => setRestoreResult(null)}
+      />
+
+      {/* =====================================================
+          RESTORE VALIDATION — blocked restoration (plantilla
+          conflict or any other restore failure). Styled dialog;
+          browser-native popups are never used here.
+      ===================================================== */}
+
+      <RestoreConflictDialog
+        open={Boolean(restoreError)}
+        title={restoreError?.conflict ? "Unable to Restore Personnel" : "Restore Failed"}
+        message={restoreError?.message || ""}
+        details={restoreError?.details || []}
+        note={restoreError?.note || null}
+        onClose={() => setRestoreError(null)}
       />
     </>
   );
