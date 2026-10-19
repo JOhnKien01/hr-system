@@ -49,17 +49,51 @@ const SEVERITY_LABELS = {
   error: "Error",
 };
 
+// ── Event timestamps ───────────────────────────────────────────────────────
+// Every history row carries the DB's own created_at instant (UTC, ISO "…Z").
+// The page renders that instant in Philippine local time — via timeZone
+// options only, never manual offset math — and NEVER falls back to "now":
+// a missing/unparseable timestamp renders "Date unavailable" instead.
+
+const DISPLAY_TIME_ZONE = "Asia/Manila";
+
+const EVENT_DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
+  timeZone: DISPLAY_TIME_ZONE,
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+});
+
+// "04:56 AM" — 12-hour, Philippine local time.
+const EVENT_TIME_FORMAT = new Intl.DateTimeFormat("en-US", {
+  timeZone: DISPLAY_TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+});
+
+// "2026-10-17" — day key in Philippine time, for Today/Yesterday grouping.
+const DAY_KEY_FORMAT = new Intl.DateTimeFormat("en-CA", {
+  timeZone: DISPLAY_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
 // "2026-08-04 09:15:00" (or ISO) → "2026-08-04T09:15:00" so every browser
 // parses it as local time instead of falling back to UTC for legacy strings.
+// Returns null for missing/invalid values — never a fabricated "now".
 function parseTimestamp(ts) {
-  if (!ts) return new Date();
+  if (!ts) return null;
   const value = String(ts).includes("T") ? ts : String(ts).replace(" ", "T");
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? new Date() : date;
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function toMachineDate(ts) {
-  return parseTimestamp(ts).toISOString();
+// Machine value for <time dateTime>. Undefined when unknown so the DOM
+// never carries a wrong-but-plausible instant.
+function toMachineDate(date) {
+  return date ? date.toISOString() : undefined;
 }
 
 // Icon selection is resolved to a string key, then looked up in this static
@@ -131,72 +165,53 @@ function formatSeverityLabel(severity) {
   }
 }
 
-function relativeTime(ts) {
-  const now = new Date();
-  const date = parseTimestamp(ts);
-  const diffMs = now - date;
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMins / 60);
-  const diffDays = Math.floor(diffHours / 24);
+// Group header: Today / Yesterday / full date, evaluated on the event's
+// Philippine calendar day (not the browser's).
+function formatGroupLabel(date, now) {
+  if (!date) return "Date unavailable";
 
-  if (diffMins < 1) return "Just now";
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return date.toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
+  const key = DAY_KEY_FORMAT.format(date);
+  if (key === DAY_KEY_FORMAT.format(now)) return "Today";
+  // Manila has no DST, so a fixed 24h step is a safe "yesterday".
+  if (key === DAY_KEY_FORMAT.format(new Date(now.getTime() - 86400000))) {
+    return "Yesterday";
+  }
+
+  return EVENT_DATE_FORMAT.format(date);
+}
+
+// "October 17, 2026 · 04:56 AM" — exact event date and time in Philippine
+// local time. Only called with a validated Date.
+function formatEventDateTime(date) {
+  return `${EVENT_DATE_FORMAT.format(date)} · ${EVENT_TIME_FORMAT.format(date)}`;
+}
+
+// Newest first by the parsed event instant. Unknown timestamps sink to the
+// bottom instead of crashing or floating to the top as "now".
+function sortNewestFirst(logs) {
+  return logs.slice().sort((a, b) => {
+    const timeA = parseTimestamp(a.timestamp)?.getTime();
+    const timeB = parseTimestamp(b.timestamp)?.getTime();
+    if (timeA === undefined && timeB === undefined) return 0;
+    if (timeA === undefined) return 1;
+    if (timeB === undefined) return -1;
+    return timeB - timeA;
   });
 }
 
-function formatGroupLabel(ts) {
-  const date = parseTimestamp(ts);
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-
-  const isSameDay = (a, b) =>
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate();
-
-  if (isSameDay(date, today)) return "Today";
-  if (isSameDay(date, yesterday)) return "Yesterday";
-
-  return date.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function formatTimestamp(ts) {
-  const date = parseTimestamp(ts);
-  return date.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
-
-function groupByDate(logs) {
+function groupByDate(logs, now) {
   const groups = [];
   let currentLabel = null;
 
-  logs
-    .slice()
-    .sort((a, b) => parseTimestamp(b.timestamp) - parseTimestamp(a.timestamp))
-    .forEach((log) => {
-      const label = formatGroupLabel(log.timestamp);
-      if (label !== currentLabel) {
-        groups.push({ label, items: [log] });
-        currentLabel = label;
-      } else {
-        groups[groups.length - 1].items.push(log);
-      }
-    });
+  sortNewestFirst(logs).forEach((log) => {
+    const label = formatGroupLabel(parseTimestamp(log.timestamp), now);
+    if (label !== currentLabel) {
+      groups.push({ label, items: [log] });
+      currentLabel = label;
+    } else {
+      groups[groups.length - 1].items.push(log);
+    }
+  });
 
   return groups;
 }
@@ -249,11 +264,10 @@ async function exportToPDF(logs) {
     ? localStorage.getItem("hris_actor_email") || "System"
     : "System";
 
-  // Helper: format timestamp for PDF
+  // Helper: format the event's own timestamp for PDF (Philippine local time).
   const fmt = (ts) => {
-    if (!ts) return "—";
     const d = parseTimestamp(ts);
-    return isNaN(d.getTime()) ? "—" : `${d.toLocaleDateString()} ${d.toLocaleTimeString()}`;
+    return d ? formatEventDateTime(d) : "Date unavailable";
   };
 
   // Helper: format method label
@@ -467,6 +481,8 @@ function LogEntry({ log }) {
   const Icon = LOG_ICONS[getLogIconKey(log)] || Server;
   const detailsId = `history-record-details-${log.id}`;
   const fields = log.details?.fields ?? [];
+  // The event's own timestamp, validated once. null → "Date unavailable".
+  const eventDate = parseTimestamp(log.timestamp);
 
   return (
     <article
@@ -523,12 +539,9 @@ function LogEntry({ log }) {
         </span>
 
         <span className="history-record-when">
-          <time className="history-record-clock" dateTime={toMachineDate(log.timestamp)}>
-            {formatTimestamp(log.timestamp)}
+          <time className="history-record-clock" dateTime={toMachineDate(eventDate)}>
+            {eventDate ? formatEventDateTime(eventDate) : "Date unavailable"}
           </time>
-          <span className="history-record-elapsed">
-            {relativeTime(log.timestamp)}
-          </span>
         </span>
 
         <span className="history-record-disclosure">
@@ -549,7 +562,7 @@ function LogEntry({ log }) {
             <div className="history-detail-item">
               <dt>Date & Time</dt>
               <dd>
-                {formatGroupLabel(log.timestamp)} at {formatTimestamp(log.timestamp)}
+                {eventDate ? formatEventDateTime(eventDate) : "Date unavailable"}
               </dd>
             </div>
 
@@ -636,8 +649,8 @@ function LogEntry({ log }) {
   );
 }
 
-function LogFeed({ logs, emptyText }) {
-  const groups = groupByDate(logs);
+function LogFeed({ logs, emptyText, now }) {
+  const groups = groupByDate(logs, now);
 
   if (groups.length === 0) {
     return (
@@ -689,6 +702,16 @@ export default function History() {
   const [activeSubTab, setActiveSubTab] = useState("official");
   const [severityFilter, setSeverityFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
+
+  // Page clock for the relative labels ("8h ago"). Ticks once a minute so
+  // those labels stay honest while the page stays open; event timestamps
+  // themselves are never recomputed from it.
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timerId = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timerId);
+  }, []);
 
   // Load on mount and whenever Refresh bumps refreshKey. All state updates
   // happen after the await, never synchronously inside the effect body.
@@ -760,7 +783,9 @@ export default function History() {
 
     result = result.filter(matchesSearch);
 
-    return result;
+    // Newest first by the parsed event instant, across every category —
+    // never by formatted date strings, never crashing on unknown times.
+    return sortNewestFirst(result);
   }, [logs, activeTab, activeSubTab, severityFilter, matchesSearch]);
 
   const totalPages = Math.max(1, Math.ceil(filteredLogs.length / PAGE_SIZE));
@@ -984,7 +1009,7 @@ export default function History() {
             detail={error}
           />
         ) : (
-          <LogFeed logs={paginatedLogs} emptyText={emptyText} />
+          <LogFeed logs={paginatedLogs} emptyText={emptyText} now={now} />
         )}
 
         {!loading && !error && totalPages > 1 && (
