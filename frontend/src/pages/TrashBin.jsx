@@ -7,6 +7,7 @@ import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
+import RestoreConflictDialog from "../components/RestoreConflictDialog";
 import TrashCleanupDialog from "../components/TrashCleanupDialog";
 import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
@@ -17,6 +18,7 @@ import {
   purgeEmployee,
   purgeTrash,
   restoreTrashBulk,
+  restoreErrorPayload,
 } from "../api/recordStateApi";
 import {
   getTrashedContracts,
@@ -115,6 +117,8 @@ export default function TrashBin() {
   const [cleaningUp, setCleaningUp] = useState(false);
 
   const [result, setResult] = useState(null);
+  // Failed restore shown in the styled validation dialog (never alert()).
+  const [restoreError, setRestoreError] = useState(null);
 
   const isEmployeeTab = activeTab === "employee";
 
@@ -252,23 +256,36 @@ export default function TrashBin() {
   );
 
   // ── BATCH RESTORE — Trash → Active (multiple records) ──
+  // Records whose plantilla item is already occupied are skipped by the
+  // backend (skipped: [{ full_name, reason }]) and stay in the trash list.
+  const skippedNote = (result) => {
+    const skipped = Array.isArray(result?.skipped) ? result.skipped : [];
+    if (!skipped.length) return "";
+    return ` ${skipped.length} ${skipped.length === 1 ? "record" : "records"} could not be restored: ${skipped
+      .map((s) => `${s.full_name ? `${s.full_name}: ` : ""}${s.reason}`)
+      .join("\n")}`;
+  };
+
+  const RESTORE_CONFLICT_NOTE =
+    "The record remains in the Trash Bin and no changes were applied. Resolve the plantilla assignment conflict before attempting restoration again.";
+
   const confirmBatchRestore = async () => {
     if (!hasSelection || !isEmployeeTab) return;
     setBatchRestoring(true);
 
     try {
       const ids = Array.from(selectedIds);
-      await restoreTrashBulk(ids);
+      const result = await restoreTrashBulk(ids);
 
       // Refresh both lists from server for consistent state.
       setSelectedIds(new Set());
       setRefreshKey((k) => k + 1);
       setResult({
         title: "Records Restored",
-        message: `${ids.length} ${ids.length === 1 ? "record was" : "records were"} returned to the active list.`,
+        message: `${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`,
       });
     } catch (err) {
-      alert(`Failed to restore: ${err.message}`);
+      setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
       setBatchRestoring(false);
     }
@@ -280,15 +297,15 @@ export default function TrashBin() {
 
     setBatchRestoring(true);
     try {
-      await restoreTrashBulk(ids);
+      const result = await restoreTrashBulk(ids);
       setSelectedContractIds(new Set());
       setRefreshKey((k) => k + 1);
       setResult({
         title: "Records Restored",
-        message: `${ids.length} ${ids.length === 1 ? "record was" : "records were"} returned to the active list.`,
+        message: `${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`,
       });
     } catch (err) {
-      alert(`Failed to restore: ${err.message}`);
+      setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
       setBatchRestoring(false);
     }
@@ -323,7 +340,7 @@ export default function TrashBin() {
         message: `${recordToRestore.full_name || "The record"} has been returned to the active list.`,
       });
     } catch (err) {
-      alert(`Failed to restore: ${err.message}`);
+      setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
       setRestoring(false);
     }
@@ -684,6 +701,18 @@ export default function TrashBin() {
         message={result?.message || ""}
         autoCloseMs={2500}
         onClose={() => setResult(null)}
+      />
+
+      {/* ── RESTORE VALIDATION — blocked restoration (plantilla conflict
+          or any other restore failure). Styled dialog, never alert(). ── */}
+
+      <RestoreConflictDialog
+        open={Boolean(restoreError)}
+        title={restoreError?.conflict ? "Unable to Restore Personnel" : "Restore Failed"}
+        message={restoreError?.message || ""}
+        details={restoreError?.details || []}
+        note={restoreError?.note || null}
+        onClose={() => setRestoreError(null)}
       />
 
       {/* =====================================================

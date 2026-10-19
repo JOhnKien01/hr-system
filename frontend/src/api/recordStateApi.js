@@ -9,8 +9,56 @@ async function extractError(response) {
     errData.error || errData.message || `Server error: ${response.status}`;
   const err = new Error(message);
   err.fields = errData.fields || null;
+  // Plantilla-conflict payloads (409s from the restore endpoints) carry the
+  // real details the validation dialog renders.
+  err.conflict = errData.conflict || null;
+  err.conflicts = errData.conflicts || null;
   err.status = response.status;
   return err;
+}
+
+// User-facing restore error text: any 5xx response is a raw server error the
+// UI must not show — swap in a readable fallback. Used by every restore
+// call site so one rule covers the whole restore workflow.
+export function friendlyRestoreError(err) {
+  if (!err || err.status >= 500 || !err.message) {
+    return "The restoration could not be completed because of an unexpected server error. Please try again.";
+  }
+  return err.message;
+}
+
+// Maps a failed restore onto the props RestoreConflictDialog expects:
+// { conflict, message, details, note }. Single restores carry `conflict`,
+// bulk restores carry `conflicts`; details rows without data are dropped by
+// the dialog, so a malformed response can only ever shrink the dialog
+// content. `noteWhenConflict` is attached only for real plantilla conflicts.
+export function restoreErrorPayload(err, noteWhenConflict = null) {
+  const details = [];
+  if (err?.conflict) {
+    details.push(
+      { label: "Plantilla Number", value: err.conflict.plantilla_item },
+      { label: "Position", value: err.conflict.position_title },
+      { label: "Currently Assigned To", value: err.conflict.occupant_name },
+    );
+  } else if (Array.isArray(err?.conflicts) && err.conflicts.length) {
+    const [first, ...rest] = err.conflicts;
+    details.push(
+      { label: "Employee", value: first.full_name },
+      { label: "Plantilla Number", value: first.plantilla_item },
+      { label: "Position", value: first.position_title },
+      { label: "Currently Assigned To", value: first.occupant_name },
+    );
+    if (rest.length) {
+      details.push({ label: "Also Blocked", value: rest.map((c) => c.full_name).join(", ") });
+    }
+  }
+  const conflict = Boolean(err?.conflict || details.length);
+  return {
+    conflict,
+    message: friendlyRestoreError(err),
+    details,
+    note: conflict ? noteWhenConflict : null,
+  };
 }
 
 // ── LISTS ────────────────────────────────────────────────────────────────────

@@ -1,0 +1,65 @@
+/* RestoreConflictDialog — extends the shared ConfirmDialog modal shell with
+   a structured details list for plantilla-conflict information. */
+
+.restore-conflict-modal {
+  max-width: 440px;
+}
+
+.restore-conflict-message {
+  margin-bottom: 16px;
+  white-space: pre-line; /* bulk conflicts arrive as one message per line */
+}
+
+/* Conflict details: label / value rows. */
+.restore-conflict-details {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--danger-color);
+  border-left-width: 3px;
+  border-radius: 10px;
+  background: var(--danger-bg);
+}
+
+.restore-conflict-detail-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  justify-content: space-between;
+}
+
+.restore-conflict-detail-row + .restore-conflict-detail-row {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+
+.restore-conflict-detail-row dt {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--text-secondary);
+}
+
+.restore-conflict-detail-row dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: right;
+}
+
+/* Additional information below the details. */
+.restore-conflict-note {
+  margin: 0 0 20px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+@media (max-width: 480px) {
+  .restore-conflict-detail-row dd {
+    text-align: left;
+    width: 100%;
+  }
+}
