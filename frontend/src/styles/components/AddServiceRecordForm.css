@@ -215,27 +215,6 @@
   flex-wrap: wrap;
 }
 
-.previous-service-import-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border: 1px solid var(--border-color, #d7dce3);
-  border-radius: 7px;
-  background: var(--bg-secondary, #fff);
-  color: var(--text-primary, #1f2937);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  user-select: none;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-
-.previous-service-import-button:hover {
-  background: #eef6fd;
-  border-color: #93b4f5;
-}
-
 .previous-service-pastebox {
   margin: 4px 0 10px;
   padding: 10px;

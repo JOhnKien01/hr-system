@@ -33,6 +33,7 @@ import { formatDisplayDate } from "../utils/date";
 import {
   exportEmployeePersonalCSV,
   exportEmployeePersonalPDF,
+  exportEmployeePersonalXLSX,
   exportEmployeeServiceRecordsCSV,
   exportEmployeeServiceRecordsPDF,
   exportEmployeeSuspensionRecordsCSV,
@@ -1032,6 +1033,10 @@ const [promoting, setPromoting] = useState(false);
     exportEmployeePersonalPDF(employeeData);
   };
 
+  const handleExportPersonalXLSX = () => {
+    exportEmployeePersonalXLSX(employeeData);
+  };
+
   const handleExportServiceCSV = () => {
     exportEmployeeServiceRecordsCSV(employeeData, serviceRecords);
   };
@@ -1082,6 +1087,7 @@ const [promoting, setPromoting] = useState(false);
           onDelete={handleDelete}
           onExportPersonalCSV={handleExportPersonalCSV}
           onExportPersonalPDF={handleExportPersonalPDF}
+          onExportPersonalXLSX={handleExportPersonalXLSX}
           onExportServiceCSV={handleExportServiceCSV}
           onExportServicePDF={handleExportServicePDF}
           onExportServiceXLSX={handleExportServiceXLSX}
