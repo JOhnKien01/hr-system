@@ -23,6 +23,7 @@ export default function ProfileHeader({
   onDelete,
   onExportPersonalCSV,
   onExportPersonalPDF,
+  onExportPersonalXLSX,
   onExportServiceCSV,
   onExportServicePDF,
   onExportServiceXLSX,
@@ -78,6 +79,7 @@ export default function ProfileHeader({
           label: "Export Personal Information",
           csvHandler: onExportPersonalCSV,
           pdfHandler: onExportPersonalPDF,
+          xlsxHandler: onExportPersonalXLSX,
         };
       case "history":
         return {

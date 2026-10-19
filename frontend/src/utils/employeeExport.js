@@ -1,3 +1,4 @@
+import * as XLSX from "xlsx";
 import { downloadCSVFile, drawReportPDF } from "./exportFile";
 import { formatEmployeeName } from "./display";
 import { exportFullDetailsXLSX } from "./exportXLSX";
@@ -454,6 +455,24 @@ export function exportEmployeePersonalCSV(employee) {
     csvCell(employee, field),
   ]);
   downloadCSVFile(`employee-${employee?.employee_id ?? "unknown"}-personal-${stampDate()}.csv`, ["Field", "Value"], rows);
+}
+
+// Same PERSONAL_SECTION_FIELDS as the CSV, written as a real .xlsx with a
+// Field/Value header row. String cells keep identifiers (TIN, employee ID,
+// mobile) as text so Excel never shows scientific notation or drops zeros.
+export function exportEmployeePersonalXLSX(employee) {
+  const rows = PERSONAL_SECTION_FIELDS.map((field) => [
+    field.label,
+    rawString(valueOf(employee, field)),
+  ]);
+  const ws = XLSX.utils.aoa_to_sheet([["Field", "Value"], ...rows]);
+  ws["!cols"] = [{ wch: 32 }, { wch: 48 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Personal Information");
+  XLSX.writeFile(
+    wb,
+    `employee-${employee?.employee_id ?? "unknown"}-personal-${stampDate()}.xlsx`,
+  );
 }
 
 export function exportEmployeePersonalPDF(employee) {
