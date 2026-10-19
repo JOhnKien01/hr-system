@@ -1,6 +1,7 @@
 const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
 const { MODULES, actionMethod, actionSeverity, shortName, logEmployeeEvent, logSystemEvent } = require('../utils/auditLogger');
+const { PlantillaConflictError, findPlantillaOccupant, plantillaConflictMessage } = require('../utils/plantillaGuard');
 
 const log = createLogger('employee');
 
@@ -524,6 +525,15 @@ async function createOneEmployee(connection, b) {
     if (!b.plantillaId) {
       throw new Error('Plantilla item is required for Official employees');
     }
+    // Plantilla vacancy rule: one active official employee per item. The
+    // guard locks the plantilla row FOR UPDATE, so a create racing a restore
+    // of the same item serializes instead of double-assigning it.
+    const occupant = await findPlantillaOccupant(connection, b.plantillaId, personnelId);
+    if (occupant) {
+      throw new PlantillaConflictError(
+        plantillaConflictMessage(occupant, occupant.full_name, 'created')
+      );
+    }
     // 5) Official employment: assign the plantilla item.
     //    Appointment info and service records are added later via the
     //    Service Record form, so no initial record is seeded here.
@@ -585,6 +595,10 @@ exports.createEmployee = async (req, res) => {
     await connection.rollback();
     // Duplicate TIN → 409 with a field error the form can show inline on the
     // TIN input, consistent with handleValidationErrors' { error, fields } shape.
+    if (err instanceof PlantillaConflictError) {
+      log.warn('create_employee_plantilla_conflict', { plantillaMessage: err.message });
+      return res.status(409).json({ error: err.message });
+    }
     if (err instanceof DuplicateTinError || err.code === 'ER_DUP_ENTRY') {
       log.warn('create_employee_duplicate_tin', {});
       return res.status(409).json({

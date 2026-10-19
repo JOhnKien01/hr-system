@@ -2,6 +2,7 @@ const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
 const { MODULES, shortName, logEmployeeEvent, logSystemEvent } = require('../utils/auditLogger');
 const { contractQuery } = require('./employeeController');
+const { findPlantillaOccupant, plantillaConflictMessage } = require('../utils/plantillaGuard');
 
 const log = createLogger('records');
 
@@ -142,45 +143,132 @@ exports.archiveEmployee = async (req, res) => {
 
 exports.restoreEmployee = async (req, res) => {
   const target = String(req.query.from || 'archive').toLowerCase(); // "archive" | "trash"
+  const connection = await pool.getConnection();
   try {
-    const [result] = await pool.query(
+    await connection.beginTransaction();
+
+    // Snapshot the record (and its plantilla assignment) inside the
+    // transaction that does the restore.
+    const [rows] = await connection.query(
+      `SELECT p.personnel_id,
+         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+         oe.plantilla_id, pl.item_number, pl.plantilla_year,
+         pos.position_code, pos.position_title
+       FROM personnel p
+       LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+       LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+       LEFT JOIN positions pos ON pos.position_id = pl.position_id
+       WHERE p.personnel_id = ?
+         AND (archived_at IS NOT NULL OR trashed_at IS NOT NULL OR deleted_at IS NOT NULL)`,
+      [req.params.id]
+    );
+    const record = rows[0];
+    if (!record) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Archived or trashed employee not found' });
+    }
+
+    // Plantilla vacancy rule: an official employee with a plantilla item can
+    // only come back when no OTHER active official employee holds that item.
+    // COS/JO and records without a plantilla assignment skip this check.
+    if (record.plantilla_id) {
+      const occupant = await findPlantillaOccupant(connection, record.plantilla_id, record.personnel_id);
+      if (occupant) {
+        await connection.rollback();
+        log.warn('restore_employee_plantilla_conflict', {
+          employeeId: req.params.id,
+          plantillaId: record.plantilla_id,
+          occupantId: occupant.personnel_id,
+        });
+        return res.status(409).json({
+          error: plantillaConflictMessage(record, occupant.full_name, 'restored'),
+          conflict: {
+            plantilla_item: plantillaNumber(record),
+            position_title: record.position_title || null,
+            occupant_name: occupant.full_name || null,
+          },
+        });
+      }
+    }
+
+    await connection.query(
       `UPDATE personnel
        SET archived_at = NULL, trashed_at = NULL, deleted_at = NULL
        WHERE personnel_id = ?
          AND (archived_at IS NOT NULL OR trashed_at IS NOT NULL OR deleted_at IS NOT NULL)`,
       [req.params.id]
     );
-    if (!result.affectedRows) {
-      return res.status(404).json({ error: 'Archived or trashed employee not found' });
-    }
+    await connection.commit();
 
-    const [rows] = await pool.query(
-      'SELECT first_name, last_name FROM personnel WHERE personnel_id = ?',
-      [req.params.id]
-    );
-    const row = rows[0];
-    const employeeName = row ? shortName(`${row.first_name} ${row.last_name}`) : `Employee #${req.params.id}`;
+    const employeeName = record.full_name || `Employee #${req.params.id}`;
 
     log.info('restore_employee_ok', { employeeId: req.params.id, from: target });
     res.json({ message: 'Employee restored successfully' });
 
     logEmployeeEvent({
       personnelId: req.params.id,
-      employeeName,
+      employeeName: shortName(employeeName),
       action: target === 'trash' ? 'restored employee from trash' : 'restored employee from archive',
       category: MODULES.employee,
-      newValue: employeeName,
+      newValue: shortName(employeeName),
       actor: actorOf(req),
     });
   } catch (err) {
+    await connection.rollback();
     log.error('restore_employee_failed', { employeeId: req.params.id, error: formatError(err) });
     res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
   }
 };
 
 // =========================================================================
 // POST /employees/state/trash/restore — bulk restore selected trashed employees
 // =========================================================================
+
+// Restore loop shared by the trash/archive bulk handlers. Same vacancy rule
+// as restoreEmployee: an official employee with a plantilla item restores
+// only when no other active official employee holds that item. Conflicting
+// records are skipped (never partially restored) and reported to the caller.
+async function restoreVictims(connection, victims) {
+  const restored = [];
+  const skipped = [];
+  for (const v of victims) {
+    const [rows] = await connection.query(
+      `SELECT p.personnel_id, oe.plantilla_id, pl.item_number, pl.plantilla_year,
+              pos.position_code, pos.position_title
+       FROM personnel p
+       LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+       LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+       LEFT JOIN positions pos ON pos.position_id = pl.position_id
+       WHERE p.personnel_id = ?`,
+      [v.personnel_id]
+    );
+    const record = rows[0];
+    if (record && record.plantilla_id) {
+      const occupant = await findPlantillaOccupant(connection, record.plantilla_id, record.personnel_id);
+      if (occupant) {
+        skipped.push({
+          personnel_id: v.personnel_id,
+          full_name: v.full_name,
+          reason: plantillaConflictMessage(record, occupant.full_name, 'restored'),
+          plantilla_item: plantillaNumber(record),
+          position_title: record.position_title || null,
+          occupant_name: occupant.full_name || null,
+        });
+        continue;
+      }
+    }
+    await connection.query(
+      `UPDATE personnel
+       SET archived_at = NULL, trashed_at = NULL, deleted_at = NULL
+       WHERE personnel_id = ?`,
+      [v.personnel_id]
+    );
+    restored.push(v);
+  }
+  return { restored, skipped };
+}
 
 exports.restoreTrashBulk = async (req, res) => {
   const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
@@ -206,19 +294,21 @@ exports.restoreTrashBulk = async (req, res) => {
       return res.status(404).json({ error: 'No matching trashed employees found' });
     }
 
-    const restored = [];
-    for (const v of victims) {
-      await connection.query(
-        `UPDATE personnel
-         SET archived_at = NULL, trashed_at = NULL, deleted_at = NULL
-         WHERE personnel_id = ?`,
-        [v.personnel_id]
-      );
-      restored.push(v);
+    const { restored, skipped } = await restoreVictims(connection, victims);
+
+    // Nothing was restored — the whole selection conflicts. Roll back and let
+    // the user see why, instead of a success message.
+    if (!restored.length) {
+      await connection.rollback();
+      log.warn('restore_trash_bulk_all_conflicts', { skipped: skipped.length });
+      return res.status(409).json({
+        error: skipped.map((s) => s.reason).join('\n'),
+        conflicts: skipped,
+      });
     }
 
     await connection.commit();
-    log.info('restore_trash_bulk_ok', { restored: restored.length });
+    log.info('restore_trash_bulk_ok', { restored: restored.length, skipped: skipped.length });
 
     // Audit each restore
     for (const v of restored) {
@@ -235,6 +325,7 @@ exports.restoreTrashBulk = async (req, res) => {
     res.json({
       message: `Restored ${restored.length} record(s) from the Trash Bin`,
       restored: restored.length,
+      skipped,
       ids: restored.map((v) => v.personnel_id),
     });
   } catch (err) {
@@ -276,19 +367,21 @@ exports.restoreArchivedBulk = async (req, res) => {
       return res.status(404).json({ error: 'No matching archived employees found' });
     }
 
-    const restored = [];
-    for (const v of victims) {
-      await connection.query(
-        `UPDATE personnel
-         SET archived_at = NULL, trashed_at = NULL, deleted_at = NULL
-         WHERE personnel_id = ?`,
-        [v.personnel_id]
-      );
-      restored.push(v);
+    const { restored, skipped } = await restoreVictims(connection, victims);
+
+    // Nothing was restored — the whole selection conflicts. Roll back and let
+    // the user see why, instead of a success message.
+    if (!restored.length) {
+      await connection.rollback();
+      log.warn('restore_archived_bulk_all_conflicts', { skipped: skipped.length });
+      return res.status(409).json({
+        error: skipped.map((s) => s.reason).join('\n'),
+        conflicts: skipped,
+      });
     }
 
     await connection.commit();
-    log.info('restore_archived_bulk_ok', { restored: restored.length });
+    log.info('restore_archived_bulk_ok', { restored: restored.length, skipped: skipped.length });
 
     for (const v of restored) {
       logEmployeeEvent({
@@ -304,6 +397,7 @@ exports.restoreArchivedBulk = async (req, res) => {
     res.json({
       message: `Restored ${restored.length} record(s) from the Archive`,
       restored: restored.length,
+      skipped,
       ids: restored.map((v) => v.personnel_id),
     });
   } catch (err) {
