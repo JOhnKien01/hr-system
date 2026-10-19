@@ -183,6 +183,8 @@ export default function Dashboard() {
     ],
   };
 
+  const genderTotal = gender.reduce((sum, item) => sum + item.count, 0);
+
   const genderChart = {
     labels: gender.map((item) => item.label),
     datasets: [
@@ -506,46 +508,50 @@ export default function Dashboard() {
                   <span>Male vs. Female</span>
                 </div>
                 <div className="chart-container gender-chart-container">
-                  <Doughnut
-                    data={genderChart}
-                    options={{
-                      responsive: true,
-                      maintainAspectRatio: false,
-                      plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                          enabled: true,
-                          backgroundColor: "#1f2937",
-                          titleColor: "#ffffff",
-                          bodyColor: "#ffffff",
-                          padding: 12,
-                          cornerRadius: 8,
-                          titleFont: { family: "Arial", size: 13, weight: "bold" },
-                          bodyFont: { family: "Arial", size: 12 },
-                          callbacks: {
-                            label: (context) => {
-                              const value = context.raw;
-                              const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                              const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-                              return `${context.label}: ${value} (${percentage}%)`;
+                  {genderTotal > 0 ? (
+                    <Doughnut
+                      data={genderChart}
+                      options={{
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                          legend: { display: false },
+                          tooltip: {
+                            enabled: true,
+                            backgroundColor: "#1f2937",
+                            titleColor: "#ffffff",
+                            bodyColor: "#ffffff",
+                            padding: 12,
+                            cornerRadius: 8,
+                            titleFont: { family: "Arial", size: 13, weight: "bold" },
+                            bodyFont: { family: "Arial", size: 12 },
+                            callbacks: {
+                              label: (context) => {
+                                const value = context.raw;
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                return `${context.label}: ${value} (${percentage}%)`;
+                              },
                             },
                           },
                         },
-                      },
-                    }}
-                  />
+                      }}
+                    />
+                  ) : (
+                    <div className="cos-jo-empty">No records</div>
+                  )}
                 </div>
                 <div className="chart-details">
                   <div className="chart-total">
                     <span className="total-label">Total Employees</span>
-                    <span className="total-value">{gender.reduce((sum, item) => sum + item.count, 0)}</span>
+                    <span className="total-value">{genderTotal}</span>
                   </div>
                   <div className="chart-breakdown">
                     {gender.map((item) => (
                       <div key={item.label} className="breakdown-item" style={{ "--item-color": getGenderColor(item.label) }}>
                         <span className="breakdown-dot" />
                         <span className="breakdown-label">{item.label}</span>
-                        <span className="breakdown-value">{item.count} ({(item.count / gender.reduce((s, i) => s + i.count, 0) * 100).toFixed(1)}%)</span>
+                        <span className="breakdown-value">{item.count} ({genderTotal > 0 ? (item.count / genderTotal * 100).toFixed(1) : "0.0"}%)</span>
                       </div>
                     ))}
                   </div>
