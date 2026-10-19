@@ -15,13 +15,6 @@ export function AccountProvider({ children }) {
       const data = await getAccount();
       setAccount(data);
       setError("");
-      if (data?.email) {
-        try {
-          localStorage.setItem("hris_actor_email", data.email);
-        } catch {
-          /* storage unavailable */
-        }
-      }
       return data;
     } catch (err) {
       setError(err.message || "Couldn't load account information.");

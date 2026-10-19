@@ -54,7 +54,7 @@
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: 14px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--card-shadow);
   overflow: hidden;
   z-index: 1000;
 }
@@ -110,7 +110,7 @@
   font-family: Arial, sans-serif;
   font-size: 12px;
   font-weight: 600;
-  color: #15803d;
+  color: var(--success-color);
   white-space: nowrap;
 }
 
@@ -118,15 +118,15 @@
   position: relative;
   display: inline-flex;
   align-items: stretch;
-  border: 1px solid #bbf7d0;
+  border: 1px solid var(--success-bg);
   border-radius: 999px;
-  background: #f0fdf4;
+  background: var(--success-bg);
   transition: border-color 0.3s ease;
 }
 
 .employees-sort-group:hover,
 .employees-sort-group:focus-within {
-  border-color: #16a34a;
+  border-color: var(--success-color);
 }
 
 .employees-sort-control .filter-dropdown {
@@ -140,7 +140,7 @@
   border: none;
   border-radius: 0;
   background: transparent;
-  color: #15803d;
+  color: var(--success-color);
   font-family: Arial, sans-serif;
   font-size: 12px;
   font-weight: 600;
@@ -158,10 +158,10 @@
   align-self: stretch;
   padding: 0 10px;
   border: none;
-  border-left: 1px solid #bbf7d0;
+  border-left: 1px solid var(--success-bg);
   border-radius: 0 999px 999px 0;
   background: transparent;
-  color: #15803d;
+  color: var(--success-color);
   font-family: Arial, sans-serif;
   font-size: 12px;
   font-weight: 600;
@@ -172,8 +172,8 @@
 }
 
 .employees-sort-dir:hover {
-  background: #dcfce7;
-  color: #15803d;
+  background: var(--success-bg);
+  color: var(--success-color);
 }
 
 .employee-th-sortable {
@@ -192,7 +192,7 @@
 
 .employee-th-sortable:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px rgba(37, 99, 235, 0.35);
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
 .employee-th-sortable.employee-th-sorted,

@@ -4,6 +4,11 @@
 
 :root {
 
+    /* ROOT PALETTE — Neutral: very light gray-blue page, white cards, navy text, one blue accent.
+       Semantic success / warning / error colours are shared across the
+       light and dark families and are never re-tinted per theme. */
+
+
     /* ==========================================
        FONT
     ========================================== */
@@ -12,15 +17,16 @@
 
     --font-size: 14px;
 
+
     /* ==========================================
        BACKGROUNDS
     ========================================== */
 
-    --bg-primary: #f4f7fb;
+    --bg-primary: #f4f6f9;
 
     --bg-secondary: #ffffff;
 
-    --bg-tertiary: #f4fdff;
+    --bg-tertiary: #eef1f5;
 
 
     /* ==========================================
@@ -31,7 +37,7 @@
 
     --text-secondary: #475569;
 
-    --text-muted: #64748b;
+    --text-muted: #5d6b7e;
 
 
     /* ==========================================
@@ -40,49 +46,34 @@
 
     --border-color: #e2e8f0;
 
-    --border-light: #e5e7eb;
+    --border-light: #edf1f6;
 
 
     /* ==========================================
        CARDS / SHADOWS
     ========================================== */
 
-    --card-shadow:
-        0 8px 20px
-        rgba(
-            15,
-            23,
-            42,
-            0.06
-        );
+    --card-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
 
-
-    --card-shadow-hover:
-        0 14px 30px
-        rgba(
-            15,
-            23,
-            42,
-            0.10
-        );
+    --card-shadow-hover: 0 14px 30px rgba(15, 23, 42, 0.10);
 
 
     /* ==========================================
        HOVER
     ========================================== */
 
-    --hover-bg: #eff6ff;
+    --hover-bg: #f1f5f9;
 
 
     /* ==========================================
        INPUTS
     ========================================== */
 
-    --input-bg: #f7f8fa;
+    --input-bg: #f8fafc;
 
     --input-border: #cbd5e1;
 
-    --input-placeholder: #888780;
+    --input-placeholder: #64748b;
 
 
     /* ==========================================
@@ -93,42 +84,36 @@
 
     --primary-hover: #1d4ed8;
 
-    --primary-light: #dbeafe;
+    --primary-light: #e8f1fe;
 
 
     /* ==========================================
        SIDEBAR
     ========================================== */
 
-    --sidebar-bg: #edf7fc;
+    --sidebar-bg: #eef2f7;
 
     --sidebar-text: #475569;
 
-    --sidebar-hover: #f1f5f9;
+    --sidebar-hover: #e3e9f1;
 
-    --sidebar-shadow:
-        rgba(
-            0,
-            0,
-            0,
-            0.05
-        );
+    --sidebar-shadow: rgba(15, 23, 42, 0.05);
 
 
     /* ==========================================
        LOGOUT
     ========================================== */
 
-    --logout-color: #dc2626;
+    --logout-color: #b91c1c;
 
-    --logout-hover: #b91c1c;
+    --logout-hover: #991b1b;
 
 
     /* ==========================================
        SCROLLBAR
     ========================================== */
 
-    --scrollbar-track: #f1f5f9;
+    --scrollbar-track: #eef1f5;
 
     --scrollbar-thumb: #cbd5e1;
 
@@ -139,43 +124,54 @@
        STATUS COLORS
     ========================================== */
 
-    --success-color: #16a34a;
+    --success-color: #15803d;
 
     --success-bg: #dcfce7;
 
-    --warning-color: #d97706;
+    --warning-color: #a3480a;
 
-    --warning-bg: #fef3c7;
+    --warning-bg: #fdf0d5;
 
-    --danger-color: #dc2626;
+    --danger-color: #c62828;
 
-    --danger-bg: #fee2e2;
+    --danger-bg: #fbe3e3;
 
     --info-color: #2563eb;
 
-    --info-bg: #dbeafe;
+    --info-bg: #e8f1fe;
 
 
     /* ==========================================
        OVERLAY
     ========================================== */
 
-    --overlay-bg:
-        rgba(
-            15,
-            23,
-            42,
-            0.18
-        );
+    --overlay-bg: rgba(15, 23, 42, 0.24);
 
 
     /* ==========================================
        NOTIFICATION
     ========================================== */
 
-    --notification-badge: #dc2626;
+    --notification-badge: #c62828;
 
-    --notification-unread: #eff6ff;
+    --notification-unread: #e8f1fe;
+
+
+    /* ==========================================
+       ACCENT CONTRAST / INTERACTION
+    ========================================== */
+
+    --on-accent: #ffffff;
+
+    --danger-hover: #a61b1b;
+
+    --success-hover: #116232;
+
+    --focus-ring: rgba(37, 99, 235, 0.35);
+
+    --disabled-bg: #eef1f5;
+
+    --disabled-text: #7c8798;
 
 }
 
@@ -187,107 +183,91 @@
 
 :root[data-theme="dark"] {
 
+    /* DARK PALETTE — Charcoal: fully neutral gray surfaces with one soft sky-blue accent.
+       Semantic success / warning / error colours are shared across the
+       light and dark families and are never re-tinted per theme. */
+
+
     /* ==========================================
        BACKGROUNDS
     ========================================== */
 
-    --bg-primary: #0f172a;
+    --bg-primary: #202225;
 
-    --bg-secondary: #1e293b;
+    --bg-secondary: #2a2d31;
 
-    --bg-tertiary: #273449;
+    --bg-tertiary: #33373b;
 
 
     /* ==========================================
        TEXT
     ========================================== */
 
-    --text-primary: #f8fafc;
+    --text-primary: #f3f5f7;
 
-    --text-secondary: #cbd5e1;
+    --text-secondary: #ced3d8;
 
-    --text-muted: #94a3b8;
+    --text-muted: #a6adb4;
 
 
     /* ==========================================
        BORDERS
     ========================================== */
 
-    --border-color: #334155;
+    --border-color: #3d4147;
 
-    --border-light: #334155;
+    --border-light: #34383d;
 
 
     /* ==========================================
        CARDS / SHADOWS
     ========================================== */
 
-    --card-shadow:
-        0 8px 20px
-        rgba(
-            0,
-            0,
-            0,
-            0.25
-        );
+    --card-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 
-
-    --card-shadow-hover:
-        0 14px 30px
-        rgba(
-            0,
-            0,
-            0,
-            0.35
-        );
+    --card-shadow-hover: 0 14px 30px rgba(0, 0, 0, 0.45);
 
 
     /* ==========================================
        HOVER
     ========================================== */
 
-    --hover-bg: #334155;
+    --hover-bg: #363a3f;
 
 
     /* ==========================================
        INPUTS
     ========================================== */
 
-    --input-bg: #1e293b;
+    --input-bg: #2a2d31;
 
-    --input-border: #475569;
+    --input-border: #454a51;
 
-    --input-placeholder: #94a3b8;
+    --input-placeholder: #a6adb4;
 
 
     /* ==========================================
        PRIMARY COLOR
     ========================================== */
 
-    --primary-color: #60a5fa;
+    --primary-color: #9ec5ff;
 
-    --primary-hover: #3b82f6;
+    --primary-hover: #bcd6ff;
 
-    --primary-light: #1e3a8a;
+    --primary-light: #2b3b55;
 
 
     /* ==========================================
        SIDEBAR
     ========================================== */
 
-    --sidebar-bg: #172235;
+    --sidebar-bg: #1b1d20;
 
-    --sidebar-text: #cbd5e1;
+    --sidebar-text: #ced3d8;
 
-    --sidebar-hover: #26364d;
+    --sidebar-hover: #2a2d31;
 
-    --sidebar-shadow:
-        rgba(
-            0,
-            0,
-            0,
-            0.25
-        );
+    --sidebar-shadow: rgba(0, 0, 0, 0.40);
 
 
     /* ==========================================
@@ -296,18 +276,18 @@
 
     --logout-color: #f87171;
 
-    --logout-hover: #ef4444;
+    --logout-hover: #fca5a5;
 
 
     /* ==========================================
        SCROLLBAR
     ========================================== */
 
-    --scrollbar-track: #172033;
+    --scrollbar-track: #232629;
 
-    --scrollbar-thumb: #475569;
+    --scrollbar-thumb: #454a51;
 
-    --scrollbar-thumb-hover: #64748b;
+    --scrollbar-thumb-hover: #5b6168;
 
 
     /* ==========================================
@@ -316,41 +296,52 @@
 
     --success-color: #4ade80;
 
-    --success-bg: #14532d;
+    --success-bg: #0f2f1d;
 
-    --warning-color: #fbbf24;
+    --warning-color: #fcd34d;
 
-    --warning-bg: #78350f;
+    --warning-bg: #3a2a08;
 
-    --danger-color: #f87171;
+    --danger-color: #fca5a5;
 
-    --danger-bg: #7f1d1d;
+    --danger-bg: #4a1414;
 
-    --info-color: #60a5fa;
+    --info-color: #9ec5ff;
 
-    --info-bg: #1e3a8a;
+    --info-bg: #2b3b55;
 
 
     /* ==========================================
        OVERLAY
     ========================================== */
 
-    --overlay-bg:
-        rgba(
-            0,
-            0,
-            0,
-            0.45
-        );
+    --overlay-bg: rgba(0, 0, 0, 0.60);
 
 
     /* ==========================================
        NOTIFICATION
     ========================================== */
 
-    --notification-badge: #ef4444;
+    --notification-badge: #f87171;
 
-    --notification-unread: #26364d;
+    --notification-unread: #2b3b55;
+
+
+    /* ==========================================
+       ACCENT CONTRAST / INTERACTION
+    ========================================== */
+
+    --on-accent: #14171b;
+
+    --danger-hover: #ffc9c9;
+
+    --success-hover: #86efac;
+
+    --focus-ring: rgba(158, 197, 255, 0.42);
+
+    --disabled-bg: #33373b;
+
+    --disabled-text: #8b9299;
 
 }
 
@@ -361,54 +352,166 @@
 
 :root[data-theme="blue"] {
 
-    --bg-primary: #f0f5ff;
-    --bg-secondary: #ffffff;
-    --bg-tertiary: #e8f0fe;
+    /* BLUE PALETTE — Pale blue page, blue-tinted sidebar and surfaces, one deeper blue accent.
+       Semantic success / warning / error colours are shared across the
+       light and dark families and are never re-tinted per theme. */
 
-    --text-primary: #0c1b3a;
-    --text-secondary: #3b5998;
-    --text-muted: #6b83b8;
 
-    --border-color: #c7d7f5;
-    --border-light: #d5e1f7;
+    /* ==========================================
+       BACKGROUNDS
+    ========================================== */
 
-    --card-shadow: 0 8px 20px rgba(30, 64, 175, 0.06);
-    --card-shadow-hover: 0 14px 30px rgba(30, 64, 175, 0.10);
+    --bg-primary: #dfe9f9;
 
-    --hover-bg: #e0ecff;
+    --bg-secondary: #f6faff;
 
-    --input-bg: #f5f8ff;
-    --input-border: #b8ceed;
-    --input-placeholder: #8da4cc;
+    --bg-tertiary: #cfe0f7;
 
-    --primary-color: #2563eb;
-    --primary-hover: #1d4ed8;
-    --primary-light: #dbeafe;
 
-    --sidebar-bg: #e6eefc;
-    --sidebar-text: #3b5998;
-    --sidebar-hover: #d4e2f8;
-    --sidebar-shadow: rgba(30, 64, 175, 0.05);
+    /* ==========================================
+       TEXT
+    ========================================== */
 
-    --logout-color: #dc2626;
-    --logout-hover: #b91c1c;
+    --text-primary: #0b2545;
 
-    --scrollbar-track: #e8f0fe;
-    --scrollbar-thumb: #b8ceed;
-    --scrollbar-thumb-hover: #8da4cc;
+    --text-secondary: #2f4c76;
 
-    --success-color: #16a34a;
+    --text-muted: #48628a;
+
+
+    /* ==========================================
+       BORDERS
+    ========================================== */
+
+    --border-color: #aec8ec;
+
+    --border-light: #c6d9f3;
+
+
+    /* ==========================================
+       CARDS / SHADOWS
+    ========================================== */
+
+    --card-shadow: 0 8px 20px rgba(30, 64, 175, 0.08);
+
+    --card-shadow-hover: 0 14px 30px rgba(30, 64, 175, 0.12);
+
+
+    /* ==========================================
+       HOVER
+    ========================================== */
+
+    --hover-bg: #d7e4f8;
+
+
+    /* ==========================================
+       INPUTS
+    ========================================== */
+
+    --input-bg: #f2f7ff;
+
+    --input-border: #aec8ec;
+
+    --input-placeholder: #4f6889;
+
+
+    /* ==========================================
+       PRIMARY COLOR
+    ========================================== */
+
+    --primary-color: #1d4ed8;
+
+    --primary-hover: #1e40af;
+
+    --primary-light: #cfe0fb;
+
+
+    /* ==========================================
+       SIDEBAR
+    ========================================== */
+
+    --sidebar-bg: #c9dbf5;
+
+    --sidebar-text: #2f4c76;
+
+    --sidebar-hover: #bad0f1;
+
+    --sidebar-shadow: rgba(30, 64, 175, 0.08);
+
+
+    /* ==========================================
+       LOGOUT
+    ========================================== */
+
+    --logout-color: #b91c1c;
+
+    --logout-hover: #991b1b;
+
+
+    /* ==========================================
+       SCROLLBAR
+    ========================================== */
+
+    --scrollbar-track: #cfe0f7;
+
+    --scrollbar-thumb: #aec8ec;
+
+    --scrollbar-thumb-hover: #86a6d8;
+
+
+    /* ==========================================
+       STATUS COLORS
+    ========================================== */
+
+    --success-color: #15803d;
+
     --success-bg: #dcfce7;
-    --warning-color: #d97706;
-    --warning-bg: #fef3c7;
-    --danger-color: #dc2626;
-    --danger-bg: #fee2e2;
-    --info-color: #2563eb;
-    --info-bg: #dbeafe;
 
-    --overlay-bg: rgba(12, 27, 58, 0.18);
-    --notification-badge: #dc2626;
-    --notification-unread: #e0ecff;
+    --warning-color: #a3480a;
+
+    --warning-bg: #fdf0d5;
+
+    --danger-color: #c62828;
+
+    --danger-bg: #fbe3e3;
+
+    --info-color: #1d4ed8;
+
+    --info-bg: #cfe0fb;
+
+
+    /* ==========================================
+       OVERLAY
+    ========================================== */
+
+    --overlay-bg: rgba(11, 37, 69, 0.24);
+
+
+    /* ==========================================
+       NOTIFICATION
+    ========================================== */
+
+    --notification-badge: #c62828;
+
+    --notification-unread: #cfe0fb;
+
+
+    /* ==========================================
+       ACCENT CONTRAST / INTERACTION
+    ========================================== */
+
+    --on-accent: #ffffff;
+
+    --danger-hover: #a61b1b;
+
+    --success-hover: #116232;
+
+    --focus-ring: rgba(29, 78, 216, 0.35);
+
+    --disabled-bg: #cfe0f7;
+
+    --disabled-text: #6a7fa3;
+
 }
 
 
@@ -418,54 +521,166 @@
 
 :root[data-theme="midnight"] {
 
-    --bg-primary: #0a0e1a;
-    --bg-secondary: #111827;
-    --bg-tertiary: #1a2236;
+    /* MIDNIGHT PALETTE — Deep navy surfaces with one restrained periwinkle accent.
+       Semantic success / warning / error colours are shared across the
+       light and dark families and are never re-tinted per theme. */
 
-    --text-primary: #e2e8f0;
-    --text-secondary: #94a3b8;
-    --text-muted: #64748b;
 
-    --border-color: #1e2d4a;
-    --border-light: #253352;
+    /* ==========================================
+       BACKGROUNDS
+    ========================================== */
 
-    --card-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
-    --card-shadow-hover: 0 14px 30px rgba(0, 0, 0, 0.50);
+    --bg-primary: #050a14;
 
-    --hover-bg: #1e2d4a;
+    --bg-secondary: #0c1424;
 
-    --input-bg: #111827;
-    --input-border: #2a3a5c;
-    --input-placeholder: #64748b;
+    --bg-tertiary: #15203a;
+
+
+    /* ==========================================
+       TEXT
+    ========================================== */
+
+    --text-primary: #e8eef8;
+
+    --text-secondary: #b0bdd0;
+
+    --text-muted: #8595ae;
+
+
+    /* ==========================================
+       BORDERS
+    ========================================== */
+
+    --border-color: #22304e;
+
+    --border-light: #1a2540;
+
+
+    /* ==========================================
+       CARDS / SHADOWS
+    ========================================== */
+
+    --card-shadow: 0 8px 20px rgba(2, 6, 16, 0.45);
+
+    --card-shadow-hover: 0 14px 30px rgba(2, 6, 16, 0.60);
+
+
+    /* ==========================================
+       HOVER
+    ========================================== */
+
+    --hover-bg: #16213c;
+
+
+    /* ==========================================
+       INPUTS
+    ========================================== */
+
+    --input-bg: #0c1424;
+
+    --input-border: #2b3b5e;
+
+    --input-placeholder: #8595ae;
+
+
+    /* ==========================================
+       PRIMARY COLOR
+    ========================================== */
 
     --primary-color: #818cf8;
-    --primary-hover: #6366f1;
+
+    --primary-hover: #a5b3fb;
+
     --primary-light: #1e1b4b;
 
-    --sidebar-bg: #0d1220;
-    --sidebar-text: #94a3b8;
-    --sidebar-hover: #1a2540;
-    --sidebar-shadow: rgba(0, 0, 0, 0.35);
+
+    /* ==========================================
+       SIDEBAR
+    ========================================== */
+
+    --sidebar-bg: #060b18;
+
+    --sidebar-text: #b0bdd0;
+
+    --sidebar-hover: #15203a;
+
+    --sidebar-shadow: rgba(0, 0, 0, 0.45);
+
+
+    /* ==========================================
+       LOGOUT
+    ========================================== */
 
     --logout-color: #f87171;
-    --logout-hover: #ef4444;
 
-    --scrollbar-track: #0d1220;
-    --scrollbar-thumb: #2a3a5c;
-    --scrollbar-thumb-hover: #3b5078;
+    --logout-hover: #fca5a5;
+
+
+    /* ==========================================
+       SCROLLBAR
+    ========================================== */
+
+    --scrollbar-track: #0b1220;
+
+    --scrollbar-thumb: #2b3b5e;
+
+    --scrollbar-thumb-hover: #3d5178;
+
+
+    /* ==========================================
+       STATUS COLORS
+    ========================================== */
 
     --success-color: #4ade80;
-    --success-bg: #052e16;
-    --warning-color: #fbbf24;
-    --warning-bg: #713f12;
-    --danger-color: #f87171;
-    --danger-bg: #450a0a;
-    --info-color: #818cf8;
-    --info-bg: #8c8ba1;
 
-    --overlay-bg: rgba(0, 0, 0, 0.60);
-    --notification-badge: #ef4444;
-    --notification-unread: #1a2540;
+    --success-bg: #0f2f1d;
+
+    --warning-color: #fcd34d;
+
+    --warning-bg: #3a2a08;
+
+    --danger-color: #fca5a5;
+
+    --danger-bg: #4a1414;
+
+    --info-color: #818cf8;
+
+    --info-bg: #1e1b4b;
+
+
+    /* ==========================================
+       OVERLAY
+    ========================================== */
+
+    --overlay-bg: rgba(2, 6, 16, 0.66);
+
+
+    /* ==========================================
+       NOTIFICATION
+    ========================================== */
+
+    --notification-badge: #f87171;
+
+    --notification-unread: #1e1b4b;
+
+
+    /* ==========================================
+       ACCENT CONTRAST / INTERACTION
+    ========================================== */
+
+    --on-accent: #050912;
+
+    --danger-hover: #ffc9c9;
+
+    --success-hover: #86efac;
+
+    --focus-ring: rgba(129, 140, 248, 0.42);
+
+    --disabled-bg: #15203a;
+
+    --disabled-text: #75859e;
+
 }
 
 
@@ -475,54 +690,166 @@
 
 :root[data-theme="forest"] {
 
-    --bg-primary: #f0faf4;
+    /* FOREST PALETTE — Muted sage page and sidebar with one restrained forest-green accent.
+       Semantic success / warning / error colours are shared across the
+       light and dark families and are never re-tinted per theme. */
+
+
+    /* ==========================================
+       BACKGROUNDS
+    ========================================== */
+
+    --bg-primary: #f2f5f1;
+
     --bg-secondary: #ffffff;
-    --bg-tertiary: #e6f5ec;
 
-    --text-primary: #0a2e1c;
-    --text-secondary: #3d6b52;
-    --text-muted: #5f8f74;
+    --bg-tertiary: #e7ede5;
 
-    --border-color: #c1e0cd;
-    --border-light: #d0ebda;
 
-    --card-shadow: 0 8px 20px rgba(22, 101, 52, 0.06);
-    --card-shadow-hover: 0 14px 30px rgba(22, 101, 52, 0.10);
+    /* ==========================================
+       TEXT
+    ========================================== */
 
-    --hover-bg: #d4f0de;
+    --text-primary: #16261c;
 
-    --input-bg: #f4faf7;
-    --input-border: #b0d4c0;
-    --input-placeholder: #7aaa92;
+    --text-secondary: #41544a;
 
-    --primary-color: #16a34a;
-    --primary-hover: #15803d;
-    --primary-light: #dcfce7;
+    --text-muted: #566b5b;
 
-    --sidebar-bg: #e2f3e8;
-    --sidebar-text: #3d6b52;
-    --sidebar-hover: #d0ebda;
-    --sidebar-shadow: rgba(22, 101, 52, 0.05);
 
-    --logout-color: #dc2626;
-    --logout-hover: #b91c1c;
+    /* ==========================================
+       BORDERS
+    ========================================== */
 
-    --scrollbar-track: #e6f5ec;
-    --scrollbar-thumb: #b0d4c0;
-    --scrollbar-thumb-hover: #7aaa92;
+    --border-color: #d3ded1;
 
-    --success-color: #16a34a;
+    --border-light: #e2eae0;
+
+
+    /* ==========================================
+       CARDS / SHADOWS
+    ========================================== */
+
+    --card-shadow: 0 8px 20px rgba(35, 60, 45, 0.06);
+
+    --card-shadow-hover: 0 14px 30px rgba(35, 60, 45, 0.10);
+
+
+    /* ==========================================
+       HOVER
+    ========================================== */
+
+    --hover-bg: #eaf1e7;
+
+
+    /* ==========================================
+       INPUTS
+    ========================================== */
+
+    --input-bg: #f8faf7;
+
+    --input-border: #c4d3c1;
+
+    --input-placeholder: #5c7161;
+
+
+    /* ==========================================
+       PRIMARY COLOR
+    ========================================== */
+
+    --primary-color: #2c6e49;
+
+    --primary-hover: #235639;
+
+    --primary-light: #dfede3;
+
+
+    /* ==========================================
+       SIDEBAR
+    ========================================== */
+
+    --sidebar-bg: #e4ebe1;
+
+    --sidebar-text: #44574a;
+
+    --sidebar-hover: #d6e0d3;
+
+    --sidebar-shadow: rgba(35, 60, 45, 0.05);
+
+
+    /* ==========================================
+       LOGOUT
+    ========================================== */
+
+    --logout-color: #b91c1c;
+
+    --logout-hover: #991b1b;
+
+
+    /* ==========================================
+       SCROLLBAR
+    ========================================== */
+
+    --scrollbar-track: #e7ede5;
+
+    --scrollbar-thumb: #c4d3c1;
+
+    --scrollbar-thumb-hover: #98ac95;
+
+
+    /* ==========================================
+       STATUS COLORS
+    ========================================== */
+
+    --success-color: #15803d;
+
     --success-bg: #dcfce7;
-    --warning-color: #d97706;
-    --warning-bg: #fef3c7;
-    --danger-color: #dc2626;
-    --danger-bg: #fee2e2;
-    --info-color: #16a34a;
-    --info-bg: #dcfce7;
 
-    --overlay-bg: rgba(10, 46, 28, 0.18);
-    --notification-badge: #dc2626;
-    --notification-unread: #d4f0de;
+    --warning-color: #a3480a;
+
+    --warning-bg: #fdf0d5;
+
+    --danger-color: #c62828;
+
+    --danger-bg: #fbe3e3;
+
+    --info-color: #2c6e49;
+
+    --info-bg: #dfede3;
+
+
+    /* ==========================================
+       OVERLAY
+    ========================================== */
+
+    --overlay-bg: rgba(22, 38, 28, 0.24);
+
+
+    /* ==========================================
+       NOTIFICATION
+    ========================================== */
+
+    --notification-badge: #c62828;
+
+    --notification-unread: #dfede3;
+
+
+    /* ==========================================
+       ACCENT CONTRAST / INTERACTION
+    ========================================== */
+
+    --on-accent: #ffffff;
+
+    --danger-hover: #a61b1b;
+
+    --success-hover: #116232;
+
+    --focus-ring: rgba(44, 110, 73, 0.32);
+
+    --disabled-bg: #e7ede5;
+
+    --disabled-text: #71857a;
+
 }
 
 
@@ -532,54 +859,166 @@
 
 :root[data-theme="royal"] {
 
-    --bg-primary: #f5f0ff;
+    /* ROYAL PALETTE — Soft lavender surfaces with one restrained purple accent.
+       Semantic success / warning / error colours are shared across the
+       light and dark families and are never re-tinted per theme. */
+
+
+    /* ==========================================
+       BACKGROUNDS
+    ========================================== */
+
+    --bg-primary: #f6f3fb;
+
     --bg-secondary: #ffffff;
-    --bg-tertiary: #ede5ff;
 
-    --text-primary: #1a0a3e;
-    --text-secondary: #5b4a8a;
-    --text-muted: #7e6daa;
+    --bg-tertiary: #ede7f7;
 
-    --border-color: #d4c5f0;
-    --border-light: #e0d4f5;
 
-    --card-shadow: 0 8px 20px rgba(91, 58, 201, 0.06);
-    --card-shadow-hover: 0 14px 30px rgba(91, 58, 201, 0.10);
+    /* ==========================================
+       TEXT
+    ========================================== */
 
-    --hover-bg: #e8deff;
+    --text-primary: #241a3d;
 
-    --input-bg: #f8f4ff;
-    --input-border: #c7b5e8;
-    --input-placeholder: #9a88c0;
+    --text-secondary: #52436f;
 
-    --primary-color: #7c3aed;
-    --primary-hover: #6d28d9;
-    --primary-light: #ede9fe;
+    --text-muted: #6b5c89;
 
-    --sidebar-bg: #ede5ff;
-    --sidebar-text: #5b4a8a;
-    --sidebar-hover: #ddd2f7;
-    --sidebar-shadow: rgba(91, 58, 201, 0.05);
 
-    --logout-color: #dc2626;
-    --logout-hover: #b91c1c;
+    /* ==========================================
+       BORDERS
+    ========================================== */
 
-    --scrollbar-track: #ede5ff;
-    --scrollbar-thumb: #c7b5e8;
-    --scrollbar-thumb-hover: #9a88c0;
+    --border-color: #dcd2ee;
 
-    --success-color: #16a34a;
+    --border-light: #e9e2f5;
+
+
+    /* ==========================================
+       CARDS / SHADOWS
+    ========================================== */
+
+    --card-shadow: 0 8px 20px rgba(60, 40, 110, 0.06);
+
+    --card-shadow-hover: 0 14px 30px rgba(60, 40, 110, 0.10);
+
+
+    /* ==========================================
+       HOVER
+    ========================================== */
+
+    --hover-bg: #f0eaf9;
+
+
+    /* ==========================================
+       INPUTS
+    ========================================== */
+
+    --input-bg: #faf7fe;
+
+    --input-border: #cfc2e6;
+
+    --input-placeholder: #6b5c89;
+
+
+    /* ==========================================
+       PRIMARY COLOR
+    ========================================== */
+
+    --primary-color: #6d4ac4;
+
+    --primary-hover: #5a3aa6;
+
+    --primary-light: #e9e1f8;
+
+
+    /* ==========================================
+       SIDEBAR
+    ========================================== */
+
+    --sidebar-bg: #ebe4f7;
+
+    --sidebar-text: #52436f;
+
+    --sidebar-hover: #ddd3f0;
+
+    --sidebar-shadow: rgba(60, 40, 110, 0.05);
+
+
+    /* ==========================================
+       LOGOUT
+    ========================================== */
+
+    --logout-color: #b91c1c;
+
+    --logout-hover: #991b1b;
+
+
+    /* ==========================================
+       SCROLLBAR
+    ========================================== */
+
+    --scrollbar-track: #ede7f7;
+
+    --scrollbar-thumb: #cfc2e6;
+
+    --scrollbar-thumb-hover: #a896cb;
+
+
+    /* ==========================================
+       STATUS COLORS
+    ========================================== */
+
+    --success-color: #15803d;
+
     --success-bg: #dcfce7;
-    --warning-color: #d97706;
-    --warning-bg: #fef3c7;
-    --danger-color: #dc2626;
-    --danger-bg: #fee2e2;
-    --info-color: #7c3aed;
-    --info-bg: #ede9fe;
 
-    --overlay-bg: rgba(26, 10, 62, 0.18);
-    --notification-badge: #dc2626;
-    --notification-unread: #e8deff;
+    --warning-color: #a3480a;
+
+    --warning-bg: #fdf0d5;
+
+    --danger-color: #c62828;
+
+    --danger-bg: #fbe3e3;
+
+    --info-color: #6d4ac4;
+
+    --info-bg: #e9e1f8;
+
+
+    /* ==========================================
+       OVERLAY
+    ========================================== */
+
+    --overlay-bg: rgba(36, 26, 61, 0.24);
+
+
+    /* ==========================================
+       NOTIFICATION
+    ========================================== */
+
+    --notification-badge: #c62828;
+
+    --notification-unread: #e9e1f8;
+
+
+    /* ==========================================
+       ACCENT CONTRAST / INTERACTION
+    ========================================== */
+
+    --on-accent: #ffffff;
+
+    --danger-hover: #a61b1b;
+
+    --success-hover: #116232;
+
+    --focus-ring: rgba(109, 74, 196, 0.32);
+
+    --disabled-bg: #ede7f7;
+
+    --disabled-text: #8a7ba6;
+
 }
 
 

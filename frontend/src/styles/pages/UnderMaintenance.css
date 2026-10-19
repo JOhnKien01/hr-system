@@ -134,9 +134,9 @@
        from the theme so the badge remains recognizable.
     */
 
-    background: #fff5d8;
+    background: var(--warning-bg);
 
-    color: #c48800;
+    color: var(--warning-color);
 
     font-size: 0.78rem;
 
@@ -206,7 +206,7 @@
 
     background: var(--primary-color);
 
-    color: #ffffff;
+    color: var(--on-accent);
 
     font-size: 0.95rem;
 
@@ -223,7 +223,7 @@
 
 .maintenance-btn:hover {
 
-    background: #1d4ed8;
+    background: var(--primary-hover);
 
     transform: translateY(-3px);
 
@@ -242,17 +242,6 @@
 
     transform:
         translateY(-1px);
-}
-
-
-/* ==========================================
-   DARK MODE BUTTON
-========================================== */
-
-:root[data-theme="dark"]
-.maintenance-btn:hover {
-
-    background: #3b82f6;
 }
 
 

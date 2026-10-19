@@ -1,4 +1,5 @@
 import { apiFetch } from "../utils/logger";
+import { getActorEmail } from "./historyApi";
 
 const API_URL = import.meta.env.VITE_API_URL?.trim();
 
@@ -11,12 +12,14 @@ const API_URL = import.meta.env.VITE_API_URL?.trim();
 // fallback is NOT real security — password verification only happens server-side.
 const ME_URL = `${API_URL}/auth/me`;
 const UPDATE_URL = `${API_URL}/account/update-profile`;
+const CHANGE_PASSWORD_URL = `${API_URL}/account/change-password`;
 const LOCAL_PROFILE_KEY = "hris_account_profile";
 
 const DEFAULT_PROFILE = {
   firstName: "",
   middleName: "",
   lastName: "",
+  userName: "",
   email: "",
   phone: "",
   position: "",
@@ -35,6 +38,7 @@ function normalizeAccount(raw) {
     firstName: source.firstName ?? source.first_name ?? "",
     middleName: source.middleName ?? source.middle_name ?? "",
     lastName: source.lastName ?? source.last_name ?? "",
+    userName: source.userName ?? source.username ?? "",
     email: source.email ?? "",
     phone: source.phone ?? source.contactNumber ?? source.contact_number ?? "",
     position: source.position ?? "",
@@ -65,12 +69,20 @@ function isBackendUnavailable(response, error) {
   return response.status === 404 || response.status === 501;
 }
 
+// The account email IS the sign-in email — one identity, so Account Settings
+// can never drift from the actor recorded in the audit trail. Only overrides
+// when someone has actually signed in; otherwise the stored value stands.
+function withActorEmail(account) {
+  const email = getActorEmail();
+  return email ? { ...account, email } : account;
+}
+
 export async function getAccount() {
   if (API_URL) {
     try {
       const response = await apiFetch(ME_URL, { headers: authHeaders() });
       if (response.ok) {
-        const account = normalizeAccount(await response.json());
+        const account = withActorEmail(normalizeAccount(await response.json()));
         writeLocalProfile(account);
         return account;
       }
@@ -82,17 +94,20 @@ export async function getAccount() {
       if (err instanceof Error && err.message.startsWith("Couldn't load")) throw err;
     }
   }
-  return readLocalProfile() || { ...DEFAULT_PROFILE };
+  return withActorEmail(readLocalProfile() || { ...DEFAULT_PROFILE });
 }
 
 export async function updateAccount(payload) {
   const profile = normalizeAccount(payload);
+  // The login email is deliberately NOT part of this payload: it is an
+  // authentication identity, changed only through loginEmailApi with backend
+  // verification. The ordinary profile API must never move it.
   const body = {
     currentPassword: payload.currentPassword,
     firstName: profile.firstName,
     middleName: profile.middleName,
     lastName: profile.lastName,
-    email: profile.email,
+    userName: profile.userName,
     phone: profile.phone,
     position: profile.position,
     office: profile.office,
@@ -106,7 +121,7 @@ export async function updateAccount(payload) {
         body: JSON.stringify(body),
       });
       if (response.ok) {
-        const saved = normalizeAccount(await response.json());
+        const saved = withActorEmail(normalizeAccount(await response.json()));
         writeLocalProfile(saved);
         return saved;
       }
@@ -122,8 +137,43 @@ export async function updateAccount(payload) {
   }
 
   // Local fallback: password was captured for the future endpoint but cannot
-  // be verified here — never persisted, never logged.
-  const saved = { ...profile };
+  // be verified here — never persisted, never logged. The login email is
+  // re-derived from the sign-in identity so the cache can never move it.
+  const saved = withActorEmail({ ...profile });
   writeLocalProfile(saved);
   return saved;
+}
+
+export async function changePassword({ currentPassword, newPassword }) {
+  if (!API_URL) {
+    const err = new Error("Password change endpoint is not configured.");
+    err.code = "missing_endpoint";
+    throw err;
+  }
+  try {
+    const response = await apiFetch(CHANGE_PASSWORD_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    if (response.ok) {
+      const data = await response.json();
+      return data;
+    }
+    if (response.status === 401) {
+      const data = await response.json().catch(() => ({}));
+      const err = new Error(data.error || data.message || "Current password is incorrect or session expired.");
+      err.code = "auth_error";
+      throw err;
+    }
+    const data = await response.json().catch(() => ({}));
+    const err = new Error(data.error || data.message || `Password change failed (${response.status}).`);
+    err.code = "api_error";
+    err.status = response.status;
+    throw err;
+  } catch (err) {
+    if (err.code === "missing_endpoint") throw err;
+    if (err.code === "auth_error") throw err;
+    throw err;
+  }
 }

@@ -62,6 +62,8 @@ export default function ArchivePage() {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [selectedContractIds, setSelectedContractIds] = useState(new Set());
   const [batchRestoring, setBatchRestoring] = useState(false);
+  // Bulk restore asks for confirmation before touching any record.
+  const [showBulkRestoreDialog, setShowBulkRestoreDialog] = useState(false);
 
   const [restoreResult, setRestoreResult] = useState(null);
 
@@ -228,6 +230,18 @@ export default function ArchivePage() {
     }
   };
 
+  // ── BULK RESTORE CONFIRMATION — same restore handlers as before, but the
+  // dialog now stands between the toolbar button and the API call. ──
+  const bulkRestoreCount = isEmployeeTab ? selectedIds.size : selectedContractIds.size;
+
+  const handleBulkRestoreConfirm = async () => {
+    if (isEmployeeTab) await confirmBatchRestore();
+    else await confirmContractBatchRestore();
+    // Both handlers swallow their own errors (alert) and flip `batchRestoring`
+    // off, so closing here can never fire the same restore twice.
+    setShowBulkRestoreDialog(false);
+  };
+
   // ── RESTORE — both tabs flip the server-side state back to Active. ──
   const confirmRestore = async () => {
     if (!recordToRestore) return;
@@ -241,7 +255,7 @@ export default function ArchivePage() {
       setRefreshKey((k) => k + 1);
 
       setRecordToRestore(null);
-      setRestoreResult(target.full_name || "The record");
+      setRestoreResult(`${target.full_name || "The record"} has been returned to the active list.`);
     } catch (err) {
       setRecordToRestore(null);
       setRestoreResult(null);
@@ -397,30 +411,8 @@ export default function ArchivePage() {
             )}
           </div>
 
-          {isEmployeeTab && hasSelection && (
-            <div className="archive-toolbar-actions">
-              <span className="archive-selection-count">
-                {selectedIds.size} selected
-              </span>
-              <button
-                type="button"
-                className="archive-btn archive-btn-primary"
-                onClick={confirmBatchRestore}
-                disabled={batchRestoring}
-              >
-                <RotateCcw size={14} className={batchRestoring ? "archive-spin" : undefined} />
-                Restore {selectedIds.size}
-              </button>
-              <button
-                type="button"
-                className="archive-btn archive-btn-ghost"
-                onClick={() => setSelectedIds(new Set())}
-              >
-                <X size={13} />
-                Clear
-              </button>
-            </div>
-          )}
+          {/* Bulk actions live ONLY in the floating bottom bar below —
+              never duplicated beside the search field. */}
 
           <SortDropdown
             options={sortOptions}
@@ -440,7 +432,7 @@ export default function ArchivePage() {
                 icon: RotateCcw,
                 label: "Restore",
                 className: "bulk-bar-archive-btn",
-                onClick: confirmBatchRestore,
+                onClick: () => setShowBulkRestoreDialog(true),
               },
             ]}
           />
@@ -456,7 +448,7 @@ export default function ArchivePage() {
                 icon: RotateCcw,
                 label: "Restore",
                 className: "bulk-bar-archive-btn",
-                onClick: confirmContractBatchRestore,
+                onClick: () => setShowBulkRestoreDialog(true),
               },
             ]}
           />
@@ -548,7 +540,36 @@ export default function ArchivePage() {
         onCancel={() => setRecordToRestore(null)}
       />
 
-      
+      {/* =====================================================
+          RESTORE CONFIRMATION (bulk) — same component and
+          type-to-confirm pattern as the single restore above,
+          so bulk actions can never fire without confirmation.
+      ===================================================== */}
+
+      <ArchiveConfirmDialog
+        open={showBulkRestoreDialog}
+        count={bulkRestoreCount}
+        itemLabel="archived record"
+        itemLabelPlural="archived records"
+        title={
+          bulkRestoreCount === 1
+            ? "Restore this record?"
+            : `Restore these ${bulkRestoreCount} records?`
+        }
+        bodyText={
+          `The ${bulkRestoreCount} selected ${
+            bulkRestoreCount === 1 ? "record" : "records"
+          } will be returned to their appropriate active lists.`
+        }
+        confirmWord="restore"
+        confirmLabel="Confirm Restore"
+        badgeLabel="RESTORE"
+        busyLabel="Restoring…"
+        actionType="restore"
+        busy={batchRestoring}
+        onConfirm={handleBulkRestoreConfirm}
+        onCancel={() => setShowBulkRestoreDialog(false)}
+      />
 
       {/* =====================================================
           RESTORE RESULT
@@ -557,7 +578,7 @@ export default function ArchivePage() {
       <SuccessModal
         open={Boolean(restoreResult)}
         title="Record Restored"
-        message={`${restoreResult} has been returned to the active list.`}
+        message={restoreResult || ""}
         autoCloseMs={2000}
         onClose={() => setRestoreResult(null)}
       />

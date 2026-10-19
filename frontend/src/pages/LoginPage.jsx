@@ -1,4 +1,4 @@
-import {useNavigate} from "react-router-dom";
+import {useNavigate, useLocation} from "react-router-dom";
 import { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Eye, EyeOff, Mail, Lock } from "lucide-react";
@@ -8,7 +8,11 @@ import {Link} from "react-router-dom";
 import { setActor, recordSystemLog } from "../api/historyApi";
 
 export default function EmployeeLogin() {
-  const [email, setEmail] = useState("admin@gmail.com");
+  const location = useLocation();
+
+  // Prefilled with the address just registered (handed over in router state by
+  // Register). Whatever is signed in here becomes the account's login email.
+  const [email, setEmail] = useState(location.state?.email || "admin@gmail.com");
   const [password, setPassword] = useState("admin123");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");

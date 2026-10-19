@@ -13,10 +13,10 @@
   align-items: center;
   gap: 7px;
   padding: 10px 16px;
-  border: 1px solid #1769AA;
+  border: 1px solid var(--primary-color);
   border-radius: 20px;
-  background: #FFFFFF;
-  color: #1769AA;
+  background: var(--bg-secondary);
+  color: var(--primary-color);
   font-family: Arial, sans-serif;
   font-size: 14px;
   font-weight: 500;
@@ -29,9 +29,9 @@
 }
 
 .export-menu-trigger:hover {
-  background: #EAF3FA;
-  border-color: #1769AA;
-  color: #1769AA;
+  background: var(--primary-light);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
 }
 
 .export-menu-chevron {
@@ -52,7 +52,7 @@
   background: var(--bg-secondary, #ffffff);
   border: 1px solid var(--border-color, #dfe3ea);
   border-radius: 14px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--card-shadow);
   z-index: 1000;
 }
 
@@ -78,7 +78,7 @@
   display: inline-flex;
   align-items: center;
   margin-top: 1px;
-  color: #185fa5;
+  color: var(--primary-color);
 }
 
 .export-menu-item-text {
@@ -170,12 +170,12 @@
 }
 
 .export-menu-scope-option:hover {
-  border-color: #185fa5;
-  color: #185fa5;
+  border-color: var(--primary-color);
+  color: var(--primary-color);
 }
 
 .export-menu-scope-option.active {
-  background: #185fa5;
-  border-color: #185fa5;
-  color: #ffffff;
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: var(--on-accent);
 }

@@ -58,8 +58,8 @@
     align-items: center;
     padding: 7px 12px;
     border-radius: 999px;
-    background: #dbeafe;
-    color: #1d4ed8;
+    background: var(--info-bg);
+    color: var(--info-color);
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -72,7 +72,7 @@
     justify-content: center;
     padding: 8px 12px;
     border-radius: 999px;
-    background: #f3f4f6;
+    background: var(--bg-tertiary);
     border: 1px solid var(--border-color);
     color: var(--text-primary);
     font-size: 11px;
@@ -87,10 +87,10 @@
     align-items: center;
     justify-content: center;
     padding: 8px 14px;
-    border: 1px solid #2563eb;
+    border: 1px solid var(--primary-color);
     border-radius: 8px;
     background: transparent;
-    color: #2563eb;
+    color: var(--primary-color);
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
@@ -98,24 +98,24 @@
 }
 
 .suspension-action-button:hover {
-    background: #2563eb;
-    color: #ffffff;
-    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
+    background: var(--primary-color);
+    color: var(--on-accent);
+    box-shadow: 0 4px 10px var(--focus-ring);
 }
 
 .suspension-remove-button {
     padding: 8px 14px;
-    border: 1px solid #c2410c;
+    border: 1px solid var(--warning-color);
     border-radius: 8px;
     background: transparent;
-    color: #c2410c;
+    color: var(--warning-color);
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
 }
 
 .suspension-remove-button:hover {
-    background: #fff7ed;
+    background: var(--warning-bg);
 }
 
 
@@ -226,7 +226,7 @@
 }
 
 .suspension-remarks-input:focus {
-    border-color: #2563eb;
+    border-color: var(--primary-color);
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
@@ -315,8 +315,8 @@
 
     border-radius: 999px;
 
-    background: #dbeafe;
-    color: #1d4ed8;
+    background: var(--info-bg);
+    color: var(--info-color);
 
     font-size: 11px;
     font-weight: 700;
@@ -461,24 +461,24 @@
 /* ONGOING */
 
 .suspension-status-ongoing {
-    background: #dbeafe;
-    color: #1d4ed8;
+    background: var(--info-bg);
+    color: var(--info-color);
 }
 
 
 /* COMPLETED */
 
 .suspension-status-completed {
-    background: #dcfce7;
-    color: #15803d;
+    background: var(--success-bg);
+    color: var(--success-color);
 }
 
 
 /* NO RECORD */
 
 .suspension-status-no-record {
-    background: #f3f4f6;
-    color: #6b7280;
+    background: var(--bg-tertiary);
+    color: var(--text-muted);
 }
 
 
@@ -549,12 +549,12 @@
    ========================= */
 
 .suspension-status-removed {
-    background: #fee2e2;
-    color: #b91c1c;
+    background: var(--danger-bg);
+    color: var(--danger-color);
 }
 
 .suspension-history-row-removed td {
-    color: #9ca3af;
+    color: var(--text-muted);
     text-decoration: line-through;
     text-decoration-color: rgba(156, 163, 175, 0.55);
 }
