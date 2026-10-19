@@ -9,7 +9,7 @@ import LoadStateMessage from "../components/LoadStateMessage";
 import EmptyState from "../components/EmptyState";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 
-import { Users, UserCheck, Briefcase, TrendingUp, X } from "lucide-react";
+import { Users, UserCheck, Briefcase, Search, TrendingUp, X } from "lucide-react";
 
 // Builds display initials from first + last name ("Juan Dela Cruz" -> "JD").
 // Falls back to the full name (first + last token) when the split fields are
@@ -51,6 +51,11 @@ const genderColors = {
 const getStatusColor = (label) => statusColors[label] || "#6b7280";
 const getGenderColor = (label) => genderColors[label] || "#6b7280";
 
+// Plantilla code shown on each vacancy row, e.g. OSEC-DOTrB-123-456-2024.
+// The row and the search filter share it so they can never drift apart.
+const getVacancyCode = (position) =>
+  `${position.office_code || "OSEC-DOTrB"}-${position.position_code}-${position.item_number}-${position.plantilla_year}`;
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const recentPromotionsRef = useRef(null);
@@ -58,6 +63,7 @@ export default function Dashboard() {
   const [vacantPositions, setVacantPositions] = useState([]);
   const [vacantPositionsLoading, setVacantPositionsLoading] = useState(false);
   const [vacantPositionsError, setVacantPositionsError] = useState(null);
+  const [vacantSearch, setVacantSearch] = useState("");
 
   const [statistics, setStatistics] = useState({
     totalEmployees: 0,
@@ -95,6 +101,8 @@ export default function Dashboard() {
 
   const openVacantPositions = () => {
     setActiveDialog("vacancies");
+    // Every visit starts from the full list, never the last search.
+    setVacantSearch("");
     loadVacantPositions();
   };
 
@@ -174,6 +182,8 @@ export default function Dashboard() {
       },
     ],
   };
+
+  const genderTotal = gender.reduce((sum, item) => sum + item.count, 0);
 
   const genderChart = {
     labels: gender.map((item) => item.label),
@@ -265,6 +275,21 @@ export default function Dashboard() {
       },
     },
   };
+
+  // Vacant-position search runs client-side: the dialog already holds the
+  // whole list from getDropdownOptions(). Matches the position title as well
+  // as the plantilla code and the unit/place it belongs to.
+  const vacancyQuery = vacantSearch.trim().toLowerCase();
+  const visibleVacantPositions = vacancyQuery
+    ? vacantPositions.filter((position) =>
+        [
+          position.position_title,
+          position.operating_unit_name,
+          position.plantilla_place_name,
+          getVacancyCode(position),
+        ].some((value) => value?.toLowerCase().includes(vacancyQuery)),
+      )
+    : vacantPositions;
 
   return (
     <>
@@ -483,46 +508,50 @@ export default function Dashboard() {
                   <span>Male vs. Female</span>
                 </div>
                 <div className="chart-container gender-chart-container">
-                  <Doughnut
-                    data={genderChart}
-                    options={{
-                      responsive: true,
-                      maintainAspectRatio: false,
-                      plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                          enabled: true,
-                          backgroundColor: "#1f2937",
-                          titleColor: "#ffffff",
-                          bodyColor: "#ffffff",
-                          padding: 12,
-                          cornerRadius: 8,
-                          titleFont: { family: "Arial", size: 13, weight: "bold" },
-                          bodyFont: { family: "Arial", size: 12 },
-                          callbacks: {
-                            label: (context) => {
-                              const value = context.raw;
-                              const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                              const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-                              return `${context.label}: ${value} (${percentage}%)`;
+                  {genderTotal > 0 ? (
+                    <Doughnut
+                      data={genderChart}
+                      options={{
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                          legend: { display: false },
+                          tooltip: {
+                            enabled: true,
+                            backgroundColor: "#1f2937",
+                            titleColor: "#ffffff",
+                            bodyColor: "#ffffff",
+                            padding: 12,
+                            cornerRadius: 8,
+                            titleFont: { family: "Arial", size: 13, weight: "bold" },
+                            bodyFont: { family: "Arial", size: 12 },
+                            callbacks: {
+                              label: (context) => {
+                                const value = context.raw;
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                                return `${context.label}: ${value} (${percentage}%)`;
+                              },
                             },
                           },
                         },
-                      },
-                    }}
-                  />
+                      }}
+                    />
+                  ) : (
+                    <div className="cos-jo-empty">No records</div>
+                  )}
                 </div>
                 <div className="chart-details">
                   <div className="chart-total">
                     <span className="total-label">Total Employees</span>
-                    <span className="total-value">{gender.reduce((sum, item) => sum + item.count, 0)}</span>
+                    <span className="total-value">{genderTotal}</span>
                   </div>
                   <div className="chart-breakdown">
                     {gender.map((item) => (
                       <div key={item.label} className="breakdown-item" style={{ "--item-color": getGenderColor(item.label) }}>
                         <span className="breakdown-dot" />
                         <span className="breakdown-label">{item.label}</span>
-                        <span className="breakdown-value">{item.count} ({(item.count / gender.reduce((s, i) => s + i.count, 0) * 100).toFixed(1)}%)</span>
+                        <span className="breakdown-value">{item.count} ({genderTotal > 0 ? (item.count / genderTotal * 100).toFixed(1) : "0.0"}%)</span>
                       </div>
                     ))}
                   </div>
@@ -644,52 +673,98 @@ export default function Dashboard() {
                   </button>
                 </div>
               ) : (
-                <div className="dashboard-vacancy-list">
-                  {vacantPositionsLoading ? (
-                    <LoadStateMessage
-                      variant="loading"
-                      title="Loading vacant positions..."
-                    />
-                  ) : vacantPositionsError ? (
-                    <div className="dashboard-vacancy-error">
+                <>
+                  {/* Search sits above the list and only appears once there
+                      is something to filter. */}
+                  {!vacantPositionsLoading &&
+                    !vacantPositionsError &&
+                    vacantPositions.length > 0 && (
+                      <div className="dashboard-vacancy-search">
+                        <div className="dashboard-vacancy-search-field">
+                          <Search
+                            size={16}
+                            className="dashboard-vacancy-search-icon"
+                            aria-hidden="true"
+                          />
+
+                          <input
+                            type="text"
+                            className="dashboard-vacancy-search-input"
+                            placeholder="Search vacant positions"
+                            aria-label="Search vacant positions"
+                            value={vacantSearch}
+                            onChange={(event) =>
+                              setVacantSearch(event.target.value)
+                            }
+                          />
+
+                          {vacantSearch && (
+                            <button
+                              type="button"
+                              className="dashboard-vacancy-search-clear"
+                              aria-label="Clear search"
+                              onClick={() => setVacantSearch("")}
+                            >
+                              <X size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                  <div className="dashboard-vacancy-list">
+                    {vacantPositionsLoading ? (
                       <LoadStateMessage
-                        variant="error"
-                        title="Couldn't load vacant positions"
-                        detail={vacantPositionsError}
+                        variant="loading"
+                        title="Loading vacant positions..."
                       />
-                      <button
-                        type="button"
-                        onClick={loadVacantPositions}
-                      >
-                        Try again
-                      </button>
-                    </div>
-                  ) : vacantPositions.length === 0 ? (
-                    <EmptyState
-                      icon={Briefcase}
-                      title="No vacant positions."
-                      compact
-                    />
-                  ) : (
-                    <ul>
-                      {vacantPositions.map((position) => (
-                        <li key={position.plantilla_id}>
-                          <div>
-                            <strong>{position.position_title}</strong>
-                            <span>
-                              {position.operating_unit_name ||
-                                position.plantilla_place_name ||
-                                "Assignment not specified"}
+                    ) : vacantPositionsError ? (
+                      <div className="dashboard-vacancy-error">
+                        <LoadStateMessage
+                          variant="error"
+                          title="Couldn't load vacant positions"
+                          detail={vacantPositionsError}
+                        />
+                        <button
+                          type="button"
+                          onClick={loadVacantPositions}
+                        >
+                          Try again
+                        </button>
+                      </div>
+                    ) : vacantPositions.length === 0 ? (
+                      <EmptyState
+                        icon={Briefcase}
+                        title="No vacant positions."
+                        compact
+                      />
+                    ) : visibleVacantPositions.length === 0 ? (
+                      <EmptyState
+                        icon={Search}
+                        title="No vacant positions match your search."
+                        compact
+                      />
+                    ) : (
+                      <ul>
+                        {visibleVacantPositions.map((position) => (
+                          <li key={position.plantilla_id}>
+                            <div>
+                              <strong>{position.position_title}</strong>
+                              <span>
+                                {position.operating_unit_name ||
+                                  position.plantilla_place_name ||
+                                  "Assignment not specified"}
+                              </span>
+                            </div>
+                            <span className="dashboard-vacancy-code">
+                              {getVacancyCode(position)}
                             </span>
-                          </div>
-                          <span className="dashboard-vacancy-code">
-                            {`${position.office_code || "OSEC-DOTrB"}-${position.position_code}-${position.item_number}-${position.plantilla_year}`}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </>
               )}
             </section>
           </div>,

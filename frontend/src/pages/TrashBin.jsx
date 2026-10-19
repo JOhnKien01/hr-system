@@ -107,6 +107,8 @@ export default function TrashBin() {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [selectedContractIds, setSelectedContractIds] = useState(new Set());
   const [batchRestoring, setBatchRestoring] = useState(false);
+  // Bulk restore asks for confirmation before touching any record.
+  const [showBulkRestoreDialog, setShowBulkRestoreDialog] = useState(false);
 
   // Bulk cleanup (empty all / older than N days / custom date)
   const [showCleanupDialog, setShowCleanupDialog] = useState(false);
@@ -292,6 +294,18 @@ export default function TrashBin() {
     }
   };
 
+  // ── BULK RESTORE CONFIRMATION — same restore handlers as before, but the
+  // dialog now stands between the toolbar button and the API call. ──
+  const bulkRestoreCount = isEmployeeTab ? selectedIds.size : selectedContractIds.size;
+
+  const handleBulkRestoreConfirm = async () => {
+    if (isEmployeeTab) await confirmBatchRestore();
+    else await confirmContractBatchRestore();
+    // Both handlers swallow their own errors (alert) and flip `batchRestoring`
+    // off, so closing here can never fire the same restore twice.
+    setShowBulkRestoreDialog(false);
+  };
+
   // ── RESTORE — Trash → Active (returns to its original page) ──
   const confirmRestore = async () => {
     if (!recordToRestore) return;
@@ -467,55 +481,8 @@ export default function TrashBin() {
             )}
           </div>
 
-          {isEmployeeTab && hasSelection && (
-            <div className="archive-toolbar-actions">
-              <span className="archive-selection-count">
-                {selectedIds.size} selected
-              </span>
-              <button
-                type="button"
-                className="archive-btn archive-btn-primary"
-                onClick={confirmBatchRestore}
-                disabled={batchRestoring}
-              >
-                <RotateCcw size={14} className={batchRestoring ? "archive-spin" : undefined} />
-                Restore {selectedIds.size}
-              </button>
-              <button
-                type="button"
-                className="archive-btn archive-btn-ghost"
-                onClick={() => setSelectedIds(new Set())}
-              >
-                <X size={13} />
-                Clear
-              </button>
-            </div>
-          )}
-
-          {!isEmployeeTab && selectedContractIds.size > 0 && (
-            <div className="archive-toolbar-actions">
-              <span className="archive-selection-count">
-                {selectedContractIds.size} selected
-              </span>
-              <button
-                type="button"
-                className="archive-btn archive-btn-primary"
-                onClick={confirmContractBatchRestore}
-                disabled={batchRestoring}
-              >
-                <RotateCcw size={14} className={batchRestoring ? "archive-spin" : undefined} />
-                Restore {selectedContractIds.size}
-              </button>
-              <button
-                type="button"
-                className="archive-btn archive-btn-ghost"
-                onClick={() => setSelectedContractIds(new Set())}
-              >
-                <X size={13} />
-                Clear
-              </button>
-            </div>
-          )}
+          {/* Bulk actions live ONLY in the floating bottom bar below —
+              never duplicated beside the search field. */}
 
           <SortDropdown
             options={sortOptions}
@@ -535,7 +502,7 @@ export default function TrashBin() {
                 icon: RotateCcw,
                 label: "Restore",
                 className: "bulk-bar-archive-btn",
-                onClick: confirmBatchRestore,
+                onClick: () => setShowBulkRestoreDialog(true),
               },
             ]}
           />
@@ -551,7 +518,7 @@ export default function TrashBin() {
                 icon: RotateCcw,
                 label: "Restore",
                 className: "bulk-bar-archive-btn",
-                onClick: confirmContractBatchRestore,
+                onClick: () => setShowBulkRestoreDialog(true),
               },
             ]}
           />
@@ -583,7 +550,7 @@ export default function TrashBin() {
               variant="trash"
               onRestore={(record) => setRecordToRestore(record)}
               onDelete={(record) => setRecordToPurge(record)}
-              deleteLabel="Delete forever"
+              deleteLabel="Delete Permanently"
               selectedIds={selectedIds}
               onToggleSelect={handleToggleSelect}
               onToggleSelectAll={handleToggleSelectAll}
@@ -644,6 +611,37 @@ export default function TrashBin() {
         onCancel={() => setRecordToRestore(null)}
       />
 
+      {/* =====================================================
+          RESTORE CONFIRMATION (bulk) — same component and
+          type-to-confirm pattern as the single restore above,
+          so bulk actions can never fire without confirmation.
+      ===================================================== */}
+
+      <ArchiveConfirmDialog
+        open={showBulkRestoreDialog}
+        count={bulkRestoreCount}
+        itemLabel="trashed record"
+        itemLabelPlural="trashed records"
+        title={
+          bulkRestoreCount === 1
+            ? "Restore this record?"
+            : `Restore these ${bulkRestoreCount} records?`
+        }
+        bodyText={
+          `The ${bulkRestoreCount} selected ${
+            bulkRestoreCount === 1 ? "record" : "records"
+          } will be returned to their appropriate active or archived lists.`
+        }
+        confirmWord="restore"
+        confirmLabel="Confirm Restore"
+        badgeLabel="RESTORE"
+        busyLabel="Restoring…"
+        actionType="restore"
+        busy={batchRestoring}
+        onConfirm={handleBulkRestoreConfirm}
+        onCancel={() => setShowBulkRestoreDialog(false)}
+      />
+
       
 
       {/* =====================================================
@@ -666,7 +664,7 @@ export default function TrashBin() {
             : ""
         }
         confirmWord="delete"
-        confirmLabel="Delete Forever"
+        confirmLabel="Delete Permanently"
         busyLabel="Deleting…"
         actionType="delete"
         busy={purging}

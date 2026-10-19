@@ -149,7 +149,7 @@ export default function DropdownCard({
       </div>
 
       {error && (
-        <div style={{ color: "#A32D2D", fontSize: 13, padding: "0 12px 8px" }}>
+        <div style={{ color: "var(--danger-color)", fontSize: 13, padding: "0 12px 8px" }}>
           {error}
         </div>
       )}

@@ -16,43 +16,43 @@ import "../styles/components/ArchiveConfirmDialog.css";
 const ACTION_CONFIG = {
   restore: {
     icon: RotateCcw,
-    accent: "#16a34a",
-    accentBg: "#dcfce7",
-    iconBg: "#dcfce7",
-    iconColor: "#16a34a",
-    confirmBg: "#16a34a",
-    confirmHover: "#15803d",
-    confirmBorder: "#16a34a",
+    accent: "var(--success-color)",
+    accentBg: "var(--success-bg)",
+    iconBg: "var(--success-bg)",
+    iconColor: "var(--success-color)",
+    confirmBg: "var(--success-color)",
+    confirmHover: "var(--success-hover)",
+    confirmBorder: "var(--success-color)",
   },
   delete: {
     icon: Trash2,
-    accent: "#dc2626",
-    accentBg: "#fee2e2",
-    iconBg: "#fee2e2",
-    iconColor: "#dc2626",
-    confirmBg: "#dc2626",
-    confirmHover: "#b91c1c",
-    confirmBorder: "#dc2626",
+    accent: "var(--danger-color)",
+    accentBg: "var(--danger-bg)",
+    iconBg: "var(--danger-bg)",
+    iconColor: "var(--danger-color)",
+    confirmBg: "var(--danger-color)",
+    confirmHover: "var(--danger-hover)",
+    confirmBorder: "var(--danger-color)",
   },
   archive: {
     icon: Archive,
-    accent: "#d97706",
-    accentBg: "#fef3c7",
-    iconBg: "#fef3c7",
-    iconColor: "#d97706",
-    confirmBg: "#d97706",
-    confirmHover: "#b45309",
-    confirmBorder: "#d97706",
+    accent: "var(--warning-color)",
+    accentBg: "var(--warning-bg)",
+    iconBg: "var(--warning-bg)",
+    iconColor: "var(--warning-color)",
+    confirmBg: "var(--warning-color)",
+    confirmHover: "var(--warning-color)",
+    confirmBorder: "var(--warning-color)",
   },
   warning: {
     icon: AlertTriangle,
-    accent: "#d97706",
-    accentBg: "#fef3c7",
-    iconBg: "#fef3c7",
-    iconColor: "#d97706",
-    confirmBg: "#d97706",
-    confirmHover: "#b45309",
-    confirmBorder: "#d97706",
+    accent: "var(--warning-color)",
+    accentBg: "var(--warning-bg)",
+    iconBg: "var(--warning-bg)",
+    iconColor: "var(--warning-color)",
+    confirmBg: "var(--warning-color)",
+    confirmHover: "var(--warning-color)",
+    confirmBorder: "var(--warning-color)",
   },
 };
 
@@ -231,8 +231,8 @@ export default function ArchiveConfirmDialog({
             autoComplete="off"
             spellCheck="false"
             style={{
-              borderColor: typedValue ? (isConfirmed ? config.accent : "#d97706") : undefined,
-              boxShadow: isConfirmed ? `0 0 0 3px ${config.accent}20` : undefined,
+              borderColor: typedValue ? (isConfirmed ? config.accent : "var(--warning-color)") : undefined,
+              boxShadow: isConfirmed ? `0 0 0 3px color-mix(in srgb, ${config.accent} 13%, transparent)` : undefined,
             }}
           />
 
@@ -265,8 +265,8 @@ export default function ArchiveConfirmDialog({
             style={{
               background: isConfirmed ? config.confirmBg : undefined,
               borderColor: isConfirmed ? config.confirmBorder : undefined,
-              color: isConfirmed ? "#fff" : undefined,
-              boxShadow: isConfirmed ? `0 4px 14px ${config.accent}33` : undefined,
+              color: isConfirmed ? "var(--on-accent)" : undefined,
+              boxShadow: isConfirmed ? `0 4px 14px color-mix(in srgb, ${config.accent} 25%, transparent)` : undefined,
             }}
           >
             {busy ? busyLabel : confirmLabel}

@@ -778,7 +778,9 @@
 
 .history-record-toggle {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) 118px 20px;
+  /* Column 3 sizes to the exact date + time line ("October 17, 2026 ·
+     04:56 AM") so it never collides with the narrative or the chevron. */
+  grid-template-columns: 26px minmax(0, 1fr) auto 20px;
   align-items: start;
 
   gap: 10px;
@@ -915,9 +917,10 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 2px;
 
-  padding-top: 1px;
+  /* Match the chevron's vertical centering so the single timestamp line
+     sits on the same axis instead of clinging to the row's top edge. */
+  align-self: center;
 
   text-align: right;
 }
@@ -928,15 +931,11 @@
 
   font-variant-numeric: tabular-nums;
 
+  /* "October 17, 2026 · 04:56 AM" stays on one line in the timestamp
+     column instead of wrapping into the narrative. */
+  white-space: nowrap;
+
   color: var(--text-primary);
-}
-
-.history-record-elapsed {
-  font-size: 11px;
-
-  font-variant-numeric: tabular-nums;
-
-  color: var(--text-muted);
 }
 
 /* ── Disclosure ─────────────────────────────────────────── */
@@ -1062,7 +1061,7 @@
 
   color: var(--text-secondary);
 
-  font-family: ui-monospace, Consolas, "Courier New", monospace;
+  font-family: Arial, sans-serif;
   font-size: 11px;
 }
 
@@ -1115,7 +1114,7 @@
 
 /* Monospace code value for recorded action. */
 .history-detail-code {
-  font-family: ui-monospace, Consolas, "Courier New", monospace;
+  font-family: Arial, sans-serif;
   font-size: 11.5px;
   font-weight: 500;
 
@@ -1180,7 +1179,7 @@
 
 .history-severity-warning {
   background: var(--warning-bg);
-  color: #b91c1c;
+  color: var(--warning-color);
 }
 
 .history-severity-error {
@@ -1199,13 +1198,15 @@
 }
 
 .history-category-official {
+  /* theme-independent: translucent tinted badge, no token for a 12% wash */
   background: rgba(71, 85, 105, 0.12);
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .history-category-contract {
+  /* theme-independent: translucent tinted badge, no token for a 12% wash */
   background: rgba(37, 99, 235, 0.12);
-  color: #2563eb;
+  color: var(--primary-color);
 }
 
 .history-method-badge {
@@ -1215,7 +1216,7 @@
   border-radius: 4px;
   font-size: 11px;
   font-weight: 700;
-  font-family: ui-monospace, Consolas, "Courier New", monospace;
+  font-family: Arial, sans-serif;
 }
 
 .history-method-post {
@@ -1292,7 +1293,7 @@
 }
 
 .history-flag-method {
-  font-family: ui-monospace, Consolas, "Courier New", monospace;
+  font-family: Arial, sans-serif;
   letter-spacing: 0.04em;
 }
 
@@ -1398,7 +1399,7 @@
 .history-page-num.active {
   background: var(--primary-color);
   border-color: var(--primary-color);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .history-page-numbers {
@@ -1555,9 +1556,6 @@
 
     flex-direction: row;
     align-items: baseline;
-    gap: 8px;
-
-    padding-top: 0;
 
     text-align: left;
   }
