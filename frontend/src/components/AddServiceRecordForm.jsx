@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { FileUp, Flag, Plus, Trash2, X } from "lucide-react";
+import { Flag, Plus, Trash2, X } from "lucide-react";
 
 import { getDropdownOptions } from "../api/employeeApi";
 import { parseServiceRecordText } from "../utils/serviceRecordImport";
@@ -351,25 +351,6 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
     };
   }, []);
 
-  const handleFileImport = (event) => {
-    const file = event.target.files?.[0];
-
-    if (!file) return;
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      handleImportText(String(reader.result || ""));
-    };
-
-    reader.onerror = () => {
-      setError("Could not read that file.");
-    };
-
-    reader.readAsText(file);
-    event.target.value = "";
-  };
-
   const removeRecord = (rowIndex) => {
     setRows((previous) =>
       previous.filter((_, index) => index !== rowIndex)
@@ -561,24 +542,6 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
                 title="Copy a table from Excel or Google Sheets, then press Ctrl+V inside this window"
               >
               </span>
-
-              <label
-                className="previous-service-import-button"
-                title="Upload a CSV with columns: From, To, Designation, Status, Salary, Station, W/O Pay, Date/Cause"
-              >
-                <FileUp size={15} />
-                CSV Import
-
-                <input
-                  type="file"
-                  accept=".csv,text/csv,text/plain"
-                  onClick={(event) =>
-                    event.stopPropagation()
-                  }
-                  onChange={handleFileImport}
-                  hidden
-                />
-              </label>
 
               <button
                 type="button"
