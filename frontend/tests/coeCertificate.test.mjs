@@ -8,7 +8,6 @@ import {
   computeCoeLayout,
   computeIssuedPositions,
   fitText,
-  centerIn,
   getPronoun,
   properCaseName,
   formatRequesterName,
@@ -17,6 +16,7 @@ import {
   formatThousands,
   createCertificateValues,
 } from "../src/utils/generateCOE.js";
+import { layoutParagraph } from "../src/utils/certificateFlow.js";
 
 // Stub width model: 0.5em average glyph — deterministic, font-independent.
 const widthOf = (text, size) => String(text).length * size * 0.5;
@@ -77,22 +77,16 @@ test("computeCoeLayout places values in the current template's blanks", async ()
   const widthOf = await realWidthOf();
   const layout = computeCoeLayout(widthOf);
 
-  // Name blank is derived from the sentence: after "that " (x=187.82 +
-  // its measured width) up to the "is " run at x=451.06 — no hardcoded
-  // blank x-coordinate. Both bounds pull in by the 3pt clearance pad so
-  // long names never abut "that" or "is". The combined prefix + name is
-  // CENTERED inside them.
-  const thatEnd = 187.82 + widthOf("that ", 12);
-  assert.ok(Math.abs(layout.name.start - (thatEnd + 3)) < 1e-6);
-  assert.equal(layout.name.end, 451.06 - 3);
-  assert.equal(layout.name.y, 591.19);
-  const centered = centerIn(
-    "Ms. Evelyn Sapuy Dela Rosa", layout.name.start, layout.name.end, widthOf
-  );
-  assert.ok(centered.x >= layout.name.start);
-  assert.ok(
-    centered.x + widthOf(centered.text, centered.size) <= layout.name.end
-  );
+  // Intro paragraph: the whole "THIS IS TO CERTIFY that …" block is drawn
+  // as one flowing paragraph, so the sentence reflows around the name.
+  assert.equal(layout.intro.x, 72.02);
+  assert.equal(layout.intro.right, 523.4);
+  assert.equal(layout.intro.y, 591.19);
+  assert.equal(layout.intro.lineHeight, 13.8);
+  assert.equal(layout.intro.maxLines, 3);
+  // The cover erases the template's two static intro lines (591.19 / 577.39).
+  assert.equal(layout.intro.cover.y, 573.5);
+  assert.ok(layout.intro.cover.height >= 26);
 
   // Detail values: after the colon at 288.1, inside the right margin 523.
   assert.ok(layout.valueX >= 288.1 + widthOf(":", 12));
@@ -156,43 +150,115 @@ test("computeIssuedPositions spaces day, month and year at sentence size", async
   assert.ok(p2.year.x + widthOf(p2.year.text, 12) <= 523.4);
 });
 
-test("name stays centered inside the blank for every title and name length", async () => {
+test("the intro paragraph reflows around the name instead of a fixed slot", async () => {
   const widthOf = await realWidthOf();
-  const { start, end } = computeCoeLayout(widthOf).name;
+  const measure = (text, size, bold) => widthOf(text, size);
+  const layout = computeCoeLayout(widthOf);
 
-  // Short, medium and long names across all three civil titles: the drawn
-  // midpoint must equal the blank line's midpoint, always inside the rect.
-  for (const title of ["Mr.", "Mrs.", "Ms."]) {
-    for (const name of [
-      "Juan Dela Cruz",
-      "Evelyn Sapuy Dela Rosa",
-      "Maria Bernadette Santiago",
-    ]) {
-      const text = `${title} ${properCaseName(name)}`;
-      const placed = centerIn(text, start, end, widthOf);
-      const w = widthOf(placed.text, placed.size);
+  const words = [];
+  const push = (text, bold, group = null) =>
+    text
+      .split(/\s+/)
+      .filter(Boolean)
+      .forEach((word) => words.push({ text: word, bold, group }));
 
-      assert.ok(
-        Math.abs(placed.x + w / 2 - (start + end) / 2) < 1e-6,
-        `not centered: ${text}`
-      );
-      assert.ok(placed.x >= start, `touches "that ": ${text}`);
-      assert.ok(placed.x + w <= end, `touches "is ": ${text}`);
-    }
-  }
+  push("THIS IS TO CERTIFY that", false);
+  push("Ms. Evelyn Sapuy Dela Rosa", true, "blank");
+  push("is an employee of the Department of Transportation", false);
 
-  // Overlong name: shrinks (then ellipsizes if needed), still centered,
-  // still inside the blank — never overlapping the sentence runs.
-  const long = centerIn(
+  const { lines, size } = layoutParagraph(words, {
+    x: layout.intro.x,
+    right: layout.intro.right,
+    size: 12,
+    measure,
+    maxLines: layout.intro.maxLines,
+  });
+
+  // The name is an inline word of the paragraph, not a separate slot: it
+  // sits on the first line right after "that".
+  const firstLine = lines[0].map((word) => word.text).join(" ");
+  assert.ok(firstLine.startsWith("THIS IS TO CERTIFY that Ms. Evelyn"));
+  assert.ok(firstLine.includes("is an employee"));
+
+  // Every line stays inside the right margin.
+  lines.forEach((line) => {
+    const lineWidth = line.reduce(
+      (sum, word, index) =>
+        sum + widthOf(word.text, size) + (index ? widthOf(" ", size) : 0),
+      0
+    );
+    assert.ok(layout.intro.x + lineWidth <= layout.intro.right + 1e-6);
+  });
+
+  // A long name pushes the rest of the sentence onto the next line
+  // instead of overlapping it.
+  const longWords = [];
+  const pushLong = (text, bold, group = null) =>
+    text
+      .split(/\s+/)
+      .filter(Boolean)
+      .forEach((word) => longWords.push({ text: word, bold, group }));
+
+  pushLong("THIS IS TO CERTIFY that", false);
+  pushLong(
     "Ms. Maria Bernadette Santiago y Dela Cruz-Santos",
-    start, end, widthOf
+    true,
+    "blank"
   );
-  const longWidth = widthOf(long.text, long.size);
-  assert.ok(long.size < 12);
-  assert.ok(
-    Math.abs(long.x + longWidth / 2 - (start + end) / 2) < 1e-6
+  pushLong("is an employee of the Department of Transportation", false);
+
+  const long = layoutParagraph(longWords, {
+    x: layout.intro.x,
+    right: layout.intro.right,
+    size: 12,
+    measure,
+    maxLines: layout.intro.maxLines,
+  });
+
+  assert.ok(long.lines.length > 1, "long name should wrap");
+  assert.ok(long.size >= 8);
+});
+
+test("the paragraph wraps word by word — no glued phrases", async () => {
+  const widthOf = await realWidthOf();
+  const measure = (text, size) => widthOf(text, size);
+
+  const words = [];
+  const push = (text) =>
+    text
+      .split(/\s+/)
+      .filter(Boolean)
+      .forEach((word) => words.push({ text: word, bold: false }));
+
+  push("THIS IS TO CERTIFY that Mr. Juan Dela Cruz is an employee of the");
+  push("Department of Transportation \u2013 CAR.");
+  push("Below are the details of his employment:");
+
+  const { lines } = layoutParagraph(words, {
+    x: 72.02,
+    right: 523.4,
+    size: 12,
+    measure,
+  });
+
+  // Every line is filled to the margin (within a word width) and the
+  // break falls between words — nothing is glued, so "of" / "the" /
+  // "Department" may land on different lines.
+  lines.forEach((line) => {
+    const text = line.map((word) => word.text).join(" ");
+    const lineWidth = line.reduce(
+      (sum, word, index) =>
+        sum + widthOf(word.text, 12) + (index ? widthOf(" ", 12) : 0),
+      0
+    );
+    assert.ok(lineWidth <= 523.4 - 72.02 + 1e-6, `overflow: ${text}`);
+  });
+
+  // The words are in reading order across the lines.
+  assert.equal(
+    lines.flat().map((word) => word.text).join(" "),
+    words.map((word) => word.text).join(" ")
   );
-  assert.ok(long.x >= start && long.x + longWidth <= end);
 });
 
 test("getPronoun maps the selected honorific to his/her", () => {
@@ -315,30 +381,6 @@ test("formatThousands groups the integer part and keeps decimals as typed", () =
   assert.equal(formatThousands(""), "");
   assert.equal(formatThousands("-"), "-");
   assert.equal(formatThousands("abc"), "abc");
-});
-
-test("centerIn centers text in its blank and shrinks oversize text", () => {
-  const start = 209.09;
-  const end = 447.91;
-  const max = end - start;
-
-  // Short: centered at full size.
-  const short = centerIn("Ms. Evelyn Sapuy Dela Rosa", start, end, widthOf);
-  assert.equal(short.size, 12);
-  assert.ok(
-    Math.abs(
-      short.x - (start + (max - widthOf(short.text, short.size)) / 2)
-    ) < 1e-9
-  );
-
-  // Too long for the blank: shrinks until it fits, stays inside the blank.
-  const long = centerIn(
-    "Ms. Evelyn Sapuy Dela Rosa Juan Dela Cruz Maria Clara Santos Rivera",
-    start, end, widthOf
-  );
-  assert.ok(long.size < 12);
-  assert.ok(long.x >= start);
-  assert.ok(long.x + widthOf(long.text, long.size) <= end);
 });
 
 test("createCertificateValues carries every editable field into the PDF values", () => {

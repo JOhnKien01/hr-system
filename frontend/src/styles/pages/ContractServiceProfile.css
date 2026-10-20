@@ -582,17 +582,82 @@ select.contract-profile-input {
 
 
 /* =========================================================
-   HEADER ACTION STACK — Export sits above Delete and both
-   stretch to the same width (scoped here so the employee
-   page's own button sizing is untouched).
+   HEADER ACTION GRID — same shape as the employee profile
+   header:
+   Row 1: [Generate Certificate] [Export Personal Information]
+   Row 2: [                   ] [Archive | Delete]
+   Archive + Delete share the cell under Export (both change the
+   record's status) and sit side by side inside it.
 ========================================================= */
 
-.contract-actions-stack .profile-export-menu {
+.contract-actions-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, auto);
+
+    gap: 8px;
+
+    align-items: center;
+}
+
+.contract-actions-grid .profile-certificate-btn {
+    grid-column: 1;
+    grid-row: 1;
+}
+
+.contract-actions-grid .profile-export-menu {
+    grid-column: 2;
+    grid-row: 1;
+
     width: 100%;
 }
 
-.contract-actions-stack .profile-export-trigger {
+.contract-actions-grid .profile-export-trigger {
     width: 100%;
+}
+
+/* Record management pair — one grid cell, both buttons side by side. */
+.contract-actions-grid .profile-danger-actions {
+    grid-column: 2;
+    grid-row: 2;
+
+    display: flex;
+
+    align-items: stretch;
+
+    gap: 10px;
+
+    width: 100%;
+
+    min-width: 0;
+}
+
+.contract-actions-grid .profile-danger-actions .profile-btn {
+    flex: 1 1 0;
+
+    width: auto;
+
+    min-width: 0;
+
+    box-sizing: border-box;
+}
+
+/* Narrow screens: one column, stacked — the long Export label would
+   otherwise squeeze the first column and overlap. */
+
+@media (max-width: 600px) {
+    .contract-actions-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .contract-actions-grid .profile-certificate-btn,
+    .contract-actions-grid .profile-export-menu,
+    .contract-actions-grid .profile-danger-actions {
+        grid-column: auto;
+
+        grid-row: auto;
+    }
 }
 
 
