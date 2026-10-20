@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { useEffect, useRef } from "react";
 import { Archive, AlertTriangle, Info, RotateCcw, Trash2 } from "lucide-react";
 import "../styles/components/ConfirmDialog.css";
 
@@ -47,6 +48,26 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
 }) {
+  const cancelRef = useRef(null);
+
+  // Keyboard support: Escape acts as Cancel (suppressed while busy so an
+  // in-flight request can't be dismissed mid-submission), and focus moves
+  // to the Cancel button on open — the least destructive action — so Enter
+  // can't accidentally fire the confirm and Tab starts from a sane spot.
+  useEffect(() => {
+    if (!open) return undefined;
+
+    cancelRef.current?.focus?.();
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape" && !busy) onCancel?.();
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [open, busy, onCancel]);
+
   if (!open) return null;
 
   const Icon = icon ?? ICON_BY_KIND[iconKindFor(danger, confirmLabel)];
@@ -76,6 +97,7 @@ export default function ConfirmDialog({
 
         <div className="confirm-actions">
           <button
+            ref={cancelRef}
             type="button"
             className="confirm-cancel-btn"
             onClick={onCancel}

@@ -43,6 +43,7 @@ import {
 import CertificateModal from "../components/CertificateModal";
 import { exportEmployeeServiceRecordsXLSX } from "../utils/exportServiceRecordXLSX";
 import { Helmet } from "react-helmet-async";
+import { archiveEmployee } from "../api/recordStateApi";
 
 import "../styles/pages/EmployeeProfile.css";
 import DatePicker from "../components/DatePicker";
@@ -92,6 +93,12 @@ export default function EmployeeProfile() {
   // =========================================================
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
+  // Error from a failed archive request. Shown inside the confirm dialog
+  // (mirroring the promotion "Try Again" pattern) so the user can retry
+  // without the dialog closing; a success keeps the record on its way out
+  // of this page.
+  const [archiveError, setArchiveError] = useState(null);
 
   const [deletingEmployee, setDeletingEmployee] = useState(false);
 
@@ -753,6 +760,39 @@ const [promoting, setPromoting] = useState(false);
     }
   };
 
+  const handleArchive = () => {
+    setArchiveError(null);
+    setShowArchiveConfirm(true);
+  };
+
+  const confirmArchive = async () => {
+    // Ignore extra clicks while the request is in flight.
+    if (deletingEmployee) return;
+    setDeletingEmployee(true);
+
+    try {
+      await archiveEmployee(id);
+
+      // Archive is a server-side state change — the record stays in the
+      // database, can be restored from the Archive page, and service history,
+      // promotion history, and audit logs are fully preserved.
+      setShowArchiveConfirm(false);
+
+      setSuccessConfig({
+        title: "Employee Archived",
+        message: "The employee record has been archived successfully. It is no longer on the active employee lists — restore it from the Archive page if needed.",
+        onClose: () => navigate("/employees"),
+      });
+      setShowSuccessModal(true);
+    } catch (err) {
+      // Display the failure inside the confirm dialog (no browser-native
+      // popups) and keep it open so the user can retry. No browser-native
+      // popups; the whole-page error state is reserved for load failures.
+      setArchiveError(`Failed to archive employee: ${err.message}`);
+      setDeletingEmployee(false);
+    }
+  };
+
   // =========================================================
   // PROMOTION SUCCESS
   // =========================================================
@@ -1173,6 +1213,7 @@ const [promoting, setPromoting] = useState(false);
             setShowPromoteForm(true);
           }}
           onDelete={handleDelete}
+          onArchive={handleArchive}
           onExportPersonalCSV={handleExportPersonalCSV}
           onExportPersonalPDF={handleExportPersonalPDF}
           onExportPersonalXLSX={handleExportPersonalXLSX}
@@ -1559,6 +1600,28 @@ const [promoting, setPromoting] = useState(false);
         busy={deletingEmployee}
         onConfirm={confirmDelete}
         onCancel={() => setShowDeleteConfirm(false)}
+      />
+
+      {/* =====================================================
+          ARCHIVE CONFIRMATION — reuses ConfirmDialog (primary,
+          non-danger style with its auto archive icon). On failure the
+          dialog switches to a danger "Try Again" state, mirroring the
+          promotion dialog.
+      ===================================================== */}
+
+      <ConfirmDialog
+        open={showArchiveConfirm}
+        title={archiveError ? "Failed to archive employee" : "Archive this employee?"}
+        message={
+          archiveError ||
+          `${employee.fullName || "This employee record"} will be removed from the active employee lists. All records are fully preserved — service history, promotions, and audit logs — and the employee can be restored from the Archive page.`
+        }
+        confirmLabel={archiveError ? "Try Again" : "Archive Employee"}
+        cancelLabel="Cancel"
+        danger={Boolean(archiveError)}
+        busy={deletingEmployee}
+        onConfirm={confirmArchive}
+        onCancel={() => setShowArchiveConfirm(false)}
       />
 
       <ConfirmDialog
