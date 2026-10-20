@@ -715,7 +715,7 @@ export default function ContractServiceAddForm({
                   name="eligibility"
                   value={formData.eligibility}
                   onChange={handleChange}
-                  placeholder="e.g. Career Service Professional"
+                  placeholder=" "
                   maxLength={150}
                 />
                 <span className="field-label">Eligibility</span>

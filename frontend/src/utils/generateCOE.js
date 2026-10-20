@@ -5,6 +5,12 @@
 
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
+import {
+  layoutParagraph,
+  drawParagraph,
+  addWords,
+} from "./certificateFlow.js";
+
 const TEMPLATE_URL = "/templates/coe-template.pdf";
 
 // ---------------------------------------------------------------------------
@@ -17,11 +23,22 @@ const TEMPLATE_URL = "/templates/coe-template.pdf";
 const TEMPLATE = {
   size: { width: 595.32, height: 841.92 },
 
-  // Name blank lies in the sentence gap: after "that " (run x=187.82) up
-  // to the "is " run at x=451.06 — boundaries derived from measured text,
-  // never a hardcoded blank x-coordinate (baseline y=591.19). `pad` keeps
-  // a visible clearance from both sentence runs at max width.
-  name: { y: 591.19, thatX: 187.82, thatText: "that ", isX: 451.06, pad: 3 },
+  // Intro paragraph — the template's two static lines
+  // ("THIS IS TO CERTIFY that [name] is an employee" / "of the Department
+  // of Transportation – CAR. Below are the details of her employment:")
+  // are covered and redrawn as ONE flowing block, so the sentence reflows
+  // around the name instead of leaving a gap in a fixed slot.
+  // Baseline y=591.19; line spacing matches the body's 13.8pt.
+  intro: {
+    x: 72.02,
+    y: 591.19,
+    right: 523.4,
+    lineHeight: 13.8,
+    // 591.19 → 577.39 → 563.59; the rows start at 522.19.
+    maxLines: 3,
+    // White cover over the template's two intro lines + the name rule.
+    cover: { x: 71, y: 573.5, width: 453.4, height: 27 },
+  },
 
   // Colon runs sit at x=288.1 on all seven label rows (labels start x=108);
   // right text margin = 595.32 - 72 ≈ 523.4.
@@ -44,22 +61,6 @@ const TEMPLATE = {
   // whole sentence is drawn from this origin, wrapped to the right margin.
   // Line 1 baseline y=397.97; line spacing matches the body's 13.8pt.
   requester: { x: 72.02, y: 397.97, lineHeight: 13.8 },
-
-  // Pronoun slot: the template sentence is static — "Below are the details
-  // of her employment:" (baseline y=577.39). Measured against the template
-  // runs: "her" ink spans x=405.65…421.00, and "employment:" starts at
-  // x=424.03 (pdf-lib: widthOf("her", 12) ≈ 15.3pt). Only the static word
-  // "her" is covered — never "employment:" — and the derived pronoun is
-  // redrawn on the sentence's own baseline, measured to fit the slot.
-  pronoun: {
-    x: 405.65, // first char origin of the static "her"
-    y: 577.39, // static line-2 baseline (PDF bottom-left coordinates)
-    end: 424.03, // first char origin of "employment:" — drawing stops here
-    // White cover rect: 404.0 → 423.0 (catches the "h" left side bearing,
-    // 1.4pt clear of the "of " run, 1pt clear of "employment:"), vertically
-    // 574.3 → 588.2 covering the full glyph line box of "her".
-    cover: { x: 404.0, y: 574.3, width: 19.0, height: 13.9 },
-  },
 
   // Issuance line: static "Issued " (x=72.02) and "this" (run x=105.62,
   // ink ends 122.96) are the ONLY issuance words in the template — the
@@ -174,13 +175,16 @@ export function computeCoeLayout(widthOf) {
     anchorX + widthOf(anchorText, size) + TEMPLATE.gap;
 
   return {
-    // Name is CENTERED in the sentence gap (prefix + name as one string):
-    // usable bounds = end of the static "that " run to the start of the
-    // "is " run, each pulled in by `pad` so text never abuts either word.
-    name: {
-      start: TEMPLATE.name.thatX + widthOf(TEMPLATE.name.thatText, size) + TEMPLATE.name.pad,
-      end: TEMPLATE.name.isX - TEMPLATE.name.pad,
-      y: TEMPLATE.name.y,
+    // Intro paragraph origin — the whole "THIS IS TO CERTIFY that …" block
+    // is redrawn as one flowing paragraph, so the sentence reflows around
+    // the name instead of leaving a gap in a fixed slot.
+    intro: {
+      x: TEMPLATE.intro.x,
+      y: TEMPLATE.intro.y,
+      right: TEMPLATE.intro.right,
+      lineHeight: TEMPLATE.intro.lineHeight,
+      maxLines: TEMPLATE.intro.maxLines,
+      cover: TEMPLATE.intro.cover,
     },
 
     // Shared x for all seven detail values: just after the colon at 288.1.
@@ -253,17 +257,6 @@ export function computeIssuedPositions(parts, widthOf) {
     mid: { x: midX, text: mid },
     year: { x: yearX, text: `${parts.year}.` },
   };
-}
-
-// ---------------------------------------------------------------------------
-// CENTERS text inside [start, end], shrinking/ellipsize to fit first.
-// Returns { x, size, text } — used for the name blank on the sentence line.
-// ---------------------------------------------------------------------------
-
-export function centerIn(text, start, end, widthOf, size = TEMPLATE.bodySize, minSize = 8) {
-  const fit = fitText(text, end - start, size, widthOf, minSize);
-  const x = start + (end - start - widthOf(fit.text, fit.size)) / 2;
-  return { ...fit, x };
 }
 
 // ---------------------------------------------------------------------------
@@ -463,29 +456,61 @@ export async function buildCOE(employee) {
     });
   };
 
-  // 1. Employee name — civil-title prefix + name, CENTERED on the blank
-  // line after "THIS IS TO CERTIFY that", drawn BOLD. Measured with the
-  // bold metrics (wider than regular) so centering and the blank's
-  // clearance stay exact.
-  const nameText = [safeText(employee.namePrefix), properCaseName(employee.fullName)]
+  // 1. Intro paragraph — "THIS IS TO CERTIFY that <NAME> is an employee of
+  // the Department of Transportation – CAR. Below are the details of
+  // <pronoun> employment:" drawn as ONE flowing block, so the sentence
+  // reflows around the name instead of leaving a gap in a fixed slot.
+  // The template's own two lines are covered first.
+  // Full name prints in CAPS on the certificate (the modal keeps the
+  // title-cased value). The civil title is uppercased here too — only on
+  // the name part; the requester line keeps its own casing.
+  const nameText = [
+    safeText(employee.namePrefix).toUpperCase(),
+    properCaseName(employee.fullName).toUpperCase(),
+  ]
     .filter(Boolean)
     .join(" ");
 
-  const namePlaced = centerIn(
-    nameText,
-    layout.name.start,
-    layout.name.end,
-    (text, size) => boldFont.widthOfTextAtSize(text, size)
-  );
+  page.drawRectangle({
+    x: TEMPLATE.intro.cover.x,
+    y: TEMPLATE.intro.cover.y,
+    width: TEMPLATE.intro.cover.width,
+    height: TEMPLATE.intro.cover.height,
+    color: rgb(1, 1, 1), // white — erases the template's static intro lines
+  });
 
-  if (namePlaced.text) {
-    page.drawText(namePlaced.text, {
-      x: namePlaced.x,
-      y: layout.name.y,
-      size: namePlaced.size,
-      font: boldFont,
-    });
-  }
+  const introWords = [];
+  // One flowing paragraph: the name is an inline bold word and the rest
+  // wraps freely — a word that doesn't fit moves to the next line.
+  addWords(introWords, "THIS IS TO CERTIFY that", false);
+  if (nameText) addWords(introWords, nameText, true, "blank");
+  addWords(introWords, "is an employee of the Department of Transportation", false);
+  addWords(introWords, "\u2013 CAR.", false);
+  addWords(introWords, "Below are the details of", false);
+  addWords(introWords, getPronoun(employee.namePrefix), false);
+  addWords(introWords, "employment:", false);
+  const measure = (text, size, bold) =>
+    (bold ? boldFont : font).widthOfTextAtSize(text, size);
+
+  const intro = layoutParagraph(introWords, {
+    x: layout.intro.x,
+    right: layout.intro.right,
+    size: TEMPLATE.bodySize,
+    minSize: 8,
+    measure,
+    maxLines: layout.intro.maxLines,
+  });
+
+  drawParagraph(page, {
+    lines: intro.lines,
+    size: intro.size,
+    x: layout.intro.x,
+    y: layout.intro.y,
+    lineHeight: layout.intro.lineHeight,
+    measure,
+    font,
+    boldFont,
+  });
 
   // 2. Seven employment detail rows — value after each colon. Present
   // Position is title-cased for display only (DB/modal value untouched);
@@ -547,37 +572,7 @@ export async function buildCOE(employee) {
     });
   });
 
-  // 5. Pronoun — the template sentence carries static "her" in "Below are
-  // the details of her employment:". Cover ONLY that word with a white
-  // rect (measured slot, never reaching "employment:"), then draw the
-  // pronoun derived from the selected title, measured to fit the slot so
-  // the static sentence stays complete and nothing overflows right.
-  const pronoun = getPronoun(employee.namePrefix);
-  const p = TEMPLATE.pronoun;
-
-  page.drawRectangle({
-    x: p.cover.x,
-    y: p.cover.y,
-    width: p.cover.width,
-    height: p.cover.height,
-    color: rgb(1, 1, 1), // white — erases only the static "her"
-  });
-
-  const pronounPlaced = fitText(
-    pronoun,
-    p.end - p.x - 1, // 1pt clearance before "employment:"
-    TEMPLATE.bodySize,
-    widthOf
-  );
-
-  page.drawText(pronounPlaced.text, {
-    x: p.x,
-    y: p.y,
-    size: pronounPlaced.size,
-    font,
-  });
-
-  // 6. Signatory — bold name above, editable position below (the template's
+  // 5. Signatory — bold name above, editable position below (the template's
   // static position text was stripped so nothing prints twice).
   put(employee.signatoryName, layout.signatory.name, boldFont);
   put(employee.signatoryPosition, layout.signatory.position);
