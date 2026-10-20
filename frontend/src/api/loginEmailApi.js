@@ -22,8 +22,8 @@ const API_URL = import.meta.env.VITE_API_URL?.trim();
 const REQUEST_EMAIL_CHANGE_URL = `${API_URL}/account/request-email-change`;
 
 function authHeaders() {
-  const token = localStorage.getItem("token");
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  // Session cookie is the credential now; no client-side token.
+  return {};
 }
 
 // Backend not deployed yet (404/501) or unreachable.
@@ -54,6 +54,7 @@ export async function requestLoginEmailChange({ newEmail }) {
   try {
     response = await apiFetch(REQUEST_EMAIL_CHANGE_URL, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify({ newEmail }),
     });

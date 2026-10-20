@@ -1,4 +1,5 @@
 import {
+  Archive,
   Trash2,
   ArrowUp,
   TrendingUp,
@@ -30,6 +31,7 @@ export default function ProfileHeader({
   onExportSuspensionCSV,
   onExportSuspensionPDF,
   onGenerateCertificate,
+  onArchive,
   actionsDisabled = false,
   // True when the employee has no service record yet. Promote / Step Increment
   // both need an existing record as their baseline, so they stay disabled
@@ -236,6 +238,19 @@ export default function ProfileHeader({
             >
               <TrendingUp size={17} />
               <span>Step Increment</span>
+            </button>
+
+            {/* Record management pair: Archive + Delete sit together
+                because both change the employee's status. Grid placement
+                in EmployeeProfile.css puts them side by side in row 2. */}
+            <button
+              type="button"
+              className="profile-btn archive-action-button"
+              onClick={onArchive}
+              disabled={actionsDisabled}
+            >
+              <Archive size={18} />
+              <span>Archive</span>
             </button>
 
             <button
