@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  Archive,
   Award,
   ChevronDown,
   Download,
@@ -24,6 +25,7 @@ export default function ContractServiceProfileHeader({
   onGenerateCertificate,
   onExportCSV,
   onExportPDF,
+  onArchive,
   onDelete,
   onBack,
 }) {
@@ -96,7 +98,20 @@ export default function ContractServiceProfileHeader({
         </div>
 
         <div className="profile-right">
-          <div className="profile-promote-stack contract-actions-stack">
+          {/* Same shape as the employee profile header:
+              Row 1 — Generate Certificate (column 1) | Export (column 2)
+              Row 2 — Archive | Delete stacked side by side under Export. */}
+          <div className="contract-actions-grid">
+            <button
+              type="button"
+              className="profile-btn profile-certificate-btn"
+              onClick={onGenerateCertificate}
+              disabled={actionsDisabled}
+            >
+              <Award size={17} />
+              <span>Generate Certificate</span>
+            </button>
+
             <div className="profile-export-menu" ref={exportMenuRef}>
               <div
                 className="profile-export-trigger"
@@ -143,25 +158,29 @@ export default function ContractServiceProfileHeader({
               )}
             </div>
 
-            <button
-              type="button"
-              className="profile-btn profile-certificate-btn"
-              onClick={onGenerateCertificate}
-              disabled={actionsDisabled}
-            >
-              <Award size={17} />
-              <span>Generate Certificate</span>
-            </button>
+            {/* Record management pair — Archive + Delete share one grid
+                cell (under Export) and sit side by side inside it. */}
+            <div className="profile-danger-actions">
+              <button
+                type="button"
+                className="profile-btn archive-action-button"
+                onClick={onArchive}
+                disabled={actionsDisabled}
+              >
+                <Archive size={18} />
+                <span>Archive</span>
+              </button>
 
-            <button
-              type="button"
-              className="profile-btn delete-btn"
-              onClick={onDelete}
-              disabled={actionsDisabled}
-            >
-              <Trash2 size={18} />
-              <span>Delete</span>
-            </button>
+              <button
+                type="button"
+                className="profile-btn delete-btn"
+                onClick={onDelete}
+                disabled={actionsDisabled}
+              >
+                <Trash2 size={18} />
+                <span>Delete</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
