@@ -26,6 +26,7 @@ const FIELD_LABELS = {
   email: "Email address",
   contact_number: "Mobile number",
   employment_status_name: "Employment status",
+  position: "Position",
   contract_start: "Contract start date",
   contract_end: "Contract end date",
   eligibility: "Eligibility",
@@ -187,6 +188,14 @@ export function validateContractField(name, value, formData = {}) {
       return "";
     }
 
+    case "position": {
+      // Optional free text — only sanity-check the value when one is given.
+      if (!trimmed) return "";
+      if (trimmed.length > NAME_MAX)
+        return `${label} must be ${NAME_MAX} characters or fewer.`;
+      return "";
+    }
+
     case "eligibility": {
       // Optional — only sanity-check the value when one is provided.
       if (!trimmed) return "";
@@ -216,6 +225,7 @@ const VALIDATION_ORDER = [
   "tin_id",
   "email",
   "contact_number",
+  "position",
   "employment_status_name",
   "contract_start",
   "contract_end",
@@ -274,6 +284,7 @@ const SERVER_FIELD_ALIASES = {
   mobile_number: "contact_number",
   contact_number: "contact_number",
   statusName: "employment_status_name",
+  position: "position",
   engagementDate: "contract_start",
   dateHired: "contract_start",
   separationDate: "contract_end",

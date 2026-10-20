@@ -200,6 +200,7 @@ export default function ContractServiceProfile() {
     separation_date: (employee.separation_date || "").slice(0, 10),
     employment_status_name: employee.employment_status_name || "",
     separation_cause: employee.separation_cause || "",
+    position: employee.position || "",
     eligibility: employee.eligibility || "",
     ...overrides,
   });
@@ -353,9 +354,9 @@ export default function ContractServiceProfile() {
           .filter(Boolean)
           .join(" "),
 
-      // Contract records carry no position — the HR officer types the
-      // position printed on the certificate.
-      position: "",
+      // Position comes from the record's own Position field — still editable
+      // in the modal.
+      position: employee.position || "",
 
       // "Contract of Service" or "Job Order" — the record's own status.
       contractType: employee.employment_status_name || "Contract of Service",
@@ -728,6 +729,28 @@ export default function ContractServiceProfile() {
           ================================================= */}
 
             <InfoCard title="Contract Information">
+              
+               <EditableRow
+                label="Position"
+                active={isFieldActive("position")}
+                saving={savingField}
+                onActivate={() => handleFieldActivate("position", employee.position)}
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+                onEditorKeyDown={handleFieldEditorKeyDown}
+              >
+                {isFieldActive("position") ? (
+                  <input
+                    type="text"
+                    value={fieldDraft}
+                    onChange={(e) => setFieldDraft(e.target.value)}
+                    placeholder="Enter position"
+                  />
+                ) : (
+                  displayValue("position")
+                )}
+              </EditableRow>
+             
               <EditableRow
                 label="Date Hired"
                 active={isFieldActive("engagement_date")}
