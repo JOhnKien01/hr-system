@@ -447,6 +447,19 @@
     z-index: auto;
 }
 
+/* A combo dropdown pops out of its row and must escape the card that
+   wraps it — the card's overflow:hidden would otherwise cut the list
+   off (the last row in a card could not open its menu at all). The
+   header keeps its own radius so the card still looks rounded. */
+
+.info-card:has(.combo-dropdown) {
+    overflow: visible;
+}
+
+.info-card:has(.combo-dropdown) .info-card-header {
+    border-radius: 9px 9px 0 0;
+}
+
 /* Above sibling rows (so combo/dropdown popouts paint over
    them) but BELOW the sidebar (z-index 20) and navbar (998) —
    otherwise the label paints in front of the sidebar when it
