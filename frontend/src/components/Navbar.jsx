@@ -18,6 +18,7 @@ import dotrLogo from "../assets/Dotr_logo.png";
 
 import AutoRefreshIndicator from "./AutoRefreshIndicator";
 import { getDashboardStats } from "../api/employeeApi";
+import { logout } from "../api/authApi";
 import { useAccountDisplay } from "../context/account";
 
 import "../styles/components/Navbar.css";
@@ -373,9 +374,14 @@ export default function Navbar() {
   // SIGN OUT
   // =========================================================
 
-  const handleSignOut = () => {
-    // Remove login token
-    localStorage.removeItem("token");
+  const handleSignOut = async () => {
+    // Kill the server session too — the sign-out button must be a real logout,
+    // not just clearing a local key.
+    try {
+      await logout();
+    } catch {
+      /* backend down — nothing to invalidate remotely; UI signs out regardless */
+    }
 
     // Close dropdown
     setIsProfileOpen(false);

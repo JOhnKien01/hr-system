@@ -17,6 +17,7 @@ import ContractServiceProfile from "../pages/ContractServiceProfile";
 import ArchivePage from "../pages/Archive";
 import TrashBin from "../pages/TrashBin";
 import Register from "../pages/Register";
+import VerifyEmail from "../pages/VerifyEmail";
 
 import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
@@ -42,6 +43,12 @@ export const router = createBrowserRouter([
       {
         path: "/reset-password",
         element: <ResetPassword />,
+      },
+
+      // Landing page for the verification links inside account/verification emails
+      {
+        path: "/verify",
+        element: <VerifyEmail />,
       },
 
       {
