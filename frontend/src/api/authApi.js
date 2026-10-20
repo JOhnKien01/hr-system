@@ -100,10 +100,3 @@ export async function resetPassword({ token, password, confirmPassword }) {
   if (!response.ok) throw await readError(response, "Could not reset your password.");
   return response.json();
 }
-
-// Full URL that starts the Google OAuth round-trip (browser navigation).
-export function googleSignInUrl() {
-  return API_URL?.replace(/\/$/, "").replace(/\/api$/, "") // strip /api suffix → server origin
-    ? `${API_URL.replace(/\/api$/, "")}/api/auth/google`
-    : "";
-}
