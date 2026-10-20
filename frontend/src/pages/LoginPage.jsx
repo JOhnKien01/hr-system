@@ -7,6 +7,8 @@ import dotrLogo from "../assets/Dotr_logo.png";
 import {Link} from "react-router-dom";
 import { login, resendVerification } from "../api/authApi";
 import { setActor } from "../api/historyApi";
+import AccountStatusNotice from "../components/AccountStatusNotice";
+import { TONE, registrationOutcome, resendOutcome } from "../utils/registrationStatus";
 
 export default function EmployeeLogin() {
   const location = useLocation();
@@ -20,22 +22,31 @@ export default function EmployeeLogin() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(""); // "email_unverified" banner state
   const [busy, setBusy] = useState(false);
-  const [resent, setResent] = useState(false);
+
+  // Account status carried by the router: the registration / verification
+  // outcome. This is a NEUTRAL, informational banner - never the red error
+  // style, which is reserved for a failed sign-in.
+  const [status, setStatus] = useState(location.state?.accountStatus || null);
 
   const navigate = useNavigate();
 
-  // The Google OAuth callback reports failures by redirecting back here with
-  // ?error=<code> — show it in the same banner as everything else.
+  // URL-driven banners are derived during render rather than flushed through
+  // state-in-effect: ?backend=down (from ProtectedRoute when the session
+  // check physically failed). The `error` state only carries messages from
+  // the user's own actions (failed login attempt, etc.) and wins over the
+  // URL texts.
+  const backendDown = searchParams.get("backend") === "down";
+  const pageError = backendDown
+    ? "Can't reach the server. Check your connection and that the backend is running, then reload this page."
+    : error;
+
+  // The URL code is also a signal that no session exists — clean the audit
+  // actor (an external system) accordingly.
   useEffect(() => {
-    const oauthError = searchParams.get("error");
-    if (oauthError === "account_disabled") {
-      setError("That account has been deactivated. Contact IT support.");
-      setActor(null);
-    } else if (oauthError) {
-      setError("Google sign-in failed. Try again, or use your email and password.");
+    if (backendDown) {
       setActor(null);
     }
-  }, [searchParams]);
+  }, [backendDown]);
 
   const handleLogin = async () => {
     if (busy) return;
@@ -45,16 +56,20 @@ export default function EmployeeLogin() {
     }
     setError("");
     setPending("");
+    setStatus(null);
     setBusy(true);
     try {
       await login({ email, password });
       navigate("/dashboard");
     } catch (err) {
       if (err.code === "EMAIL_NOT_VERIFIED") {
+        // The account exists but still needs its 6-digit code: an
+        // informational status, not a failure.
         setPending(email.trim());
-        setError(err.message);
-      } else if (err.code === "ACCOUNT_DISABLED") {
-        setError(err.message);
+        setStatus({
+          ...registrationOutcome({ emailSent: true, pending: true, email: email.trim() }),
+          message: err.message,
+        });
       } else {
         setError(err.message);
       }
@@ -68,8 +83,10 @@ export default function EmployeeLogin() {
     setBusy(true);
     try {
       await resendVerification(pending);
-      setResent(true);
       setError("");
+      setStatus(resendOutcome(pending));
+      // The PIN is typed on the confirmation screen, not here.
+      navigate(`/verify?email=${encodeURIComponent(pending)}&sent=1`);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -79,15 +96,6 @@ export default function EmployeeLogin() {
 
   const handleKeyDown = (e) => {
     if (e.key === "Enter") handleLogin();
-  };
-
-  // Google sign-in starts the server-side OAuth round-trip; the callback
-  // redirects into the dashboard with the same session as email login.
-  // The Vite proxy forwards /api to the backend, so a relative URL covers
-  // both localhost and every LAN device's browser.
-  const handleGoogle = () => {
-    setActor(null);
-    window.location.href = `${window.location.origin}/api/auth/google`;
   };
 
   return (
@@ -116,27 +124,51 @@ export default function EmployeeLogin() {
             <div className="login-subtitle">Sign in to access the Employee Information System</div>
           </div>
 
-          {/* Error message */}
-          {error && (
+          {/* Account status: registration / verification outcome. Neutral or
+              green - never the red error style, which is for a failed
+              sign-in. */}
+          {status && (
+            <AccountStatusNotice
+              tone={status.tone}
+              title={status.title}
+              message={status.message}
+              email={status.email}
+              onDismiss={() => setStatus(null)}
+              actions={[
+                ...(status.tone === TONE.success
+                  ? [{ label: "Continue to Sign In", onClick: () => setStatus(null) }]
+                  : [
+                      ...(status.needsVerification
+                        ? [
+                            {
+                              label: "Enter verification code",
+                              onClick: () =>
+                                navigate(
+                                  `/verify?email=${encodeURIComponent(status.email || pending)}` +
+                                    `&sent=${status.tone === TONE.warning ? "0" : "1"}`
+                                ),
+                            },
+                          ]
+                        : []),
+                      ...(pending
+                        ? [
+                            {
+                              label: busy ? "Sending..." : "Resend code",
+                              onClick: handleResend,
+                              disabled: busy,
+                              variant: "secondary",
+                            },
+                          ]
+                        : []),
+                    ]),
+              ]}
+            />
+          )}
+
+          {/* Real authentication errors only */}
+          {pageError && (
             <div className="login-error">
-              {error}
-              {pending && !resent && (
-                <button type="button" onClick={handleResend} style={{ marginLeft: "8px" }}>
-                  Resend verification email
-                </button>
-              )}
-            </div>
-          )}
-
-          {resent && (
-            <div className="login-error" style={{ color: "#155724" }}>
-              If that address needs verification, a new email has been sent.
-            </div>
-          )}
-
-          {!password && location.state?.email && (
-            <div className="login-error" style={{ color: "#155724" }}>
-              Account created — finish by signing in below.
+              {pageError}
             </div>
           )}
 
@@ -204,24 +236,6 @@ export default function EmployeeLogin() {
           <div className="login-button" onClick={handleLogin}>
               <p>{busy ? "Signing in..." : "Sign In"}</p>
           </div>
-
-          {/* Divider + Google sign-in */}
-          <p style={{ textAlign: "center", margin: "10px 0", fontSize: "12px", opacity: 0.6 }}>— or —</p>
-          <button
-            type="button"
-            onClick={handleGoogle}
-            style={{
-              width: "100%",
-              padding: "10px 16px",
-              border: "1px solid #ccc",
-              borderRadius: "8px",
-              background: "#fff",
-              cursor: "pointer",
-              fontWeight: 500,
-            }}
-          >
-            Sign in with Google
-          </button>
 
           <div className="login-register-row">
               <span>Don't have an account?</span>

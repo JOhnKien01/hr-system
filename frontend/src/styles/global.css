@@ -1246,3 +1246,51 @@ body,
 
 
 }
+/* ==========================================
+   SPINNER (shared loading indicator)
+   ========================================== */
+
+.spinner {
+
+    display: inline-block;
+
+    width: 15px;
+
+    height: 15px;
+
+    margin-right: 8px;
+
+    vertical-align: -2px;
+
+    border: 2px solid currentColor;
+
+    border-right-color: transparent;
+
+    border-radius: 50%;
+
+    opacity: 0.9;
+
+    animation: spinner-turn 700ms linear infinite;
+
+}
+
+@keyframes spinner-turn {
+
+    to {
+
+        transform: rotate(360deg);
+
+    }
+
+}
+
+/* A disabled button keeps its shape but stops pretending to be clickable. */
+button:disabled {
+
+    cursor: not-allowed;
+
+    opacity: 0.75;
+
+    transform: none !important;
+
+}

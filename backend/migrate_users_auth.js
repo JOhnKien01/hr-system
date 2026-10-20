@@ -3,7 +3,7 @@ const { pool } = require('./config/db');
 // ─────────────────────────────────────────────────────────────────────────────
 // Migration: real authentication for the users table
 //
-//   password_hash    VARCHAR(255) NULL — bcrypt hash; NULL for Google-only accounts
+//   password_hash    VARCHAR(255) NULL — bcrypt hash; NULL until the account sets a password
 //   role             ENUM('user','admin') DEFAULT 'user' — public sign-up can never set it
 //   email_verified   TINYINT(1) DEFAULT 0 — password logins & app access gated on this
 //
