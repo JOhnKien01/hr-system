@@ -1675,10 +1675,14 @@ exports.getDashboardStats = async (req, res) => {
         GROUP BY COALESCE(status_name, 'Unspecified')
         ORDER BY count DESC, label
       `),
-      // Chart: active employees grouped by sex.
+      // Chart: Employee Population by sex. Scope mirrors getAllEmployees (the
+      // Employees page): only personnel holding an official_employment row.
+      // Contract personnel have their own page and the COS/JO card, so counting
+      // them here made the dashboard disagree with the page it links to.
       pool.query(`
         SELECT COALESCE(NULLIF(p.sex, ''), 'Unspecified') AS label, COUNT(*) AS count
         FROM personnel p
+        JOIN official_employment oe ON oe.personnel_id = p.personnel_id
         WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
         GROUP BY COALESCE(NULLIF(p.sex, ''), 'Unspecified')
         ORDER BY count DESC, label

@@ -13,6 +13,15 @@ const poolConfig = {
   host: process.env.DB_HOST,
   port: process.env.DB_PORT,
   database: process.env.DB_NAME,
+  // The server's session time zone is UTC (NOW() === UTC_TIMESTAMP(), verified),
+  // so DATETIME/TIMESTAMP values arrive on the wire as UTC wall-clock strings.
+  // mysql2's DEFAULT timezone is 'local', which would parse those strings as
+  // Philippine local time and silently shift every timestamp 8 hours into the
+  // past (audit_log.created_at, personnel.trashed_at/archived_at/...).
+  // Pinning 'Z' means "the wire speaks UTC" — read as the true instant.
+  // Business dates are unaffected: dateStrings below returns DATE columns as
+  // plain strings, and no Date object is ever bound as a query parameter.
+  timezone: 'Z',
   // Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date
   // objects. mysql2 builds Date objects in the server's local timezone, which
   // shifted dates one day off (e.g. 2011-06-01 → May 31) once serialized and
