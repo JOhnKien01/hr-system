@@ -12,6 +12,7 @@ export default defineConfig({
   //      session cookie is same-origin — no cross-port cookiePolicy quirks.
   server: {
     host: true,
+    strictPort: true, // fail loudly if 5173 is taken instead of drifting to 5174 (breaks OAuth expectations)
     proxy: {
       '/api': {
         target: 'http://localhost:5000',
