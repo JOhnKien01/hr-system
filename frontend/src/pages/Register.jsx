@@ -13,6 +13,8 @@ import { Link, useNavigate } from "react-router-dom";
 
 import dotrLogo from "../assets/Dotr_logo.png";
 
+import { registerAccount, resendVerification } from "../api/authApi";
+
 import "../styles/pages/register.css";
 
 
@@ -57,6 +59,12 @@ export default function Register() {
     const [error, setError] = useState("");
 
     const [success, setSuccess] = useState("");
+
+    const [busy, setBusy] = useState(false);
+
+    const [registeredEmail, setRegisteredEmail] = useState("");
+
+    const [resultPending, setResultPending] = useState(false); // email not sent yet — allow retry
 
 
     // =====================================================
@@ -125,9 +133,11 @@ export default function Register() {
     // REGISTER
     // =====================================================
 
-    const handleRegister = (e) => {
+    const handleRegister = async (e) => {
 
         e.preventDefault();
+
+        if (busy) return;
 
         setError("");
 
@@ -204,46 +214,74 @@ export default function Register() {
 
 
         // =================================================
-        // TEMPORARY REGISTRATION
+        // REAL REGISTRATION — backend validates again, hashes
+        // the password, stores the account and emails a
+        // single-use verification link via the existing
+        // Gmail configuration.
         // =================================================
 
-        console.log("Registering user:", {
-            firstName,
-            lastName,
-            email,
-            password,
-        });
+        setBusy(true);
+
+        try {
+
+            const data = await registerAccount({
+                firstName,
+                lastName,
+                email,
+                password,
+                confirmPassword,
+            });
+
+            setFirstName("");
+            setLastName("");
+            setPassword("");
+            setConfirmPassword("");
+
+            setRegisteredEmail(email.trim().toLowerCase());
+            setResultPending(data.emailSent === false);
+            setSuccess(data.message || "Registration successful.");
+
+        } catch (err) {
+
+            setError(err.message || "Registration failed. Please try again.");
+
+        } finally {
+
+            setBusy(false);
+
+        }
+    };
 
 
-        setSuccess(
-            "Registration successful. You can now sign in."
-        );
+    // =====================================================
+    // RESEND VERIFICATION (email delivered too early failed)
+    // =====================================================
 
+    const handleResend = async () => {
 
-        // =================================================
-        // CLEAR FORM
-        // =================================================
+        if (busy || !registeredEmail) return;
 
-        setFirstName("");
-        setLastName("");
-        setEmail("");
-        setPassword("");
-        setConfirmPassword("");
+        setBusy(true);
 
+        try {
 
-        // =================================================
-        // OPTIONAL REDIRECT
-        // =================================================
+            await resendVerification(registeredEmail);
 
-        setTimeout(() => {
+            setResultPending(false);
 
-            // Hand the just-registered address to the Login page so the sign-in
-            // field is prefilled with the account's email. Passed through router
-            // state (in memory only): nothing is written to storage, and no
-            // credential check is faked — the mock auth contract is unchanged.
-            navigate("/", { state: { email: email.trim() } });
+            setSuccess(
+                "If that address needs verification, a new email has been sent."
+            );
 
-        }, 1500);
+        } catch (err) {
+
+            setError(err.message || "Could not resend the verification email.");
+
+        } finally {
+
+            setBusy(false);
+
+        }
     };
 
 
@@ -354,6 +392,18 @@ export default function Register() {
 
                             </div>
 
+                        )}
+
+                        {resultPending && (
+                            <div className="register-field">
+                                <button
+                                    type="button"
+                                    className="register-button"
+                                    onClick={handleResend}
+                                >
+                                    Resend verification email
+                                </button>
+                            </div>
                         )}
 
 
@@ -864,6 +914,15 @@ export default function Register() {
                     {/* =================================================
                         LOGIN LINK
                     ================================================= */}
+
+                    {registeredEmail && (
+                        <p className="register-login">
+                            Ready to sign in once verified?{" "}
+                            <button type="button" onClick={() => navigate("/", { state: { email: registeredEmail } })} style={{ background: "none", border: "none", padding: 0, cursor: "pointer", textDecoration: "underline", font: "inherit" }}>
+                                Go to sign in
+                            </button>
+                        </p>
+                    )}
 
                     <p className="register-login">
 

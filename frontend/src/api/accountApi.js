@@ -27,8 +27,9 @@ const DEFAULT_PROFILE = {
 };
 
 function authHeaders() {
-  const token = localStorage.getItem("token");
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  // Session cookie is the credential now; keep the hook so header-based auth
+  // can return later without touching call sites.
+  return {};
 }
 
 // Accepts either camelCase or snake_case payloads from the future endpoint.
@@ -77,10 +78,12 @@ function withActorEmail(account) {
   return email ? { ...account, email } : account;
 }
 
+// Session-verified account. The httpOnly cookie is the credential — no token
+// header needed or trusted.
 export async function getAccount() {
   if (API_URL) {
     try {
-      const response = await apiFetch(ME_URL, { headers: authHeaders() });
+      const response = await apiFetch(ME_URL, { credentials: "include" });
       if (response.ok) {
         const account = withActorEmail(normalizeAccount(await response.json()));
         writeLocalProfile(account);

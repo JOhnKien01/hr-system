@@ -1,11 +1,31 @@
+import { useEffect, useState } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 
+import { getMe } from "../api/authApi";
+import { setActor } from "../api/historyApi";
+
+// Same source of truth as ProtectedRoute: the session cookie verified by the
+// backend. An authenticated visitor can't stash a token in localStorage to
+// dodge the redirect any more — there is no client-side auth state at all.
 export default function PublicRoute() {
-  const token = localStorage.getItem("token");
+  const [status, setStatus] = useState("checking"); // checking | ok | guest
 
-  const isAuthenticated = token !== null && token !== "";
+  useEffect(() => {
+    let active = true;
+    getMe().then((account) => {
+      if (!active) return;
+      if (account && account.email) {
+        setActor(account.email);
+        setStatus("ok");
+      } else {
+        setStatus("guest");
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
-  if (isAuthenticated) {
+  if (status === "checking") return null;
+  if (status === "ok") {
     return <Navigate to="/dashboard" replace />;
   }
 

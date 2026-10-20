@@ -353,6 +353,71 @@
 
 
 /* =========================================================
+   ARCHIVE BUTTON
+   Deliberate secondary action: subtle blue/slate outlined
+   style with a tinted background. Stays distinct from the
+   green Promote, blue Export/Certificate, orange Step
+   Increment, and red Delete buttons. Everything rides the
+   global theme tokens (--primary-color / --primary-hover /
+   --primary-light), so themed variants stay coordinated.
+========================================================= */
+
+.profile-btn.archive-action-button {
+    /* Outlined like its siblings: white/transparent idle background,
+       blue border, icon, and text. Hover/active apply the subtle
+       blue tint instead. */
+    border: 1px solid
+        color-mix(in srgb, var(--primary-color) 35%, transparent);
+
+    background: transparent;
+
+    color: var(--primary-color);
+}
+
+.profile-btn.archive-action-button:not(:disabled):hover {
+    /* Same hover motion/shadow language as the sibling buttons
+       (0 4px 10px + -1px lift), but the color outcome is a
+       slightly stronger blue/slate tint instead of a full fill. */
+    background:
+        color-mix(in srgb, var(--primary-color) 14%, var(--primary-light));
+
+    border-color:
+        color-mix(in srgb, var(--primary-color) 60%, transparent);
+
+    box-shadow:
+        0 4px 10px
+        color-mix(in srgb, var(--primary-color) 18%, transparent);
+
+    transform: translateY(-1px);
+}
+
+.profile-btn.archive-action-button:not(:disabled):active {
+    transform: scale(0.97);
+
+    /* Pressed state: a slightly deeper version of the same tint. */
+    background:
+        color-mix(in srgb, var(--primary-color) 20%, var(--primary-light));
+
+    box-shadow: none;
+}
+
+.profile-btn.archive-action-button:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.profile-btn.archive-action-button:disabled {
+    opacity: 0.55;
+
+    cursor: not-allowed;
+
+    transform: none;
+
+    box-shadow: none;
+}
+
+
+/* =========================================================
    PROMOTE / STEP INCREMENT STACK
    The two entry points sit vertically below each other and
    stretch to equal width.
@@ -378,10 +443,14 @@
 
 /* =========================================================
    PROFILE ACTIONS GRID
-   3 columns x 2 rows:
-   [blank]  [Promote]         [Export]
-   [Generate] [Step Increment] [Delete]
-   Explicit placement — blank first cell as designed.
+   3 columns x 2 rows, grouped by purpose:
+   Row 1 (primary / administrative):
+   [Generate] [Promote]  [Export]
+   Row 2 (record management — Archive + Delete together,
+   both change the employee's status; Promote and Step
+   Increment stay aligned in the same column):
+   [Step]     [Archive]  [Delete]
+   Explicit placement — DOM order matches visual order.
 ========================================================= */
 
 .profile-actions-grid {
@@ -395,6 +464,11 @@
     align-items: center;
 }
 
+.profile-actions-grid .profile-certificate-btn {
+    grid-column: 1;
+    grid-row: 1;
+}
+
 .profile-actions-grid .profile-promote-btn {
     grid-column: 2;
     grid-row: 1;
@@ -405,12 +479,12 @@
     grid-row: 1;
 }
 
-.profile-actions-grid .profile-certificate-btn {
+.profile-actions-grid .profile-stepincrement-btn {
     grid-column: 1;
     grid-row: 2;
 }
 
-.profile-actions-grid .profile-stepincrement-btn {
+.profile-actions-grid .profile-btn.archive-action-button {
     grid-column: 2;
     grid-row: 2;
 }
@@ -1648,6 +1722,7 @@
     .profile-actions-grid .profile-stepincrement-btn,
     .promote-actions-grid .profile-certificate-btn,
      .promote-actions-grid .profile-export-btn,
+    .profile-actions-grid .profile-btn.archive-action-button,
     .profile-actions-grid .profile-btn.delete-btn {
         grid-column: auto;
 
