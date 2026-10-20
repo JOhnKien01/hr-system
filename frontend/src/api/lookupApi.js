@@ -1,6 +1,11 @@
 import { apiFetch } from "../utils/logger";
 
-const API_URL = import.meta.env.VITE_API_URL?.trim() || 'http://localhost:5000/api';
+// Falls back to the relative /api path so requests go through the Vite proxy
+// (same origin as the page → session cookie rides along). An absolute
+// localhost URL here is a bug: on a coworker's computer "localhost" is their
+// machine, and the backend isn't there. Override with VITE_API_URL when the
+// backend really is somewhere else.
+const API_URL = import.meta.env.VITE_API_URL?.trim() || '/api';
 
 async function extractError(response) {
   const errData = await response.json().catch(() => ({}));
