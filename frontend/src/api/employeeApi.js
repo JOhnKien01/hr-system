@@ -43,7 +43,7 @@ async function extractError(response) {
 // origin_appointment is computed from the employee's earliest Service Record
 // (date_from ASC) — the Service Record is the source of truth.
 export async function getAllEmployees() {
-  const response = await apiFetch(`${API_URL}/employees`);
+  const response = await apiFetch(`${API_URL}/employees`, { credentials: "include" });
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
@@ -60,13 +60,13 @@ export async function getAllEmployees() {
 //   place_id, place_name
 // }
 export async function getEmployeeById(employeeId) {
-  const response = await apiFetch(`${API_URL}/employees/${employeeId}`);
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}`, { credentials: "include" });
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
 
 export async function getDropdownOptions() {
-  const response = await apiFetch(`${API_URL}/employees/dropdowns`);
+  const response = await apiFetch(`${API_URL}/employees/dropdowns`, { credentials: "include" });
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
@@ -85,7 +85,7 @@ export async function getDropdownOptions() {
 // Response: { message, employeeId }
 // On 400 validation failure: err.fields = { fieldName: "message", ... } for inline form errors
 export async function createEmployee(employeeData) {
-  const response = await apiFetch(`${API_URL}/employees`, {
+  const response = await apiFetch(`${API_URL}/employees`, { credentials: "include",
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(employeeData),
@@ -99,7 +99,7 @@ export async function createEmployee(employeeData) {
 // Soft delete: sets is_deleted = 1, deleted_at = NOW() — row and related data stay intact
 // Response: { message }
 export async function deleteEmployee(employeeId) {
-  const response = await apiFetch(`${API_URL}/employees/${employeeId}`, {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}`, { credentials: "include",
     method: "DELETE",
   });
 
@@ -110,13 +110,13 @@ export async function deleteEmployee(employeeId) {
 // GET /employees/dashboard-stats — matches employeeController.getDashboardStats
 // Response: { statistics, employeeStatus, operatingUnits, gender, upcomingBirthdays, recentPromotions }
 export async function getDashboardStats() {
-  const response = await apiFetch(`${API_URL}/employees/dashboard-stats`);
+  const response = await apiFetch(`${API_URL}/employees/dashboard-stats`, { credentials: "include" });
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
 
 export async function editEmployee(employeeId, employeeData) {
-  const response = await apiFetch(`${API_URL}/employees/${employeeId}`, {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}`, { credentials: "include",
     method: "PUT",
     headers: {
       "Content-Type": "application/json",
@@ -130,14 +130,14 @@ export async function editEmployee(employeeId, employeeData) {
 
 // GET /employees/:id/service-record — full ordered service record history
 export async function getServiceRecordHistory(employeeId) {
-  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record`);
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record`, { credentials: "include" });
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
 
 // POST /employees/:id/service-record — append a new service record entry (ledger-style)
 export async function appendServiceRecord(employeeId, recordData) {
-  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record`, {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record`, { credentials: "include",
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(recordData),
@@ -152,7 +152,7 @@ export async function addPreviousServiceRecord(employeeId, recordData) {
     ...record,
     salary: normalizeSalaryValue(record.salary),
   }));
-  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/previous`, {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/previous`, { credentials: "include",
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...recordData, records }),
@@ -167,7 +167,7 @@ export async function updateServiceRecord(employeeId, srId, recordData) {
     ...recordData,
     salary: normalizeSalaryValue(recordData.salary),
   };
-  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/${srId}`, {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/${srId}`, { credentials: "include",
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -187,7 +187,7 @@ function normalizeSalaryValue(value) {
 // GET /employees/:id/suspensions — full suspension history, newest first.
 // Each row: { suspension_id, personnel_id, start_date, end_date, remarks, created_at }
 export async function getSuspensions(employeeId) {
-  const response = await apiFetch(`${API_URL}/employees/${employeeId}/suspensions`);
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/suspensions`, { credentials: "include" });
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
@@ -195,7 +195,7 @@ export async function getSuspensions(employeeId) {
 // POST /employees/:id/suspensions — add a suspension record.
 // Body: { suspension_start, suspension_end?, remarks? } (YYYY-MM-DD dates)
 export async function createSuspension(employeeId, suspensionData) {
-  const response = await apiFetch(`${API_URL}/employees/${employeeId}/suspensions`, {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/suspensions`, { credentials: "include",
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(suspensionData),
@@ -209,6 +209,7 @@ export async function updateSuspension(employeeId, suspensionId, suspensionData)
   const response = await apiFetch(
     `${API_URL}/employees/${employeeId}/suspensions/${suspensionId}`,
     {
+      credentials: "include",
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(suspensionData),
@@ -224,7 +225,7 @@ export async function updateSuspension(employeeId, suspensionId, suspensionData)
 export async function removeSuspension(employeeId, suspensionId) {
   const response = await apiFetch(
     `${API_URL}/employees/${employeeId}/suspensions/${suspensionId}/remove`,
-    { method: "POST" },
+      { credentials: "include", method: "POST" },
   );
   if (!response.ok) throw await extractError(response);
   return response.json();
@@ -232,9 +233,10 @@ export async function removeSuspension(employeeId, suspensionId) {
 
 // DELETE /employees/:id/service-record/:srId — delete one service record entry
 export async function deleteServiceRecord(employeeId, srId) {
-  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/${srId}`, {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/${srId}`, { credentials: "include",
     method: "DELETE",
   });
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
+

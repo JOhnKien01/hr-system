@@ -1,27 +1,652 @@
 const express = require('express');
+const crypto = require('node:crypto');
+const bcrypt = require('bcryptjs');
+const passport = require('passport');
+const { rateLimit } = require('express-rate-limit');
+const { pool } = require('../config/db');
+const { createLogger } = require('../utils/logger');
+const { sendVerificationPin, sendResetEmail } = require('../utils/mailer');
 
 const router = express.Router();
+const log = createLogger('auth');
 
-// ponytail: auth pipeline disconnected — everyone is the same hardcoded admin.
-// Restore the real session flow from git history when auth is re-enabled.
-const HARDCODED_USER = {
-  id: 1,
-  email: 'admin@hrsystem.local',
-  name: 'Admin User',
-  picture: null,
-  role: 'admin',
-  emailVerified: true,
+// Per-route buckets: the credential endpoints each get their own budget so a
+// burst of /verify-email lookups can't lock someone out of logging in (and
+// vice versa). A fresh limiter instance per route — one shared instance would
+// count every auth endpoint against a single bucket.
+function makePasswordRouteLimiter(limit = 10) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Too many attempts. Please wait 15 minutes and try again.' },
+  });
+}
+const loginLimiter = makePasswordRouteLimiter();
+// Coworkers share one public IP behind the office router, so the per-IP
+// buckets are sized for a whole LAN, not one desk. Duplicate protection for
+// registration comes from the per-address lock and the UNIQUE(email)
+// constraint - the limiter is only a brake on runaway scripts.
+const registerLimiter = makePasswordRouteLimiter(20);
+const forgotLimiter = makePasswordRouteLimiter();
+const resendLimiter = makePasswordRouteLimiter(15);
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Same rules the register page enforces client-side — re-checked here because
+// the API is a public trust boundary and the frontend must never be trusted.
+const PASSWORD_PATTERN = {
+  length: (p) => p.length >= 8,
+  uppercase: (p) => /[A-Z]/.test(p),
+  lowercase: (p) => /[a-z]/.test(p),
+  number: (p) => /[0-9]/.test(p),
+  special: (p) => /[@#$%^&*!]/.test(p),
 };
 
-router.post('/login', (req, res) => res.json({ message: 'Login successful.', user: HARDCODED_USER }));
-router.post('/logout', (req, res) => res.json({ message: 'Signed out.' }));
-router.get('/me', (req, res) => res.json(HARDCODED_USER));
-router.post('/register', (req, res) => res.status(201).json({ message: 'Account created.', emailSent: false, user: HARDCODED_USER }));
-router.post('/verify-email', (req, res) => res.json({ message: 'Email verified. You can sign in now.' }));
-router.post('/resend-verification', (req, res) => res.json({ message: 'Verification email sent.', emailSent: true }));
-router.post('/forgot-password', (req, res) => res.json({ message: 'Password reset instructions sent.', emailSent: true }));
-router.post('/reset-password', (req, res) => res.json({ message: 'Password updated. You can sign in with the new password now.' }));
-router.get('/google', (req, res) => res.redirect('/dashboard'));
-router.get('/google/callback', (req, res) => res.redirect('/dashboard'));
+function validPassword(password) {
+  return typeof password === 'string' && Object.values(PASSWORD_PATTERN).every((fn) => fn(password));
+}
+
+function invalidPasswordReason(password) {
+  const labels = {
+    length: 'at least 8 characters',
+    uppercase: 'an uppercase letter (A-Z)',
+    lowercase: 'a lowercase letter (a-z)',
+    number: 'a number (0-9)',
+    special: 'a special character (@#$%^&*!)',
+  };
+  const missing = Object.entries(PASSWORD_PATTERN)
+    .filter(([, fn]) => !fn(password))
+    .map(([name]) => labels[name]);
+  return missing.length ? `Password needs ${missing.join(', ')}.` : null;
+}
+
+function validEmail(email) {
+  return typeof email === 'string' && email.length <= 255 && EMAIL_PATTERN.test(email);
+}
+
+// Plaintext credentials and tokens are never logged; the logger additionally
+// redacts any key matching its sensitive pattern.
+function safeBodySummary(body) {
+  const keys = Object.keys(body || {});
+  return {
+    fields: keys.map((k) => String(k).toLowerCase()),
+    hasCredentials: keys.some((k) => /pass|token/i.test(k)),
+  };
+}
+
+function sanitizeUser(user) {
+  if (!user) return null;
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    picture: user.picture ?? null,
+    role: user.role || 'user',
+    emailVerified: user.email_verified === 1 || user.email_verified === true,
+  };
+}
+
+// Single-use token: 32 random bytes sent in the email link, sha256 digest stored
+// in the DB. Plaintext never touches the database (only the email itself).
+function createToken() {
+  const raw = crypto.randomBytes(32).toString('hex');
+  const hash = crypto.createHash('sha256').update(raw).digest('hex');
+  return { raw, hash };
+}
+
+// 6-digit confirmation PIN: cryptographically secure digits, stored only as a
+// sha256 digest. The plaintext never reaches the database, a response, or a log
+// line - it exists solely in the email body.
+function createVerificationPin() {
+  const raw = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  return { raw, hash: crypto.createHash('sha256').update(raw).digest('hex') };
+}
+
+// Wrap passport's res.logIn (session establishment) so route handlers can await it.
+function establishSession(req, res, user) {
+  return new Promise((resolve, reject) => {
+    req.logIn(user, (err) => (err ? reject(err) : resolve()));
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Session plumbing
+//
+// Passport is used ONLY for its session helpers (req.logIn / req.logout /
+// req.isAuthenticated and the serialize/deserialize pair). There is no OAuth
+// strategy: sign-in is email + password plus the emailed 6-digit code.
+// ─────────────────────────────────────────────────────────────────────────────
+
+passport.serializeUser((user, done) => {
+  done(null, user.id);
+});
+
+passport.deserializeUser(async (id, done) => {
+  try {
+    const [rows] = await pool.execute('SELECT * FROM users WHERE id = ?', [id]);
+    if (rows.length === 0) return done(null, false);
+    done(null, rows[0]);
+  } catch (err) {
+    done(err);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Registration: real DB-backed account + email verification (Gmail)
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Serialises everything that touches ONE email address: reading the pending
+// account, issuing a PIN and mailing it. Without this, two concurrent
+// requests for the same address could each read "no account yet", each
+// insert, and each mail a PIN - two accounts or two codes for one
+// submission. The lock is a MySQL named lock, so it holds across every
+// backend process, not just inside one node.
+async function withAddressLock(email, fn) {
+  const connection = await pool.getConnection();
+  const lockName = `hris_verify_${crypto.createHash('sha256').update(email).digest('hex').slice(0, 40)}`;
+  try {
+    const [rows] = await connection.execute('SELECT GET_LOCK(?, 5) AS acquired', [lockName]);
+    if (!rows[0] || Number(rows[0].acquired) !== 1) {
+      return { locked: false, result: null };
+    }
+    try {
+      return { locked: true, result: await fn() };
+    } finally {
+      await connection.execute('SELECT RELEASE_LOCK(?)', [lockName]);
+    }
+  } finally {
+    connection.release();
+  }
+}
+
+// Creates or refreshes the PENDING account for an address and mails the PIN.
+// Always runs inside withAddressLock. Returns { status, body } so the route
+// can answer without having sent anything yet.
+async function registerForAddress({ normalizedEmail, name, password }) {
+  // An address that already exists splits into two cases:
+  //   - a PENDING registration -> the same person retrying (or a request
+  //     that timed out after the account was created). Re-issue a PIN to that
+  //     address (never touching the stored password) so the pending
+  //     registration can be finished. No duplicate account is created.
+  //   - anything else (active / inactive / verified) -> genuinely taken.
+  const [existing] = await pool.execute(
+    'SELECT id, status, email_verified, verification_resend_count, verification_last_sent_at FROM users WHERE email = ?',
+    [normalizedEmail]
+  );
+
+  if (existing.length > 0) {
+    const pending = existing[0];
+    const isPending = pending.status === 'pending_verification'
+      || (pending.email_verified !== 1 && pending.email_verified !== true);
+
+    if (!isPending) {
+      return { status: 409, body: { error: 'This email address is already registered.' } };
+    }
+
+    // Rate-limit the re-issue exactly like an explicit resend request.
+    if ((pending.verification_resend_count || 0) >= 5) {
+      return { status: 429, body: { error: 'Too many verification codes requested. Try again later.' } };
+    }
+    if (pending.verification_last_sent_at) {
+      const [gap] = await pool.execute(
+        'SELECT (verification_last_sent_at < DATE_SUB(NOW(), INTERVAL 60 SECOND)) AS ok FROM users WHERE id = ?',
+        [pending.id]
+      );
+      if (!gap[0] || !gap[0].ok) {
+        return { status: 429, body: { error: 'Please wait before requesting another verification code.' } };
+      }
+    }
+
+    const retry = createVerificationPin();
+    await pool.execute(
+      "UPDATE users SET verification_code_hash = ?, verification_code_expires_at = DATE_ADD(NOW(), INTERVAL 10 MINUTE), verification_attempts = 0 WHERE id = ?",
+      [retry.hash, pending.id]
+    );
+    const retried = await sendVerificationPin({ to: normalizedEmail, code: retry.raw, expiresInMinutes: 10 });
+    log.info('register_retry_pin', { id: pending.id, emailSent: retried.sent });
+    // The cooldown / counter track DELIVERED codes only: a failed send put
+    // no mail in the inbox, so the user may retry immediately (the route's
+    // own rate limiter still bounds the request rate).
+    if (retried.sent) {
+      await pool.execute(
+        'UPDATE users SET verification_resend_count = verification_resend_count + 1, verification_last_sent_at = NOW() WHERE id = ?',
+        [pending.id]
+      );
+    }
+
+    if (!retried.sent) {
+      return {
+        status: 503,
+        body: {
+          message: retried.reason === 'auth_failed'
+            ? 'Your registration is still pending, but the email service could not authenticate. Contact IT support, then try again.'
+            : 'Your registration is still pending and the verification code could not be sent. Use the resend option on the verification screen.',
+          emailSent: false,
+          pending: true,
+          email: normalizedEmail,
+        },
+      };
+    }
+    return {
+      status: 200,
+      body: {
+        message: 'This registration is still pending. We sent a new 6-digit verification code to your email address.',
+        emailSent: true,
+        pending: true,
+        email: normalizedEmail,
+      },
+    };
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+
+  // Cleanup policy for abandoned pending registrations: an account that was
+  // never verified within 24 hours is dead weight - remove it so a later
+  // registration for the same address starts from a clean row. Only rows in
+  // the explicit pending state are touched; verified accounts are never
+  // deleted here.
+  await pool.execute(
+    "DELETE FROM users WHERE status = 'pending_verification' AND email_verified = 0 AND created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)"
+  );
+
+  // The account is created PENDING: status = 'pending_verification' and
+  // email_verified = 0. It cannot log in and cannot reach any protected
+  // route until the PIN has been validated.
+  const [created] = await pool.execute(
+    "INSERT INTO users (email, name, password_hash, role, status, email_verified) VALUES (?, ?, ?, ?, 'pending_verification', 0)",
+    [normalizedEmail, name, passwordHash, 'user']
+  );
+
+  const userId = created.insertId;
+
+  const pin = createVerificationPin();
+  await pool.execute(
+    "UPDATE users SET verification_code_hash = ?, verification_code_expires_at = DATE_ADD(NOW(), INTERVAL 10 MINUTE), verification_attempts = 0 WHERE id = ?",
+    [pin.hash, userId]
+  );
+
+  // The raw PIN goes ONLY into the email body — never into a response or log.
+  const mailed = await sendVerificationPin({ to: normalizedEmail, code: pin.raw, expiresInMinutes: 10 });
+  if (mailed.sent) {
+    await pool.execute(
+      'UPDATE users SET verification_resend_count = verification_resend_count + 1, verification_last_sent_at = NOW() WHERE id = ?',
+      [userId]
+    );
+  }
+
+  const user = sanitizeUser({ id: userId, email: normalizedEmail, name, role: 'user' });
+  log.info('registered', { id: user.id, emailSent: mailed.sent });
+
+  if (mailed.sent) {
+    return {
+      status: 201,
+      body: {
+        message: 'Account created. We sent a 6-digit verification code to your email address. Enter the code to confirm your account.',
+        emailSent: true,
+        pending: true,
+        email: normalizedEmail,
+        user,
+      },
+    };
+  }
+  // The pending account is preserved so the user can resend the code from
+  // the verification screen instead of registering again.
+  return {
+    status: 503,
+    body: {
+      message: mailed.reason === 'auth_failed'
+        ? 'Account created, but the email service could not authenticate. Contact IT support to fix the mail configuration, then resend the code.'
+        : 'Account created, but the email service could not send the verification code right now. Use the resend option on the verification screen.',
+      emailSent: false,
+      pending: true,
+      email: normalizedEmail,
+      user,
+    },
+  };
+}
+
+router.post('/register', registerLimiter, async (req, res, next) => {
+  log.info('register_attempt', { summary: safeBodySummary(req.body) });
+  try {
+    const { firstName, lastName, email, password, confirmPassword } = req.body || {};
+    const name = `${String(firstName || '').trim()} ${String(lastName || '').trim()}`.trim();
+
+    if (!name) return res.status(400).json({ error: 'Name is required.' });
+    if (name.length > 255) return res.status(400).json({ error: 'Name is too long.' });
+
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    if (!validEmail(normalizedEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+
+    if (!validPassword(password)) {
+      return res.status(400).json({ error: invalidPasswordReason(password) || 'Password does not meet requirements.' });
+    }
+
+    if (password !== confirmPassword) {
+      return res.status(400).json({ error: 'Passwords do not match.' });
+    }
+
+    // One request per address at a time: the lock is what actually prevents
+    // duplicate accounts and duplicate PINs - the disabled button in the UI
+    // is only a convenience.
+    const outcome = await withAddressLock(normalizedEmail, () =>
+      registerForAddress({ normalizedEmail, name, password })
+    );
+
+    if (!outcome.locked) {
+      return res.status(409).json({
+        error: 'A registration for this email address is already in progress. Please wait a moment and try again.',
+      });
+    }
+
+    return res.status(outcome.result.status).json(outcome.result.body);
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') {
+      // Lost a race against a writer outside the lock. The account exists -
+      // answer with the pending path on the next attempt.
+      return res.status(409).json({ error: 'This email address is already registered.' });
+    }
+    return next(err);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Email verification — 6-digit PIN entered in the application
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Validates a submitted PIN against the PENDING account for that email.
+// The account is activated (email_verified = 1, status = 'active') only when
+// the PIN matches, is unexpired and has not been used before.
+router.post('/verify-email', async (req, res, next) => {
+  log.info('verify_attempt', { summary: safeBodySummary(req.body) });
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const code = String(req.body?.code || '').trim();
+
+    if (!validEmail(email) || !/^\d{6}$/.test(code)) {
+      return res.status(400).json({ error: 'Please enter a valid 6-digit code.' });
+    }
+
+    const [rows] = await pool.execute(
+      'SELECT id, status, email_verified, verification_code_hash, verification_code_expires_at, verification_attempts FROM users WHERE email = ?',
+      [email]
+    );
+    const user = rows[0];
+
+    if (!user || user.email_verified === 1 || user.email_verified === true) {
+      return res.status(400).json({ error: 'This code is invalid, expired, or already used.' });
+    }
+
+    if (!user.verification_code_hash || !user.verification_code_expires_at) {
+      return res.status(400).json({ error: 'No verification code on file. Request a new one.' });
+    }
+
+    const [expired] = await pool.execute(
+      'SELECT (verification_code_expires_at > NOW()) AS ok FROM users WHERE id = ?',
+      [user.id]
+    );
+    if (!expired[0] || !expired[0].ok) {
+      return res.status(400).json({ error: 'This code has expired. Request a new one.' });
+    }
+
+    if ((user.verification_attempts || 0) >= 5) {
+      return res.status(429).json({ error: 'Too many incorrect attempts. Request a new code.' });
+    }
+
+    const codeHash = crypto.createHash('sha256').update(code).digest('hex');
+    if (codeHash !== user.verification_code_hash) {
+      await pool.execute('UPDATE users SET verification_attempts = verification_attempts + 1 WHERE id = ?', [user.id]);
+      return res.status(400).json({ error: 'Incorrect code. Please try again.' });
+    }
+
+    // Correct PIN: activate the account and invalidate the code in one update
+    // so a replay can never succeed.
+    await pool.execute(
+      "UPDATE users SET email_verified = 1, status = 'active', verification_code_hash = NULL, verification_code_expires_at = NULL, verification_attempts = 0 WHERE id = ? AND email_verified = 0",
+      [user.id]
+    );
+    log.info('verified', { id: user.id });
+    return res.json({ message: 'Email verified. You can sign in now.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/resend-verification', resendLimiter, async (req, res, next) => {
+  log.info('resend_attempt', { summary: safeBodySummary(req.body) });
+  try {
+    const normalizedEmail = String(req.body?.email || '').trim().toLowerCase();
+    if (!validEmail(normalizedEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+
+    // Same per-address lock as registration: rapid resend clicks can never
+    // issue two PINs or send two emails for one account.
+    const outcome = await withAddressLock(normalizedEmail, async () => {
+      // Generic response either way — do not reveal whether the address has
+      // an unverified account hanging around.
+      const [rows] = await pool.execute(
+        'SELECT id, email_verified, status, verification_resend_count, verification_last_sent_at FROM users WHERE email = ?',
+        [normalizedEmail]
+      );
+
+      if (rows.length === 0 || rows[0].email_verified === 1 || rows[0].email_verified === true) {
+        // Already verified / nothing to resend — still answer 200.
+        return { status: 200, body: { message: 'If that address needs verification, a new code has been sent.', emailSent: true } };
+      }
+
+      const pending = rows[0];
+
+      if ((pending.verification_resend_count || 0) >= 5) {
+        return { status: 429, body: { error: 'Too many resend requests. Try again later.' } };
+      }
+      if (pending.verification_last_sent_at) {
+        const [gap] = await pool.execute(
+          'SELECT (verification_last_sent_at < DATE_SUB(NOW(), INTERVAL 60 SECOND)) AS ok FROM users WHERE id = ?',
+          [pending.id]
+        );
+        if (!gap[0] || !gap[0].ok) {
+          return { status: 429, body: { error: 'Please wait before requesting another code.' } };
+        }
+      }
+
+      // A new PIN replaces the previous one (single active code per account).
+      const pin = createVerificationPin();
+      await pool.execute(
+        "UPDATE users SET verification_code_hash = ?, verification_code_expires_at = DATE_ADD(NOW(), INTERVAL 10 MINUTE), verification_attempts = 0 WHERE id = ?",
+        [pin.hash, pending.id]
+      );
+      const mailed = await sendVerificationPin({ to: normalizedEmail, code: pin.raw, expiresInMinutes: 10 });
+      log.info('resend_result', { id: pending.id, emailSent: mailed.sent });
+      // Cooldown and counter track DELIVERED codes only — a failed send left
+      // nothing in the inbox, so the user may retry straight away.
+      if (mailed.sent) {
+        await pool.execute(
+          'UPDATE users SET verification_resend_count = verification_resend_count + 1, verification_last_sent_at = NOW() WHERE id = ?',
+          [pending.id]
+        );
+      }
+
+      if (!mailed.sent) {
+        return {
+          status: 503,
+          body: {
+            message: mailed.reason === 'auth_failed'
+              ? 'The email service could not authenticate. Contact IT support to fix the mail configuration, then try again.'
+              : 'Could not send the verification code right now. Try again in a moment.',
+            emailSent: false,
+          },
+        };
+      }
+      return { status: 200, body: { message: 'A new verification code has been sent.', emailSent: true } };
+    });
+
+    if (!outcome.locked) {
+      return res.status(409).json({
+        error: 'A verification request for this email address is already in progress. Please wait a moment and try again.',
+      });
+    }
+
+    return res.status(outcome.result.status).json(outcome.result.body);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Login / logout / whoami — the real session used by the rest of the system
+// ─────────────────────────────────────────────────────────────────────────────
+
+router.post('/login', loginLimiter, async (req, res, next) => {
+  log.info('login_attempt', { summary: safeBodySummary(req.body) });
+  try {
+    const normalizedEmail = String(req.body?.email || '').trim().toLowerCase();
+    const password = req.body?.password;
+
+    // Identical generic error for unknown email AND wrong password — the
+    // response must never reveal whether an account exists.
+    const genericError = { error: 'Incorrect email address or password.' };
+
+    if (!validEmail(normalizedEmail) || typeof password !== 'string') {
+      return res.status(401).json(genericError);
+    }
+
+    const [rows] = await pool.execute(
+      'SELECT * FROM users WHERE email = ?',
+      [normalizedEmail]
+    );
+    const user = rows[0];
+
+    // bcrypt-compare even when the user is missing to keep response timing flat
+    // (the hash is a static throwaway string).
+    const compareTarget = user?.password_hash || '$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidin';
+    const matches = await bcrypt.compare(password, compareTarget);
+
+    if (!user || !matches || !user.password_hash) {
+      return res.status(401).json(genericError); // accounts without a password can't log in here either
+    }
+
+    // A pending registration (status = 'pending_verification') has not proved
+    // ownership of the address yet, so it can never sign in.
+    if (user.status === 'pending_verification' || (user.email_verified !== 1 && user.email_verified !== true)) {
+      return res.status(403).json({
+        error: 'Your email address has not been verified yet. Enter the 6-digit code we sent you, or request a new one.',
+        code: 'EMAIL_NOT_VERIFIED',
+      });
+    }
+
+    if (user.status !== 'active') {
+      return res.status(403).json({
+        error: 'This account has been deactivated. Contact IT support.',
+        code: 'ACCOUNT_DISABLED',
+      });
+    }
+
+    await establishSession(req, res, user);
+    log.info('login_ok', { id: user.id });
+    return res.json({ message: 'Login successful.', user: sanitizeUser(user) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/logout', (req, res) => {
+  const wasLoggedIn = Boolean(req.user);
+  req.logout(() => {
+    req.session.destroy(() => {
+      res.clearCookie('connect.sid');
+      log.info('logout', { wasLoggedIn, id: req.user?.id ?? null });
+      return res.json({ message: 'Signed out.' });
+    });
+  });
+});
+
+router.get('/me', (req, res) => {
+  if (!req.user || !req.isAuthenticated()) {
+    return res.status(401).json({ error: 'Not signed in.' });
+  }
+  return res.json(sanitizeUser(req.user));
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Forgot / reset password — token-based single-use links via the mailer
+// ─────────────────────────────────────────────────────────────────────────────
+
+router.post('/forgot-password', forgotLimiter, async (req, res, next) => {
+  log.info('forgot_attempt', { summary: safeBodySummary(req.body) });
+  try {
+    const normalizedEmail = String(req.body?.email || '').trim().toLowerCase();
+    const genericMessage = 'If that email address belongs to an account, password reset instructions are on their way.';
+
+    if (!validEmail(normalizedEmail)) {
+      return res.json({ message: genericMessage, emailSent: true });
+    }
+
+    const [rows] = await pool.execute(
+      'SELECT id FROM users WHERE email = ? AND email_verified = 1',
+      [normalizedEmail]
+    );
+    if (rows.length === 0) {
+      return res.json({ message: genericMessage, emailSent: true }); // unverified accounts: verification email is the only useful mail
+    }
+
+    const { raw, hash } = createToken();
+    await pool.execute(
+      'UPDATE users SET reset_token_hash = ?, reset_expires_at = DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE id = ?',
+      [hash, rows[0].id]
+    );
+    const mailed = await sendResetEmail({ to: normalizedEmail, token: raw });
+    log.info('forgot_result', { emailSent: mailed.sent });
+    if (!mailed.sent) {
+      // Same generic body — but logged so retry is possible, never a silent loss.
+      return res.json({ message: genericMessage, emailSent: false });
+    }
+    return res.json({ message: genericMessage, emailSent: true });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/reset-password', async (req, res, next) => {
+  log.info('reset_attempt', { summary: safeBodySummary(req.body) });
+  try {
+    const { token, password, confirmPassword } = req.body || {};
+
+    if (!validPassword(password)) {
+      return res.status(400).json({ error: invalidPasswordReason(password) || 'Password does not meet requirements.' });
+    }
+    if (password !== confirmPassword) {
+      return res.status(400).json({ error: 'Passwords do not match.' });
+    }
+
+    if (typeof token !== 'string' || token.length !== 64) {
+      return res.status(400).json({ error: 'This reset link is invalid, expired, or already used. Request a new reset email.' });
+    }
+    const hash = crypto.createHash('sha256').update(token).digest('hex');
+
+    const [rows] = await pool.execute(
+      'SELECT id FROM users WHERE reset_token_hash = ? AND reset_expires_at > NOW()',
+      [hash]
+    );
+    if (rows.length === 0) {
+      return res.status(400).json({ error: 'This reset link is invalid, expired, or already used. Request a new reset email.' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    // Clearing the token in the same update makes it single-use even if two
+    // requests race the same link.
+    await pool.execute(
+      'UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?',
+      [passwordHash, rows[0].id]
+    );
+    log.info('password_reset', { id: rows[0].id });
+    return res.json({ message: 'Password updated. You can sign in with the new password now.' });
+  } catch (err) {
+    return next(err);
+  }
+});
 
 module.exports = router;
+
