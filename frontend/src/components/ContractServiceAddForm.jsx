@@ -174,6 +174,8 @@ export default function ContractServiceAddForm({
 
     employment_status_name: "",
 
+    position: "",
+
     eligibility: "",
   });
 
@@ -281,6 +283,7 @@ export default function ContractServiceAddForm({
         engagementDate: payload.contract_start,
         separationDate: payload.contract_end,
         statusName: payload.employment_status_name,
+        position: payload.position || undefined,
       });
 
       onSubmit();
@@ -651,6 +654,37 @@ export default function ContractServiceAddForm({
           =================================================== */}
           <section className="contract-service-form-section">
             <h3>Contract Information</h3>
+
+            {/* POSITION */}
+            <div className="contract-service-form-row">
+
+              <div className={`contract-service-field${
+                fieldErrors.position ? " field-invalid" : ""
+              }`}>
+                <input
+                  type="text"
+                  name="position"
+                  value={formData.position}
+                  onChange={handleChange}
+                  placeholder=" "
+                  maxLength={255}
+                />
+
+                <span className="contract-service-field-label">
+                  Position (optional)
+                </span>
+
+                {fieldErrors.position && (
+                  <span className="field-error-icon" tabIndex={0}>
+                    <AlertCircle size={16} />
+                    <span className="field-error-tooltip">
+                      {fieldErrors.position}
+                    </span>
+                  </span>
+                )}
+              </div>
+
+            </div>
 
             {/* EMPLOYMENT STATUS */}
             <div className="contract-service-form-row">
