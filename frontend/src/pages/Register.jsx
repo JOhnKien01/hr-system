@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Helmet } from "react-helmet-async";
 import {
     Eye,
@@ -13,7 +13,8 @@ import { Link, useNavigate } from "react-router-dom";
 
 import dotrLogo from "../assets/Dotr_logo.png";
 
-import { registerAccount, resendVerification } from "../api/authApi";
+import { registerAccount } from "../api/authApi";
+import { createSubmitLock } from "../utils/submitLock";
 
 import "../styles/pages/register.css";
 
@@ -62,9 +63,12 @@ export default function Register() {
 
     const [busy, setBusy] = useState(false);
 
-    const [registeredEmail, setRegisteredEmail] = useState("");
+    // The authoritative "a request is already running" flag. React state is
+    // too late for two clicks in the same tick, so the lock decides and the
+    // state only drives the UI.
+    const submitLock = useRef(createSubmitLock()).current;
 
-    const [resultPending, setResultPending] = useState(false); // email not sent yet — allow retry
+    const [registeredEmail, setRegisteredEmail] = useState("");
 
 
     // =====================================================
@@ -137,7 +141,9 @@ export default function Register() {
 
         e.preventDefault();
 
-        if (busy) return;
+        // Guard BEFORE any state update: a second click (or an Enter key
+        // press) in the same tick must not start a second request.
+        if (!submitLock.start()) return;
 
         setError("");
 
@@ -214,16 +220,16 @@ export default function Register() {
 
 
         // =================================================
-        // REAL REGISTRATION — backend validates again, hashes
-        // the password, stores the account and emails a
-        // single-use verification link via the existing
-        // Gmail configuration.
+        // REAL REGISTRATION — the backend validates again,
+        // hashes the password, stores the account as PENDING
+        // and emails a 6-digit code via the existing Gmail
+        // configuration.
         // =================================================
 
         setBusy(true);
 
-        try {
 
+        try {
             const data = await registerAccount({
                 firstName,
                 lastName,
@@ -238,46 +244,28 @@ export default function Register() {
             setConfirmPassword("");
 
             setRegisteredEmail(email.trim().toLowerCase());
-            setResultPending(data.emailSent === false);
             setSuccess(data.message || "Registration successful.");
 
-        } catch (err) {
-
-            setError(err.message || "Registration failed. Please try again.");
-
-        } finally {
-
-            setBusy(false);
-
-        }
-    };
-
-
-    // =====================================================
-    // RESEND VERIFICATION (email delivered too early failed)
-    // =====================================================
-
-    const handleResend = async () => {
-
-        if (busy || !registeredEmail) return;
-
-        setBusy(true);
-
-        try {
-
-            await resendVerification(registeredEmail);
-
-            setResultPending(false);
-
-            setSuccess(
-                "If that address needs verification, a new email has been sent."
+            // The account is created PENDING either way. The confirmation
+            // screen owns the PIN entry and the resend action, so the user
+            // always lands there — with a warning when the code could not be
+            // sent yet.
+            navigate(
+                `/verify?email=${encodeURIComponent(email.trim().toLowerCase())}` +
+                `&sent=${data.emailSent ? "1" : "0"}`
             );
 
         } catch (err) {
 
-            setError(err.message || "Could not resend the verification email.");
+            // A failure (network, timeout, validation, duplicate) leaves the
+            // form exactly as it was so the user can correct and retry.
+            setError(err.message || "Registration failed. Please try again.");
 
         } finally {
+
+            // Always release the lock and restore the button, so the
+            // indicator can never get stuck.
+            submitLock.finish();
 
             setBusy(false);
 
@@ -394,17 +382,6 @@ export default function Register() {
 
                         )}
 
-                        {resultPending && (
-                            <div className="register-field">
-                                <button
-                                    type="button"
-                                    className="register-button"
-                                    onClick={handleResend}
-                                >
-                                    Resend verification email
-                                </button>
-                            </div>
-                        )}
 
 
                         {/* =================================================
@@ -442,6 +419,7 @@ export default function Register() {
                                         onKeyDown={handleKeyDown}
                                         placeholder=" "
                                         className="register-input"
+                                        disabled={busy}
                                         required
                                     />
 
@@ -482,6 +460,7 @@ export default function Register() {
                                         onKeyDown={handleKeyDown}
                                         placeholder=" "
                                         className="register-input"
+                                        disabled={busy}
                                         required
                                     />
 
@@ -522,6 +501,7 @@ export default function Register() {
                                         onKeyDown={handleKeyDown}
                                         placeholder=" "
                                         className="register-input"
+                                        disabled={busy}
                                         required
                                     />
 
@@ -588,6 +568,7 @@ export default function Register() {
                                     <button
                                         type="button"
                                         className="register-password-toggle"
+                                        disabled={busy}
                                         onClick={() =>
                                             setShowPassword(
                                                 !showPassword
@@ -833,6 +814,7 @@ export default function Register() {
                                         onKeyDown={handleKeyDown}
                                         placeholder=" "
                                         className="register-input"
+                                        disabled={busy}
                                         required
                                     />
 
@@ -847,6 +829,7 @@ export default function Register() {
                                     <button
                                         type="button"
                                         className="register-password-toggle"
+                                        disabled={busy}
                                         onClick={() =>
                                             setShowConfirmPassword(
                                                 !showConfirmPassword
@@ -893,14 +876,26 @@ export default function Register() {
 
                             {/* =================================================
                                 REGISTER BUTTON
+                                Disabled while the request is in flight, with a
+                                spinner so a second click is obviously a
+                                no-op.
                             ================================================= */}
 
                             <button
                                 type="submit"
                                 className="register-button"
+                                disabled={busy}
+                                aria-busy={busy}
                             >
 
-                                Create Account
+                                {busy ? (
+                                    <>
+                                        <span className="spinner" aria-hidden="true" />
+                                        Creating Account...
+                                    </>
+                                ) : (
+                                    "Create Account"
+                                )}
 
                             </button>
 
@@ -911,7 +906,8 @@ export default function Register() {
                     </div>
 
 
-                    {/* =================================================
+
+{/* =================================================
                         LOGIN LINK
                     ================================================= */}
 
@@ -943,3 +939,12 @@ export default function Register() {
         </>
     );
 }
+
+
+
+
+
+
+
+
+

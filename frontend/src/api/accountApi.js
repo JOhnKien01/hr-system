@@ -120,6 +120,7 @@ export async function updateAccount(payload) {
     try {
       const response = await apiFetch(UPDATE_URL, {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify(body),
       });
@@ -156,6 +157,7 @@ export async function changePassword({ currentPassword, newPassword }) {
   try {
     const response = await apiFetch(CHANGE_PASSWORD_URL, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify({ currentPassword, newPassword }),
     });

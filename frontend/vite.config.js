@@ -1,25 +1,42 @@
-import { defineConfig } from 'vite'
+/* eslint-disable no-undef */
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react()],
-  // LAN access + session cookies that just work:
-  //   1. host: true → the dev server listens on all interfaces, so coworkers
-  //      open the app via this machine's LAN IP.
-  //   2. proxy → the browser only ever talks to ONE origin (:5173). Requests
-  //      to /api/* are forwarded server-side to Express(:5000), so the httpOnly
-  //      session cookie is same-origin — no cross-port cookiePolicy quirks.
-  server: {
-    host: true,
-    strictPort: true, // fail loudly if 5173 is taken instead of drifting to 5174 (breaks OAuth expectations)
-    proxy: {
-      '/api': {
-        target: 'http://localhost:5000',
+export default defineConfig(({ mode }) => {
+  // Where does /api/* get forwarded? Everything below assumes ONE origin
+  // (:5173) serves the app AND the API to the browser, so the httpOnly
+  // session cookie is always same-origin. The only thing that may vary per
+  // machine is where the Express backend actually lives:
+  //   - same machine as this frontend (the default, everyone running solo):
+  //       no config needed → http://localhost:5000
+  //   - this frontend on a coworker's computer, backend on another machine:
+  //       set VITE_API_PROXY_TARGET=http://<backend-host-LAN-IP>:5000 in
+  //       frontend/.env — hardcoding localhost here would send the proxy to
+  //       the coworker's own machine (localhost is THEIR computer, not ours).
+  const env = loadEnv(mode, process.cwd());
+  const apiProxyTarget = process.env.VITE_API_PROXY_TARGET || env.VITE_API_PROXY_TARGET || 'http://localhost:5000';
+  return {
+    plugins: [react()],
+    // LAN access + session cookies that just work:
+    //   1. host: true → the dev server listens on all interfaces, so coworkers
+    //      open the app via this machine's LAN IP.
+    //   2. proxy → the browser only ever talks to ONE origin (:5173). Requests
+    //      to /api/* are forwarded server-side to Express, so the httpOnly
+    //      session cookie is same-origin — no cross-port cookiePolicy quirks.
+    server: {
+      host: true,
+      strictPort: true, // fail loudly if 5173 is taken instead of drifting to 5174 (the LAN URLs people bookmark would break)
+      proxy: {
+        '/api': {
+          target: apiProxyTarget,
+        },
       },
     },
-  },
-  build: {
-    cssMinify: 'esbuild',
-  },
+    build: {
+      cssMinify: 'esbuild',
+    },
+  };
 })
+
+

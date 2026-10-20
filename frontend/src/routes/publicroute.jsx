@@ -8,19 +8,26 @@ import { setActor } from "../api/historyApi";
 // backend. An authenticated visitor can't stash a token in localStorage to
 // dodge the redirect any more — there is no client-side auth state at all.
 export default function PublicRoute() {
-  const [status, setStatus] = useState("checking"); // checking | ok | guest
+  const [status, setStatus] = useState("checking"); // checking | ok | guest | offline
 
   useEffect(() => {
     let active = true;
-    getMe().then((account) => {
-      if (!active) return;
-      if (account && account.email) {
-        setActor(account.email);
-        setStatus("ok");
-      } else {
-        setStatus("guest");
-      }
-    });
+    getMe()
+      .then((account) => {
+        if (!active) return;
+        if (account && account.email) {
+          setActor(account.email);
+          setStatus("ok");
+        } else {
+          setStatus("guest");
+        }
+      })
+      .catch(() => {
+        // Transport failure — the user may well still have a valid session;
+        // show the login route as-is and let the retry happen on their next
+        // action instead of asserting they are signed out.
+        if (active) setStatus("offline");
+      });
     return () => { active = false; };
   }, []);
 
@@ -29,5 +36,8 @@ export default function PublicRoute() {
     return <Navigate to="/dashboard" replace />;
   }
 
+  // guest AND offline both land on the login route (offline already carries
+  // ?backend=down from ProtectedRoute when relevant) — the user is already
+  // here, so just render it.
   return <Outlet />;
 }

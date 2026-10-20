@@ -1,44 +1,122 @@
-import { setActor } from "./historyApi";
+import { apiFetch } from "../utils/logger";
+import { setActor, recordSystemLog } from "./historyApi";
+import { fetchWithTimeout } from "../utils/fetchWithTimeout";
 
-// ponytail: auth pipeline disconnected — this module returns hardcoded data
-// without touching the backend. Restore the cookie/session calls from git
-// history when auth is re-enabled.
+const API_URL = import.meta.env.VITE_API_URL?.trim();
 
-const HARDCODED_USER = {
-  id: 1,
-  email: "admin@hrsystem.local",
-  name: "Admin User",
-  picture: null,
-  role: "admin",
-  emailVerified: true,
-};
+// ── Real authentication — the httpOnly session cookie issued by the backend
+// IS the login state. Nothing else (no mock tokens) is stored or checked.
+// Every call must include credentials so the browser sends that cookie across
+// the Vite(5173) → Express(5000) origin boundary; the backend CORS already
+// allows it.
 
-export async function login({ email } = {}) {
-  setActor(email || HARDCODED_USER.email);
-  return HARDCODED_USER;
+const LOGIN_URL = `${API_URL}/auth/login`;
+const LOGOUT_URL = `${API_URL}/auth/logout`;
+const ME_URL = `${API_URL}/auth/me`;
+const REGISTER_URL = `${API_URL}/auth/register`;
+const RESEND_URL = `${API_URL}/auth/resend-verification`;
+const FORGOT_URL = `${API_URL}/auth/forgot-password`;
+const RESET_URL = `${API_URL}/auth/reset-password`;
+
+function jsonOptions(body, method = "POST") {
+  return {
+    method,
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
+async function readError(response, fallback) {
+  const data = await response.json().catch(() => ({}));
+  const err = new Error(data.error || data.message || fallback);
+  err.code = data.code || null;
+  return err;
+}
+
+export async function verifyEmail({ email, code }) {
+  if (!API_URL) throw new Error("API URL is not configured.");
+  const response = await fetchWithTimeout(apiFetch, `${API_URL}/auth/verify-email`, jsonOptions({ email: email.trim().toLowerCase(), code }));
+  if (!response.ok) throw await readError(response, "Verification failed.");
+  return response.json();
+}
+
+export async function login({ email, password }) {
+  if (!API_URL) throw new Error("API URL is not configured.");
+  const response = await fetchWithTimeout(apiFetch, LOGIN_URL, jsonOptions({ email: email.trim().toLowerCase(), password }));
+  if (response.status === 403) {
+    // Keep the server's code (EMAIL_NOT_VERIFIED / ACCOUNT_DISABLED) so the
+    // page can offer the resend + verification screen.
+    const err = await readError(response, "Your account needs attention before you can sign in to finish.");
+    if (!err.code) err.code = "account_pending";
+    throw err;
+  }
+  if (!response.ok) {
+    throw await readError(response, "Incorrect email address or password.");
+  }
+  const data = await response.json();
+  // Audit trail: remember who is signed in and record the login event so it
+  // shows up on the History page. Fire-and-forget — never blocks navigation.
+  setActor(data.user?.email || email.trim().toLowerCase());
+  recordSystemLog("user logged in", "Signed in from this device.");
+  return data.user;
 }
 
 export async function logout() {
+  try {
+    await fetchWithTimeout(apiFetch, LOGOUT_URL, { method: "POST", credentials: "include" });
+  } catch {
+    /* backend down — still drop the local actor so the UI signs out */
+  }
   setActor(null);
 }
 
+// Distinguishes "definitively not signed in" (null, e.g. 401) from "can't
+// tell" (throw, e.g. the backend is down / the network is gone) — a transport
+// failure must never read as a logout, or the guards would bounce every user
+// back to the login page during any backend outage.
 export async function getMe() {
-  setActor(HARDCODED_USER.email);
-  return HARDCODED_USER;
+  if (!API_URL) return null;
+  const response = await fetchWithTimeout(apiFetch, ME_URL, { credentials: "include" });
+  if (!response.ok) return null;
+  return response.json();
 }
 
-export async function registerAccount() {
-  return { message: "Account created.", emailSent: false, user: HARDCODED_USER };
+export async function registerAccount({ firstName, lastName, email, password, confirmPassword }) {
+  if (!API_URL) throw new Error("API URL is not configured.");
+  const response = await fetchWithTimeout(apiFetch, REGISTER_URL, jsonOptions({ firstName, lastName, email, password, confirmPassword }));
+  const data = await response.json().catch(() => ({}));
+  // 503 means the account WAS created but the verification email could not be
+  // sent. That is not a failed registration: the caller sends the user to the
+  // confirmation screen where the code can be resent.
+  if (response.status === 503 && data.emailSent === false) {
+    return { ...data, emailSent: false, pending: true };
+  }
+  if (!response.ok) {
+    const err = new Error(data.error || data.message || "Registration failed. Please try again.");
+    err.status = response.status;
+    throw err;
+  }
+  return data;
 }
 
-export async function resendVerification() {
-  return { message: "Verification email sent.", emailSent: true };
+export async function resendVerification(email) {
+  if (!API_URL) throw new Error("API URL is not configured.");
+  const response = await fetchWithTimeout(apiFetch, RESEND_URL, jsonOptions({ email }));
+  if (!response.ok) throw await readError(response, "Could not resend the verification email.");
+  return response.json();
 }
 
-export async function forgotPassword() {
-  return { message: "Password reset instructions sent.", emailSent: true };
+export async function forgotPassword(email) {
+  if (!API_URL) throw new Error("API URL is not configured.");
+  const response = await fetchWithTimeout(apiFetch, FORGOT_URL, jsonOptions({ email: email.trim().toLowerCase() }));
+  if (!response.ok) throw await readError(response, "Could not request a reset email.");
+  return response.json(); // { message, emailSent }
 }
 
-export async function resetPassword() {
-  return { message: "Password updated. You can sign in with the new password now." };
+export async function resetPassword({ token, password, confirmPassword }) {
+  if (!API_URL) throw new Error("API URL is not configured.");
+  const response = await fetchWithTimeout(apiFetch, RESET_URL, jsonOptions({ token, password, confirmPassword }));
+  if (!response.ok) throw await readError(response, "Could not reset your password.");
+  return response.json();
 }
