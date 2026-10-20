@@ -40,6 +40,7 @@ import {
   exportEmployeeSuspensionRecordsPDF,
 } from "../utils/employeeExport";
 
+import CertificateModal from "../components/CertificateModal";
 import { exportEmployeeServiceRecordsXLSX } from "../utils/exportServiceRecordXLSX";
 import { Helmet } from "react-helmet-async";
 
@@ -99,7 +100,6 @@ export default function EmployeeProfile() {
   // =========================================================
 
   const [showPromoteForm, setShowPromoteForm] = useState(false);
-
   // Which promotion flow was launched: "new-position" (Promote
   // button) or "same-position" (dedicated Step Increment button).
   const [promotionMode, setPromotionMode] = useState("new-position");
@@ -108,6 +108,10 @@ export default function EmployeeProfile() {
 const [promoting, setPromoting] = useState(false);
   const [promotionError, setPromotionError] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  // Certificate/COE modal — opens with pre-filled values instead of
+  // downloading immediately, so HR can verify before printing.
+  const [certificateValues, setCertificateValues] = useState(null);
 
   // =========================================================
   // SHARED SUCCESS MODAL STATE
@@ -343,6 +347,13 @@ const [promoting, setPromoting] = useState(false);
       cancelled = true;
     };
   }, [id, refreshKey]);
+
+  // Switching employees must never carry the previous employee's
+  // certificate draft into the new profile.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- deliberate cross-route reset keyed by employee id
+    setCertificateValues(null);
+  }, [id]);
 
   const handleRemoveSuspension = () => {
     setShowSuspensionDeleteConfirm(true);
@@ -1032,6 +1043,80 @@ const [promoting, setPromoting] = useState(false);
   const handleExportPersonalPDF = () => {
     exportEmployeePersonalPDF(employeeData);
   };
+  
+  // Opens the certificate modal with the employee's values pre-filled —
+  // every field stays editable in the modal; the profile itself never
+  // changes from what the HR officer types there.
+  const handleGenerateCertificate = () => {
+    if (!employeeData) {
+      alert("Employee data is not available.");
+      return;
+    }
+
+    setCertificateValues({
+      // Civil title defaults from the stored sex value ("Male"/"Female" are
+      // the backend's only accepted options); still editable in the modal.
+      namePrefix: personalData.sex === "Male" ? "Mr." : "Ms.",
+
+      fullName: [
+        personalData.first_name,
+        personalData.middle_name,
+        personalData.last_name,
+      ]
+        .filter(Boolean)
+        .join(" "),
+
+      // Verify each source against the actual database fields.
+      position:
+        plantillaData.positionTitle ||
+        employeeData.position_title ||
+        "",
+
+      salaryGrade:
+        plantillaData.salaryGrade ||
+        employeeData.salary_grade ||
+        "",
+
+      // Basic Salary is never prefilled from the database — HR enters
+      // the amount shown on the certificate (blank prints nothing).
+      basicSalary: "",
+
+      // Certificate defaults per the COE spec; both editable in the modal.
+      // PERA stores only the plain amount — the "Php " prefix is added when
+      // the certificate renders (withPhp), exactly like Basic Salary, so the
+      // input never shows "Php".
+      rata: "-",
+      pera: "2,000",
+
+      employmentStatus:
+        employeeData.employment_status_name || "",
+
+      // Earliest service-record start → end of employment; "Present"
+      // follows the app's existing open-record wording.
+      employmentPeriod: (() => {
+        if (!serviceRecords?.length) return "";
+        const start = formatDisplayDate(serviceRecords[0]?.date_from);
+        const current =
+          serviceRecords.find((record) => !record.date_to) ||
+          serviceRecords[serviceRecords.length - 1];
+        const end = current?.date_to
+          ? formatDisplayDate(current.date_to)
+          : "Present";
+        return start && end ? `${start} to ${end}` : "";
+      })(),
+
+      // Dedicated surname column — compound surnames like "Dela Rosa"
+      // stay intact (no whitespace splitting).
+      requester: personalData.last_name || "",
+
+      issuedDate: new Date().toLocaleDateString("en-CA"),
+
+      // Signatory defaults — drawn from these editable values, never
+      // hardcoded inside the PDF renderer.
+      signatoryName: "CECILIO D. GALLARDO",
+      signatoryPosition: "Chief, Human Resources Management Section",
+    });
+  };
 
   const handleExportPersonalXLSX = () => {
     exportEmployeePersonalXLSX(employeeData);
@@ -1076,6 +1161,9 @@ const [promoting, setPromoting] = useState(false);
           backToEmployees={() => navigate("/employees")}
           employee={employee}
           activeTab={activeTab}
+
+          onGenerateCertificate={handleGenerateCertificate}
+          
           onPromote={() => {
             setPromotionMode("new-position");
             setShowPromoteForm(true);
@@ -1512,6 +1600,13 @@ const [promoting, setPromoting] = useState(false);
           onClose={() => setShowPromoteForm(false)}
           onSubmit={handlePromotion}
           minPromotionDate={minPromotionDate}
+        />
+      )}
+
+      {certificateValues && (
+        <CertificateModal
+          initialValues={certificateValues}
+          onClose={() => setCertificateValues(null)}
         />
       )}
 

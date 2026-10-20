@@ -1,0 +1,496 @@
+/* =========================================================
+   OVERLAY
+========================================================= */
+
+.coe-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+
+    background: var(--overlay-bg);
+
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+
+    font-family: var(--font-family);
+}
+
+
+/* =========================================================
+   MODAL
+========================================================= */
+
+.coe-modal {
+    width: min(100%, 1080px);
+    height: min(92vh, 780px);
+
+    display: flex;
+    flex-direction: column;
+
+    overflow: hidden;
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.20);
+
+    color: var(--text-primary);
+}
+
+
+/* =========================================================
+   HEADER
+======================================================== */
+
+.coe-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+
+    gap: 20px;
+
+    padding: 14px 18px;
+
+    border-bottom: 1px solid var(--border-color);
+
+    flex-shrink: 0;
+}
+
+.coe-header h2 {
+    margin: 0 0 2px;
+
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    color: var(--text-primary);
+
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.coe-header p {
+    margin: 0;
+
+    color: var(--text-muted);
+
+    font-size: 12px;
+
+    line-height: 1.45;
+}
+
+.coe-close-button {
+    width: 34px;
+    height: 34px;
+
+    flex: 0 0 34px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+
+    border: none;
+    border-radius: 8px;
+
+    background: transparent;
+
+    color: var(--text-muted);
+
+    cursor: pointer;
+}
+
+.coe-close-button:hover {
+    background: var(--hover-bg);
+
+    color: var(--text-primary);
+}
+
+
+/* =========================================================
+   BODY â€” LEFT FORM / RIGHT PREVIEW
+======================================================== */
+
+.coe-body {
+    flex: 1;
+
+    min-height: 0;
+
+    display: flex;
+}
+
+.coe-form-pane {
+    width: 330px;
+
+    flex-shrink: 0;
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 14px;
+
+    padding: 20px;
+
+    overflow-y: auto;
+
+    border-right: 1px solid var(--border-color);
+}
+
+.coe-form-section-title {
+    margin-top: 4px;
+
+    color: var(--text-muted);
+
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.coe-field {
+    display: flex;
+    flex-direction: column;
+
+    gap: 6px;
+}
+
+.coe-field label {
+    color: var(--text-secondary);
+
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.coe-field input {
+    width: 100%;
+
+    padding: 9px 11px;
+
+    background: var(--input-bg);
+
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+
+    color: var(--text-primary);
+
+    font-family: var(--font-family);
+    font-size: 13px;
+
+    outline: none;
+}
+
+.coe-field input:focus {
+    border-color: var(--primary-color);
+
+    box-shadow: 0 0 0 2px var(--primary-light);
+}
+
+/* =========================================================
+   HONORIFICS DROPDOWN — closed trigger clones the input
+   dimensions above; the open panel REUSES the export menu's
+   classes (export-menu-panel / export-menu-item from
+   ExportMenu.css, imported by the modal) so the popup is
+   pixel-identical to the Export Personal Information menu.
+========================================================= */
+
+.coe-select {
+    position: relative;
+}
+
+.coe-field .coe-select-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    box-sizing: border-box;
+    width: 100%;
+
+    padding: 9px 11px;
+
+    background: var(--input-bg);
+
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+
+    color: var(--text-primary);
+
+    font-family: var(--font-family);
+    font-size: 13px;
+    text-align: left;
+
+    cursor: pointer;
+}
+
+.coe-field .coe-select-trigger:focus {
+    border-color: var(--primary-color);
+
+    box-shadow: 0 0 0 2px var(--primary-light);
+    outline: none;
+}
+
+/* Same chevron behavior as the export menu's. */
+.coe-select-chevron {
+    flex-shrink: 0;
+
+    color: var(--text-secondary);
+
+    transition: transform 0.15s ease;
+}
+
+.coe-select-chevron.open {
+    transform: rotate(180deg);
+}
+
+/* Panel: the export menu panel anchored left instead of right and
+   tightened to the field's width. Everything else (white bg, 14px
+   radius, border, shadow, z-index 1000, 10px option padding,
+   10px radius items, hover bg) is inherited from ExportMenu.css. */
+.coe-select-panel {
+    top: calc(100% + 6px);
+    left: 0;
+    right: auto;
+
+    min-width: 100%;
+    max-width: 240px;
+
+    padding: 4px;
+
+    cursor: default;
+}
+
+.coe-select-option {
+    align-items: center;
+
+    padding: 8px 12px;
+
+    font-family: var(--font-family);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+/* Selected option: the system's filled blue accent (same treatment
+   as the export menu's active scope pill). */
+.coe-select-option.active {
+    background: var(--primary-color);
+
+    color: var(--on-accent);
+}
+
+.coe-select-option.active:hover {
+    background: var(--primary-color);
+}
+
+/* =========================================================
+   DATE OF ISSUANCE — native date input (segment typing:
+   2 digits month, day, year) dressed as a plain modal
+   field: default indicator hidden, own calendar icon.
+========================================================= */
+
+.coe-date-wrap {
+    position: relative;
+}
+
+.coe-field .coe-date-wrap input[type="date"] {
+    box-sizing: border-box;
+    width: 100%;
+
+    padding: 9px 36px 9px 11px;
+
+    background: var(--input-bg);
+
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+
+    color: var(--text-primary);
+
+    font-family: var(--font-family);
+    font-size: 13px;
+
+    cursor: pointer;
+    outline: none;
+
+    /* kill the browser's segmented-field chrome */
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.coe-field .coe-date-wrap input[type="date"]:focus {
+    border-color: var(--primary-color);
+
+    box-shadow: 0 0 0 2px var(--primary-light);
+}
+
+/* Empty/short values: no oversized placeholder segments. */
+.coe-field .coe-date-wrap input[type="date"]::-webkit-datetime-edit {
+    padding: 0;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: var(--font-family);
+    font-size: 13px;
+}
+
+/* Keep the native picker clickable, just invisible. */
+.coe-field .coe-date-wrap input[type="date"]::-webkit-calendar-picker-indicator {
+    position: absolute;
+    right: 0;
+
+    width: 36px;
+    height: 100%;
+
+    margin: 0;
+    padding: 0;
+
+    opacity: 0;
+
+    cursor: pointer;
+}
+
+.coe-date-icon {
+    position: absolute;
+    right: 11px;
+    top: 50%;
+
+    transform: translateY(-50%);
+
+    color: var(--text-secondary);
+
+    pointer-events: none;
+}
+
+/* =========================================================
+   PREVIEW PANE
+======================================================== */
+
+.coe-preview-pane {
+    flex: 1;
+    min-width: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: var(--bg-tertiary);
+}
+
+.coe-preview-frame {
+    width: 100%;
+    height: 100%;
+
+    border: none;
+}
+
+.coe-preview-status {
+    color: var(--text-muted);
+
+    font-size: 13px;
+}
+
+
+/* =========================================================
+   FOOTER
+======================================================== */
+
+.coe-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 10px;
+
+    padding: 14px 18px;
+
+    border-top: 1px solid var(--border-color);
+
+    flex-shrink: 0;
+}
+
+.coe-btn {
+    padding: 10px 18px;
+
+    border: 1px solid transparent;
+    border-radius: 10px;
+
+    font-family: var(--font-family);
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+.coe-btn-ghost {
+    background: transparent;
+
+    border-color: var(--border-color);
+
+    color: var(--text-secondary);
+}
+
+.coe-btn-ghost:hover {
+    background: var(--hover-bg);
+}
+
+.coe-btn-primary {
+    background: var(--primary-color);
+
+    color: #ffffff;
+}
+
+.coe-btn-primary:hover:not(:disabled) {
+    background: var(--primary-hover);
+}
+
+.coe-btn-primary:disabled {
+    opacity: 0.6;
+
+    cursor: not-allowed;
+}
+
+
+/* =========================================================
+   RESPONSIVE â€” stack the panes when the modal is narrow.
+======================================================= */
+
+@media (max-width: 900px) {
+    .coe-overlay {
+        align-items: stretch;
+
+        padding: 0;
+    }
+
+    .coe-modal {
+        width: 100%;
+        height: 100%;
+
+        border: none;
+        border-radius: 0;
+    }
+
+    .coe-body {
+        flex-direction: column;
+
+        overflow-y: auto;
+    }
+
+    .coe-form-pane {
+        width: 100%;
+
+        border-right: none;
+
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .coe-preview-pane {
+        min-height: 360px;
+    }
+}
