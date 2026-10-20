@@ -83,14 +83,11 @@ export default function EmployeeLogin() {
 
   // Google sign-in starts the server-side OAuth round-trip; the callback
   // redirects into the dashboard with the same session as email login.
+  // The Vite proxy forwards /api to the backend, so a relative URL covers
+  // both localhost and every LAN device's browser.
   const handleGoogle = () => {
     setActor(null);
-    const serverOrigin = (import.meta.env.VITE_API_URL?.trim() || "").replace(/\/api$/, "");
-    if (!serverOrigin) {
-      setError("API URL is not configured for Google sign-in.");
-      return;
-    }
-    window.location.href = `${serverOrigin}/api/auth/google`;
+    window.location.href = `${window.location.origin}/api/auth/google`;
   };
 
   return (

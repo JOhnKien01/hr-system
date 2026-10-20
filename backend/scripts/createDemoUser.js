@@ -12,9 +12,9 @@ require('dotenv').config({ path: process.env.ENV_FILE || path.join(__dirname, '.
 const bcrypt = require('bcryptjs');
 const { pool } = require('../config/db');
 
-const EMAIL = process.argv[2] || 'demo@gmail.com';
+const EMAIL = process.env.DEMO_EMAIL || process.argv[2] || 'demo@gmail.com';
 // Meets the same password policy the registration API enforces.
-const PASSWORD = process.argv[3] || 'Admin123!';
+const PASSWORD = process.env.DEMO_PASSWORD || process.argv[3] || 'Admin123!';
 
 (async () => {
   if (!/^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[@#$%^&*!]).{8,}$/.test(PASSWORD)) {
