@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Award, CalendarDays, ChevronDown, X } from "lucide-react";
+import { Award, CalendarDays, X } from "lucide-react";
 import { buildCOE, downloadCOE, createCertificateValues, properCaseName, formatThousands } from "../utils/generateCOE";
+import SelectDropdown from "./SelectDropdown";
 
 import "../styles/components/CertificateModal.css";
-// The Honorifics popup reuses the Export Personal Information menu's
-// panel classes (export-menu-panel / export-menu-item) so both menus
-// are literally the same styled element.
-import "../styles/components/ExportMenu.css";
 
 // Fields prefilled from the employee's records (still editable — the HR
 // officer corrects the certificate, never the profile itself).
@@ -55,22 +52,6 @@ export default function CertificateModal({ initialValues, onClose }) {
 
   // Newest preview Blob's URL, revoked when replaced or on close.
   const urlRef = useRef("");
-
-  // Honorifics custom dropdown — panel reuses the export menu's classes.
-  const [titleOpen, setTitleOpen] = useState(false);
-  const titleRef = useRef(null);
-  const titleTriggerRef = useRef(null);
-
-  // Close the dropdown on outside click (same pattern as ExportMenu).
-  useEffect(() => {
-    const handleOutside = (event) => {
-      if (titleRef.current && !titleRef.current.contains(event.target)) {
-        setTitleOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, []);
 
   // Live preview: rebuild the PDF when the form changes (debounced, since
   // pdf-lib regenerates fast for this single-page template).
@@ -135,30 +116,6 @@ export default function CertificateModal({ initialValues, onClose }) {
   const selectPrefix = (prefix) => {
     setValues((previous) => ({ ...previous, namePrefix: prefix }));
     setPreviewError("");
-    setTitleOpen(false);
-  };
-
-  // Keyboard support for the listbox: Arrow keys move between options,
-  // Escape closes and returns focus to the trigger (Enter/Space come
-  // free from the option buttons).
-  const handleTitleKeyDown = (event) => {
-    if (event.key === "Escape") {
-      setTitleOpen(false);
-      titleTriggerRef.current?.focus();
-      return;
-    }
-
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-
-      const options = [
-        ...titleRef.current.querySelectorAll(".coe-select-option"),
-      ];
-      const current = options.indexOf(document.activeElement);
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      const next = options[(current + step + options.length) % options.length];
-      next?.focus();
-    }
   };
 
   const handleDownload = async () => {
@@ -209,51 +166,13 @@ export default function CertificateModal({ initialValues, onClose }) {
           <form className="coe-form-pane" onSubmit={(e) => e.preventDefault()}>
             <span className="coe-form-section-title">Employee Details</span>
 
-            <div
-              className="coe-field coe-select"
-              ref={titleRef}
-              onKeyDown={handleTitleKeyDown}
-            >
-              <label id="coe-namePrefix-label">Honorifics / Title</label>
-              <button
-                type="button"
-                ref={titleTriggerRef}
-                className="coe-select-trigger"
-                aria-haspopup="listbox"
-                aria-expanded={titleOpen}
-                aria-labelledby="coe-namePrefix-label"
-                onClick={() => setTitleOpen((open) => !open)}
-              >
-                <span>{values.namePrefix}</span>
-                <ChevronDown
-                  size={14}
-                  className={`coe-select-chevron${titleOpen ? " open" : ""}`}
-                />
-              </button>
-
-              {titleOpen && (
-                <div
-                  className="export-menu-panel coe-select-panel"
-                  role="listbox"
-                  aria-labelledby="coe-namePrefix-label"
-                >
-                  {NAME_PREFIXES.map((prefix) => (
-                      <button
-                        key={prefix}
-                        type="button"
-                        role="option"
-                        aria-selected={values.namePrefix === prefix}
-                        className={`export-menu-item coe-select-option${
-                          values.namePrefix === prefix ? " active" : ""
-                        }`}
-                        onClick={() => selectPrefix(prefix)}
-                      >
-                        {prefix}
-                      </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <SelectDropdown
+              id="coe-namePrefix"
+              label="Honorifics / Title"
+              value={values.namePrefix}
+              options={NAME_PREFIXES}
+              onChange={selectPrefix}
+            />
 
             {EMPLOYEE_FIELDS.map((field) => (
               <div className="coe-field" key={field.key}>

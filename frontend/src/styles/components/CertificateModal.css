@@ -256,7 +256,7 @@
    radius, border, shadow, z-index 1000, 10px option padding,
    10px radius items, hover bg) is inherited from ExportMenu.css. */
 .coe-select-panel {
-    top: calc(100% + 6px);
+    top: calc(100% - 10px);
     left: 0;
     right: auto;
 

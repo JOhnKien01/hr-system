@@ -354,39 +354,37 @@
 
 /* =========================================================
    ARCHIVE BUTTON
-   Deliberate secondary action: subtle blue/slate outlined
-   style with a tinted background. Stays distinct from the
-   green Promote, blue Export/Certificate, orange Step
-   Increment, and red Delete buttons. Everything rides the
-   global theme tokens (--primary-color / --primary-hover /
-   --primary-light), so themed variants stay coordinated.
+   Deliberately secondary action with its OWN hue so the action
+   row reads at a glance: Generate = blue, Promote = green,
+   Step Increment = amber, Export = slate, Archive = violet,
+   Delete = red. Violet is theme-independent (no matching
+   token) and matches the dashboard's purple accent.
 ========================================================= */
 
 .profile-btn.archive-action-button {
-    /* Outlined like its siblings: white/transparent idle background,
-       blue border, icon, and text. Hover/active apply the subtle
-       blue tint instead. */
-    border: 1px solid
-        color-mix(in srgb, var(--primary-color) 35%, transparent);
+    /* Outlined like its siblings: transparent idle background,
+       violet border, icon, and text. Hover/active apply the
+       violet tint instead of a full fill. */
+    border: 1px solid #7c3aed;
 
     background: transparent;
 
-    color: var(--primary-color);
+    color: #7c3aed;
 }
 
 .profile-btn.archive-action-button:not(:disabled):hover {
-    /* Same hover motion/shadow language as the sibling buttons
-       (0 4px 10px + -1px lift), but the color outcome is a
-       slightly stronger blue/slate tint instead of a full fill. */
-    background:
-        color-mix(in srgb, var(--primary-color) 14%, var(--primary-light));
+    /* Pure accent fill on hover — same treatment as Generate Certificate:
+       the button fills with its own color and the text flips to the
+       on-accent color. */
+    background: #7c3aed;
 
-    border-color:
-        color-mix(in srgb, var(--primary-color) 60%, transparent);
+    border-color: #7c3aed;
+
+    color: var(--on-accent);
 
     box-shadow:
         0 4px 10px
-        color-mix(in srgb, var(--primary-color) 18%, transparent);
+        rgba(124, 58, 237, 0.28);
 
     transform: translateY(-1px);
 }
@@ -394,16 +392,71 @@
 .profile-btn.archive-action-button:not(:disabled):active {
     transform: scale(0.97);
 
-    /* Pressed state: a slightly deeper version of the same tint. */
-    background:
-        color-mix(in srgb, var(--primary-color) 20%, var(--primary-light));
+    /* Pressed state: the fill stays solid, only the shadow drops. */
+    background: #7c3aed;
 
     box-shadow: none;
 }
 
 .profile-btn.archive-action-button:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid #7c3aed;
     outline-offset: 2px;
+}
+
+/* Dark themes need the lighter violet to stay legible on dark panels;
+   the royal theme's primary is already purple, so Archive shifts to teal
+   there to keep every action distinguishable. */
+
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .profile-btn.archive-action-button {
+    border-color: #a78bfa;
+
+    color: #a78bfa;
+}
+
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .profile-btn.archive-action-button:not(:disabled):hover {
+    background: #a78bfa;
+
+    border-color: #a78bfa;
+
+    color: var(--on-accent);
+
+    box-shadow:
+        0 4px 10px
+        rgba(167, 139, 250, 0.30);
+}
+
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .profile-btn.archive-action-button:not(:disabled):active {
+    background: #a78bfa;
+}
+
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .profile-btn.archive-action-button:focus-visible {
+    outline-color: #a78bfa;
+}
+
+:root[data-theme="royal"] .profile-btn.archive-action-button {
+    border-color: #0d9488;
+
+    color: #0d9488;
+}
+
+:root[data-theme="royal"] .profile-btn.archive-action-button:not(:disabled):hover {
+    background: #0d9488;
+
+    border-color: #0d9488;
+
+    color: var(--on-accent);
+
+    box-shadow:
+        0 4px 10px
+        rgba(13, 148, 136, 0.28);
+}
+
+:root[data-theme="royal"] .profile-btn.archive-action-button:not(:disabled):active {
+    background: #0d9488;
+}
+
+:root[data-theme="royal"] .profile-btn.archive-action-button:focus-visible {
+    outline-color: #0d9488;
 }
 
 .profile-btn.archive-action-button:disabled {
@@ -446,10 +499,10 @@
    3 columns x 2 rows, grouped by purpose:
    Row 1 (primary / administrative):
    [Generate] [Promote]  [Export]
-   Row 2 (record management — Archive + Delete together,
-   both change the employee's status; Promote and Step
-   Increment stay aligned in the same column):
-   [Step]     [Archive]  [Delete]
+   Row 2 (record management — Archive + Delete share the cell
+   under Export, both change the employee's status; Promote and
+   Step Increment stay aligned in the same column):
+   [Step]     [Archive | Delete]
    Explicit placement — DOM order matches visual order.
 ========================================================= */
 
@@ -479,19 +532,40 @@
     grid-row: 1;
 }
 
+/* Step Increment keeps its cell (column 2, row 2) — unchanged. */
 .profile-actions-grid .profile-stepincrement-btn {
-    grid-column: 1;
-    grid-row: 2;
-}
-
-.profile-actions-grid .profile-btn.archive-action-button {
     grid-column: 2;
     grid-row: 2;
 }
 
-.profile-actions-grid .profile-btn.delete-btn {
+/* Record management pair — one grid cell, both buttons side by side.
+   The individual buttons carry no grid placement of their own, so they
+   can never land in the same cell as each other. */
+.profile-actions-grid .profile-danger-actions {
     grid-column: 3;
     grid-row: 2;
+
+    display: flex;
+
+    align-items: stretch;
+
+    gap: 10px;
+
+    width: 100%;
+
+    min-width: 0;
+}
+
+/* Both buttons share the cell equally; the generic .profile-btn width
+   (100%) is overridden so they split the row instead of overflowing. */
+.profile-actions-grid .profile-danger-actions .profile-btn {
+    flex: 1 1 0;
+
+    width: auto;
+
+    min-width: 0;
+
+    box-sizing: border-box;
 }
 
 .profile-actions-grid .profile-btn,
@@ -617,11 +691,13 @@
     border-radius: 60px;
     corner-shape: squircle; 
 
-    border: 1px solid var(--primary-color);
+    /* Neutral slate — Export is a utility action, deliberately NOT the
+       same blue as Generate Certificate / Promote / Archive. */
+    border: 1px solid var(--text-secondary);
 
     background: transparent;
 
-    color: var(--primary-color);
+    color: var(--text-secondary);
 
     font-family: Arial, sans-serif;
 
@@ -643,15 +719,16 @@
 }
 
 .profile-export-trigger:hover:not(:disabled) {
-    background: var(--primary-color);
+    /* Pure accent fill on hover — same treatment as Generate Certificate. */
+    background: var(--text-secondary);
 
-    border-color: var(--primary-color);
+    border-color: var(--text-secondary);
 
     color: var(--on-accent);
 
     box-shadow:
         0 4px 10px
-        rgba(24, 95, 165, 0.25);
+        rgba(71, 85, 105, 0.28);
 
     transform: translateY(-1px);
 }
@@ -1722,11 +1799,17 @@
     .profile-actions-grid .profile-stepincrement-btn,
     .promote-actions-grid .profile-certificate-btn,
      .promote-actions-grid .profile-export-btn,
-    .profile-actions-grid .profile-btn.archive-action-button,
-    .profile-actions-grid .profile-btn.delete-btn {
+    .profile-actions-grid .profile-danger-actions {
         grid-column: auto;
 
         grid-row: auto;
+    }
+
+    /* The Archive + Delete pair gets the full row on narrow screens so
+       both buttons keep their own width instead of being squeezed. */
+
+    .profile-actions-grid .profile-danger-actions {
+        grid-column: 1 / -1;
     }
 
 
