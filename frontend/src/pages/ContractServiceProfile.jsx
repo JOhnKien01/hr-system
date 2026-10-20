@@ -4,6 +4,7 @@ import { Helmet } from "react-helmet-async";
 import { ArrowLeft } from "lucide-react";
 
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
+import COSCertificateModal from "../components/COSCertificateModal";
 import InfoCard from "../components/InfoCard";
 import EditableRow from "../components/EditableRow";
 import NotSpecified from "../components/NotSpecified";
@@ -25,6 +26,7 @@ import {
   updateContractEmployee,
 } from "../api/contractApi";
 import { deleteEmployee } from "../api/employeeApi";
+import { archiveEmployee } from "../api/recordStateApi";
 
 import "../styles/pages/EmployeeProfile.css";
 import "../styles/pages/ContractServiceProfile.css";
@@ -313,6 +315,10 @@ export default function ContractServiceProfile() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deletingRecord, setDeletingRecord] = useState(false);
 
+  // Archive confirmation (own dialog state + error slot).
+  const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
+  const [archiveError, setArchiveError] = useState(null);
+
   /*
   =========================================================
   SHARED SUCCESS MODAL
@@ -321,6 +327,50 @@ export default function ContractServiceProfile() {
 
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successConfig, setSuccessConfig] = useState({ title: "", message: "", onClose: null });
+
+  /* =========================================================
+     CERTIFICATE OF SERVICE — opens the COS modal with the
+     contract record's values pre-filled; every field stays
+     editable there and the record itself never changes.
+  ========================================================== */
+
+  const [certificateValues, setCertificateValues] = useState(null);
+
+  const handleGenerateCertificate = () => {
+    if (!employee) {
+      alert("Contract data is not available.");
+      return;
+    }
+
+    setCertificateValues({
+      // Civil title defaults from the stored sex value (the backend only
+      // accepts "Male"/"Female"); still editable in the modal.
+      namePrefix: employee.sex === "Male" ? "Mr." : "Ms.",
+
+      fullName:
+        employee.full_name ||
+        [employee.first_name, employee.middle_name, employee.last_name]
+          .filter(Boolean)
+          .join(" "),
+
+      // Contract records carry no position — the HR officer types the
+      // position printed on the certificate.
+      position: "",
+
+      // "Contract of Service" or "Job Order" — the record's own status.
+      contractType: employee.employment_status_name || "Contract of Service",
+
+      engagementDate: (employee.engagement_date || "").slice(0, 10),
+      separationDate: (employee.separation_date || "").slice(0, 10),
+
+      issuedDate: new Date().toLocaleDateString("en-CA"),
+
+      // Signatory defaults — drawn from these editable values, never
+      // hardcoded inside the PDF renderer.
+      signatoryName: "AIRA TERRESSA V. BATAC, MBA",
+      signatoryPosition: "OIC Chief, Human Resource Management Section",
+    });
+  };
 
   const fullName = employee
     ? [employee.first_name, employee.middle_name, employee.last_name]
@@ -353,6 +403,44 @@ export default function ContractServiceProfile() {
 
   const handleExportPersonalPDF = () => {
     if (exportRecord) exportEmployeePersonalPDF(exportRecord);
+  };
+
+  /*
+  =========================================================
+  ARCHIVE — same flow as the employee profile: the record leaves
+  the active contract list but is fully preserved and can be
+  restored from the Archive page.
+  =========================================================
+  */
+
+  const handleArchive = () => {
+    setArchiveError(null);
+    setShowArchiveConfirm(true);
+  };
+
+  const confirmArchive = async () => {
+    // Ignore extra clicks while the request is in flight.
+    if (deletingRecord) return;
+    setDeletingRecord(true);
+
+    try {
+      // Contracts are personnel rows, so the shared endpoint applies.
+      await archiveEmployee(employeeId);
+
+      setShowArchiveConfirm(false);
+
+      setSuccessConfig({
+        title: "Contract Record Archived",
+        message:
+          "The contract record has been archived successfully. It is no longer on the active contract list — restore it from the Archive page if needed.",
+        onClose: () => navigate("/contract-of-service"),
+      });
+      setShowSuccessModal(true);
+    } catch (err) {
+      // Show the failure inside the confirm dialog so it can be retried.
+      setArchiveError(`Failed to archive contract record: ${err.message}`);
+      setDeletingRecord(false);
+    }
   };
 
   /*
@@ -465,8 +553,10 @@ export default function ContractServiceProfile() {
               : ""
           }
           actionsDisabled={Boolean(activeField)}
+          onGenerateCertificate={handleGenerateCertificate}
           onExportCSV={handleExportPersonalCSV}
           onExportPDF={handleExportPersonalPDF}
+          onArchive={handleArchive}
           onDelete={handleDelete}
           onBack={() => navigate("/contract-of-service")}
         />
@@ -814,6 +904,38 @@ export default function ContractServiceProfile() {
         onConfirm={confirmDelete}
         onCancel={() => setShowDeleteConfirm(false)}
       />
+
+      {/* =====================================================
+          ARCHIVE CONFIRMATION — reuses ConfirmDialog (primary,
+          non-danger style with its auto archive icon). On failure the
+          dialog switches to a danger "Try Again" state.
+      ====================================================== */}
+
+      <ConfirmDialog
+        open={showArchiveConfirm}
+        title={archiveError ? "Failed to archive contract record" : "Archive this contract record?"}
+        message={
+          archiveError ||
+          `${fullName || "This contract record"} will be removed from the active contract list. All records are fully preserved and can be restored from the Archive page.`
+        }
+        confirmLabel={archiveError ? "Try Again" : "Archive Contract"}
+        cancelLabel="Cancel"
+        danger={Boolean(archiveError)}
+        busy={deletingRecord}
+        onConfirm={confirmArchive}
+        onCancel={() => setShowArchiveConfirm(false)}
+      />
+
+      {/* =====================================================
+          CERTIFICATE OF SERVICE MODAL
+      ====================================================== */}
+
+      {certificateValues && (
+        <COSCertificateModal
+          initialValues={certificateValues}
+          onClose={() => setCertificateValues(null)}
+        />
+      )}
 
       {/* =====================================================
           SHARED SUCCESS MODAL

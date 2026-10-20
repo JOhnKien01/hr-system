@@ -240,28 +240,30 @@ export default function ProfileHeader({
               <span>Step Increment</span>
             </button>
 
-            {/* Record management pair: Archive + Delete sit together
-                because both change the employee's status. Grid placement
-                in EmployeeProfile.css puts them side by side in row 2. */}
-            <button
-              type="button"
-              className="profile-btn archive-action-button"
-              onClick={onArchive}
-              disabled={actionsDisabled}
-            >
-              <Archive size={18} />
-              <span>Archive</span>
-            </button>
+            {/* Record management pair: Archive + Delete share one grid
+                cell (column 3, row 2) and sit side by side inside it —
+                both change the employee's status. */}
+            <div className="profile-danger-actions">
+              <button
+                type="button"
+                className="profile-btn archive-action-button"
+                onClick={onArchive}
+                disabled={actionsDisabled}
+              >
+                <Archive size={18} />
+                <span>Archive</span>
+              </button>
 
-            <button
-              type="button"
-              className="profile-btn delete-btn"
-              onClick={onDelete}
-              disabled={actionsDisabled}
-            >
-              <Trash2 size={18} />
-              <span>Delete</span>
-            </button>
+              <button
+                type="button"
+                className="profile-btn delete-btn"
+                onClick={onDelete}
+                disabled={actionsDisabled}
+              >
+                <Trash2 size={18} />
+                <span>Delete</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
