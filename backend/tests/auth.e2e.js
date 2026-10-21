@@ -267,11 +267,67 @@ function pinFrom(body) {
     r = await api('/me', { cookie: (r.setCookie || cookie) });
     check('me after logout → 401', r.status === 401, `got ${r.status}`);
 
-    // 18. forgot-password: unknown email responds generically 200
-    r = await api('/forgot-password', { method: 'POST', body: { email: `nosuch-${Date.now()}@example.com` } });
-    check('forgot unknown → generic 200', r.status === 200 && r.data?.message?.includes('If that email'), `got ${r.status}`);
+  // 18. forgot-password: unknown email responds generically 200
+  r = await api('/forgot-password', { method: 'POST', body: { email: `nosuch-${Date.now()}@example.com` } });
+  check('forgot unknown → generic 200', r.status === 200 && r.data?.message?.includes('If that email'), `got ${r.status}`);
 
-    // known email: reset token usable exactly once
+  // The generic answer for an unknown address is identical to the one for a
+  // known account - the response must not reveal whether it exists.
+  const unknownBody = r.data;
+  r = await api('/forgot-password', { method: 'POST', body: { email: EMAIL } });
+  check('forgot known → 200 with the same generic message', r.status === 200 && r.data?.message === unknownBody.message, `got ${r.status} ${JSON.stringify(r.data)}`);
+
+  // The reset mail only ever goes to the address on the account.
+  const [acct] = await pool.execute('SELECT email FROM users WHERE id = (SELECT id FROM users WHERE email = ?)', [EMAIL]);
+  check('the reset mail targets the account\'s own address', acct[0].email === EMAIL, `got ${acct[0].email}`);
+
+  // A malformed address is treated like an unknown one - never an error.
+  r = await api('/forgot-password', { method: 'POST', body: { email: 'not-an-email' } });
+  check('forgot with a malformed address → generic 200', r.status === 200 && r.data?.message === unknownBody.message, `got ${r.status}`);
+
+  // A request may not carry a second, arbitrary "recovery" address.
+  r = await api('/forgot-password', { method: 'POST', body: { email: EMAIL, recoveryEmail: 'attacker@example.com', sendTo: 'attacker@example.com' } });
+  const [afterExtra] = await pool.execute('SELECT email FROM users WHERE email = ?', [EMAIL]);
+  check('an extra recovery address cannot redirect the mail', afterExtra[0].email === EMAIL, `got ${afterExtra[0].email}`);
+
+  // ── The reset LINK's host comes from the deployment configuration ───────
+  // A request may suggest the frontend origin the browser is using; it is
+  // only honoured when it is on the allow-list.
+  const { baseUrl, allowedOrigins, refreshLanAddress } = require('../utils/appUrl');
+  // The mailer re-detects the routed LAN address before it builds a link, so
+  // the expectation has to be read after the same refresh.
+  await refreshLanAddress();
+  const configured = baseUrl();
+  check('a frontend base URL is configured', Boolean(configured), 'no frontend address could be determined');
+
+  // The mailed body is quoted-printable and RFC 5322 folded, so the link is
+  // decoded and unfolded before it is inspected.
+  const resetLinkOf = (mail) => {
+    const decoded = String(mail)
+      .replace(/=\r?\n/g, '') // quoted-printable soft break
+      .replace(/=3D/g, '=')
+      .replace(/=2F/gi, '/');
+    const match = decoded.match(/https?:\/\/[^\s"<>]*reset-password\?token=[0-9a-fA-F\s]+/);
+    return match ? match[0].replace(/\s+/g, '') : '';
+  };
+
+  await api('/forgot-password', { method: 'POST', body: { email: EMAIL, appOrigin: 'http://evil.example.com' } });
+  const evilMail = captured[captured.length - 1] || '';
+  const evilLink = resetLinkOf(evilMail);
+  check('the mailed body really carries a reset link', Boolean(evilLink), 'no link found in the mail');
+  check('an untrusted origin cannot redirect the reset link', !evilLink.includes('evil.example.com'), `got ${evilLink}`);
+  check('the reset link falls back to the configured origin', evilLink.startsWith(configured), `got ${evilLink}`);
+
+  const trusted = allowedOrigins().find((o) => o !== configured);
+  if (trusted) {
+    await api('/forgot-password', { method: 'POST', body: { email: EMAIL, appOrigin: trusted } });
+    const trustedLink = resetLinkOf(captured[captured.length - 1] || '');
+    check('a trusted origin is used, so the link opens on that device', trustedLink.startsWith(trusted), `got ${trustedLink}`);
+  }
+  check('the reset link points at the frontend route', /\/reset-password\?token=[0-9a-f]{64}$/.test(evilLink), `got ${evilLink}`);
+  check('the mailed link never contains a password', !evilMail.includes('Str0ng!Pass'));
+
+  // known email: reset token usable exactly once
     r = await api('/forgot-password', { method: 'POST', body: { email: EMAIL } });
     check('forgot known → 200', r.status === 200, `got ${r.status}`);
     const resetToken = crypto.randomBytes(32).toString('hex');

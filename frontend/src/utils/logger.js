@@ -12,7 +12,7 @@
 const LEVELS = { DEBUG: 10, INFO: 20, WARN: 30, ERROR: 40 };
 
 const DEFAULT_LEVEL = "INFO";
-const LEVEL_NAME = String(import.meta.env.VITE_LOG_LEVEL || DEFAULT_LEVEL).toUpperCase();
+const LEVEL_NAME = String(import.meta.env?.VITE_LOG_LEVEL || DEFAULT_LEVEL).toUpperCase();
 const THRESHOLD = LEVELS[LEVEL_NAME] ?? LEVELS.INFO;
 
 let sequence = 0;

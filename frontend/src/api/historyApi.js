@@ -1,6 +1,6 @@
-import { apiFetch } from "../utils/logger";
+import { apiFetch } from "../utils/logger.js";
 
-const API_URL = import.meta.env.VITE_API_URL?.trim();
+const API_URL = import.meta.env?.VITE_API_URL?.trim() || "/api";
 
 // ── Actor identity ───────────────────────────────────────────────────────────
 // There is no real session yet (login is mock), so the logged-in email is kept

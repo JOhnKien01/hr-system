@@ -206,7 +206,9 @@ npm install
 
 ## Configure Environment Variables
 
-Create a `.env` file inside the **server** folder.
+Copy `backend/.env.example` to `backend/.env.local` and fill in the values for
+your machine and network. `.env.local` holds real credentials and stays out of
+version control.
 
 ```env
 PORT=5000
@@ -216,14 +218,79 @@ DB_PORT=3306
 DB_NAME=hris
 DB_USER=root
 DB_PASSWORD=yourpassword
+
+SESSION_SECRET=<openssl rand -hex 32>
+
+# The FRONTEND origin password-reset links point at
+APP_BASE_URL=http://localhost:5173
+APP_ALLOWED_ORIGINS=http://localhost:5173
+
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=465
+EMAIL_USER=your.address@gmail.com
+EMAIL_APP_PASSWORD=<16-char Gmail App Password>
 ```
+
+### The application address on a local network
+
+The HR system runs on a local network, and a password-reset link has to point
+at an address the recipient's browser can actually open. **Nothing has to be
+configured for a normal LAN setup**: the backend detects the address other
+devices use to reach the machine it runs on (the interface its own traffic
+routes through — not a loopback, virtual or link-local adapter) and builds the
+link from it, so moving the app to another computer or another network needs
+no change at all.
+
+These settings override that detection when needed:
+
+| Setting | What it is |
+| --- | --- |
+| `APP_LAN_ADDRESS` | The LAN host (IP or hostname) that serves the frontend — pins the address. |
+| `APP_BASE_URL` | A full frontend origin, e.g. `http://hris-office.local:5173` or `https://hris.example.gov` — use for a hostname or a hosted deployment. |
+| `APP_FRONTEND_PORT` | The port the frontend is served on (default `5173`). |
+| `APP_RESET_PATH` | The frontend route the reset link opens (default `/reset-password`). |
+| `APP_ALLOWED_ORIGINS` | Optional, comma-separated: other frontend origins the **same** application is reachable under. |
+
+**Moving the server to another network:** nothing to do — the link follows the
+new address. To pin an address anyway, set `APP_LAN_ADDRESS` (or
+`APP_BASE_URL`) in `backend/.env.local` and restart the backend.
+
+**Opening the app from another device:** the frontend may suggest the origin
+it is running on when a reset is requested, so a colleague working from their
+own machine receives a link that opens on *their* device. The suggestion is
+only used when it is on the allow-list (the detected LAN origins, the
+configured base URL, or `APP_ALLOWED_ORIGINS`); anything else falls back to
+the detected address, so a reset link can never be pointed at an address the
+deployment does not serve. Loopback is never trusted — a `localhost` link
+would not open on another device.
+
+**Which side of the app each URL points at**
+
+* The reset link points at the **frontend** (`/reset-password?token=…`), never
+  at the API origin — the reset page is served by the frontend, and the token
+  is validated by the API that the frontend calls.
+* The **frontend → backend** direction is configured separately, in
+  `frontend/.env`: `VITE_API_PROXY_TARGET` tells the Vite dev server where the
+  backend lives (default `http://localhost:5000`). A colleague running their
+  own frontend sets it to the backend host's LAN address.
+
+**LAN access and firewall**
+
+* The Vite dev server already listens on all interfaces (`host: true` in
+  `frontend/vite.config.js`) and the Express server on `0.0.0.0`, so both are
+  reachable on the LAN.
+* Allow the frontend port (5173 by default) and the API port (5000) in the
+  host's firewall for the local network profile only.
+* A private LAN address is **not** reachable from the public internet — that
+  is a router/NAT concern, and nothing in the application changes that. A
+  recipient outside the network needs a VPN, or a publicly hosted reset page.
 
 ---
 
 ## Run the Backend
 
 ```bash
-cd server
+cd backend
 npm start
 ```
 
@@ -238,14 +305,14 @@ npm run dev
 ## Run the Frontend
 
 ```bash
-cd client
-npm start
+cd frontend
+npm run dev
 ```
 
 The application will typically be available at:
 
 ```
-http://localhost:5053
+http://localhost:5173
 ```
 
 ---

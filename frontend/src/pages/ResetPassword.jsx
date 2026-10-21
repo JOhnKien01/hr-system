@@ -1,47 +1,59 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Mail, ArrowLeft, Lock } from "lucide-react";
+import { Mail, ArrowLeft, Lock, Eye, EyeOff } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/ResetPassword.css";
 import dotrLogo from "../assets/Dotr_logo.png";
 
 import { forgotPassword, resetPassword } from "../api/authApi";
+import { createSubmitLock } from "../utils/submitLock";
 
 // ── Page modes ──────────────────────────────────────────────────────────────
-//   ?token=<64 hex chars> → SET NEW PASSWORD (email link landed here)
-//   no token              → REQUEST A RESET LINK (email address form)
+//   ?token=<64 hex chars>            → SET NEW PASSWORD (email link landed here)
+//   ?email=<address>                 → REQUEST A RESET LINK for THAT address
+//   neither                          → ask the visitor to start from sign-in
+//
+// The recovery address is handed over by the sign-in page and is shown
+// read-only: a reset link is only ever sent to the address on the account, so
+// there is nothing to choose here (and no way to redirect someone else's
+// reset mail).
 
 export default function ResetPassword() {
   const [searchParams] = useSearchParams();
   const token = (searchParams.get("token") || "").trim();
+  const emailFromUrl = (searchParams.get("email") || "").trim().toLowerCase();
 
-  const [email, setEmail] = useState("");
+  const [email] = useState(emailFromUrl);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const submitLock = useRef(createSubmitLock()).current;
 
   const navigate = useNavigate();
 
   const handleRequest = async () => {
-    if (busy) return;
-    if (!email.trim()) {
-      setError("Please enter your email address.");
-      setMessage("");
+    if (!submitLock.start()) return;
+    if (!email) {
+      submitLock.finish();
+      setError("No email address to send the reset link to.");
       return;
     }
     setError("");
+    setMessage("");
     setBusy(true);
     try {
       const data = await forgotPassword(email);
       setMessage(data.message || "Password reset instructions have been sent to your email account.");
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "Could not request the reset email. Please try again.");
     } finally {
+      submitLock.finish();
       setBusy(false);
     }
   };
@@ -118,25 +130,43 @@ export default function ResetPassword() {
                   <Lock size={16} className="reset-input-icon" />
                   <input
                     type={showPassword ? "text" : "password"}
-                    className="reset-input"
+                    className="reset-input reset-input-has-toggle"
                     placeholder=" "
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     onKeyDown={handleKeyDown}
                   />
                   <label className="floating-label">New password</label>
+                  <button
+                    type="button"
+                    className="reset-password-toggle"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                 </div>
                 <div className="reset-input-group floating-input" style={{ marginTop: "14px" }}>
                   <Lock size={16} className="reset-input-icon" />
                   <input
-                    type={showPassword ? "text" : "password"}
-                    className="reset-input"
+                    type={showConfirmPassword ? "text" : "password"}
+                    className="reset-input reset-input-has-toggle"
                     placeholder=" "
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     onKeyDown={handleKeyDown}
                   />
                   <label className="floating-label">Confirm new password</label>
+                  <button
+                    type="button"
+                    className="reset-password-toggle"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showConfirmPassword}
+                  >
+                    {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                 </div>
               </div>
             )}
@@ -180,7 +210,9 @@ export default function ResetPassword() {
             </div>
 
             <div className="reset-subtitle">
-              Enter your registered email address to receive password reset instructions.
+              {email
+                ? "We'll send password reset instructions to the address you're signing in with."
+                : "Enter your email address on the sign-in page, then choose Forgot Password?."}
             </div>
           </div>
 
@@ -196,7 +228,9 @@ export default function ResetPassword() {
             </div>
           )}
 
-          {!message && (
+          {/* The recovery address is fixed: it came from the sign-in page and
+              a reset link is only ever sent to the address on the account. */}
+          {email && !message && (
             <div className="reset-field">
               <div className="reset-input-group floating-input">
 
@@ -205,23 +239,40 @@ export default function ResetPassword() {
                 <input
                   type="email"
                   className="reset-input"
-                  placeholder=" "
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  onKeyDown={handleKeyDown}
+                  readOnly
+                  aria-readonly="true"
+                  tabIndex={-1}
                 />
 
                 <label className="floating-label">
-                  Email address
+                  Recovery email
                 </label>
 
               </div>
             </div>
           )}
 
-          {!message && (
-            <div className="reset-button" onClick={handleRequest}>
-              <p>{busy ? "Sending..." : "Send Reset Link"}</p>
+          {!email && (
+            <div className="reset-error" style={{ marginTop: "18px" }}>
+              No email address to send the reset link to. Go back to sign in, enter your email address, then choose “Forgot Password?”.
+            </div>
+          )}
+
+          {email && !message && (
+            <div
+              className="reset-button"
+              onClick={handleRequest}
+              role="button"
+              tabIndex={0}
+              aria-busy={busy}
+              onKeyDown={(e) => { if (e.key === "Enter") handleRequest(); }}
+              style={{ opacity: busy ? 0.7 : 1, cursor: busy ? "wait" : "pointer" }}
+            >
+              <p>
+                {busy && <span className="spinner" aria-hidden="true" />}
+                {busy ? "Sending..." : "Send Reset Link"}
+              </p>
             </div>
           )}
 

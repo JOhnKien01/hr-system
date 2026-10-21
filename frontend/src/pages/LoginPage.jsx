@@ -8,6 +8,7 @@ import {Link} from "react-router-dom";
 import { login, resendVerification } from "../api/authApi";
 import { setActor } from "../api/historyApi";
 import AccountStatusNotice from "../components/AccountStatusNotice";
+import { validateRecoveryEmail } from "../utils/recoveryEmail";
 import { TONE, registrationOutcome, resendOutcome } from "../utils/registrationStatus";
 
 export default function EmployeeLogin() {
@@ -22,6 +23,7 @@ export default function EmployeeLogin() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(""); // "email_unverified" banner state
   const [busy, setBusy] = useState(false);
+  const [forgotError, setForgotError] = useState("");
 
   // Account status carried by the router: the registration / verification
   // outcome. This is a NEUTRAL, informational banner - never the red error
@@ -96,6 +98,18 @@ export default function EmployeeLogin() {
 
   const handleKeyDown = (e) => {
     if (e.key === "Enter") handleLogin();
+  };
+
+  // Password recovery is tied to the address the user is signing in with:
+  // hand it to the reset screen instead of asking for it again there.
+  const handleForgotPassword = () => {
+    const result = validateRecoveryEmail(email);
+    if (!result.ok) {
+      setForgotError(result.message);
+      return;
+    }
+    setForgotError("");
+    navigate(`/reset-password?email=${encodeURIComponent(result.email)}`);
   };
 
   return (
@@ -225,12 +239,24 @@ export default function EmployeeLogin() {
 
           {/* Options row */}
           <div className="login-options-row">
-            <div className="login-forgot"
-            onClick={()  => navigate("/reset-password")}
+            <div
+              className="login-forgot"
+              onClick={handleForgotPassword}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") handleForgotPassword(); }}
             >
             Forgot Password?
             </div>
           </div>
+
+          {/* The recovery screen is tied to THIS email address - so the
+              address has to be there (and valid) before we go there. */}
+          {forgotError && (
+            <div className="login-error">
+              {forgotError}
+            </div>
+          )}
 
           {/* Login button */}
           <div className="login-button" onClick={handleLogin}>
