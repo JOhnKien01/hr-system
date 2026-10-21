@@ -235,6 +235,8 @@ exports.createEmployeeRules = [
   isoDateRule('dateHired', 'date hired'),
   isoDateRule('engagementDate', 'contract start date'),
   isoDateRule('separationDate', 'contract end date'),
+  // The role a contract holder was hired for (contract records only).
+  optionalTextRule('position', 'Position', NAME_MAX),
   optionalIntegerRule('contractEmploymentTypeId', 'Contract employment type'),
   // Job Order / Contract of Service chosen by name on the contract form.
   body('statusName')
