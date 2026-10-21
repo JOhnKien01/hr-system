@@ -300,7 +300,8 @@ const contractQuery = `
     cinf.contract_information_id,
     cinf.date_hired AS engagement_date,
     cinf.date_of_separation AS separation_date,
-    cinf.separation_cause AS separation_cause
+    cinf.separation_cause AS separation_cause,
+    cinf.position AS position
   FROM personnel p
   LEFT JOIN contact_information ci ON ci.personnel_id = p.personnel_id
   LEFT JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
@@ -393,9 +394,11 @@ exports.updateContractEmployee = async (req, res) => {
     );
     if (bridge) {
       await connection.query(
-        `UPDATE contract_information SET date_hired = ?, date_of_separation = ?, separation_cause = ?
+        `UPDATE contract_information SET date_hired = ?, date_of_separation = ?, separation_cause = ?,
+         position = ?
          WHERE contract_information_id = ?`,
-        [nullableDate(b.engagement_date), nullableDate(b.separation_date), b.separation_cause || null, bridge.contract_information_id]
+        [nullableDate(b.engagement_date), nullableDate(b.separation_date), b.separation_cause || null,
+         b.position || null, bridge.contract_information_id]
       );
 
       if (b.employment_status_name) {
@@ -514,8 +517,8 @@ async function createOneEmployee(connection, b) {
     }
 
     const [contract] = await connection.query(
-      'INSERT INTO contract_information (date_hired, date_of_separation, separation_cause) VALUES (?, ?, ?)',
-      [nullableDate(engagementDate), nullableDate(separationDate), separationCause]
+      'INSERT INTO contract_information (date_hired, date_of_separation, separation_cause, position) VALUES (?, ?, ?, ?)',
+      [nullableDate(engagementDate), nullableDate(separationDate), separationCause, b.position || null]
     );
     await connection.query(
       'INSERT INTO contract_employment (personnel_id, contract_information_id, contract_employment_type_id) VALUES (?, ?, ?)',
@@ -566,6 +569,8 @@ exports.createEmployee = async (req, res) => {
     if (b.tin_id && !b.tinNumber && !b.tin) b.tinNumber = b.tin_id;
     if (b.email && !b.emailAddress) b.emailAddress = b.email;
     if (b.contact_number && !b.mobileNumber) b.mobileNumber = b.contact_number;
+    // Contract position (the role the holder was hired for).
+    if (b.position_title && !b.position) b.position = b.position_title;
 
     await connection.beginTransaction();
     log.debug('create_employee_start', {
