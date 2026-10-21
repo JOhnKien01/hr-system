@@ -1,5 +1,5 @@
 import * as XLSX from "xlsx";
-import { formatEmployeeName } from "./display";
+import { formatEmployeeName } from "./display.js";
 
 const HEADER_BG = "1A3C6E";
 const HEADER_FG = "FFFFFF";

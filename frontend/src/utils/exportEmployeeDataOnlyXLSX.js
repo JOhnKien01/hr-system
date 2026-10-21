@@ -1,6 +1,6 @@
 import JSZip from "jszip";
-import { formatEmployeeName } from "./display";
-import { cellXml, fetchTemplateBuffer, saveBytes, wrapLines } from "./templateXLSX";
+import { formatEmployeeName } from "./display.js";
+import { cellXml, fetchTemplateBuffer, saveBytes, wrapLines } from "./templateXLSX.js";
 
 // Employee Data Only export, built by filling the official template
 // (public/templates/employee_data_only_template_xlsx.xlsx): 8 fixed-width

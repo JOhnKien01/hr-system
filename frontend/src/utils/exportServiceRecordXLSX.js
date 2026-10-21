@@ -1,6 +1,7 @@
 import JSZip from "jszip";
-import { formatDisplayDate } from "./date";
-import { cellXml, fetchTemplateBuffer, saveBytes, wrapLines } from "./templateXLSX";
+import * as XLSX from "xlsx";
+import { formatDisplayDate } from "./date.js";
+import { cellXml, fetchTemplateBuffer, saveBytes, wrapLines } from "./templateXLSX.js";
 
 // Service Record export, built by filling the official template
 // (public/templates/service-record-template.xlsx): everything about the look
@@ -20,6 +21,11 @@ const FIRST_ROW = 22;
 const LAST_ROW = 61;
 const NOTE_ROW = LAST_ROW + 1;
 const COLS = ["A", "B", "C", "D", "E", "F", "G", "H"];
+
+// The record table inside the template: row 21 holds the column headers,
+// rows 22-61 hold the records. The preview shows exactly this block.
+export const SERVICE_RECORD_HEADER_ROW = FIRST_ROW - 1;
+export const SERVICE_RECORD_FIRST_ROW = FIRST_ROW;
 // Style of the template's example record cells (Times 12, centered, wrapped, bordered).
 const RECORD_STYLE = 33;
 const CHARS_PER_LINE = 12;
@@ -122,4 +128,36 @@ export async function exportEmployeeServiceRecordsXLSX(employee, serviceRecords)
     console.error("Service Record XLSX export failed:", err);
     alert(`Could not export the Service Record: ${err.message}`);
   }
+}
+
+// The XLSX preview: the real workbook is built and read back, so the
+// preview shows the very cells the download writes. Only the record
+// table is shown — the letterhead rows above it are not part of the
+// data, and the note/certification block below it is not either.
+export async function buildServiceRecordXLSXPreview(
+  employee,
+  serviceRecords = [],
+  { templateBytes = null } = {}
+) {
+  const buffer = templateBytes ?? (await fetchTemplateBuffer(TEMPLATE_NAME));
+  const built = await buildServiceRecordXLSX(buffer, employee, serviceRecords);
+  const workbook = XLSX.read(built, { type: "array" });
+
+  return {
+    sheets: workbook.SheetNames.map((name) => {
+      const all = XLSX.utils.sheet_to_json(workbook.Sheets[name], {
+        header: 1,
+        blankrows: true,
+        defval: "",
+      });
+
+      const end = SERVICE_RECORD_FIRST_ROW - 1 + (serviceRecords?.length ?? 0);
+
+      return {
+        name,
+        rows: all.slice(SERVICE_RECORD_HEADER_ROW - 1, end),
+        startRow: SERVICE_RECORD_HEADER_ROW,
+      };
+    }),
+  };
 }
