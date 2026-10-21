@@ -1,4 +1,6 @@
-import jsPDF from "jspdf";
+// Named import (not the default one) so the same module loads under Node
+// for the unit tests — the default export is not a constructor there.
+import { jsPDF } from "jspdf";
 
 /**
  * Escapes a value for a CSV cell: quotes it when it contains a comma,
@@ -17,11 +19,17 @@ export function escapeCsv(value) {
  * `headers` is an array of strings; each entry in `rows` is an array of
  * raw (unescaped) values — escaping happens here. A UTF-8 BOM is written
  * first so Excel opens non-ASCII values (peso signs, ñ, etc.) correctly.
+ *
+ * `headers` may be empty when the rows already carry their own header
+ * block (the CSV document template) — no blank line is written then.
  */
 export function downloadCSVFile(fileName, headers = [], rows = []) {
-  const headerRow = headers.map(escapeCsv).join(",");
-  const dataRows = rows.map((row) => row.map(escapeCsv).join(","));
-  const csv = `\uFEFF${[headerRow, ...dataRows].join("\r\n")}`;
+  const lines = [
+    ...(headers.length ? [headers.map(escapeCsv).join(",")] : []),
+    ...rows.map((row) => row.map(escapeCsv).join(",")),
+  ];
+
+  const csv = `\uFEFF${lines.join("\r\n")}`;
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -31,12 +39,21 @@ export function downloadCSVFile(fileName, headers = [], rows = []) {
   URL.revokeObjectURL(url);
 }
 
-// Opens a Save dialog so the user can pick the folder/filename,
-// then writes the PDF there. Falls back to doc.save() when the
-// File System Access API is missing or the write fails.
-export async function savePDFDocument(doc, fileName) {
+// Triggers a browser download of a PDF Blob. Opens a Save dialog so the
+// user can pick the folder/filename when the browser supports it, and
+// falls back to a plain download otherwise.
+export async function savePDFBlob(blob, fileName) {
+  const download = () => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   if (typeof window.showSaveFilePicker !== "function") {
-    doc.save(fileName);
+    download();
     return;
   }
   try {
@@ -45,12 +62,19 @@ export async function savePDFDocument(doc, fileName) {
       types: [{ description: "PDF File", accept: { "application/pdf": [".pdf"] } }],
     });
     const writable = await handle.createWritable();
-    await writable.write(doc.output("blob"));
+    await writable.write(blob);
     await writable.close();
   } catch (err) {
     if (err && err.name === "AbortError") return; // user cancelled the dialog
-    doc.save(fileName); // picker blocked/unsupported → normal download
+    download(); // picker blocked/unsupported → normal download
   }
+}
+
+// Opens a Save dialog so the user can pick the folder/filename,
+// then writes the PDF there. Falls back to doc.save() when the
+// File System Access API is missing or the write fails.
+export async function savePDFDocument(doc, fileName) {
+  await savePDFBlob(doc.output("blob"), fileName);
 }
 
 // Shared report look & feel — one place for the header, typography,
@@ -99,6 +123,9 @@ const REPORT = {
  *
  * Every page gets a footer (organization + "Page X of Y"). Saving goes
  * through savePDFDocument() (folder picker with a plain-download fallback).
+ *
+ * Pass `save: false` to skip saving and get the PDF back as a Blob instead —
+ * the export preview modal renders that Blob in an iframe.
  */
 export async function drawReportPDF({
   fileName,
@@ -110,6 +137,7 @@ export async function drawReportPDF({
   format = "a4",
   organization = REPORT.organization,
   generatedAt = new Date(),
+  save = true,
 }) {
   const doc = new jsPDF({
     orientation: landscape ? "landscape" : "portrait",
@@ -387,6 +415,8 @@ export async function drawReportPDF({
       align: "right",
     });
   }
+
+  if (!save) return doc.output("blob");
 
   await savePDFDocument(doc, fileName);
 }
