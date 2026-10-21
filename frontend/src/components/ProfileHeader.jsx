@@ -4,14 +4,11 @@ import {
   ArrowUp,
   TrendingUp,
   Download,
-  FileSignature,
-  ChevronDown,
-  FileSpreadsheet,
   ArrowLeft,
   FolderOpen,
   Award,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { PROFILE_EXPORT_OPTIONS } from "../utils/employeeExport";
 
 // Personal and Contact information are edited field-by-field with an inline
 // pencil icon in each row (see EditableRow). While an inline editor is open
@@ -22,14 +19,7 @@ export default function ProfileHeader({
   onPromote,
   onStepIncrement,
   onDelete,
-  onExportPersonalCSV,
-  onExportPersonalPDF,
-  onExportPersonalXLSX,
-  onExportServiceCSV,
-  onExportServicePDF,
-  onExportServiceXLSX,
-  onExportSuspensionCSV,
-  onExportSuspensionPDF,
+  onOpenExport,
   onGenerateCertificate,
   onArchive,
   actionsDisabled = false,
@@ -39,67 +29,7 @@ export default function ProfileHeader({
   promoteDisabled = false,
   backToEmployees,
 }) {
-  const exportMenuRef = useRef(null);
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
-
-  useEffect(() => {
-    if (!exportMenuOpen) return;
-
-    const handleClickOutside = (event) => {
-      if (
-        exportMenuRef.current &&
-        !exportMenuRef.current.contains(event.target)
-      ) {
-        setExportMenuOpen(false);
-      }
-    };
-
-    const handleEscape = (event) => {
-      if (event.key === "Escape") {
-        setExportMenuOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [exportMenuOpen]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- close the dropdown whenever the active tab changes
-    setExportMenuOpen(false);
-  }, [activeTab]);
-
-  const getExportConfig = () => {
-    switch (activeTab) {
-      case "personal":
-        return {
-          label: "Export Personal Information",
-          csvHandler: onExportPersonalCSV,
-          pdfHandler: onExportPersonalPDF,
-          xlsxHandler: onExportPersonalXLSX,
-        };
-      case "history":
-        return {
-          label: "Export Service Records",
-          csvHandler: onExportServiceCSV,
-          pdfHandler: onExportServicePDF,
-          xlsxHandler: onExportServiceXLSX,
-        };
-      case "suspension":
-        return {
-          label: "Export Suspension Records",
-          csvHandler: onExportSuspensionCSV,
-          pdfHandler: onExportSuspensionPDF,
-        };
-      default:
-        return null;
-    }
-  };
+  const exportOptions = PROFILE_EXPORT_OPTIONS[activeTab];
 
   const getInitials = () => {
     const first = (employee?.firstName || "").trim();
@@ -107,8 +37,6 @@ export default function ProfileHeader({
     if (!first && !last) return "?";
     return `${first[0] || ""}${last[0] || ""}`.toUpperCase();
   };
-
-  const config = getExportConfig();
 
   return (
     <div className="profile-header-card">
@@ -165,67 +93,16 @@ export default function ProfileHeader({
               <span>Promote</span>
             </button>
 
-            {config && (
-              <div className="profile-export-menu" ref={exportMenuRef}>
-                <div
+            {exportOptions && (
+              <div className="profile-export-menu">
+                <button
+                  type="button"
                   className="profile-export-trigger"
-                  onClick={() => setExportMenuOpen((prev) => !prev)}
+                  onClick={onOpenExport}
                 >
                   <Download size={15} />
-                  <span>{config.label}</span>
-                  <ChevronDown
-                    size={14}
-                    className={exportMenuOpen ? "open" : ""}
-                  />
-                </div>
-
-                {exportMenuOpen && (
-                  <div className="profile-export-menu-panel" role="menu">
-                    <button
-                      type="button"
-                      className="profile-export-menu-item"
-                      role="menuitem"
-                      onClick={() => {
-                        config.csvHandler?.();
-                        setExportMenuOpen(false);
-                      }}
-                      title="Export as CSV"
-                    >
-                      <Download size={14} />
-                      <span>CSV</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="profile-export-menu-item"
-                      role="menuitem"
-                      onClick={() => {
-                        config.pdfHandler?.();
-                        setExportMenuOpen(false);
-                      }}
-                      title="Export as PDF"
-                    >
-                      <FileSignature size={14} />
-                      <span>PDF</span>
-                    </button>
-
-                    {config.xlsxHandler && (
-                      <button
-                        type="button"
-                        className="profile-export-menu-item"
-                        role="menuitem"
-                        onClick={() => {
-                          config.xlsxHandler();
-                          setExportMenuOpen(false);
-                        }}
-                        title="Export as XLSX"
-                      >
-                        <FileSpreadsheet size={14} />
-                        <span>XLSX</span>
-                      </button>
-                    )}
-                  </div>
-                )}
+                  <span>{exportOptions.label}</span>
+                </button>
               </div>
             )}
 
