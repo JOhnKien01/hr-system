@@ -1,8 +1,10 @@
-import { apiFetch } from "../utils/logger";
-import { setActor, recordSystemLog } from "./historyApi";
-import { fetchWithTimeout } from "../utils/fetchWithTimeout";
+import { setActor, recordSystemLog } from "./historyApi.js";
+import { fetchWithTimeout } from "../utils/fetchWithTimeout.js";
 
-const API_URL = import.meta.env.VITE_API_URL?.trim();
+// The optional chaining keeps this module importable outside Vite (the test
+// runner), where import.meta.env does not exist. "/api" is the Vite proxy
+// path - the same-origin route the browser uses.
+const API_URL = import.meta.env?.VITE_API_URL?.trim() || "/api";
 
 // ── Real authentication — the httpOnly session cookie issued by the backend
 // IS the login state. Nothing else (no mock tokens) is stored or checked.
@@ -36,14 +38,14 @@ async function readError(response, fallback) {
 
 export async function verifyEmail({ email, code }) {
   if (!API_URL) throw new Error("API URL is not configured.");
-  const response = await fetchWithTimeout(apiFetch, `${API_URL}/auth/verify-email`, jsonOptions({ email: email.trim().toLowerCase(), code }));
+  const response = await fetchWithTimeout(`${API_URL}/auth/verify-email`, jsonOptions({ email: email.trim().toLowerCase(), code }));
   if (!response.ok) throw await readError(response, "Verification failed.");
   return response.json();
 }
 
 export async function login({ email, password }) {
   if (!API_URL) throw new Error("API URL is not configured.");
-  const response = await fetchWithTimeout(apiFetch, LOGIN_URL, jsonOptions({ email: email.trim().toLowerCase(), password }));
+  const response = await fetchWithTimeout(LOGIN_URL, jsonOptions({ email: email.trim().toLowerCase(), password }));
   if (response.status === 403) {
     // Keep the server's code (EMAIL_NOT_VERIFIED / ACCOUNT_DISABLED) so the
     // page can offer the resend + verification screen.
@@ -64,7 +66,7 @@ export async function login({ email, password }) {
 
 export async function logout() {
   try {
-    await fetchWithTimeout(apiFetch, LOGOUT_URL, { method: "POST", credentials: "include" });
+    await fetchWithTimeout(LOGOUT_URL, { method: "POST", credentials: "include" });
   } catch {
     /* backend down — still drop the local actor so the UI signs out */
   }
@@ -77,14 +79,14 @@ export async function logout() {
 // back to the login page during any backend outage.
 export async function getMe() {
   if (!API_URL) return null;
-  const response = await fetchWithTimeout(apiFetch, ME_URL, { credentials: "include" });
+  const response = await fetchWithTimeout(ME_URL, { credentials: "include" });
   if (!response.ok) return null;
   return response.json();
 }
 
 export async function registerAccount({ firstName, lastName, email, password, confirmPassword }) {
   if (!API_URL) throw new Error("API URL is not configured.");
-  const response = await fetchWithTimeout(apiFetch, REGISTER_URL, jsonOptions({ firstName, lastName, email, password, confirmPassword }));
+  const response = await fetchWithTimeout(REGISTER_URL, jsonOptions({ firstName, lastName, email, password, confirmPassword }));
   const data = await response.json().catch(() => ({}));
   // 503 means the account WAS created but the verification email could not be
   // sent. That is not a failed registration: the caller sends the user to the
@@ -102,21 +104,28 @@ export async function registerAccount({ firstName, lastName, email, password, co
 
 export async function resendVerification(email) {
   if (!API_URL) throw new Error("API URL is not configured.");
-  const response = await fetchWithTimeout(apiFetch, RESEND_URL, jsonOptions({ email }));
+  const response = await fetchWithTimeout(RESEND_URL, jsonOptions({ email }));
   if (!response.ok) throw await readError(response, "Could not resend the verification email.");
   return response.json();
 }
 
 export async function forgotPassword(email) {
   if (!API_URL) throw new Error("API URL is not configured.");
-  const response = await fetchWithTimeout(apiFetch, FORGOT_URL, jsonOptions({ email: email.trim().toLowerCase() }));
+  // Tell the backend which frontend origin the request came from, so the
+  // reset link can point at the address THIS device can reach. The backend
+  // only honours it when that origin is on its configured allow-list.
+  const appOrigin = typeof window !== "undefined" ? window.location.origin : "";
+  const response = await fetchWithTimeout(
+    FORGOT_URL,
+    jsonOptions({ email: email.trim().toLowerCase(), appOrigin })
+  );
   if (!response.ok) throw await readError(response, "Could not request a reset email.");
   return response.json(); // { message, emailSent }
 }
 
 export async function resetPassword({ token, password, confirmPassword }) {
   if (!API_URL) throw new Error("API URL is not configured.");
-  const response = await fetchWithTimeout(apiFetch, RESET_URL, jsonOptions({ token, password, confirmPassword }));
+  const response = await fetchWithTimeout(RESET_URL, jsonOptions({ token, password, confirmPassword }));
   if (!response.ok) throw await readError(response, "Could not reset your password.");
   return response.json();
 }

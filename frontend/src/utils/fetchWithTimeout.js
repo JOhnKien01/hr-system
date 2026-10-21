@@ -1,12 +1,25 @@
+import { apiFetch } from "./logger.js";
+
 // A request that never answers would leave the UI stuck in its loading state
 // forever. Every auth call gets a deadline; on expiry the caller gets a
 // normal Error it can show and recover from.
 //
-// The fetcher is injected so this stays testable without a browser.
+//   fetchWithTimeout(url, options)                 -> uses the app's apiFetch
+//   fetchWithTimeout(url, options, myFetcher)      -> for tests
+//
+// The fetcher is an OPTIONAL last argument on purpose: the fetcher is always
+// the app's own apiFetch, so there is nothing for a call site to get wrong.
 
 export const REQUEST_TIMEOUT_MS = 20000;
 
-export async function fetchWithTimeout(fetcher, url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+export async function fetchWithTimeout(url, options = {}, fetcher = apiFetch, timeoutMs = REQUEST_TIMEOUT_MS) {
+  // A wrong call site used to surface as the cryptic "fetcher is not a
+  // function" - say what is actually wrong instead.
+  if (typeof fetcher !== "function") {
+    throw new Error(
+      "fetchWithTimeout: the fetcher must be a function (the app's apiFetch)."
+    );
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
