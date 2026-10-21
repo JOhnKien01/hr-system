@@ -1,9 +1,9 @@
 import JSZip from "jszip";
 
-// Shared helpers for the template-based XLSX exports (Service Record,
-// Employee Data Only). Each export loads the official workbook from
-// public/templates/, patches its sheet XML cell-by-cell, and saves a NEW
-// file — so logos, merges, fonts, borders and fixed column widths survive.
+// Shared helpers for the template-based exports (Service Record,
+// Employee Data Only, the CSV document header). Each export loads its
+// template from public/templates/, fills it and saves a NEW file — so
+// logos, merges, fonts, borders and fixed column widths survive.
 
 export const XLSX_MIME =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -11,10 +11,20 @@ export const XLSX_MIME =
 export const templateUrl = (name) =>
   `${import.meta.env?.BASE_URL ?? "/"}templates/${name}`;
 
+// Templates are big (the Service Record workbook is over a megabyte) and
+// are read on every export and every XLSX preview — so they are kept in
+// memory once fetched. The buffer is never written to.
+const templateCache = new Map();
+
 export async function fetchTemplateBuffer(name) {
+  if (templateCache.has(name)) return templateCache.get(name);
+
   const response = await fetch(templateUrl(name));
   if (!response.ok) throw new Error(`Template not found (${response.status})`);
-  return response.arrayBuffer();
+
+  const buffer = await response.arrayBuffer();
+  templateCache.set(name, buffer);
+  return buffer;
 }
 
 export async function fetchTemplate(name) {
