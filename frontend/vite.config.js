@@ -21,6 +21,15 @@ export default defineConfig(({ mode }) => {
     process.env.VITE_BACKEND_URL ||
     env.VITE_BACKEND_URL ||
     'http://localhost:5000';
+
+  // Always print where /api is forwarded to. A wrong target is the number one
+  // reason a coworker's login fails: "localhost" on THEIR machine is their
+  // own computer, not the server, and the proxy answers ECONNREFUSED.
+  const pointsAtThisMachine = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(apiProxyTarget);
+  console.log(
+    `[vite] /api proxy target: ${apiProxyTarget}` +
+      (pointsAtThisMachine ? '  (this machine - only right if the backend runs here)' : ''),
+  );
   return {
     plugins: [react()],
     // LAN access + session cookies that just work:
