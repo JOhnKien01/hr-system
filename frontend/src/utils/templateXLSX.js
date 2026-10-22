@@ -77,3 +77,52 @@ export function wrapLines(text, width) {
   }
   return lines;
 }
+
+// Freezes the header rows (and the first columns) of a SheetJS-written
+// workbook.
+//
+// The community SheetJS build drops ws["!freeze"] on write, so the pane is
+// injected into the sheet XML — the same raw-XML approach the template-based
+// exports use to keep their letterhead, merges and styles.
+export async function freezeHeaderPane(bytes, { rows = 2, columns = 1 } = {}) {
+  const zip = await JSZip.loadAsync(bytes);
+  const sheetPath = "xl/worksheets/sheet1.xml";
+  const sheet = zip.file(sheetPath);
+  if (!sheet) return bytes;
+
+  let xml = await sheet.async("string");
+  const topLeft = `${columnLetter(columns)}${rows + 1}`;
+  const pane =
+    `<pane xSplit="${columns}" ySplit="${rows}" topLeftCell="${topLeft}" activePane="bottomRight" state="frozen"/>` +
+    `<selection pane="bottomRight" activeCell="${topLeft}" sqref="${topLeft}"/>`;
+
+  if (/<sheetView[^>]*\/>/.test(xml)) {
+    xml = xml.replace(
+      /<sheetView([^>]*)\/>/,
+      `<sheetView$1>${pane}</sheetView>`,
+    );
+  } else if (/<sheetView[^>]*>/.test(xml)) {
+    xml = xml.replace(/(<sheetView[^>]*>)(?!<pane)/, `$1${pane}`);
+  } else {
+    xml = xml.replace(
+      /(<worksheet[^>]*>)/,
+      `$1<sheetViews><sheetView workbookViewId="0">${pane}</sheetView></sheetViews>`,
+    );
+  }
+
+  zip.file(sheetPath, xml);
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+}
+
+// Spreadsheet column name for a zero-based index (0 → A, 26 → AA).
+export function columnLetter(index) {
+  let letter = "";
+  let n = index;
+
+  while (n >= 0) {
+    letter = String.fromCharCode(65 + (n % 26)) + letter;
+    n = Math.floor(n / 26) - 1;
+  }
+
+  return letter;
+}

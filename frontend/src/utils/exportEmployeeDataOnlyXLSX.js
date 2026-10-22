@@ -11,6 +11,7 @@ import { cellXml, fetchTemplateBuffer, saveBytes, wrapLines } from "./templateXL
 
 const SHEET_PATH = "xl/worksheets/sheet1.xml";
 const TEMPLATE_NAME = "employee_data_only_template_xlsx.xlsx";
+export { TEMPLATE_NAME as DATA_ONLY_TEMPLATE_NAME };
 const FIRST_ROW = 2;
 const LINE_HEIGHT = 15;
 

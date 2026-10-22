@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { ArrowLeft } from "lucide-react";
@@ -15,10 +15,15 @@ import DatePicker from "../components/DatePicker";
 import SexRadio from "../components/SexRadio";
 import AutoGrowTextarea from "../components/AutoGrowTextarea";
 import { ComboField } from "../components/FormFields";
+import ExportPreviewModal from "../components/ExportPreviewModal";
 import { formatDisplayDate } from "../utils/date";
 import {
-  exportEmployeePersonalCSV,
-  exportEmployeePersonalPDF,
+  contractCsvContent,
+  contractExportRecord,
+  contractXlsxPreview,
+  exportContractProfileCSV,
+  exportContractProfilePDF,
+  exportContractProfileXLSX,
 } from "../utils/employeeExport";
 
 import {
@@ -381,30 +386,48 @@ export default function ContractServiceProfile() {
 
   /*
   =========================================================
-  EXPORT — reuses the employee personal-information export
-  with this contract record's data mapped onto the field
-  names the export helpers read (no hard-coded values).
+  EXPORT — the same export the employee profile has: the Export
+  button opens the preview modal (PDF / CSV / XLSX), and every
+  document is built from this contract record's own data
+  (no hard-coded values).
   =========================================================
   */
 
-  const exportRecord = employee
-    ? {
-        ...employee,
-        civil_status_code: employee.civil_status,
-        citizenship_code: employee.citizenship,
-        tin: employee.tin_id,
-        email_address: employee.email,
-        mobile_number: employee.contact_number,
-      }
-    : null;
+  // The export modal is open state.
+  const [showExportPreview, setShowExportPreview] = useState(false);
 
-  const handleExportPersonalCSV = () => {
-    if (exportRecord) exportEmployeePersonalCSV(exportRecord);
-  };
+  // The contract record mapped onto the field names the export
+  // helpers read. Memoized so the preview builders keep a stable
+  // identity — the modal rebuilds the preview whenever they change.
+  const exportRecord = useMemo(
+    () => contractExportRecord(employee),
+    [employee],
+  );
 
-  const handleExportPersonalPDF = () => {
-    if (exportRecord) exportEmployeePersonalPDF(exportRecord);
-  };
+  // The previews are the very documents the downloads write.
+  const buildExportPreviewPdf = useCallback(
+    () => exportContractProfilePDF(exportRecord, { save: false }),
+    [exportRecord],
+  );
+
+  const buildExportPreviewCsv = useCallback(
+    () => contractCsvContent(exportRecord),
+    [exportRecord],
+  );
+
+  const buildExportPreviewXlsx = useCallback(
+    () => contractXlsxPreview(exportRecord),
+    [exportRecord],
+  );
+
+  const handleExportContractPDF = () =>
+    exportContractProfilePDF(exportRecord);
+
+  const handleExportContractCSV = () =>
+    exportContractProfileCSV(exportRecord);
+
+  const handleExportContractXLSX = () =>
+    exportContractProfileXLSX(exportRecord);
 
   /*
   =========================================================
@@ -555,8 +578,7 @@ export default function ContractServiceProfile() {
           }
           actionsDisabled={Boolean(activeField)}
           onGenerateCertificate={handleGenerateCertificate}
-          onExportCSV={handleExportPersonalCSV}
-          onExportPDF={handleExportPersonalPDF}
+          onOpenExport={() => setShowExportPreview(true)}
           onArchive={handleArchive}
           onDelete={handleDelete}
           onBack={() => navigate("/contract-of-service")}
@@ -948,6 +970,28 @@ export default function ContractServiceProfile() {
         onConfirm={confirmArchive}
         onCancel={() => setShowArchiveConfirm(false)}
       />
+
+      {/* =====================================================
+          EXPORT PREVIEW MODAL — the employee profile's export
+          modal, showing the document this contract record
+          would download.
+      ====================================================== */}
+
+      {showExportPreview && exportRecord && (
+        <ExportPreviewModal
+          title="Export Contract Information"
+          formats={["pdf", "csv", "xlsx"]}
+          buildPdf={buildExportPreviewPdf}
+          buildCsvPreview={buildExportPreviewCsv}
+          buildXlsxPreview={buildExportPreviewXlsx}
+          onDownload={{
+            pdf: handleExportContractPDF,
+            csv: handleExportContractCSV,
+            xlsx: handleExportContractXLSX,
+          }}
+          onClose={() => setShowExportPreview(false)}
+        />
+      )}
 
       {/* =====================================================
           CERTIFICATE OF SERVICE MODAL
