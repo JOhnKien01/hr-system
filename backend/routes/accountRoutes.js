@@ -25,6 +25,7 @@ const {
   invalidPasswordReason,
   createToken,
   sanitizeUser,
+  requireSession,
 } = require('../middleware/auth');
 
 const router = express.Router();
@@ -39,13 +40,6 @@ const emailChangeLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many email change requests. Try again later.' },
 });
-
-function requireSession(req, res, next) {
-  if (!req.user || !req.isAuthenticated()) {
-    return res.status(401).json({ error: 'Not signed in.' });
-  }
-  return next();
-}
 
 function text(value, max) {
   return String(value ?? '').trim().slice(0, max);

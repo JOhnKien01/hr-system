@@ -26,14 +26,14 @@ const EMPLOYMENT_TYPE_OPTIONS = ['Official', 'Contract'];
 const NAME_PATTERN = /^[A-Za-z\u00C0-\u024F\u2019'.-]+(?: [A-Za-z\u00C0-\u024F\u2019'.-]+)*$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE_PATTERN = /^\+639\d{9}$/;
-const TIN_PATTERN = /^\d{9,20}$/;
+const TIN_PATTERN = /^\d{1,15}$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const NAME_MAX = 255;
 const EMAIL_MAX = 254;
 const ADDRESS_MAX = 255;
 const ELIGIBILITY_MAX = 150;
-const TIN_MAX = 20;
+const TIN_MAX = 15;
 const STEP_MAX = 127;
 
 // ── Rule helpers ─────────────────────────────────────────────────────────────
@@ -131,6 +131,13 @@ const optionRule = (field, label, options) =>
     .notEmpty().withMessage(`${label} is required`).bail()
     .isIn(options).withMessage(`Please choose a valid ${label.toLowerCase()}.`);
 
+// Optional value that must belong to an allowlist when provided (civil status).
+const optionalOptionRule = (field, label, options) =>
+  body(field)
+    .optional({ values: 'falsy' })
+    .trim()
+    .isIn(options).withMessage(`Please choose a valid ${label.toLowerCase()}.`);
+
 // Required YYYY-MM-DD date of birth: real date, not in the future, >= 1900.
 const dateOfBirthRule = (field, label = 'Date of birth') =>
   body(field)
@@ -147,16 +154,15 @@ const dateOfBirthRule = (field, label = 'Date of birth') =>
       return true;
     }).withMessage('Date of birth looks invalid or is in the future.');
 
-// Optional TIN: 9-20 digits (non-digits ignored).
+// Optional TIN: digits only, at most 15 digits. Dashes, spaces and commas
+// are accepted as display formatting (the forms show the TIN that way and
+// older records are stored that way) — every other character is rejected.
 const tinRule = (field, label = 'TIN') =>
   body(field)
     .optional({ values: 'falsy' })
     .trim()
-    .custom((value) => {
-      if (String(value).length > TIN_MAX) return false;
-      const digits = String(value).replace(/\D/g, '');
-      return TIN_PATTERN.test(digits);
-    }).withMessage('Enter a valid TIN (9 to 20 digits).');
+    .custom((value) => TIN_PATTERN.test(String(value).replace(/[- ,]/g, '')))
+    .withMessage(`Enter a valid TIN (digits only, up to ${TIN_MAX} digits).`);
 
 const emailRule = (field, label = 'Email address') =>
   body(field)
@@ -210,7 +216,8 @@ exports.createEmployeeRules = [
   optionalNameRule('middleName', 'Middle name'),
   nameRule('lastName', 'Last name'),
   optionRule('sex', 'Sex', SEX_OPTIONS),
-  optionRule('civilStatus', 'Civil status', CIVIL_STATUS_OPTIONS),
+  // Civil status is optional (the personnel column is nullable).
+  optionalOptionRule('civilStatus', 'Civil status', CIVIL_STATUS_OPTIONS),
   optionRule('citizenship', 'Citizenship', CITIZENSHIP_OPTIONS),
   dateOfBirthRule('dateOfBirth'),
   tinRule('tin'),
@@ -271,7 +278,8 @@ exports.bulkCreateEmployeesRules = [
   optionalNameRule('employees.*.middleName', 'Middle name'),
   nameRule('employees.*.lastName', 'Last name'),
   optionRule('employees.*.sex', 'Sex', SEX_OPTIONS),
-  optionRule('employees.*.civilStatus', 'Civil status', CIVIL_STATUS_OPTIONS),
+  // Civil status is optional (the personnel column is nullable).
+  optionalOptionRule('employees.*.civilStatus', 'Civil status', CIVIL_STATUS_OPTIONS),
   optionRule('employees.*.citizenship', 'Citizenship', CITIZENSHIP_OPTIONS),
   dateOfBirthRule('employees.*.dateOfBirth'),
   tinRule('employees.*.tin'),
@@ -303,7 +311,8 @@ exports.updateEmployeeRules = [
   optionalNameRule('middle_name', 'Middle name'),
   nameRule('last_name', 'Last name'),
   optionRule('sex', 'Sex', SEX_OPTIONS),
-  optionRule('civil_status_code', 'Civil status', CIVIL_STATUS_OPTIONS),
+  // Civil status is optional (the personnel column is nullable).
+  optionalOptionRule('civil_status_code', 'Civil status', CIVIL_STATUS_OPTIONS),
   optionRule('citizenship_code', 'Citizenship', CITIZENSHIP_OPTIONS),
   dateOfBirthRule('date_of_birth'),
   tinRule('tin'),
@@ -311,6 +320,16 @@ exports.updateEmployeeRules = [
   eligibilityRule('eligibility'),
   optionalIntegerRule('plantillaId', 'Plantilla item'),
   stepRule('step'),
+];
+
+// PUT /employees/contract/:id — the contract profile sends the whole record
+// with the edited field overridden. Only the fields this app can get wrong
+// are checked here (the rest are written as given).
+exports.updateContractEmployeeRules = [
+  ...employeeIdParams,
+  // Civil status is optional (the personnel column is nullable).
+  optionalOptionRule('civil_status', 'Civil status', CIVIL_STATUS_OPTIONS),
+  tinRule('tin_id'),
 ];
 
 // POST /employees/:id/service-record — append (promotion / new entry)

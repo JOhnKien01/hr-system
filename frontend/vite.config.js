@@ -15,7 +15,12 @@ export default defineConfig(({ mode }) => {
   //       frontend/.env — hardcoding localhost here would send the proxy to
   //       the coworker's own machine (localhost is THEIR computer, not ours).
   const env = loadEnv(mode, process.cwd());
-  const apiProxyTarget = process.env.VITE_API_PROXY_TARGET || env.VITE_API_PROXY_TARGET || 'http://localhost:5000';
+  const apiProxyTarget =
+    process.env.VITE_API_PROXY_TARGET ||
+    env.VITE_API_PROXY_TARGET ||
+    process.env.VITE_BACKEND_URL ||
+    env.VITE_BACKEND_URL ||
+    'http://localhost:5000';
   return {
     plugins: [react()],
     // LAN access + session cookies that just work:
@@ -30,6 +35,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/api': {
           target: apiProxyTarget,
+          changeOrigin: true,
         },
       },
     },

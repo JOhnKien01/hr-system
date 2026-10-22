@@ -13,6 +13,7 @@ import {
   mapContractServerFieldErrors,
   focusContractError,
 } from "../utils/contractValidation";
+import { formatTinInput } from "../utils/tin";
 import { createEmployee } from "../api/employeeApi";
 import "../styles/components/ContractServiceAddForm.css";
 
@@ -139,15 +140,6 @@ function ContractServiceSelect({ label, name, value, options, onChange, error })
       )}
     </div>
   );
-}
-
-// TIN input helper: keeps only digits (max 20) and groups them in threes with
-// dashes so the value formats itself as it's typed, e.g. 999-888-777-000.
-// Same behavior as the employee Addform; validation and the submitted
-// payload already handle dashed values (the backend digit-compares).
-function formatTinInput(raw) {
-  const digits = (raw || "").replace(/\D/g, "").slice(0, 20);
-  return digits ? digits.match(/.{1,3}/g).join("-") : "";
 }
 
 export default function ContractServiceAddForm({
@@ -551,8 +543,8 @@ export default function ContractServiceAddForm({
         label: "Filipino",
       },
       {
-        value: "Dual Citizen",
-        label: "Dual Citizen",
+        value: "Dual Citizenship",
+        label: "Dual Citizenship",
       },
       {
         value: "Foreign National",

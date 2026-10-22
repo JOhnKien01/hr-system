@@ -6,6 +6,7 @@ const {
   createEmployeeRules,
   bulkCreateEmployeesRules,
   updateEmployeeRules,
+  updateContractEmployeeRules,
   appendServiceRecordRules,
   addPreviousServiceRecordsRules,
   updateServiceRecordRules,
@@ -16,6 +17,12 @@ const {
   suspensionParams,
 } = require('../middleware/validators');
 const recordStateController = require('../controllers/recordStateController');
+const { requireSession } = require('../middleware/auth');
+
+// Every route below serves employee data (names, TINs, emails, phone numbers,
+// service records), so the whole router requires a signed-in session — the
+// httpOnly cookie issued by POST /api/auth/login.
+router.use(requireSession);
 
 router.get('/employees/dropdowns', employeeController.getDropdownOptions);
 router.get('/employees/dashboard-stats', employeeController.getDashboardStats);
@@ -39,7 +46,7 @@ router.delete('/employees/:id/permanent', employeeIdParams, handleValidationErro
 router.get('/employees/official', employeeController.getAllOfficialEmployees);
 router.get('/employees/contract', employeeController.getAllContractEmployees);
 router.get('/employees/contract/:id', employeeController.getContractEmployeeById);
-router.put('/employees/contract/:id', employeeIdParams, handleValidationErrors, employeeController.updateContractEmployee);
+router.put('/employees/contract/:id', updateContractEmployeeRules, handleValidationErrors, employeeController.updateContractEmployee);
 router.get('/employees', employeeController.getAllEmployees);
 router.post('/employees', createEmployeeRules, handleValidationErrors, employeeController.createEmployee);
 router.post('/employees/bulk', bulkCreateEmployeesRules, handleValidationErrors, employeeController.bulkCreateEmployees);

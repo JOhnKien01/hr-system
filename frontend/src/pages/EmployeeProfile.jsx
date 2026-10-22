@@ -30,6 +30,7 @@ import NotFound from "../pages/NotFound";
 import LoadStateMessage from "../components/LoadStateMessage";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { formatDisplayDate } from "../utils/date";
+import { sanitizeTin, TIN_MAX_DIGITS } from "../utils/tin";
 import {
   exportEmployeePersonalCSV,
   exportEmployeePersonalPDF,
@@ -1391,7 +1392,9 @@ const [promoting, setPromoting] = useState(false);
                   <input
                     type="text"
                     value={fieldDraft}
-                    onChange={(e) => setFieldDraft(e.target.value)}
+                    onChange={(e) => setFieldDraft(sanitizeTin(e.target.value))}
+                    inputMode="numeric"
+                    maxLength={TIN_MAX_DIGITS}
                     placeholder="Enter TIN"
                   />
                 ) : (

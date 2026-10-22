@@ -1,6 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const activityLogController = require('../controllers/activityLogController');
+const { requireSession } = require('../middleware/auth');
+
+// The History page reads the audit trail (who changed what) — signed-in only.
+router.use(requireSession);
 
 // History page feed (merged audit_log + system_log events).
 router.get('/activity-logs', activityLogController.getActivityLogs);
