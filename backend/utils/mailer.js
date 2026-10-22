@@ -111,5 +111,31 @@ function sendResetEmail({ to, token, appOrigin }) {
   });
 }
 
-module.exports = { sendVerificationPin, sendResetEmail, isConfigured };
+// Verification link for a requested login-email change. The link points at the
+// API (not the SPA): opening it confirms the token and applies the change.
+function sendEmailChangeVerification({ to, link, expiresInMinutes = 60 }) {
+  return sendMail({
+    to,
+    subject: 'Confirm your new DOTr HRIS login email',
+    text: [
+      'A login email change was requested for your DOTr HRIS account.',
+      '',
+      'Confirm the new address here:',
+      link,
+      '',
+      `This link is single-use and expires in ${expiresInMinutes} minutes.`,
+      'If you did not request this, ignore this email — your login email stays unchanged.',
+    ].join('\n'),
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;">
+        <h2 style="color:#1a3a6b;">Confirm your new login email</h2>
+        <p>A login email change was requested for your DOTr HRIS account.</p>
+        <p><a href="${link}" style="color:#2563eb;">Confirm the new address</a></p>
+        <p style="font-size:12px;color:#666;">This link is single-use and expires in ${expiresInMinutes} minutes. If you did not request this, ignore this email — your login email stays unchanged.</p>
+      </div>
+    `,
+  });
+}
+
+module.exports = { sendVerificationPin, sendResetEmail, sendEmailChangeVerification, isConfigured };
 

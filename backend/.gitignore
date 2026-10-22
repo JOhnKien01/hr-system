@@ -5,3 +5,5 @@
 /certs/
 *.pem
 plantilla_import.csv
+.env
+logs/

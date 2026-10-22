@@ -416,6 +416,9 @@ exports.restoreArchivedBulk = async (req, res) => {
 
 exports.trashEmployee = async (req, res) => {
   try {
+    // Two valid sources: an active employee (deleted_at IS NULL) or an archived
+    // one being moved on to the bin. COALESCE pins deleted_at on the first pass
+    // so the audit trail keeps the original deletion moment.
     const [result] = await pool.query(
       `UPDATE personnel
        SET trashed_at = NOW(), archived_at = NULL, deleted_at = COALESCE(deleted_at, NOW())
@@ -488,6 +491,75 @@ async function purgeOneEmployee(connection, employeeId) {
 
 // The WHERE clause every trashed-employee query shares.
 const TRASHED_WHERE = `(trashed_at IS NOT NULL OR deleted_at IS NOT NULL) AND archived_at IS NULL`;
+
+// Shared by the bulk Trash endpoints: move the given personnel ids to the bin.
+// Archived rows are eligible too (Archive "Move to Trash" / bulk), and the
+// deleted_at COALESCE keeps the first deletion timestamp. Returns only the ids
+// actually moved, so callers never report a no-op as success.
+async function trashVictims(connection, ids) {
+  if (!ids.length) return [];
+  const placeholders = ids.map(() => '?').join(',');
+  const [rows] = await connection.query(
+    `SELECT personnel_id FROM personnel
+      WHERE personnel_id IN (${placeholders})
+        AND trashed_at IS NULL
+        AND NOT (deleted_at IS NOT NULL AND archived_at IS NULL)
+      FOR UPDATE`,
+    ids
+  );
+  if (!rows.length) return [];
+  const found = rows.map((r) => r.personnel_id);
+  const foundPlaceholders = found.map(() => '?').join(',');
+  await connection.query(
+    `UPDATE personnel
+     SET trashed_at = NOW(), archived_at = NULL, deleted_at = COALESCE(deleted_at, NOW())
+     WHERE personnel_id IN (${foundPlaceholders})`,
+    found
+  );
+  return found;
+}
+
+// POST /employees/state/trash �?" bulk move selected records to the Trash Bin.
+// Response: { message, trashed, ids }
+exports.trashEmployeesBulk = async (req, res) => {
+  const ids = Array.isArray(req.body?.ids)
+    ? req.body.ids.map(Number).filter((id) => Number.isInteger(id) && id > 0)
+    : [];
+  if (!ids.length) {
+    return res.status(400).json({ error: 'No employee IDs provided' });
+  }
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const moved = await trashVictims(connection, ids);
+    if (!moved.length) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'No eligible records to move to Trash Bin' });
+    }
+    await connection.commit();
+
+    log.info('trash_employees_bulk_ok', { trashed: moved.length });
+    res.json({ message: 'Records moved to Trash Bin', trashed: moved.length, ids: moved });
+
+    // Audit after responding, same as the single-record path.
+    for (const personnelId of moved) {
+      logEmployeeEvent({
+        personnelId,
+        employeeName: `Employee #${personnelId}`,
+        action: 'moved employee to trash bin',
+        category: MODULES.employee,
+        actor: actorOf(req),
+      });
+    }
+  } catch (err) {
+    await connection.rollback();
+    log.error('trash_employees_bulk_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
+  }
+};
 
 exports.purgeEmployee = async (req, res) => {
   const connection = await pool.getConnection();
