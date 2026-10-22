@@ -16,6 +16,7 @@ import SexRadio from "../components/SexRadio";
 import AutoGrowTextarea from "../components/AutoGrowTextarea";
 import { ComboField } from "../components/FormFields";
 import { formatDisplayDate } from "../utils/date";
+import { sanitizeTin, TIN_MAX_DIGITS } from "../utils/tin";
 import {
   exportEmployeePersonalCSV,
   exportEmployeePersonalPDF,
@@ -695,7 +696,9 @@ export default function ContractServiceProfile() {
                   <input
                     type="text"
                     value={fieldDraft}
-                    onChange={(e) => setFieldDraft(e.target.value)}
+                    onChange={(e) => setFieldDraft(sanitizeTin(e.target.value))}
+                    inputMode="numeric"
+                    maxLength={TIN_MAX_DIGITS}
                     placeholder="Enter TIN ID"
                   />
                 ) : (

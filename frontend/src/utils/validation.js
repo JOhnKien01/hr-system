@@ -49,7 +49,7 @@ const REQUIRED_FIELDS = new Set([
   "lastName",
   "firstName",
   "sex",
-  "civilStatus",
+  // civilStatus is optional — the personnel column is nullable.
   "citizenship",
   "dateOfBirth",
   "tin",
@@ -64,13 +64,13 @@ const SEX_OPTIONS = ["Male", "Female"];
 const NAME_PATTERN = /^[A-Za-z\u00C0-\u024F\u2019'.-]+(?: [A-Za-z\u00C0-\u024F\u2019'.-]+)*$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE_PATTERN = /^\+639\d{9}$/;
-const TIN_PATTERN = /^\d{9,20}$/;
+const TIN_PATTERN = /^\d{1,15}$/;
 
 const NAME_MAX = 255;
 const EMAIL_MAX = 254;
 const ADDRESS_MAX = 255;
 const ELIGIBILITY_MAX = 150;
-const TIN_MAX = 20;
+const TIN_MAX = 15;
 const STEP_MAX = 127;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -164,11 +164,13 @@ export function validateField(name, value, ctx) {
 
     case "tin": {
       if (!trimmed) return "";
-      if (trimmed.length > TIN_MAX)
-        return `${label} must be ${TIN_MAX} characters or fewer.`;
-      const digits = trimmed.replace(/\D/g, "");
+      // Dashes/spaces are display formatting; every other character must be
+      // a digit (the backend applies the same rule).
+      const digits = trimmed.replace(/[- ,]/g, "");
+      if (digits.length > TIN_MAX)
+        return `${label} must be ${TIN_MAX} digits or fewer.`;
       if (!TIN_PATTERN.test(digits))
-        return "Enter a valid TIN (9 to 20 digits).";
+        return `Enter a valid TIN (digits only, up to ${TIN_MAX} digits).`;
       return "";
     }
 

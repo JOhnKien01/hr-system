@@ -506,6 +506,16 @@ router.post('/resend-verification', resendLimiter, async (req, res, next) => {
 // Login / logout / whoami — the real session used by the rest of the system
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Guard for every route that carries employee data (the whole app except the
+// credential endpoints): the httpOnly session cookie issued by /login must be
+// present, otherwise the request is not signed in and gets a 401.
+function requireSession(req, res, next) {
+  if (!req.user || !req.isAuthenticated()) {
+    return res.status(401).json({ error: 'Not signed in.' });
+  }
+  return next();
+}
+
 router.post('/login', loginLimiter, async (req, res, next) => {
   log.info('login_attempt', { summary: safeBodySummary(req.body) });
   try {
@@ -675,4 +685,6 @@ module.exports.validPassword = validPassword;
 module.exports.invalidPasswordReason = invalidPasswordReason;
 module.exports.createToken = createToken;
 module.exports.sanitizeUser = sanitizeUser;
+// Session guard, reused by the /api routes that serve employee data.
+module.exports.requireSession = requireSession;
 
