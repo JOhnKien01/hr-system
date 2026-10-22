@@ -81,6 +81,13 @@ function sanitizeUser(user) {
     id: user.id,
     email: user.email,
     name: user.name,
+    firstName: user.first_name ?? null,
+    middleName: user.middle_name ?? null,
+    lastName: user.last_name ?? null,
+    userName: user.user_name ?? null,
+    phone: user.phone ?? null,
+    position: user.position ?? null,
+    office: user.office ?? null,
     picture: user.picture ?? null,
     role: user.role || 'user',
     emailVerified: user.email_verified === 1 || user.email_verified === true,
@@ -584,23 +591,36 @@ router.post('/forgot-password', forgotLimiter, async (req, res, next) => {
       return res.json({ message: genericMessage, emailSent: true });
     }
 
+    // The account is looked up by the address itself, and the mail goes to
+    // the address STORED on that account - there is no "send the reset link
+    // somewhere else" parameter anywhere in this flow, so a reset mail can
+    // never be redirected to another person.
     const [rows] = await pool.execute(
-      'SELECT id FROM users WHERE email = ? AND email_verified = 1',
+      'SELECT id, email FROM users WHERE email = ? AND email_verified = 1',
       [normalizedEmail]
     );
     if (rows.length === 0) {
-      return res.json({ message: genericMessage, emailSent: true }); // unverified accounts: verification email is the only useful mail
+      // Unknown (or still unverified) account: the same generic answer, so
+      // the response never reveals whether the address is registered.
+      return res.json({ message: genericMessage, emailSent: true });
     }
 
+    // The frontend may suggest the origin it is running on, so a colleague
+    // on another machine gets a link that opens on THEIR device. The
+    // suggestion is only honoured when it is on the deployment's allow-list
+    // (APP_BASE_URL / APP_ALLOWED_ORIGINS) - see utils/appUrl.js. The mail
+    // itself always goes to the address stored on the account.
+    const appOrigin = String(req.body?.appOrigin || '').trim();
     const { raw, hash } = createToken();
     await pool.execute(
       'UPDATE users SET reset_token_hash = ?, reset_expires_at = DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE id = ?',
       [hash, rows[0].id]
     );
-    const mailed = await sendResetEmail({ to: normalizedEmail, token: raw });
-    log.info('forgot_result', { emailSent: mailed.sent });
+    const mailed = await sendResetEmail({ to: rows[0].email, token: raw, appOrigin });
+    log.info('forgot_result', { id: rows[0].id, emailSent: mailed.sent, appOrigin: appOrigin || null });
     if (!mailed.sent) {
-      // Same generic body — but logged so retry is possible, never a silent loss.
+      // Same generic body — but logged so a retry is possible, never a silent
+      // loss. emailSent:false tells the caller the mail service refused it.
       return res.json({ message: genericMessage, emailSent: false });
     }
     return res.json({ message: genericMessage, emailSent: true });
@@ -649,4 +669,10 @@ router.post('/reset-password', async (req, res, next) => {
 });
 
 module.exports = router;
+// Shared trust-boundary validators/token helper, reused by /api/account routes.
+module.exports.validEmail = validEmail;
+module.exports.validPassword = validPassword;
+module.exports.invalidPasswordReason = invalidPasswordReason;
+module.exports.createToken = createToken;
+module.exports.sanitizeUser = sanitizeUser;
 

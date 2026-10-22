@@ -14,8 +14,6 @@ import {
   ChevronDown,
 } from "lucide-react";
 
-import dotrLogo from "../assets/Dotr_logo.png";
-
 import AutoRefreshIndicator from "./AutoRefreshIndicator";
 import { getDashboardStats } from "../api/employeeApi";
 import { logout } from "../api/authApi";
@@ -99,7 +97,12 @@ export default function Navbar() {
   const { isDarkMode, toggleTheme } = useTheme();
 
   const navigate = useNavigate();
-  const { name: accountName } = useAccountDisplay();
+  const {
+    name: accountName,
+    role: accountRole,
+    picture: accountPicture,
+    initials: accountInitials,
+  } = useAccountDisplay();
 
   // =========================================================
   // PROFILE DROPDOWN
@@ -473,10 +476,15 @@ export default function Navbar() {
               onClick={toggleProfile}
               aria-label="Open profile menu"
               aria-expanded={isProfileOpen}
+              aria-haspopup="menu"
             >
 
-              <span className="profile-av">
-                <img src={dotrLogo} alt="" aria-hidden />
+              <span className={`profile-av${accountPicture ? " profile-av-photo" : ""}`}>
+                {accountPicture ? (
+                  <img src={accountPicture} alt="" aria-hidden />
+                ) : (
+                  <span className="profile-initials">{accountInitials}</span>
+                )}
               </span>
 
               <span className="profile-info">
@@ -484,6 +492,12 @@ export default function Navbar() {
                 <span className="profile-name">
                   {accountName}
                 </span>
+
+                {accountRole && (
+                  <span className="profile-role">
+                    {accountRole}
+                  </span>
+                )}
 
               </span>
 
@@ -511,8 +525,12 @@ export default function Navbar() {
 
                 <div className="profile-dropdown-header">
 
-                  <div className="profile-dropdown-avatar">
-                    <img src={dotrLogo} alt="" aria-hidden />
+                  <div className={`profile-dropdown-avatar${accountPicture ? " profile-av-photo" : ""}`}>
+                    {accountPicture ? (
+                      <img src={accountPicture} alt="" aria-hidden />
+                    ) : (
+                      <span className="profile-initials">{accountInitials}</span>
+                    )}
                   </div>
 
                   <div>
@@ -520,6 +538,12 @@ export default function Navbar() {
                     <h4>
                       {accountName}
                     </h4>
+
+                    {accountRole && (
+                      <span className="profile-role">
+                        {accountRole}
+                      </span>
+                    )}
 
                   </div>
 

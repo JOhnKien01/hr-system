@@ -1,9 +1,8 @@
 const nodemailer = require('nodemailer');
 const { createLogger } = require('../utils/logger');
+const { buildResetUrl, refreshLanAddress } = require('./appUrl');
 
 const log = createLogger('email');
-
-const APP_BASE_URL = (process.env.APP_BASE_URL || '').replace(/\/$/, '');
 
 let transporter = null;
 
@@ -78,22 +77,65 @@ function sendVerificationPin({ to, code, expiresInMinutes = 10 }) {
   return sendMail({ to, subject, text, html });
 }
 
-function sendResetEmail({ to, token }) {
-  const link = `${APP_BASE_URL}/reset-password?token=${token}`;
-  return sendMail({
-    to,
-    subject: 'Reset your DOTr HRIS password',
-    text: [
-      'A password reset was requested for your DOTr HRIS account.',
-      '',
-      'Create a new password here:',
-      link,
-      '',
-      'This link is single-use and expires in 1 hour.',
-      'If you did not request this, ignore this email � your password stays unchanged.',
-    ].join('\n'),
+// The reset link points at the FRONTEND (not the API origin) and its host
+// comes from the deployment configuration - see utils/appUrl.js. The caller
+// may pass the origin the request came from; it is only used when it is on
+// the configured allow-list, so a reset link can never be pointed at an
+// address the deployment does not serve.
+function sendResetEmail({ to, token, appOrigin }) {
+  // Re-detect the LAN address first: if the app was moved to another
+  // network, the link must follow it.
+  return refreshLanAddress().then(() => {
+    const link = buildResetUrl(token, appOrigin);
+    return sendMail({
+      to,
+      subject: 'Reset your DOTr HRIS password',
+      text: [
+        'A password reset was requested for your DOTr HRIS account.',
+        '',
+        'Create a new password here:',
+        link,
+        '',
+        'This link is single-use and expires in 1 hour.',
+        'If you did not request this, ignore this email — your password stays unchanged.',
+      ].join('\n'),
+      html: `
+        <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;">
+          <h2 style="color:#1a3a6b;">Reset your DOTr HRIS password</h2>
+          <p>A password reset was requested for your DOTr HRIS account.</p>
+          <p><a href="${link}" style="color:#2563eb;">Create a new password</a></p>
+          <p style="font-size:12px;color:#666;">This link is single-use and expires in 1 hour. If you did not request this, ignore this email — your password stays unchanged.</p>
+        </div>
+      `,
+    });
   });
 }
 
-module.exports = { sendVerificationPin, sendResetEmail, isConfigured };
+// Verification link for a requested login-email change. The link points at the
+// API (not the SPA): opening it confirms the token and applies the change.
+function sendEmailChangeVerification({ to, link, expiresInMinutes = 60 }) {
+  return sendMail({
+    to,
+    subject: 'Confirm your new DOTr HRIS login email',
+    text: [
+      'A login email change was requested for your DOTr HRIS account.',
+      '',
+      'Confirm the new address here:',
+      link,
+      '',
+      `This link is single-use and expires in ${expiresInMinutes} minutes.`,
+      'If you did not request this, ignore this email — your login email stays unchanged.',
+    ].join('\n'),
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;">
+        <h2 style="color:#1a3a6b;">Confirm your new login email</h2>
+        <p>A login email change was requested for your DOTr HRIS account.</p>
+        <p><a href="${link}" style="color:#2563eb;">Confirm the new address</a></p>
+        <p style="font-size:12px;color:#666;">This link is single-use and expires in ${expiresInMinutes} minutes. If you did not request this, ignore this email — your login email stays unchanged.</p>
+      </div>
+    `,
+  });
+}
+
+module.exports = { sendVerificationPin, sendResetEmail, sendEmailChangeVerification, isConfigured };
 

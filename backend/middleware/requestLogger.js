@@ -39,14 +39,6 @@ function requestLogger(req, res, next) {
   const method = req.method;
   const path = req.originalUrl || req.url;
 
-  log.info('request_start', {
-    id: requestId,
-    method,
-    path,
-    query: safeQuery(path),
-    ip: req.ip,
-  });
-
   res.on('finish', () => {
     const durationMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
     const roundedMs = Math.round(durationMs * 10) / 10;
@@ -65,8 +57,18 @@ function requestLogger(req, res, next) {
     else log.info('request_end', entry);
   });
 
-  // Seed AsyncLocalStorage so everything downstream logs the same id.
-  return runWithRequestId(requestId, () => next());
+  // Seed AsyncLocalStorage so everything downstream (including the start
+  // line) logs the same id.
+  return runWithRequestId(requestId, () => {
+    log.info('request_start', {
+      id: requestId,
+      method,
+      path,
+      query: safeQuery(path),
+      ip: req.ip,
+    });
+    next();
+  });
 }
 
 // Express error handler — only reached for errors that fell through without

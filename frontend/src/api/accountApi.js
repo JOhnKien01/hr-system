@@ -33,16 +33,24 @@ function authHeaders() {
 }
 
 // Accepts either camelCase or snake_case payloads from the future endpoint.
+// The live /auth/me endpoint returns { id, email, name, picture, role } -
+// those are mapped here too, so the header can show the real name, role and
+// photo instead of a placeholder.
 function normalizeAccount(raw) {
   const source = raw || {};
+  const fullName = source.fullName ?? source.name ?? "";
+  const parts = String(fullName).trim().split(/\s+/).filter(Boolean);
   return {
-    firstName: source.firstName ?? source.first_name ?? "",
-    middleName: source.middleName ?? source.middle_name ?? "",
-    lastName: source.lastName ?? source.last_name ?? "",
+    firstName: source.firstName ?? source.first_name ?? parts[0] ?? "",
+    middleName: source.middleName ?? source.middle_name ?? (parts.length > 2 ? parts.slice(1, -1).join(" ") : ""),
+    lastName: source.lastName ?? source.last_name ?? (parts.length > 1 ? parts[parts.length - 1] : ""),
     userName: source.userName ?? source.username ?? "",
+    fullName: String(fullName).trim(),
     email: source.email ?? "",
     phone: source.phone ?? source.contactNumber ?? source.contact_number ?? "",
     position: source.position ?? "",
+    role: source.role ?? "",
+    picture: source.picture ?? source.photoUrl ?? source.photo_url ?? "",
     office: source.office ?? source.officeUnit ?? source.office_unit ?? "",
   };
 }

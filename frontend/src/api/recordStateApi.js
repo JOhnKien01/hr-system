@@ -142,6 +142,27 @@ export async function restoreTrashBulk(ids) {
   return response.json();
 }
 
+// POST /employees/state/trash — bulk move selected active OR archived
+// employees to the Trash Bin. Response: { message, trashed, ids }
+export async function trashEmployeesBulk(ids) {
+  const response = await apiFetch(`${API_URL}/employees/state/trash`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// User-facing move-to-trash error text: a 5xx is a raw server error the UI
+// must not surface, so swap in a readable fallback.
+export function friendlyTrashError(err) {
+  if (!err || err.status >= 500 || !err.message) {
+    return "The record could not be moved to the Trash Bin because of an unexpected server error. Please try again.";
+  }
+  return err.message;
+}
+
 // POST /employees/state/archived/restore — bulk restore selected archived employees.
 // Response: { message, restored, ids }
 export async function restoreArchivedBulk(ids) {
