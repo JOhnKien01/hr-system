@@ -5,7 +5,7 @@ import { Eye, EyeOff, Mail, Lock } from "lucide-react";
 import "../styles/pages/login.css";
 import dotrLogo from "../assets/Dotr_logo.png";
 import {Link} from "react-router-dom";
-import { login, resendVerification } from "../api/authApi";
+import { login, resendVerification, getMe } from "../api/authApi";
 import { setActor } from "../api/historyApi";
 import AccountStatusNotice from "../components/AccountStatusNotice";
 import { validateRecoveryEmail } from "../utils/recoveryEmail";
@@ -62,6 +62,20 @@ export default function EmployeeLogin() {
     setBusy(true);
     try {
       await login({ email, password });
+
+      // The session cookie IS the login state. If the API is reached from
+      // another origin (the page is on a different host than the API), the
+      // browser refuses to attach the SameSite=Lax cookie to the follow-up
+      // calls, so /me answers 401 even though the password was correct.
+      // Catch that here instead of bouncing the user back to this page.
+      const account = await getMe();
+      if (!account) {
+        setError(
+          "Signed in, but the browser did not keep the session. The app and the API must share one origin — set VITE_API_URL=/api so the session cookie is sent.",
+        );
+        return;
+      }
+
       navigate("/dashboard");
     } catch (err) {
       if (err.code === "EMAIL_NOT_VERIFIED") {
