@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { sanitizeTin, formatTinInput, TIN_MAX_DIGITS } from "../src/utils/tin.js";
+import { validateField, buildPayload } from "../src/utils/validation.js";
+import {
+  validateContractField,
+  buildContractPayload,
+} from "../src/utils/contractValidation.js";
+
+// TIN: digits only, at most 15 digits.
+// Civil status: optional everywhere (the personnel column is nullable).
+
+test("sanitizeTin keeps digits only and caps the length", () => {
+  assert.equal(sanitizeTin("123-456-789"), "123456789");
+  assert.equal(sanitizeTin("12a3b4c5"), "12345");
+  assert.equal(sanitizeTin("1234567890123456789"), "123456789012345");
+  assert.equal(sanitizeTin(""), "");
+  assert.equal(sanitizeTin(null), "");
+});
+
+test("formatTinInput groups the digits in threes", () => {
+  assert.equal(formatTinInput("999888777000"), "999-888-777-000");
+  assert.equal(formatTinInput("12345"), "123-45");
+  assert.equal(formatTinInput("123456789012345"), "123-456-789-012-345");
+});
+
+test("formatTinInput never exceeds the digit cap", () => {
+  const formatted = formatTinInput("1234567890123456789");
+  assert.equal(formatted.replace(/\D/g, "").length, TIN_MAX_DIGITS);
+});
+
+// ── Employee form (utils/validation.js) ──────────────────────────────────────
+
+test("civil status is optional on the employee form", () => {
+  assert.equal(validateField("civilStatus", ""), "");
+  assert.equal(validateField("civilStatus", undefined), "");
+  assert.equal(validateField("civilStatus", "Single"), "");
+});
+
+test("an unknown civil status is still rejected", () => {
+  assert.match(validateField("civilStatus", "Complicated"), /valid civil status/i);
+});
+
+test("TIN accepts 1 to 15 digits", () => {
+  assert.equal(validateField("tin", "1"), "");
+  assert.equal(validateField("tin", "123456789"), "");
+  assert.equal(validateField("tin", "123456789012345"), "");
+  assert.equal(validateField("tin", "123-456-789-012-345"), "");
+});
+
+test("TIN rejects more than 15 digits", () => {
+  assert.match(validateField("tin", "1234567890123456"), /15 digits or fewer/);
+});
+
+test("TIN rejects non-digit input", () => {
+  assert.match(validateField("tin", "abc"), /digits only/);
+});
+
+test("the employee payload posts TIN digits only", () => {
+  assert.equal(buildPayload({ tin: "999-888-777-000" }).tin, "999888777000");
+});
+
+// ── Contract form (utils/contractValidation.js) ──────────────────────────────
+
+test("civil status is optional on the contract form", () => {
+  assert.equal(validateContractField("civil_status", ""), "");
+  assert.equal(validateContractField("civil_status", undefined), "");
+  assert.equal(validateContractField("civil_status", "Married"), "");
+});
+
+test("contract TIN accepts 1 to 15 digits and rejects more", () => {
+  assert.equal(validateContractField("tin_id", "12345"), "");
+  assert.equal(validateContractField("tin_id", "123456789012345"), "");
+  assert.match(
+    validateContractField("tin_id", "1234567890123456"),
+    /15 digits or fewer/,
+  );
+  assert.match(validateContractField("tin_id", "abc"), /digits only/);
+});
+
+test("the contract payload posts TIN digits only", () => {
+  assert.equal(
+    buildContractPayload({ tin_id: "999-888-777-000" }).tin_id,
+    "999888777000",
+  );
+});

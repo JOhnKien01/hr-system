@@ -36,7 +36,7 @@ const REQUIRED_FIELDS = new Set([
   "first_name",
   "last_name",
   "sex",
-  "civil_status",
+  // civil_status is optional — the personnel column is nullable.
   "date_of_birth",
   "tin_id",
   "employment_status_name",
@@ -47,17 +47,17 @@ const REQUIRED_FIELDS = new Set([
 
 const SEX_OPTIONS = ["Male", "Female"];
 const CIVIL_STATUS_OPTIONS = ["Single", "Married", "Widowed", "Separated", "Divorced"];
-const CITIZENSHIP_OPTIONS = ["Filipino", "Dual Citizen", "Foreign National"];
+const CITIZENSHIP_OPTIONS = ["Filipino", "Dual Citizenship", "Foreign National"];
 const EMPLOYMENT_STATUS_OPTIONS = ["Job Order", "Contract of Service"];
 
 const NAME_PATTERN = /^[A-Za-z\u00C0-\u024F\u2019'.-]+(?: [A-Za-z\u00C0-\u024F\u2019'.-]+)*$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE_PATTERN = /^\+639\d{9}$/;
-const TIN_PATTERN = /^\d{9,20}$/;
+const TIN_PATTERN = /^\d{1,15}$/;
 
 const NAME_MAX = 255;
 const EMAIL_MAX = 254;
-const TIN_MAX = 20;
+const TIN_MAX = 15;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -137,11 +137,13 @@ export function validateContractField(name, value, formData = {}) {
 
     case "tin_id": {
       if (!trimmed) return "";
-      if (trimmed.length > TIN_MAX)
-        return `${label} must be ${TIN_MAX} characters or fewer.`;
-      const digits = trimmed.replace(/\D/g, "");
+      // Dashes/spaces are display formatting; every other character must be
+      // a digit (the backend applies the same rule).
+      const digits = trimmed.replace(/[- ,]/g, "");
+      if (digits.length > TIN_MAX)
+        return `${label} must be ${TIN_MAX} digits or fewer.`;
       if (!TIN_PATTERN.test(digits))
-        return "Enter a valid TIN (9 to 20 digits).";
+        return `Enter a valid TIN (digits only, up to ${TIN_MAX} digits).`;
       return "";
     }
 
@@ -247,12 +249,14 @@ export function validateContractForm(formData) {
 
 // ── Payload helper ────────────────────────────────────────────────────────────
 
-/** Trim all string values (TIN keeps its dashes — the backend digit-compares). */
+/** Trim all string values (the TIN is reduced to digits — the backend stores
+ *  and compares digits, and the official employee form posts it the same way). */
 export function buildContractPayload(formData) {
   const payload = {};
   for (const [key, value] of Object.entries(formData)) {
     payload[key] = typeof value === "string" ? value.trim() : value;
   }
+  if (payload.tin_id) payload.tin_id = payload.tin_id.replace(/\D/g, "");
   return payload;
 }
 

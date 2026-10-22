@@ -68,6 +68,11 @@ export function createLogger(module) {
 // and logs the request lifecycle (start / status+duration / error).
 // Behavioral contract is identical to a plain fetch — the same Response (or the
 // caller's own thrown error) is returned. The request body is never logged.
+//
+// The session cookie IS the login state, so every call carries credentials.
+// The app is normally same-origin (the Vite proxy serves /api), where cookies
+// ride along anyway; "include" is what keeps that true when the API is
+// reached from another origin on the LAN.
 export async function apiFetch(input, options = {}) {
   const requestId = nextRequestId();
   const method = (options.method || "GET").toUpperCase();
@@ -92,7 +97,11 @@ export async function apiFetch(input, options = {}) {
 
   const startedAt = performance.now();
   try {
-    const response = await fetch(input, { ...options, headers });
+    const response = await fetch(input, {
+      ...options,
+      credentials: options.credentials ?? "include",
+      headers,
+    });
     const durationMs = Math.round((performance.now() - startedAt) * 10) / 10;
     if (!response.ok) {
       log.warn("request_rejected", { id: requestId, method, url, status: response.status, durationMs });
