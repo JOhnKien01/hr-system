@@ -113,7 +113,11 @@ function wrapQuery(fn) {
           durationMs: Math.round(durationMs * 10) / 10,
           error: formatError(err),
         });
-        throw err;
+        // Deliberately NOT re-thrown here: this is a side promise that nobody
+        // awaits, so re-throwing would surface as an UNHANDLED REJECTION and
+        // kill the whole server (Node >= 15 exits on unhandled rejections).
+        // The rejection the CALLER sees is the original `result` promise,
+        // which it handles in its own try/catch.
       });
 
     return result;
