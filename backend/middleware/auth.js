@@ -516,6 +516,19 @@ function requireSession(req, res, next) {
   return next();
 }
 
+// The host part of an Origin/Host header value (port ignored) - used to spot
+// a cross-origin login, where the browser will not send the session cookie.
+function hostOf(value) {
+  if (!value) return null;
+  const raw = String(value).trim();
+  try {
+    // A Host header is a bare "host:port"; an Origin is a full URL.
+    return new URL(raw.includes('://') ? raw : `http://${raw}`).hostname;
+  } catch {
+    return null;
+  }
+}
+
 router.post('/login', loginLimiter, async (req, res, next) => {
   log.info('login_attempt', { summary: safeBodySummary(req.body) });
   try {
@@ -563,6 +576,21 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 
     await establishSession(req, res, user);
     log.info('login_ok', { id: user.id });
+
+    // The session cookie is host-scoped and SameSite=Lax, so a page served
+    // from a DIFFERENT host than the API (the app on one machine, the API on
+    // another) makes the browser drop the cookie on every follow-up call -
+    // the login succeeds and then every session request answers 401. The
+    // port may differ (same host is still same-site); the host may not.
+    const pageHost = hostOf(req.headers.origin);
+    const apiHost = hostOf(req.headers['x-forwarded-host'] || req.headers.host);
+    if (pageHost && apiHost && pageHost !== apiHost) {
+      log.warn('login_cross_origin', {
+        pageHost,
+        apiHost,
+        hint: 'the session cookie is SameSite=Lax - serve the app and the API from one origin (VITE_API_URL=/api + the Vite proxy)',
+      });
+    }
     return res.json({ message: 'Login successful.', user: sanitizeUser(user) });
   } catch (err) {
     return next(err);
