@@ -19,6 +19,7 @@ import {
 } from "../utils/serviceRecord";
 import { cleanDisplayLabel, formatEmployeeName, employeeNameSortKey } from "../utils/display";
 import { buildExportCategories } from "../utils/exportCategories";
+import { previewSignature } from "../utils/employeeSelection";
 import { nextSortConfig, sortDirectionConfig } from "../utils/tableSort";
 
 import { Archive, Trash2 } from "lucide-react";
@@ -61,6 +62,7 @@ import { xlsxWorkbookPreview } from "../utils/xlsxPreview";
 
 import { Helmet } from "react-helmet-async";
 
+import "../styles/components/EmployeeCheckbox.css";
 import "../styles/pages/Employees.css";
 import "../styles/pages/Dashboard.css";
 
@@ -727,6 +729,23 @@ export default function EmployeesPage() {
     [scopeEmployees, exportEmployeeIds],
   );
 
+  // The employees the preview shows. The list is refetched every 30 seconds
+  // and the records come back as new objects even when nothing changed, so
+  // the preview is keyed on the DATA (its signature) — a background refresh
+  // must not rebuild the document or reload the preview.
+  const previewEmployees = useMemo(
+    () =>
+      exportPreview?.categoryId === "full"
+        ? selectedExportEmployees
+        : scopeEmployees,
+    [exportPreview?.categoryId, selectedExportEmployees, scopeEmployees],
+  );
+
+  const previewKey = useMemo(
+    () => previewSignature(exportPreview?.categoryId, previewEmployees),
+    [exportPreview?.categoryId, previewEmployees],
+  );
+
   const openExportPreview = (categoryId) => {
     if (scopeEmployees.length === 0) {
       alert("No employee data available for export.");
@@ -1196,6 +1215,7 @@ export default function EmployeesPage() {
                 title={exportPreview.title}
                 formats={exportPreview.formats}
                 formatHints={exportPreview.formatHints}
+                previewKey={previewKey}
                 buildPdf={buildExportPreviewPdf}
                 buildCsvPreview={buildExportPreviewCsv}
                 buildXlsxPreview={buildExportPreviewXlsx}
