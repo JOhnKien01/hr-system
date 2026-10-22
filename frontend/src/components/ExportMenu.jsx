@@ -3,15 +3,21 @@ import { ChevronDown, Download } from "lucide-react";
 
 import "../styles/components/ExportMenu.css";
 
-// Header action menu for export choices. `options` is an array of
-// { label, onClick, icon?, hint?, divider?, heading? } — `heading` renders
-// a non-clickable group label (with optional hint); `divider` draws a
-// separator above the entry.
+// Header action menu for export choices.
+//
+// `categories` is an array of { id, label, description, disabled?, onClick }.
+// Each category is a row: a title, a short description and a chevron.
+// Clicking one opens that export's preview card (where the formats live) —
+// the menu itself offers no formats.
 //
 // When `scope` is provided the panel shows a small scope selector above the
-// options: { options: [{ value, label }], value, onChange }. Clicking a scope
-// keeps the menu open so the user can pick scope then format.
-export default function ExportMenu({ label = "Export", options = [], scope = null }) {
+// categories: { options: [{ value, label }], value, onChange }. Clicking a scope
+// keeps the menu open so the user can pick scope then a category.
+export default function ExportMenu({
+  label = "Export",
+  categories = [],
+  scope = null,
+}) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef(null);
 
@@ -21,13 +27,24 @@ export default function ExportMenu({ label = "Export", options = [], scope = nul
         setOpen(false);
       }
     }
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    }
+
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, []);
 
-  const handleSelect = (option) => {
+  const handleCategory = (category) => {
     setOpen(false);
-    option.onClick?.();
+    category.onClick?.();
   };
 
   return (
@@ -67,32 +84,25 @@ export default function ExportMenu({ label = "Export", options = [], scope = nul
               </div>
             </div>
           )}
-          {options.map((option, idx) => (
-            <div key={`${idx}-${option.label}`}>
-              {option.divider && <div className="export-menu-divider" />}
-              {option.heading ? (
-                <div className="export-menu-heading">
-                  <span className="export-menu-heading-label">{option.label}</span>
-                  {option.hint && (
-                    <span className="export-menu-heading-hint">{option.hint}</span>
-                  )}
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="export-menu-item"
-                  role="menuitem"
-                  onClick={() => handleSelect(option)}
-                >
-                  <span className="export-menu-item-icon">{option.icon}</span>
-                  <span className="export-menu-item-text">
-                    <span className="export-menu-item-label">{option.label}</span>
-                    {option.hint && (
-                      <span className="export-menu-item-hint">{option.hint}</span>
-                    )}
+
+          {categories.map((category, index) => (
+            <div key={category.id} className="export-menu-category">
+              {index > 0 && <div className="export-menu-divider" />}
+
+              <button
+                type="button"
+                className="export-menu-category-button"
+                role="menuitem"
+                disabled={category.disabled}
+                onClick={() => handleCategory(category)}
+              >
+                <span className="export-menu-category-text">
+                  <span className="export-menu-category-label">{category.label}</span>
+                  <span className="export-menu-category-description">
+                    {category.description}
                   </span>
-                </button>
-              )}
+                </span>
+              </button>
             </div>
           ))}
         </div>

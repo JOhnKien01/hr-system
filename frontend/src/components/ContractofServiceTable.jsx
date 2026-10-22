@@ -1,7 +1,7 @@
 import { Archive, Check, FileText, RotateCcw, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import { formatDisplayDate } from "../utils/date";
+import { formatDisplayDate, formatInstantDate } from "../utils/date";
 
 import EmptyState from "./EmptyState";
 import LoadStateMessage from "./LoadStateMessage";
@@ -369,10 +369,10 @@ export default function ContractServiceTable({
                     <td className="archive-date-col">
                         {isTrash
                             ? (employee.trashed_at || employee.deleted_at
-                                ? formatDisplayDate(employee.trashed_at || employee.deleted_at)
+                                ? formatInstantDate(employee.trashed_at || employee.deleted_at)
                                 : "\u2014")
                             : (employee.archived_at
-                                ? formatDisplayDate(employee.archived_at)
+                                ? formatInstantDate(employee.archived_at)
                                 : "\u2014")}
                     </td>
                 )}

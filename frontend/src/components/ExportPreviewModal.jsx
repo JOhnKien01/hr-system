@@ -1,5 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { Download, FileSignature, FileSpreadsheet, FileText, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Download, FileSignature, FileSpreadsheet, FileText, Search, X } from "lucide-react";
+
+import {
+  filterEmployees,
+  selectionSummary,
+  toggleAllFiltered,
+  toggleEmployee,
+} from "../utils/employeeSelection";
 
 // The modal chrome (overlay, frame, preview pane, buttons) is the
 // certificate modal's own CSS — both modals must look the same.
@@ -13,6 +20,10 @@ const FORMAT_META = {
 };
 
 const COLUMN_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+// A stable empty list, so the memoised filtering does not re-run on every
+// render when the export has no employee picker.
+const NO_EMPLOYEES = [];
 
 // Spreadsheet column name for a zero-based index (0 → A, 26 → AA).
 const columnLetter = (index) => {
@@ -223,6 +234,9 @@ function PersonalXlsxPreview({ data }) {
 // Export preview modal: shows the file the user is about to download,
 // in the format they picked.
 //
+// `formats`      → the formats this export supports (["pdf", "csv", "xlsx"]).
+// `formatHints`  → optional { pdf, csv, xlsx } — what each format holds for
+//                   this document, shown under the format's name.
 // `buildPdf`       → async () => Blob — the PDF that would be written.
 // `buildCsvPreview`→ async () => { headers, rows }
 // `buildXlsxPreview`→ async () => { sheets: [{ name, rows, startRow }] }
@@ -230,11 +244,18 @@ function PersonalXlsxPreview({ data }) {
 export default function ExportPreviewModal({
   title,
   formats = [],
+  formatHints = {},
   buildPdf,
   buildCsvPreview,
   buildXlsxPreview,
   onDownload = {},
   onClose,
+  // Optional: the employees the export covers.
+  //   { employees, selectedIds, onSelectedIdsChange }
+  // With it, the sidebar grows an "Employees to export" picker and the right
+  // panel keeps showing the PDF — the preview of what will be written —
+  // whatever format is picked for the download.
+  employeeSelection = null,
 }) {
   const [format, setFormat] = useState(formats[0] || "pdf");
   const [pdfUrl, setPdfUrl] = useState("");
@@ -242,6 +263,51 @@ export default function ExportPreviewModal({
   const [xlsxData, setXlsxData] = useState(null);
   const [previewError, setPreviewError] = useState("");
   const [isDownloading, setIsDownloading] = useState(false);
+  const [employeeSearch, setEmployeeSearch] = useState("");
+
+  // The employees the export covers, and the ones the user picked.
+  const employees = employeeSelection?.employees || NO_EMPLOYEES;
+  const selectedIds = employeeSelection?.selectedIds || [];
+  const alwaysShowPdf = Boolean(employeeSelection);
+
+  const filteredEmployees = useMemo(
+    () => filterEmployees(employees, employeeSearch),
+    [employees, employeeSearch],
+  );
+
+  const filteredIds = useMemo(
+    () => filteredEmployees.map((employee) => employee.employee_id),
+    [filteredEmployees],
+  );
+
+  const selectedInFilter = filteredIds.filter((id) => selectedIds.includes(id));
+  const allFilteredSelected =
+    filteredIds.length > 0 && selectedInFilter.length === filteredIds.length;
+  const someFilteredSelected =
+    selectedInFilter.length > 0 && !allFilteredSelected;
+
+  const summary = selectionSummary(selectedIds, employees);
+
+  // The "Select all" box shows a third state when only some of the current
+  // search results are picked.
+  const selectAllRef = useRef(null);
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someFilteredSelected;
+    }
+  }, [someFilteredSelected]);
+
+  const handleToggleEmployee = (employeeId) => {
+    employeeSelection?.onSelectedIdsChange?.(
+      toggleEmployee(selectedIds, employeeId),
+    );
+  };
+
+  const handleToggleAll = () => {
+    employeeSelection?.onSelectedIdsChange?.(
+      toggleAllFiltered(selectedIds, filteredIds, !allFilteredSelected),
+    );
+  };
 
   // Newest preview Blob's URL, revoked when replaced or on close.
   const urlRef = useRef("");
@@ -255,7 +321,7 @@ export default function ExportPreviewModal({
 
     (async () => {
       try {
-        if (format === "pdf") {
+        if (format === "pdf" || alwaysShowPdf) {
           const blob = await buildPdf();
 
           if (!blob) {
@@ -293,7 +359,7 @@ export default function ExportPreviewModal({
     return () => {
       cancelled = true;
     };
-  }, [format, buildPdf, buildCsvPreview, buildXlsxPreview]);
+  }, [format, buildPdf, buildCsvPreview, buildXlsxPreview, alwaysShowPdf]);
 
   // Revoke the last preview when the modal unmounts.
   useEffect(
@@ -357,6 +423,7 @@ export default function ExportPreviewModal({
             {formats.map((key) => {
               const meta = FORMAT_META[key];
               const Icon = meta.icon;
+              const hint = formatHints[key] || meta.hint;
 
               return (
                 <button
@@ -370,7 +437,7 @@ export default function ExportPreviewModal({
                 >
                   <Icon size={16} />
                   <span className="export-format-label">{meta.label}</span>
-                  <span className="export-format-hint">{meta.hint}</span>
+                  <span className="export-format-hint">{hint}</span>
                 </button>
               );
             })}
@@ -380,9 +447,86 @@ export default function ExportPreviewModal({
             </p>
           </div>
 
+          {/* EMPLOYEE PICKER — who the export covers. The search only
+              changes what is listed; the selection is kept. */}
+
+          {employeeSelection && (
+            <div className="export-employee-panel">
+              <div className="export-employee-panel-head">
+                <span className="coe-form-section-title">Employees to Export</span>
+                <span className="export-employee-count">{summary.label}</span>
+              </div>
+
+              <div className="export-employee-search">
+                <Search size={14} />
+                <input
+                  type="text"
+                  value={employeeSearch}
+                  onChange={(event) => setEmployeeSearch(event.target.value)}
+                  placeholder="Search employees by name or ID..."
+                  aria-label="Search employees by name or ID"
+                />
+              </div>
+
+              <label className="export-employee-selectall">
+                <input
+                  ref={selectAllRef}
+                  type="checkbox"
+                  checked={allFilteredSelected}
+                  onChange={handleToggleAll}
+                />
+                <span>Select All</span>
+              </label>
+
+              <div className="export-employee-list">
+                {filteredEmployees.map((employee) => {
+                  const isSelected = selectedIds.includes(employee.employee_id);
+
+                  return (
+                    <label
+                      key={employee.employee_id}
+                      className={`export-employee-row${
+                        isSelected ? " selected" : ""
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => handleToggleEmployee(employee.employee_id)}
+                      />
+                      <span className="export-employee-row-text">
+                        <span className="export-employee-name">
+                          {employee.full_name ||
+                            [employee.first_name, employee.last_name]
+                              .filter(Boolean)
+                              .join(" ")}
+                        </span>
+                        <span className="export-employee-id">
+                          ID {employee.employee_id}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+
+                {filteredEmployees.length === 0 && (
+                  <p className="export-employee-empty">
+                    No employees match “{employeeSearch}”.
+                  </p>
+                )}
+              </div>
+
+              {summary.selected === 0 && (
+                <p className="export-employee-note">
+                  Select at least one employee to continue.
+                </p>
+              )}
+            </div>
+          )}
+
           {/* PREVIEW — one view per format */}
 
-          {format === "pdf" ? (
+          {format === "pdf" || alwaysShowPdf ? (
             <div className="coe-preview-pane">
               {pdfUrl ? (
                 <iframe
@@ -437,7 +581,7 @@ export default function ExportPreviewModal({
             type="button"
             className="coe-btn coe-btn-primary"
             onClick={handleDownload}
-            disabled={isDownloading}
+            disabled={isDownloading || (employeeSelection && summary.selected === 0)}
           >
             {isDownloading
               ? "Preparing..."

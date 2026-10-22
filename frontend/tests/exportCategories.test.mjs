@@ -1,0 +1,74 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  buildExportCategories,
+} from "../src/utils/exportCategories.js";
+
+const build = (overrides = {}) =>
+  buildExportCategories({
+    scopeNote: "48 active employees",
+    serviceRecordAvailable: true,
+    ...overrides,
+  });
+
+test("the export menu has exactly three categories", () => {
+  const categories = build();
+
+  assert.deepEqual(
+    categories.map((category) => category.id),
+    ["core", "full", "service"],
+  );
+  assert.deepEqual(
+    categories.map((category) => category.label),
+    ["Employee Data Only", "Full Employee Data", "Service Records"],
+  );
+});
+
+test("every category describes itself and lists its supported formats", () => {
+  for (const category of build()) {
+    assert.ok(category.description, `${category.id} needs a description`);
+    assert.deepEqual(
+      category.items.map((item) => item.label),
+      ["CSV", "PDF", "XLSX"],
+      `${category.id} lists the formats it supports`,
+    );
+    for (const item of category.items) {
+      assert.ok(item.hint, `${category.id} ${item.label} needs a hint`);
+    }
+  }
+});
+
+test("the descriptions carry the real employee count", () => {
+  const categories = build({ scopeNote: "12 of 48 active employees" });
+
+  assert.equal(
+    categories[0].description,
+    "Compact roster of the 12 of 48 active employees",
+  );
+  assert.equal(
+    categories[1].description,
+    "Every available field of the 12 of 48 active employees",
+  );
+});
+
+test("Service Records need a single employee in scope", () => {
+  const available = build({ serviceRecordAvailable: true });
+  assert.equal(available[2].disabled, false);
+  assert.equal(
+    available[2].description,
+    "Official Service Record form for the selected employee only",
+  );
+
+  const unavailable = build({ serviceRecordAvailable: false });
+  assert.equal(unavailable[2].disabled, true);
+  assert.match(unavailable[2].description, /Select a single employee/);
+});
+
+test("the menu offers no formats of its own — the preview card does", () => {
+  // The categories carry their formats so the preview card can offer them,
+  // but the menu itself only renders the category rows.
+  for (const category of build()) {
+    assert.ok(Array.isArray(category.items), `${category.id} keeps its formats`);
+  }
+});
