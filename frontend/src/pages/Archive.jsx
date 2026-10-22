@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import { Briefcase, Building2, RotateCcw, Search, X } from "lucide-react";
+import { Briefcase, Building2, RotateCcw, Search, X, Trash2 } from "lucide-react";
 
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
+import ConfirmDialog from "../components/ConfirmDialog";
 import RestoreConflictDialog from "../components/RestoreConflictDialog";
 import SuccessModal from "../components/SuccessModal";
 import EmployeeTable from "../components/EmployeeTable";
@@ -11,7 +12,7 @@ import ContractServiceTable from "../components/ContractofServiceTable";
 import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
 
-import { restoreErrorPayload, getArchivedEmployees, restoreEmployee, restoreArchivedBulk } from "../api/recordStateApi";
+import { restoreErrorPayload, getArchivedEmployees, restoreEmployee, restoreArchivedBulk, trashEmployee, trashEmployeesBulk, friendlyTrashError } from "../api/recordStateApi";
 import { getArchivedContracts } from "../api/contractApi";
 import {
   nextSortConfig,
@@ -67,8 +68,20 @@ export default function ArchivePage() {
   const [showBulkRestoreDialog, setShowBulkRestoreDialog] = useState(false);
 
   const [restoreResult, setRestoreResult] = useState(null);
+  // Title paired with the success message ("Record Restored" vs "Moved to Trash").
+  const [resultTitle, setResultTitle] = useState("Record Restored");
   // Failed restore shown in the styled validation dialog (never alert()).
   const [restoreError, setRestoreError] = useState(null);
+
+  // Row action: move ONE archived record to the Trash Bin. Deliberately
+  // separate from the bulk selection state below, so the row button never
+  // acts on whatever happens to be checked.
+  const [recordToTrash, setRecordToTrash] = useState(null);
+  const [trashingRow, setTrashingRow] = useState(false);
+
+  // Bulk "Move to Trash" for the currently selected records, tab-aware.
+  const [showBulkTrashDialog, setShowBulkTrashDialog] = useState(false);
+  const [bulkTrashing, setBulkTrashing] = useState(false);
 
   const isEmployeeTab = activeTab === "employee";
 
@@ -221,6 +234,7 @@ export default function ArchivePage() {
       // Refresh both lists from server for consistent state.
       setSelectedIds(new Set());
       setRefreshKey((k) => k + 1);
+      setResultTitle("Record Restored");
       setRestoreResult(`${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`);
     } catch (err) {
       setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
@@ -238,6 +252,7 @@ export default function ArchivePage() {
       const result = await restoreArchivedBulk(ids);
       setSelectedContractIds(new Set());
       setRefreshKey((k) => k + 1);
+      setResultTitle("Record Restored");
       setRestoreResult(`${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`);
     } catch (err) {
       setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
@@ -249,6 +264,85 @@ export default function ArchivePage() {
   // ── BULK RESTORE CONFIRMATION — same restore handlers as before, but the
   // dialog now stands between the toolbar button and the API call. ──
   const bulkRestoreCount = isEmployeeTab ? selectedIds.size : selectedContractIds.size;
+
+  // ── BULK MOVE TO TRASH — Archive → Trash Bin for the selected records.
+  // Per-tab selection is independent, and the row action never reads it. ──
+  const bulkTrashCount = bulkRestoreCount;
+  const bulkTrashIds = isEmployeeTab
+    ? Array.from(selectedIds)
+    : Array.from(selectedContractIds);
+
+  const handleBulkTrashConfirm = async () => {
+    if (!bulkTrashIds.length) {
+      setShowBulkTrashDialog(false);
+      return;
+    }
+    setBulkTrashing(true);
+
+    try {
+      const result = await trashEmployeesBulk(bulkTrashIds);
+
+      // The server tells us exactly which ids moved; anything it skipped
+      // stays selected so the user can retry it.
+      const moved = new Set(result?.ids || bulkTrashIds);
+      const stillSelected = new Set(bulkTrashIds.filter((id) => !moved.has(id)));
+
+      if (isEmployeeTab) setSelectedIds(stillSelected);
+      else setSelectedContractIds(stillSelected);
+
+      setRefreshKey((k) => k + 1);
+      setShowBulkTrashDialog(false);
+      setResultTitle("Moved to Trash");
+      setRestoreResult(
+        `${result?.trashed ?? moved.size} ${
+          (result?.trashed ?? moved.size) === 1 ? "record was" : "records were"
+        } moved to the Trash Bin.`,
+      );
+    } catch (err) {
+      setShowBulkTrashDialog(false);
+      setRestoreError({
+        conflict: false,
+        message: friendlyTrashError(err),
+        details: [],
+        note: null,
+        title: "Move to Trash Failed",
+      });
+    } finally {
+      setBulkTrashing(false);
+    }
+  };
+
+  // ── MOVE TO TRASH (single row) — confirmation dialog gates the API call;
+  // the record leaves Archive and reappears in the Trash Bin list. ──
+  const confirmTrash = async () => {
+    if (!recordToTrash) return;
+
+    const target = recordToTrash;
+    setTrashingRow(true);
+
+    try {
+      await trashEmployee(target.employee_id);
+
+      // Drop it from the archive list right away and refresh both lists for
+      // a consistent server-side state. Only this record is affected.
+      setRefreshKey((k) => k + 1);
+      setRecordToTrash(null);
+      setResultTitle("Moved to Trash");
+      setRestoreResult(`${target.full_name || "The record"} has been moved to the Trash Bin.`);
+    } catch (err) {
+      // Keep the record visible on failure — no optimistic removal.
+      setRecordToTrash(null);
+      setRestoreError({
+        conflict: false,
+        message: friendlyTrashError(err),
+        details: [],
+        note: null,
+        title: "Move to Trash Failed",
+      });
+    } finally {
+      setTrashingRow(false);
+    }
+  };
 
   const handleBulkRestoreConfirm = async () => {
     if (isEmployeeTab) await confirmBatchRestore();
@@ -271,6 +365,7 @@ export default function ArchivePage() {
       setRefreshKey((k) => k + 1);
 
       setRecordToRestore(null);
+      setResultTitle("Record Restored");
       setRestoreResult(`${target.full_name || "The record"} has been returned to the active list.`);
     } catch (err) {
       setRecordToRestore(null);
@@ -332,10 +427,7 @@ export default function ArchivePage() {
         { value: "archived_at", label: "Date Archived" },
       ];
 
-  const sortedRecords = useMemo(
-    () => sortRecords(visibleRecords, sortConfig),
-    [visibleRecords, sortConfig],
-  );
+  const sortedRecords = sortRecords(visibleRecords, sortConfig);
 
   return (
     <>
@@ -442,13 +534,19 @@ export default function ArchivePage() {
             itemLabel="archived record"
             itemLabelPlural="archived records"
             onClear={() => setSelectedIds(new Set())}
-            busy={batchRestoring}
+            busy={batchRestoring || bulkTrashing}
             actions={[
               {
                 icon: RotateCcw,
                 label: "Restore",
                 className: "bulk-bar-archive-btn",
                 onClick: () => setShowBulkRestoreDialog(true),
+              },
+              {
+                icon: Trash2,
+                label: "Move to Trash",
+                className: "bulk-bar-destructive",
+                onClick: () => setShowBulkTrashDialog(true),
               },
             ]}
           />
@@ -458,13 +556,19 @@ export default function ArchivePage() {
             itemLabel="archived contract"
             itemLabelPlural="archived contracts"
             onClear={() => setSelectedContractIds(new Set())}
-            busy={batchRestoring}
+            busy={batchRestoring || bulkTrashing}
             actions={[
               {
                 icon: RotateCcw,
                 label: "Restore",
                 className: "bulk-bar-archive-btn",
                 onClick: () => setShowBulkRestoreDialog(true),
+              },
+              {
+                icon: Trash2,
+                label: "Move to Trash",
+                className: "bulk-bar-destructive",
+                onClick: () => setShowBulkTrashDialog(true),
               },
             ]}
           />
@@ -496,6 +600,7 @@ export default function ArchivePage() {
               }
               variant="archive"
               onRestore={(record) => setRecordToRestore(record)}
+              onDelete={(record) => setRecordToTrash(record)}
               selectedIds={selectedIds}
               onToggleSelect={handleToggleSelect}
               onToggleSelectAll={handleToggleSelectAll}
@@ -524,6 +629,7 @@ export default function ArchivePage() {
             onToggleSelect={handleToggleContractSelect}
             onToggleSelectAll={handleToggleContractSelectAll}
             onRestore={(record) => setRecordToRestore(record)}
+            onDelete={(record) => setRecordToTrash(record)}
             sortConfig={sortConfig}
             onSort={handleSort}
           />
@@ -588,12 +694,62 @@ export default function ArchivePage() {
       />
 
       {/* =====================================================
+          MOVE TO TRASH — single row. Confirms before the API call;
+          the record then leaves Archive and shows in the Trash Bin.
+      ===================================================== */}
+
+      <ConfirmDialog
+        open={Boolean(recordToTrash)}
+        title="Move record to Trash?"
+        message={
+          recordToTrash
+            ? "Are you sure you want to move this archived record to Trash Bin? You can manage the record from Trash Bin afterward."
+            : ""
+        }
+        confirmLabel="Move to Trash"
+        cancelLabel="Cancel"
+        danger
+        busy={trashingRow}
+        onConfirm={confirmTrash}
+        onCancel={() => setRecordToTrash(null)}
+      />
+
+      {/* =====================================================
+          MOVE TO TRASH — bulk. Same type-to-confirm pattern as
+          the bulk restore, so a multi-record action can never
+          fire by accident. Affects only the selected records.
+      ===================================================== */}
+
+      <ArchiveConfirmDialog
+        open={showBulkTrashDialog}
+        count={bulkTrashCount}
+        itemLabel="archived record"
+        itemLabelPlural="archived records"
+        title={
+          bulkTrashCount === 1
+            ? "Move record to Trash?"
+            : `Move these ${bulkTrashCount} records to Trash?`
+        }
+        bodyText={`The ${bulkTrashCount} selected ${
+          bulkTrashCount === 1 ? "record" : "records"
+        } will leave Archive and appear in the Trash Bin, where you can manage them afterward.`}
+        confirmWord="trash"
+        confirmLabel="Move to Trash"
+        badgeLabel="TRASH"
+        busyLabel="Moving to Trash…"
+        actionType="delete"
+        busy={bulkTrashing}
+        onConfirm={handleBulkTrashConfirm}
+        onCancel={() => setShowBulkTrashDialog(false)}
+      />
+
+      {/* =====================================================
           RESTORE RESULT
       ===================================================== */}
 
       <SuccessModal
         open={Boolean(restoreResult)}
-        title="Record Restored"
+        title={resultTitle}
         message={restoreResult || ""}
         autoCloseMs={2000}
         onClose={() => setRestoreResult(null)}
@@ -607,7 +763,7 @@ export default function ArchivePage() {
 
       <RestoreConflictDialog
         open={Boolean(restoreError)}
-        title={restoreError?.conflict ? "Unable to Restore Personnel" : "Restore Failed"}
+        title={restoreError?.conflict ? "Unable to Restore Personnel" : (restoreError?.title || "Restore Failed")}
         message={restoreError?.message || ""}
         details={restoreError?.details || []}
         note={restoreError?.note || null}

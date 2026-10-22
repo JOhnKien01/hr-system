@@ -1,6 +1,9 @@
 // config/db.js
 const fs = require('fs');
-require('dotenv').config({ path: process.env.ENV_FILE || '.env.local' });
+const path = require('node:path');
+require('dotenv').config({
+  path: path.resolve(__dirname, '..', process.env.ENV_FILE || '.env.local'),
+});
 const mysql = require('mysql2/promise');
 const { createLogger, formatError } = require('../utils/logger');
 

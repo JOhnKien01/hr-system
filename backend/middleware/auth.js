@@ -81,6 +81,13 @@ function sanitizeUser(user) {
     id: user.id,
     email: user.email,
     name: user.name,
+    firstName: user.first_name ?? null,
+    middleName: user.middle_name ?? null,
+    lastName: user.last_name ?? null,
+    userName: user.user_name ?? null,
+    phone: user.phone ?? null,
+    position: user.position ?? null,
+    office: user.office ?? null,
     picture: user.picture ?? null,
     role: user.role || 'user',
     emailVerified: user.email_verified === 1 || user.email_verified === true,
@@ -662,4 +669,10 @@ router.post('/reset-password', async (req, res, next) => {
 });
 
 module.exports = router;
+// Shared trust-boundary validators/token helper, reused by /api/account routes.
+module.exports.validEmail = validEmail;
+module.exports.validPassword = validPassword;
+module.exports.invalidPasswordReason = invalidPasswordReason;
+module.exports.createToken = createToken;
+module.exports.sanitizeUser = sanitizeUser;
 

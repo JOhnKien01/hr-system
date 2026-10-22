@@ -17,6 +17,8 @@
 //   log.info('create_employee', { userId: 123 });
 
 const { AsyncLocalStorage } = require('node:async_hooks');
+const fs = require('node:fs');
+const path = require('node:path');
 const util = require('node:util');
 
 // Each request runs inside its own AsyncLocalStorage store carrying the
@@ -83,6 +85,33 @@ function runWithRequestId(requestId, fn) {
   return requestContext.run({ requestId }, fn);
 }
 
+// Optional file sink: set LOG_FILE (e.g. logs/app.log) to keep a copy of every
+// line on disk, which survives a closed terminal. Relative paths resolve from
+// backend/. Console output is always kept.
+let fileStream = null;
+function logFile() {
+  if (!process.env.LOG_FILE) return null;
+  if (!fileStream) {
+    const target = path.resolve(__dirname, '..', process.env.LOG_FILE);
+    try {
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fileStream = fs.createWriteStream(target, { flags: 'a' });
+      fileStream.on('error', () => { fileStream = null; });
+    } catch {
+      return null;
+    }
+  }
+  return fileStream;
+}
+
+function writeLine(level, plainLine, consoleLine) {
+  const sink = logFile();
+  if (sink) sink.write(`${plainLine}\n`);
+  if (level === 'ERROR') console.error(consoleLine);
+  else if (level === 'WARN') console.warn(consoleLine);
+  else console.log(consoleLine);
+}
+
 // Core emit function.
 function emit(level, module, message, context) {
   if (LEVELS[level] < THRESHOLD) return;
@@ -102,11 +131,13 @@ function emit(level, module, message, context) {
       msg: message,
       ctx: context === undefined || context === null ? null : redact(context),
     });
-    if (level === 'ERROR') console.error(line);
-    else if (level === 'WARN') console.warn(line);
-    else console.log(line);
+    writeLine(level, line, line);
     return;
   }
+
+  // File lines stay plain (no ANSI escapes) so they are greppable.
+  const plainMeta = [ts, level.padEnd(5), module.padEnd(12), requestId ? `req=${requestId}` : 'req=-'].join(' ');
+  const plainLine = `${plainMeta} ${message}${contextSerialized}`;
 
   const coloredLevel = level === 'ERROR'
     ? '\x1b[31mERROR\x1b[0m'
@@ -123,9 +154,7 @@ function emit(level, module, message, context) {
     requestId ? `req=${requestId}` : 'req=-',
   ].join(' ');
 
-  if (level === 'ERROR') console.error(`${meta} ${message}${contextSerialized}`);
-  else if (level === 'WARN') console.warn(`${meta} ${message}${contextSerialized}`);
-  else console.log(`${meta} ${message}${contextSerialized}`);
+  writeLine(level, plainLine, `${meta} ${message}${contextSerialized}`);
 }
 
 // Factory: returns a logger bound to a module name.
