@@ -330,6 +330,24 @@ const handleProfileClick = (event) => {
                 <Trash2 size={17} strokeWidth={2.5} />
               </button>
             )}
+            {isArchive && (
+              <button
+                type="button"
+                className="employee-trash-delete-btn"
+                title="Move to Trash"
+                aria-label="Move to Trash"
+
+                disabled={isDeleting}
+
+                onClick={handleDeleteClick}
+
+                onContextMenu={(event) =>
+                  event.stopPropagation()
+                }
+              >
+                <Trash2 size={17} strokeWidth={2.5} />
+              </button>
+            )}
           </>
         ) : (
           <>

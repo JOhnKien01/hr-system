@@ -433,6 +433,21 @@ export default function ContractServiceTable({
                         </button>
                     )}
 
+                    {isArchive && (
+                        <button
+                            type="button"
+                            className="contract-service-delete-button"
+                            title="Move to Trash"
+                            aria-label="Move to Trash"
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                onDelete?.(employee);
+                            }}
+                        >
+                            <Trash2 size={17} strokeWidth={2.5} />
+                        </button>
+                    )}
+
                 </td>
 
             </tr>

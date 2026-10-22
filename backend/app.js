@@ -1,4 +1,10 @@
-require('dotenv').config({ path: process.env.ENV_FILE || '.env.local' });
+const path = require('node:path');
+
+// Resolve the env file relative to this file, not the shell's cwd, so the
+// server starts the same way from the repo root or from backend/.
+require('dotenv').config({
+  path: path.resolve(__dirname, process.env.ENV_FILE || '.env.local'),
+});
 
 const express = require('express');
 const cors = require('cors')
@@ -8,6 +14,7 @@ const authRoutes = require('./middleware/auth');
 const employeeRoutes = require('./routes/employeeRoutes');
 const lookupRoutes = require('./routes/lookupRoutes');
 const activityLogRoutes = require('./routes/activityLogRoutes');
+const accountRoutes = require('./routes/accountRoutes');
 const requestLogger = require('./middleware/requestLogger');
 const errorHandler = requestLogger.errorHandler;
 
@@ -21,13 +28,13 @@ const extraOrigins = String(process.env.CORS_ORIGINS || '')
   .filter(Boolean);
 
 // Accept localhost/LAN origins on any port plus any explicit CORS_ORIGINS —
-// Vite can pick arbitrary ports, and devs frequently switch LAN IPs.
+// Vite can pick arbitrary ports, and devs frequently switch LAN IPs. The
+// private ranges cover 192.168/16, 10/8 and 172.16–31/12.
+const PRIVATE_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/;
 const corsOriginCheck = (origin, callback) => {
   if (!origin) return callback(null, true);
   if (extraOrigins.includes(origin)) return callback(null, true);
-  if (/^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+):\d+$/.test(origin)) {
-    return callback(null, true);
-  }
+  if (PRIVATE_ORIGIN.test(origin)) return callback(null, true);
   return callback(null, false);
 };
 
@@ -36,6 +43,10 @@ app.use(cors({
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true
 }));
+
+// Correlation ids, access logs and the request-id AsyncLocalStorage context.
+// Registered before the body parser so parse failures also carry an id.
+app.use(requestLogger);
 
 app.use(express.json());
 
@@ -69,6 +80,8 @@ app.use(passport.session());
 
 // Auth routes (register, PIN verification, login, logout, password reset)
 app.use('/api/auth', authRoutes);
+// Account Settings (profile, password, login-email change)
+app.use('/api/account', accountRoutes);
 app.use('/api', employeeRoutes);
 app.use('/api', lookupRoutes);
 app.use('/api', activityLogRoutes);

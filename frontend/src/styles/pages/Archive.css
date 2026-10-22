@@ -961,3 +961,107 @@
 .archive-page-shell .contract-service-table .contract-service-delete-button {
   margin-right: 0;
 }
+
+/* ==========================================
+   ARCHIVE ROWS NOW CARRY A TRASH ICON TOO
+
+   Restore pill (~92px) + 8px gap + 30px icon = ~130px on one
+   line, so the shared 120px action column is too narrow. 150px
+   leaves room for the pair without the table squeezing them into
+   a stack (no fixed table layout here).
+========================================== */
+
+.archive-page-shell .archive-employees-container colgroup .col-action,
+.archive-page-shell .archive-employees-container .employee-action-header,
+.archive-page-shell .archive-employees-container .employee-action-cell {
+  width: 150px;
+
+  min-width: 150px;
+
+  /* Keep both buttons on one line and on their vertical centres. */
+  white-space: nowrap;
+}
+
+.archive-page-shell .contract-service-table-archive th:last-child,
+.archive-page-shell .contract-service-table-archive td:last-child {
+  white-space: nowrap;
+}
+
+/* Same 30x30 bordered red icon as the Trash Bin table, so a row
+   in Archive and the same record in the bin look identical. */
+
+.archive-employees-container .employee-trash-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 30px;
+  height: 30px;
+  padding: 0;
+
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+
+  background: var(--bg-secondary);
+
+  color: var(--danger-color);
+
+  cursor: pointer;
+
+  margin-left: 8px;
+
+  vertical-align: middle;
+
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.archive-employees-container .employee-trash-delete-btn:hover {
+  background: var(--danger-bg);
+  border-color: var(--danger-color);
+}
+
+.archive-employees-container .employee-trash-delete-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.archive-page-shell .contract-service-table-archive .contract-service-delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 30px;
+  height: 30px;
+  padding: 0;
+
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+
+  background: var(--bg-secondary);
+
+  color: var(--danger-color);
+
+  cursor: pointer;
+
+  margin-left: 8px;
+
+  vertical-align: middle;
+
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.archive-page-shell .contract-service-table-archive .contract-service-delete-button:hover {
+  background: var(--danger-bg);
+  border-color: var(--danger-color);
+}
+
+.archive-page-shell .contract-service-table-archive .contract-service-delete-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
