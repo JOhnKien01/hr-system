@@ -48,6 +48,11 @@
   top: calc(100% + 6px);
   right: 0;
   min-width: 320px;
+  /* The menu can outgrow a short viewport — it scrolls instead of being
+     clipped, and the panel itself never scrolls the page away. */
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   background: var(--bg-secondary, #ffffff);
   border: 1px solid var(--border-color, #dfe3ea);
@@ -107,28 +112,73 @@
   background: var(--border-color, #dfe3ea);
 }
 
-.export-menu-heading {
+/* Categories: a title with a short description that expands into its
+   formats. The formats sit indented under the open category. */
+.export-menu-category {
+  padding: 2px 0;
+}
+
+.export-menu-category-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.export-menu-category-button:hover:not(:disabled) {
+  background: var(--hover-bg, #f2f5f9);
+}
+
+.export-menu-category-button:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: -2px;
+}
+
+.export-menu-category-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.export-menu-category-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 12px;
-  pointer-events: none;
+  min-width: 0;
 }
 
-.export-menu-heading-label {
+.export-menu-category-label {
   color: var(--text-primary, #1f2a3d);
   font-family: Arial, sans-serif;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
 }
 
-.export-menu-heading-hint {
+.export-menu-category-description {
   color: var(--text-secondary, #6b7583);
   font-family: Arial, sans-serif;
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.35;
+}
+
+.export-menu-category.expanded .export-menu-category-button {
+  background: var(--hover-bg, #f2f5f9);
+}
+
+.export-menu-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.export-menu-item:disabled:hover {
+  background: transparent;
 }
 
 /* Scope selector: lets a roster export target the selection or the whole

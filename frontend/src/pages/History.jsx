@@ -186,6 +186,14 @@ function formatEventDateTime(date) {
   return `${EVENT_DATE_FORMAT.format(date)} · ${EVENT_TIME_FORMAT.format(date)}`;
 }
 
+// The on-screen timestamp, from the raw stored value. Every export uses this
+// so a row reads the same in the table, the CSV and the PDF. Unknown
+// timestamps render "Date unavailable" — never a fabricated "now".
+function formatLogTimestamp(timestamp) {
+  const date = parseTimestamp(timestamp);
+  return date ? formatEventDateTime(date) : "Date unavailable";
+}
+
 // Newest first by the parsed event instant. Unknown timestamps sink to the
 // bottom instead of crashing or floating to the top as "now".
 function sortNewestFirst(logs) {
@@ -240,10 +248,10 @@ function exportToCSV(logs) {
     log.actor,
     log.employee || "Not specified",
     log.severity,
-    log.timestamp,
+    formatLogTimestamp(log.timestamp),
   ]);
 
-  const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "-");
+  const dateStr = DAY_KEY_FORMAT.format(new Date());
   downloadCSVFile(`audit-log-${dateStr}.csv`, headers, dataRows);
 }
 
@@ -265,10 +273,7 @@ async function exportToPDF(logs) {
     : "System";
 
   // Helper: format the event's own timestamp for PDF (Philippine local time).
-  const fmt = (ts) => {
-    const d = parseTimestamp(ts);
-    return d ? formatEventDateTime(d) : "Date unavailable";
-  };
+  const fmt = (ts) => formatLogTimestamp(ts);
 
   // Helper: format method label
   function fmtMethod(method) {
@@ -540,7 +545,7 @@ function LogEntry({ log }) {
 
         <span className="history-record-when">
           <time className="history-record-clock" dateTime={toMachineDate(eventDate)}>
-            {eventDate ? formatEventDateTime(eventDate) : "Date unavailable"}
+            {formatLogTimestamp(log.timestamp)}
           </time>
         </span>
 
@@ -562,7 +567,7 @@ function LogEntry({ log }) {
             <div className="history-detail-item">
               <dt>Date & Time</dt>
               <dd>
-                {eventDate ? formatEventDateTime(eventDate) : "Date unavailable"}
+                {formatLogTimestamp(log.timestamp)}
               </dd>
             </div>
 

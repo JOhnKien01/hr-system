@@ -1,5 +1,7 @@
 import * as XLSX from "xlsx";
 import { formatEmployeeName } from "./display.js";
+import { latestSuspension } from "./employeeRecord.js";
+import { freezeHeaderPane, saveBytes } from "./templateXLSX.js";
 
 const HEADER_BG = "1A3C6E";
 const HEADER_FG = "FFFFFF";
@@ -78,8 +80,15 @@ const IDENTIFIER_KEYS = new Set([
   "area_code",
   "mobile_number",
   "area_type_code",
+  "position_level_code",
   "position_level_initial",
   "p_pa_attribute",
+  "employment_status_id",
+  "official_employment_id",
+  "plantilla_id",
+  "position_id",
+  "operating_unit_id",
+  "place_id",
 ]);
 
 function cellForField(employee, field) {
@@ -104,10 +113,9 @@ const SECTION = {
   CAREER: "Career / Service Information",
 };
 
-const FULL_DETAILS_COLUMNS = [
+export const FULL_DETAILS_COLUMNS = [
   // ── Personal ──────────────────────────────────────────────
   { key: "__seq__", label: "No.", width: 6 },
-  { key: "employee_id", label: "EMPLOYEE ID", width: 12, section: SECTION.PERSONAL, isIdentifier: true },
   { key: "full_name", label: "FULL NAME", width: 26, section: SECTION.PERSONAL, get: formatEmployeeName },
   { key: "last_name", label: "LAST NAME", width: 15, section: SECTION.PERSONAL },
   { key: "first_name", label: "FIRST NAME", width: 15, section: SECTION.PERSONAL },
@@ -124,6 +132,8 @@ const FULL_DETAILS_COLUMNS = [
   // ── Employment (Appointment) ──────────────────────────────
   { key: "employment_type", label: "EMPLOYMENT TYPE", width: 15, section: SECTION.EMPLOYMENT },
   { key: "employment_status_name", label: "EMPLOYMENT STATUS", width: 18, section: SECTION.EMPLOYMENT },
+  { key: "employment_status_id", label: "EMPLOYMENT STATUS ID", width: 12, section: SECTION.EMPLOYMENT, isIdentifier: true },
+  { key: "official_employment_id", label: "OFFICIAL EMPLOYMENT ID", width: 13, section: SECTION.EMPLOYMENT, isIdentifier: true },
   { key: "eligibility", label: "ELIGIBILITY", width: 22, section: SECTION.EMPLOYMENT },
   { key: "origin_appointment", label: "DATE OF ORIGINAL APPOINTMENT", width: 24, section: SECTION.EMPLOYMENT },
   { key: "salary", label: "MONTHLY SALARY", width: 15, section: SECTION.EMPLOYMENT },
@@ -133,25 +143,34 @@ const FULL_DETAILS_COLUMNS = [
 
   // ── Position (Plantilla) ──────────────────────────────────
   { key: "position_title", label: "POSITION TITLE", width: 26, section: SECTION.POSITION },
+  { key: "position_id", label: "POSITION ID", width: 10, section: SECTION.POSITION, isIdentifier: true },
   { key: "position_code", label: "POSITION CODE", width: 13, section: SECTION.POSITION, isIdentifier: true },
   { key: "plantilla_item_no", label: "PLANTILLA ITEM NUMBER", width: 26, section: SECTION.POSITION, isIdentifier: true },
+  { key: "plantilla_id", label: "PLANTILLA ID", width: 10, section: SECTION.POSITION, isIdentifier: true },
   { key: "item_number", label: "ITEM NO.", width: 10, section: SECTION.POSITION, isIdentifier: true },
   { key: "plantilla_year", label: "PLANTILLA YEAR", width: 12, section: SECTION.POSITION },
   { key: "salary_grade", label: "SALARY GRADE", width: 12, section: SECTION.POSITION },
   { key: "position_level_name", label: "POSITION LEVEL", width: 16, section: SECTION.POSITION },
+  { key: "position_level_code", label: "POSITION LEVEL CODE", width: 13, section: SECTION.POSITION, isIdentifier: true },
   { key: "designation", label: "DESIGNATION", width: 22, section: SECTION.POSITION },
   { key: "p_pa_attribute", label: "P/A ATTRIBUTE", width: 15, section: SECTION.POSITION },
 
   // ── Assignment ────────────────────────────────────────────
   { key: "operating_unit_name", label: "OPERATING UNIT", width: 26, section: SECTION.ASSIGNMENT },
+  { key: "operating_unit_id", label: "OPERATING UNIT ID", width: 11, section: SECTION.ASSIGNMENT, isIdentifier: true },
   { key: "place_name", label: "PLACE OF ASSIGNMENT", width: 26, section: SECTION.ASSIGNMENT },
+  { key: "place_id", label: "PLACE ASSIGNMENT ID", width: 12, section: SECTION.ASSIGNMENT, isIdentifier: true },
   { key: "area_name", label: "AREA", width: 15, section: SECTION.ASSIGNMENT },
   { key: "area_code", label: "AREA CODE", width: 10, section: SECTION.ASSIGNMENT, isIdentifier: true },
   { key: "area_type_name", label: "AREA TYPE", width: 12, section: SECTION.ASSIGNMENT },
+  { key: "area_type_code", label: "AREA TYPE CODE", width: 11, section: SECTION.ASSIGNMENT, isIdentifier: true },
 
   // ── Career / Service ──────────────────────────────────────
   { key: "last_promotion", label: "DATE OF LAST PROMOTION", width: 22, section: SECTION.CAREER },
   { key: "last_promotion_designation", label: "LAST PROMOTION DESIGNATION", width: 24, section: SECTION.CAREER },
+  { key: "suspension_start", label: "LATEST SUSPENSION START", width: 20, section: SECTION.CAREER, get: (employee) => latestSuspension(employee)?.start_date ?? "" },
+  { key: "suspension_end", label: "LATEST SUSPENSION END", width: 20, section: SECTION.CAREER, get: (employee) => latestSuspension(employee)?.end_date ?? "" },
+  { key: "suspension_remarks", label: "LATEST SUSPENSION REMARKS", width: 28, section: SECTION.CAREER, get: (employee) => latestSuspension(employee)?.remarks ?? "" },
 ];
 
 function buildSheetData(employees) {
@@ -204,36 +223,26 @@ function sizeRows(ws, rows, colCount) {
   }
 }
 
-export function exportFullDetailsXLSX(employees = []) {
-  if (!employees || employees.length === 0) {
-    alert("No employee data available for export.");
-    return;
-  }
-
+// Builds the Full Employee Data workbook — the very bytes the download
+// writes, so the file can be checked without a browser.
+export function buildFullDetailsXLSX(employees = []) {
   const wb = XLSX.utils.book_new();
   const sheetData = buildSheetData(employees);
 
   if (!sheetData || sheetData.length === 0) {
-    alert("Failed to generate export data.");
-    return;
+    throw new Error("Failed to generate export data.");
   }
 
   const ws = XLSX.utils.aoa_to_sheet(sheetData, { cellStyles: true });
 
   if (!ws || Object.keys(ws).length === 0) {
-    alert("Failed to create worksheet.");
-    return;
+    throw new Error("Failed to create worksheet.");
   }
 
   // Fixed column widths only — never autofit from content.
   ws["!cols"] = FULL_DETAILS_COLUMNS.map((c) => ({ wch: c.width }));
 
   sizeRows(ws, sheetData, FULL_DETAILS_COLUMNS.length);
-
-  // ponytail: community SheetJS drops freeze panes + pageSetup on write (verify:
-  // pane/pageSetup absent from the emitted sheet XML). Widths, autofilter and
-  // margins DO persist. Swap to xlsx-js-style/ExcelJS if freeze must reach the file.
-  ws["!freeze"] = { xSplit: 1, ySplit: 2 };
 
   const lastCol = columnLetter(FULL_DETAILS_COLUMNS.length - 1);
   const lastRow = 2 + employees.length;
@@ -255,10 +264,30 @@ export function exportFullDetailsXLSX(employees = []) {
   XLSX.utils.book_append_sheet(wb, ws, "Employee Full Details");
 
   if (!wb.SheetNames || wb.SheetNames.length === 0) {
-    alert("Failed to append worksheet to workbook.");
+    throw new Error("Failed to append worksheet to workbook.");
+  }
+
+  // The freeze pane never survives the SheetJS write, so it is injected into
+  // the sheet XML afterwards — the file keeps its filters and its frozen
+  // header rows.
+  return freezeHeaderPane(XLSX.write(wb, { type: "array", bookType: "xlsx" }), {
+    rows: 2,
+    columns: 1,
+  });
+}
+
+export function exportFullDetailsXLSX(employees = []) {
+  if (!employees || employees.length === 0) {
+    alert("No employee data available for export.");
     return;
   }
 
   const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-  XLSX.writeFile(wb, `employees-full-details-${stamp}.xlsx`, { bookType: "xlsx" });
+
+  return buildFullDetailsXLSX(employees)
+    .then((bytes) => saveBytes(bytes, `employees-full-details-${stamp}.xlsx`))
+    .catch((error) => {
+      console.error("Full details export failed:", error);
+      alert("Unable to export. Please try again.");
+    });
 }

@@ -6,9 +6,15 @@
    ========================================================= */
 
 /* Narrower than the certificate modal's form pane: this one
-   only holds the format picker. */
+   only holds the format picker and the employee picker. */
 .coe-form-pane.export-format-pane {
     width: 280px;
+
+    /* The format buttons and the employee list can outgrow a short
+       viewport — the sidebar scrolls, the preview pane does not. */
+    overflow-y: auto;
+
+    overscroll-behavior: contain;
 }
 
 .export-format-option {
@@ -74,6 +80,188 @@
     font-size: 11px;
 
     line-height: 1.5;
+}
+
+
+/* =========================================================
+   EMPLOYEE PICKER — who the export covers. It sits under
+   the format buttons in the left sidebar, which scrolls.
+   ========================================================= */
+
+.export-employee-panel {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 8px;
+
+    width: 280px;
+
+    min-height: 0;
+}
+
+.export-employee-panel-head {
+    display: flex;
+
+    align-items: baseline;
+
+    justify-content: space-between;
+
+    gap: 8px;
+}
+
+.export-employee-count {
+    color: var(--text-muted);
+
+    font-size: 11px;
+
+    white-space: nowrap;
+}
+
+.export-employee-search {
+    display: flex;
+
+    align-items: center;
+
+    gap: 6px;
+
+    padding: 6px 8px;
+
+    border: 1px solid var(--input-border);
+
+    border-radius: 8px;
+
+    background: var(--bg-secondary);
+
+    color: var(--text-muted);
+}
+
+.export-employee-search input {
+    width: 100%;
+
+    min-width: 0;
+
+    border: none;
+
+    outline: none;
+
+    background: transparent;
+
+    color: var(--text-primary);
+
+    font-family: var(--font-family);
+
+    font-size: 12px;
+}
+
+.export-employee-selectall {
+    display: flex;
+
+    align-items: center;
+
+    gap: 7px;
+
+    color: var(--text-primary);
+
+    font-size: 12px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+.export-employee-list {
+    display: flex;
+
+    flex-direction: column;
+
+    max-height: 190px;
+
+    overflow-y: auto;
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 8px;
+
+    background: var(--bg-secondary);
+}
+
+.export-employee-row {
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    padding: 6px 9px;
+
+    border-bottom: 1px solid var(--border-color);
+
+    cursor: pointer;
+
+    transition: background-color 0.12s ease;
+}
+
+.export-employee-row:last-child {
+    border-bottom: none;
+}
+
+.export-employee-row:hover {
+    background: var(--hover-bg);
+}
+
+.export-employee-row.selected {
+    background: var(--primary-light);
+}
+
+.export-employee-row-text {
+    display: flex;
+
+    flex-direction: column;
+
+    min-width: 0;
+}
+
+.export-employee-name {
+    overflow: hidden;
+
+    color: var(--text-primary);
+
+    font-size: 12px;
+
+    font-weight: 600;
+
+    text-overflow: ellipsis;
+
+    white-space: nowrap;
+}
+
+.export-employee-id {
+    color: var(--text-muted);
+
+    font-size: 10.5px;
+}
+
+.export-employee-empty {
+    padding: 12px;
+
+    color: var(--text-muted);
+
+    font-size: 11.5px;
+
+    font-style: italic;
+
+    text-align: center;
+}
+
+.export-employee-note {
+    margin: 0;
+
+    color: var(--text-muted);
+
+    font-size: 11px;
+
+    line-height: 1.4;
 }
 
 

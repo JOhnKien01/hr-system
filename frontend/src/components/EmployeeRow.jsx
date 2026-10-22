@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { RotateCcw, Trash2, Check, Archive } from "lucide-react";
-import { formatDisplayDate } from "../utils/date";
+import { formatInstantDate } from "../utils/date";
 
 // Overlay icon rendered inside the row-select checkbox
 // (the native input has appearance:none, so we draw the
@@ -279,7 +279,7 @@ const handleProfileClick = (event) => {
 
       {(isArchive || isTrash) && (
         <td>
-          {formatDisplayDate(
+          {formatInstantDate(
             isTrash ? row.trashed_at || row.deleted_at : row.archived_at,
           ) || "—"}
         </td>
