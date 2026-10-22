@@ -2,13 +2,10 @@ import {
   ArrowLeft,
   Archive,
   Award,
-  ChevronDown,
   Download,
-  FileSignature,
   FolderOpen,
   Trash2,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 
 // Contract profile header rebuilt on the employee ProfileHeader pattern:
 // folder-tab back button on the card's top-right edge, avatar + name on
@@ -23,39 +20,11 @@ export default function ContractServiceProfileHeader({
   hiredText,
   actionsDisabled = false,
   onGenerateCertificate,
-  onExportCSV,
-  onExportPDF,
+  onOpenExport,
   onArchive,
   onDelete,
   onBack,
 }) {
-  const exportMenuRef = useRef(null);
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
-
-  useEffect(() => {
-    if (!exportMenuOpen) return;
-
-    const handleClickOutside = (event) => {
-      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target)) {
-        setExportMenuOpen(false);
-      }
-    };
-
-    const handleEscape = (event) => {
-      if (event.key === "Escape") {
-        setExportMenuOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [exportMenuOpen]);
-
   const getInitials = () => {
     const first = (firstName || "").trim();
     const last = (lastName || "").trim();
@@ -112,50 +81,15 @@ export default function ContractServiceProfileHeader({
               <span>Generate Certificate</span>
             </button>
 
-            <div className="profile-export-menu" ref={exportMenuRef}>
-              <div
+            <div className="profile-export-menu">
+              <button
+                type="button"
                 className="profile-export-trigger"
-                title="Export Personal Information"
-                onClick={() => {
-                  setExportMenuOpen((prev) => !prev);
-                }}
+                onClick={onOpenExport}
               >
                 <Download size={15} />
-                <span>Export Personal Information</span>
-                <ChevronDown size={14} className={exportMenuOpen ? "open" : ""} />
-              </div>
-
-              {exportMenuOpen && (
-                <div className="profile-export-menu-panel" role="menu">
-                  <button
-                    type="button"
-                    className="profile-export-menu-item"
-                    role="menuitem"
-                    onClick={() => {
-                      onExportCSV?.();
-                      setExportMenuOpen(false);
-                    }}
-                    title="Export as CSV"
-                  >
-                    <Download size={14} />
-                    <span>CSV</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="profile-export-menu-item"
-                    role="menuitem"
-                    onClick={() => {
-                      onExportPDF?.();
-                      setExportMenuOpen(false);
-                    }}
-                    title="Export as PDF"
-                  >
-                    <FileSignature size={14} />
-                    <span>PDF</span>
-                  </button>
-                </div>
-              )}
+                <span>Export Contract Information</span>
+              </button>
             </div>
 
             {/* Record management pair — Archive + Delete share one grid

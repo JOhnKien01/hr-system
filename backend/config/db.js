@@ -10,21 +10,31 @@ const { createLogger, formatError } = require('../utils/logger');
 const dbLog = createLogger('db');
 const dbErrLog = createLogger('db');
 
+// The application runs on Philippine time. Asia/Manila is a fixed UTC+8 with
+// no DST, so the offset is safe to state explicitly — the database has no
+// time zone tables loaded, so named zones cannot be used in SET time_zone.
+const APP_TIMEZONE_OFFSET = '+08:00';
+
 const poolConfig = {
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   host: process.env.DB_HOST,
   port: process.env.DB_PORT,
   database: process.env.DB_NAME,
-  // The server's session time zone is UTC (NOW() === UTC_TIMESTAMP(), verified),
-  // so DATETIME/TIMESTAMP values arrive on the wire as UTC wall-clock strings.
-  // mysql2's DEFAULT timezone is 'local', which would parse those strings as
-  // Philippine local time and silently shift every timestamp 8 hours into the
-  // past (audit_log.created_at, personnel.trashed_at/archived_at/...).
-  // Pinning 'Z' means "the wire speaks UTC" — read as the true instant.
+  // The wire speaks the *session* time zone: MySQL renders a TIMESTAMP in the
+  // session zone before sending it. Every session is pinned to
+  // APP_TIMEZONE_OFFSET below, so the wire always carries Philippine
+  // wall-clock strings and reading them back as the same offset yields the
+  // true instant.
+  //
+  // Reading them back as UTC ('Z') is what broke the History Logs: the
+  // office MySQL's session zone is Asia/Manila, so a login at 09:36 was sent
+  // as "09:36" and read as 09:36Z — 8 hours late — which the frontend then
+  // converted to Philippine time again.
+  //
   // Business dates are unaffected: dateStrings below returns DATE columns as
   // plain strings, and no Date object is ever bound as a query parameter.
-  timezone: 'Z',
+  timezone: APP_TIMEZONE_OFFSET,
   // Return DATE columns as plain "YYYY-MM-DD" strings instead of JS Date
   // objects. mysql2 builds Date objects in the server's local timezone, which
   // shifted dates one day off (e.g. 2011-06-01 → May 31) once serialized and
@@ -40,6 +50,20 @@ if (process.env.DB_SSL_CA) {
 }
 
 const pool = mysql.createPool(poolConfig);
+
+// Pin every connection's session to Philippine time. The server renders
+// TIMESTAMP values in the session time zone, so without this the wire would
+// carry whatever zone the server happens to run in (Asia/Manila on the
+// office MySQL, UTC on Aiven) while `timezone` above claims Philippine
+// time. The SET is queued on the connection as it is created, so it always
+// runs before that connection's first query.
+pool.on('connection', (connection) => {
+  connection.query(`SET time_zone = '${APP_TIMEZONE_OFFSET}'`, (err) => {
+    if (err) {
+      dbErrLog.error('db_set_timezone_failed', { error: formatError(err) });
+    }
+  });
+});
 
 // =========================================================================
 // QUERY INSTRUMENTATION
@@ -123,10 +147,23 @@ if (typeof pool.__loggedQuery === 'undefined') {
 async function testConnection() {
   try {
     const conn = await pool.getConnection();
+    const [rows] = await conn.query('SELECT @@session.time_zone AS tz');
+    const sessionTz = rows[0] && rows[0].tz;
     dbLog.info('db_connected', {
       database: process.env.DB_NAME,
       host: process.env.DB_HOST,
+      timeZone: sessionTz,
     });
+    // Timestamps are read back as Philippine time, so the session has to run
+    // in that zone too. If the pin did not take, every timestamp would be
+    // off by the server's offset — say so loudly instead of serving wrong
+    // times quietly.
+    if (sessionTz !== APP_TIMEZONE_OFFSET) {
+      dbErrLog.error('db_session_timezone_mismatch', {
+        expected: APP_TIMEZONE_OFFSET,
+        actual: sessionTz,
+      });
+    }
     conn.release();
   } catch (err) {
     dbErrLog.error('db_connect_failed', {
