@@ -1,17 +1,10 @@
 import { useNavigate } from "react-router-dom";
-import { RotateCcw, Trash2, Check, Archive } from "lucide-react";
+import { RotateCcw, Trash2, Archive } from "lucide-react";
 import { formatInstantDate } from "../utils/date";
+import CheckboxCheckIcon from "./CheckboxCheckIcon";
 
-// Overlay icon rendered inside the row-select checkbox
-// (the native input has appearance:none, so we draw the
-// check mark ourselves with a lucide icon, not an SVG data-URI)
-export function CheckboxCheckIcon() {
-  return (
-    <span className="checkbox-check-icon" aria-hidden="true">
-      <Check size={10} strokeWidth={4} color="white" />
-    </span>
-  );
-}
+// Re-exported so the existing importers keep working.
+export { CheckboxCheckIcon };
 
 export default function EmployeeRow({
   row,
