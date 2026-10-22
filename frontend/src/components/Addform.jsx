@@ -18,6 +18,7 @@ import {
   mapServerFieldErrors,
   focusFirstError,
 } from "../utils/validation";
+import { formatTinInput } from "../utils/tin";
 
 // PH-specific phone field: shows a fixed "+63" prefix and only accepts the
 // 10-digit subscriber number after it (starts with 9, e.g. 9171234567).
@@ -68,14 +69,6 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
       )}
     </label>
   );
-}
-// TIN input helper: keeps only digits (max 20) and groups them in threes with
-// dashes so the value formats itself as it's typed, e.g. 999-888-777-000.
-// Validation strips the dashes before checking and buildPayload posts digits
-// only, so nothing else in the pipeline needs to change.
-function formatTinInput(raw) {
-  const digits = (raw || "").replace(/\D/g, "").slice(0, 20);
-  return digits ? digits.match(/.{1,3}/g).join("-") : "";
 }
 
 const initialFormData = {
