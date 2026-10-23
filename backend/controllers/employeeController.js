@@ -34,9 +34,11 @@ function selectPromotionBaseline(records) {
   return records.find((record) => record.date_to == null) || records[0];
 }
 
-// Normalizes a TIN for comparison: digits only ("123-456-789" → "123456789").
-// Mirrors the frontend's buildPayload() TIN normalization so a TIN entered
-// with dashes can never collide with the same TIN entered without them.
+// Normalizes a TIN to its canonical stored form: digits only
+// ("123-456-789" → "123456789"). Mirrors the frontend's normalizeTin() so a
+// TIN entered with dashes can never collide with the same TIN entered
+// without them, and so the database only ever holds the digits - the display
+// format (129-687-942-000) is added by the frontend when it is shown.
 function normalizeTin(value) {
   return value ? String(value).replace(/\D/g, '') : '';
 }
@@ -378,7 +380,7 @@ exports.updateContractEmployee = async (req, res) => {
         civil_status = ?, citizenship = ?, tin_number = ?
        WHERE personnel_id = ?`,
       [b.first_name, b.middle_name || null, b.last_name, b.sex, nullableDate(b.date_of_birth),
-       b.civil_status || null, b.citizenship || null, b.tin_id || null, req.params.id]
+       b.civil_status || null, b.citizenship || null, normalizeTin(b.tin_id) || null, req.params.id]
     );
 
     // 2) Contact info (1:1 row).
@@ -486,7 +488,7 @@ async function createOneEmployee(connection, b) {
      (first_name, middle_name, last_name, sex, date_of_birth, civil_status, citizenship, tin_number, employment_type)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [b.firstName, b.middleName || null, b.lastName, b.sex, nullableDate(b.dateOfBirth),
-     b.civilStatus || null, b.citizenship || null, b.tinNumber || b.tin || null, b.employmentType || 'Official']
+     b.civilStatus || null, b.citizenship || null, normalizeTin(b.tinNumber || b.tin) || null, b.employmentType || 'Official']
   );
   const personnelId = personnel.insertId;
 
@@ -851,7 +853,7 @@ exports.updateEmployee = async (req, res) => {
         civil_status = ?, citizenship = ?, tin_number = ?
        WHERE personnel_id = ?`,
       [b.first_name, b.middle_name || null, b.last_name, b.sex, b.date_of_birth,
-       b.civil_status_code || null, b.citizenship_code || null, b.tin || null, req.params.id]);
+       b.civil_status_code || null, b.citizenship_code || null, normalizeTin(b.tin) || null, req.params.id]);
     if (!result.affectedRows) {
       log.warn('update_employee_not_found', { employeeId: req.params.id });
       return res.status(404).json({ error: 'Employee not found' });
@@ -911,7 +913,7 @@ exports.updateEmployee = async (req, res) => {
         date_of_birth: b.date_of_birth,
         civil_status: b.civil_status_code || null,
         citizenship: b.citizenship_code || null,
-        tin_number: b.tin || null,
+        tin_number: normalizeTin(b.tin) || null,
       };
       const changedFields = Object.keys(FIELD_LABELS).filter(
         (key) => String(before[key] ?? '') !== String(after[key] ?? '')

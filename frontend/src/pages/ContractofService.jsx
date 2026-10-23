@@ -8,11 +8,12 @@ import ContractServiceAddForm from "../components/ContractServiceAddForm";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import ConfirmDialog from "../components/ConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
-import SuccessModal from "../components/SuccessModal";
 import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
 
 import { getContractEmployees } from "../api/contractApi";
+import { matchesTin } from "../utils/tin";
+import { showError, showSuccess } from "../utils/toast";
 import {
   nextSortConfig,
   sortDirectionConfig,
@@ -52,9 +53,6 @@ export default function ContractOfService() {
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkArchiveOpen, setBulkArchiveOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
-
-  // Result toast (bulk or single)
-  const [result, setResult] = useState(null);
 
   // Load contract employees from the database.
   const loadContracts = useCallback(async () => {
@@ -120,11 +118,17 @@ export default function ContractOfService() {
     clearSelection();
     setBulkBusy(false);
 
-    setResult({
-      action: "archive",
-      archived: archivedIds.length,
-      failed: failedIds.length,
-    });
+    if (failedIds.length > 0) {
+      showError(
+        `${archivedIds.length} archived, ${failedIds.length} could not be processed.`,
+        { key: "contract-archive" },
+      );
+    } else {
+      showSuccess(
+        `${archivedIds.length} ${archivedIds.length === 1 ? "record has" : "records have"} been archived.`,
+        { key: "contract-archive" },
+      );
+    }
   };
 
   // ── BULK DELETE (Move to Trash Bin) ──
@@ -152,11 +156,17 @@ export default function ContractOfService() {
     clearSelection();
     setBulkBusy(false);
 
-    setResult({
-      action: "delete",
-      archived: trashedIds.length,
-      failed: failedIds.length,
-    });
+    if (failedIds.length > 0) {
+      showError(
+        `${trashedIds.length} moved, ${failedIds.length} could not be processed.`,
+        { key: "contract-delete" },
+      );
+    } else {
+      showSuccess(
+        `${trashedIds.length} ${trashedIds.length === 1 ? "record has" : "records have"} been moved to the Trash Bin.`,
+        { key: "contract-delete" },
+      );
+    }
   };
 
   // ── SINGLE DELETE (simple confirm) ──
@@ -175,13 +185,11 @@ export default function ContractOfService() {
       );
 
       setContractToDelete(null);
-      setResult({
-        action: "delete",
-        archived: 1,
-        failed: 0,
+      showSuccess("Contract moved to the Trash Bin.", {
+        key: "contract-delete",
       });
     } catch (err) {
-      alert(`Failed to delete: ${err.message}`);
+      showError(`Failed to delete: ${err.message}`, { key: "contract-delete" });
     } finally {
       setDeleting(false);
     }
@@ -202,9 +210,9 @@ export default function ContractOfService() {
         ),
       );
       setContractToArchive(null);
-      setResult({ action: "archive", archived: 1, failed: 0 });
+      showSuccess("Contract moved to the Archive.", { key: "contract-archive" });
     } catch (err) {
-      alert(`Failed to archive: ${err.message}`);
+      showError(`Failed to archive: ${err.message}`, { key: "contract-archive" });
     }
   };
 
@@ -226,13 +234,7 @@ export default function ContractOfService() {
       // Keep the current list on reload failure.
     }
 
-    setResult({
-      action: "add",
-      archived: 1,
-      failed: 0,
-      title: "Contract Added",
-      message: "The new contract has been added to the active list.",
-    });
+    showSuccess("Contract added to the active list.", { key: "contract-add" });
   };
 
   // =======================================================
@@ -304,11 +306,14 @@ export default function ContractOfService() {
     const searchValue = search.toLowerCase().trim();
 
     return contracts.filter((contract) => {
+      // The TIN is searched by its digits, so "129-687" finds "129687942000"
+      // no matter how the value is stored.
       const matchesSearch =
         !searchValue ||
-        [contract.full_name, contract.tin_id, contract.email].some((value) =>
+        [contract.full_name, contract.email].some((value) =>
           String(value ?? "").toLowerCase().includes(searchValue),
-        );
+        ) ||
+        matchesTin(contract.tin_id, searchValue);
 
       const matchesStatus =
         !status ||
@@ -679,26 +684,6 @@ export default function ContractOfService() {
           setBulkDeleteOpen(false);
         }}
         onCancel={() => setBulkDeleteOpen(false)}
-      />
-
-      {/* =====================================================
-          RESULT TOAST
-      ===================================================== */}
-
-      <SuccessModal
-        open={Boolean(result)}
-        title={result?.action === "archive" ? "Moved to Archive" : "Moved to Trash Bin"}
-        message={
-          result
-            ? result.failed > 0
-              ? `${result.archived} ${result.action === "archive" ? "archived" : "moved"}, ${result.failed} could not be processed.`
-              : result.action === "archive"
-                ? `${result.archived} ${result.archived === 1 ? "record has" : "records have"} been archived.`
-                : `${result.archived} ${result.archived === 1 ? "record has" : "records have"} been moved to the Trash Bin. Restore or permanently delete them there.`
-            : ""
-        }
-        autoCloseMs={2500}
-        onClose={() => setResult(null)}
       />
 
       {/* =====================================================

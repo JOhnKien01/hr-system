@@ -7,6 +7,7 @@ import {
   toggleAllFiltered,
   toggleEmployee,
 } from "../utils/employeeSelection";
+import { showError, showSuccess } from "../utils/toast";
 import CheckboxCheckIcon from "./CheckboxCheckIcon";
 
 // The row-select checkbox follows the app's own component styles.
@@ -400,10 +401,11 @@ export default function ExportPreviewModal({
 
     try {
       await handler();
+      showSuccess(`${current.label} export ready.`, { key: "export" });
       onClose();
     } catch (error) {
       console.error("Export failed:", error);
-      alert("Unable to export. Please try again.");
+      showError("Unable to export. Please try again.", { key: "export" });
     } finally {
       setIsDownloading(false);
     }
