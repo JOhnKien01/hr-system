@@ -84,6 +84,258 @@
 
 
 /* =========================================================
+   DOCUMENT PREVIEW — the content the file will carry, laid
+   out like the form and editable in place.
+   ========================================================= */
+
+.export-details-panel {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 6px;
+
+    padding-top: 8px;
+
+    border-top: 1px solid var(--border-color);
+}
+
+.export-details-group {
+    margin-top: 4px;
+
+    color: var(--text-secondary, #6b7583);
+
+    font-family: var(--font-family);
+
+    font-size: 10.5px;
+
+    font-weight: 700;
+
+    text-transform: uppercase;
+
+    letter-spacing: 0.06em;
+}
+
+.export-details-panel .coe-field {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 3px;
+}
+
+.export-details-panel .coe-field label {
+    color: var(--text-secondary, #6b7583);
+
+    font-family: var(--font-family);
+
+    font-size: 11px;
+
+    font-weight: 600;
+}
+
+.export-details-panel .coe-field input {
+    padding: 6px 8px;
+
+    border: 1px solid var(--input-border);
+
+    border-radius: 6px;
+
+    background: var(--input-bg);
+
+    color: var(--text-primary);
+
+    font-family: var(--font-family);
+
+    font-size: 12px;
+}
+
+.export-details-panel .coe-field input:focus {
+    outline: none;
+
+    border-color: var(--primary-color);
+
+    box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.export-details-save {
+    align-self: flex-start;
+
+    margin-top: 4px;
+}
+
+.export-details-note {
+    margin: 2px 0 0;
+
+    color: var(--text-muted);
+
+    font-family: var(--font-family);
+
+    font-size: 10.5px;
+
+    line-height: 1.4;
+}
+
+/* =========================================================
+   PASSWORD CONFIRMATION — a changed value is only applied
+   once the signed-in account's password confirms it.
+   ========================================================= */
+
+.export-confirm-overlay {
+    position: absolute;
+
+    inset: 0;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    padding: 24px;
+
+    background: rgba(15, 23, 42, 0.45);
+
+    z-index: 20;
+}
+
+.export-confirm {
+    width: min(100%, 420px);
+
+    padding: 20px;
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 12px;
+
+    background: var(--bg-secondary);
+
+    box-shadow: var(--card-shadow);
+}
+
+.export-confirm-title {
+    margin: 0 0 8px;
+
+    color: var(--text-primary);
+
+    font-family: var(--font-family);
+
+    font-size: 15px;
+
+    font-weight: 700;
+}
+
+.export-confirm-text {
+    margin: 0 0 14px;
+
+    color: var(--text-secondary);
+
+    font-family: var(--font-family);
+
+    font-size: 12.5px;
+
+    line-height: 1.5;
+}
+
+.export-confirm-changes {
+    max-height: 180px;
+
+    margin: 0 0 14px;
+
+    padding-left: 20px;
+
+    overflow-y: auto;
+
+    color: var(--text-secondary);
+
+    font-family: var(--font-family);
+
+    font-size: 12px;
+
+    line-height: 1.5;
+
+    overflow-wrap: anywhere;
+}
+
+.export-confirm-changes li + li {
+    margin-top: 5px;
+}
+
+.export-confirm-value {
+    font-weight: 600;
+}
+
+.export-confirm-field {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 4px;
+
+    margin-bottom: 10px;
+}
+
+.export-confirm-field label {
+    color: var(--text-secondary);
+
+    font-family: var(--font-family);
+
+    font-size: 11px;
+
+    font-weight: 600;
+}
+
+.export-confirm-field input {
+    padding: 8px 10px;
+
+    border: 1px solid var(--input-border);
+
+    border-radius: 6px;
+
+    background: var(--input-bg);
+
+    color: var(--text-primary);
+
+    font-family: var(--font-family);
+
+    font-size: 13px;
+}
+
+.export-confirm-field input:focus {
+    outline: none;
+
+    border-color: var(--primary-color);
+
+    box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.export-confirm-error {
+    margin: 0 0 10px;
+
+    color: #b42318;
+
+    font-family: var(--font-family);
+
+    font-size: 11.5px;
+}
+
+.export-confirm-actions {
+    display: flex;
+
+    justify-content: flex-end;
+
+    gap: 8px;
+}
+
+.export-confirm-actions .coe-btn {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 6px;
+}
+
+/* =========================================================
    EMPLOYEE PICKER — who the export covers. It sits under
    the format buttons in the left sidebar, which scrolls.
    The checkbox is the app's own row-select checkbox (see

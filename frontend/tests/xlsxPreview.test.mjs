@@ -10,7 +10,6 @@ import {
   DATA_ONLY_TEMPLATE_NAME,
 } from "../src/utils/exportEmployeeDataOnlyXLSX.js";
 import { buildFullDetailsXLSX } from "../src/utils/exportXLSX.js";
-import { employeeListCsvContent } from "../src/utils/employeeExport.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_BYTES = fs.readFileSync(
@@ -71,14 +70,6 @@ test("the Full Employee Data workbook previews its own cells", async () => {
     sheet.rows[2].includes("Administrative Assistant"),
     "the data row must carry the record's values",
   );
-});
-
-test("the CSV preview carries the rows the CSV file is written from", () => {
-  const { headers, rows } = employeeListCsvContent([EMPLOYEE], "core");
-
-  assert.deepEqual(headers.length, 8);
-  assert.equal(rows.length, 1);
-  assert.ok(rows[0].includes("Administrative Assistant"));
 });
 
 test("the data-only template is the one the preview fetches", () => {

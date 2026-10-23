@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, FileSignature, FileSpreadsheet, FileText, Search, X } from "lucide-react";
+import { CalendarDays, Download, FileSignature, FileSpreadsheet, FileText, KeyRound, Search, X } from "lucide-react";
 
 import {
   filterEmployees,
@@ -7,6 +7,8 @@ import {
   toggleAllFiltered,
   toggleEmployee,
 } from "../utils/employeeSelection";
+import { getChangedDetails } from "../utils/exportDetails";
+import { verifyPassword } from "../api/authApi";
 import { showError, showSuccess } from "../utils/toast";
 import CheckboxCheckIcon from "./CheckboxCheckIcon";
 
@@ -264,6 +266,11 @@ export default function ExportPreviewModal({
   // panel keeps showing the PDF — the preview of what will be written —
   // whatever format is picked for the download.
   employeeSelection = null,
+  // Optional: the document's content, editable in the sidebar.
+  //   { fields: [{ key, label, group? }], values: { key: value }, onChange }
+  // Draft edits are applied together when the signed-in account's password
+  // confirms them.
+  details = null,
 }) {
   const [format, setFormat] = useState(formats[0] || "pdf");
   const [pdfUrl, setPdfUrl] = useState("");
@@ -272,6 +279,26 @@ export default function ExportPreviewModal({
   const [previewError, setPreviewError] = useState("");
   const [isDownloading, setIsDownloading] = useState(false);
   const [employeeSearch, setEmployeeSearch] = useState("");
+
+  // The content as it is edited in the sidebar, and the batch waiting for
+  // the password that confirms it.
+  const detailsValues = details?.values;
+
+  const [draft, setDraft] = useState(detailsValues || {});
+  const [pendingChange, setPendingChange] = useState(null);
+  const [password, setPassword] = useState("");
+  const [confirmError, setConfirmError] = useState("");
+  const [confirming, setConfirming] = useState(false);
+
+  // The committed values changed (the parent accepted an edit, or a
+  // different document was opened): the draft follows them.
+  const [lastDetailsValues, setLastDetailsValues] = useState(detailsValues);
+  if (detailsValues !== lastDetailsValues) {
+    setLastDetailsValues(detailsValues);
+    setDraft(detailsValues || {});
+  }
+
+  const changedDetails = getChangedDetails(details?.fields, detailsValues, draft);
 
   // The employees the export covers, and the ones the user picked.
   const employees = employeeSelection?.employees || NO_EMPLOYEES;
@@ -315,6 +342,43 @@ export default function ExportPreviewModal({
     employeeSelection?.onSelectedIdsChange?.(
       toggleAllFiltered(selectedIds, filteredIds, !allFilteredSelected),
     );
+  };
+
+  // ── Editing the document's content ─────────────────────────────────────
+  const handleEdit = (key, value) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+  };
+
+  const handleSaveChanges = () => {
+    if (changedDetails.length === 0) return;
+
+    setPendingChange(changedDetails);
+    setPassword("");
+    setConfirmError("");
+  };
+
+  const handleConfirmChange = async () => {
+    if (!pendingChange || !details) return;
+
+    setConfirming(true);
+    setConfirmError("");
+
+    try {
+      await verifyPassword(password);
+      details.onChange(draft);
+      setPendingChange(null);
+      setPassword("");
+    } catch (error) {
+      setConfirmError(error.message || "Incorrect password.");
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  const handleCancelChange = () => {
+    setPendingChange(null);
+    setPassword("");
+    setConfirmError("");
   };
 
   // Newest preview Blob's URL, revoked when replaced or on close.
@@ -382,7 +446,9 @@ export default function ExportPreviewModal({
     return () => {
       cancelled = true;
     };
-  }, [format, previewKey, alwaysShowPdf]);
+    // The committed details are part of the document: when they change, the
+    // preview is rebuilt with them.
+  }, [format, previewKey, alwaysShowPdf, detailsValues]);
 
   // Revoke the last preview when the modal unmounts.
   useEffect(
@@ -469,6 +535,71 @@ export default function ExportPreviewModal({
             <p className="export-preview-note">
               Preview uses the same data and template as the downloaded file.
             </p>
+
+            {/* DOCUMENT PREVIEW — edit fields here, then save all changes
+                together after one account-password confirmation. */}
+
+            {details && (
+              <div className="export-details-panel">
+                <span className="coe-form-section-title">Document Preview</span>
+
+                {details.fields.map((field, index) => (
+                  <div key={field.key}>
+                    {field.group &&
+                      (index === 0 ||
+                        details.fields[index - 1].group !== field.group) && (
+                        <span className="export-details-group">{field.group}</span>
+                      )}
+
+                    <div className="coe-field">
+                      {field.type === "date" ? (
+                        <>
+                          <label htmlFor={`export-detail-${field.key}`}>
+                            {field.label}
+                          </label>
+                          <div className="coe-date-wrap">
+                            <input
+                              id={`export-detail-${field.key}`}
+                              type="date"
+                              value={draft[field.key] ?? ""}
+                              onChange={(event) =>
+                                handleEdit(field.key, event.target.value)
+                              }
+                            />
+                            <CalendarDays size={16} className="coe-date-icon" />
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <label htmlFor={`export-detail-${field.key}`}>
+                            {field.label}
+                          </label>
+                          <input
+                            id={`export-detail-${field.key}`}
+                            type="text"
+                            value={draft[field.key] ?? ""}
+                            onChange={(event) => handleEdit(field.key, event.target.value)}
+                          />
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+
+                <button
+                  type="button"
+                  className="coe-btn coe-btn-primary export-details-save"
+                  onClick={handleSaveChanges}
+                  disabled={changedDetails.length === 0}
+                >
+                  Save Changes
+                </button>
+
+                <p className="export-details-note">
+                  Save your edits together, then confirm once with your account password.
+                </p>
+              </div>
+            )}
 
             {/* EMPLOYEE PICKER — who the export covers. It sits under the
                 format buttons, in the same sidebar. The search only changes
@@ -625,6 +756,82 @@ export default function ExportPreviewModal({
               : `Download ${current.label}`}
           </button>
         </div>
+
+        {/* CONFIRMATION — apply the entire edited batch after one password
+            check. */}
+
+        {pendingChange && (
+          <div className="export-confirm-overlay">
+            <div
+              className="export-confirm"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Confirm saved changes"
+            >
+              <h3 className="export-confirm-title">Confirm saved changes</h3>
+
+              <p className="export-confirm-text">
+                {pendingChange.length} field
+                {pendingChange.length === 1 ? "" : "s"} will be saved. Review
+                the changes and enter your account password to apply them.
+              </p>
+
+              <ul className="export-confirm-changes">
+                {pendingChange.map((change) => (
+                  <li key={change.key}>
+                    <strong>{change.label}</strong>: {change.before || "—"} to{" "}
+                    {change.after || "—"}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="export-confirm-field">
+                <label htmlFor="export-confirm-password">Account password</label>
+                <input
+                  id="export-confirm-password"
+                  type="password"
+                  autoFocus
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setConfirmError("");
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      handleConfirmChange();
+                    }
+                  }}
+                />
+              </div>
+
+              {confirmError && (
+                <p className="export-confirm-error">{confirmError}</p>
+              )}
+
+              <div className="export-confirm-actions">
+                <button
+                  type="button"
+                  className="coe-btn coe-btn-ghost"
+                  onClick={handleCancelChange}
+                  disabled={confirming}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  className="coe-btn coe-btn-primary"
+                  onClick={handleConfirmChange}
+                  disabled={confirming || !password}
+                >
+                  <KeyRound size={14} />
+                  {confirming ? "Checking..." : "Confirm"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -11,12 +11,8 @@ import { PDFArray, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from
 import {
   PROFILE_EXPORT_OPTIONS,
   buildPersonalXLSX,
-  csvFileRows,
   loadCsvLetterhead,
-  personalCsvContent,
   personalXlsxPreview,
-  serviceRecordCsvContent,
-  suspensionCsvContent,
   exportEmployeePersonalPDF,
   exportEmployeeServiceRecordsPDF,
   exportEmployeeSuspensionRecordsPDF,
@@ -26,6 +22,9 @@ import { buildServiceRecordXLSXPreview } from "../src/utils/exportServiceRecordX
 const here = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "Export-template.pdf")
+);
+const SERVICE_RECORD_FORM_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "SERVICE RECORD-template.pdf")
 );
 const SERVICE_RECORD_TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "service-record-template.xlsx")
@@ -127,17 +126,24 @@ async function assertPdfBlob(blob) {
 }
 
 test("every profile tab offers the formats it actually exports", () => {
-  assert.deepEqual(Object.keys(PROFILE_EXPORT_OPTIONS).sort(), [
-    "history",
+  // The Export dropdown lists them in this order: the whole record first,
+  // then each section.
+  assert.deepEqual(Object.keys(PROFILE_EXPORT_OPTIONS), [
+    "all",
     "personal",
+    "history",
     "suspension",
   ]);
+  assert.deepEqual(
+    Object.values(PROFILE_EXPORT_OPTIONS).map((option) => option.label),
+    ["All Data", "Personal Information", "Service Record", "Suspension Records"],
+  );
 
   for (const [tab, options] of Object.entries(PROFILE_EXPORT_OPTIONS)) {
     assert.ok(options.label, `${tab} needs a button label`);
     assert.ok(options.formats.length > 0, `${tab} needs at least one format`);
     assert.ok(
-      options.formats.every((format) => ["pdf", "csv", "xlsx"].includes(format)),
+      options.formats.every((format) => ["pdf", "xlsx"].includes(format)),
       `${tab} has an unknown format`
     );
     // PDF is always available — it is what the preview renders.
@@ -146,10 +152,17 @@ test("every profile tab offers the formats it actually exports", () => {
     assert.equal(new Set(options.formats).size, options.formats.length);
   }
 
-  // Suspensions have no XLSX export, so the modal must not offer one.
+  // Suspensions have no XLSX export, so the modal must not offer one; the
+  // combined All Data document is offered in both formats.
   assert.ok(!PROFILE_EXPORT_OPTIONS.suspension.formats.includes("xlsx"));
+  assert.deepEqual(PROFILE_EXPORT_OPTIONS.all.formats, ["pdf", "xlsx"]);
   assert.ok(PROFILE_EXPORT_OPTIONS.personal.formats.includes("xlsx"));
   assert.ok(PROFILE_EXPORT_OPTIONS.history.formats.includes("xlsx"));
+
+  // CSV is not one of the profile's export formats.
+  for (const options of Object.values(PROFILE_EXPORT_OPTIONS)) {
+    assert.ok(!options.formats.includes("csv"), "CSV is not offered");
+  }
 });
 
 test("the personal export is drawn on the letterhead, with the logos", async () => {
@@ -178,16 +191,18 @@ test("the service record and suspension exports build on the letterhead", async 
   const service = await exportEmployeeServiceRecordsPDF(
     EMPLOYEE,
     SERVICE_RECORDS,
-    { save: false, templateBytes: TEMPLATE_BYTES }
+    { save: false, templateBytes: SERVICE_RECORD_FORM_TEMPLATE_BYTES }
   );
   await assertPdfBlob(service);
 
   const serviceDoc = await PDFDocument.load(await bytesOf(service));
   assert.ok(logoCount(serviceDoc, 0) >= 1);
+  const serviceText = await pageText(serviceDoc, 0);
   assert.ok(
-    (await pageText(serviceDoc, 0)).includes("Administrative Assistant"),
+    serviceText.includes("Assistant"),
     "the service record must be printed"
   );
+  assert.ok(serviceText.includes("Date/Cause"), "the service table header must be printed");
 
   const suspension = await exportEmployeeSuspensionRecordsPDF(
     EMPLOYEE,
@@ -198,13 +213,17 @@ test("the service record and suspension exports build on the letterhead", async 
 
   const suspensionDoc = await PDFDocument.load(await bytesOf(suspension));
   assert.ok(logoCount(suspensionDoc, 0) >= 1);
+  const suspensionText = await pageText(suspensionDoc, 0);
   assert.ok(
-    (await pageText(suspensionDoc, 0)).includes("Under investigation"),
+    suspensionText.includes("Under investigation"),
     "the suspension must be printed"
   );
+  // The employee id is hidden data: the suspension document never prints it.
+  assert.ok(!suspensionText.includes("Employee ID"));
+  assert.ok(!suspensionText.includes(EMPLOYEE.employee_id));
 });
 
-test("a long report paginates and every page keeps the letterhead", async () => {
+test("a long service record paginates with the official form on every page", async () => {
   const many = Array.from({ length: 40 }, (_, index) => ({
     ...SERVICE_RECORDS[0],
     date_from: `20${10 + (index % 10)}-01-06`,
@@ -213,7 +232,7 @@ test("a long report paginates and every page keeps the letterhead", async () => 
 
   const blob = await exportEmployeeServiceRecordsPDF(EMPLOYEE, many, {
     save: false,
-    templateBytes: TEMPLATE_BYTES,
+    templateBytes: SERVICE_RECORD_FORM_TEMPLATE_BYTES,
   });
 
   const doc = await PDFDocument.load(await bytesOf(blob));
@@ -225,10 +244,8 @@ test("a long report paginates and every page keeps the letterhead", async () => 
     assert.ok(logoCount(doc, index) >= 1, `page ${index + 1} lost its logo`);
 
     const text = await pageText(doc, index);
-    assert.ok(
-      text.includes(`Page ${index + 1} of ${doc.getPageCount()}`),
-      `page ${index + 1} is not stamped`
-    );
+    assert.ok(text.includes("Assistant"), `page ${index + 1} lost its records`);
+    assert.ok(text.includes("Date/Cause"), `page ${index + 1} lost its table header`);
   }
 });
 
@@ -246,73 +263,7 @@ test("the CSV document template is read as the file's header block", async () =>
   ]);
 });
 
-test("the CSV preview carries the exported CSV's own headers and rows", async () => {
-  const { headers, rows } = await serviceRecordCsvContent(SERVICE_RECORDS, {
-    letterhead: [],
-  });
-
-  // The headers are the exported file's headers, in order.
-  assert.deepEqual(headers, [
-    "Services - From",
-    "Services - To",
-    "Record of Appointment - Designation",
-    "Record of Appointment - Status",
-    "Record of Appointment - Salary",
-    "Office Entity/Division - Station / Place of Assignment",
-    "L/V Abs - W/O Pay",
-    "Separation - Date/Cause",
-  ]);
-
-  assert.equal(rows.length, SERVICE_RECORDS.length);
-  // Same value handling as the export: raw dates, an open record reads
-  // "Present", the original appointment marker, no formatting.
-  assert.deepEqual(rows[0], [
-    "2020-01-06",
-    "Present",
-    "Administrative Assistant",
-    "Permanent",
-    30000,
-    "Manila",
-    "None",
-    "Original Appointment",
-  ]);
-});
-
-test("the CSV file starts with the template's header, then the table", async () => {
-  const letterhead = await loadCsvLetterhead(CSV_TEMPLATE_BYTES);
-  const content = await serviceRecordCsvContent(SERVICE_RECORDS, { letterhead });
-
-  const fileRows = csvFileRows(content);
-
-  // The document header comes first, then the table's header row, then
-  // the records — exactly what the file holds.
-  assert.deepEqual(fileRows[0], ["Republic of the Philippines"]);
-  assert.deepEqual(fileRows[letterhead.length], content.headers);
-  assert.deepEqual(fileRows[letterhead.length + 1], content.rows[0]);
-  assert.equal(fileRows.length, letterhead.length + 1 + content.rows.length);
-});
-
-test("the personal and suspension CSV previews carry their own rows", async () => {
-  const personal = await personalCsvContent(EMPLOYEE, { letterhead: [] });
-  assert.deepEqual(personal.headers, ["Field", "Value"]);
-  assert.ok(personal.rows.some(([label]) => label === "Full Name"));
-  assert.ok(!personal.rows.some(([label]) => label === "Employee ID"));
-  assert.ok(!personal.rows.some(([, value]) => value === EMPLOYEE.employee_id));
-  // Identifiers stay Excel-safe text in the file and in the preview.
-  assert.ok(personal.rows.some(([, value]) => String(value).startsWith('="')));
-
-  const suspension = await suspensionCsvContent(SUSPENSIONS, { letterhead: [] });
-  assert.deepEqual(suspension.headers, ["No.", "Start Date", "End Date", "Remarks", "Status"]);
-  assert.deepEqual(suspension.rows[0], [
-    1,
-    "2023-05-01",
-    "2023-05-15",
-    "Under investigation",
-    "Cleared",
-  ]);
-});
-
-test("the XLSX preview shows the workbook's own cells, not the CSV ones", async () => {
+test("the XLSX preview shows the workbook's own cells", async () => {
   const preview = await buildServiceRecordXLSXPreview(EMPLOYEE, SERVICE_RECORDS, {
     templateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
   });
@@ -338,8 +289,7 @@ test("the XLSX preview shows the workbook's own cells, not the CSV ones", async 
   ]);
 
   // The record row is the workbook's own text: a formatted date, a peso
-  // salary and "Present" for the open record — unlike the CSV, which
-  // keeps the raw values.
+  // salary and "Present" for the open record.
   assert.deepEqual(sheet.rows[1], [
     "January 6, 2020",
     "Present",

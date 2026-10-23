@@ -16,8 +16,6 @@ import {
 
 import {
   EMPLOYEE_FIELDS,
-  employeeListCsvContent,
-  exportEmployeeListCSV,
   exportEmployeeListPDF,
 } from "../src/utils/employeeExport.js";
 import { subscribeToasts } from "../src/utils/toast.js";
@@ -33,10 +31,6 @@ const TEMPLATE_BYTES = fs.readFileSync(
 );
 const DATA_ONLY_TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "employee_data_only_template_xlsx.xlsx")
-);
-const DATA_ONLY_CSV_TEMPLATE = fs.readFileSync(
-  path.join(here, "..", "public", "templates", "employee_data_only_template_csv.csv"),
-  "utf8"
 );
 
 // A record shaped exactly like the one the employee API returns.
@@ -128,22 +122,6 @@ async function pageText(doc, index) {
 
 // ── Employee Data Only ────────────────────────────────────────────────────
 
-test("the Employee Data Only CSV uses the official template's columns", () => {
-  const templateHeader = DATA_ONLY_CSV_TEMPLATE.trim().split(",");
-  const { headers, rows } = employeeListCsvContent(EMPLOYEES, "core");
-
-  assert.deepEqual(headers, templateHeader);
-  assert.equal(rows.length, EMPLOYEES.length);
-
-  // One row per employee, in the list's order.
-  assert.equal(rows[0][headers.indexOf("EMPLOYEE NAME")], "Dela Cruz Juan Santos");
-  assert.equal(rows[1][headers.indexOf("EMPLOYEE NAME")], "Cruz Ana Santos");
-  assert.equal(rows[0][headers.indexOf("No.")], "1");
-  assert.equal(rows[1][headers.indexOf("No.")], "2");
-  assert.equal(rows[0][headers.indexOf("POSITION TITLE")], "Administrative Assistant");
-  assert.equal(rows[0][headers.indexOf("PLANTILLA ITEM NUMBER")], '="OSEC-DOTrB-ENG2-66-2017"');
-});
-
 test("the Employee Data Only PDF is a roster on the letterhead", async () => {
   const blob = await exportEmployeeListPDF(EMPLOYEES, "core", {
     save: false,
@@ -192,36 +170,6 @@ test("the Employee Data Only XLSX is the official fixed-width template", async (
 });
 
 // ── Full Employee Data ────────────────────────────────────────────────────
-
-test("the Full Employee Data CSV carries every field of the employee model", () => {
-  const { headers, rows } = employeeListCsvContent(EMPLOYEES, "full");
-
-  // Every catalog field has a column, in the catalog's order — the employee
-  // id is the one field that is not printed.
-  assert.deepEqual(
-    headers,
-    EMPLOYEE_FIELDS.map((field) => field.label).filter(
-      (label) => label !== "Employee ID",
-    ),
-  );
-  assert.equal(rows.length, EMPLOYEES.length);
-  assert.equal(rows[0].length, headers.length);
-
-  const valueOf = (label) => {
-    const index = headers.indexOf(label);
-    return index === -1 ? undefined : rows[0][index];
-  };
-
-  assert.equal(valueOf("Full Name"), "Dela Cruz Juan Santos");
-  assert.equal(valueOf("Position Title"), "Administrative Assistant");
-  assert.equal(valueOf("Operating Unit"), "Cordillera Administrative Region");
-  assert.equal(valueOf("Latest Suspension Start"), "2023-05-01");
-  assert.equal(valueOf("Latest Suspension Remarks"), "Under investigation");
-  // Codes stay Excel-safe text, like every other identifier.
-  assert.equal(valueOf("Area Type Code"), '="R"');
-  assert.equal(valueOf("Position Level Code"), '="T"');
-  assert.equal(valueOf("Plantilla ID"), '="66"');
-});
 
 test("the Full Employee Data PDF is a section-based report per employee", async () => {
   const blob = await exportEmployeeListPDF(EMPLOYEES, "full", {
@@ -295,22 +243,13 @@ test("both full exports carry the same fields — no silent omissions", () => {
   assert.deepEqual(
     xlsxKeys,
     catalogKeys,
-    "the XLSX columns and the CSV/PDF catalog must list the same fields",
+    "the XLSX columns and the PDF catalog must list the same fields",
   );
 });
 
-test("the employee id is not printed in the CSV or the XLSX", () => {
-  const { headers } = employeeListCsvContent(EMPLOYEES, "full");
-  assert.ok(!headers.includes("Employee ID"), "the CSV must not have an id column");
-
+test("the employee id is not printed in the XLSX", () => {
   const xlsxHeaders = FULL_DETAILS_COLUMNS.map((column) => column.label);
   assert.ok(!xlsxHeaders.includes("EMPLOYEE ID"), "the XLSX must not have an id column");
-});
-
-test("an empty list exports nothing instead of failing", () => {
-  const { headers, rows } = employeeListCsvContent([], "full");
-  assert.equal(rows.length, 0);
-  assert.ok(headers.length > 0);
 });
 
 test("the exports cover only the employees that were picked", async () => {
@@ -318,10 +257,6 @@ test("the exports cover only the employees that were picked", async () => {
   const selected = EMPLOYEES.filter(
     (employee) => employee.employee_id === EMPLOYEE.employee_id,
   );
-
-  // CSV — one row per picked employee.
-  const { rows } = employeeListCsvContent(selected, "full");
-  assert.equal(rows.length, 1);
 
   // PDF — the report holds the picked employees only.
   const blob = await exportEmployeeListPDF(selected, "full", {
@@ -358,11 +293,14 @@ test("an empty export says so instead of writing a blank document", () => {
   });
 
   try {
-    exportEmployeeListCSV([], "full");
     exportEmployeeListPDF([], "full", { save: false });
   } finally {
     unsubscribe();
   }
 
+  assert.equal(alerts.length, 1, "the export must report the empty list");
+  for (const message of alerts) {
+    assert.match(message, /No employee data/);
+  }
   assert.equal(seen.size, 2, "both exports must report the empty list");
 });
