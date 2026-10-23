@@ -10,14 +10,15 @@ import EditableRow from "../components/EditableRow";
 import NotSpecified from "../components/NotSpecified";
 import LoadStateMessage from "../components/LoadStateMessage";
 import ConfirmDialog from "../components/ConfirmDialog";
-import SuccessModal from "../components/SuccessModal";
+
 import DatePicker from "../components/DatePicker";
 import SexRadio from "../components/SexRadio";
 import AutoGrowTextarea from "../components/AutoGrowTextarea";
 import { ComboField } from "../components/FormFields";
 import ExportPreviewModal from "../components/ExportPreviewModal";
 import { formatDisplayDate } from "../utils/date";
-import { sanitizeTin, TIN_MAX_DIGITS } from "../utils/tin";
+import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
+import { showError, showSuccess } from "../utils/toast";
 import {
   contractCsvContent,
   contractExportRecord,
@@ -168,12 +169,11 @@ export default function ContractServiceProfile() {
       if (!(target instanceof Element)) return;
 
       // Ignore clicks inside the open editor row, or inside any
-      // portal overlay (dialogs, success modal, date picker popup).
+      // portal overlay (dialogs, date picker popup).
       if (
         target.closest(".editable-row.editing") ||
         target.closest(".date-picker-popup") ||
-        target.closest(".confirm-overlay") ||
-        target.closest(".success-overlay")
+        target.closest(".confirm-overlay")
       ) {
         return;
       }
@@ -228,7 +228,9 @@ export default function ContractServiceProfile() {
               middle_name: nameDraft.middle_name,
               last_name: nameDraft.last_name,
             }
-          : { [field]: fieldDraft };
+          : // The TIN is edited in the display format (129-687-942-000) but
+            // stored in the canonical form (digits only).
+            { [field]: field === "tin_id" ? normalizeTin(fieldDraft) : fieldDraft };
 
       await updateContractEmployee(employeeId, buildContractPayload(editedValues));
 
@@ -238,23 +240,22 @@ export default function ContractServiceProfile() {
 
       cancelFieldEdit();
 
-      setSuccessConfig({
-        title: "Changes Saved",
-        message: "The contract record has been updated successfully.",
-        onClose: null,
-      });
-      setShowSuccessModal(true);
+      showSuccess("Contract record updated.", { key: "contract-save" });
     } catch (err) {
       if (err.fields) {
         // Server-side validation failures carry a fields map —
-        // summarize the first message; anything else alerts.
+        // summarize the first message; anything else reports the plain error.
         const firstField = Object.keys(err.fields)[0];
         const firstMessage = firstField
           ? `${firstField}: ${err.fields[firstField]}`
           : "";
-        alert(`Failed to save changes: ${firstMessage || err.message}`);
+        showError(`Failed to save changes: ${firstMessage || err.message}`, {
+          key: "contract-save",
+        });
       } else {
-        alert(`Failed to save changes: ${err.message}`);
+        showError(`Failed to save changes: ${err.message}`, {
+          key: "contract-save",
+        });
       }
     } finally {
       setSavingField(false);
@@ -315,7 +316,7 @@ export default function ContractServiceProfile() {
   =========================================================
   DELETE — mirrors the employee profile flow: confirm first
   (type-to-confirm "trash"), soft-delete via the shared
-  personnel endpoint, then success modal + navigate back.
+  personnel endpoint, then toast + navigate back.
   =========================================================
   */
 
@@ -332,9 +333,6 @@ export default function ContractServiceProfile() {
   =========================================================
   */
 
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [successConfig, setSuccessConfig] = useState({ title: "", message: "", onClose: null });
-
   /* =========================================================
      CERTIFICATE OF SERVICE — opens the COS modal with the
      contract record's values pre-filled; every field stays
@@ -345,7 +343,7 @@ export default function ContractServiceProfile() {
 
   const handleGenerateCertificate = () => {
     if (!employee) {
-      alert("Contract data is not available.");
+      showError("Contract data is not available.", { key: "certificate" });
       return;
     }
 
@@ -454,13 +452,10 @@ export default function ContractServiceProfile() {
 
       setShowArchiveConfirm(false);
 
-      setSuccessConfig({
-        title: "Contract Record Archived",
-        message:
-          "The contract record has been archived successfully. It is no longer on the active contract list — restore it from the Archive page if needed.",
-        onClose: () => navigate("/contract-of-service"),
+      showSuccess("Contract record archived. Restore it from the Archive page.", {
+        key: "contract-archive",
       });
-      setShowSuccessModal(true);
+      navigate("/contract-of-service");
     } catch (err) {
       // Show the failure inside the confirm dialog so it can be retried.
       setArchiveError(`Failed to archive contract record: ${err.message}`);
@@ -488,14 +483,12 @@ export default function ContractServiceProfile() {
 
       setShowDeleteConfirm(false);
 
-      setSuccessConfig({
-        title: "Contract Record Deleted",
-        message: "The contract record has been deleted successfully.",
-        onClose: () => navigate("/contract-of-service"),
-      });
-      setShowSuccessModal(true);
+      showSuccess("Contract record deleted.", { key: "contract-delete" });
+      navigate("/contract-of-service");
     } catch (err) {
-      alert(`Failed to delete contract record: ${err.message}`);
+      showError(`Failed to delete contract record: ${err.message}`, {
+        key: "contract-delete",
+      });
 
       setDeletingRecord(false);
 
@@ -521,6 +514,15 @@ export default function ContractServiceProfile() {
     if (!value) return <NotSpecified />;
 
     return formatDisplayDate(value) || value;
+  };
+
+  // The TIN is shown in the app's standard format (digits in groups of
+  // three) - the same utility the input fields use.
+  const displayTin = () => {
+    const value = (employee || {}).tin_id;
+    if (!value) return <NotSpecified />;
+
+    return formatTinDisplay(value);
   };
 
   // ── LOADING / ERROR / NOT FOUND ──
@@ -718,13 +720,13 @@ export default function ContractServiceProfile() {
                   <input
                     type="text"
                     value={fieldDraft}
-                    onChange={(e) => setFieldDraft(sanitizeTin(e.target.value))}
+                    onChange={(e) => setFieldDraft(formatTinInput(e.target.value))}
                     inputMode="numeric"
-                    maxLength={TIN_MAX_DIGITS}
+                    maxLength={TIN_MAX_DIGITS + 4}
                     placeholder="Enter TIN ID"
                   />
                 ) : (
-                  displayValue("tin_id")
+                  displayTin()
                 )}
               </EditableRow>
 
@@ -1007,20 +1009,6 @@ export default function ContractServiceProfile() {
         />
       )}
 
-      {/* =====================================================
-          SHARED SUCCESS MODAL
-      ===================================================== */}
-
-      <SuccessModal
-        open={showSuccessModal}
-        title={successConfig.title}
-        message={successConfig.message}
-        autoCloseMs={2000}
-        onClose={() => {
-          if (successConfig.onClose) successConfig.onClose();
-          setShowSuccessModal(false);
-        }}
-      />
     </>
   );
 }

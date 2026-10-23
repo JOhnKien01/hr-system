@@ -1,7 +1,9 @@
 import * as XLSX from "xlsx";
 import { formatEmployeeName } from "./display.js";
+import { formatTinDisplay } from "./tin.js";
 import { latestSuspension } from "./employeeRecord.js";
 import { freezeHeaderPane, saveBytes } from "./templateXLSX.js";
+import { showError } from "./toast.js";
 
 const HEADER_BG = "1A3C6E";
 const HEADER_FG = "FFFFFF";
@@ -124,7 +126,7 @@ export const FULL_DETAILS_COLUMNS = [
   { key: "date_of_birth", label: "DATE OF BIRTH", width: 14, section: SECTION.PERSONAL },
   { key: "civil_status_code", label: "CIVIL STATUS", width: 12, section: SECTION.PERSONAL },
   { key: "citizenship_code", label: "CITIZENSHIP", width: 12, section: SECTION.PERSONAL },
-  { key: "tin", label: "TIN", width: 15, section: SECTION.PERSONAL, isIdentifier: true },
+  { key: "tin", label: "TIN", width: 15, section: SECTION.PERSONAL, isIdentifier: true, get: (employee) => formatTinDisplay(employee?.tin) },
   { key: "email_address", label: "EMAIL ADDRESS", width: 26, section: SECTION.PERSONAL },
   { key: "mobile_number", label: "MOBILE NUMBER", width: 15, section: SECTION.PERSONAL, isIdentifier: true },
   { key: "residential_address", label: "RESIDENTIAL ADDRESS", width: 30, section: SECTION.PERSONAL },
@@ -276,7 +278,7 @@ export function buildFullDetailsXLSX(employees = []) {
 
 export function exportFullDetailsXLSX(employees = []) {
   if (!employees || employees.length === 0) {
-    alert("No employee data available for export.");
+    showError("No employee data available for export.", { key: "export" });
     return;
   }
 
@@ -286,6 +288,6 @@ export function exportFullDetailsXLSX(employees = []) {
     .then((bytes) => saveBytes(bytes, `employees-full-details-${stamp}.xlsx`))
     .catch((error) => {
       console.error("Full details export failed:", error);
-      alert("Unable to export. Please try again.");
+      showError("Unable to export. Please try again.", { key: "export" });
     });
 }

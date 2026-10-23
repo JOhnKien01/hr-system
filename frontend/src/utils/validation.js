@@ -25,6 +25,8 @@
  * options are required.
  */
 
+import { TIN_PATTERN, TIN_MAX_DIGITS } from "./tin.js";
+
 // ── DB-derived constants ──────────────────────────────────────────────────────
 
 const FIELD_LABELS = {
@@ -64,13 +66,11 @@ const SEX_OPTIONS = ["Male", "Female"];
 const NAME_PATTERN = /^[A-Za-z\u00C0-\u024F\u2019'.-]+(?: [A-Za-z\u00C0-\u024F\u2019'.-]+)*$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE_PATTERN = /^\+639\d{9}$/;
-const TIN_PATTERN = /^\d{1,15}$/;
 
 const NAME_MAX = 255;
 const EMAIL_MAX = 254;
 const ADDRESS_MAX = 255;
 const ELIGIBILITY_MAX = 150;
-const TIN_MAX = 15;
 const STEP_MAX = 127;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -167,10 +167,10 @@ export function validateField(name, value, ctx) {
       // Dashes/spaces are display formatting; every other character must be
       // a digit (the backend applies the same rule).
       const digits = trimmed.replace(/[- ,]/g, "");
-      if (digits.length > TIN_MAX)
-        return `${label} must be ${TIN_MAX} digits or fewer.`;
+      if (digits.length > TIN_MAX_DIGITS)
+        return `${label} must be ${TIN_MAX_DIGITS} digits or fewer.`;
       if (!TIN_PATTERN.test(digits))
-        return `Enter a valid TIN (digits only, up to ${TIN_MAX} digits).`;
+        return `Enter a valid TIN (digits only, up to ${TIN_MAX_DIGITS} digits).`;
       return "";
     }
 

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Briefcase, Building2, RotateCcw, Search, Sparkles, X, Trash2 } from "lucide-react";
 
-import SuccessModal from "../components/SuccessModal";
 import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
@@ -11,6 +10,7 @@ import RestoreConflictDialog from "../components/RestoreConflictDialog";
 import TrashCleanupDialog from "../components/TrashCleanupDialog";
 import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
+import { showError, showSuccess } from "../utils/toast";
 
 import {
   getTrashedEmployees,
@@ -116,7 +116,6 @@ export default function TrashBin() {
   const [showCleanupDialog, setShowCleanupDialog] = useState(false);
   const [cleaningUp, setCleaningUp] = useState(false);
 
-  const [result, setResult] = useState(null);
   // Failed restore shown in the styled validation dialog (never alert()).
   const [restoreError, setRestoreError] = useState(null);
 
@@ -280,10 +279,10 @@ export default function TrashBin() {
       // Refresh both lists from server for consistent state.
       setSelectedIds(new Set());
       setRefreshKey((k) => k + 1);
-      setResult({
-        title: "Records Restored",
-        message: `${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`,
-      });
+      showSuccess(
+        `${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`,
+        { key: "restore" },
+      );
     } catch (err) {
       setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
@@ -300,10 +299,10 @@ export default function TrashBin() {
       const result = await restoreTrashBulk(ids);
       setSelectedContractIds(new Set());
       setRefreshKey((k) => k + 1);
-      setResult({
-        title: "Records Restored",
-        message: `${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`,
-      });
+      showSuccess(
+        `${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`,
+        { key: "restore" },
+      );
     } catch (err) {
       setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
@@ -335,10 +334,10 @@ export default function TrashBin() {
       setRefreshKey((k) => k + 1);
 
       setRecordToRestore(null);
-      setResult({
-        title: "Record Restored",
-        message: `${recordToRestore.full_name || "The record"} has been returned to the active list.`,
-      });
+      showSuccess(
+        `${recordToRestore.full_name || "The record"} has been returned to the active list.`,
+        { key: "restore" },
+      );
     } catch (err) {
       setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
@@ -359,12 +358,14 @@ export default function TrashBin() {
       setRefreshKey((k) => k + 1);
 
       setRecordToPurge(null);
-      setResult({
-        title: "Record Permanently Deleted",
-        message: `${recordToPurge.full_name || "The record"} and all related records have been permanently deleted.`,
-      });
+      showSuccess(
+        `${recordToPurge.full_name || "The record"} and all related records have been permanently deleted.`,
+        { key: "trash-purge" },
+      );
     } catch (err) {
-      alert(`Failed to permanently delete: ${err.message}`);
+      showError(`Failed to permanently delete: ${err.message}`, {
+        key: "trash-purge",
+      });
     } finally {
       setPurging(false);
     }
@@ -382,15 +383,14 @@ export default function TrashBin() {
       setShowCleanupDialog(false);
       // Refresh both lists from server for consistent state.
       setRefreshKey((k) => k + 1);
-      setResult({
-        title: "Trash Bin Cleaned",
-        message:
-          data.purged > 0
-            ? `${data.purged} ${data.purged === 1 ? "record was" : "records were"} permanently deleted.`
-            : "No matching records to delete.",
-      });
+      showSuccess(
+        data.purged > 0
+          ? `${data.purged} ${data.purged === 1 ? "record was" : "records were"} permanently deleted.`
+          : "No matching records to delete.",
+        { key: "trash-cleanup" },
+      );
     } catch (err) {
-      alert(`Cleanup failed: ${err.message}`);
+      showError(`Cleanup failed: ${err.message}`, { key: "trash-cleanup" });
     } finally {
       setCleaningUp(false);
     }
@@ -689,18 +689,6 @@ export default function TrashBin() {
         personLabel="Employee"
         onConfirm={confirmPurge}
         onCancel={() => setRecordToPurge(null)}
-      />
-
-      {/* =====================================================
-          RESULT
-      ===================================================== */}
-
-      <SuccessModal
-        open={Boolean(result)}
-        title={result?.title || ""}
-        message={result?.message || ""}
-        autoCloseMs={2500}
-        onClose={() => setResult(null)}
       />
 
       {/* ── RESTORE VALIDATION — blocked restoration (plantilla conflict

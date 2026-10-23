@@ -33,6 +33,7 @@ import FilterDropdown from "../components/FilterDropdown";
 import HistoryCleanupDialog from "../components/HistoryCleanupDialog";
 import LoadStateMessage from "../components/LoadStateMessage";
 import { getActivityLogs, purgeHistory } from "../api/historyApi";
+import { showError, showSuccess } from "../utils/toast";
 import "../styles/pages/History.css";
 
 const PAGE_SIZE = 10;
@@ -753,8 +754,9 @@ export default function History() {
       setShowCleanupDialog(false);
       setRefreshKey((key) => key + 1);
       setLoading(true);
+      showSuccess("History cleaned up.", { key: "history-cleanup" });
     } catch (err) {
-      alert(`Cleanup failed: ${err.message}`);
+      showError(`Cleanup failed: ${err.message}`, { key: "history-cleanup" });
     } finally {
       setCleaningUp(false);
     }
