@@ -1,12 +1,13 @@
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
-import { downloadCSVFile, drawReportPDF } from "./exportFile.js";
+import { downloadCSVFile, drawReportPDF, savePDFBlob } from "./exportFile.js";
 import { exportTemplatePDF } from "./exportTemplatePDF.js";
 import { cellXml, fetchTemplateBuffer, saveBytes } from "./templateXLSX.js";
 import { formatEmployeeName } from "./display.js";
 import { latestSuspension } from "./employeeRecord.js";
 import { exportFullDetailsXLSX } from "./exportXLSX.js";
 import { exportEmployeeDataOnlyXLSX } from "./exportEmployeeDataOnlyXLSX.js";
+import { buildServiceRecordPDF } from "./serviceRecordForm.js";
 
 // ─────────────────────────────────────────────────────────────
 // FIELD CATALOG — the single source of truth for every flat field the
@@ -1100,57 +1101,26 @@ export async function exportEmployeeServiceRecordsCSV(employee, serviceRecords =
   downloadCSVFile(serviceRecordFileName(employee, "csv"), [], csvFileRows(content));
 }
 
-export function exportEmployeeServiceRecordsPDF(
+// The official Service Record form: the template PDF with the record's
+// details written into its blanks. `details` are the values the HR officer
+// may have edited before exporting.
+export async function exportEmployeeServiceRecordsPDF(
   employee,
   serviceRecords = [],
-  { save = true, templateBytes = null } = {}
+  { save = true, templateBytes = null, details = null } = {}
 ) {
-  const blocks = [];
-  const name = formatEmployeeName(employee) || employee?.full_name || `Employee ${employee?.employee_id ?? ""}`.trim();
+  const blob = await buildServiceRecordPDF(
+    employee,
+    serviceRecords,
+    details || {},
+    { templateBytes },
+  );
 
-  blocks.push({
-    kind: "fields",
-    title: "Employee",
-    fields: [
-      { label: "Name", value: name },
-      { label: "Position", value: employee?.position_title ?? "—" },
-      { label: "Plantilla Item No.", value: employee?.plantilla_item_no ?? "—" },
-    ],
-  });
-
-  if (serviceRecords.length) {
-    blocks.push({
-      kind: "table",
-      title: "Service Record History",
-      headers: SERVICE_RECORD_HEADERS,
-      colWeights: [22, 22, 42, 26, 26, 42, 24, 30],
-      rows: serviceRecords.map((record) => [
-        displayDate(record.date_from),
-        record.date_to ? displayDate(record.date_to) : "Present",
-        record.designation || "—",
-        record.status || record.employment_status_name || "—",
-        money(record.salary),
-        record.station || record.station_name || "—",
-        record.leave_without_pay || "None",
-        Number(record.is_original_appointment) ? "Original Appointment" : (record.separation_cause || "—"),
-      ]),
-    });
-  } else {
-    blocks.push({
-      kind: "fields",
-      title: "Service Record History",
-      fields: [{ label: "Service Records", value: "No service records on file." }],
-    });
+  if (save) {
+    await savePDFBlob(blob, serviceRecordFileName(employee, "pdf"));
   }
 
-  return exportTemplatePDF({
-    blocks,
-    title: "Employee Service Records",
-    subject: "Employee Service Records",
-    fileName: serviceRecordFileName(employee, "pdf"),
-    save,
-    templateBytes,
-  });
+  return blob;
 }
 
 // Suspension Records

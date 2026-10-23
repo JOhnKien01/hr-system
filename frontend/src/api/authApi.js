@@ -19,6 +19,7 @@ const REGISTER_URL = `${API_URL}/auth/register`;
 const RESEND_URL = `${API_URL}/auth/resend-verification`;
 const FORGOT_URL = `${API_URL}/auth/forgot-password`;
 const RESET_URL = `${API_URL}/auth/reset-password`;
+const VERIFY_PASSWORD_URL = `${API_URL}/auth/verify-password`;
 
 function jsonOptions(body, method = "POST") {
   return {
@@ -81,6 +82,16 @@ export async function getMe() {
   if (!API_URL) return null;
   const response = await fetchWithTimeout(ME_URL, { credentials: "include" });
   if (!response.ok) return null;
+  return response.json();
+}
+
+// Re-checks the signed-in account's password before a sensitive change (the
+// details of a document that will be exported). The session cookie says who
+// is asking; this proves it is really them.
+export async function verifyPassword(password) {
+  if (!API_URL) throw new Error("API URL is not configured.");
+  const response = await fetchWithTimeout(VERIFY_PASSWORD_URL, jsonOptions({ password }));
+  if (!response.ok) throw await readError(response, "Incorrect password.");
   return response.json();
 }
 

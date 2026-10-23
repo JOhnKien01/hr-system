@@ -56,6 +56,10 @@ import {
   buildServiceRecordXLSXPreview,
   exportEmployeeServiceRecordsXLSX,
 } from "../utils/exportServiceRecordXLSX";
+import {
+  createServiceRecordDetails,
+  SERVICE_RECORD_DETAIL_FIELDS,
+} from "../utils/serviceRecordForm";
 import { buildFullDetailsXLSX } from "../utils/exportXLSX";
 import { fetchTemplateBuffer } from "../utils/templateXLSX";
 import { xlsxWorkbookPreview } from "../utils/xlsxPreview";
@@ -693,23 +697,6 @@ export default function EmployeesPage() {
     }
   };
 
-  // The official Service Record form is a single-employee document → offered
-  // only when exactly one employee is in scope. Its history is fetched on
-  // demand so the file matches what the profile's Service Record table shows.
-  const handleExportServiceRecords = async (format) => {
-    if (scopeEmployees.length !== 1) return;
-    const [employee] = scopeEmployees;
-    let records = [];
-    try {
-      records = await getServiceRecordHistory(employee.employee_id);
-    } catch (err) {
-      console.error("Failed to load service records for export:", err);
-    }
-    if (format === "xlsx") exportEmployeeServiceRecordsXLSX(employee, records);
-    else if (format === "pdf") exportEmployeeServiceRecordsPDF(employee, records);
-    else exportEmployeeServiceRecordsCSV(employee, records);
-  };
-
   // The export categories: WHAT to export. The formats live in the preview
   // card, which opens as soon as a category is picked.
   const [exportPreview, setExportPreview] = useState(null);
@@ -746,6 +733,10 @@ export default function EmployeesPage() {
     [exportPreview?.categoryId, previewEmployees],
   );
 
+  // The Service Record details the HR officer may edit before the form is
+  // written — they start from the employee's own values.
+  const [serviceRecordDetails, setServiceRecordDetails] = useState(null);
+
   const openExportPreview = (categoryId) => {
     if (scopeEmployees.length === 0) {
       alert("No employee data available for export.");
@@ -757,6 +748,10 @@ export default function EmployeesPage() {
 
     // A new export starts with everyone in scope selected.
     setExportEmployeeIds(scopeEmployees.map((employee) => employee.employee_id));
+
+    if (categoryId === "service") {
+      setServiceRecordDetails(createServiceRecordDetails(scopeEmployees[0]));
+    }
 
     setExportPreview({
       categoryId,
@@ -786,7 +781,10 @@ export default function EmployeesPage() {
   const buildExportPreviewPdf = useCallback(async () => {
     if (exportPreview?.categoryId === "service") {
       const { employee, records } = await serviceRecordOf();
-      return exportEmployeeServiceRecordsPDF(employee, records, { save: false });
+      return exportEmployeeServiceRecordsPDF(employee, records, {
+        save: false,
+        details: serviceRecordDetails,
+      });
     }
 
     // Full Employee Data covers the employees the user picked.
@@ -800,7 +798,13 @@ export default function EmployeesPage() {
       exportPreview?.categoryId === "full" ? "full" : "core",
       { save: false },
     );
-  }, [exportPreview, scopeEmployees, selectedExportEmployees, serviceRecordOf]);
+  }, [
+    exportPreview,
+    scopeEmployees,
+    selectedExportEmployees,
+    serviceRecordOf,
+    serviceRecordDetails,
+  ]);
 
   // The CSV preview: the rows the CSV file is written from.
   const buildExportPreviewCsv = useCallback(async () => {
@@ -825,7 +829,9 @@ export default function EmployeesPage() {
   const buildExportPreviewXlsx = useCallback(async () => {
     if (exportPreview?.categoryId === "service") {
       const { employee, records } = await serviceRecordOf();
-      return buildServiceRecordXLSXPreview(employee, records);
+      return buildServiceRecordXLSXPreview(employee, records, {
+        details: serviceRecordDetails,
+      });
     }
 
     const employees =
@@ -841,15 +847,31 @@ export default function EmployeesPage() {
     return xlsxWorkbookPreview(
       await buildEmployeeDataOnlyXLSX(template, employees),
     );
-  }, [exportPreview, scopeEmployees, selectedExportEmployees, serviceRecordOf]);
+  }, [
+    exportPreview,
+    scopeEmployees,
+    selectedExportEmployees,
+    serviceRecordOf,
+    serviceRecordDetails,
+  ]);
 
   // The download handler per format: the modal calls the one for the format
   // the user picked.
-  const downloadExportPreview = (format) => {
+  const downloadExportPreview = async (format) => {
     if (exportPreview?.categoryId === "service") {
-      if (format === "pdf") handleExportServiceRecords("pdf");
-      else if (format === "xlsx") handleExportServiceRecords("xlsx");
-      else handleExportServiceRecords("csv");
+      const { employee, records } = await serviceRecordOf();
+
+      if (format === "pdf") {
+        exportEmployeeServiceRecordsPDF(employee, records, {
+          details: serviceRecordDetails,
+        });
+      } else if (format === "xlsx") {
+        exportEmployeeServiceRecordsXLSX(employee, records, {
+          details: serviceRecordDetails,
+        });
+      } else {
+        exportEmployeeServiceRecordsCSV(employee, records);
+      }
       return;
     }
 
@@ -1230,6 +1252,15 @@ export default function EmployeesPage() {
                         employees: scopeEmployees,
                         selectedIds: exportEmployeeIds,
                         onSelectedIdsChange: setExportEmployeeIds,
+                      }
+                    : null
+                }
+                details={
+                  exportPreview.categoryId === "service" && serviceRecordDetails
+                    ? {
+                        fields: SERVICE_RECORD_DETAIL_FIELDS,
+                        values: serviceRecordDetails,
+                        onChange: setServiceRecordDetails,
                       }
                     : null
                 }
