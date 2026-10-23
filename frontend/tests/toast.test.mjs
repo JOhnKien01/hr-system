@@ -9,9 +9,11 @@ import {
   subscribeToasts,
 } from "../src/utils/toast.js";
 
-test("success toasts last 2s and error toasts 4s", () => {
-  assert.equal(TOAST_DURATION.success, 2000);
-  assert.equal(TOAST_DURATION.error, 4000);
+test("success toasts last 4s and error toasts 8s", () => {
+  assert.equal(TOAST_DURATION.success, 4000);
+  assert.equal(TOAST_DURATION.info, 4000);
+  assert.equal(TOAST_DURATION.warning, 7000);
+  assert.equal(TOAST_DURATION.error, 8000);
 });
 
 test("a toast with the same key replaces the previous one", () => {
