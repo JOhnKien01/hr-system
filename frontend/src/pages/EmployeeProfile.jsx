@@ -32,17 +32,12 @@ import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serv
 import { formatDisplayDate } from "../utils/date";
 import { sanitizeTin, TIN_MAX_DIGITS } from "../utils/tin";
 import {
-  exportEmployeePersonalCSV,
   exportEmployeePersonalPDF,
   exportEmployeePersonalXLSX,
-  exportEmployeeServiceRecordsCSV,
+  exportEmployeeProfileAllDataPDF,
   exportEmployeeServiceRecordsPDF,
-  exportEmployeeSuspensionRecordsCSV,
   exportEmployeeSuspensionRecordsPDF,
-  personalCsvContent,
   personalXlsxPreview,
-  serviceRecordCsvContent,
-  suspensionCsvContent,
   PROFILE_EXPORT_OPTIONS,
 } from "../utils/employeeExport";
 
@@ -52,6 +47,10 @@ import {
   exportEmployeeServiceRecordsXLSX,
   buildServiceRecordXLSXPreview,
 } from "../utils/exportServiceRecordXLSX";
+import {
+  exportEmployeeProfileXLSX,
+  profileAllDataXlsxPreview,
+} from "../utils/exportProfileXLSX";
 import {
   createServiceRecordDetails,
   SERVICE_RECORD_DETAIL_FIELDS,
@@ -134,9 +133,10 @@ const [promoting, setPromoting] = useState(false);
   // downloading immediately, so HR can verify before printing.
   const [certificateValues, setCertificateValues] = useState(null);
 
-  // Export preview modal — opens on the Export button so the document
-  // can be checked before it is downloaded (and in another format).
-  const [showExportPreview, setShowExportPreview] = useState(false);
+  // Export preview modal — the Export dropdown picks WHICH document
+  // ("all", "personal", "history", "suspension"), then this holds that
+  // choice so the modal can preview it before it is downloaded.
+  const [exportTarget, setExportTarget] = useState(null);
 
   // =========================================================
   // SHARED SUCCESS MODAL STATE
@@ -888,14 +888,25 @@ const [promoting, setPromoting] = useState(false);
   // download produces, only not saved to disk. Declared before the
   // loading/error returns so the hook order never changes.
   const buildExportPreviewPdf = useCallback(async () => {
-    if (activeTab === "history") {
+    if (exportTarget === "all") {
+      return exportEmployeeProfileAllDataPDF(
+        employeeData,
+        {
+          serviceRecords: serviceRecords || [],
+          suspensions: suspensionHistory,
+        },
+        { save: false, details: serviceRecordDetails },
+      );
+    }
+
+    if (exportTarget === "history") {
       return exportEmployeeServiceRecordsPDF(employeeData, serviceRecords, {
         save: false,
         details: serviceRecordDetails,
       });
     }
 
-    if (activeTab === "suspension") {
+    if (exportTarget === "suspension") {
       return exportEmployeeSuspensionRecordsPDF(employeeData, suspensionHistory, {
         save: false,
       });
@@ -903,42 +914,44 @@ const [promoting, setPromoting] = useState(false);
 
     return exportEmployeePersonalPDF(employeeData, { save: false });
   }, [
-    activeTab,
+    exportTarget,
     employeeData,
     serviceRecords,
     suspensionHistory,
     serviceRecordDetails,
   ]);
 
-  // The CSV preview — the very rows the CSV file is written from.
-  const buildExportPreviewCsv = useCallback(async () => {
-    if (activeTab === "history") {
-      return serviceRecordCsvContent(serviceRecords);
-    }
-
-    if (activeTab === "suspension") {
-      return suspensionCsvContent(suspensionHistory);
-    }
-
-    return personalCsvContent(employeeData);
-  }, [activeTab, employeeData, serviceRecords, suspensionHistory]);
-
   // The XLSX preview — the very workbook the XLSX file is written from
   // (the Service Record one is built from the official template and
   // read back, so the preview shows the workbook's own cells).
   const buildExportPreviewXlsx = useCallback(async () => {
-    if (activeTab === "history") {
+    if (exportTarget === "all") {
+      return profileAllDataXlsxPreview(employeeData, {
+        serviceRecords: serviceRecords || [],
+        suspensions: suspensionHistory,
+        details: serviceRecordDetails,
+      });
+    }
+
+    if (exportTarget === "history") {
       return buildServiceRecordXLSXPreview(employeeData, serviceRecords, {
         details: serviceRecordDetails,
       });
     }
 
-    if (activeTab === "suspension") {
+    // The suspensions have no XLSX export.
+    if (exportTarget === "suspension") {
       return null;
     }
 
     return personalXlsxPreview(employeeData);
-  }, [activeTab, employeeData, serviceRecords, serviceRecordDetails]);
+  }, [
+    exportTarget,
+    employeeData,
+    serviceRecords,
+    suspensionHistory,
+    serviceRecordDetails,
+  ]);
 
   // =========================================================
   // LOADING
@@ -1157,13 +1170,27 @@ const [promoting, setPromoting] = useState(false);
   };
 
   // =========================================================
-  // SECTION-SPECIFIC EXPORTS (based on active tab)
+  // EXPORTS (per document picked in the Export dropdown)
   // =========================================================
 
   // The export handlers return their promise — the preview modal awaits
   // it, so the download is finished before the modal closes.
-  const handleExportPersonalCSV = () =>
-    exportEmployeePersonalCSV(employeeData);
+  const handleExportAllPDF = () =>
+    exportEmployeeProfileAllDataPDF(
+      employeeData,
+      {
+        serviceRecords: serviceRecords || [],
+        suspensions: suspensionHistory,
+      },
+      { details: serviceRecordDetails },
+    );
+
+  const handleExportAllXLSX = () =>
+    exportEmployeeProfileXLSX(employeeData, {
+      serviceRecords: serviceRecords || [],
+      suspensions: suspensionHistory,
+      details: serviceRecordDetails,
+    });
 
   const handleExportPersonalPDF = () => exportEmployeePersonalPDF(employeeData);
   
@@ -1244,9 +1271,6 @@ const [promoting, setPromoting] = useState(false);
   const handleExportPersonalXLSX = () =>
     exportEmployeePersonalXLSX(employeeData);
 
-  const handleExportServiceCSV = () =>
-    exportEmployeeServiceRecordsCSV(employeeData, serviceRecords);
-
   const handleExportServicePDF = () =>
     exportEmployeeServiceRecordsPDF(employeeData, serviceRecords, {
       details: serviceRecordDetails,
@@ -1257,33 +1281,33 @@ const [promoting, setPromoting] = useState(false);
       details: serviceRecordDetails,
     });
 
-  const handleExportSuspensionCSV = () =>
-    exportEmployeeSuspensionRecordsCSV(employeeData, suspensionHistory);
-
   const handleExportSuspensionPDF = () => {
     exportEmployeeSuspensionRecordsPDF(employeeData, suspensionHistory);
   };
 
-  // Download handler per format, per tab — the preview modal calls the
-  // one matching the format the user picked.
+  // Download handler per format, per document — the preview modal calls
+  // the one matching the format the user picked.
   const exportHandlers = {
+    all: {
+      pdf: handleExportAllPDF,
+      xlsx: handleExportAllXLSX,
+    },
     personal: {
       pdf: handleExportPersonalPDF,
-      csv: handleExportPersonalCSV,
       xlsx: handleExportPersonalXLSX,
     },
     history: {
       pdf: handleExportServicePDF,
-      csv: handleExportServiceCSV,
       xlsx: handleExportServiceXLSX,
     },
     suspension: {
       pdf: handleExportSuspensionPDF,
-      csv: handleExportSuspensionCSV,
     },
   };
 
-  const exportOptions = PROFILE_EXPORT_OPTIONS[activeTab];
+  const exportOptions = exportTarget
+    ? PROFILE_EXPORT_OPTIONS[exportTarget]
+    : null;
 
   // =========================================================
   // PAGE
@@ -1303,7 +1327,6 @@ const [promoting, setPromoting] = useState(false);
         <ProfileHeader
           backToEmployees={() => navigate("/employees")}
           employee={employee}
-          activeTab={activeTab}
 
           onGenerateCertificate={handleGenerateCertificate}
           
@@ -1317,7 +1340,7 @@ const [promoting, setPromoting] = useState(false);
           }}
           onDelete={handleDelete}
           onArchive={handleArchive}
-          onOpenExport={() => setShowExportPreview(true)}
+          onOpenExport={setExportTarget}
           actionsDisabled={Boolean(activeField)}
           promoteDisabled={serviceRecords !== null && serviceRecords.length === 0}
         />
@@ -1771,16 +1794,15 @@ const [promoting, setPromoting] = useState(false);
         />
       )}
 
-      {showExportPreview && exportOptions && (
+      {exportTarget && exportOptions && (
         <ExportPreviewModal
-          title={exportOptions.label}
+          title={`Export ${exportOptions.label}`}
           formats={exportOptions.formats}
           buildPdf={buildExportPreviewPdf}
-          buildCsvPreview={buildExportPreviewCsv}
           buildXlsxPreview={buildExportPreviewXlsx}
-          onDownload={exportHandlers[activeTab]}
+          onDownload={exportHandlers[exportTarget]}
           details={
-            activeTab === "history" && serviceRecordDetails
+            exportTarget === "history" && serviceRecordDetails
               ? {
                   fields: SERVICE_RECORD_DETAIL_FIELDS,
                   values: serviceRecordDetails,
@@ -1788,7 +1810,7 @@ const [promoting, setPromoting] = useState(false);
                 }
               : null
           }
-          onClose={() => setShowExportPreview(false)}
+          onClose={() => setExportTarget(null)}
         />
       )}
 

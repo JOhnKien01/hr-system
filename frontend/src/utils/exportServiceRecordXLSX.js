@@ -16,7 +16,7 @@ import { cellXml, fetchTemplateBuffer, saveBytes, wrapLines } from "./templateXL
 //   correct · B47 date · E47 signatory · E48 signatory position
 
 const SHEET_PATH = "xl/worksheets/sheet1.xml";
-const TEMPLATE_NAME = "Service_Record-1.xlsx";
+export const SERVICE_RECORD_TEMPLATE_NAME = "Service_Record-1.xlsx";
 
 const FIRST_ROW = 22;
 const LAST_ROW = 40;
@@ -157,7 +157,7 @@ export async function exportEmployeeServiceRecordsXLSX(
     return;
   }
   try {
-    const buffer = await fetchTemplateBuffer(TEMPLATE_NAME);
+    const buffer = await fetchTemplateBuffer(SERVICE_RECORD_TEMPLATE_NAME);
     const built = await buildServiceRecordXLSX(buffer, employee, serviceRecords, details);
 
     const name = [fileSafe(employee.first_name), fileSafe(employee.last_name)].filter(Boolean).join("_") || "Employee";
@@ -177,7 +177,8 @@ export async function buildServiceRecordXLSXPreview(
   serviceRecords = [],
   { templateBytes = null, details = null } = {}
 ) {
-  const buffer = templateBytes ?? (await fetchTemplateBuffer(TEMPLATE_NAME));
+  const buffer =
+    templateBytes ?? (await fetchTemplateBuffer(SERVICE_RECORD_TEMPLATE_NAME));
   const built = await buildServiceRecordXLSX(buffer, employee, serviceRecords, details);
   const workbook = XLSX.read(built, { type: "array" });
 

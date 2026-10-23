@@ -30,7 +30,7 @@ test("every category describes itself and lists its supported formats", () => {
     assert.ok(category.description, `${category.id} needs a description`);
     assert.deepEqual(
       category.items.map((item) => item.label),
-      ["CSV", "PDF", "XLSX"],
+      ["PDF", "XLSX"],
       `${category.id} lists the formats it supports`,
     );
     for (const item of category.items) {
