@@ -12,6 +12,8 @@
  *   employment_status_name, contract_start, contract_end
  */
 
+import { TIN_PATTERN, TIN_MAX_DIGITS } from "./tin.js";
+
 // ── DB-/backend-derived constants ─────────────────────────────────────────────
 
 const FIELD_LABELS = {
@@ -53,11 +55,9 @@ const EMPLOYMENT_STATUS_OPTIONS = ["Job Order", "Contract of Service"];
 const NAME_PATTERN = /^[A-Za-z\u00C0-\u024F\u2019'.-]+(?: [A-Za-z\u00C0-\u024F\u2019'.-]+)*$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE_PATTERN = /^\+639\d{9}$/;
-const TIN_PATTERN = /^\d{1,15}$/;
 
 const NAME_MAX = 255;
 const EMAIL_MAX = 254;
-const TIN_MAX = 15;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -140,10 +140,10 @@ export function validateContractField(name, value, formData = {}) {
       // Dashes/spaces are display formatting; every other character must be
       // a digit (the backend applies the same rule).
       const digits = trimmed.replace(/[- ,]/g, "");
-      if (digits.length > TIN_MAX)
-        return `${label} must be ${TIN_MAX} digits or fewer.`;
+      if (digits.length > TIN_MAX_DIGITS)
+        return `${label} must be ${TIN_MAX_DIGITS} digits or fewer.`;
       if (!TIN_PATTERN.test(digits))
-        return `Enter a valid TIN (digits only, up to ${TIN_MAX} digits).`;
+        return `Enter a valid TIN (digits only, up to ${TIN_MAX_DIGITS} digits).`;
       return "";
     }
 

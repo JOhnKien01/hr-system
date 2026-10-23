@@ -4,6 +4,7 @@ import "../styles/components/ServiceRecordTable.css";
 import "../styles/pages/Employees.css";
 import { deleteServiceRecord, getDropdownOptions, updateServiceRecord } from "../api/employeeApi";
 import { formatDisplayDate } from "../utils/date";
+import { showError, showSuccess } from "../utils/toast";
 import ConfirmDialog from "./ConfirmDialog";
 import ArchiveConfirmDialog from "./ArchiveConfirmDialog";
 import NotSpecified from "./NotSpecified";
@@ -142,8 +143,11 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
       });
       cancelEdit();
       if (onUpdated) onUpdated();
+      showSuccess("Service record updated.", { key: "service-record" });
     } catch (err) {
-      alert(`Failed to update service record: ${err.message}`);
+      showError(`Failed to update service record: ${err.message}`, {
+        key: "service-record",
+      });
     } finally {
       setSaving(false);
     }
@@ -162,8 +166,11 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
       } else if (onUpdated) {
         onUpdated();
       }
+      showSuccess("Service record deleted.", { key: "service-record" });
     } catch (err) {
-      alert(`Failed to delete service record: ${err.message}`);
+      showError(`Failed to delete service record: ${err.message}`, {
+        key: "service-record",
+      });
     } finally {
       setDeleting(false);
     }
@@ -213,7 +220,15 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
         onUpdated();
       }
       if (lastError) {
-        alert(`Deleted ${deletedIds.length} of ${selectedIds.length} records. One or more could not be deleted: ${lastError.message}`);
+        showError(
+          `Deleted ${deletedIds.length} of ${selectedIds.length} records. One or more could not be deleted: ${lastError.message}`,
+          { key: "service-record" },
+        );
+      } else if (deletedIds.length > 0) {
+        showSuccess(
+          `${deletedIds.length} ${deletedIds.length === 1 ? "record" : "records"} deleted.`,
+          { key: "service-record" },
+        );
       }
     }
   };

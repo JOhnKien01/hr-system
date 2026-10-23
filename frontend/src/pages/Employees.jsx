@@ -10,7 +10,6 @@ import { useAutoRefresh } from "../utils/useAutoRefresh";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import ConfirmDialog from "../components/ConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
-import SuccessModal from "../components/SuccessModal";
 import EmptyStateLabel from "../components/EmptyStateLabel";
 import {
   getEmploymentStatusDisplay,
@@ -18,6 +17,7 @@ import {
   NO_SERVICE_RECORD,
 } from "../utils/serviceRecord";
 import { cleanDisplayLabel, formatEmployeeName, employeeNameSortKey } from "../utils/display";
+import { showError, showSuccess } from "../utils/toast";
 import { buildExportCategories } from "../utils/exportCategories";
 import { previewSignature } from "../utils/employeeSelection";
 import { nextSortConfig, sortDirectionConfig } from "../utils/tableSort";
@@ -157,8 +157,6 @@ export default function EmployeesPage() {
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkArchiveOpen, setBulkArchiveOpen] = useState(false);
 
-  const [archiveResult, setArchiveResult] = useState(null);
-
   const [operatingUnitOptions, setOperatingUnitOptions] = useState([]);
 
   const [statusOptions, setStatusOptions] = useState([]);
@@ -282,7 +280,9 @@ export default function EmployeesPage() {
       // record (with all its service history) stays in the database and can
       // be restored from the Trash Bin page or permanently deleted there.
       await trashEmployee(employeeId);
-      setArchiveResult({ action: "delete", archived: 1, failed: 0 });
+      showSuccess("Employee moved to the Trash Bin.", {
+        key: "employee-delete",
+      });
 
       setEmployees((currentEmployees) =>
         currentEmployees.filter(
@@ -296,7 +296,7 @@ export default function EmployeesPage() {
         return next;
       });
     } catch (err) {
-      alert(`Failed to archive employee: ${err.message}`);
+      showError(`Failed to archive employee: ${err.message}`, { key: "employee-archive" });
     } finally {
       setDeletingIds((prev) => {
         const next = new Set(prev);
@@ -333,9 +333,9 @@ export default function EmployeesPage() {
         return next;
       });
 
-      setArchiveResult({ action: "archive", archived: 1, failed: 0 });
+      showSuccess("Employee moved to the Archive.", { key: "employee-archive" });
     } catch (err) {
-      alert(`Failed to archive employee: ${err.message}`);
+      showError(`Failed to archive employee: ${err.message}`, { key: "employee-archive" });
     } finally {
       setDeletingIds((prev) => {
         const next = new Set(prev);
@@ -394,7 +394,17 @@ export default function EmployeesPage() {
 
     setArchivingSelected(false);
 
-    setArchiveResult({ action: "archive", archived: archivedIds.length, failed: failedIds.length });
+    if (failedIds.length > 0) {
+      showError(
+        `${archivedIds.length} archived, ${failedIds.length} could not be processed.`,
+        { key: "employee-archive" },
+      );
+    } else {
+      showSuccess(
+        `${archivedIds.length} ${archivedIds.length === 1 ? "employee has" : "employees have"} been moved to the Archive.`,
+        { key: "employee-archive" },
+      );
+    }
   };
 
   // ==========================================
@@ -437,7 +447,17 @@ export default function EmployeesPage() {
 
     setArchivingSelected(false);
 
-    setArchiveResult({ action: "delete", archived: deletedIds.length, failed: failedIds.length });
+    if (failedIds.length > 0) {
+      showError(
+        `${deletedIds.length} moved, ${failedIds.length} could not be processed.`,
+        { key: "employee-delete" },
+      );
+    } else {
+      showSuccess(
+        `${deletedIds.length} ${deletedIds.length === 1 ? "employee has" : "employees have"} been moved to the Trash Bin.`,
+        { key: "employee-delete" },
+      );
+    }
   };
 
   // ==========================================
@@ -689,7 +709,7 @@ export default function EmployeesPage() {
       }
     } catch (error) {
       console.error("Export failed:", error);
-      alert("Unable to export. Please try again.");
+      showError("Unable to export. Please try again.", { key: "export" });
     }
   };
 
@@ -748,7 +768,7 @@ export default function EmployeesPage() {
 
   const openExportPreview = (categoryId) => {
     if (scopeEmployees.length === 0) {
-      alert("No employee data available for export.");
+      showError("No employee data available for export.", { key: "export" });
       return;
     }
 
@@ -888,7 +908,15 @@ export default function EmployeesPage() {
     } catch {
       // Falls back to the row data alone when history is unavailable.
     }
-    exportEmployeeRecord(employee, related, format);
+    try {
+      await exportEmployeeRecord(employee, related, format);
+      showSuccess(`${employee.full_name || "Employee"} export ready.`, {
+        key: "export",
+      });
+    } catch (error) {
+      console.error("Export failed:", error);
+      showError("Unable to export. Please try again.", { key: "export" });
+    }
   };
 
   // ==========================================
@@ -1366,29 +1394,6 @@ export default function EmployeesPage() {
         </div>
       )}
 
-      {/* ======================================
-          ACTION RESULT (archive vs delete)
-      ====================================== */}
-
-      <SuccessModal
-        open={Boolean(archiveResult)}
-        title={archiveResult?.action === "archive" ? "Moved to Archive" : "Moved to Trash Bin"}
-        message={
-          archiveResult
-            ? archiveResult.failed > 0
-              ? `${archiveResult.archived} ${archiveResult.action === "archive" ? "archived" : "moved"}, ${archiveResult.failed} could not be processed.`
-              : archiveResult.action === "archive"
-                ? `${archiveResult.archived} ${
-                    archiveResult.archived === 1 ? "record has" : "records have"
-                  } been moved to the Archive with all data preserved. Restore them from the Archive page.`
-                : `${archiveResult.archived} ${
-                    archiveResult.archived === 1 ? "record has" : "records have"
-                  } been moved to the Trash Bin. Restore or permanently delete them there.`
-            : ""
-        }
-        autoCloseMs={2500}
-        onClose={() => setArchiveResult(null)}
-      />
     </>
   );
 }
