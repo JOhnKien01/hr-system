@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { sanitizeTin, formatTinInput, TIN_MAX_DIGITS } from "../src/utils/tin.js";
+import {
+  sanitizeTin,
+  normalizeTin,
+  formatTinInput,
+  formatTinDisplay,
+  matchesTin,
+  TIN_MAX_DIGITS,
+} from "../src/utils/tin.js";
 import { validateField, buildPayload } from "../src/utils/validation.js";
 import {
   validateContractField,
@@ -19,6 +26,13 @@ test("sanitizeTin keeps digits only and caps the length", () => {
   assert.equal(sanitizeTin(null), "");
 });
 
+test("normalizeTin is the canonical stored form (digits only)", () => {
+  assert.equal(normalizeTin("129-687-942-000"), "129687942000");
+  assert.equal(normalizeTin("129687942000"), "129687942000");
+  assert.equal(normalizeTin(""), "");
+  assert.equal(normalizeTin(null), "");
+});
+
 test("formatTinInput groups the digits in threes", () => {
   assert.equal(formatTinInput("999888777000"), "999-888-777-000");
   assert.equal(formatTinInput("12345"), "123-45");
@@ -28,6 +42,42 @@ test("formatTinInput groups the digits in threes", () => {
 test("formatTinInput never exceeds the digit cap", () => {
   const formatted = formatTinInput("1234567890123456789");
   assert.equal(formatted.replace(/\D/g, "").length, TIN_MAX_DIGITS);
+});
+
+test("formatTinDisplay groups a stored value in threes", () => {
+  // A TIN entered without hyphens is shown in the standard format.
+  assert.equal(formatTinDisplay("129687942000"), "129-687-942-000");
+  // A TIN that already has hyphens is shown the same way - no double dashes.
+  assert.equal(formatTinDisplay("129-687-942-000"), "129-687-942-000");
+  assert.equal(formatTinDisplay("123-456-789-101-1"), "123-456-789-101-1");
+});
+
+test("formatTinDisplay never invents or drops digits", () => {
+  // The stored records hold 12, 13, 14 and 15 digit TINs.
+  for (const digits of ["123456789012", "1234567890123", "12345678901234", "123456789012345"]) {
+    const shown = formatTinDisplay(digits);
+    assert.equal(shown.replace(/\D/g, ""), digits);
+    assert.ok(!shown.includes("--"), "no doubled separators");
+    assert.ok(!shown.startsWith("-") && !shown.endsWith("-"), "no dangling separators");
+  }
+});
+
+test("formatTinDisplay handles empty and partial values", () => {
+  assert.equal(formatTinDisplay(""), "");
+  assert.equal(formatTinDisplay(null), "");
+  assert.equal(formatTinDisplay("1"), "1");
+  assert.equal(formatTinDisplay("12"), "12");
+  assert.equal(formatTinDisplay("1234"), "123-4");
+});
+
+test("matchesTin finds a TIN by its digits", () => {
+  assert.equal(matchesTin("129687942000", "129687"), true);
+  assert.equal(matchesTin("129-687-942-000", "129-687"), true);
+  assert.equal(matchesTin("129687942000", "942"), true);
+  assert.equal(matchesTin("129687942000", "0000"), false);
+  // A search term without digits never matches a TIN.
+  assert.equal(matchesTin("129687942000", "juan"), false);
+  assert.equal(matchesTin("129687942000", ""), false);
 });
 
 // ── Employee form (utils/validation.js) ──────────────────────────────────────

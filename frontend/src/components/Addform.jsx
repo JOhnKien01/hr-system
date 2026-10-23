@@ -18,6 +18,7 @@ import {
   mapServerFieldErrors,
   focusFirstError,
 } from "../utils/validation";
+import { showSuccess } from "../utils/toast";
 import { formatTinInput } from "../utils/tin";
 
 // PH-specific phone field: shows a fixed "+63" prefix and only accepts the
@@ -226,6 +227,9 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
     try {
       const savedEmployee = await createEmployee(buildPayload(formDataRef.current, { employmentType: "Official" }));
+      // The backend confirmed the create - the list reloads and a compact
+      // toast reports the result.
+      showSuccess("Employee added successfully.", { key: "employee-add" });
       if (onEmployeeAdded) onEmployeeAdded(savedEmployee);
       onClose();
     } catch (err) {

@@ -5,10 +5,12 @@ import { mergePDFBlobs } from "./mergePDF.js";
 import { exportTemplatePDF } from "./exportTemplatePDF.js";
 import { cellXml, fetchTemplateBuffer, saveBytes } from "./templateXLSX.js";
 import { formatEmployeeName } from "./display.js";
+import { formatTinDisplay } from "./tin.js";
 import { latestSuspension } from "./employeeRecord.js";
 import { exportFullDetailsXLSX } from "./exportXLSX.js";
 import { exportEmployeeDataOnlyXLSX } from "./exportEmployeeDataOnlyXLSX.js";
 import { buildServiceRecordPDF } from "./serviceRecordForm.js";
+import { showError } from "./toast.js";
 
 // ─────────────────────────────────────────────────────────────
 // FIELD CATALOG — the single source of truth for every flat field the
@@ -49,6 +51,10 @@ const displayDate = (value) => {
 
 export { money, displayDate };
 
+// The TIN is exported in the app's display format (129-687-942-000), the same
+// as the screens - the stored digits are only regrouped, never changed.
+const tinValue = (employee) => formatTinDisplay(employee?.tin);
+
 const EMPLOYEE_FIELDS = [
   // Personal
   { key: "employee_id", label: "Employee ID", weight: 9, core: true, forceText: true, section: "Personal Information" },
@@ -60,7 +66,7 @@ const EMPLOYEE_FIELDS = [
   { key: "date_of_birth", label: "Date of Birth", weight: 12, section: "Personal Information", pdfFormat: displayDate },
   { key: "civil_status_code", label: "Civil Status", weight: 10, section: "Personal Information" },
   { key: "citizenship_code", label: "Citizenship", weight: 10, section: "Personal Information" },
-  { key: "tin", label: "TIN", weight: 14, forceText: true, section: "Personal Information" },
+  { key: "tin", label: "TIN", weight: 14, forceText: true, get: tinValue, section: "Personal Information" },
   { key: "email_address", label: "Email Address", weight: 20, core: true, section: "Personal Information" },
   { key: "mobile_number", label: "Mobile Number", weight: 13, forceText: true, section: "Personal Information" },
   { key: "residential_address", label: "Residential Address", weight: 28, section: "Personal Information" },
@@ -272,6 +278,31 @@ function listFileName(variant, ext) {
   return `${stem}-${stampDate()}.${ext}`;
 }
 
+// The CSV content of the list export — the headers and the rows the file
+// holds, built in one place so the file and any preview cannot drift apart.
+export function employeeListCsvContent(employees = [], variant = "core") {
+  const fields = listFields(variant);
+
+  return {
+    headers: fields.map((field) => field.label),
+    rows: employees.map((employee, idx) =>
+      fields.map((field) =>
+        field.key === "__seq__" ? csvCell({ __seq__: idx + 1 }, field) : csvCell(employee, field),
+      ),
+    ),
+  };
+}
+
+export function exportEmployeeListCSV(employees = [], variant = "core") {
+  if (!employees || employees.length === 0) {
+    showError("No employee data available for export.", { key: "export" });
+    return;
+  }
+
+  const content = employeeListCsvContent(employees, variant);
+  downloadCSVFile(listFileName(variant, "csv"), content.headers, content.rows);
+}
+
 // Sections for one employee — shared by the Full Details report and the
 // single-employee Profile document.
 //
@@ -299,7 +330,7 @@ export function exportEmployeeListPDF(
   { save = true, templateBytes = null } = {},
 ) {
   if (!employees || employees.length === 0) {
-    alert("No employee data available for export.");
+    showError("No employee data available for export.", { key: "export" });
     return;
   }
 
@@ -479,7 +510,7 @@ const PERSONAL_SECTION_FIELDS = [
   { key: "date_of_birth", label: "Date of Birth", pdfFormat: displayDate },
   { key: "civil_status_code", label: "Civil Status" },
   { key: "citizenship_code", label: "Citizenship" },
-  { key: "tin", label: "TIN" },
+  { key: "tin", label: "TIN", get: tinValue },
   { key: "eligibility", label: "Eligibility" },
   { key: "email_address", label: "Email Address" },
   { key: "mobile_number", label: "Mobile Number" },
@@ -943,7 +974,7 @@ const CONTRACT_SECTIONS = [
       { key: "date_of_birth", label: "Date of Birth", pdfFormat: displayDate },
       { key: "civil_status_code", label: "Civil Status" },
       { key: "citizenship_code", label: "Citizenship" },
-      { key: "tin", label: "TIN" },
+      { key: "tin", label: "TIN", get: tinValue },
       { key: "email_address", label: "Email Address" },
       { key: "mobile_number", label: "Mobile Number" },
     ],

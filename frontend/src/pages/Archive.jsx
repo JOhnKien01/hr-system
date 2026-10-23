@@ -6,13 +6,13 @@ import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
 import ConfirmDialog from "../components/ConfirmDialog";
 import RestoreConflictDialog from "../components/RestoreConflictDialog";
-import SuccessModal from "../components/SuccessModal";
 import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
 import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
 
 import { restoreErrorPayload, getArchivedEmployees, restoreEmployee, restoreArchivedBulk, trashEmployee, trashEmployeesBulk, friendlyTrashError } from "../api/recordStateApi";
+import { showSuccess } from "../utils/toast";
 import { getArchivedContracts } from "../api/contractApi";
 import {
   nextSortConfig,
@@ -67,9 +67,6 @@ export default function ArchivePage() {
   // Bulk restore asks for confirmation before touching any record.
   const [showBulkRestoreDialog, setShowBulkRestoreDialog] = useState(false);
 
-  const [restoreResult, setRestoreResult] = useState(null);
-  // Title paired with the success message ("Record Restored" vs "Moved to Trash").
-  const [resultTitle, setResultTitle] = useState("Record Restored");
   // Failed restore shown in the styled validation dialog (never alert()).
   const [restoreError, setRestoreError] = useState(null);
 
@@ -234,8 +231,10 @@ export default function ArchivePage() {
       // Refresh both lists from server for consistent state.
       setSelectedIds(new Set());
       setRefreshKey((k) => k + 1);
-      setResultTitle("Record Restored");
-      setRestoreResult(`${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`);
+      showSuccess(
+        `${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`,
+        { key: "restore" },
+      );
     } catch (err) {
       setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
@@ -252,8 +251,10 @@ export default function ArchivePage() {
       const result = await restoreArchivedBulk(ids);
       setSelectedContractIds(new Set());
       setRefreshKey((k) => k + 1);
-      setResultTitle("Record Restored");
-      setRestoreResult(`${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`);
+      showSuccess(
+        `${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`,
+        { key: "restore" },
+      );
     } catch (err) {
       setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
@@ -292,11 +293,11 @@ export default function ArchivePage() {
 
       setRefreshKey((k) => k + 1);
       setShowBulkTrashDialog(false);
-      setResultTitle("Moved to Trash");
-      setRestoreResult(
+      showSuccess(
         `${result?.trashed ?? moved.size} ${
           (result?.trashed ?? moved.size) === 1 ? "record was" : "records were"
         } moved to the Trash Bin.`,
+        { key: "trash" },
       );
     } catch (err) {
       setShowBulkTrashDialog(false);
@@ -327,8 +328,9 @@ export default function ArchivePage() {
       // a consistent server-side state. Only this record is affected.
       setRefreshKey((k) => k + 1);
       setRecordToTrash(null);
-      setResultTitle("Moved to Trash");
-      setRestoreResult(`${target.full_name || "The record"} has been moved to the Trash Bin.`);
+      showSuccess(`${target.full_name || "The record"} has been moved to the Trash Bin.`, {
+        key: "trash",
+      });
     } catch (err) {
       // Keep the record visible on failure — no optimistic removal.
       setRecordToTrash(null);
@@ -365,11 +367,12 @@ export default function ArchivePage() {
       setRefreshKey((k) => k + 1);
 
       setRecordToRestore(null);
-      setResultTitle("Record Restored");
-      setRestoreResult(`${target.full_name || "The record"} has been returned to the active list.`);
+      showSuccess(
+        `${target.full_name || "The record"} has been returned to the active list.`,
+        { key: "restore" },
+      );
     } catch (err) {
       setRecordToRestore(null);
-      setRestoreResult(null);
       setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     }
   };
@@ -741,18 +744,6 @@ export default function ArchivePage() {
         busy={bulkTrashing}
         onConfirm={handleBulkTrashConfirm}
         onCancel={() => setShowBulkTrashDialog(false)}
-      />
-
-      {/* =====================================================
-          RESTORE RESULT
-      ===================================================== */}
-
-      <SuccessModal
-        open={Boolean(restoreResult)}
-        title={resultTitle}
-        message={restoreResult || ""}
-        autoCloseMs={2000}
-        onClose={() => setRestoreResult(null)}
       />
 
       {/* =====================================================

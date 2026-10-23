@@ -2,6 +2,7 @@ import JSZip from "jszip";
 import * as XLSX from "xlsx";
 import { formatDisplayDate } from "./date.js";
 import { cellXml, fetchTemplateBuffer, saveBytes, wrapLines } from "./templateXLSX.js";
+import { showError } from "./toast.js";
 
 // Service Record export, built by filling the official template
 // (public/templates/Service_Record-1.xlsx): everything about the look
@@ -153,7 +154,7 @@ export async function exportEmployeeServiceRecordsXLSX(
   { details = null } = {}
 ) {
   if (!employee) {
-    alert("No employee data available for export.");
+    showError("No employee data available for export.", { key: "export" });
     return;
   }
   try {
@@ -164,7 +165,9 @@ export async function exportEmployeeServiceRecordsXLSX(
     saveBytes(built, `${name}_Service_Record.xlsx`);
   } catch (err) {
     console.error("Service Record XLSX export failed:", err);
-    alert(`Could not export the Service Record: ${err.message}`);
+    showError(`Could not export the Service Record: ${err.message}`, {
+      key: "export",
+    });
   }
 }
 
