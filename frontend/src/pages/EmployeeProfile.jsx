@@ -1785,7 +1785,11 @@ const [promoting, setPromoting] = useState(false);
           buildXlsxPreview={buildExportPreviewXlsx}
           onDownload={exportHandlers[exportTarget]}
           details={
-            exportTarget === "history" && serviceRecordDetails
+            // The Service Record details are part of both documents: the
+            // Service Record export, and the All Data export (its Service
+            // Record pages are the same form).
+            (exportTarget === "history" || exportTarget === "all") &&
+            serviceRecordDetails
               ? {
                   fields: SERVICE_RECORD_DETAIL_FIELDS,
                   values: serviceRecordDetails,
