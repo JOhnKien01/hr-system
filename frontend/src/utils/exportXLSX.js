@@ -148,9 +148,7 @@ export const FULL_DETAILS_COLUMNS = [
   { key: "position_id", label: "POSITION ID", width: 10, section: SECTION.POSITION, isIdentifier: true },
   { key: "position_code", label: "POSITION CODE", width: 13, section: SECTION.POSITION, isIdentifier: true },
   { key: "plantilla_item_no", label: "PLANTILLA ITEM NUMBER", width: 26, section: SECTION.POSITION, isIdentifier: true },
-  { key: "plantilla_id", label: "PLANTILLA ID", width: 10, section: SECTION.POSITION, isIdentifier: true },
-  { key: "item_number", label: "ITEM NO.", width: 10, section: SECTION.POSITION, isIdentifier: true },
-  { key: "plantilla_year", label: "PLANTILLA YEAR", width: 12, section: SECTION.POSITION },
+
   { key: "salary_grade", label: "SALARY GRADE", width: 12, section: SECTION.POSITION },
   { key: "position_level_name", label: "POSITION LEVEL", width: 16, section: SECTION.POSITION },
   { key: "position_level_code", label: "POSITION LEVEL CODE", width: 13, section: SECTION.POSITION, isIdentifier: true },

@@ -1,6 +1,7 @@
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
-import { downloadCSVFile, drawReportPDF } from "./exportFile.js";
+import { downloadCSVFile, drawReportPDF, savePDFBlob } from "./exportFile.js";
+import { mergePDFBlobs } from "./mergePDF.js";
 import { exportTemplatePDF } from "./exportTemplatePDF.js";
 import { cellXml, fetchTemplateBuffer, saveBytes } from "./templateXLSX.js";
 import { formatEmployeeName } from "./display.js";
@@ -8,6 +9,7 @@ import { formatTinDisplay } from "./tin.js";
 import { latestSuspension } from "./employeeRecord.js";
 import { exportFullDetailsXLSX } from "./exportXLSX.js";
 import { exportEmployeeDataOnlyXLSX } from "./exportEmployeeDataOnlyXLSX.js";
+import { buildServiceRecordPDF } from "./serviceRecordForm.js";
 import { showError } from "./toast.js";
 
 // ─────────────────────────────────────────────────────────────
@@ -86,9 +88,7 @@ const EMPLOYEE_FIELDS = [
   { key: "position_id", label: "Position ID", weight: 10, forceText: true, section: "Position Information" },
   { key: "position_code", label: "Position Code", weight: 12, forceText: true, section: "Position Information" },
   { key: "plantilla_item_no", label: "Plantilla Item No.", weight: 24, core: true, forceText: true, section: "Position Information" },
-  { key: "plantilla_id", label: "Plantilla ID", weight: 10, forceText: true, section: "Position Information" },
-  { key: "item_number", label: "Item No.", weight: 8, forceText: true, section: "Position Information" },
-  { key: "plantilla_year", label: "Plantilla Year", weight: 10, section: "Position Information" },
+
   { key: "salary_grade", label: "Salary Grade", weight: 9, core: true, section: "Position Information" },
   { key: "position_level_name", label: "Position Level", weight: 14, section: "Position Information" },
   { key: "position_level_code", label: "Position Level Code", weight: 12, forceText: true, section: "Position Information" },
@@ -128,8 +128,6 @@ export { EMPLOYEE_FIELDS, SECTION_ORDER };
 const EXPORTED_FIELDS = EMPLOYEE_FIELDS.filter(
   (field) => field.key !== "employee_id",
 );
-
-const FULL_FIELDS = EXPORTED_FIELDS;
 
 // Employee Data Only — exactly 8 columns matching the template order
 // "No." is a generated sequence number (not Employee ID).
@@ -270,14 +268,10 @@ function reportSubtitle() {
 // ─────────────────────────────────────────────────────────────
 // EMPLOYEE LIST EXPORTS (Employees page)
 //
-// Two report types × two formats, all driven by FULL_FIELDS / CORE_FIELDS:
+// Two report types, all driven by the field catalog:
 //   "full" → section-based Full Details report (every field)
 //   "core" → compact roster table (Employee Data Only)
 // ─────────────────────────────────────────────────────────────
-
-function listFields(variant) {
-  return variant === "core" ? CORE_FIELDS : FULL_FIELDS;
-}
 
 function listFileName(variant, ext) {
   const stem = variant === "core" ? "employees-data" : "employees-full-details";
@@ -313,8 +307,7 @@ export function exportEmployeeListCSV(employees = [], variant = "core") {
 // single-employee Profile document.
 //
 // The employee id is not printed: the printed record identifies the person by
-// name, and the id stays in the data exports (CSV, XLSX) where it is the
-// primary key.
+// name, and the id stays in the XLSX data export where it is the primary key.
 function sectionBlocks(employee) {
   return SECTION_ORDER.map((section) => {
     const fields = EXPORTED_FIELDS.filter((field) => field.section === section);
@@ -398,37 +391,6 @@ export function exportEmployeeListPDF(
 const serviceRecordsOf = (related) => related?.serviceRecords || [];
 const suspensionsOf = (related) => related?.suspensions || [];
 
-// Field,Value rows across every available employee field, followed by the
-// service-record and suspension ledgers (also as Field/Value rows).
-export function exportEmployeeProfileCSV(employee, related = {}) {
-  const rows = EXPORTED_FIELDS.map((field) => [
-    field.label,
-    csvCell(employee, field),
-  ]);
-
-  serviceRecordsOf(related).forEach((record, index) => {
-    const prefix = `Service Record ${index + 1} - `;
-    rows.push([`${prefix}Date From`, rawString(record.date_from)]);
-    rows.push([`${prefix}Date To`, record.date_to ? rawString(record.date_to) : "Present"]);
-    rows.push([`${prefix}Designation`, rawString(record.designation)]);
-    rows.push([`${prefix}Employment Status`, rawString(record.status || record.employment_status_name)]);
-    rows.push([`${prefix}Monthly Salary`, rawString(record.salary)]);
-    rows.push([`${prefix}Station`, rawString(record.station || record.station_name)]);
-    rows.push([`${prefix}Leave Without Pay`, rawString(record.leave_without_pay)]);
-    rows.push([`${prefix}Original Appointment`, Number(record.is_original_appointment) ? "Yes" : ""]);
-    rows.push([`${prefix}Separation Cause`, rawString(record.separation_cause)]);
-  });
-
-  suspensionsOf(related).forEach((suspension, index) => {
-    const prefix = `Suspension ${index + 1} - `;
-    rows.push([`${prefix}Start Date`, rawString(suspension.start_date)]);
-    rows.push([`${prefix}End Date`, rawString(suspension.end_date)]);
-    rows.push([`${prefix}Remarks`, rawString(suspension.remarks)]);
-  });
-
-  downloadCSVFile(profileFileName(employee, "csv"), ["Field", "Value"], rows);
-}
-
 export function exportEmployeeProfilePDF(employee, related = {}) {
   const blocks = sectionBlocks(employee);
 
@@ -492,13 +454,46 @@ export function exportEmployeeProfilePDF(employee, related = {}) {
   });
 }
 
-// One employee → profile document in either format. Shared by the profile
-// page header and the employees-list context menu.
-export function exportEmployeeRecord(employee, related = {}, format = "csv") {
-  if (!employee) return undefined;
-  if (format === "pdf") return exportEmployeeProfilePDF(employee, related);
-  exportEmployeeProfileCSV(employee, related);
-  return undefined;
+// All Data, PDF: the three profile documents joined in order — Personal
+// Information, the official Service Record form, then the Suspension
+// Records document. Each keeps its own layout, so the file opens as that
+// document's pages back to back rather than as one re-flowed report.
+export async function exportEmployeeProfileAllDataPDF(
+  employee,
+  related = {},
+  { save = true, details = null, templateBytes = {} } = {},
+) {
+  const personal = await exportEmployeePersonalPDF(employee, {
+    save: false,
+    templateBytes: templateBytes.personal ?? null,
+  });
+
+  const serviceRecords = await exportEmployeeServiceRecordsPDF(
+    employee,
+    related.serviceRecords || [],
+    {
+      save: false,
+      details,
+      templateBytes: templateBytes.service ?? null,
+    },
+  );
+
+  const suspensions = await exportEmployeeSuspensionRecordsPDF(
+    employee,
+    related.suspensions || [],
+    {
+      save: false,
+      templateBytes: templateBytes.suspension ?? null,
+    },
+  );
+
+  const blob = await mergePDFBlobs([personal, serviceRecords, suspensions]);
+
+  if (save) {
+    await savePDFBlob(blob, profileFileName(employee, "pdf"));
+  }
+
+  return blob;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -525,8 +520,7 @@ const PERSONAL_SECTION_FIELDS = [
   { key: "salary_grade", label: "Salary Grade" },
   { key: "step", label: "Step" },
   { key: "plantilla_item_no", label: "Plantilla Item No." },
-  { key: "item_number", label: "Item No." },
-  { key: "plantilla_year", label: "Plantilla Year" },
+
   { key: "position_level_name", label: "Position Level" },
   { key: "p_pa_attribute", label: "P/A Attribute" },
   { key: "operating_unit_name", label: "Operating Unit" },
@@ -536,7 +530,7 @@ const PERSONAL_SECTION_FIELDS = [
   { key: "employment_type", label: "Employment Type" },
   { key: "employment_status_name", label: "Employment Status" },
   { key: "designation", label: "Designation" },
-  { key: "salary", label: "Monthly Salary", pdfFormat: money },
+  { key: "salary", label: "Annual Salary", pdfFormat: money },
   { key: "origin_appointment", label: "Original Appointment", pdfFormat: displayDate },
   { key: "last_promotion", label: "Last Promotion", pdfFormat: displayDate },
   { key: "last_promotion_designation", label: "Last Promotion Designation" },
@@ -587,29 +581,7 @@ export function csvFileRows({ letterhead = [], headers = [], rows = [] }) {
   return [...letterhead, headers, ...rows];
 }
 
-// The CSV content of the Personal export. The file and its preview are
-// built from this one function, so they can never drift apart.
-export async function personalCsvContent(employee, { letterhead = null } = {}) {
-  return {
-    letterhead: letterhead ?? (await loadCsvLetterhead()),
-    headers: ["Field", "Value"],
-    rows: PERSONAL_SECTION_FIELDS.map((field) => [
-      field.label,
-      csvCell(employee, field),
-    ]),
-  };
-}
-
-export async function exportEmployeePersonalCSV(employee) {
-  const content = await personalCsvContent(employee);
-  downloadCSVFile(
-    personalFileName(employee, "csv"),
-    [],
-    csvFileRows(content)
-  );
-}
-
-const PERSONAL_XLSX_TEMPLATE_NAME = "Export-template-with-header.csv.xlsx";
+export const PERSONAL_XLSX_TEMPLATE_NAME = "Export-template-with-header.csv.xlsx";
 const PERSONAL_XLSX_SHEET_PATH = "xl/worksheets/sheet1.xml";
 const PERSONAL_XLSX_STYLES_PATH = "xl/styles.xml";
 const PERSONAL_XLSX_HEADER_ROW = 10;
@@ -623,6 +595,17 @@ const PERSONAL_XLSX_COLUMNS = ["D", "E", "F", "G", "H", "I", "J", "K", "L"];
 // the Contract of Service document has two of them.
 const isSectionRow = (row) =>
   typeof row === "object" && row !== null && "section" in row;
+
+// A table row carries its own cells instead of a label/value pair:
+//   { table: [headers] } → a header row
+//   { row: [values] }    → a data row
+// Tables write one cell per value (no merges), so a ledger keeps its own
+// columns under the letterhead.
+const isTableRow = (row) =>
+  typeof row === "object" &&
+  row !== null &&
+  !Array.isArray(row) &&
+  ("table" in row || "row" in row);
 
 const personalXlsxRows = (employee) => [
   { section: "PERSONAL INFORMATION" },
@@ -708,10 +691,28 @@ function appendPersonalXlsxStyles(stylesXml) {
   return { stylesXml: updated.stylesXml, styleIds };
 }
 
+// One table row's cells, starting at D: the header row takes the bold label
+// style, the data rows the plain value style, and the first/last cell of the
+// row close the table's edges.
+function tableRowCells(row, rowNumber, styleIds) {
+  const values = row.table ?? row.row ?? [];
+  const styleSet = row.table ? styleIds.label : styleIds.value;
+
+  return values.map((value, index) => {
+    const edge = index === 0 ? 0 : index === values.length - 1 ? 2 : 1;
+    return cellXml(
+      `${PERSONAL_XLSX_COLUMNS[index]}${rowNumber}`,
+      styleSet[edge],
+      value,
+    );
+  });
+}
+
 // Fill the existing template's blank area below its letterhead. Raw XML
 // editing preserves the workbook's images, merges and formatting.
-// The row list decides the document: the employee personal information and
-// the contract of service documents share this one builder.
+// The row list decides the document: the employee personal information, the
+// contract of service and the profile's All Data documents share this one
+// builder.
 export async function buildXLSXTable(templateBytes, rows) {
   const zip = await JSZip.loadAsync(templateBytes);
   const sheetFile = zip.file(PERSONAL_XLSX_SHEET_PATH);
@@ -727,35 +728,39 @@ export async function buildXLSXTable(templateBytes, rows) {
   const tableRows = rows.map((row, index) => {
     const rowNumber = PERSONAL_XLSX_HEADER_ROW + index;
     const isSection = isSectionRow(row);
-    const cells = PERSONAL_XLSX_COLUMNS.map((column, columnIndex) => {
-      const edge = columnIndex === 0
-        ? 0
-        : columnIndex === PERSONAL_XLSX_COLUMNS.length - 1
-          ? 2
-          : 1;
-      if (isSection) {
-        return cellXml(
-          `${column}${rowNumber}`,
-          styleIds.section[edge],
-          column === "D" ? row.section : "",
-        );
-      }
+    const cells = isTableRow(row)
+      ? tableRowCells(row, rowNumber, styleIds)
+      : PERSONAL_XLSX_COLUMNS.map((column, columnIndex) => {
+          const edge = columnIndex === 0
+            ? 0
+            : columnIndex === PERSONAL_XLSX_COLUMNS.length - 1
+              ? 2
+              : 1;
+          if (isSection) {
+            return cellXml(
+              `${column}${rowNumber}`,
+              styleIds.section[edge],
+              column === "D" ? row.section : "",
+            );
+          }
 
-      const groupColumn = columnIndex < 3 ? columnIndex : columnIndex - 3;
-      const groupLength = columnIndex < 3 ? 3 : 6;
-      const groupEdge = groupColumn === 0 ? 0 : groupColumn === groupLength - 1 ? 2 : 1;
-      const cellKind = columnIndex < 3 ? "label" : "value";
-      const value = column === "D" ? row[0] : column === "G" ? row[1] : "";
-      return cellXml(
-        `${column}${rowNumber}`,
-        styleIds[cellKind][groupEdge],
-        value,
-      );
-    });
+          const groupColumn = columnIndex < 3 ? columnIndex : columnIndex - 3;
+          const groupLength = columnIndex < 3 ? 3 : 6;
+          const groupEdge = groupColumn === 0 ? 0 : groupColumn === groupLength - 1 ? 2 : 1;
+          const cellKind = columnIndex < 3 ? "label" : "value";
+          const value = column === "D" ? row[0] : column === "G" ? row[1] : "";
+          return cellXml(
+            `${column}${rowNumber}`,
+            styleIds[cellKind][groupEdge],
+            value,
+          );
+        });
     return `<row r="${rowNumber}" spans="4:12">${cells.join("")}</row>`;
   });
   const merges = rows
     .map((row, index) => {
+      if (isTableRow(row)) return "";
+
       const rowNumber = PERSONAL_XLSX_HEADER_ROW + index;
       return isSectionRow(row)
         ? `<mergeCell ref="D${rowNumber}:L${rowNumber}"/>`
@@ -790,7 +795,7 @@ export async function buildPersonalXLSX(templateBytes, employee) {
   return buildXLSXTable(templateBytes, personalXlsxRows(employee));
 }
 
-async function personalXlsxVisual(zip, worksheet, rowCount) {
+export async function xlsxLetterheadVisual(zip, worksheet, rowCount) {
   const drawing = await zip.file("xl/drawings/drawing1.xml")?.async("string");
   const relationships = await zip
     .file("xl/drawings/_rels/drawing1.xml.rels")
@@ -882,7 +887,7 @@ export async function xlsxTablePreview(rows, { templateBytes = null } = {}) {
   const workbook = XLSX.read(bytes, { type: "array" });
   const name = workbook.SheetNames[0];
   const worksheet = workbook.Sheets[name];
-  const visual = await personalXlsxVisual(zip, worksheet, rows.length);
+  const visual = await xlsxLetterheadVisual(zip, worksheet, rows.length);
 
   return {
     visual: {
@@ -929,6 +934,7 @@ export function exportEmployeePersonalPDF(
     fileName: personalFileName(employee, "pdf"),
     save,
     templateBytes,
+    topMargin: 725,
   });
 }
 
@@ -1061,136 +1067,30 @@ export async function contractXlsxPreview(record, { templateBytes = null } = {})
   return xlsxTablePreview(contractXlsxRows(record), { templateBytes });
 }
 
-// Service Records — mirrors the official template column structure
-// (service-record-template-csv.csv): one "Separation - Date/Cause" column,
-// never a hand-joined "/" of date plus cause.
-const SERVICE_RECORD_HEADERS = [
-  "Services - From",
-  "Services - To",
-  "Record of Appointment - Designation",
-  "Record of Appointment - Status",
-  "Record of Appointment - Salary",
-  "Office Entity/Division - Station / Place of Assignment",
-  "L/V Abs - W/O Pay",
-  "Separation - Date/Cause",
-];
-
-// Same value mapping the Service Record table/XLSX uses: the Original
-// Appointment marker or the stored separation cause.
-const serviceRecordRow = (record) => [
-  record.date_from || "",
-  record.date_to ? record.date_to : "Present",
-  record.designation || "",
-  record.status || record.employment_status_name || "",
-  record.salary ?? "",
-  record.station || record.station_name || "",
-  record.leave_without_pay || "None",
-  Number(record.is_original_appointment) ? "Original Appointment" : (record.separation_cause || ""),
-];
-
-// The CSV content of the Service Record export — the file and its
-// preview come from this one function.
-export async function serviceRecordCsvContent(
-  serviceRecords = [],
-  { letterhead = null } = {}
-) {
-  return {
-    letterhead: letterhead ?? (await loadCsvLetterhead()),
-    headers: SERVICE_RECORD_HEADERS,
-    rows: serviceRecords.map(serviceRecordRow),
-  };
-}
-
-export async function exportEmployeeServiceRecordsCSV(employee, serviceRecords = []) {
-  const content = await serviceRecordCsvContent(serviceRecords);
-  downloadCSVFile(serviceRecordFileName(employee, "csv"), [], csvFileRows(content));
-}
-
-export function exportEmployeeServiceRecordsPDF(
+// The official Service Record form: the template PDF with the record's
+// details written into its blanks. `details` are the values the HR officer
+// may have edited before exporting.
+export async function exportEmployeeServiceRecordsPDF(
   employee,
   serviceRecords = [],
-  { save = true, templateBytes = null } = {}
+  { save = true, templateBytes = null, details = null } = {}
 ) {
-  const blocks = [];
-  const name = formatEmployeeName(employee) || employee?.full_name || `Employee ${employee?.employee_id ?? ""}`.trim();
+  const blob = await buildServiceRecordPDF(
+    employee,
+    serviceRecords,
+    details || {},
+    { templateBytes },
+  );
 
-  blocks.push({
-    kind: "fields",
-    title: "Employee",
-    fields: [
-      { label: "Name", value: name },
-      { label: "Position", value: employee?.position_title ?? "—" },
-      { label: "Plantilla Item No.", value: employee?.plantilla_item_no ?? "—" },
-    ],
-  });
-
-  if (serviceRecords.length) {
-    blocks.push({
-      kind: "table",
-      title: "Service Record History",
-      headers: SERVICE_RECORD_HEADERS,
-      colWeights: [22, 22, 42, 26, 26, 42, 24, 30],
-      rows: serviceRecords.map((record) => [
-        displayDate(record.date_from),
-        record.date_to ? displayDate(record.date_to) : "Present",
-        record.designation || "—",
-        record.status || record.employment_status_name || "—",
-        money(record.salary),
-        record.station || record.station_name || "—",
-        record.leave_without_pay || "None",
-        Number(record.is_original_appointment) ? "Original Appointment" : (record.separation_cause || "—"),
-      ]),
-    });
-  } else {
-    blocks.push({
-      kind: "fields",
-      title: "Service Record History",
-      fields: [{ label: "Service Records", value: "No service records on file." }],
-    });
+  if (save) {
+    await savePDFBlob(blob, serviceRecordFileName(employee, "pdf"));
   }
 
-  return exportTemplatePDF({
-    blocks,
-    title: "Employee Service Records",
-    subject: "Employee Service Records",
-    fileName: serviceRecordFileName(employee, "pdf"),
-    save,
-    templateBytes,
-  });
+  return blob;
 }
 
 // Suspension Records
 const SUSPENSION_HEADERS = ["No.", "Start Date", "End Date", "Remarks", "Status"];
-
-// The CSV content of the Suspension export — the file and its preview
-// come from this one function.
-export async function suspensionCsvContent(
-  suspensionRecords = [],
-  { letterhead = null } = {}
-) {
-  return {
-    letterhead: letterhead ?? (await loadCsvLetterhead()),
-    headers: SUSPENSION_HEADERS,
-    rows: suspensionRecords.map((suspension, index) => [
-      index + 1,
-      suspension.start_date || "",
-      suspension.end_date || "",
-      suspension.remarks || "",
-      suspension.status || "",
-    ]),
-  };
-}
-
-export async function exportEmployeeSuspensionRecordsCSV(employee, suspensionRecords = []) {
-  const content = await suspensionCsvContent(suspensionRecords);
-  // The header row stays part of the rows (as it always was) so the file
-  // is byte-identical to what the system exported before.
-  downloadCSVFile(
-    suspensionRecordsFileName(employee, "csv"),
-    [],
-    csvFileRows(content)
-  );
-}
 
 export function exportEmployeeSuspensionRecordsPDF(
   employee,
@@ -1204,7 +1104,6 @@ export function exportEmployeeSuspensionRecordsPDF(
     kind: "fields",
     title: "Employee",
     fields: [
-      { label: "Employee ID", value: employee?.employee_id ?? "—" },
       { label: "Name", value: name },
       { label: "Position", value: employee?.position_title ?? "—" },
       { label: "Plantilla Item No.", value: employee?.plantilla_item_no ?? "—" },
@@ -1248,22 +1147,28 @@ export { exportFullDetailsXLSX, exportEmployeeDataOnlyXLSX };
 // ─────────────────────────────────────────────────────────────
 // PROFILE EXPORT PREVIEW METADATA
 //
-// One entry per profile tab: the label shown on the Export button and
-// the formats the preview modal offers. Suspensions have no XLSX
-// export, so that list stops at CSV.
+// One entry per document the profile can export, in the order the Export
+// dropdown lists them: the whole record first, then each section. A section
+// with no XLSX export offers PDF only; "All Data" is the combined profile
+// document (every field plus the service and suspension ledgers) in both
+// PDF and XLSX.
 // ─────────────────────────────────────────────────────────────
 
 export const PROFILE_EXPORT_OPTIONS = {
+  all: {
+    label: "All Data",
+    formats: ["pdf", "xlsx"],
+  },
   personal: {
-    label: "Export Personal Information",
-    formats: ["pdf", "csv", "xlsx"],
+    label: "Personal Information",
+    formats: ["pdf", "xlsx"],
   },
   history: {
-    label: "Export Service Records",
-    formats: ["pdf", "csv", "xlsx"],
+    label: "Service Record",
+    formats: ["pdf", "xlsx"],
   },
   suspension: {
-    label: "Export Suspension Records",
-    formats: ["pdf", "csv"],
+    label: "Suspension Records",
+    formats: ["pdf"],
   },
 };

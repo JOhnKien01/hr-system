@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import {
   Archive,
   Trash2,
@@ -7,6 +8,7 @@ import {
   ArrowLeft,
   FolderOpen,
   Award,
+  ChevronDown,
 } from "lucide-react";
 import { PROFILE_EXPORT_OPTIONS } from "../utils/employeeExport";
 
@@ -15,7 +17,6 @@ import { PROFILE_EXPORT_OPTIONS } from "../utils/employeeExport";
 // the page passes actionsDisabled so Delete / Promote can't fire.
 export default function ProfileHeader({
   employee,
-  activeTab,
   onPromote,
   onStepIncrement,
   onDelete,
@@ -29,7 +30,42 @@ export default function ProfileHeader({
   promoteDisabled = false,
   backToEmployees,
 }) {
-  const exportOptions = PROFILE_EXPORT_OPTIONS[activeTab];
+  // The Export control opens a list of the documents that can be exported:
+  // all data first, then each section of the profile.
+  const [exportOpen, setExportOpen] = useState(false);
+  const exportMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!exportOpen) return undefined;
+
+    function handleClickOutside(event) {
+      if (
+        exportMenuRef.current &&
+        !exportMenuRef.current.contains(event.target)
+      ) {
+        setExportOpen(false);
+      }
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setExportOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [exportOpen]);
+
+  const handleExportPick = (target) => {
+    setExportOpen(false);
+    onOpenExport?.(target);
+  };
 
   const getInitials = () => {
     const first = (employee?.firstName || "").trim();
@@ -93,18 +129,38 @@ export default function ProfileHeader({
               <span>Promote</span>
             </button>
 
-            {exportOptions && (
-              <div className="profile-export-menu">
-                <button
-                  type="button"
-                  className="profile-export-trigger"
-                  onClick={onOpenExport}
-                >
-                  <Download size={15} />
-                  <span>{exportOptions.label}</span>
-                </button>
-              </div>
-            )}
+            <div className="profile-export-menu" ref={exportMenuRef}>
+              <button
+                type="button"
+                className="profile-export-trigger"
+                aria-haspopup="menu"
+                aria-expanded={exportOpen}
+                onClick={() => setExportOpen((open) => !open)}
+              >
+                <Download size={15} />
+                <span>Export</span>
+                <ChevronDown
+                  size={14}
+                  className={`profile-export-chevron${exportOpen ? " open" : ""}`}
+                />
+              </button>
+
+              {exportOpen && (
+                <div className="profile-export-menu-panel" role="menu" aria-label="Export">
+                  {Object.entries(PROFILE_EXPORT_OPTIONS).map(([target, option]) => (
+                    <button
+                      key={target}
+                      type="button"
+                      role="menuitem"
+                      className="profile-export-menu-item"
+                      onClick={() => handleExportPick(target)}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <button
               type="button"

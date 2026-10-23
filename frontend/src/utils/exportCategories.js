@@ -22,11 +22,6 @@ export function buildExportCategories({ scopeNote, serviceRecordAvailable }) {
       description: `Compact roster of the ${scopeNote}`,
       items: [
         {
-          key: "csv",
-          label: "CSV",
-          hint: "One row per employee, template header",
-        },
-        {
           key: "pdf",
           label: "PDF",
           hint: "Roster table, landscape",
@@ -43,11 +38,6 @@ export function buildExportCategories({ scopeNote, serviceRecordAvailable }) {
       label: "Full Employee Data",
       description: `Every available field of the ${scopeNote}`,
       items: [
-        {
-          key: "csv",
-          label: "CSV",
-          hint: "All fields, one row per employee",
-        },
         {
           key: "pdf",
           label: "PDF",
@@ -68,11 +58,6 @@ export function buildExportCategories({ scopeNote, serviceRecordAvailable }) {
         : "Select a single employee to export their Service Record",
       disabled: !serviceRecordAvailable,
       items: [
-        {
-          key: "csv",
-          label: "CSV",
-          hint: "Service record rows, template column layout",
-        },
         {
           key: "pdf",
           label: "PDF",

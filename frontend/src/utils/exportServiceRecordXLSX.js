@@ -5,30 +5,29 @@ import { cellXml, fetchTemplateBuffer, saveBytes, wrapLines } from "./templateXL
 import { showError } from "./toast.js";
 
 // Service Record export, built by filling the official template
-// (public/templates/service-record-template.xlsx): everything about the look
+// (public/templates/Service_Record-1.xlsx): everything about the look
 // (logos, merges, fonts, borders, certification block) comes from the
-// template — only the white cells below are written per employee.
+// template — only the white cells are written per employee.
 //
-// Cell map:
-//   B10 family name · D10 given name · F10 middle name · B13 date of birth
-//   D13 place of birth (not stored by the app → left blank)
-//   rows 22–61 record rows (A From, B To, C Designation, D Status, E Salary,
-//   F Station, G W/O Pay, H Date/Cause) · row 62 note · rows 64–69 certification
+// Cell map (read off the template):
+//   B11 family name · D11 given name · F11 middle name
+//   B14 date of birth · D14 place of birth
+//   rows 22–40 record rows (A From, B To, C Designation, D Status, E Salary,
+//   F Station, G W/O Pay, H Date/Cause) · row 41 note · row 44 certified
+//   correct · B47 date · E47 signatory · E48 signatory position
 
 const SHEET_PATH = "xl/worksheets/sheet1.xml";
-const TEMPLATE_NAME = "service-record-template.xlsx";
+export const SERVICE_RECORD_TEMPLATE_NAME = "Service_Record-1.xlsx";
 
 const FIRST_ROW = 22;
-const LAST_ROW = 61;
+const LAST_ROW = 40;
 const NOTE_ROW = LAST_ROW + 1;
 const COLS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 
 // The record table inside the template: row 21 holds the column headers,
-// rows 22-61 hold the records. The preview shows exactly this block.
+// rows 22-40 hold the records. The preview shows exactly this block.
 export const SERVICE_RECORD_HEADER_ROW = FIRST_ROW - 1;
 export const SERVICE_RECORD_FIRST_ROW = FIRST_ROW;
-// Style of the template's example record cells (Times 12, centered, wrapped, bordered).
-const RECORD_STYLE = 33;
 const CHARS_PER_LINE = 12;
 const LINE_HEIGHT = 15.75;
 
@@ -41,9 +40,17 @@ function setCell(xml, ref, text) {
   return xml.replace(pattern, () => cellXml(ref, style, text));
 }
 
-const recordRowXml = (rowNum, values) => {
+// The style of an existing template cell, so a written value keeps the
+// template's own look.
+function styleOfCell(xml, ref) {
+  const match = new RegExp(`<c r="${ref}"([^>]*?)(?:/>|>[\\s\\S]*?</c>)`).exec(xml);
+  if (!match) return "0";
+  return /\ss="(\d+)"/.exec(match[1])?.[1] ?? "0";
+}
+
+const recordRowXml = (rowNum, values, style) => {
   const lines = Math.max(1, ...values.map((value) => wrapLines(value, CHARS_PER_LINE)));
-  const cells = COLS.map((col, i) => cellXml(`${col}${rowNum}`, RECORD_STYLE, values[i])).join("");
+  const cells = COLS.map((col, i) => cellXml(`${col}${rowNum}`, style, values[i])).join("");
   return `<row r="${rowNum}" ht="${lines * LINE_HEIGHT}" customHeight="1">${cells}</row>`;
 };
 
@@ -58,7 +65,13 @@ function shiftRowsDown(xml, by) {
       const cells = inner.replace(/<c r="([A-Z]+\d+)"/g, (_, ref) => `<c r="${shiftRef(ref)}"`);
       return `<row r="${Number(r) + by}"${attrs}>${cells}</row>`;
     })
-    .replace(/<mergeCell ref="([A-Z]+\d+):([A-Z]+\d+)"\/>/g, (_, a, b) => `<mergeCell ref="${shiftRef(a)}:${shiftRef(b)}"/>`);
+    .replace(/<mergeCell ref="([A-Z]+\d+):([A-Z]+\d+)"\/>/g, (_, a, b) => `<mergeCell ref="${shiftRef(a)}:${shiftRef(b)}"/>`)
+    // The sheet's dimension has to grow with it, or the moved rows fall
+    // outside it and are dropped when the workbook is read back.
+    .replace(
+      /<dimension ref="([A-Z]+\d+):([A-Z]+)(\d+)"/,
+      (_, start, column, row) => `<dimension ref="${start}:${column}${Number(row) + by}"`,
+    );
 }
 
 const salaryText = (value) => {
@@ -83,15 +96,32 @@ const recordValues = (record, index, lastOpenIndex) => [
 ];
 
 // Pure builder (no fetch/DOM) so it can be verified in Node. Returns the new .xlsx bytes.
-export async function buildServiceRecordXLSX(templateBuffer, employee, records = []) {
+// `details` are the values the HR officer may have edited before exporting —
+// they override the name and date of birth the record carries.
+export async function buildServiceRecordXLSX(templateBuffer, employee, records = [], details = null) {
   const zip = await JSZip.loadAsync(templateBuffer);
   let xml = await zip.file(SHEET_PATH).async("string");
 
-  xml = setCell(xml, "B10", employee?.last_name ?? "");
-  xml = setCell(xml, "D10", employee?.first_name ?? "");
-  xml = setCell(xml, "F10", employee?.middle_name ?? "");
-  xml = setCell(xml, "B13", formatDisplayDate(employee?.date_of_birth));
-  xml = setCell(xml, "D13", "");
+  const values = details || {};
+  xml = setCell(xml, "B11", values.familyName ?? employee?.last_name ?? "");
+  xml = setCell(xml, "D11", values.givenName ?? employee?.first_name ?? "");
+  xml = setCell(xml, "F11", values.middleName ?? employee?.middle_name ?? "");
+  xml = setCell(xml, "B14", formatDisplayDate(values.dateOfBirth ?? employee?.date_of_birth));
+  xml = setCell(xml, "D14", values.placeOfBirth ?? "");
+
+  // The certification block: the date on the left, the signatory on the right.
+  if (values.certificationDate) {
+    xml = setCell(xml, "B47", values.certificationDate);
+  }
+  if (values.signatoryName) {
+    xml = setCell(xml, "E47", values.signatoryName);
+  }
+  if (values.signatoryPosition) {
+    xml = setCell(xml, "E48", values.signatoryPosition);
+  }
+
+  // The record rows take the style of the template's own empty row.
+  const recordStyle = styleOfCell(xml, `A${FIRST_ROW}`);
 
   const list = records ?? [];
   const extra = Math.max(0, list.length - (LAST_ROW - FIRST_ROW + 1));
@@ -102,7 +132,11 @@ export async function buildServiceRecordXLSX(templateBuffer, employee, records =
   // Always rewrite the first row so the template's sample record is cleared.
   for (let i = 0; i < Math.max(list.length, 1); i++) {
     const rowNum = FIRST_ROW + i;
-    const row = recordRowXml(rowNum, list[i] ? recordValues(list[i], i, lastOpenIndex) : Array(8).fill(""));
+    const row = recordRowXml(
+      rowNum,
+      list[i] ? recordValues(list[i], i, lastOpenIndex) : Array(8).fill(""),
+      recordStyle,
+    );
     if (rowNum <= LAST_ROW) xml = xml.replace(rowPattern(rowNum), () => row);
     else overflow += row;
   }
@@ -114,14 +148,18 @@ export async function buildServiceRecordXLSX(templateBuffer, employee, records =
 
 const fileSafe = (text) => String(text ?? "").trim().replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, "_");
 
-export async function exportEmployeeServiceRecordsXLSX(employee, serviceRecords) {
+export async function exportEmployeeServiceRecordsXLSX(
+  employee,
+  serviceRecords,
+  { details = null } = {}
+) {
   if (!employee) {
     showError("No employee data available for export.", { key: "export" });
     return;
   }
   try {
-    const buffer = await fetchTemplateBuffer(TEMPLATE_NAME);
-    const built = await buildServiceRecordXLSX(buffer, employee, serviceRecords);
+    const buffer = await fetchTemplateBuffer(SERVICE_RECORD_TEMPLATE_NAME);
+    const built = await buildServiceRecordXLSX(buffer, employee, serviceRecords, details);
 
     const name = [fileSafe(employee.first_name), fileSafe(employee.last_name)].filter(Boolean).join("_") || "Employee";
     saveBytes(built, `${name}_Service_Record.xlsx`);
@@ -140,10 +178,11 @@ export async function exportEmployeeServiceRecordsXLSX(employee, serviceRecords)
 export async function buildServiceRecordXLSXPreview(
   employee,
   serviceRecords = [],
-  { templateBytes = null } = {}
+  { templateBytes = null, details = null } = {}
 ) {
-  const buffer = templateBytes ?? (await fetchTemplateBuffer(TEMPLATE_NAME));
-  const built = await buildServiceRecordXLSX(buffer, employee, serviceRecords);
+  const buffer =
+    templateBytes ?? (await fetchTemplateBuffer(SERVICE_RECORD_TEMPLATE_NAME));
+  const built = await buildServiceRecordXLSX(buffer, employee, serviceRecords, details);
   const workbook = XLSX.read(built, { type: "array" });
 
   return {
