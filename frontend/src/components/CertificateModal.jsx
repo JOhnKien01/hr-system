@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Award, CalendarDays, X } from "lucide-react";
 import { buildCOE, downloadCOE, createCertificateValues, properCaseName, formatThousands } from "../utils/generateCOE";
+import { showError } from "../utils/toast";
 import SelectDropdown from "./SelectDropdown";
 
 import "../styles/components/CertificateModal.css";
@@ -130,7 +131,9 @@ export default function CertificateModal({ initialValues, onClose }) {
       onClose();
     } catch (error) {
       console.error("COE generation failed:", error);
-      alert("Unable to generate the certificate. Please try again.");
+      showError("Unable to generate the certificate. Please try again.", {
+        key: "certificate",
+      });
     } finally {
       setIsDownloading(false);
     }

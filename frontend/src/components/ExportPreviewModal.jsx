@@ -7,6 +7,7 @@ import {
   toggleAllFiltered,
   toggleEmployee,
 } from "../utils/employeeSelection";
+import { showError, showSuccess } from "../utils/toast";
 
 // The modal chrome (overlay, frame, preview pane, buttons) is the
 // certificate modal's own CSS — both modals must look the same.
@@ -378,10 +379,11 @@ export default function ExportPreviewModal({
 
     try {
       await handler();
+      showSuccess(`${current.label} export ready.`, { key: "export" });
       onClose();
     } catch (error) {
       console.error("Export failed:", error);
-      alert("Unable to export. Please try again.");
+      showError("Unable to export. Please try again.", { key: "export" });
     } finally {
       setIsDownloading(false);
     }

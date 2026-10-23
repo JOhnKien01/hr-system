@@ -20,6 +20,7 @@ import {
   exportEmployeeListCSV,
   exportEmployeeListPDF,
 } from "../src/utils/employeeExport.js";
+import { subscribeToasts } from "../src/utils/toast.js";
 import {
   FULL_DETAILS_COLUMNS,
   buildFullDetailsXLSX,
@@ -347,19 +348,21 @@ test("the exports cover only the employees that were picked", async () => {
 });
 
 test("an empty export says so instead of writing a blank document", () => {
-  const alerts = [];
-  const original = globalThis.alert;
-  globalThis.alert = (message) => alerts.push(message);
+  // Both exports report through the toast channel; each call emits its own
+  // toast (same key, so it replaces the previous one in the store).
+  const seen = new Set();
+  const unsubscribe = subscribeToasts((toasts) => {
+    for (const toast of toasts) {
+      if (/No employee data/.test(toast.message)) seen.add(toast.id);
+    }
+  });
 
   try {
     exportEmployeeListCSV([], "full");
     exportEmployeeListPDF([], "full", { save: false });
   } finally {
-    globalThis.alert = original;
+    unsubscribe();
   }
 
-  assert.equal(alerts.length, 2, "both exports must report the empty list");
-  for (const message of alerts) {
-    assert.match(message, /No employee data/);
-  }
+  assert.equal(seen.size, 2, "both exports must report the empty list");
 });
