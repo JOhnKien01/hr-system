@@ -580,7 +580,7 @@
 
 
 /* =========================================================
-   PROFILE SOLO EXPORT BUTTONS (CSV / PDF)
+   PROFILE SOLO EXPORT BUTTONS (PDF / XLSX)
    Outlined pills above the Promote stack — secondary action.
 ========================================================= */
 
@@ -774,7 +774,7 @@
 .profile-export-menu-item {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
 
     gap: 8px;
 
@@ -813,6 +813,16 @@
 .profile-export-menu-item svg {
     flex-shrink: 0;
     color: var(--primary-color);
+}
+
+.profile-export-chevron {
+    flex-shrink: 0;
+
+    transition: transform 0.2s ease;
+}
+
+.profile-export-chevron.open {
+    transform: rotate(180deg);
 }
 
 

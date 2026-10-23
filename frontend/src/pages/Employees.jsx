@@ -37,15 +37,11 @@ import ExportMenu from "../components/ExportMenu";
 import ExportPreviewModal from "../components/ExportPreviewModal";
 
 import {
-  employeeListCsvContent,
-  exportEmployeeListCSV,
   exportEmployeeListPDF,
-  exportEmployeeRecord,
-  exportEmployeeServiceRecordsCSV,
+  exportEmployeeProfilePDF,
   exportEmployeeServiceRecordsPDF,
   exportFullDetailsXLSX,
   exportEmployeeDataOnlyXLSX,
-  serviceRecordCsvContent,
 } from "../utils/employeeExport";
 
 import {
@@ -647,7 +643,7 @@ export default function EmployeesPage() {
   }, [filteredEmployees, sortConfig]);
 
   // ==========================================
-  // EXPORT (CSV / PDF / XLSX)
+  // EXPORT (PDF / XLSX)
   // ==========================================
 
   // Scope control: with rows selected the menu defaults to exporting exactly
@@ -688,8 +684,6 @@ export default function EmployeesPage() {
         } else {
           exportFullDetailsXLSX(list);
         }
-      } else {
-        exportEmployeeListCSV(list, variant);
       }
     } catch (error) {
       console.error("Export failed:", error);
@@ -806,25 +800,6 @@ export default function EmployeesPage() {
     serviceRecordDetails,
   ]);
 
-  // The CSV preview: the rows the CSV file is written from.
-  const buildExportPreviewCsv = useCallback(async () => {
-    if (exportPreview?.categoryId === "service") {
-      const { records } = await serviceRecordOf();
-      return serviceRecordCsvContent(records);
-    }
-
-    const employees =
-      exportPreview?.categoryId === "full"
-        ? selectedExportEmployees
-        : scopeEmployees;
-
-    const content = employeeListCsvContent(
-      employees,
-      exportPreview?.categoryId === "full" ? "full" : "core",
-    );
-    return { ...content, letterhead: [] };
-  }, [exportPreview, scopeEmployees, selectedExportEmployees, serviceRecordOf]);
-
   // The XLSX preview: the workbook's own cells.
   const buildExportPreviewXlsx = useCallback(async () => {
     if (exportPreview?.categoryId === "service") {
@@ -869,8 +844,6 @@ export default function EmployeesPage() {
         exportEmployeeServiceRecordsXLSX(employee, records, {
           details: serviceRecordDetails,
         });
-      } else {
-        exportEmployeeServiceRecordsCSV(employee, records);
       }
       return;
     }
@@ -898,7 +871,7 @@ export default function EmployeesPage() {
   // Solo export — fired from the per-row context menu. Loads the
   // employee's service-record + suspension history first so the file
   // contains everything related to them (like the profile export).
-  const handleExportEmployee = async (employee, format) => {
+  const handleExportEmployee = async (employee) => {
     const related = { serviceRecords: [], suspensions: [] };
     try {
       const [serviceRecords, suspensions] = await Promise.all([
@@ -910,7 +883,7 @@ export default function EmployeesPage() {
     } catch {
       // Falls back to the row data alone when history is unavailable.
     }
-    exportEmployeeRecord(employee, related, format);
+    exportEmployeeProfilePDF(employee, related);
   };
 
   // ==========================================
@@ -1239,11 +1212,9 @@ export default function EmployeesPage() {
                 formatHints={exportPreview.formatHints}
                 previewKey={previewKey}
                 buildPdf={buildExportPreviewPdf}
-                buildCsvPreview={buildExportPreviewCsv}
                 buildXlsxPreview={buildExportPreviewXlsx}
                 onDownload={{
                   pdf: () => downloadExportPreview("pdf"),
-                  csv: () => downloadExportPreview("csv"),
                   xlsx: () => downloadExportPreview("xlsx"),
                 }}
                 employeeSelection={

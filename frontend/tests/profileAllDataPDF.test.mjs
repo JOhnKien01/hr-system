@@ -1,0 +1,204 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  PDFArray,
+  PDFDocument,
+  PDFRawStream,
+  decodePDFRawStream,
+} from "pdf-lib";
+
+import {
+  exportEmployeePersonalPDF,
+  exportEmployeeProfileAllDataPDF,
+  exportEmployeeServiceRecordsPDF,
+  exportEmployeeSuspensionRecordsPDF,
+} from "../src/utils/employeeExport.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "Export-template.pdf"),
+);
+const SERVICE_RECORD_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "SERVICE RECORD-template.pdf"),
+);
+
+const EMPLOYEE = {
+  employee_id: "2024-0001",
+  full_name: "Juan Dela Cruz",
+  first_name: "Juan",
+  last_name: "Dela Cruz",
+  position_title: "Administrative Assistant",
+  employment_status_name: "Permanent",
+  salary_grade: "12",
+  tin: "123456789",
+};
+
+const SERVICE_RECORDS = [
+  {
+    date_from: "2020-01-06",
+    date_to: null,
+    designation: "Administrative Assistant",
+    status: "Permanent",
+    salary: 30000,
+    station: "Manila",
+    leave_without_pay: "None",
+    is_original_appointment: 1,
+    separation_cause: "",
+  },
+];
+
+const SUSPENSIONS = [
+  {
+    start_date: "2023-05-01",
+    end_date: "2023-05-15",
+    remarks: "Under investigation",
+    status: "Cleared",
+  },
+];
+
+const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
+
+// Every page text of a PDF, decoded from its content streams. pdf-lib writes
+// text as hex strings, so those are turned back into characters.
+async function pageText(doc, index) {
+  const page = doc.getPage(index);
+  const resolved = doc.context.lookup(page.node.Contents());
+  const refs = resolved instanceof PDFArray ? resolved.asArray() : [resolved];
+
+  let text = "";
+
+  for (const ref of refs) {
+    const stream = doc.context.lookup(ref);
+    if (!(stream instanceof PDFRawStream)) continue;
+
+    text += Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1");
+  }
+
+  return text.replace(/<([0-9A-Fa-f\s]+)>\s*Tj/g, (_, hex) => {
+    const clean = hex.replace(/\s+/g, "");
+    let out = "";
+    for (let i = 0; i < clean.length; i += 2) {
+      out += String.fromCharCode(parseInt(clean.slice(i, i + 2), 16));
+    }
+    return out;
+  });
+}
+
+const allPageText = async (doc) => {
+  const pages = [];
+  for (let index = 0; index < doc.getPageCount(); index += 1) {
+    pages.push(await pageText(doc, index));
+  }
+  return pages;
+};
+
+test("the All Data PDF is the three profile documents, page for page", async () => {
+  const personal = await exportEmployeePersonalPDF(EMPLOYEE, {
+    save: false,
+    templateBytes: TEMPLATE_BYTES,
+  });
+  const service = await exportEmployeeServiceRecordsPDF(
+    EMPLOYEE,
+    SERVICE_RECORDS,
+    { save: false, templateBytes: SERVICE_RECORD_TEMPLATE_BYTES },
+  );
+  const suspension = await exportEmployeeSuspensionRecordsPDF(
+    EMPLOYEE,
+    SUSPENSIONS,
+    { save: false, templateBytes: TEMPLATE_BYTES },
+  );
+
+  const personalPages = (await PDFDocument.load(await bytesOf(personal)))
+    .getPageCount();
+  const servicePages = (await PDFDocument.load(await bytesOf(service)))
+    .getPageCount();
+  const suspensionPages = (await PDFDocument.load(await bytesOf(suspension)))
+    .getPageCount();
+
+  const combined = await exportEmployeeProfileAllDataPDF(
+    EMPLOYEE,
+    { serviceRecords: SERVICE_RECORDS, suspensions: SUSPENSIONS },
+    {
+      save: false,
+      templateBytes: {
+        personal: TEMPLATE_BYTES,
+        service: SERVICE_RECORD_TEMPLATE_BYTES,
+        suspension: TEMPLATE_BYTES,
+      },
+    },
+  );
+
+  assert.ok(combined instanceof Blob);
+  assert.equal(combined.type, "application/pdf");
+
+  const head = new TextDecoder().decode(await combined.slice(0, 5).arrayBuffer());
+  assert.equal(head, "%PDF-");
+
+  const doc = await PDFDocument.load(await bytesOf(combined));
+  assert.equal(
+    doc.getPageCount(),
+    personalPages + servicePages + suspensionPages,
+    "no page may be dropped or duplicated",
+  );
+
+  const pages = await allPageText(doc);
+
+  // 1) The Personal Information document opens the file.
+  assert.ok(pages[0].includes("PERSONAL INFORMATION"));
+  assert.ok(pages[0].includes("Dela Cruz"));
+
+  // 2) The official Service Record form follows on its own pages.
+  const serviceStart = pages.findIndex((text) => text.includes("Date/Cause"));
+  assert.equal(
+    serviceStart,
+    personalPages,
+    "the service record must start right after the personal pages",
+  );
+  assert.ok(pages[serviceStart].includes("Assistant"));
+
+  // 3) The suspension document closes the file.
+  const suspensionStart = pages.findIndex((text) =>
+    text.includes("Under investigation"),
+  );
+  assert.equal(
+    suspensionStart,
+    personalPages + servicePages,
+    "the suspension records must start right after the service pages",
+  );
+  assert.ok(pages[suspensionStart].includes("SUSPENSION HISTORY"));
+
+  // The suspension document hides the employee id, exactly like the
+  // personal one: neither the label nor the value may be printed.
+  const suspensionText = pages.slice(suspensionStart).join("\n");
+  assert.ok(!suspensionText.includes("Employee ID"));
+  assert.ok(!suspensionText.includes(EMPLOYEE.employee_id));
+});
+
+test("an employee with no history still gets the service and suspension documents", async () => {
+  const combined = await exportEmployeeProfileAllDataPDF(
+    EMPLOYEE,
+    { serviceRecords: [], suspensions: [] },
+    {
+      save: false,
+      templateBytes: {
+        personal: TEMPLATE_BYTES,
+        service: SERVICE_RECORD_TEMPLATE_BYTES,
+        suspension: TEMPLATE_BYTES,
+      },
+    },
+  );
+
+  const doc = await PDFDocument.load(await bytesOf(combined));
+  const pages = await allPageText(doc);
+
+  assert.ok(doc.getPageCount() >= 3, "each document still takes a page");
+  assert.ok(pages[0].includes("PERSONAL INFORMATION"));
+  assert.ok(pages.some((text) => text.includes("Date/Cause")));
+  assert.ok(
+    pages.some((text) => text.includes("No suspension records on file")),
+  );
+});

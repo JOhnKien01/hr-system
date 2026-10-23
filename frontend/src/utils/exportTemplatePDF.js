@@ -140,10 +140,11 @@ function wrapText(text, maxWidth, font, size) {
  */
 export async function buildExportPDF(
   blocks = [],
-  { templateBytes = null, title = "", subject = "", compact = false } = {}
+  { templateBytes = null, title = "", subject = "", compact = false, topMargin = null } = {}
 ) {
   const bytes = templateBytes ?? (await fetchExportTemplateBytes());
   const density = compact ? DENSITY.compact : DENSITY.normal;
+  const topY = topMargin ?? MARGIN.top;
 
   const pdfDoc = await PDFDocument.load(bytes);
 
@@ -159,14 +160,14 @@ export async function buildExportPDF(
 
   const pages = [pdfDoc.getPage(0)];
   let page = pages[0];
-  let y = MARGIN.top;
+  let y = topY;
 
   const addPage = async () => {
     const [copied] = await pdfDoc.copyPages(letterhead, [0]);
     pdfDoc.addPage(copied);
     pages.push(copied);
     page = copied;
-    y = MARGIN.top;
+    y = topY;
   };
 
   // A section band: the dark bar with the section's name. `uppercase` is
@@ -450,6 +451,7 @@ export async function exportTemplatePDF({
   save = true,
   templateBytes = null,
   compact = false,
+  topMargin = null,
 }) {
   const bytes = templateBytes ?? (await fetchExportTemplateBytes());
   const blob = await buildExportPDF(blocks, {
@@ -457,6 +459,7 @@ export async function exportTemplatePDF({
     title,
     subject,
     compact,
+    topMargin,
   });
 
   if (save) {

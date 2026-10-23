@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { Archive, Trash2, UserX, Download, FileSignature, CheckSquare } from "lucide-react";
+import { Archive, Trash2, UserX, FileSignature, CheckSquare } from "lucide-react";
 
 import EmployeeRow, { CheckboxCheckIcon } from "./EmployeeRow";
 
@@ -257,9 +257,7 @@ export default function EmployeeTable({
   // EXPORT FROM CONTEXT MENU
   // ==========================================
 
-  const handleContextExport = (
-    format
-  ) => {
+  const handleContextExport = () => {
 
     const employee =
       contextMenu?.employee;
@@ -274,8 +272,7 @@ export default function EmployeeTable({
 
 
     onExport?.(
-      employee,
-      format
+      employee
     );
 
   };
@@ -709,32 +706,12 @@ export default function EmployeeTable({
           <div className="context-menu-divider" />
 
 
-          {/* EXPORT CSV */}
-
-          <button
-            type="button"
-            onClick={() =>
-              handleContextExport("csv")
-            }
-          >
-
-            <span className="context-menu-icon">
-              <Download size={15} />
-            </span>
-
-            <span>
-              Export CSV
-            </span>
-
-          </button>
-
-
           {/* EXPORT PDF */}
 
           <button
             type="button"
-            onClick={() =>
-              handleContextExport("pdf")
+            onClick={
+              handleContextExport
             }
           >
 
