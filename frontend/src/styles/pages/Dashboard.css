@@ -63,6 +63,55 @@
 }
 
 
+/* The dashboard's own export action — same pill as the export menu
+   triggers elsewhere, so the header reads like the rest of the app. */
+
+.dashboard-export-button {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 7px;
+
+    padding: 10px 16px;
+
+    border: 1px solid var(--primary-color);
+
+    border-radius: 20px;
+
+    background: var(--bg-secondary);
+
+    color: var(--primary-color);
+
+    font-family: Arial, sans-serif;
+
+    font-size: 14px;
+
+    font-weight: 500;
+
+    cursor: pointer;
+
+    white-space: nowrap;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        border-color 0.2s ease;
+}
+
+
+.dashboard-export-button:hover:not(:disabled) {
+    background: var(--primary-light);
+}
+
+
+.dashboard-export-button:disabled {
+    opacity: 0.6;
+
+    cursor: not-allowed;
+}
+
+
 /* ==========================================
    LOADING
 ========================================== */
@@ -697,6 +746,11 @@
 
     .dashboard-header h1 {
         font-size: 1.6rem;
+    }
+
+
+    .dashboard-export-button {
+        align-self: flex-end;
     }
 
 

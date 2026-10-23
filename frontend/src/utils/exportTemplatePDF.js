@@ -31,6 +31,18 @@ const CONTENT_WIDTH = PAGE.width - MARGIN.left - MARGIN.right;
 // Bottom-right corner of the letterhead's footer — free of its own text.
 const PAGE_STAMP_Y = 29.16;
 
+// A #rrggbb colour as a pdf-lib colour; anything else falls back to gray.
+function hexColor(hex, fallback = [107, 114, 128]) {
+  const match = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
+  if (!match) return rgb(fallback[0] / 255, fallback[1] / 255, fallback[2] / 255);
+  const value = parseInt(match[1], 16);
+  return rgb(
+    ((value >> 16) & 255) / 255,
+    ((value >> 8) & 255) / 255,
+    (value & 255) / 255,
+  );
+}
+
 const COLORS = {
   // Navy: the section bars and the field labels.
   sectionBg: rgb(30 / 255, 58 / 255, 109 / 255),
@@ -154,6 +166,7 @@ export async function buildExportPDF(
 
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const italicFont = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
 
   if (title) pdfDoc.setTitle(title);
   if (subject) pdfDoc.setSubject(subject);
@@ -213,6 +226,250 @@ export async function buildExportPDF(
 
     // A blank line's worth of space under the title before the content.
     y -= size + density.titleGap;
+  };
+
+  // A small line under a section bar: a block's note (the month shown, the
+  // active filter, ...).
+  const drawNote = (text) => {
+    page.drawText(String(text), {
+      x: MARGIN.left + 1,
+      y: y - 8,
+      size: 8,
+      font: italicFont,
+      color: COLORS.muted,
+    });
+    y -= 13;
+  };
+
+  // The report's own headline, centred under the letterhead, with the
+  // generation line beneath it.
+  const drawReportTitle = (block) => {
+    const size = 15;
+    const text = String(block.text || "").toUpperCase();
+    const width = boldFont.widthOfTextAtSize(text, size);
+
+    page.drawText(text, {
+      x: MARGIN.left + (CONTENT_WIDTH - width) / 2,
+      y: y - size,
+      size,
+      font: boldFont,
+      color: COLORS.labelText,
+    });
+    y -= size + 7;
+
+    if (block.note) {
+      const note = String(block.note);
+      const noteWidth = font.widthOfTextAtSize(note, 8.5);
+      page.drawText(note, {
+        x: MARGIN.left + (CONTENT_WIDTH - noteWidth) / 2,
+        y: y - 8.5,
+        size: 8.5,
+        font,
+        color: COLORS.muted,
+      });
+      y -= 16;
+    }
+  };
+
+  // Summary cards — a row of three on the portrait page, each with the
+  // dashboard's accent colour along its edge.
+  const drawStats = async (block) => {
+    const items = block.items || [];
+    if (!items.length) return;
+
+    const gap = 8;
+    const perRow = Math.min(items.length, 3);
+    const cardWidth = (CONTENT_WIDTH - gap * (perRow - 1)) / perRow;
+    const cardHeight = 44;
+
+    for (let index = 0; index < items.length; index += perRow) {
+      const row = items.slice(index, index + perRow);
+
+      if (y - cardHeight < MARGIN.bottom) {
+        await addPage();
+      }
+
+      row.forEach((item, column) => {
+        const x = MARGIN.left + column * (cardWidth + gap);
+
+        page.drawRectangle({
+          x,
+          y: y - cardHeight,
+          width: cardWidth,
+          height: cardHeight,
+          color: rgb(1, 1, 1),
+          borderColor: COLORS.grid,
+          borderWidth: 0.8,
+        });
+        page.drawRectangle({
+          x,
+          y: y - cardHeight,
+          width: 3,
+          height: cardHeight,
+          color: hexColor(item.color, [30, 58, 109]),
+        });
+
+        wrapText(String(item.label ?? ""), cardWidth - 14, font, 6.8)
+          .slice(0, 3)
+          .forEach((line, lineIndex) => {
+            page.drawText(line, {
+              x: x + 9,
+              y: y - 11 - lineIndex * 8,
+              size: 6.8,
+              font,
+              color: COLORS.muted,
+            });
+          });
+
+        page.drawText(String(item.value ?? "0"), {
+          x: x + 9,
+          y: y - cardHeight + 11,
+          size: 16,
+          font: boldFont,
+          color: COLORS.bodyText,
+        });
+      });
+
+      y -= cardHeight + gap;
+    }
+  };
+
+  // One ring slice as an SVG path — an arc strip between the outer and the
+  // inner radius, filled with the slice's colour. The path's Y axis runs
+  // downwards from the ring's centre, as drawSvgPath expects.
+  const ringSlicePath = (from, to, radius, thickness) => {
+    const sweep = to - from;
+    const steps = Math.max(2, Math.ceil((sweep / (Math.PI * 2)) * 180));
+    const outer = [];
+    const inner = [];
+
+    for (let step = 0; step <= steps; step += 1) {
+      const angle = from + (sweep * step) / steps;
+      outer.push([Math.cos(angle) * radius, -Math.sin(angle) * radius]);
+      inner.push([
+        Math.cos(angle) * (radius - thickness),
+        -Math.sin(angle) * (radius - thickness),
+      ]);
+    }
+
+    const points = [...outer, ...inner.reverse()];
+    const [first, ...rest] = points;
+    return `M ${first[0]} ${first[1]} ${rest
+      .map(([x, y]) => `L ${x} ${y}`)
+      .join(" ")} Z`;
+  };
+
+  // A doughnut with its legend: each category's share printed beside its
+  // count, and the total (or the empty-state line) in the middle.
+  const drawDoughnut = async (block) => {
+    const slices = (block.slices || []).filter((slice) => slice && slice.label);
+    const radius = 52;
+    const thickness = 24;
+    const height = Math.max(radius * 2 + 8, slices.length * 12 + 10);
+
+    if (y - height < MARGIN.bottom) {
+      await addPage();
+    }
+
+    const cx = MARGIN.left + radius + 2;
+    const cy = y - height / 2;
+    const total = slices.reduce((sum, slice) => sum + Number(slice.value || 0), 0);
+
+    if (total > 0) {
+      let angle = -Math.PI / 2;
+
+      slices.forEach((slice) => {
+        const value = Number(slice.value || 0);
+        if (value <= 0) return;
+
+        const sweep = (value / total) * Math.PI * 2;
+        page.drawSvgPath(ringSlicePath(angle, angle + sweep, radius, thickness), {
+          x: cx,
+          y: cy,
+          color: hexColor(slice.color),
+        });
+        angle += sweep;
+      });
+
+      const totalText = String(total);
+      const totalWidth = boldFont.widthOfTextAtSize(totalText, 14);
+      page.drawText(totalText, {
+        x: cx - totalWidth / 2,
+        y: cy + 1,
+        size: 14,
+        font: boldFont,
+        color: COLORS.bodyText,
+      });
+
+      const label = String(block.totalLabel || "Total");
+      const labelWidth = font.widthOfTextAtSize(label, 6.5);
+      page.drawText(label, {
+        x: cx - labelWidth / 2,
+        y: cy - 6,
+        size: 6.5,
+        font,
+        color: COLORS.muted,
+      });
+    } else {
+      page.drawEllipse({
+        x: cx,
+        y: cy,
+        xScale: radius - thickness / 2,
+        yScale: radius - thickness / 2,
+        borderColor: rgb(226 / 255, 232 / 255, 240 / 255),
+        borderWidth: thickness,
+      });
+      page.drawText(String(block.emptyText || "No records"), {
+        x: cx - font.widthOfTextAtSize(String(block.emptyText || "No records"), 7.5) / 2,
+        y: cy,
+        size: 7.5,
+        font: italicFont,
+        color: COLORS.muted,
+      });
+    }
+
+    // Legend.
+    const legendX = cx + radius + 20;
+    const legendRight = MARGIN.left + CONTENT_WIDTH;
+    let legendY = cy + ((slices.length - 1) * 12) / 2;
+
+    slices.forEach((slice) => {
+      page.drawEllipse({
+        x: legendX + 2.5,
+        y: legendY + 3,
+        xScale: 2.5,
+        yScale: 2.5,
+        color: hexColor(slice.color),
+      });
+
+      page.drawText(String(slice.label), {
+        x: legendX + 9,
+        y: legendY,
+        size: 9,
+        font,
+        color: COLORS.bodyText,
+      });
+
+      const percent =
+        slice.percent !== undefined && slice.percent !== null
+          ? Number(slice.percent)
+          : total > 0
+            ? (Number(slice.value || 0) / total) * 100
+            : 0;
+      const value = `${slice.value} (${percent.toFixed(1)}%)`;
+
+      page.drawText(value, {
+        x: legendRight - boldFont.widthOfTextAtSize(value, 9),
+        y: legendY,
+        size: 9,
+        font: boldFont,
+        color: COLORS.bodyText,
+      });
+
+      legendY -= 12;
+    });
+
+    y -= height;
   };
 
   // The two-column geometry: the label takes about 35% of the width, the
@@ -393,9 +650,69 @@ export async function buildExportPDF(
       continue;
     }
 
-    // A table carries its name as plain bold text, not a band.
+    // The report's headline. It only belongs at the top of a page.
+    if (block.kind === "title") {
+      if (y < topY - 1) await addPage();
+      drawReportTitle(block);
+      continue;
+    }
+
+    // Summary cards and rings carry their own section bar, so a block never
+    // starts with its heading at the foot of a page.
+    if (block.kind === "stats" || block.kind === "doughnut") {
+      const reserve =
+        (block.title ? density.sectionBand + density.sectionGap : 0) +
+        (block.note ? 13 : 0) +
+        (block.kind === "stats" ? 44 : 74);
+
+      if (y - reserve < MARGIN.bottom) {
+        await addPage();
+      }
+
+      if (block.title) drawSection(block.title);
+      if (block.note) drawNote(block.note);
+
+      if (block.kind === "stats") {
+        await drawStats(block);
+      } else {
+        await drawDoughnut(block);
+      }
+
+      y -= density.fieldsGap;
+      continue;
+    }
+
+    // A table carries its name as plain bold text, not a band — unless the
+    // block asks for the band (the dashboard's sections do).
     if (block.kind === "table") {
-      if (block.title) drawTitle(block.title);
+      const reserve =
+        (block.title ? density.sectionBand + density.sectionGap : 0) +
+        (block.note ? 13 : 0) +
+        density.cellLineHeight +
+        10;
+
+      if (y - reserve < MARGIN.bottom) {
+        await addPage();
+      }
+
+      if (block.title) {
+        if (block.band) drawSection(block.title);
+        else drawTitle(block.title);
+      }
+      if (block.note) drawNote(block.note);
+
+      if (!(block.rows || []).length && block.emptyText) {
+        page.drawText(String(block.emptyText), {
+          x: MARGIN.left,
+          y: y - (density.cell + 1),
+          size: density.cell + 1,
+          font: italicFont,
+          color: COLORS.muted,
+        });
+        y -= 20;
+        continue;
+      }
+
       await drawTable(block);
       continue;
     }
