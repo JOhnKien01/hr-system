@@ -283,8 +283,7 @@ test("the exports cover only the employees that were picked", async () => {
 });
 
 test("an empty export says so instead of writing a blank document", () => {
-  // Both exports report through the toast channel; each call emits its own
-  // toast (same key, so it replaces the previous one in the store).
+  // An empty list reports through the toast channel — no file is written.
   const seen = new Set();
   const unsubscribe = subscribeToasts((toasts) => {
     for (const toast of toasts) {
@@ -298,9 +297,5 @@ test("an empty export says so instead of writing a blank document", () => {
     unsubscribe();
   }
 
-  assert.equal(alerts.length, 1, "the export must report the empty list");
-  for (const message of alerts) {
-    assert.match(message, /No employee data/);
-  }
-  assert.equal(seen.size, 2, "both exports must report the empty list");
+  assert.equal(seen.size, 1, "the export must report the empty list");
 });

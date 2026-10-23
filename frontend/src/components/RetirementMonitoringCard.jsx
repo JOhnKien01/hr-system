@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Clock, SearchX } from "lucide-react";
 
 import EmptyState from "./EmptyState";
 import FilterDropdown from "./FilterDropdown";
+import { buildRetirementRows, formatLongDate } from "../utils/retirement";
 
 // =========================================================
 // RETIREMENT MONITORING CARD
@@ -33,70 +34,15 @@ const CATEGORY_COLORS = {
   Mandatory: "#ef4444",
 };
 
-// Manual "YYYY-MM-DD" parse — avoids the UTC shift a plain
-// new Date("YYYY-MM-DD") string parse can introduce.
-function parseDob(dateString) {
-  const [year, month, day] = String(dateString || "").split("-").map(Number);
-  if (!year || !month || !day) return null;
-  const dob = new Date(year, month - 1, day);
-  return Number.isNaN(dob.getTime()) ? null : dob;
-}
-
-function ageOn(dob, today) {
-  let age = today.getFullYear() - dob.getFullYear();
-  const monthDiff = today.getMonth() - dob.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
-    age -= 1;
-  }
-  return age;
-}
-
-function milestoneDate(dob, targetAge) {
-  return new Date(dob.getFullYear() + targetAge, dob.getMonth(), dob.getDate());
-}
-
-function formatLongDate(date) {
-  return date.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-export default function RetirementMonitoringCard({ employees }) {
+// `onViewChange` (optional) reports what the card is showing — the active
+// category, search and the rows on screen — so the dashboard PDF can export
+// the very list the officer sees.
+export default function RetirementMonitoringCard({ employees, onViewChange }) {
   const [tab, setTab] = useState("all");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("retirement");
 
-  const rows = useMemo(() => {
-    const today = new Date();
-
-    return (employees || [])
-      .map((employee) => {
-        const dob = parseDob(employee.date_of_birth);
-        if (!dob) return null;
-
-        const age = ageOn(dob, today);
-        if (age < 60) return null;
-
-        const category = age >= 65 ? "Mandatory" : "Optional";
-        // Next age milestone is always 65: Optional employees see the
-        // date they will reach it, Mandatory employees the date they did.
-        const milestone = milestoneDate(dob, 65);
-
-        return {
-          employeeId: employee.employee_id,
-          employmentType: employee.employment_type,
-          fullName: employee.full_name,
-          age,
-          category,
-          dobLabel: formatLongDate(dob),
-          milestone,
-          milestoneReached: milestone <= today,
-        };
-      })
-      .filter(Boolean);
-  }, [employees]);
+  const rows = useMemo(() => buildRetirementRows(employees), [employees]);
 
   const counts = useMemo(
     () => ({
@@ -122,6 +68,10 @@ export default function RetirementMonitoringCard({ employees }) {
       return a.milestone - b.milestone || a.fullName.localeCompare(b.fullName);
     });
   }, [rows, tab, search, sort]);
+
+  useEffect(() => {
+    onViewChange?.({ tab, tabLabel: TABS.find((t) => t.key === tab)?.label, search, rows: visibleRows });
+  }, [onViewChange, tab, search, visibleRows]);
 
   return (
     <div className="dashboard-card retirement-card">

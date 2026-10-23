@@ -10,8 +10,8 @@ import { showError } from "./toast.js";
 // template — only the white cells are written per employee.
 //
 // Cell map (read off the template):
-//   B11 family name · D11 given name · F11 middle name
-//   B14 date of birth · D14 place of birth
+//   B11 family name · D11 given name · F11 middle name (names on B12/D12/F12)
+//   B13 date of birth · D13 place of birth (names on B14/D14)
 //   rows 22–40 record rows (A From, B To, C Designation, D Status, E Salary,
 //   F Station, G W/O Pay, H Date/Cause) · row 41 note · row 44 certified
 //   correct · B47 date · E47 signatory · E48 signatory position
@@ -32,11 +32,13 @@ const CHARS_PER_LINE = 12;
 const LINE_HEIGHT = 15.75;
 
 // Replace the value of an existing template cell, keeping its style.
-function setCell(xml, ref, text) {
+// `style` overrides the cell's own style when a value is written into a
+// cell that only borrowed another one's look.
+function setCell(xml, ref, text, { style: forced = null } = {}) {
   const pattern = new RegExp(`<c r="${ref}"([^>]*?)(?:/>|>[\\s\\S]*?</c>)`);
   const match = xml.match(pattern);
   if (!match) throw new Error(`Template cell ${ref} not found`);
-  const style = /\ss="(\d+)"/.exec(match[1])?.[1] ?? "0";
+  const style = forced ?? /\ss="(\d+)"/.exec(match[1])?.[1] ?? "0";
   return xml.replace(pattern, () => cellXml(ref, style, text));
 }
 
@@ -55,6 +57,73 @@ const recordRowXml = (rowNum, values, style) => {
 };
 
 const rowPattern = (rowNum) => new RegExp(`<row r="${rowNum}"(?:\\s[^>]*)?>[\\s\\S]*?</row>`);
+
+// The template prints the three names' field names in the cells the values
+// go into (B11/D11/F11 hold "(Family Name)", "(Given Name)",
+// "(Middle Name)"). Each value takes that cell and its name moves one row
+// down, so the form reads value first, its field name beneath — as the
+// printed form does. [value cell, label cell].
+const NAME_LABELS = [
+  ["B11", "B12"], // (Family Name)
+  ["D11", "D12"], // (Given Name)
+  ["F11", "F12"], // (Middle Name)
+];
+
+// The date and place of birth sit in the empty ruled row just above the
+// template's own "(Date of Birth)" / "(Place)" labels, so those two read as
+// value-on-top, name-beneath without any row of their own being moved.
+const DATE_OF_BIRTH_CELL = "B13";
+const PLACE_OF_BIRTH_CELL = "D13";
+const DATE_OF_BIRTH_LABEL_CELL = "B14";
+const PLACE_OF_BIRTH_LABEL_CELL = "D14";
+
+// The form's typography, as the PDF form prints it: the filled-in value in
+// bold Times New Roman, the field's name under it small — the same pairing
+// the service record PDF draws.
+const STYLES_PATH = "xl/styles.xml";
+
+// The template carries no ruled-with-bold or ruled-with-small formats, so
+// the four the filled fields need are appended to its own style table: a
+// bold value, its name centred under a rule, its name left aligned under a
+// rule, and a bold value with no rule of its own.
+function addFormStyles(stylesXml) {
+  const count = Number(/<cellXfs[^>]*count="(\d+)"/.exec(stylesXml)?.[1] ?? 0);
+  const ruled = (fontId, centered, borderId = 2) =>
+    `<xf numFmtId="0" fontId="${fontId}" fillId="0" borderId="${borderId}" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1">` +
+    `<alignment horizontal="${centered ? "center" : "left"}"/></xf>`;
+  const added = [
+    ruled(2, true), // bold Times New Roman 12, centred, ruled above
+    ruled(5, true), // Times New Roman 8, centred, ruled above
+    ruled(5, false), // Times New Roman 8, left, ruled above
+    ruled(2, true, 0), // bold Times New Roman 12, centred, no rule
+  ];
+
+  const xml = stylesXml
+    .replace(
+      /(<cellXfs[^>]*count=")(\d+)(")/,
+      (_, head, _count, tail) => `${head}${count + added.length}${tail}`,
+    )
+    .replace("</cellXfs>", `${added.join("")}</cellXfs>`);
+
+  return {
+    xml,
+    value: String(count),
+    name: String(count + 1),
+    field: String(count + 2),
+    plainValue: String(count + 3),
+  };
+}
+
+// The form's own rules are the only lines it shows: the spreadsheet's cell
+// grid is switched off for the sheet, so blank cells around the name and
+// birthdate blocks stay white instead of being ruled into a grid.
+function hideGridlines(xml) {
+  return xml.replace(/<sheetView\b([^>]*?)(\/?)>/, (full, attrs, slash) =>
+    /showGridLines=/.test(attrs)
+      ? full.replace(/showGridLines="[^"]*"/, 'showGridLines="0"')
+      : `<sheetView${attrs} showGridLines="0"${slash}>`,
+  );
+}
 
 // Moves everything from the note row down so inserted records stay above it.
 function shiftRowsDown(xml, by) {
@@ -100,14 +169,85 @@ const recordValues = (record, index, lastOpenIndex) => [
 // they override the name and date of birth the record carries.
 export async function buildServiceRecordXLSX(templateBuffer, employee, records = [], details = null) {
   const zip = await JSZip.loadAsync(templateBuffer);
-  let xml = await zip.file(SHEET_PATH).async("string");
+  let xml = hideGridlines(await zip.file(SHEET_PATH).async("string"));
+
+  // The template's own field names, read before the values take their cells.
+  const templateWorkbook = XLSX.read(new Uint8Array(templateBuffer), {
+    type: "array",
+  });
+  const templateSheet = templateWorkbook.Sheets[templateWorkbook.SheetNames[0]];
+  const labels = NAME_LABELS.map(([from, to]) => ({
+    to,
+    text: String(templateSheet[from]?.v ?? ""),
+  }));
+  const birthLabels = [
+    DATE_OF_BIRTH_LABEL_CELL,
+    PLACE_OF_BIRTH_LABEL_CELL,
+  ].map((cell) => ({ cell, text: String(templateSheet[cell]?.v ?? "") }));
+
+  // The bold value and the small field name the birth row is printed with.
+  const stylesFile = zip.file(STYLES_PATH);
+  const formStyles = stylesFile
+    ? addFormStyles(await stylesFile.async("string"))
+    : null;
+  if (formStyles) zip.file(STYLES_PATH, formStyles.xml);
+
+  // The form carries two rules only: one under the three names, one under the
+  // date and place. The template's other rules (above the names, above the
+  // birthdate, around the margin notes) are dropped, so those values sit on
+  // white space like the printed form.
+  const nameValueStyle = styleOfCell(xml, "A10"); // bold Times New Roman 12
+  const nameLabelStyle = formStyles?.field ?? styleOfCell(xml, "G12");
+  const birthValueStyle = formStyles?.plainValue ?? styleOfCell(xml, DATE_OF_BIRTH_LABEL_CELL);
+  const birthLabelStyle = formStyles?.name ?? styleOfCell(xml, DATE_OF_BIRTH_LABEL_CELL);
+
+  for (const ref of ["B10", "C10", "D10", "E10", "F10"]) {
+    xml = setCell(xml, ref, "", { style: nameValueStyle }); // above the names
+  }
+  const noteStyle = styleOfCell(xml, "G12"); // Times New Roman 8, no rule
+  xml = setCell(xml, "G11", "", { style: noteStyle });
+  xml = setCell(xml, "H11", "", { style: styleOfCell(xml, "A11") });
 
   const values = details || {};
-  xml = setCell(xml, "B11", values.familyName ?? employee?.last_name ?? "");
-  xml = setCell(xml, "D11", values.givenName ?? employee?.first_name ?? "");
-  xml = setCell(xml, "F11", values.middleName ?? employee?.middle_name ?? "");
-  xml = setCell(xml, "B14", formatDisplayDate(values.dateOfBirth ?? employee?.date_of_birth));
-  xml = setCell(xml, "D14", values.placeOfBirth ?? "");
+  const names = [
+    ["B11", values.familyName ?? employee?.last_name ?? ""],
+    ["D11", values.givenName ?? employee?.first_name ?? ""],
+    ["F11", values.middleName ?? employee?.middle_name ?? ""],
+  ];
+  for (const [cell, text] of names) {
+    xml = setCell(xml, cell, text, { style: nameValueStyle });
+  }
+
+  xml = setCell(
+    xml,
+    DATE_OF_BIRTH_CELL,
+    formatDisplayDate(values.dateOfBirth ?? employee?.date_of_birth),
+    { style: birthValueStyle },
+  );
+  xml = setCell(xml, PLACE_OF_BIRTH_CELL, values.placeOfBirth ?? "", {
+    style: birthValueStyle,
+  });
+
+  // A merged box draws its edge one cell at a time, so every cell of the
+  // box carries the same rule — otherwise the line stops at the merge.
+  for (const ref of ["C13", "E13", "F13"]) {
+    xml = setCell(xml, ref, "", { style: birthValueStyle });
+  }
+  for (const ref of ["C14", "E14", "F14"]) {
+    xml = setCell(xml, ref, "", { style: birthLabelStyle });
+  }
+
+  // The field names go in, one row under the value they describe. The gap
+  // cells carry the same rule, so the line under the three names runs the
+  // full width of the block instead of breaking between them.
+  xml = setCell(xml, "C12", "", { style: nameLabelStyle });
+  xml = setCell(xml, "E12", "", { style: nameLabelStyle });
+  for (const label of labels) {
+    xml = setCell(xml, label.to, label.text, { style: nameLabelStyle });
+  }
+  for (const label of birthLabels) {
+    xml = setCell(xml, label.cell, label.text, { style: birthLabelStyle });
+  }
 
   // The certification block: the date on the left, the signatory on the right.
   if (values.certificationDate) {

@@ -131,6 +131,172 @@ test("the service sheet is the official Service Record workbook", async () => {
   );
 });
 
+test("the service form keeps each field's name under its value", async () => {
+  const bytes = await buildServiceRecordXLSX(
+    SERVICE_TEMPLATE_BYTES,
+    EMPLOYEE,
+    SERVICE_RECORDS,
+    {
+      familyName: "Dela Cruz",
+      givenName: "Juan",
+      middleName: "Santos",
+      dateOfBirth: "1990-04-12",
+      placeOfBirth: "Baguio City",
+    },
+  );
+  // Blank rows are kept, so a row's index is its row number - 1.
+  const workbook = XLSX.read(bytes, { type: "array" });
+  const sheet = workbook.Sheets.Sheet1;
+  const rows = XLSX.utils.sheet_to_json(sheet, {
+    header: 1,
+    blankrows: true,
+    defval: "",
+  });
+
+  // The name block opens the form: NAME: then the three names, each with
+  // the field it belongs to printed beneath it — as the official form reads.
+  assert.deepEqual(rows[9].slice(0, 7), [
+    "NAME:",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ]);
+  assert.deepEqual(rows[10].slice(0, 6), [
+    "",
+    "Dela Cruz",
+    "",
+    "Juan",
+    "",
+    "Santos",
+  ]);
+  assert.deepEqual(rows[11].slice(0, 6), [
+    "",
+    "(Family Name)",
+    "",
+    "(Given Name)",
+    "",
+    "(Middle Name)",
+  ]);
+
+  // Date and place of birth follow the labels straight away — no blank row
+  // between them — and their own names print directly beneath.
+  assert.deepEqual(rows[12].slice(0, 4), [
+    "",
+    "April 12, 1990",
+    "",
+    "Baguio City",
+  ]);
+  assert.deepEqual(rows[13].slice(0, 4), [
+    "",
+    "(Date of Birth)",
+    "",
+    "(Place)",
+  ]);
+  assert.deepEqual(
+    rows[14].slice(0, 4),
+    ["", "", "", ""],
+    "nothing is pushed below the labels",
+  );
+
+  // The values keep the form's own boxes: family name beside the date, the
+  // rest beside the place.
+  const merges = sheet["!merges"].map((merge) => XLSX.utils.encode_range(merge));
+  assert.ok(merges.includes("B13:C13"));
+  assert.ok(merges.includes("D13:F13"));
+
+  // The typography is the PDF form's: the value in bold Times New Roman 12,
+  // its field name under it in Times New Roman 8.
+  const zip = await JSZip.loadAsync(bytes);
+  const stylesXml = await zip.file("xl/styles.xml").async("string");
+  const sheetXml = await zip.file("xl/worksheets/sheet1.xml").async("string");
+  const cellXfs = /<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/
+    .exec(stylesXml)[1]
+    .match(/<xf\b[^>]*?\/>|<xf\b[^>]*?>[\s\S]*?<\/xf>/g);
+  const fonts = /<fonts[^>]*>([\s\S]*?)<\/fonts>/
+    .exec(stylesXml)[1]
+    .match(/<font\b[\s\S]*?<\/font>/g);
+  const borders = /<borders[^>]*>([\s\S]*?)<\/borders>/
+    .exec(stylesXml)[1]
+    .match(/<border\b[\s\S]*?<\/border>/g);
+  const look = (ref) => {
+    const cell = new RegExp(
+      `<c r="${ref}"([^>]*?)(?:/>|>[\\s\\S]*?</c>)`,
+    ).exec(sheetXml);
+    const xf = cellXfs[Number(/\ss="(\d+)"/.exec(cell[1])?.[1] ?? 0)];
+    const font = fonts[Number(/fontId="(\d+)"/.exec(xf)?.[1] ?? 0)];
+    const border = borders[Number(/borderId="(\d+)"/.exec(xf)?.[1] ?? 0)];
+
+    return {
+      bold: /<b\/>/.test(font),
+      size: Number(/<sz val="([\d.]+)"/.exec(font)?.[1]),
+      family: /<name val="([^"]+)"/.exec(font)?.[1],
+      centered: /horizontal="center"/.test(xf),
+      rule: /<top style=/.test(border),
+      underline: /<bottom style=/.test(border),
+      vertical: /<(left|right) style=/.test(border),
+    };
+  };
+
+  // The names: bold, on white space, their names under the one rule.
+  const names = { bold: true, size: 12, family: "Times New Roman", centered: false };
+  assert.deepEqual(look("B11"), {
+    ...names,
+    rule: false,
+    underline: false,
+    vertical: false,
+  });
+  assert.deepEqual(look("B12"), {
+    bold: false,
+    size: 8,
+    family: "Times New Roman",
+    centered: false,
+    rule: true,
+    underline: false,
+    vertical: false,
+  });
+
+  // The date and place: bold, centred, above the second rule.
+  assert.deepEqual(look("B13"), {
+    ...names,
+    centered: true,
+    rule: false,
+    underline: false,
+    vertical: false,
+  });
+  assert.deepEqual(look("B14"), {
+    bold: false,
+    size: 8,
+    family: "Times New Roman",
+    centered: true,
+    rule: true,
+    underline: false,
+    vertical: false,
+  });
+
+  // Both rules run the full width of their blocks, not just under the cells
+  // that hold a label — a merged box draws its edge one cell at a time.
+  for (const ref of ["C12", "D12", "E12", "F12"]) {
+    assert.deepEqual(look(ref), look("B12"), `${ref} carries the name rule`);
+  }
+  for (const ref of ["C13", "E13", "F13"]) {
+    assert.deepEqual(look(ref), look("B13"), `${ref} carries no rule of its own`);
+  }
+  for (const ref of ["C14", "E14", "F14"]) {
+    assert.deepEqual(look(ref), look("B14"), `${ref} carries the birthdate rule`);
+  }
+
+  // Two rules in all: none above the names, none above the birthdate, no box
+  // around the margin note — and the sheet's grid switched off.
+  for (const ref of ["B10", "C10", "D10", "E10", "F10", "B11", "D11", "F11", "G11", "B13"]) {
+    assert.equal(look(ref).rule, false, `${ref} has no rule above it`);
+    assert.equal(look(ref).underline, false, `${ref} has no rule under it`);
+  }
+  assert.match(sheetXml, /<sheetView[^>]*showGridLines="0"/);
+});
+
 test("the suspension sheet is the suspension document", async () => {
   const bytes = await buildProfileAllDataXLSX(EMPLOYEE, RELATED, OPTIONS);
   const { rows } = grid(bytes, "Suspension Records");
