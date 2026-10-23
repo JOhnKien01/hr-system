@@ -52,6 +52,10 @@ import {
   exportEmployeeServiceRecordsXLSX,
   buildServiceRecordXLSXPreview,
 } from "../utils/exportServiceRecordXLSX";
+import {
+  createServiceRecordDetails,
+  SERVICE_RECORD_DETAIL_FIELDS,
+} from "../utils/serviceRecordForm";
 import { Helmet } from "react-helmet-async";
 import { archiveEmployee } from "../api/recordStateApi";
 
@@ -155,6 +159,10 @@ const [promoting, setPromoting] = useState(false);
 
   const [serviceRecords, setServiceRecords] = useState(null);
 
+  // The Service Record form's details — the values the HR officer may edit
+  // in the export preview before the form is written.
+  const [serviceRecordDetails, setServiceRecordDetails] = useState(null);
+
   // =========================================================
   // EDITABLE PERSONAL INFORMATION
   // =========================================================
@@ -254,6 +262,12 @@ const [promoting, setPromoting] = useState(false);
       // employee row; the full history (including soft-removed records)
       // comes from the dedicated endpoint.
       setEmployeeData({ ...data, suspension: data.suspension || [] });
+
+      // The Service Record form's details start from the employee's own
+      // values — but an edit the officer already made is kept.
+      setServiceRecordDetails(
+        (previous) => previous ?? createServiceRecordDetails(data),
+      );
 
       let historyRows = [];
       try {
@@ -877,6 +891,7 @@ const [promoting, setPromoting] = useState(false);
     if (activeTab === "history") {
       return exportEmployeeServiceRecordsPDF(employeeData, serviceRecords, {
         save: false,
+        details: serviceRecordDetails,
       });
     }
 
@@ -887,7 +902,13 @@ const [promoting, setPromoting] = useState(false);
     }
 
     return exportEmployeePersonalPDF(employeeData, { save: false });
-  }, [activeTab, employeeData, serviceRecords, suspensionHistory]);
+  }, [
+    activeTab,
+    employeeData,
+    serviceRecords,
+    suspensionHistory,
+    serviceRecordDetails,
+  ]);
 
   // The CSV preview — the very rows the CSV file is written from.
   const buildExportPreviewCsv = useCallback(async () => {
@@ -907,7 +928,9 @@ const [promoting, setPromoting] = useState(false);
   // read back, so the preview shows the workbook's own cells).
   const buildExportPreviewXlsx = useCallback(async () => {
     if (activeTab === "history") {
-      return buildServiceRecordXLSXPreview(employeeData, serviceRecords);
+      return buildServiceRecordXLSXPreview(employeeData, serviceRecords, {
+        details: serviceRecordDetails,
+      });
     }
 
     if (activeTab === "suspension") {
@@ -915,7 +938,7 @@ const [promoting, setPromoting] = useState(false);
     }
 
     return personalXlsxPreview(employeeData);
-  }, [activeTab, employeeData, serviceRecords]);
+  }, [activeTab, employeeData, serviceRecords, serviceRecordDetails]);
 
   // =========================================================
   // LOADING
@@ -1225,10 +1248,14 @@ const [promoting, setPromoting] = useState(false);
     exportEmployeeServiceRecordsCSV(employeeData, serviceRecords);
 
   const handleExportServicePDF = () =>
-    exportEmployeeServiceRecordsPDF(employeeData, serviceRecords);
+    exportEmployeeServiceRecordsPDF(employeeData, serviceRecords, {
+      details: serviceRecordDetails,
+    });
 
   const handleExportServiceXLSX = () =>
-    exportEmployeeServiceRecordsXLSX(employeeData, serviceRecords);
+    exportEmployeeServiceRecordsXLSX(employeeData, serviceRecords, {
+      details: serviceRecordDetails,
+    });
 
   const handleExportSuspensionCSV = () =>
     exportEmployeeSuspensionRecordsCSV(employeeData, suspensionHistory);
@@ -1752,6 +1779,15 @@ const [promoting, setPromoting] = useState(false);
           buildCsvPreview={buildExportPreviewCsv}
           buildXlsxPreview={buildExportPreviewXlsx}
           onDownload={exportHandlers[activeTab]}
+          details={
+            activeTab === "history" && serviceRecordDetails
+              ? {
+                  fields: SERVICE_RECORD_DETAIL_FIELDS,
+                  values: serviceRecordDetails,
+                  onChange: setServiceRecordDetails,
+                }
+              : null
+          }
           onClose={() => setShowExportPreview(false)}
         />
       )}

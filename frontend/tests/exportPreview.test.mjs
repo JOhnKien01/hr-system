@@ -27,6 +27,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "Export-template.pdf")
 );
+const SERVICE_RECORD_FORM_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "SERVICE RECORD-template.pdf")
+);
 const SERVICE_RECORD_TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "service-record-template.xlsx")
 );
@@ -178,16 +181,18 @@ test("the service record and suspension exports build on the letterhead", async 
   const service = await exportEmployeeServiceRecordsPDF(
     EMPLOYEE,
     SERVICE_RECORDS,
-    { save: false, templateBytes: TEMPLATE_BYTES }
+    { save: false, templateBytes: SERVICE_RECORD_FORM_TEMPLATE_BYTES }
   );
   await assertPdfBlob(service);
 
   const serviceDoc = await PDFDocument.load(await bytesOf(service));
   assert.ok(logoCount(serviceDoc, 0) >= 1);
+  const serviceText = await pageText(serviceDoc, 0);
   assert.ok(
-    (await pageText(serviceDoc, 0)).includes("Administrative Assistant"),
+    serviceText.includes("Assistant"),
     "the service record must be printed"
   );
+  assert.ok(serviceText.includes("Date/Cause"), "the service table header must be printed");
 
   const suspension = await exportEmployeeSuspensionRecordsPDF(
     EMPLOYEE,
@@ -204,7 +209,7 @@ test("the service record and suspension exports build on the letterhead", async 
   );
 });
 
-test("a long report paginates and every page keeps the letterhead", async () => {
+test("a long service record paginates with the official form on every page", async () => {
   const many = Array.from({ length: 40 }, (_, index) => ({
     ...SERVICE_RECORDS[0],
     date_from: `20${10 + (index % 10)}-01-06`,
@@ -213,7 +218,7 @@ test("a long report paginates and every page keeps the letterhead", async () => 
 
   const blob = await exportEmployeeServiceRecordsPDF(EMPLOYEE, many, {
     save: false,
-    templateBytes: TEMPLATE_BYTES,
+    templateBytes: SERVICE_RECORD_FORM_TEMPLATE_BYTES,
   });
 
   const doc = await PDFDocument.load(await bytesOf(blob));
@@ -225,10 +230,8 @@ test("a long report paginates and every page keeps the letterhead", async () => 
     assert.ok(logoCount(doc, index) >= 1, `page ${index + 1} lost its logo`);
 
     const text = await pageText(doc, index);
-    assert.ok(
-      text.includes(`Page ${index + 1} of ${doc.getPageCount()}`),
-      `page ${index + 1} is not stamped`
-    );
+    assert.ok(text.includes("Assistant"), `page ${index + 1} lost its records`);
+    assert.ok(text.includes("Date/Cause"), `page ${index + 1} lost its table header`);
   }
 });
 
