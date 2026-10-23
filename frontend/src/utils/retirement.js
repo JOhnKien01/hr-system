@@ -1,0 +1,79 @@
+// Retirement monitoring's rows, computed from each employee's date of birth
+// against today — nothing about age, category or milestone is stored.
+//
+// Shared by the dashboard's Retirement Monitoring card and the dashboard PDF
+// report, so the exported list can never disagree with the one on screen.
+//   60–64 → Optional Retirement
+//   65+   → Mandatory Retirement
+// Invalid or missing birth dates are ignored; the backend already leaves them
+// out of the payload.
+
+export const RETIREMENT_CATEGORY_COLORS = {
+  Optional: "#f59e0b",
+  Mandatory: "#ef4444",
+};
+
+// Manual "YYYY-MM-DD" parse — avoids the UTC shift a plain
+// new Date("YYYY-MM-DD") string parse can introduce.
+export function parseDob(dateString) {
+  const [year, month, day] = String(dateString || "").split("-").map(Number);
+  if (!year || !month || !day) return null;
+  const dob = new Date(year, month - 1, day);
+  return Number.isNaN(dob.getTime()) ? null : dob;
+}
+
+export function ageOn(dob, today) {
+  let age = today.getFullYear() - dob.getFullYear();
+  const monthDiff = today.getMonth() - dob.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+    age -= 1;
+  }
+  return age;
+}
+
+export function milestoneDate(dob, targetAge) {
+  return new Date(dob.getFullYear() + targetAge, dob.getMonth(), dob.getDate());
+}
+
+export function formatLongDate(date) {
+  return date.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+/**
+ * The monitoring rows for `employees`, oldest milestone first.
+ *
+ * Each row carries what both the card and the report print:
+ *   { employeeId, employmentType, fullName, age, category, dobLabel,
+ *     milestone, milestoneReached }
+ */
+export function buildRetirementRows(employees = [], today = new Date()) {
+  return (employees || [])
+    .map((employee) => {
+      const dob = parseDob(employee.date_of_birth);
+      if (!dob) return null;
+
+      const age = ageOn(dob, today);
+      if (age < 60) return null;
+
+      const category = age >= 65 ? "Mandatory" : "Optional";
+      // Next age milestone is always 65: Optional employees see the date they
+      // will reach it, Mandatory employees the date they did.
+      const milestone = milestoneDate(dob, 65);
+
+      return {
+        employeeId: employee.employee_id,
+        employmentType: employee.employment_type,
+        fullName: employee.full_name,
+        age,
+        category,
+        dobLabel: formatLongDate(dob),
+        milestone,
+        milestoneReached: milestone <= today,
+      };
+    })
+    .filter(Boolean);
+}
