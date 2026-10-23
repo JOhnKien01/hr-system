@@ -7,6 +7,7 @@ import {
   createCOSValues,
 } from "../utils/generateCOS";
 import { properCaseName } from "../utils/generateCOE";
+import { showError } from "../utils/toast";
 import SelectDropdown from "./SelectDropdown";
 
 import "../styles/components/CertificateModal.css";
@@ -101,7 +102,9 @@ export default function COSCertificateModal({ initialValues, onClose }) {
       onClose();
     } catch (error) {
       console.error("COS generation failed:", error);
-      alert("Unable to generate the certificate. Please try again.");
+      showError("Unable to generate the certificate. Please try again.", {
+        key: "certificate",
+      });
     } finally {
       setIsDownloading(false);
     }

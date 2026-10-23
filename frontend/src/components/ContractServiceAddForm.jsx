@@ -14,6 +14,7 @@ import {
   focusContractError,
 } from "../utils/contractValidation";
 import { formatTinInput } from "../utils/tin";
+import { showSuccess } from "../utils/toast";
 import { createEmployee } from "../api/employeeApi";
 import "../styles/components/ContractServiceAddForm.css";
 
@@ -278,6 +279,9 @@ export default function ContractServiceAddForm({
         position: payload.position || undefined,
       });
 
+      // The backend confirmed the create - the list reloads and a compact
+      // toast reports the result.
+      showSuccess("Contract of Service record added.", { key: "contract-add" });
       onSubmit();
     } catch (err) {
       setAttempted(true);

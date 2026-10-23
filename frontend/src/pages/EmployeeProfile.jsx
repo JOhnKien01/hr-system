@@ -14,7 +14,7 @@ import {
 } from "../api/employeeApi";
 import { ArrowLeft, TrendingUp } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog";
-import SuccessModal from "../components/SuccessModal";
+
 import ProfileHeader from "../components/ProfileHeader";
 import ProfileTabs from "../components/ProfileTabs";
 import Suspension from "../components/Suspension";
@@ -30,7 +30,8 @@ import NotFound from "../pages/NotFound";
 import LoadStateMessage from "../components/LoadStateMessage";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { formatDisplayDate } from "../utils/date";
-import { sanitizeTin, TIN_MAX_DIGITS } from "../utils/tin";
+import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
+import { showError, showSuccess } from "../utils/toast";
 import {
   exportEmployeePersonalCSV,
   exportEmployeePersonalPDF,
@@ -137,9 +138,6 @@ const [promoting, setPromoting] = useState(false);
   // =========================================================
   // SHARED SUCCESS MODAL STATE
   // =========================================================
-
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [successConfig, setSuccessConfig] = useState({ title: "", message: "", onClose: null });
 
   // =========================================================
   // EMPLOYEE STATE
@@ -415,13 +413,11 @@ const [promoting, setPromoting] = useState(false);
     try {
       await removeSuspension(id, latestActive.suspension_id);
       await refreshSuspensions();
-      setSuccessConfig({
-        title: "Suspension Removed",
-        message: "The suspension record was removed from the profile but kept in the history.",
-      });
-      setShowSuccessModal(true);
+      showSuccess("Suspension removed from the profile.", { key: "suspension" });
     } catch (err) {
-      alert(`Failed to remove suspension: ${err.message}`);
+      showError(`Failed to remove suspension: ${err.message}`, {
+        key: "suspension",
+      });
     }
   };
 
@@ -449,7 +445,7 @@ const [promoting, setPromoting] = useState(false);
 
     const validationMessage = isValidSuspensionDraft();
     if (validationMessage) {
-      alert(validationMessage);
+      showError(validationMessage, { key: "suspension" });
       return;
     }
 
@@ -472,15 +468,13 @@ const [promoting, setPromoting] = useState(false);
       const hadRecord = Boolean(latestActive?.suspension_id);
       await refreshSuspensions();
       setEditingSuspension(false);
-      setSuccessConfig({
-        title: hadRecord ? "Suspension Updated" : "Suspension Added",
-        message: hadRecord
-          ? "The suspension record has been updated successfully."
-          : "The suspension record has been added to this profile.",
+      showSuccess(hadRecord ? "Suspension updated." : "Suspension added.", {
+        key: "suspension",
       });
-      setShowSuccessModal(true);
     } catch (err) {
-      alert(`Failed to save suspension: ${err.message}`);
+      showError(`Failed to save suspension: ${err.message}`, {
+        key: "suspension",
+      });
     } finally {
       setSavingSuspension(false);
     }
@@ -575,12 +569,11 @@ const [promoting, setPromoting] = useState(false);
       if (!(target instanceof Element)) return;
 
       // Ignore clicks inside the open editor row, or inside any
-      // portal overlay (dialogs, success modal, date picker popup).
+      // portal overlay (dialogs, date picker popup).
       if (
         target.closest(".editable-row.editing") ||
         target.closest(".date-picker-popup") ||
-        target.closest(".confirm-overlay") ||
-        target.closest(".success-overlay")
+        target.closest(".confirm-overlay")
       ) {
         return;
       }
@@ -618,7 +611,9 @@ const [promoting, setPromoting] = useState(false);
               middle_name: nameDraft.middle_name,
               last_name: nameDraft.last_name,
             }
-          : { [field]: fieldDraft };
+          : // The TIN is edited in the display format (129-687-942-000) but
+            // stored in the canonical form (digits only).
+            { [field]: field === "tin" ? normalizeTin(fieldDraft) : fieldDraft };
 
       const payload = {
         ...personalData,
@@ -659,22 +654,23 @@ const [promoting, setPromoting] = useState(false);
 
       cancelFieldEdit();
 
-      setSuccessConfig({
-        title: "Changes Saved",
-        message: "The employee information has been updated successfully.",
-      });
-      setShowSuccessModal(true);
+      showSuccess("Employee information saved.", { key: "employee-save" });
     } catch (err) {
       if (err.fields) {
         // Server-side validation failures (e.g. duplicate TIN) carry a
-        // fields map — summarize the first message; anything else alerts.
+        // fields map — summarize the first message; anything else reports
+        // the plain error.
         const firstField = Object.keys(err.fields)[0];
         const firstMessage = firstField
           ? `${firstField}: ${err.fields[firstField]}`
           : "";
-        alert(`Failed to save changes: ${firstMessage || err.message}`);
+        showError(`Failed to save changes: ${firstMessage || err.message}`, {
+          key: "employee-save",
+        });
       } else {
-        alert(`Failed to save changes: ${err.message}`);
+        showError(`Failed to save changes: ${err.message}`, {
+          key: "employee-save",
+        });
       }
     } finally {
       setSavingField(false);
@@ -755,18 +751,16 @@ const [promoting, setPromoting] = useState(false);
       // Delete now sends the record to the Trash Bin (restore from there).
       await deleteEmployee(id);
 
-      // Close the delete confirmation, then show a success message;
-      // navigating back to the list happens once the modal closes.
+      // Close the delete confirmation, then report and leave the profile —
+      // the toast lives above the routes, so it survives the navigation.
       setShowDeleteConfirm(false);
 
-      setSuccessConfig({
-        title: "Employee Deleted",
-        message: "The employee record has been deleted successfully.",
-        onClose: () => navigate("/employees"),
-      });
-      setShowSuccessModal(true);
+      showSuccess("Employee deleted.", { key: "employee-delete" });
+      navigate("/employees");
     } catch (err) {
-      alert(`Failed to delete employee: ${err.message}`);
+      showError(`Failed to delete employee: ${err.message}`, {
+        key: "employee-delete",
+      });
 
       setDeletingEmployee(false);
 
@@ -792,12 +786,10 @@ const [promoting, setPromoting] = useState(false);
       // promotion history, and audit logs are fully preserved.
       setShowArchiveConfirm(false);
 
-      setSuccessConfig({
-        title: "Employee Archived",
-        message: "The employee record has been archived successfully. It is no longer on the active employee lists — restore it from the Archive page if needed.",
-        onClose: () => navigate("/employees"),
+      showSuccess("Employee archived. Restore it from the Archive page.", {
+        key: "employee-archive",
       });
-      setShowSuccessModal(true);
+      navigate("/employees");
     } catch (err) {
       // Display the failure inside the confirm dialog (no browser-native
       // popups) and keep it open so the user can retry. No browser-native
@@ -853,16 +845,12 @@ const [promoting, setPromoting] = useState(false);
 
       setRefreshKey((k) => k + 1);
 
-      setSuccessConfig({
-        title:
-          pendingPromotionData.isSamePosition
-            ? "Step Increment Recorded"
-            : "Promotion Recorded",
-        message: pendingPromotionData.isSamePosition
-          ? `${employee.fullName}'s step increment has been successfully recorded.`
-          : `${employee.fullName}'s promotion has been successfully recorded.`,
-      });
-      setShowSuccessModal(true);
+      showSuccess(
+        pendingPromotionData.isSamePosition
+          ? "Step increment recorded."
+          : "Promotion recorded.",
+        { key: "promotion" },
+      );
     } catch (err) {
       setPromotionError(err.message);
     } finally {
@@ -1006,16 +994,11 @@ const [promoting, setPromoting] = useState(false);
     return formatted || value;
   };
 
+  // The TIN is shown in the app's standard format (digits in groups of
+  // three) - the same utility the input fields use.
   const formatTin = (value) => {
     if (!value) return <NotSpecified />;
-    const digits = String(value).replace(/\D/g, "");
-    if (digits.length === 12) {
-      return digits.replace(
-        /(\d{3})(\d{3})(\d{3})(\d{3})/,
-        "$1-$2-$3-$4",
-      );
-    }
-    return String(value);
+    return formatTinDisplay(value);
   };
 
   const suspension =
@@ -1149,7 +1132,7 @@ const [promoting, setPromoting] = useState(false);
   // changes from what the HR officer types there.
   const handleGenerateCertificate = () => {
     if (!employeeData) {
-      alert("Employee data is not available.");
+      showError("Employee data is not available.", { key: "certificate" });
       return;
     }
 
@@ -1460,9 +1443,9 @@ const [promoting, setPromoting] = useState(false);
                   <input
                     type="text"
                     value={fieldDraft}
-                    onChange={(e) => setFieldDraft(sanitizeTin(e.target.value))}
+                    onChange={(e) => setFieldDraft(formatTinInput(e.target.value))}
                     inputMode="numeric"
-                    maxLength={TIN_MAX_DIGITS}
+                    maxLength={TIN_MAX_DIGITS + 4}
                     placeholder="Enter TIN"
                   />
                 ) : (
@@ -1792,20 +1775,6 @@ const [promoting, setPromoting] = useState(false);
         onCancel={() => setShowPromoteConfirm(false)}
       />
 
-      {/* =====================================================
-          SHARED SUCCESS MODAL
-      ===================================================== */}
-
-      <SuccessModal
-        open={showSuccessModal}
-        title={successConfig.title}
-        message={successConfig.message}
-        autoCloseMs={2000}
-        onClose={() => {
-          if (successConfig.onClose) successConfig.onClose();
-          setShowSuccessModal(false);
-        }}
-      />
     </>
   );
   }

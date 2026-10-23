@@ -1,6 +1,7 @@
 import JSZip from "jszip";
 import { formatEmployeeName } from "./display.js";
 import { cellXml, fetchTemplateBuffer, saveBytes, wrapLines } from "./templateXLSX.js";
+import { showError } from "./toast.js";
 
 // Employee Data Only export, built by filling the official template
 // (public/templates/employee_data_only_template_xlsx.xlsx): 8 fixed-width
@@ -74,7 +75,7 @@ export function buildEmployeeDataOnlyXLSX(templateBuffer, employees = []) {
 
 export async function exportEmployeeDataOnlyXLSX(employees = []) {
   if (!employees || employees.length === 0) {
-    alert("No employee data available for export.");
+    showError("No employee data available for export.", { key: "export" });
     return;
   }
   try {
@@ -83,7 +84,9 @@ export async function exportEmployeeDataOnlyXLSX(employees = []) {
     saveBytes(bytes, `employees-data-${stampDate()}.xlsx`);
   } catch (err) {
     console.error("Employee Data Only XLSX export failed:", err);
-    alert(`Could not export the employee list: ${err.message}`);
+    showError(`Could not export the employee list: ${err.message}`, {
+      key: "export",
+    });
   }
 }
 
