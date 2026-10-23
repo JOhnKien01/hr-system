@@ -1,0 +1,102 @@
+/* =========================================================
+   ROW-SELECT CHECKBOX — the app's custom checkbox
+   =========================================================
+
+   The native input is hidden (appearance: none) and the check
+   mark is drawn on top of it with a lucide icon (see
+   CheckboxCheckIcon), so every table in the HRIS selects
+   employees the same way. Shared by the Employees table, the
+   Contract of Service table and the export's employee picker.
+   ========================================================= */
+
+.employee-checkbox {
+    appearance: none;
+
+    -webkit-appearance: none;
+
+    width: 16px;
+
+    height: 16px;
+
+    margin: 0;
+
+    border: 2px solid var(--border-color);
+
+    border-radius: 50%;
+
+    background: transparent;
+
+    cursor: pointer;
+
+    vertical-align: middle;
+
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease,
+        transform 0.15s ease;
+}
+
+.employee-checkbox-wrap {
+    position: relative;
+
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+}
+
+/* Check mark drawn with the lucide <Check /> icon component
+   overlaid on the checkbox (see CheckboxCheckIcon) — no SVG
+   data-URI backgrounds. */
+
+.checkbox-check-icon {
+    position: absolute;
+
+    inset: 0;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    pointer-events: none;
+
+    z-index: 1;
+
+    animation: employee-checkbox-pop 0.2s ease;
+}
+
+.employee-checkbox:hover:not(:disabled) {
+    border-color: var(--primary-color);
+}
+
+.employee-checkbox:checked {
+    border-color: var(--primary-color);
+
+    background-color: var(--primary-color);
+
+    box-shadow: 0 0 0 3px var(--focus-ring);
+
+    animation: employee-checkbox-pop 0.2s ease;
+}
+
+.employee-checkbox:focus-visible {
+    outline: none;
+
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+@keyframes employee-checkbox-pop {
+    0% { transform: scale(0.8); }
+    60% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+}
+
+.employee-checkbox:disabled {
+    cursor: not-allowed;
+
+    opacity: 0.5;
+}

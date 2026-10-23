@@ -8,6 +8,10 @@ import {
   toggleEmployee,
 } from "../utils/employeeSelection";
 import { showError, showSuccess } from "../utils/toast";
+import CheckboxCheckIcon from "./CheckboxCheckIcon";
+
+// The row-select checkbox follows the app's own component styles.
+import "../styles/components/EmployeeCheckbox.css";
 
 // The modal chrome (overlay, frame, preview pane, buttons) is the
 // certificate modal's own CSS — both modals must look the same.
@@ -251,6 +255,9 @@ export default function ExportPreviewModal({
   buildXlsxPreview,
   onDownload = {},
   onClose,
+  // Identifies the data the preview shows. The document is rebuilt when this
+  // changes — not when the page re-renders.
+  previewKey = "",
   // Optional: the employees the export covers.
   //   { employees, selectedIds, onSelectedIdsChange }
   // With it, the sidebar grows an "Employees to export" picker and the right
@@ -313,6 +320,21 @@ export default function ExportPreviewModal({
   // Newest preview Blob's URL, revoked when replaced or on close.
   const urlRef = useRef("");
 
+  // The builders are recreated whenever the page re-renders — the list is
+  // refetched every 30 seconds and the records come back as new objects even
+  // when nothing changed. The preview follows the DATA (previewKey), not the
+  // builder identity, so a background refresh never rebuilds or reloads the
+  // document.
+  const buildPdfRef = useRef(buildPdf);
+  const buildCsvRef = useRef(buildCsvPreview);
+  const buildXlsxRef = useRef(buildXlsxPreview);
+
+  useEffect(() => {
+    buildPdfRef.current = buildPdf;
+    buildCsvRef.current = buildCsvPreview;
+    buildXlsxRef.current = buildXlsxPreview;
+  }, [buildPdf, buildCsvPreview, buildXlsxPreview]);
+
   // Live preview: the picked format decides what is built and shown.
   useEffect(() => {
     let cancelled = false;
@@ -323,7 +345,7 @@ export default function ExportPreviewModal({
     (async () => {
       try {
         if (format === "pdf" || alwaysShowPdf) {
-          const blob = await buildPdf();
+          const blob = await buildPdfRef.current();
 
           if (!blob) {
             throw new Error("No preview data");
@@ -341,11 +363,11 @@ export default function ExportPreviewModal({
 
           setPdfUrl(url);
         } else if (format === "csv") {
-          const data = await buildCsvPreview();
+          const data = await buildCsvRef.current();
           if (cancelled) return;
           setCsvData(data);
         } else {
-          const data = await buildXlsxPreview();
+          const data = await buildXlsxRef.current();
           if (cancelled) return;
           setXlsxData(data);
         }
@@ -360,7 +382,7 @@ export default function ExportPreviewModal({
     return () => {
       cancelled = true;
     };
-  }, [format, buildPdf, buildCsvPreview, buildXlsxPreview, alwaysShowPdf]);
+  }, [format, previewKey, alwaysShowPdf]);
 
   // Revoke the last preview when the modal unmounts.
   useEffect(
@@ -447,84 +469,97 @@ export default function ExportPreviewModal({
             <p className="export-preview-note">
               Preview uses the same data and template as the downloaded file.
             </p>
-          </div>
 
-          {/* EMPLOYEE PICKER — who the export covers. The search only
-              changes what is listed; the selection is kept. */}
+            {/* EMPLOYEE PICKER — who the export covers. It sits under the
+                format buttons, in the same sidebar. The search only changes
+                what is listed; the selection is kept. */}
 
-          {employeeSelection && (
-            <div className="export-employee-panel">
-              <div className="export-employee-panel-head">
-                <span className="coe-form-section-title">Employees to Export</span>
-                <span className="export-employee-count">{summary.label}</span>
-              </div>
+            {employeeSelection && (
+              <div className="export-employee-panel">
+                <div className="export-employee-panel-head">
+                  <span className="coe-form-section-title">Employees to Export</span>
+                  <span className="export-employee-count">{summary.label}</span>
+                </div>
 
-              <div className="export-employee-search">
-                <Search size={14} />
-                <input
-                  type="text"
-                  value={employeeSearch}
-                  onChange={(event) => setEmployeeSearch(event.target.value)}
-                  placeholder="Search employees by name or ID..."
-                  aria-label="Search employees by name or ID"
-                />
-              </div>
+                <div className="export-employee-search">
+                  <Search size={14} />
+                  <input
+                    type="text"
+                    value={employeeSearch}
+                    onChange={(event) => setEmployeeSearch(event.target.value)}
+                    placeholder="Search employees by name or item no..."
+                    aria-label="Search employees by name or item number"
+                  />
+                </div>
 
-              <label className="export-employee-selectall">
-                <input
-                  ref={selectAllRef}
-                  type="checkbox"
-                  checked={allFilteredSelected}
-                  onChange={handleToggleAll}
-                />
-                <span>Select All</span>
-              </label>
+                <label className="export-employee-selectall">
+                  <span className="employee-checkbox-wrap">
+                    <input
+                      ref={selectAllRef}
+                      type="checkbox"
+                      className="employee-checkbox"
+                      checked={allFilteredSelected}
+                      onChange={handleToggleAll}
+                    />
+                    {someFilteredSelected ? (
+                      <span className="checkbox-indeterminate-mark" aria-hidden="true" />
+                    ) : (
+                      allFilteredSelected && <CheckboxCheckIcon />
+                    )}
+                  </span>
+                  <span>Select All</span>
+                </label>
 
-              <div className="export-employee-list">
-                {filteredEmployees.map((employee) => {
-                  const isSelected = selectedIds.includes(employee.employee_id);
+                <div className="export-employee-list">
+                  {filteredEmployees.map((employee) => {
+                    const isSelected = selectedIds.includes(employee.employee_id);
 
-                  return (
-                    <label
-                      key={employee.employee_id}
-                      className={`export-employee-row${
-                        isSelected ? " selected" : ""
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => handleToggleEmployee(employee.employee_id)}
-                      />
-                      <span className="export-employee-row-text">
-                        <span className="export-employee-name">
-                          {employee.full_name ||
-                            [employee.first_name, employee.last_name]
-                              .filter(Boolean)
-                              .join(" ")}
+                    return (
+                      <label
+                        key={employee.employee_id}
+                        className={`export-employee-row${
+                          isSelected ? " selected" : ""
+                        }`}
+                      >
+                        <span className="employee-checkbox-wrap">
+                          <input
+                            type="checkbox"
+                            className="employee-checkbox"
+                            checked={isSelected}
+                            onChange={() => handleToggleEmployee(employee.employee_id)}
+                          />
+                          {isSelected && <CheckboxCheckIcon />}
                         </span>
-                        <span className="export-employee-id">
-                          ID {employee.employee_id}
+                        <span className="export-employee-row-text">
+                          <span className="export-employee-name">
+                            {employee.full_name ||
+                              [employee.first_name, employee.last_name]
+                                .filter(Boolean)
+                                .join(" ")}
+                          </span>
+                          <span className="export-employee-id">
+                            {employee.plantilla_item_no || "—"}
+                          </span>
                         </span>
-                      </span>
-                    </label>
-                  );
-                })}
+                      </label>
+                    );
+                  })}
 
-                {filteredEmployees.length === 0 && (
-                  <p className="export-employee-empty">
-                    No employees match “{employeeSearch}”.
+                  {filteredEmployees.length === 0 && (
+                    <p className="export-employee-empty">
+                      No employees match “{employeeSearch}”.
+                    </p>
+                  )}
+                </div>
+
+                {summary.selected === 0 && (
+                  <p className="export-employee-note">
+                    Select at least one employee to continue.
                   </p>
                 )}
               </div>
-
-              {summary.selected === 0 && (
-                <p className="export-employee-note">
-                  Select at least one employee to continue.
-                </p>
-              )}
-            </div>
-          )}
+            )}
+          </div>
 
           {/* PREVIEW — one view per format */}
 
