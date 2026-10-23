@@ -280,6 +280,10 @@ function listFileName(variant, ext) {
 
 // The CSV content of the list export — the headers and the rows the file
 // holds, built in one place so the file and any preview cannot drift apart.
+function listFields(variant) {
+  return variant === "core" ? CORE_FIELDS : EXPORTED_FIELDS;
+}
+
 export function employeeListCsvContent(employees = [], variant = "core") {
   const fields = listFields(variant);
 

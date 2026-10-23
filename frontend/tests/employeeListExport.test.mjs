@@ -293,9 +293,11 @@ test("an empty export says so instead of writing a blank document", () => {
 
   try {
     exportEmployeeListPDF([], "full", { save: false });
+    exportEmployeeListPDF([], "core", { save: false });
   } finally {
     unsubscribe();
   }
 
+  assert.equal(seen.size, 2, "both exports must report the empty list");
   assert.equal(seen.size, 1, "the export must report the empty list");
 });
