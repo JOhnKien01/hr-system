@@ -8,8 +8,8 @@
  * The employees matching a search query.
  *
  * The query is matched against the full name, the first and last name and
- * the employee id, so "dela cruz", "juan", "juan cruz" and "2843" all find
- * the same record.
+ * the item number, so "dela cruz", "juan" and "OSEC-DOTrB-ENG2" all find the
+ * right record.
  */
 export function filterEmployees(employees = [], query = "") {
   const needle = String(query).trim().toLowerCase();
@@ -21,7 +21,7 @@ export function filterEmployees(employees = [], query = "") {
       employee.first_name,
       employee.last_name,
       employee.middle_name,
-      employee.employee_id,
+      employee.plantilla_item_no,
     ]
       .filter((value) => value !== null && value !== undefined && value !== "")
       .some((value) => String(value).toLowerCase().includes(needle)),
@@ -62,4 +62,16 @@ export function selectionSummary(selectedIds = [], employees = []) {
       employees.length === 1 ? "employee" : "employees"
     } selected`,
   };
+}
+
+/**
+ * A signature of the records an export covers.
+ *
+ * The list is refetched every 30 seconds and the records come back as new
+ * objects even when nothing changed, so the preview is keyed on this
+ * signature: an unchanged list keeps the same key, and the document is not
+ * rebuilt (and the preview not reloaded) for nothing.
+ */
+export function previewSignature(categoryId, employees = []) {
+  return `${categoryId || ""}|${JSON.stringify(employees)}`;
 }
