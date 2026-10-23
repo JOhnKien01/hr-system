@@ -9,7 +9,7 @@ import LoadStateMessage from "../components/LoadStateMessage";
 import EmptyState from "../components/EmptyState";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 
-import { Users, UserCheck, Briefcase, Search, TrendingUp, X } from "lucide-react";
+import { Users, UserCheck, Briefcase, Search, TrendingUp, X, FileDown } from "lucide-react";
 
 // Builds display initials from first + last name ("Juan Dela Cruz" -> "JD").
 // Falls back to the full name (first + last token) when the split fields are
@@ -33,23 +33,15 @@ import { getDashboardStats, getDropdownOptions } from "../api/employeeApi";
 
 import { getContractEmployees } from "../api/contractApi";
 
+import { buildRetirementRows } from "../utils/retirement";
+import {
+  exportOverviewPDF,
+  getGenderColor,
+  getStatusColor,
+} from "../utils/dashboardReport";
+import ExportPreviewModal from "../components/ExportPreviewModal";
+
 import "../styles/pages/Dashboard.css";
-
-const statusColors = {
-  "Unspecified": "#2563eb",
-  "Job Order": "#16a34a",
-  "Permanent": "#ea580c",
-  "Casual": "#ef4444",
-  "Contract of Service": "#7c3aed",
-};
-
-const genderColors = {
-  "Male": "#2563eb",
-  "Female": "#ef4444",
-};
-
-const getStatusColor = (label) => statusColors[label] || "#6b7280";
-const getGenderColor = (label) => genderColors[label] || "#6b7280";
 
 // Plantilla code shown on each vacancy row, e.g. OSEC-DOTrB-123-456-2024.
 // The row and the search filter share it so they can never drift apart.
@@ -83,6 +75,16 @@ export default function Dashboard() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // The PDF report is generated from exactly what is on screen, so the
+  // retirement card reports its active category, search and visible rows.
+  const [retirementView, setRetirementView] = useState(null);
+
+  // The Export PDF button opens the report's preview; the download lives in
+  // that dialog, which is also where the file is built.
+  const [exportPreviewOpen, setExportPreviewOpen] = useState(false);
+
+  const handleRetirementView = useCallback((view) => setRetirementView(view), []);
 
   const loadVacantPositions = useCallback(async () => {
     setVacantPositionsLoading(true);
@@ -276,6 +278,40 @@ export default function Dashboard() {
     },
   };
 
+  // The dashboard's data, as the PDF report takes it. The retirement card's
+  // visible rows are used, so the exported list is the one on screen.
+  const overviewReportState = () => ({
+    statistics,
+    employeeStatus,
+    gender,
+    cosJoRows: cosJoDonutRows,
+    recentPromotions,
+    upcomingBirthdays,
+    retirement: {
+      rows: retirementView?.rows ?? buildRetirementRows(retirementMonitoring),
+      tabLabel: retirementView?.tabLabel ?? "All",
+      search: retirementView?.search ?? "",
+    },
+  });
+
+  // What the preview shows. A background refresh changes this, so the dialog
+  // rebuilds the report it is showing instead of leaving it stale.
+  const exportPreviewKey = [
+    statistics.totalEmployees,
+    statistics.officialCount,
+    statistics.contractCount,
+    statistics.vacantPlantilla,
+    statistics.promotions,
+    employeeStatus.length,
+    gender.length,
+    cosJoDonutRows.length,
+    recentPromotions.length,
+    upcomingBirthdays.length,
+    retirementView?.rows?.length ?? 0,
+    retirementView?.tabLabel ?? "All",
+    retirementView?.search ?? "",
+  ].join("|");
+
   // Vacant-position search runs client-side: the dialog already holds the
   // whole list from getDropdownOptions(). Matches the position title as well
   // as the plantilla code and the unit/place it belongs to.
@@ -304,6 +340,16 @@ export default function Dashboard() {
               Human Resource Overview
             </h1>
           </div>
+
+          <button
+            type="button"
+            className="dashboard-export-button"
+            onClick={() => setExportPreviewOpen(true)}
+            disabled={loading || Boolean(error)}
+          >
+            <FileDown size={16} />
+            <span>Export PDF</span>
+          </button>
         </div>
 
         {loading && (
@@ -607,11 +653,30 @@ export default function Dashboard() {
                 </div>
               </div>
 
-              <RetirementMonitoringCard employees={retirementMonitoring} />
+              <RetirementMonitoringCard
+                employees={retirementMonitoring}
+                onViewChange={handleRetirementView}
+              />
             </div>
           </>
         )}
       </div>
+
+      {exportPreviewOpen && (
+        <ExportPreviewModal
+          title="Export Human Resource Overview"
+          formats={["pdf"]}
+          formatHints={{ pdf: "Dashboard report on the official letterhead" }}
+          buildPdf={() =>
+            exportOverviewPDF(overviewReportState(), { save: false })
+          }
+          onDownload={{
+            pdf: () => exportOverviewPDF(overviewReportState()),
+          }}
+          previewKey={exportPreviewKey}
+          onClose={() => setExportPreviewOpen(false)}
+        />
+      )}
 
       {activeDialog &&
         createPortal(
