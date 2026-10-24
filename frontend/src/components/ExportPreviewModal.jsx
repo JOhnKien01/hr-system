@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Download, FileSignature, FileSpreadsheet, FileText, KeyRound, Search, X } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronRight, Download, FileSignature, FileSpreadsheet, FileText, KeyRound, Search, X } from "lucide-react";
 
 import {
   filterEmployees,
@@ -8,6 +8,12 @@ import {
   toggleEmployee,
 } from "../utils/employeeSelection";
 import { getChangedDetails } from "../utils/exportDetails";
+import {
+  OVERVIEW_SECTION_KEYS,
+  sectionSelectionState,
+  toggleOptionSelection,
+  toggleSectionSelection,
+} from "../utils/dashboardReport";
 import { verifyPassword } from "../api/authApi";
 import { showError, showSuccess } from "../utils/toast";
 import CheckboxCheckIcon from "./CheckboxCheckIcon";
@@ -44,6 +50,33 @@ const columnLetter = (index) => {
 
   return letter;
 };
+
+// The app's row checkbox with the third state the checklist needs: some of
+// the section's children are picked. Clicking it selects every child, or
+// clears them when they are all on — it never expands or collapses.
+function SectionCheckbox({ state, onChange }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = state === "some";
+  }, [state]);
+
+  return (
+    <span className="employee-checkbox-wrap">
+      <input
+        ref={ref}
+        type="checkbox"
+        className="employee-checkbox"
+        checked={state === "all"}
+        onChange={onChange}
+      />
+      {state === "all" && <CheckboxCheckIcon />}
+      {state === "some" && (
+        <span className="checkbox-indeterminate-mark" aria-hidden="true" />
+      )}
+    </span>
+  );
+}
 
 // CSV preview — the exported rows in a plain table, under the document
 // header the CSV template carries.
@@ -248,6 +281,11 @@ function PersonalXlsxPreview({ data }) {
 // `buildCsvPreview`→ async () => { headers, rows }
 // `buildXlsxPreview`→ async () => { sheets: [{ name, rows, startRow }] }
 // `onDownload`     → { pdf, csv, xlsx } — the download handler per format.
+// `sections`       → optional { options: [{ key, label, children? }],
+//                    selected: [key], onChange, note? } — the document's
+//                    sections, picked in the sidebar. A section with
+//                    `children` expands to its own detail options; the
+//                    preview follows the selection.
 export default function ExportPreviewModal({
   title,
   formats = [],
@@ -266,6 +304,7 @@ export default function ExportPreviewModal({
   // panel keeps showing the PDF — the preview of what will be written —
   // whatever format is picked for the download.
   employeeSelection = null,
+  sections = null,
   // Optional: the document's content, editable in the sidebar.
   //   { fields: [{ key, label, group? }], values: { key: value }, onChange }
   // Draft edits are applied together when the signed-in account's password
@@ -279,6 +318,9 @@ export default function ExportPreviewModal({
   const [previewError, setPreviewError] = useState("");
   const [isDownloading, setIsDownloading] = useState(false);
   const [employeeSearch, setEmployeeSearch] = useState("");
+  // Which checklist groups are open. Expansion is UI state only — folding a
+  // group away never changes what the export includes.
+  const [openSections, setOpenSections] = useState({});
 
   // The content as it is edited in the sidebar, and the batch waiting for
   // the password that confirms it.
@@ -322,6 +364,19 @@ export default function ExportPreviewModal({
     selectedInFilter.length > 0 && !allFilteredSelected;
 
   const summary = selectionSummary(selectedIds, employees);
+
+  // The document's sections and the ones the user kept. The selection lives
+  // in the parent, so a rebuilt preview (a zoom, a refresh) never resets it.
+  const sectionOptions = sections?.options || [];
+  const selectedSections = sections?.selected || [];
+  const allSectionsSelected = OVERVIEW_SECTION_KEYS.every((key) =>
+    selectedSections.includes(key),
+  );
+
+  const setSections = (next) => sections?.onChange?.(next);
+
+  const toggleOpen = (key) =>
+    setOpenSections((current) => ({ ...current, [key]: !current[key] }));
 
   // The "Select all" box shows a third state when only some of the current
   // search results are picked.
@@ -536,6 +591,144 @@ export default function ExportPreviewModal({
               Preview uses the same data and template as the downloaded file.
             </p>
 
+            {/* SECTION PICKER — which of the document's sections the file
+                carries. It sits directly under the export option and its
+                note, in the same sidebar. A group expands to its own detail
+                options; deselecting anything rebuilds the preview without
+                it, and the layout closes up around the rest. */}
+
+            {sections && (
+              <div className="export-sections-panel">
+                <div className="export-sections-head">
+                  <span className="coe-form-section-title">
+                    Select Data to Include
+                  </span>
+
+                  <div className="export-sections-actions">
+                    <button
+                      type="button"
+                      className="export-sections-action"
+                      onClick={() => setSections(OVERVIEW_SECTION_KEYS)}
+                      disabled={allSectionsSelected}
+                    >
+                      Select All
+                    </button>
+
+                    <span className="export-sections-divider" aria-hidden="true">
+                      |
+                    </span>
+
+                    <button
+                      type="button"
+                      className="export-sections-action"
+                      onClick={() => setSections([])}
+                      disabled={selectedSections.length === 0}
+                    >
+                      Clear All
+                    </button>
+                  </div>
+                </div>
+
+                <div className="export-sections-list">
+                  {sectionOptions.map((section) => {
+                    const state = sectionSelectionState(
+                      section,
+                      selectedSections,
+                    );
+                    const expanded = Boolean(openSections[section.key]);
+                    const hasChildren = Boolean(section.children?.length);
+
+                    return (
+                      <div key={section.key} className="export-section">
+                        <div
+                          className={`export-section-row${
+                            state !== "none" ? " selected" : ""
+                          }`}
+                        >
+                          <label className="export-section-main">
+                            <SectionCheckbox
+                              state={state}
+                              onChange={() =>
+                                setSections(
+                                  toggleSectionSelection(
+                                    section,
+                                    selectedSections,
+                                  ),
+                                )
+                              }
+                            />
+                            <span className="export-section-label">
+                              {section.label}
+                            </span>
+                          </label>
+
+                          {hasChildren && (
+                            <button
+                              type="button"
+                              className="export-section-disclosure"
+                              aria-expanded={expanded}
+                              aria-label={`${expanded ? "Collapse" : "Expand"} ${section.label}`}
+                              onClick={() => toggleOpen(section.key)}
+                            >
+                              {expanded ? (
+                                <ChevronDown size={14} />
+                              ) : (
+                                <ChevronRight size={14} />
+                              )}
+                            </button>
+                          )}
+                        </div>
+
+                        {hasChildren && expanded && (
+                          <div className="export-section-children">
+                            {section.children.map((child) => {
+                              const checked = selectedSections.includes(
+                                child.key,
+                              );
+
+                              return (
+                                <label
+                                  key={child.key}
+                                  className={`export-section-row export-section-child${
+                                    checked ? " selected" : ""
+                                  }`}
+                                >
+                                  <SectionCheckbox
+                                    state={checked ? "all" : "none"}
+                                    onChange={() =>
+                                      setSections(
+                                        toggleOptionSelection(
+                                          child.key,
+                                          selectedSections,
+                                        ),
+                                      )
+                                    }
+                                  />
+                                  <span className="export-section-label">
+                                    {child.label}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {sections.note && (
+                  <p className="export-sections-status">{sections.note}</p>
+                )}
+
+                {selectedSections.length === 0 && (
+                  <p className="export-sections-note" role="alert">
+                    Select at least one section to include in the export.
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* DOCUMENT PREVIEW — edit fields here, then save all changes
                 together after one account-password confirmation. */}
 
@@ -749,7 +942,11 @@ export default function ExportPreviewModal({
             type="button"
             className="coe-btn coe-btn-primary"
             onClick={handleDownload}
-            disabled={isDownloading || (employeeSelection && summary.selected === 0)}
+            disabled={
+              isDownloading ||
+              (employeeSelection && summary.selected === 0) ||
+              (sections && selectedSections.length === 0)
+            }
           >
             {isDownloading
               ? "Preparing..."
