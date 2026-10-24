@@ -1,4 +1,5 @@
 import { exportTemplatePDF } from "./exportTemplatePDF.js";
+import { formatDisplayDate } from "./date.js";
 import { formatLongDate } from "./retirement.js";
 
 // =========================================================
@@ -11,11 +12,156 @@ import { formatLongDate } from "./retirement.js";
 // monitoring list.
 //
 // Everything here is computed from the state the dashboard
-// already holds (no new API calls, no hardcoded figures), so
-// the report and the screen can never disagree.
-// `buildOverviewReport` is pure and returns the blocks the
-// letterhead renderer draws — which is what the tests check.
+// already holds, so the report and the screen can never
+// disagree. `buildOverviewReport` is pure and returns the
+// blocks the letterhead renderer draws — which is what the
+// tests check.
 // =========================================================
+
+// ─────────────────────────────────────────────────────────
+// THE SECTION TREE — the export modal's checklist.
+//
+// A section without `children` is a plain on/off block. A
+// section with `children` is a disclosure: its checkbox
+// controls the children (all / some / none), and each child
+// controls its own block in the PDF. `default: true` marks
+// the children a bare parent key stands for, so a caller
+// that passes only "summary" still gets the report it used to.
+//
+// The keys here are also the order the sections print in.
+// ─────────────────────────────────────────────────────────
+export const OVERVIEW_SECTIONS = [
+  {
+    key: "summary",
+    label: "Employee Summary Statistics",
+    children: [
+      { key: "summary.cards", label: "Summary statistic cards", default: true },
+      { key: "summary.names", label: "Employee names by employment category" },
+      { key: "summary.permanent", label: "Permanent employee list" },
+      { key: "summary.cos", label: "Contract of Service employee list" },
+      { key: "summary.jo", label: "Job Order employee list" },
+    ],
+  },
+  {
+    key: "status",
+    label: "Employee Status",
+    children: [
+      { key: "status.chart", label: "Employee status chart", default: true },
+      { key: "status.names", label: "Employee names by status" },
+      { key: "status.permanent", label: "Permanent employee names" },
+      { key: "status.cos", label: "COS employee names" },
+      { key: "status.jo", label: "JO employee names" },
+    ],
+  },
+  {
+    key: "promotions",
+    label: "Recent Promotions",
+    children: [
+      { key: "promotions.total", label: "Promotion summary statistic" },
+      { key: "promotions.names", label: "Employee names", default: true },
+      { key: "promotions.positions", label: "Positions", default: true },
+      { key: "promotions.dates", label: "Promotion dates", default: true },
+    ],
+  },
+  { key: "birthdays", label: "Upcoming Birthdays" },
+  { key: "population", label: "Permanent Employee Population by Sex" },
+  {
+    key: "cosJo",
+    label: "Contract of Service / Job Order Employees",
+    children: [
+      { key: "cosJo.population", label: "COS / JO population chart", default: true },
+      { key: "cosJo.summary", label: "COS / JO summary", default: true },
+      { key: "cosJo.cos", label: "COS employee details" },
+      { key: "cosJo.jo", label: "JO employee details" },
+      { key: "cosJo.names", label: "Employee name lists by type" },
+    ],
+  },
+  {
+    key: "vacancies",
+    label: "Vacant Positions",
+    children: [
+      { key: "vacancies.total", label: "Total vacant positions statistic" },
+      { key: "vacancies.titles", label: "Position titles" },
+      { key: "vacancies.plantilla", label: "Plantilla / item numbers" },
+      { key: "vacancies.salary", label: "Salary grades" },
+      { key: "vacancies.office", label: "Office / place of assignment" },
+    ],
+  },
+  { key: "retirement", label: "Retirement Monitoring" },
+];
+
+const optionKeys = (section) =>
+  section.children ? section.children.map((child) => child.key) : [section.key];
+
+// Every key in the tree, in print order — Select All writes these.
+export const OVERVIEW_SECTION_KEYS = OVERVIEW_SECTIONS.flatMap(optionKeys);
+
+// The modal's opening state, and what Select All writes: every category and
+// every nested detail, so a new export starts as the complete report and
+// every parent checkbox is fully checked.
+export const DEFAULT_OVERVIEW_SECTIONS = [...OVERVIEW_SECTION_KEYS];
+
+// A selection list in the tree's own order, without duplicates.
+const orderSelection = (selected = []) =>
+  OVERVIEW_SECTION_KEYS.filter((key) => selected.includes(key));
+
+// all / some / none — what the section's own checkbox shows.
+export function sectionSelectionState(section, selected = []) {
+  const keys = optionKeys(section);
+  const picked = keys.filter((key) => selected.includes(key)).length;
+
+  if (picked === 0) return "none";
+  return picked === keys.length ? "all" : "some";
+}
+
+// A parent checkbox selects every child, or clears them when all are on.
+export function toggleSectionSelection(section, selected = []) {
+  const keys = optionKeys(section);
+
+  if (sectionSelectionState(section, selected) === "all") {
+    return orderSelection(selected.filter((key) => !keys.includes(key)));
+  }
+
+  return orderSelection([...selected, ...keys]);
+}
+
+// One nested checkbox — or a plain section's own key.
+export function toggleOptionSelection(key, selected = []) {
+  const next = selected.includes(key)
+    ? selected.filter((item) => item !== key)
+    : [...selected, key];
+
+  return orderSelection(next);
+}
+
+// The keys whose blocks actually print. A bare parent key stands for the
+// children the full report prints, so `["summary"]` still means what it
+// meant before this report had nested options.
+function resolveSelection(sections) {
+  const selectedKeys = new Set(
+    sections === null ? DEFAULT_OVERVIEW_SECTIONS : sections,
+  );
+  const print = new Set();
+
+  for (const section of OVERVIEW_SECTIONS) {
+    if (!section.children) {
+      if (selectedKeys.has(section.key)) print.add(section.key);
+      continue;
+    }
+
+    for (const child of section.children) {
+      if (selectedKeys.has(child.key)) print.add(child.key);
+    }
+
+    if (selectedKeys.has(section.key)) {
+      for (const child of section.children) {
+        if (child.default) print.add(child.key);
+      }
+    }
+  }
+
+  return print;
+}
 
 // Category colours, the same ones the dashboard's legend dots use.
 export const OVERVIEW_STATUS_COLORS = {
@@ -45,6 +191,13 @@ const CARD_COLORS = {
   purple: "#7c3aed",
 };
 
+// The category labels the report groups employees under. These are the
+// application's own strings: an official's employment status, and a
+// contract worker's engagement type — the two are never interchanged.
+const PERMANENT = "Permanent";
+const CONTRACT_OF_SERVICE = "Contract of Service";
+const JOB_ORDER = "Job Order";
+
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -71,14 +224,168 @@ const generatedLabel = (now) =>
 const retirementCategoryLabel = (category) =>
   category === "Mandatory" ? "Mandatory (65)" : "Optional (60–64)";
 
+// Plantilla code, e.g. OSEC-DOTrB-123-456-2024. The dashboard's vacancy
+// list and search use the very same format.
+export const vacancyCode = (position) =>
+  `${position.office_code || "OSEC-DOTrB"}-${position.position_code}-${position.item_number}-${position.plantilla_year}`;
+
+// The promotion summary's columns. Only fields the dashboard API already
+// returns: a promotion's own designation (the new one) and its date.
+const PROMOTION_COLUMNS = [
+  {
+    key: "promotions.names",
+    header: "Employee",
+    weight: 38,
+    value: (promotion) => promotion.name || "—",
+  },
+  {
+    key: "promotions.positions",
+    header: "Position",
+    weight: 42,
+    value: (promotion) => promotion.position || "—",
+  },
+  {
+    key: "promotions.dates",
+    header: "Date",
+    weight: 20,
+    value: (promotion) => promotion.date || "—",
+  },
+];
+
+// The vacancy table's columns — each nested option adds one.
+const VACANCY_COLUMNS = [
+  {
+    key: "vacancies.titles",
+    header: "Position Title",
+    weight: 34,
+    value: (position) => position.position_title || "—",
+  },
+  {
+    key: "vacancies.plantilla",
+    header: "Plantilla Item Number",
+    weight: 30,
+    value: (position) => vacancyCode(position),
+  },
+  {
+    key: "vacancies.salary",
+    header: "Salary Grade",
+    weight: 14,
+    value: (position) => position.salary_grade_value ?? "—",
+  },
+  {
+    key: "vacancies.office",
+    header: "Office / Place of Assignment",
+    weight: 26,
+    // The plantilla's own place_assignment row ("LTO ABRA DISTRICT OFFICE",
+    // "REGIONAL OFFICE", ...) — the place the item belongs to. The operating
+    // unit is a different thing entirely ("Land Transportation Office",
+    // "General Administrative Support Services") and is never substituted
+    // when the plantilla carries no place.
+    value: (position) => position.plantilla_place_name || "—",
+  },
+];
+
+const employeeName = (employee) =>
+  employee.full_name ||
+  [employee.first_name, employee.last_name].filter(Boolean).join(" ") ||
+  "—";
+
+const contractType = (employee) =>
+  String(employee.employment_status_name || "").trim() || "Unspecified";
+
+// The people the report can list. Officials carry their employment status
+// and plantilla item; contract personnel carry their engagement type and
+// dates. The two sources are disjoint: a person is one or the other.
+function overviewRoster(state) {
+  const official = (state.officialEmployees || []).map((employee) => ({
+    employeeId: employee.employee_id,
+    employmentType: "Official",
+    name: employeeName(employee),
+    position: employee.position_title || "—",
+    itemNo: employee.plantilla_item_no || "—",
+    category:
+      String(employee.employment_status_name || "").trim() || "Unspecified",
+    engaged: null,
+    separated: null,
+  }));
+
+  const contract = (state.contractEmployees || []).map((employee) => ({
+    employeeId: employee.employee_id,
+    employmentType: "Contract",
+    name: employeeName(employee),
+    position: employee.position || "—",
+    itemNo: "—",
+    category: contractType(employee),
+    engaged: employee.engagement_date || null,
+    separated: employee.separation_date || null,
+  }));
+
+  return { official, contract };
+}
+
+// One row per employee, however many rows the source holds for them.
+const uniqueRows = (rows) => {
+  const seen = new Set();
+  return rows.filter((row) => {
+    const key = row.employeeId ?? row.id ?? row.name;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
+// The categories in the order the status chart shows them, with any
+// category the roster holds that the chart lacks appended after.
+function categoryOrder(employeeStatus, roster) {
+  const seen = new Set();
+  const labels = [];
+
+  for (const item of employeeStatus) {
+    const label = item?.label;
+    if (label && !seen.has(label)) {
+      seen.add(label);
+      labels.push(label);
+    }
+  }
+
+  // Categories the chart does not carry (an official without a status, a
+  // contract type the chart has not seen yet) follow, with "Unspecified"
+  // kept last — it is the fallback, not a category of its own.
+  const extras = [];
+
+  for (const row of roster) {
+    if (!seen.has(row.category)) {
+      seen.add(row.category);
+      extras.push(row.category);
+    }
+  }
+
+  extras.sort((a, b) => (a === "Unspecified" ? 1 : 0) - (b === "Unspecified" ? 1 : 0));
+
+  return [...labels, ...extras];
+}
+
+const rowsForCategory = (roster, category) => roster.filter((row) => row.category === category);
+
+const rosterRows = (roster, columns) =>
+  uniqueRows(roster).map((row) => columns.map((column) => column(row)));
+
 /**
  * The report's content: a headline block and the ordered sections.
  *
  * `state` is the dashboard's own state:
  *   { statistics, employeeStatus, gender, cosJoRows, recentPromotions,
- *     upcomingBirthdays, retirement: { rows, tabLabel, search } }
+ *     upcomingBirthdays, retirement: { rows, tabLabel, search },
+ *     officialEmployees, contractEmployees, vacantPositions }
+ *
+ * `sections` is the keys of the sections to print (see OVERVIEW_SECTIONS);
+ * omit it for the full report. The headline always stays — the report's
+ * header, generated date and letterhead do not depend on the selection.
  */
-export function buildOverviewReport(state = {}, { now = new Date() } = {}) {
+export function buildOverviewReport(
+  state = {},
+  { now = new Date(), sections = null } = {},
+) {
   const statistics = state.statistics || {};
   const employeeStatus = state.employeeStatus || [];
   const gender = state.gender || [];
@@ -87,6 +394,7 @@ export function buildOverviewReport(state = {}, { now = new Date() } = {}) {
   const upcomingBirthdays = state.upcomingBirthdays || [];
   const retirement = state.retirement || {};
   const retirementRows = retirement.rows || [];
+  const vacancies = state.vacantPositions || [];
 
   const statusTotal = employeeStatus.reduce(
     (sum, item) => sum + count(item.count),
@@ -104,6 +412,29 @@ export function buildOverviewReport(state = {}, { now = new Date() } = {}) {
     .filter((row) => String(row.label).startsWith("JO "))
     .reduce((sum, row) => sum + count(row.count), 0);
 
+  // The printable keys decide both which blocks print and which columns
+  // each detail table carries.
+  const print = resolveSelection(sections);
+
+  const { official, contract } = overviewRoster(state);
+  const roster = [...official, ...contract];
+
+  const categories = categoryOrder(employeeStatus, roster);
+  const officialPermanent = official.filter(
+    (row) => row.category === PERMANENT,
+  );
+  const contractCos = contract.filter(
+    (row) => row.category === CONTRACT_OF_SERVICE,
+  );
+  const contractJo = contract.filter((row) => row.category === JOB_ORDER);
+
+  const promotionColumns = PROMOTION_COLUMNS.filter((column) =>
+    print.has(column.key),
+  );
+  const vacancyColumns = VACANCY_COLUMNS.filter((column) =>
+    print.has(column.key),
+  );
+
   const blocks = [
     // The headline — the letterhead above it already carries the agency.
     {
@@ -114,15 +445,16 @@ export function buildOverviewReport(state = {}, { now = new Date() } = {}) {
 
     // A. The figures the dashboard opens with.
     {
+      when: ["summary.cards"],
       kind: "stats",
       items: [
         {
-          label: "Total Employees",
+          label: "Total Official Employees",
           value: count(statistics.totalEmployees),
           color: CARD_COLORS.blue,
         },
         {
-          label: "Employees",
+          label: "Permanent Employees",
           value: count(statistics.officialCount),
           color: CARD_COLORS.green,
         },
@@ -132,7 +464,7 @@ export function buildOverviewReport(state = {}, { now = new Date() } = {}) {
           color: CARD_COLORS.orange,
         },
         {
-          label: "Vacant Positions",
+          label: "Vacant Plantilla Positions",
           value: count(statistics.vacantPlantilla),
           color: CARD_COLORS.orange,
         },
@@ -143,9 +475,67 @@ export function buildOverviewReport(state = {}, { now = new Date() } = {}) {
         },
       ],
     },
+    {
+      when: ["summary.names"],
+      kind: "table",
+      band: true,
+      title: "Employee Names by Employment Category",
+      note: `${uniqueRows(roster).length} employees`,
+      headers: ["Category", "Employee", "Position"],
+      colWeights: [24, 36, 40],
+      rows: categories.flatMap((category) =>
+        rosterRows(rowsForCategory(roster, category), [
+          () => category,
+          (row) => row.name,
+          (row) => row.position,
+        ]),
+      ),
+      emptyText: "No employee records.",
+    },
+    {
+      when: ["summary.permanent"],
+      kind: "table",
+      band: true,
+      title: "Permanent Employees",
+      note: `${uniqueRows(officialPermanent).length} employees`,
+      headers: ["Employee", "Position", "Plantilla Item No."],
+      colWeights: [40, 38, 22],
+      rows: rosterRows(officialPermanent, [
+        (row) => row.name,
+        (row) => row.position,
+        (row) => row.itemNo,
+      ]),
+      emptyText: "No permanent employees.",
+    },
+    {
+      when: ["summary.cos"],
+      kind: "table",
+      band: true,
+      title: "Contract of Service Employees",
+      note: `${uniqueRows(contractCos).length} employees`,
+      headers: ["Employee", "Position"],
+      colWeights: [40, 60],
+      rows: rosterRows(contractCos, [
+        (row) => row.name,
+        (row) => row.position,
+      ]),
+      emptyText: "No Contract of Service employees.",
+    },
+    {
+      when: ["summary.jo"],
+      kind: "table",
+      band: true,
+      title: "Job Order Employees",
+      note: `${uniqueRows(contractJo).length} employees`,
+      headers: ["Employee", "Position"],
+      colWeights: [40, 60],
+      rows: rosterRows(contractJo, [(row) => row.name, (row) => row.position]),
+      emptyText: "No Job Order employees.",
+    },
 
     // B. Employee status.
     {
+      when: ["status.chart"],
       kind: "doughnut",
       title: "Employee Status",
       totalLabel: "Total Employees",
@@ -157,24 +547,91 @@ export function buildOverviewReport(state = {}, { now = new Date() } = {}) {
         percent: share(item.count, statusTotal),
       })),
     },
+    {
+      when: ["status.names"],
+      kind: "table",
+      band: true,
+      title: "Employee Names by Status",
+      note: `${uniqueRows(roster).length} employees`,
+      headers: ["Status", "Employee"],
+      colWeights: [28, 72],
+      rows: categories.flatMap((category) =>
+        rosterRows(rowsForCategory(roster, category), [
+          () => category,
+          (row) => row.name,
+        ]),
+      ),
+      emptyText: "No employee records.",
+    },
+    {
+      when: ["status.permanent"],
+      kind: "table",
+      band: true,
+      title: "Permanent Employees",
+      note: `${uniqueRows(officialPermanent).length} employees`,
+      headers: ["Employee", "Position"],
+      colWeights: [40, 60],
+      rows: rosterRows(officialPermanent, [
+        (row) => row.name,
+        (row) => row.position,
+      ]),
+      emptyText: "No permanent employees.",
+    },
+    {
+      when: ["status.cos"],
+      kind: "table",
+      band: true,
+      title: "Contract of Service Employees",
+      note: `${uniqueRows(contractCos).length} employees`,
+      headers: ["Employee", "Position"],
+      colWeights: [40, 60],
+      rows: rosterRows(contractCos, [
+        (row) => row.name,
+        (row) => row.position,
+      ]),
+      emptyText: "No Contract of Service employees.",
+    },
+    {
+      when: ["status.jo"],
+      kind: "table",
+      band: true,
+      title: "Job Order Employees",
+      note: `${uniqueRows(contractJo).length} employees`,
+      headers: ["Employee", "Position"],
+      colWeights: [40, 60],
+      rows: rosterRows(contractJo, [(row) => row.name, (row) => row.position]),
+      emptyText: "No Job Order employees.",
+    },
 
     // C. Recent promotions.
     {
+      when: ["promotions.total"],
+      kind: "stats",
+      title: "Promotion Summary",
+      items: [
+        {
+          label: "Promotions This Year",
+          value: count(statistics.promotions),
+          color: CARD_COLORS.purple,
+        },
+      ],
+    },
+    {
+      when: PROMOTION_COLUMNS.map((column) => column.key),
       kind: "table",
       band: true,
       title: "Recent Promotions",
-      headers: ["Employee", "Position", "Date"],
-      colWeights: [38, 42, 20],
-      rows: recentPromotions.map((promotion) => [
-        promotion.name || "—",
-        promotion.position || "—",
-        promotion.date || "—",
-      ]),
+      headers: promotionColumns.map((column) => column.header),
+      colWeights: promotionColumns.map((column) => column.weight),
+      rows: recentPromotions.map((promotion) =>
+        promotionColumns.map((column) => column.value(promotion)),
+      ),
       emptyText: "No recent promotions.",
     },
 
     // D. Upcoming birthdays — the month the card opens on.
     {
+      when: ["birthdays"],
       kind: "table",
       band: true,
       title: "Upcoming Birthdays",
@@ -191,8 +648,9 @@ export function buildOverviewReport(state = {}, { now = new Date() } = {}) {
 
     // E. Employee population by sex.
     {
+      when: ["population"],
       kind: "doughnut",
-      title: "Employee Population",
+      title: "Permanent Employee Population",
       totalLabel: "Total Employees",
       emptyText: "No records",
       slices: gender.map((item) => ({
@@ -203,8 +661,9 @@ export function buildOverviewReport(state = {}, { now = new Date() } = {}) {
       })),
     },
 
-    // F. Contract of Service / Job Order population.
+    // F. Contract of Service / Job Order population and its people.
     {
+      when: ["cosJo.population"],
       kind: "doughnut",
       title: "Contract of Service / Job Order Population",
       totalLabel: "Combined",
@@ -218,6 +677,7 @@ export function buildOverviewReport(state = {}, { now = new Date() } = {}) {
       })),
     },
     {
+      when: ["cosJo.summary"],
       kind: "stats",
       title: "Contract of Service / Job Order Summary",
       items: [
@@ -238,9 +698,82 @@ export function buildOverviewReport(state = {}, { now = new Date() } = {}) {
         },
       ],
     },
-
-    // G. Retirement monitoring — the list currently on screen.
     {
+      when: ["cosJo.cos"],
+      kind: "table",
+      band: true,
+      title: "Contract of Service Employees",
+      note: `${uniqueRows(contractCos).length} employees`,
+      headers: ["Employee", "Position", "Date Hired", "Separation Date"],
+      colWeights: [30, 32, 20, 18],
+      rows: rosterRows(contractCos, [
+        (row) => row.name,
+        (row) => row.position,
+        (row) => (row.engaged ? formatDisplayDate(row.engaged) : "—"),
+        (row) => (row.separated ? formatDisplayDate(row.separated) : "—"),
+      ]),
+      emptyText: "No Contract of Service employees.",
+    },
+    {
+      when: ["cosJo.jo"],
+      kind: "table",
+      band: true,
+      title: "Job Order Employees",
+      note: `${uniqueRows(contractJo).length} employees`,
+      headers: ["Employee", "Position", "Date Hired", "Separation Date"],
+      colWeights: [30, 32, 20, 18],
+      rows: rosterRows(contractJo, [
+        (row) => row.name,
+        (row) => row.position,
+        (row) => (row.engaged ? formatDisplayDate(row.engaged) : "—"),
+        (row) => (row.separated ? formatDisplayDate(row.separated) : "—"),
+      ]),
+      emptyText: "No Job Order employees.",
+    },
+    {
+      when: ["cosJo.names"],
+      kind: "table",
+      band: true,
+      title: "COS / JO Employee Names",
+      headers: ["Type", "Employee"],
+      colWeights: [28, 72],
+      rows: uniqueRows([...contractCos, ...contractJo]).map((row) => [
+        row.category,
+        row.name,
+      ]),
+      emptyText: "No contract employees.",
+    },
+
+    // G. Vacant positions — the plantilla items nobody holds.
+    {
+      when: ["vacancies.total"],
+      kind: "stats",
+      title: "Vacant Positions",
+      items: [
+        {
+          label: "Total Vacant Positions",
+          value: count(statistics.vacantPlantilla),
+          color: CARD_COLORS.orange,
+        },
+      ],
+    },
+    {
+      when: VACANCY_COLUMNS.map((column) => column.key),
+      kind: "table",
+      band: true,
+      title: "Vacant Positions",
+      note: `${vacancies.length} plantilla items`,
+      headers: vacancyColumns.map((column) => column.header),
+      colWeights: vacancyColumns.map((column) => column.weight),
+      rows: vacancies.map((position) =>
+        vacancyColumns.map((column) => column.value(position)),
+      ),
+      emptyText: "No vacant positions.",
+    },
+
+    // H. Retirement monitoring — the list currently on screen.
+    {
+      when: ["retirement"],
       kind: "table",
       band: true,
       title: "Retirement Monitoring",
@@ -266,7 +799,18 @@ export function buildOverviewReport(state = {}, { now = new Date() } = {}) {
     },
   ];
 
-  return { title: "HUMAN RESOURCE OVERVIEW", blocks };
+  return {
+    title: "HUMAN RESOURCE OVERVIEW",
+    blocks: blocks
+      .filter((block) => !block.when || block.when.some((key) => print.has(key)))
+      .map((block) => {
+        // `when` is only there to be filtered on — the renderer takes the
+        // block's own shape.
+        const copy = { ...block };
+        delete copy.when;
+        return copy;
+      }),
+  };
 }
 
 export function overviewFileName(now = new Date()) {
@@ -280,9 +824,9 @@ export function overviewFileName(now = new Date()) {
  */
 export async function exportOverviewPDF(
   state,
-  { save = true, now = new Date(), templateBytes = null } = {},
+  { save = true, now = new Date(), templateBytes = null, sections = null } = {},
 ) {
-  const report = buildOverviewReport(state, { now });
+  const report = buildOverviewReport(state, { now, sections });
 
   return exportTemplatePDF({
     blocks: report.blocks,

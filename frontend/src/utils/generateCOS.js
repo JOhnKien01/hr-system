@@ -189,8 +189,8 @@ export async function buildCOS(values) {
   pdfDoc.setSubject("Certificate of Service");
 
   // Times matches the template body font (F1 = TimesNewRoman subset);
-  // every VALUE the HR officer entered is drawn bold, the template's own
-  // wording stays regular.
+  // values the HR officer entered are drawn bold except the position,
+  // which stays regular; the template's own wording stays regular.
   const font = await pdfDoc.embedFont(StandardFonts.TimesRoman);
   const boldFont = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
   const measure = (text, size, bold) =>
@@ -236,7 +236,7 @@ export async function buildCOS(values) {
   // The template's grammar: "NAME, POSITION, is currently engaged as …"
   // The comma belongs to the name only when a position follows it.
   if (nameText) addWords(words, positionText ? `${nameText},` : nameText, true, "blank");
-  if (positionText) addWords(words, `${positionText},`, true, "blank");
+  if (positionText) addWords(words, `${positionText},`, false, "blank");
   addWords(words, "is currently engaged as", false);
   addWords(words, contractType, true);
   addWords(
