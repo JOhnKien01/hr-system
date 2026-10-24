@@ -29,24 +29,28 @@ import "../utils/chartSetup";
 
 import { Doughnut } from "react-chartjs-2";
 
-import { getDashboardStats, getDropdownOptions } from "../api/employeeApi";
+import {
+  getAllEmployees,
+  getDashboardStats,
+  getDropdownOptions,
+} from "../api/employeeApi";
 
 import { getContractEmployees } from "../api/contractApi";
 
 import { buildRetirementRows } from "../utils/retirement";
 import {
+  DEFAULT_OVERVIEW_SECTIONS,
+  OVERVIEW_SECTIONS,
   exportOverviewPDF,
   getGenderColor,
   getStatusColor,
+  // The plantilla code on each vacancy row, e.g. OSEC-DOTrB-123-456-2024.
+  // The vacancy list, its search and the exported report share it.
+  vacancyCode,
 } from "../utils/dashboardReport";
 import ExportPreviewModal from "../components/ExportPreviewModal";
 
 import "../styles/pages/Dashboard.css";
-
-// Plantilla code shown on each vacancy row, e.g. OSEC-DOTrB-123-456-2024.
-// The row and the search filter share it so they can never drift apart.
-const getVacancyCode = (position) =>
-  `${position.office_code || "OSEC-DOTrB"}-${position.position_code}-${position.item_number}-${position.plantilla_year}`;
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -84,6 +88,19 @@ export default function Dashboard() {
   // that dialog, which is also where the file is built.
   const [exportPreviewOpen, setExportPreviewOpen] = useState(false);
 
+  // Which dashboard sections the exported report carries. Every option —
+  // categories and their nested details — starts checked, so a new export is
+  // the complete report; the dialog edits the list and both the preview and
+  // the download follow it. Manual changes last until the dialog is reopened
+  // for another export.
+  const [exportSections, setExportSections] = useState(DEFAULT_OVERVIEW_SECTIONS);
+
+  // The report's optional detail lists (employee names by category, vacancy
+  // rows). They are fetched the first time the export is opened — the
+  // dashboard itself never pays for them — and then reused.
+  const [officialEmployees, setOfficialEmployees] = useState([]);
+  const [exportDetailsStatus, setExportDetailsStatus] = useState("idle");
+
   const handleRetirementView = useCallback((view) => setRetirementView(view), []);
 
   const loadVacantPositions = useCallback(async () => {
@@ -100,6 +117,38 @@ export default function Dashboard() {
       setVacantPositionsLoading(false);
     }
   }, []);
+
+  const loadExportDetails = useCallback(async () => {
+    setExportDetailsStatus("loading");
+
+    try {
+      // Both lists are already exposed to this page: the official roster (the
+      // Employees page's own query) and the plantilla's vacant items.
+      const [employees, options] = await Promise.all([
+        getAllEmployees(),
+        getDropdownOptions(),
+      ]);
+
+      setOfficialEmployees(employees);
+      setVacantPositions(options.vacantPlantillaItems ?? []);
+      setExportDetailsStatus("ready");
+    } catch (err) {
+      console.error("Dashboard export details loading error:", err);
+      setExportDetailsStatus("error");
+    }
+  }, []);
+
+  // Opening the report fetches its detail lists once; the download and the
+  // preview then use exactly the data the checklist is offering. A fresh
+  // export always starts fully selected.
+  const openExportPreview = () => {
+    setExportSections(DEFAULT_OVERVIEW_SECTIONS);
+    setExportPreviewOpen(true);
+
+    if (exportDetailsStatus === "idle" || exportDetailsStatus === "error") {
+      loadExportDetails();
+    }
+  };
 
   const openVacantPositions = () => {
     setActiveDialog("vacancies");
@@ -292,6 +341,12 @@ export default function Dashboard() {
       tabLabel: retirementView?.tabLabel ?? "All",
       search: retirementView?.search ?? "",
     },
+    // The optional detail lists. Empty until the export's one fetch lands —
+    // their own sections start unchecked, so the default report never
+    // depends on them.
+    officialEmployees,
+    contractEmployees,
+    vacantPositions,
   });
 
   // What the preview shows. A background refresh changes this, so the dialog
@@ -310,6 +365,10 @@ export default function Dashboard() {
     retirementView?.rows?.length ?? 0,
     retirementView?.tabLabel ?? "All",
     retirementView?.search ?? "",
+    exportSections.join(","),
+    exportDetailsStatus,
+    officialEmployees.length,
+    vacantPositions.length,
   ].join("|");
 
   // Vacant-position search runs client-side: the dialog already holds the
@@ -322,7 +381,7 @@ export default function Dashboard() {
           position.position_title,
           position.operating_unit_name,
           position.plantilla_place_name,
-          getVacancyCode(position),
+          vacancyCode(position),
         ].some((value) => value?.toLowerCase().includes(vacancyQuery)),
       )
     : vacantPositions;
@@ -344,7 +403,7 @@ export default function Dashboard() {
           <button
             type="button"
             className="dashboard-export-button"
-            onClick={() => setExportPreviewOpen(true)}
+            onClick={openExportPreview}
             disabled={loading || Boolean(error)}
           >
             <FileDown size={16} />
@@ -374,14 +433,14 @@ export default function Dashboard() {
                 type="button"
                 className="stat-card"
                 aria-haspopup="dialog"
-                aria-label={`Total Employees: ${statistics.totalEmployees}. Choose an employee directory.`}
+                aria-label={`Total Official Employees: ${statistics.totalEmployees}. Choose an employee directory.`}
                 onClick={() => setActiveDialog("employee-directories")}
               >
                 <span className="stat-icon blue">
                   <Users size={30} />
                 </span>
                 <span className="stat-card-copy">
-                  <span>Total Employees</span>
+                  <span>Total Official Employees</span>
                   <span className="stat-value">{statistics.totalEmployees}</span>
                 </span>
               </button>
@@ -389,14 +448,14 @@ export default function Dashboard() {
               <button
                 type="button"
                 className="stat-card"
-                aria-label={`Official Employees: ${statistics.officialCount}. Open the official employee directory.`}
+                aria-label={`Permanent Employees: ${statistics.officialCount}. Open the official employee directory.`}
                 onClick={() => navigate("/employees")}
               >
                 <span className="stat-icon green">
                   <UserCheck size={30} />
                 </span>
                 <span className="stat-card-copy">
-                  <span> Employees</span>
+                  <span>Permanent Employees</span>
                   <span className="stat-value">{statistics.officialCount}</span>
                 </span>
               </button>
@@ -420,14 +479,14 @@ export default function Dashboard() {
                 type="button"
                 className="stat-card"
                 aria-haspopup="dialog"
-                aria-label={`Vacant Positions: ${statistics.vacantPlantilla}. View available vacant positions.`}
+                aria-label={`Vacant Plantilla Positions: ${statistics.vacantPlantilla}. View available vacant plantilla positions.`}
                 onClick={openVacantPositions}
               >
                 <span className="stat-icon orange">
                   <Briefcase size={30} />
                 </span>
                 <span className="stat-card-copy">
-                  <span>Vacant Positions</span>
+                  <span>Vacant Plantilla Positions</span>
                   <span className="stat-value">{statistics.vacantPlantilla}</span>
                 </span>
               </button>
@@ -550,7 +609,7 @@ export default function Dashboard() {
 
               <div className="dashboard-card">
                 <div className="card-header">
-                  <h3>Employee Population</h3>
+                  <h3>Permanent Employee Population</h3>
                   <span>Male vs. Female</span>
                 </div>
                 <div className="chart-container gender-chart-container">
@@ -668,10 +727,29 @@ export default function Dashboard() {
           formats={["pdf"]}
           formatHints={{ pdf: "Dashboard report on the official letterhead" }}
           buildPdf={() =>
-            exportOverviewPDF(overviewReportState(), { save: false })
+            exportOverviewPDF(overviewReportState(), {
+              save: false,
+              sections: exportSections,
+            })
           }
           onDownload={{
-            pdf: () => exportOverviewPDF(overviewReportState()),
+            pdf: () =>
+              exportOverviewPDF(overviewReportState(), {
+                sections: exportSections,
+              }),
+          }}
+          sections={{
+            options: OVERVIEW_SECTIONS,
+            selected: exportSections,
+            onChange: setExportSections,
+            // The detail lists are fetched when the dialog opens; the
+            // checklist says so until they arrive.
+            note:
+              exportDetailsStatus === "loading"
+                ? "Loading employee and vacancy details..."
+                : exportDetailsStatus === "error"
+                  ? "Employee and vacancy details could not be loaded."
+                  : null,
           }}
           previewKey={exportPreviewKey}
           onClose={() => setExportPreviewOpen(false)}
@@ -822,7 +900,7 @@ export default function Dashboard() {
                               </span>
                             </div>
                             <span className="dashboard-vacancy-code">
-                              {getVacancyCode(position)}
+                              {vacancyCode(position)}
                             </span>
                           </li>
                         ))}
