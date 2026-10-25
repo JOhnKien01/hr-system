@@ -1,0 +1,51 @@
+/* ==========================================
+   RECORD LIST EXPORT BUTTON
+   Mirrors the ExportMenu trigger pill so the Contract of Service,
+   Archive and Trash pages offer their PDF export in the same style.
+========================================== */
+
+.record-list-export-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+
+  height: 38px;
+  padding: 0 16px;
+
+  border: 1px solid var(--primary-color);
+  border-radius: 20px;
+
+  background: var(--bg-secondary);
+  color: var(--primary-color);
+
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+
+  white-space: nowrap;
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.record-list-export-btn:hover:not(:disabled) {
+  background: var(--primary-light);
+}
+
+.record-list-export-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.record-list-export-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.record-list-export-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
