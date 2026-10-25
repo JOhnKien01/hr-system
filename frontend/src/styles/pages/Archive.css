@@ -181,12 +181,19 @@
    TOOLBAR
 ========================================== */
 
-/* Clean up button — opens the Trash Bin bulk-cleanup dialog */
-.trash-cleanup-open-btn {
+/* Header action buttons (export, clean up, ...) on Archive/Trash pages */
+.header-actions {
   position: absolute;
   top: 0;
   right: 0;
 
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Clean up button — opens the Trash Bin bulk-cleanup dialog */
+.trash-cleanup-open-btn {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -386,8 +393,8 @@
 
 .archive-page-shell .employees-table th,
 .archive-page-shell .employees-table td,
-.archive-page-shell .contract-service-table th,
-.archive-page-shell .contract-service-table td {
+.archive-page-shell .contract-service-table-archive th,
+.archive-page-shell .contract-service-table-archive td {
   padding: 14px 16px;
 
   font-size: 14px;
@@ -445,15 +452,13 @@
    of Service page is never affected.
 ========================================== */
 
-/* ROW DENSITY (contract tab only) — cell padding and
-   font size control how tall each row is. Smaller
-   padding = tighter table, e.g. padding: 8px 12px. */
+/* Match the Employee Archive table container size and bottom inset. */
+.archive-page-shell .contract-service-table-wrapper {
+  flex: 1 1 auto;
 
-.archive-page-shell .contract-service-table-archive th,
-.archive-page-shell .contract-service-table-archive td {
-  padding: 14px 16px;
+  max-height: 100%;
 
-  font-size: 14px;
+  margin-bottom: 6px;
 }
 
 /* HORIZONTAL SCROLL THRESHOLD — below this width the
@@ -462,53 +467,57 @@
    more on small screens. */
 
 .archive-page-shell .contract-service-table-archive {
+  width: 100%;
+
   min-width: 900px;
 }
 
-/* COLUMN WIDTHS — one rule per column, in display
-   order. The table uses table-layout: fixed, so these
-   widths are honored exactly. Use % (of table width)
-   or px. Keep the total roughly 100%. */
+.archive-page-shell .contract-service-table-archive colgroup .col-select,
+.archive-page-shell .contract-service-table-archive .employee-select-header,
+.archive-page-shell .contract-service-table-archive .employee-select-cell {
+  width: 60px;
 
-/* Column 1 — Full Name */
-.archive-page-shell .contract-service-table-archive th:nth-child(1),
-.archive-page-shell .contract-service-table-archive td:nth-child(1) {
-  width: 20%;
+  min-width: 60px;
+  max-width: 60px;
 }
 
-/* Column 2 — Contract Type */
-.archive-page-shell .contract-service-table-archive th:nth-child(2),
-.archive-page-shell .contract-service-table-archive td:nth-child(2) {
+.archive-page-shell .contract-service-table-archive colgroup .col-name {
+  width: 19%;
+}
+
+.archive-page-shell .contract-service-table-archive colgroup .col-type {
+  width: 15%;
+}
+
+.archive-page-shell .contract-service-table-archive colgroup .col-date {
+  width: 15%;
+}
+
+.archive-page-shell .contract-service-table-archive colgroup .col-sep {
   width: 17%;
 }
 
-/* Column 3 — Date Hired */
-.archive-page-shell .contract-service-table-archive th:nth-child(3),
-.archive-page-shell .contract-service-table-archive td:nth-child(3) {
-  width: 17%;
+.archive-page-shell .contract-service-table-archive colgroup .col-archived {
+  width: 15%;
 }
 
-/* Column 4 — Date of Separation */
-.archive-page-shell .contract-service-table-archive th:nth-child(4),
-.archive-page-shell .contract-service-table-archive td:nth-child(4) {
-  width: 17%;
-}
-
-/* Column 5 — Date Archived */
-.archive-page-shell .contract-service-table-archive th:nth-child(5),
-.archive-page-shell .contract-service-table-archive td:nth-child(5) {
-  width: 17%;
-}
-
-/* Column 6 — Restore button. Keep min-width so the
-   labeled button never gets crushed. */
+.archive-page-shell .contract-service-table-archive colgroup .col-action,
 .archive-page-shell .contract-service-table-archive th:last-child,
 .archive-page-shell .contract-service-table-archive td:last-child {
-  width: 8%;
+  width: 150px;
 
-  min-width: 120px;
+  min-width: 150px;
+  max-width: 150px;
 
   white-space: nowrap;
+}
+
+.archive-page-shell .contract-service-table-archive th:last-child,
+.archive-page-shell .contract-service-table-archive td:last-child {
+  padding: 0 8px !important;
+
+  text-align: right;
+  vertical-align: middle;
 }
 
 /* ==========================================

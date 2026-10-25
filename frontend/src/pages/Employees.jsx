@@ -1026,7 +1026,7 @@ export default function EmployeesPage() {
   return (
     <>
       <Helmet>
-        <title>Employees | DOTr Human Resource Information System</title>
+        <title>Plantilla Employees | DOTr Human Resource Information System</title>
       </Helmet>
 
       {loading ? (
@@ -1035,7 +1035,7 @@ export default function EmployeesPage() {
         <div className="employees-page-shell">
           <div className="employees-page-header">
             <h1 className="employees-page-title">
-              <span>Employees</span>
+              <span>Plantilla Employees</span>
 
               <span className="employees-total-number">{totalEmployees}</span>
             </h1>

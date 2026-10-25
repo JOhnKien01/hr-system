@@ -10,8 +10,10 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
 import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
+import RecordListExportButton from "../components/RecordListExportButton";
 
 import { getContractEmployees } from "../api/contractApi";
+import { CONTRACT_LIST_COLUMNS } from "../utils/recordListExport";
 import { matchesTin } from "../utils/tin";
 import { showError, showSuccess } from "../utils/toast";
 import {
@@ -441,23 +443,34 @@ export default function ContractOfService() {
           </div>
 
           {/* =================================================
-              ADD EMPLOYEE BUTTON
+              PAGE ACTIONS — export the records in view, then add
           ================================================= */}
 
-          <button
-            type="button"
-            className="contract-service-add-button"
-            onClick={handleAddEmployee}
-          >
-            <Plus
-              size={17}
-              strokeWidth={2.5}
+          <div className="contract-service-page-actions">
+
+            <RecordListExportButton
+              title="Contract of Service / Job Order"
+              fileNameStem="contract-of-service"
+              columns={CONTRACT_LIST_COLUMNS}
+              records={sortedContracts}
             />
 
-            <span>
-              Add Contract of Service / Job Order
-            </span>
-          </button>
+            <button
+              type="button"
+              className="contract-service-add-button"
+              onClick={handleAddEmployee}
+            >
+              <Plus
+                size={17}
+                strokeWidth={2.5}
+              />
+
+              <span>
+                Add Contract of Service / Job Order
+              </span>
+            </button>
+
+          </div>
 
         </div>
 

@@ -17,7 +17,7 @@ import "../styles/components/Sidebar.css";
 
 const NAV_ITEMS = [
   { id: "overview", to: "/dashboard", label: "Overview", Icon: LayoutDashboard },
-  { id: "employees", to: "/employees", label: "Employees", Icon: Users },
+  { id: "employees", to: "/employees", label: "Plantilla Employee", Icon: Users },
   {
     id: "contract-of-service",
     to: "/contract-of-service",

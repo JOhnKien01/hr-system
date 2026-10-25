@@ -10,6 +10,7 @@ import RestoreConflictDialog from "../components/RestoreConflictDialog";
 import TrashCleanupDialog from "../components/TrashCleanupDialog";
 import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
+import RecordListExportButton from "../components/RecordListExportButton";
 import { showError, showSuccess } from "../utils/toast";
 
 import {
@@ -17,6 +18,7 @@ import {
   restoreEmployee,
   purgeEmployee,
   purgeTrash,
+  purgeTrashSelected,
   restoreTrashBulk,
   restoreErrorPayload,
 } from "../api/recordStateApi";
@@ -28,6 +30,10 @@ import {
   sortDirectionConfig,
   sortRecords,
 } from "../utils/tableSort";
+import {
+  TRASHED_CONTRACT_COLUMNS,
+  TRASHED_EMPLOYEE_COLUMNS,
+} from "../utils/recordListExport";
 
 import "../styles/pages/Archive.css";
 
@@ -111,6 +117,8 @@ export default function TrashBin() {
   const [batchRestoring, setBatchRestoring] = useState(false);
   // Bulk restore asks for confirmation before touching any record.
   const [showBulkRestoreDialog, setShowBulkRestoreDialog] = useState(false);
+  const [batchPurging, setBatchPurging] = useState(false);
+  const [showBulkPurgeDialog, setShowBulkPurgeDialog] = useState(false);
 
   // Bulk cleanup (empty all / older than N days / custom date)
   const [showCleanupDialog, setShowCleanupDialog] = useState(false);
@@ -254,6 +262,12 @@ export default function TrashBin() {
     [visibleRecords, sortConfig],
   );
 
+  // The PDF export prints the records of the active tab, in the order the
+  // table shows them.
+  const exportColumns = isEmployeeTab
+    ? TRASHED_EMPLOYEE_COLUMNS
+    : TRASHED_CONTRACT_COLUMNS;
+
   // ── BATCH RESTORE — Trash → Active (multiple records) ──
   // Records whose plantilla item is already occupied are skipped by the
   // backend (skipped: [{ full_name, reason }]) and stay in the trash list.
@@ -313,6 +327,7 @@ export default function TrashBin() {
   // ── BULK RESTORE CONFIRMATION — same restore handlers as before, but the
   // dialog now stands between the toolbar button and the API call. ──
   const bulkRestoreCount = isEmployeeTab ? selectedIds.size : selectedContractIds.size;
+  const bulkPurgeCount = isEmployeeTab ? selectedIds.size : selectedContractIds.size;
 
   const handleBulkRestoreConfirm = async () => {
     if (isEmployeeTab) await confirmBatchRestore();
@@ -320,6 +335,30 @@ export default function TrashBin() {
     // Both handlers swallow their own errors (alert) and flip `batchRestoring`
     // off, so closing here can never fire the same restore twice.
     setShowBulkRestoreDialog(false);
+  };
+
+  const confirmBulkPurge = async () => {
+    const ids = Array.from(isEmployeeTab ? selectedIds : selectedContractIds);
+    if (!ids.length) return;
+
+    setBatchPurging(true);
+    try {
+      const result = await purgeTrashSelected(ids);
+      if (isEmployeeTab) setSelectedIds(new Set());
+      else setSelectedContractIds(new Set());
+      setShowBulkPurgeDialog(false);
+      setRefreshKey((key) => key + 1);
+      showSuccess(
+        `${result.purged} ${result.purged === 1 ? "record was" : "records were"} permanently deleted with all related records.`,
+        { key: "trash-purge" },
+      );
+    } catch (err) {
+      showError(`Failed to permanently delete selected records: ${err.message}`, {
+        key: "trash-purge",
+      });
+    } finally {
+      setBatchPurging(false);
+    }
   };
 
   // ── RESTORE — Trash → Active (returns to its original page) ──
@@ -419,17 +458,25 @@ export default function TrashBin() {
             Records here are excluded from all active and archived lists.
           </p>
 
-          {records.length > 0 && (
-            <button
-              type="button"
-              className="trash-cleanup-open-btn"
-              onClick={() => setShowCleanupDialog(true)}
-              title="Permanently delete records by age or clear the whole bin"
-            >
-              <Sparkles size={15} />
-              Clean up
-            </button>
-          )}
+          <div className="header-actions">
+            <RecordListExportButton
+              title={isEmployeeTab ? "Trashed Employees" : "Trashed Contracts"}
+              fileNameStem={isEmployeeTab ? "trashed-employees" : "trashed-contracts"}
+              columns={exportColumns}
+              records={sortedRecords}
+            />
+            {records.length > 0 && (
+              <button
+                type="button"
+                className="trash-cleanup-open-btn"
+                onClick={() => setShowCleanupDialog(true)}
+                title="Permanently delete records by age or clear the whole bin"
+              >
+                <Sparkles size={15} />
+                Clean up
+              </button>
+            )}
+          </div>
         </div>
 
         {/* =================================================
@@ -507,19 +554,26 @@ export default function TrashBin() {
             onSortKeyChange={handleSortKeyChange}
             onSortDirToggle={handleSortDirToggle}
           />
+
           <BulkActionBar
             open={isEmployeeTab && hasSelection}
             count={selectedIds.size}
             itemLabel="trashed record"
             itemLabelPlural="trashed records"
             onClear={() => setSelectedIds(new Set())}
-            busy={batchRestoring}
+            busy={batchRestoring || batchPurging}
             actions={[
               {
                 icon: RotateCcw,
                 label: "Restore",
                 className: "bulk-bar-archive-btn",
                 onClick: () => setShowBulkRestoreDialog(true),
+              },
+              {
+                icon: Trash2,
+                label: "Delete",
+                className: "bulk-bar-destructive",
+                onClick: () => setShowBulkPurgeDialog(true),
               },
             ]}
           />
@@ -529,13 +583,19 @@ export default function TrashBin() {
             itemLabel="trashed contract"
             itemLabelPlural="trashed contracts"
             onClear={() => setSelectedContractIds(new Set())}
-            busy={batchRestoring}
+            busy={batchRestoring || batchPurging}
             actions={[
               {
                 icon: RotateCcw,
                 label: "Restore",
                 className: "bulk-bar-archive-btn",
                 onClick: () => setShowBulkRestoreDialog(true),
+              },
+              {
+                icon: Trash2,
+                label: "Delete",
+                className: "bulk-bar-destructive",
+                onClick: () => setShowBulkPurgeDialog(true),
               },
             ]}
           />
@@ -657,6 +717,27 @@ export default function TrashBin() {
         busy={batchRestoring}
         onConfirm={handleBulkRestoreConfirm}
         onCancel={() => setShowBulkRestoreDialog(false)}
+      />
+
+      <ArchiveConfirmDialog
+        open={showBulkPurgeDialog}
+        count={bulkPurgeCount}
+        itemLabel={isEmployeeTab ? "trashed employee" : "trashed contract"}
+        itemLabelPlural={isEmployeeTab ? "trashed employees" : "trashed contracts"}
+        title={
+          bulkPurgeCount === 1
+            ? "Permanently delete this record?"
+            : `Permanently delete these ${bulkPurgeCount} records?`
+        }
+        bodyText="This permanently deletes the selected records and all related data. This cannot be undone."
+        confirmWord="delete"
+        confirmLabel="Delete Permanently"
+        badgeLabel="DELETE"
+        busyLabel="Deleting…"
+        actionType="delete"
+        busy={batchPurging}
+        onConfirm={confirmBulkPurge}
+        onCancel={() => setShowBulkPurgeDialog(false)}
       />
 
       

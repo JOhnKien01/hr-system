@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import jsPDF from "jspdf";
-import { downloadCSVFile, savePDFDocument } from "../utils/exportFile";
+import { savePDFDocument } from "../utils/exportFile";
 import {
   DatabaseBackup,
   RefreshCw,
@@ -13,7 +13,6 @@ import {
   LogIn,
   KeyRound,
   RotateCcw,
-  Download,
   ChevronDown,
   ChevronUp,
   Filter,
@@ -187,8 +186,8 @@ function formatEventDateTime(date) {
   return `${EVENT_DATE_FORMAT.format(date)} · ${EVENT_TIME_FORMAT.format(date)}`;
 }
 
-// The on-screen timestamp, from the raw stored value. Every export uses this
-// so a row reads the same in the table, the CSV and the PDF. Unknown
+// The on-screen timestamp, from the raw stored value. The PDF uses this
+// so a row reads the same in the table and the PDF. Unknown
 // timestamps render "Date unavailable" — never a fabricated "now".
 function formatLogTimestamp(timestamp) {
   const date = parseTimestamp(timestamp);
@@ -223,37 +222,6 @@ function groupByDate(logs, now) {
   });
 
   return groups;
-}
-
-function exportToCSV(logs) {
-  const headers = [
-    "ID",
-    "Type",
-    "Category",
-    "Method",
-    "Title",
-    "Description",
-    "Actor",
-    "Employee",
-    "Severity",
-    "Timestamp",
-  ];
-
-  const dataRows = logs.map((log) => [
-    log.id,
-    log.type,
-    log.employeeCategory || "Not specified",
-    log.method || "Not specified",
-    log.title,
-    log.description,
-    log.actor,
-    log.employee || "Not specified",
-    log.severity,
-    formatLogTimestamp(log.timestamp),
-  ]);
-
-  const dateStr = DAY_KEY_FORMAT.format(new Date());
-  downloadCSVFile(`audit-log-${dateStr}.csv`, headers, dataRows);
 }
 
 /* ── PDF EXPORT ──────────────────────────────────────────────
@@ -869,15 +837,6 @@ export default function History() {
           </div>
 
           <div className="history-page-actions">
-            <button
-              type="button"
-              className="history-btn history-btn-outline"
-              onClick={() => exportToCSV(filteredLogs)}
-              title="Export the filtered results to CSV"
-            >
-              <Download size={14} />
-              Export CSV
-            </button>
             <button
               type="button"
               className="history-btn history-btn-outline"
