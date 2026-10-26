@@ -5,6 +5,8 @@ import DatePicker from "../components/DatePicker";
 import SexRadio from "../components/SexRadio";
 import PlantillaComboField from "../components/PlantillaComboField";
 import LoadStateMessage from "../components/LoadStateMessage";
+import DraftStatusIndicator from "./DraftStatusIndicator";
+import { useDraft } from "../hooks/useDraft";
 
 import Logo from "../assets/Dotr_logo.png";
 import { X, AlertCircle } from "lucide-react";
@@ -125,6 +127,27 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     formDataRef.current = formData;
   });
 
+  // Draft tracking identity: the signed-in account (set at login, cleared on
+  // logout) — one user never sees another user's draft.
+  const [draftUserEmail] = useState(() => localStorage.getItem("hris_actor_email") || "");
+
+  // Auto-save: everything typed here lives on in IndexedDB so a crash or an
+  // accidental close keeps the entry. Restoring merges over the blank form so
+  // fields a schema change removed simply fall back to defaults.
+  const draft = useDraft({
+    userEmail: draftUserEmail,
+    formKey: "employee-add",
+    loadDraftData: () => formDataRef.current,
+    applyDraftData: (data) => {
+      formDataRef.current = { ...initialFormData, ...data };
+      setFormData(formDataRef.current);
+    },
+    clearData: () => {
+      formDataRef.current = initialFormData;
+      setFormData(initialFormData);
+    },
+  });
+
   const loadDropdowns = useCallback(async () => {
     setOptionsError(null);
 
@@ -158,6 +181,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     const next = { ...formDataRef.current, [name]: value };
     formDataRef.current = next;
     setFormData(next);
+    draft.scheduleSave();
     runLiveValidation(name, next);
   };
 
@@ -167,6 +191,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     const next = { ...formDataRef.current, tin: formatTinInput(e.target.value) };
     formDataRef.current = next;
     setFormData(next);
+    draft.scheduleSave();
     runLiveValidation("tin", next);
   };
 
@@ -174,6 +199,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     const next = { ...formDataRef.current, [name]: val };
     formDataRef.current = next;
     setFormData(next);
+    draft.scheduleSave();
     runLiveValidation(name, next);
   };
 
@@ -204,6 +230,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     };
     formDataRef.current = next;
     setFormData(next);
+    draft.scheduleSave();
     runLiveValidation("plantillaId", next);
     runLiveValidation("step", next);
   };
@@ -228,7 +255,9 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     try {
       const savedEmployee = await createEmployee(buildPayload(formDataRef.current, { employmentType: "Official" }));
       // The backend confirmed the create - the list reloads and a compact
-      // toast reports the result.
+      // toast reports the result. The draft's job is done either way: no
+      // stale "restore your form" prompt for an already-created employee.
+      await draft.clear();
       showSuccess("Employee added successfully.", { key: "employee-add" });
       if (onEmployeeAdded) onEmployeeAdded(savedEmployee);
       onClose();
@@ -333,9 +362,35 @@ const today = formatToday();
             </div>
           </div>
           <h2 className="form-title">Employee Add Form</h2>
+          <div style={{ textAlign: "center", marginBottom: "6px" }}>
+            <DraftStatusIndicator status={draft.status} savedAt={draft.savedAt} />
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="modal-body">
+          {draft.hasRestore && (
+            <div className="draft-restore-bar" role="alert">
+              <div className="draft-restore-bar__text">
+                <strong>Draft found.</strong>{" "}
+                You have an unsaved "Employee Add" entry{" "}
+                {draft.restorableFrom
+                  ? `from ${new Date(draft.restorableFrom).toLocaleString()}`
+                  : ""}. Continue where you left off?
+              </div>
+              <div className="draft-restore-bar__actions">
+                <button type="button" onClick={draft.chooseDiscard}>
+                  Discard
+                </button>
+                <button
+                  type="button"
+                  className="draft-restore-bar__continue"
+                  onClick={draft.chooseRestore}
+                >
+                  Continue draft
+                </button>
+              </div>
+            </div>
+          )}
           <section className="form-section">
             <h3>Personal Information</h3>
 

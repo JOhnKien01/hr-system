@@ -1,5 +1,6 @@
-import { setActor, recordSystemLog } from "./historyApi.js";
+import { setActor, recordSystemLog, getActorEmail } from "./historyApi.js";
 import { fetchWithTimeout } from "../utils/fetchWithTimeout.js";
+import { purgeUserDrafts } from "../utils/drafts.js";
 
 // The optional chaining keeps this module importable outside Vite (the test
 // runner), where import.meta.env does not exist. "/api" is the Vite proxy
@@ -66,6 +67,15 @@ export async function login({ email, password }) {
 }
 
 export async function logout() {
+  // Purge that account's local drafts BEFORE the actor is cleared so a
+  // sign-out also wipes what this user had typed on this device — no draft
+  // of one user can ever be proposed to the next one.
+  try {
+    const actorEmail = getActorEmail();
+    if (actorEmail) await purgeUserDrafts(actorEmail);
+  } catch {
+    /* drafts are convenience-only; a purge failure can never block logout */
+  }
   try {
     await fetchWithTimeout(LOGOUT_URL, { method: "POST", credentials: "include" });
   } catch {

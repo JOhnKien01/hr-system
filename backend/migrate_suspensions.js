@@ -79,6 +79,48 @@ async function migrate() {
       console.log('Column personnel_suspension.removed_at already exists — skipped.');
     }
 
+    // ── Suspension ↦ Service Record sync ─────────────────────────────────
+    // A suspension recorded here is mirrored as a service-record entry so the
+    // two modules show the same event. The link column makes the mirror
+    // addressable (edit the suspension → its mirror updates; hard-delete the
+    // suspension → only its auto-created mirror goes, never manual history).
+    //
+    //   service_record_id — the mirrored (or adopted) service-record row;
+    //                       ON DELETE SET NULL so manually deleting a service
+    //                       record only unlinks, never cascades.
+    //   mirror_created    — 1 when the service-record row was created BY the
+    //                       suspension sync (safe to delete on hard delete);
+    //                       0 when an existing historical suspension entry
+    //                       was adopted by date match (never auto-deleted).
+    if (!(await columnExists(conn, 'personnel_suspension', 'service_record_id'))) {
+      await conn.query(
+        'ALTER TABLE personnel_suspension ADD COLUMN service_record_id INT NULL DEFAULT NULL AFTER removed_at'
+      );
+      console.log('Column personnel_suspension.service_record_id added.');
+    } else {
+      console.log('Column personnel_suspension.service_record_id already exists — skipped.');
+    }
+    if (!(await columnExists(conn, 'personnel_suspension', 'mirror_created'))) {
+      await conn.query(
+        'ALTER TABLE personnel_suspension ADD COLUMN mirror_created TINYINT(1) NOT NULL DEFAULT 0 AFTER service_record_id'
+      );
+      console.log('Column personnel_suspension.mirror_created added.');
+    } else {
+      console.log('Column personnel_suspension.mirror_created already exists — skipped.');
+    }
+    if (!(await columnExists(conn, 'service_record', 'idx_suspension_service_record'))) {
+      await conn.query(`
+        ALTER TABLE personnel_suspension
+          ADD INDEX idx_suspension_service_record (service_record_id),
+          ADD CONSTRAINT fk_suspension_service_record
+            FOREIGN KEY (service_record_id) REFERENCES service_record (service_record_id)
+            ON DELETE SET NULL
+      `);
+      console.log('FK personnel_suspension.service_record_id added.');
+    } else {
+      console.log('FK personnel_suspension.service_record_id already exists — skipped.');
+    }
+
     console.log('Migration successful.');
   } catch (err) {
     console.error('Migration failed:', err.message);

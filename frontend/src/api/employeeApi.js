@@ -115,6 +115,19 @@ export async function getDashboardStats() {
   return response.json();
 }
 
+// GET /employees/dashboard/recent-promotions?period=month|year|all — matches
+// employeeController.getRecentPromotions. Genuine promotions only (the
+// designation-change rule server-side), date-windowed for month/year.
+// Response: { period, promotions: [{ id, name, position, date }] }
+export async function getRecentPromotions(period = "year") {
+  const response = await apiFetch(
+    `${API_URL}/employees/dashboard/recent-promotions?period=${encodeURIComponent(period)}`,
+    { credentials: "include" },
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 export async function editEmployee(employeeId, employeeData) {
   const response = await apiFetch(`${API_URL}/employees/${employeeId}`, { credentials: "include",
     method: "PUT",

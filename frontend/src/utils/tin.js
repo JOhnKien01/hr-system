@@ -3,20 +3,23 @@
 //   • canonical (stored) form : digits only, e.g. "129687942000"
 //   • display / input form    : the same digits in groups of three,
 //                               e.g. "129-687-942-000"
-//   • at most TIN_MAX_DIGITS digits (15). The DB column is varchar(20), so a
-//     15-digit TIN still fits WITH its separators (19 characters).
+//   • EXACTLY TIN_MAX_DIGITS digits (12). The DB column is varchar(20), so a
+//     TIN WITH its separators (15 characters) still fits.
 //
-// The digit count is deliberately not fixed: the stored records hold 12, 13,
-// 14 and 15 digit TINs, plus older rows that were saved with separators.
-// Nothing is padded, truncated or rewritten - the digits are only regrouped
-// for display, and stripping the separators never changes them.
+// Values entered or pasted by the user are capped at TIN_MAX_DIGITS digits
+// (see sanitizeTin), and validation requires exactly that many. Values that
+// are already stored are never touched: normalizeTin() passes them through
+// unchanged, so display keeps regrouping their existing digits without
+// truncating or rewriting them.
 
-// Matches a TIN that is digits only, once the display separators are removed.
-export const TIN_PATTERN = /^\d{1,15}$/;
+// Matches a TIN that is exactly the expected digits, once the display
+// separators are removed.
+export const TIN_PATTERN = /^\d{12}$/;
 
-export const TIN_MAX_DIGITS = 15;
+export const TIN_MAX_DIGITS = 12;
 
-// Digits only, capped at the maximum. Use for anything typed by a user.
+// Digits only, capped at the expected length. Use for anything typed by the
+// user; pasting more digits than the TIN holds cannot push extra ones in.
 export function sanitizeTin(raw) {
   return (raw || "").replace(/\D/g, "").slice(0, TIN_MAX_DIGITS);
 }

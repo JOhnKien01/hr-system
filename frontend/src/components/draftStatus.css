@@ -1,0 +1,66 @@
+.draft-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.draft-status__spin {
+  animation: draft-status-spin 1s linear infinite;
+}
+
+@keyframes draft-status-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.draft-status--saving {
+  color: var(--text-muted, #64748b);
+}
+
+.draft-status--saved {
+  color: var(--success-color, #16794f);
+}
+
+.draft-status--failed {
+  color: var(--danger-color, #b42318);
+  font-weight: 600;
+}
+
+/* Restore bar: shown above the form when a previous unsaved draft exists. */
+.draft-restore-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--warning-color, #f0d47a);
+  background: var(--warning-bg, #fdf6df);
+  border-radius: 8px;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+.draft-restore-bar__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.draft-restore-bar__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.draft-restore-bar__actions button {
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  border: 1px solid currentColor;
+  background: transparent;
+}
+
+.draft-restore-bar__actions .draft-restore-bar__continue {
+  font-weight: 600;
+}

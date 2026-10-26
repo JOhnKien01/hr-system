@@ -1,0 +1,121 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+// Minimal IndexedDB + localStorage shims shaped exactly after how
+// utils/drafts.js consumes the APIs (open/upgrade, get/put/delete/getAll
+// request objects with onsuccess/onerror + result). Maps-backed, synchronous.
+function installShims() {
+  const buckets = new Map(); // dbName -> { stores: Map(storeName -> Map) }
+
+  function makeRequest(receiver) {
+    const request = {};
+    queueMicrotask(() => {
+      try {
+        request.result = receiver();
+      } catch (error) {
+        if (request.onerror) request.onerror({ error });
+        return;
+      }
+      if (request.onsuccess) request.onsuccess();
+    });
+    return request;
+  }
+
+  globalThis.localStorage = {
+    store: new Map(),
+    getItem(key) { return this.store.has(key) ? this.store.get(key) : null; },
+    setItem(key, value) { this.store.set(key, String(value)); },
+    removeItem(key) { this.store.delete(key); },
+  };
+
+  globalThis.indexedDB = {
+    open(name, version) {
+      const request = {};
+      const dbAlreadyExisted = buckets.has(name);
+      const bucket = { stores: dbAlreadyExisted ? buckets.get(name).stores : new Map() };
+      buckets.set(name, bucket);
+      const database = {
+        objectStoreNames: {
+          contains: (storeName) => bucket.stores.has(storeName),
+        },
+        createObjectStore(storeName, options) {
+          const rows = new Map();
+          const store = {
+            get(key) {
+              return makeRequest(() => {
+                const record = rows.get(key);
+                return record ? { ...record } : undefined;
+              });
+            },
+            put(record) {
+              return makeRequest(() => rows.set(record[options.keyPath], { ...record }) && record[options.keyPath]);
+            },
+            delete(key) {
+              return makeRequest(() => rows.delete(key));
+            },
+            getAll() {
+              return makeRequest(() => [...rows.values()].map((row) => ({ ...row })));
+            },
+          };
+          bucket.stores.set(storeName, store);
+          return store;
+        },
+        transaction(storeName) {
+          const getObjectStore = () => bucket.stores.get(storeName);
+          return { objectStore: getObjectStore };
+        },
+      };
+      queueMicrotask(() => {
+        request.result = database;
+        if (!dbAlreadyExisted && request.onupgradeneeded) request.onupgradeneeded();
+        if (request.onsuccess) request.onsuccess();
+      });
+      return request;
+    },
+  };
+}
+
+test("drafts: round-trip save/get, expiry purge, user purge, delete", async () => {
+  installShims();
+  const drafts = await import("../src/utils/drafts.js");
+
+  // Round trip.
+  const saved = await drafts.saveDraft("a@x.test", "employee-add", { lastName: "Dela Cruz" });
+  assert.ok(saved.updatedAt > 0);
+  const fetched = await drafts.getDraft("a@x.test", "employee-add");
+  assert.deepEqual(fetched.value, { lastName: "Dela Cruz" });
+  assert.equal(fetched.userEmail, "a@x.test");
+  assert.ok(await drafts.getDraft("nobody@x.test", "employee-add") === null);
+
+  // Drafts are isolated per user for the same form.
+  await drafts.saveDraft("b@x.test", "employee-add", { lastName: "Santos" });
+  assert.equal((await drafts.getDraft("a@x.test", "employee-add")).value.lastName, "Dela Cruz");
+  assert.equal((await drafts.getDraft("b@x.test", "employee-add")).value.lastName, "Santos");
+
+  // 24h inactivity TTL (default config).
+  assert.equal(drafts.draftTtlMs(), 24 * 60 * 60 * 1000);
+  localStorage.setItem("hris.draftTtlHours", "2");
+  assert.equal(drafts.draftTtlMs(), 2 * 60 * 60 * 1000);
+  localStorage.removeItem("hris.draftTtlHours");
+
+  // Expiry: TTL of ~0 hours via 0.00001h (36ms), then age the record.
+  localStorage.setItem("hris.draftTtlHours", "0.00001");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(await drafts.getDraft("a@x.test", "employee-add"), null, "expired draft reads as none");
+  await drafts.purgeExpiredDrafts();
+  assert.equal(await drafts.getDraft("b@x.test", "employee-add"), null, "both records expired by now");
+  localStorage.removeItem("hris.draftTtlHours");
+
+  // purgeUserDrafts removes only that account's drafts.
+  await drafts.saveDraft("a@x.test", "employee-add", { lastName: "Dela Cruz" });
+  await drafts.saveDraft("b@x.test", "employee-add", { lastName: "Santos" });
+  await drafts.saveDraft("a@x.test", "contract-form", { employer: "LTO" });
+  await drafts.purgeUserDrafts("a@x.test");
+  assert.equal(await drafts.getDraft("a@x.test", "employee-add"), null);
+  assert.equal(await drafts.getDraft("a@x.test", "contract-form"), null);
+  assert.equal((await drafts.getDraft("b@x.test", "employee-add")).value.lastName, "Santos");
+
+  // Direct delete.
+  await drafts.deleteDraft("b@x.test", "employee-add");
+  assert.equal(await drafts.getDraft("b@x.test", "employee-add"), null);
+});
