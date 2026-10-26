@@ -516,7 +516,7 @@ export default function Dashboard() {
             <div className="dashboard-grid">
               <div className="dashboard-card">
                 <div className="card-header">
-                  <h3>Employee Status</h3>
+                  <h3>Official Employee Status</h3>
                 
                 </div>
                 <div className="chart-container">
