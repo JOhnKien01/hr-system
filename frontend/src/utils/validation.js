@@ -167,10 +167,10 @@ export function validateField(name, value, ctx) {
       // Dashes/spaces are display formatting; every other character must be
       // a digit (the backend applies the same rule).
       const digits = trimmed.replace(/[- ,]/g, "");
-      if (digits.length > TIN_MAX_DIGITS)
-        return `${label} must be ${TIN_MAX_DIGITS} digits or fewer.`;
+      // formatTinInput already caps the digits; this is the last line of
+      // defense (typed without the formatter, or dev tools).
       if (!TIN_PATTERN.test(digits))
-        return `Enter a valid TIN (digits only, up to ${TIN_MAX_DIGITS} digits).`;
+        return `Enter a valid TIN (exactly ${TIN_MAX_DIGITS} digits, digits only).`;
       return "";
     }
 

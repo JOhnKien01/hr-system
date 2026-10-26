@@ -56,10 +56,16 @@ if (!process.env.SESSION_SECRET) {
   throw new Error('SESSION_SECRET is not set. Add it to .env.local (openssl rand -hex 32), never a default value.');
 }
 
+// Sessions live in MySQL (utils/sessionStore.js) so a backend restart keeps
+// every valid login alive — the default MemoryStore would sign everyone out
+// on any process restart, which reads as "the system logs me out by itself".
+const SessionStore = require('./utils/sessionStore');
+
 // Session middleware for passport — the cookie IS the login session; the
 // frontend holds no token of its own.
 app.use(session({
   secret: process.env.SESSION_SECRET,
+  store: new SessionStore(),
   resave: false,
   saveUninitialized: false,
   cookie: {

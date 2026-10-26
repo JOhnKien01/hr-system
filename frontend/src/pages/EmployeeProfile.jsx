@@ -381,6 +381,36 @@ const [promoting, setPromoting] = useState(false);
     };
   }, [id, refreshKey]);
 
+  // Any service-record change (promote, add, edit, delete) can move the
+  // employee's CURRENT appointment details (position, salary grade, step,
+  // status, place, operating unit — all read from the employee row), so the
+  // Personal Information cards are re-fetched with the history. refreshKey
+  // starts at 0 and only grows, so the initial mount is skipped: that load
+  // happens in loadEmployeeData above.
+  useEffect(() => {
+    if (refreshKey === 0) return undefined;
+
+    let cancelled = false;
+    getEmployeeById(id)
+      .then((refreshed) => {
+        if (cancelled) return;
+        setEmployeeData(refreshed);
+        // The Plantilla card's "Step" row reads from plantillaData — a step
+        // increment or promotion moves official_employment.step.
+        setPlantillaData((previous) => ({
+          ...previous,
+          step: refreshed.step || "",
+        }));
+      })
+      .catch(() => {
+        // Non-critical sync — keep showing the last values on failure.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, refreshKey]);
+
   // Switching employees must never carry the previous employee's
   // certificate draft into the new profile.
   useEffect(() => {
@@ -393,11 +423,13 @@ const [promoting, setPromoting] = useState(false);
   };
 
   // Applies a suspension history (latest-first rows from the API) to the
-  // profile's state. The history keeps every row (including soft-removed
-  // ones); the edit form's draft mirrors the latest *active* record only.
+  // profile's state. The history keeps every row (including soft-removed and
+  // service-record-derived ones); the edit form's draft mirrors the latest
+  // *editable* active record only — derived rows (no suspension_id) come
+  // from service history and cannot be edited from this module.
   const applySuspensionState = (history) => {
     setSuspensionHistory(history);
-    const latestActive = history.find((row) => !row.removed_at) || null;
+    const latestActive = history.find((row) => !row.removed_at && row.suspension_id) || null;
     setEmployeeData((previous) =>
       previous ? { ...previous, suspension: latestActive ? [latestActive] : [] } : previous,
     );
@@ -418,8 +450,10 @@ const [promoting, setPromoting] = useState(false);
   const confirmRemoveSuspension = async () => {
     setShowSuspensionDeleteConfirm(false);
 
-    const latestActive = suspensionHistory.find((row) => !row.removed_at);
-    if (!latestActive?.suspension_id) {
+    const latestActive = suspensionHistory.find(
+      (row) => !row.removed_at && row.suspension_id,
+    );
+    if (!latestActive) {
       applySuspensionState(suspensionHistory);
       return;
     }
@@ -466,7 +500,12 @@ const [promoting, setPromoting] = useState(false);
     setSavingSuspension(true);
 
     try {
-      const latestActive = suspensionHistory.find((row) => !row.removed_at);
+      // Only genuinely editable rows (real suspension records) update in
+      // place; service-history-derived rows are not editable, so a save
+      // when none exists creates a new record.
+      const latestActive = suspensionHistory.find(
+        (row) => !row.removed_at && row.suspension_id,
+      );
       const payload = {
         suspension_start: suspensionData.start_date,
         suspension_end: suspensionData.end_date || null,
@@ -496,8 +535,10 @@ const [promoting, setPromoting] = useState(false);
 
   const handleSuspensionEditToggle = () => {
     if (editingSuspension) {
-      // Cancel: restore the draft from the latest active record.
-      const latestActive = suspensionHistory.find((row) => !row.removed_at);
+      // Cancel: restore the draft from the latest editable active record.
+      const latestActive = suspensionHistory.find(
+        (row) => !row.removed_at && row.suspension_id,
+      );
       setSuspensionData({
         start_date: latestActive?.start_date || "",
         end_date: latestActive?.end_date || "",
@@ -845,18 +886,9 @@ const [promoting, setPromoting] = useState(false);
       setShowPromoteConfirm(false);
       setShowPromoteForm(false);
 
-      // Refresh employee data + service record history
-      const refreshed = await getEmployeeById(id);
-      setEmployeeData(refreshed);
-
-      // Sync the editable plantilla copy too — the Plantilla Information
-      // card's "Step" row reads from plantillaData, so without this the
-      // profile kept showing the pre-promotion step after a step increment.
-      setPlantillaData((previous) => ({
-        ...previous,
-        step: refreshed.step || "",
-      }));
-
+      // The refreshKey effect re-fetches the employee row and the service
+      // record history, so the Personal Information cards and both tables
+      // show the new appointment without a manual page refresh.
       setRefreshKey((k) => k + 1);
 
       showSuccess(

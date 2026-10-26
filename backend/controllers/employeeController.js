@@ -124,6 +124,152 @@ class DuplicateTinError extends Error {
   }
 }
 
+// Service-record join that selects the employee's CURRENT appointment row:
+// the still-open record ("Present") first, else the most recent record by
+// its effective dates. Mirrors selectPromotionBaseline above — MAX(service_
+// record_id) cannot be used because "Add Previous Service Record" inserts
+// historical rows with newer ids, which would serve the old position /
+// salary / status to the profile. Every consumer of sr.* (profile, lists,
+// dashboard) joins through this fragment so they all agree.
+const currentServiceRecordJoin = `
+  LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
+    AND sr.service_record_id = (
+      SELECT service_record_id
+      FROM service_record
+      WHERE official_employment_id = oe.official_employment_id
+      ORDER BY (date_to IS NULL) DESC, date_from DESC, service_record_id DESC
+      LIMIT 1
+    )`;
+
+// =========================================================================
+// STEP DERIVATION
+//
+// The current step is a personnel action, not a free-standing counter, so it
+// is derived from the service-record history on read instead of trusting the
+// official_employment.step column alone (that separate counter drifts out of
+// step with the history when records are seeded or bulk-loaded without the
+// increment flow — e.g. a ladder that ends at Step 8 while the column says 1).
+//
+// The history records every step action in the closed record's
+// separation_cause column (the value that survived the previous period):
+//   "Step N"                          — action effective at that record's own
+//                                       date_from: the period STARTING there
+//                                       is at Step N.
+//   "Step Increment (Step X → Step Y)" — app-written close cause; the action
+//                                       takes effect the day after date_to,
+//                                       when the follow-up record begins.
+//   "Promotion"                        — a new position starts its own ladder
+//                                       at Step 1, effective the day after
+//                                       date_to (same rule the increment
+//                                       flow applies when writing it).
+// Everything else (EO/NBC salary tranches, Transfer, Orig. Appt., …) never
+// moves the step. The step of the CURRENT record is the LATEST such action
+// effective on or before the current record's start date — never the highest
+// number seen anywhere in the history.
+//
+// derivedStepSql is the SQL twin used by employeeQuery; deriveCurrentStep
+// is the JS twin used by the increment flow so validation and display
+// always agree.
+// =========================================================================
+
+const derivedStepSql = `COALESCE(
+  (
+    SELECT v.step_val
+    FROM (
+      SELECT
+        CASE
+          WHEN TRIM(r.separation_cause) REGEXP '^[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+$'
+            THEN r.date_from
+          WHEN TRIM(r.separation_cause) LIKE 'Step Increment (Step %→ Step %)'
+            THEN DATE_ADD(r.date_to, INTERVAL 1 DAY)
+          WHEN TRIM(r.separation_cause) = 'Promotion'
+            THEN DATE_ADD(r.date_to, INTERVAL 1 DAY)
+        END AS eff,
+        CASE
+          WHEN TRIM(r.separation_cause) REGEXP '^[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+$'
+            -- The pattern guarantees "Step <spaces> <digits>", so the last
+            -- space-separated token is the step number (CAST is lenient
+            -- about stray non-digits, e.g. "7)" -> 7).
+            THEN CAST(SUBSTRING_INDEX(TRIM(r.separation_cause), ' ', -1) AS UNSIGNED)
+          WHEN TRIM(r.separation_cause) LIKE 'Step Increment (Step %→ Step %)'
+            THEN CAST(SUBSTRING_INDEX(LOWER(r.separation_cause), '→ step ', -1) AS UNSIGNED)
+          ELSE 1
+        END AS step_val,
+        r.service_record_id
+      FROM service_record r
+      WHERE r.official_employment_id = oe.official_employment_id
+        AND r.separation_cause IS NOT NULL
+        AND (r.date_to IS NOT NULL
+             OR TRIM(r.separation_cause) REGEXP '^[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+$')
+    ) v
+    WHERE v.eff IS NOT NULL
+      AND (sr.date_from IS NULL OR v.eff <= sr.date_from)
+    ORDER BY v.eff DESC, v.service_record_id DESC
+    LIMIT 1
+  ),
+  oe.step
+) AS step`;
+
+// JS twin of derivedStepSql: the step the given baseline record opens with,
+// derived from recorded personnel actions; null when none is recorded (the
+// caller falls back to official_employment.step). Rows: service_record rows
+// of one employment. Baseline: the record whose step is being asked about
+// (its date_from bounds the applicable actions; DATE columns arrive as
+// "YYYY-MM-DD" strings — see config/db.js).
+function deriveCurrentStep(recordRows, baselineDateFrom) {
+  const actions = [];
+  for (const r of recordRows) {
+    // Cause text is normalized for DETECTION only: surrounding whitespace is
+    // ignored by the anchors and runs of whitespace between "Step" and the
+    // number by \s+; letter case is irrelevant ([Ss][Tt][Ee][Pp]). The
+    // original text is never rewritten — database and history views display
+    // exactly what was recorded.
+    const cause = r.separation_cause;
+    if (!cause) continue;
+    const seedMatch = /^\s*[Ss][Tt][Ee][Pp]\s+(\d+)\s*$/.exec(cause);
+    if (seedMatch) {
+      // Seed-style: the action is effective at the record's own start date.
+      // Works for open records too — the current period opened at that step.
+      // (Record-row loaders alias the DATE column as date_from_iso; accept
+      // the raw column as well so unit callers passing plain objects work.)
+      const rawFrom = r.date_from_iso !== undefined && r.date_from_iso !== null
+        ? r.date_from_iso
+        : r.date_from;
+      const eff = rawFrom ? String(rawFrom).slice(0, 10) : null;
+      if (eff === null) continue;
+      actions.push({ eff, step: Number(seedMatch[1]), id: r.service_record_id });
+      continue;
+    }
+    // App-style actions take effect when the follow-up period begins, which
+    // is only resolvable for a CLOSED record.
+    if (r.date_to === null || r.date_to === undefined) continue;
+    // dateStrings returns plain "YYYY-MM-DD"; add one day arithmetically
+    // without Date round-trips (UTC pinning keeps leap months safe).
+    const [year, month, day] = String(r.date_to).slice(0, 10).split('-').map(Number);
+    const next = new Date(Date.UTC(year, month - 1, day));
+    next.setUTCDate(next.getUTCDate() + 1);
+    const effNext = next.toISOString().slice(0, 10);
+    if (cause === 'Promotion') {
+      actions.push({ eff: effNext, step: 1, id: r.service_record_id });
+      continue;
+    }
+    const incMatch = /^Step Increment \(Step \d+ → Step (\d+)\)$/i.exec(cause);
+    if (incMatch) {
+      actions.push({ eff: effNext, step: Number(incMatch[1]), id: r.service_record_id });
+    }
+  }
+  // Latest action effective on or before the baseline's start date; an
+  // absent baseline date (legacy record) allows any recorded action.
+  const applicable = actions.filter(
+    (a) => baselineDateFrom === null || a.eff <= baselineDateFrom
+  );
+  if (!applicable.length) return null;
+  applicable.sort((a, b) =>
+    a.eff === b.eff ? b.id - a.id : a.eff < b.eff ? -1 : 1
+  );
+  return applicable[applicable.length - 1].step;
+}
+
 // Shared SELECT that joins a personnel row with employment, plantilla,
 // latest service record, eligibility, and contact details.
 const employeeQuery = `
@@ -132,7 +278,8 @@ const employeeQuery = `
     p.civil_status AS civil_status_code, p.citizenship AS citizenship_code,
     p.tin_number AS tin, p.employment_type,
     CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
-    oe.official_employment_id, oe.step,
+    oe.official_employment_id,
+    ${derivedStepSql},
     pl.plantilla_id, pl.item_number, pl.plantilla_year, pl.salary_grade,
     pos.position_id, pos.position_code, pos.position_title,
     ou.operating_unit_id, ou.operating_unit_name,
@@ -190,12 +337,7 @@ const employeeQuery = `
   LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
   LEFT JOIN positions pos ON pos.position_id = pl.position_id
   LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
-  LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
-    AND sr.service_record_id = (
-      SELECT MAX(service_record_id)
-      FROM service_record
-      WHERE official_employment_id = oe.official_employment_id
-    )
+  ${currentServiceRecordJoin}
   LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
   LEFT JOIN place_assignment pa ON pa.place_assignment_id = pl.place_assignment_id
   LEFT JOIN area_code ac ON ac.area_id = pl.area_id
@@ -245,6 +387,7 @@ function normalizeSuspensionField(value) {
 // =========================================================================
 
 exports.selectPromotionBaseline = selectPromotionBaseline;
+exports.deriveCurrentStep = deriveCurrentStep;
 
 exports.getAllEmployees = async (req, res) => {
   try {
@@ -312,6 +455,11 @@ const contractQuery = `
 
 // Reused by recordStateController for the Archive/Trash contract lists.
 exports.contractQuery = contractQuery;
+
+// Reused by recordStateController so its Archive lists agree with the
+// profile page on which service record holds the employee's CURRENT
+// appointment details.
+exports.currentServiceRecordJoin = currentServiceRecordJoin;
 
 exports.getAllContractEmployees = async (req, res) => {
   try {
@@ -991,24 +1139,59 @@ exports.appendServiceRecord = async (req, res) => {
 
     await connection.beginTransaction();
 
-    // A step increment must move the employee UP the step ladder: the
-    // requested step has to be strictly higher than the step currently on
-    // file. (Promotions to a new position reset the ladder — the backend
-    // forces Step 1 there — so they are exempt from this check.)
     const requestedStep =
       b.step === undefined || b.step === null || String(b.step).trim() === ''
         ? null
         : Number(b.step);
-    const currentStep =
-      employment.step === undefined || employment.step === null
-        ? null
-        : Number(employment.step);
 
     if (requestedStep !== null && !Number.isInteger(requestedStep)) {
       await connection.rollback();
       log.warn('append_service_record_invalid_step', { employeeId: req.params.id, step: b.step });
       return res.status(400).json({ error: 'Step must be a whole number.' });
     }
+
+    // Load the employee's service records (newest first) to pick a promotion
+    // baseline: the open record is closed out, and any value the caller didn't
+    // supply can carry over from it. An employee whose only record is a closed
+    // historical entry still has a baseline (the newest record), so they remain
+    // promotable; only an employee with no service records at all is ineligible.
+    const [recordRows] = await connection.query(
+      `SELECT service_record_id, date_to, designation, salary, employment_status_id,
+              separation_cause, station_name,
+              DATE_FORMAT(date_from, '%Y-%m-%d') AS date_from_iso,
+              DATE_FORMAT(date_to, '%Y-%m-%d') AS date_to_iso
+       FROM service_record
+       WHERE official_employment_id = ?
+       ORDER BY date_from DESC, service_record_id DESC
+       FOR UPDATE`,
+      [employment.official_employment_id]
+    );
+    const openRecord = selectPromotionBaseline(recordRows);
+    if (!openRecord) {
+      await connection.rollback();
+      log.warn('append_service_record_no_service_record', {
+        employeeId: req.params.id,
+        officialEmploymentId: employment.official_employment_id,
+        dateFrom,
+      });
+      return res.status(400).json({ error: 'Employee has no service record to promote from' });
+    }
+
+    // A step increment must move the employee UP the step ladder: the
+    // requested step has to be strictly higher than the step currently on
+    // file. The current step is derived from the recorded personnel actions
+    // (same rule the profile reads display — deriveCurrentStep) so the guard
+    // agrees with what the employee's history actually says; when the history
+    // declares no step action, the official_employment counter is the only
+    // signal available and is used as-is. (Promotions to a new position reset
+    // the ladder — the backend forces Step 1 there — so they are exempt.)
+    const derivedStep = deriveCurrentStep(
+      recordRows,
+      openRecord.date_from_iso || null
+    );
+    const currentStep =
+      derivedStep !== null ? derivedStep : Number(employment.step);
+
     if (
       !b.plantillaId &&
       requestedStep !== null &&
@@ -1075,33 +1258,6 @@ exports.appendServiceRecord = async (req, res) => {
         'UPDATE official_employment SET step = ? WHERE official_employment_id = ?',
         [b.step, employment.official_employment_id]
       );
-    }
-
-    // Load the employee's service records (newest first) to pick a promotion
-    // baseline: the open record is closed out, and any value the caller didn't
-    // supply can carry over from it. An employee whose only record is a closed
-    // historical entry still has a baseline (the newest record), so they remain
-    // promotable; only an employee with no service records at all is ineligible.
-    const [recordRows] = await connection.query(
-      `SELECT service_record_id, date_to, designation, salary, employment_status_id,
-              station_name,
-              DATE_FORMAT(date_from, '%Y-%m-%d') AS date_from_iso,
-              DATE_FORMAT(date_to, '%Y-%m-%d') AS date_to_iso
-       FROM service_record
-       WHERE official_employment_id = ?
-       ORDER BY date_from DESC, service_record_id DESC
-       FOR UPDATE`,
-      [employment.official_employment_id]
-    );
-    const openRecord = selectPromotionBaseline(recordRows);
-    if (!openRecord) {
-      await connection.rollback();
-      log.warn('append_service_record_no_service_record', {
-        employeeId: req.params.id,
-        officialEmploymentId: employment.official_employment_id,
-        dateFrom,
-      });
-      return res.status(400).json({ error: 'Employee has no service record to promote from' });
     }
 
     // The ledger must stay chronological: the promotion date cannot precede
@@ -1288,7 +1444,7 @@ exports.addPreviousServiceRecord = async (req, res) => {
           employment.official_employment_id,
           record.dateFrom,
           record.dateTo || null,
-          record.designation,
+          (record.designation ?? '').trim() || null,
           employmentStatusId,
           nullableSalary(record.salary),
           stationName,
@@ -1397,7 +1553,7 @@ exports.updateServiceRecord = async (req, res) => {
       [
         b.date_from,
         b.date_to || null,
-        b.designation || null,
+        String(b.designation ?? '').trim() || null,
         b.employment_status_id || null,
         nullableSalary(b.salary),
         (b.station ?? b.place_name)?.toString().trim() || null,
@@ -1602,6 +1758,7 @@ const promotionSource = `
     sr.official_employment_id,
     sr.date_from,
     sr.designation,
+    sr.separation_cause,
     sr.is_original_appointment,
     LAG(sr.designation) OVER (
       PARTITION BY sr.official_employment_id
@@ -1653,19 +1810,16 @@ exports.getDashboardStats = async (req, res) => {
           AND pr.date_from >= DATE_FORMAT(NOW(), '%Y-01-01')
           AND pr.rn > 1
           AND COALESCE(pr.is_original_appointment, 0) = 0
-          AND COALESCE(pr.designation, '') <> COALESCE(pr.prev_designation, '')`),
+          AND COALESCE(pr.designation, '') <> COALESCE(pr.prev_designation, '')
+          AND LOWER(COALESCE(pr.designation, '')) NOT LIKE '%suspension%'
+          AND LOWER(COALESCE(pr.separation_cause, '')) NOT LIKE '%suspension%'`),
       // Chart: active employees grouped by their current employment status (Official + Contract).
       pool.query(`
         SELECT COALESCE(status_name, 'Unspecified') AS label, COUNT(*) AS count FROM (
           SELECT p.personnel_id, es.status_name
           FROM personnel p
           LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
-          LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
-            AND sr.service_record_id = (
-              SELECT MAX(sr_latest.service_record_id)
-              FROM service_record sr_latest
-              WHERE sr_latest.official_employment_id = oe.official_employment_id
-            )
+          ${currentServiceRecordJoin}
           LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
           WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
             AND p.employment_type = 'Official'
@@ -1773,13 +1927,7 @@ exports.getDashboardStats = async (req, res) => {
         FROM personnel p
         LEFT JOIN official_employment oe
           ON oe.personnel_id = p.personnel_id AND p.employment_type = 'Official'
-        LEFT JOIN service_record sr
-          ON sr.official_employment_id = oe.official_employment_id
-          AND sr.service_record_id = (
-            SELECT MAX(sr_latest.service_record_id)
-            FROM service_record sr_latest
-            WHERE sr_latest.official_employment_id = oe.official_employment_id
-          )
+        ${currentServiceRecordJoin}
         WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
           AND p.date_of_birth IS NOT NULL
           AND p.date_of_birth <= DATE_SUB(CURDATE(), INTERVAL 60 YEAR)
@@ -1817,6 +1965,73 @@ exports.getDashboardStats = async (req, res) => {
 };
 
 // =========================================================================
+// RECENT PROMOTIONS (period-filtered)
+// =========================================================================
+
+// GET /employees/dashboard/recent-promotions?period=month|year|all
+//
+// Same promotion rule as the dashboard list above (promotionSource: a service
+// record that is not the Original Appointment and whose designation differs
+// from the employee's previous record — so step increments, hires and the
+// Original Appointment never appear).
+//
+// Period windows use the effective date (date_from) against the real current
+// calendar, computed in SQL at query time — so the month/year rollover needs
+// no deploy or cron: any query simply measures against NOW().
+//
+// Personnel ACTION labels are never promotions even though the designation
+// column may differ from the previous record (e.g. legacy rows whose
+// designation reads "One (1) month Suspension"). Records collapsing to the
+// same employee + effective date + designation are the same promotion, not
+// several.
+exports.getRecentPromotions = async (req, res) => {
+  const period = ['month', 'year', 'all'].includes(req.query.period)
+    ? req.query.period
+    : 'year';
+
+  const dateWindowSql = period === 'month'
+    ? `AND pr.date_from >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+       AND pr.date_from < DATE_FORMAT(CURDATE(), '%Y-%m-01') + INTERVAL 1 MONTH`
+    : period === 'year'
+      ? `AND pr.date_from >= DATE_FORMAT(CURDATE(), '%Y-01-01')
+         AND pr.date_from < DATE_FORMAT(CURDATE(), '%Y-01-01') + INTERVAL 1 YEAR`
+      : '';
+
+  try {
+    // NULL date_from sorts after every real date automatically in a DESC
+    // ORDER BY (MySQL orders NULLs last on DESC), so records with a missing
+    // effective date appear at the end instead of masquerading as recent.
+    const [promotions] = await pool.query(`
+      SELECT
+        MIN(pr.service_record_id) AS id,
+        CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
+        COALESCE(NULLIF(pr.designation, ''), pos.position_title, '—') AS position,
+        DATE_FORMAT(pr.date_from, '%M %e, %Y') AS date
+      FROM (${promotionSource}) pr
+      JOIN official_employment oe ON oe.official_employment_id = pr.official_employment_id
+      JOIN personnel p ON p.personnel_id = oe.personnel_id
+      LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+      LEFT JOIN positions pos ON pos.position_id = pl.position_id
+      WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+        AND pr.rn > 1
+        AND COALESCE(pr.is_original_appointment, 0) = 0
+        AND COALESCE(pr.designation, '') <> COALESCE(pr.prev_designation, '')
+        AND LOWER(pr.designation) NOT LIKE '%suspension%'
+        AND LOWER(COALESCE(pr.separation_cause, '')) NOT LIKE '%suspension%'
+        ${dateWindowSql}
+      GROUP BY oe.official_employment_id, pr.date_from, pr.designation
+      ORDER BY pr.date_from DESC
+    `);
+
+    res.json({ period, promotions });
+    log.info('recent_promotions_ok', { period, count: promotions.length });
+  } catch (err) {
+    log.error('recent_promotions_failed', { period, error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// =========================================================================
 // SUSPENSION RECORDS (personnel_suspension)
 //
 // DB-backed disciplinary suspensions for the profile's Suspension tab.
@@ -1832,7 +2047,8 @@ const suspensionListQuery = `
   SELECT s.suspension_id, s.personnel_id,
     DATE_FORMAT(s.suspension_start, '%Y-%m-%d') AS start_date,
     DATE_FORMAT(s.suspension_end, '%Y-%m-%d') AS end_date,
-    s.remarks, s.removed_at, s.created_at
+    s.remarks, s.removed_at, s.created_at,
+    s.service_record_id, s.mirror_created
   FROM personnel_suspension s
   WHERE s.personnel_id = ?
   ORDER BY s.suspension_start DESC, s.suspension_id DESC`;
@@ -1856,13 +2072,260 @@ function suspensionEmployeeName(row) {
   return [row.first_name, row.middle_name, row.last_name].filter(Boolean).join(' ');
 }
 
+// =========================================================================
+// SUSPENSION ↦ SERVICE RECORD SYNC
+//
+// A suspension recorded in the Suspension module is mirrored as a single
+// service-record entry, exactly like the handwritten history shows it
+// (e.g. 2004-02-11 → 2004-03-11, CEO II, "30 days", "One month suspension",
+// immediately followed by the "Reported for duty" entry that resumes duty —
+// both stay separate historical rows).
+//
+// Mapping:
+//   From/To        = suspension_start / suspension_end
+//   Designation,
+//   Status, Salary,
+//   Station        = carried over from the service record the suspension
+//                    falls inside (the "anchor"): the record whose period
+//                    contains suspension_start, else the newest one
+//   W/O Pay        = "<n> day(s)" computed from the inclusive date span
+//   Date/Cause     = the suspension's remarks (e.g. "One month suspension"),
+//                    falling back to "Suspension"
+//
+// The link is explicit: personnel_suspension.service_record_id mirrors the
+// service-record row, and mirror_created marks rows the sync itself created
+// (only those may be auto-removed on a hard delete — adopted historical
+// entries entered by HR are never touched from this side).
+//
+// An ONGOING suspension (no end date yet) has no computable W/O-Pay span and
+// its entry would sit open-ended in the service ledger, impersonating the
+// employee's "Present" record — so no mirror is created until an end date
+// exists (suspension updates create it once the end date is known).
+//
+// The reverse direction needs no stored data: service-history suspension
+// entries (Date/Cause or Designation contains "suspens…") are *derived* into
+// the Suspension history view (see getSuspensions) and deduplicated against
+// linked mirrors, so manually encoded history shows up in the Suspension
+// module without creating duplicate suspension rows. Deliberately one-way in the other
+// sense: service-record edits never write suspension rows, which is what
+// keeps legacy rows like "One month suspension" owned by the history.
+// =========================================================================
+
+const SUSPENSION_CAUSE_LIKE = '%suspen%'; // LIKE is case-insensitive under the DB collation
+
+function suspensionDayCount(startDate, endDate) {
+  const [sy, sm, sd] = String(startDate).slice(0, 10).split('-').map(Number);
+  const [ey, em, ed] = String(endDate).slice(0, 10).split('-').map(Number);
+  const startMs = Date.UTC(sy, sm - 1, sd);
+  const endMs = Date.UTC(ey, em - 1, ed);
+  const days = Math.round((endMs - startMs) / 86400000) + 1; // inclusive both ends
+  return days > 0 ? days : null;
+}
+
+function suspensionWithoutPay(startDate, endDate) {
+  const days = suspensionDayCount(startDate, endDate);
+  return days === null ? null : `${days} day${days === 1 ? '' : 's'}`;
+}
+
+function suspensionCauseText(remarks) {
+  const trimmed = remarks && String(remarks).trim();
+  return trimmed || 'Suspension';
+}
+
+// The service record whose period the suspension falls inside (or the newest
+// one when no period covers the date): the designation/status/salary/
+// station the employee was under when the suspension happened.
+async function findSuspensionAnchor(connection, officialEmploymentId, startDate) {
+  const [[within]] = await connection.query(
+    `SELECT service_record_id, designation, employment_status_id, salary,
+            place_of_assignment_id, station_name
+     FROM service_record
+     WHERE official_employment_id = ?
+       AND (date_from IS NULL OR date_from <= ?)
+       AND (date_to IS NULL OR date_to >= ?)
+     ORDER BY date_to IS NULL DESC, date_from DESC, service_record_id DESC
+     LIMIT 1`,
+    [officialEmploymentId, String(startDate).slice(0, 10), String(startDate).slice(0, 10)]
+  );
+  if (within) return within;
+  const [[newest]] = await connection.query(
+    `SELECT service_record_id, designation, employment_status_id, salary,
+            place_of_assignment_id, station_name
+     FROM service_record
+     WHERE official_employment_id = ?
+     ORDER BY date_to IS NULL DESC, date_from DESC, service_record_id DESC
+     LIMIT 1`,
+    [officialEmploymentId]
+  );
+  return newest || null;
+}
+
+// Creates or refreshes the service-record mirror for one suspension row.
+// `suspension` carries string dates ('YYYY-MM-DD', null end for ongoing) plus
+// remarks. Returns the linked service-record id, or null when there is
+// nothing to mirror (no service history at all, or an ongoing suspension).
+async function syncSuspensionServiceRecord(connection, suspension) {
+  const [oeRows] = await connection.query(
+    'SELECT official_employment_id FROM official_employment WHERE personnel_id = ? LIMIT 1',
+    [suspension.personnel_id]
+  );
+  const officialEmploymentId = oeRows.length ? oeRows[0].official_employment_id : null;
+  if (!officialEmploymentId) return null;
+
+  const endDate = suspension.end_date ? String(suspension.end_date).slice(0, 10) : null;
+  const withoutPay = endDate ? suspensionWithoutPay(suspension.start_date, endDate) : null;
+  const causeText = suspensionCauseText(suspension.remarks);
+
+  // An ongoing suspension: drop a previously created mirror (its open-ended
+  // row would impersonate the "Present" record); adopted historical entries
+  // stay untouched — they belong to the history, not to this flow.
+  if (!endDate) {
+    if (suspension.mirror_created && suspension.service_record_id) {
+      const [res] = await connection.query(
+        'DELETE FROM service_record WHERE service_record_id = ?',
+        [suspension.service_record_id]
+      );
+      if (res.affectedRows) {
+        log.info('suspension_mirror_dropped_ongoing', {
+          suspensionId: suspension.suspension_id,
+          serviceRecordId: suspension.service_record_id,
+        });
+      }
+      await connection.query(
+        'UPDATE personnel_suspension SET service_record_id = NULL, mirror_created = 0 WHERE suspension_id = ?',
+        [suspension.suspension_id]
+      );
+    }
+    return null;
+  }
+
+  // Refresh an existing mirror row (edit dates / w-o-pay / cause).
+  if (suspension.service_record_id) {
+    await connection.query(
+      `UPDATE service_record
+       SET date_from = ?, date_to = ?, leave_without_pay = ?, separation_cause = ?
+       WHERE service_record_id = ?`,
+      [String(suspension.start_date).slice(0, 10), endDate, withoutPay, causeText, suspension.service_record_id]
+    );
+    return suspension.service_record_id;
+  }
+
+  // Deduplication: a historical suspension entry already covers this event
+  // (same start date and a suspension-like cause OR designation text — the
+  // legacy rows often carry "One (1) month Suspension" in Designation).
+  // Adopt it instead of inserting a second row; its recorded text stays
+  // as encoded.
+  const [[adoptee]] = await connection.query(
+    `SELECT service_record_id FROM service_record
+     WHERE official_employment_id = ? AND date_from = ?
+       AND (separation_cause LIKE ? OR designation LIKE ?)
+     LIMIT 1`,
+    [officialEmploymentId, String(suspension.start_date).slice(0, 10), SUSPENSION_CAUSE_LIKE, SUSPENSION_CAUSE_LIKE]
+  );
+  if (adoptee) {
+    await connection.query(
+      'UPDATE personnel_suspension SET service_record_id = ?, mirror_created = 0 WHERE suspension_id = ?',
+      [adoptee.service_record_id, suspension.suspension_id]
+    );
+    return adoptee.service_record_id;
+  }
+
+  // Nothing exists yet: create the mirror from the anchor period.
+  const anchor = await findSuspensionAnchor(connection, officialEmploymentId, suspension.start_date);
+  if (!anchor) return null;
+  const [insert] = await connection.query(
+    `INSERT INTO service_record
+      (official_employment_id, date_from, date_to, designation, employment_status_id,
+       salary, place_of_assignment_id, station_name, leave_without_pay, separation_cause,
+       is_original_appointment)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+    [
+      officialEmploymentId,
+      String(suspension.start_date).slice(0, 10),
+      endDate,
+      anchor.designation,
+      anchor.employment_status_id,
+      anchor.salary,
+      anchor.place_of_assignment_id,
+      anchor.station_name,
+      withoutPay,
+      causeText,
+    ]
+  );
+  await connection.query(
+    'UPDATE personnel_suspension SET service_record_id = ?, mirror_created = 1 WHERE suspension_id = ?',
+    [insert.insertId, suspension.suspension_id]
+  );
+  log.info('suspension_mirror_created', {
+    suspensionId: suspension.suspension_id,
+    serviceRecordId: insert.insertId,
+  });
+  return insert.insertId;
+}
+
+// Shared live-row SELECT including the mirror link columns.
+const suspensionRowSelect = `
+  SELECT suspension_id, personnel_id,
+    DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
+    DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date,
+    remarks, removed_at, created_at, service_record_id, mirror_created
+  FROM personnel_suspension WHERE suspension_id = ?`;
+
 // GET /employees/:id/suspensions — full history, newest first. Includes
 // soft-removed records (removed_at set) so the UI can show them in history.
+// Also derives suspension entries that live ONLY in the service history
+// (Date/Cause OR Designation contains "suspens…", e.g. the legacy rows whose
+// Designation reads "One (1) month Suspension"): they become derived history
+// rows (no suspension_id) so the Suspension module reflects them without
+// creating duplicate records. Rows already linked as a mirror are excluded
+// from the derivation. The remarks prefer the cause text and fall back to
+// the designation text; nothing is invented.
 exports.getSuspensions = async (req, res) => {
   try {
     await requireActiveEmployee(pool, req.params.id);
-    const [rows] = await pool.query(suspensionListQuery, [req.params.id]);
-    log.info('list_suspensions', { employeeId: req.params.id, count: rows.length });
+    const [liveRows] = await pool.query(suspensionListQuery, [req.params.id]);
+    const [derivedRows] = await pool.query(
+      `SELECT sr.service_record_id,
+              DATE_FORMAT(sr.date_from, '%Y-%m-%d') AS start_date,
+              DATE_FORMAT(sr.date_to, '%Y-%m-%d') AS end_date,
+              NULLIF(TRIM(sr.separation_cause), '') AS cause_text,
+              NULLIF(TRIM(sr.designation), '') AS designation_text,
+              sr.leave_without_pay
+       FROM service_record sr
+       JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+       WHERE oe.personnel_id = ?
+         AND (sr.separation_cause LIKE ? OR sr.designation LIKE ?)
+         AND sr.service_record_id NOT IN (
+           SELECT service_record_id FROM personnel_suspension WHERE service_record_id IS NOT NULL
+         )
+       ORDER BY sr.date_from DESC, sr.service_record_id DESC`,
+      [req.params.id, SUSPENSION_CAUSE_LIKE, SUSPENSION_CAUSE_LIKE]
+    );
+    const derived = derivedRows.map((r) => ({
+      suspension_id: null,
+      personnel_id: Number(req.params.id),
+      start_date: r.start_date,
+      end_date: r.end_date,
+      // Cause text first; Designation text is where legacy suspension entries
+      // often encode the event. Neither present means nothing is invented.
+      remarks: r.cause_text || r.designation_text || null,
+      derived: 1,
+      service_record_id: r.service_record_id,
+      leave_without_pay: r.leave_without_pay,
+      removed_at: null,
+      created_at: null,
+    }));
+    const rows = [...liveRows, ...derived].sort((a, b) => {
+      const ta = a.start_date || '';
+      const tb = b.start_date || '';
+      if (ta !== tb) return ta < tb ? 1 : -1;
+      return (Number(b.suspension_id) || 0) - (Number(a.suspension_id) || 0);
+    });
+    log.info('list_suspensions', {
+      employeeId: req.params.id,
+      liveRows: liveRows.length,
+      derivedRows: derivedRows.length,
+    });
     res.json(rows);
   } catch (err) {
     if (err.status === 404) return res.status(404).json({ error: err.message });
@@ -1910,21 +2373,32 @@ exports.removeSuspension = async (req, res) => {
   }
 };
 
-// POST /employees/:id/suspensions — add one suspension record.
-// All DB work happens before the response is sent; the audit-log write is
-// last because it is fire-and-forget (it can never throw).
+// POST /employees/:id/suspensions — add one suspension record. The audit-log
+// write mirrors here too: the Service Records get a suspension entry in the
+// project's record format (dates + designation/status/salary/station carried
+// from the applicable record, W/O Pay = day span, Date/Cause = remarks).
+// All DB work happens in one transaction; the audit log is fire-and-forget.
 exports.createSuspension = async (req, res) => {
+  const connection = await pool.getConnection();
   try {
-    const employee = await requireActiveEmployee(pool, req.params.id);
+    const employee = await requireActiveEmployee(connection, req.params.id);
     const b = req.body;
-    const [result] = await pool.query(
+    await connection.beginTransaction();
+    const [result] = await connection.query(
       'INSERT INTO personnel_suspension (personnel_id, suspension_start, suspension_end, remarks) VALUES (?, ?, ?, ?)',
       [req.params.id, b.suspension_start, b.suspension_end || null, b.remarks || null]
     );
-    const [rows] = await pool.query(
-      'SELECT suspension_id, personnel_id, DATE_FORMAT(suspension_start, \'%Y-%m-%d\') AS start_date, DATE_FORMAT(suspension_end, \'%Y-%m-%d\') AS end_date, remarks, created_at FROM personnel_suspension WHERE suspension_id = ?',
-      [result.insertId]
-    );
+    await syncSuspensionServiceRecord(connection, {
+      suspension_id: result.insertId,
+      personnel_id: Number(req.params.id),
+      start_date: b.suspension_start,
+      end_date: b.suspension_end || null,
+      remarks: b.remarks || null,
+      service_record_id: null,
+      mirror_created: 0,
+    });
+    await connection.commit();
+    const [rows] = await connection.query(suspensionRowSelect, [result.insertId]);
     const created = rows[0] || null;
     log.info('create_suspension_ok', { employeeId: req.params.id, suspensionId: result.insertId });
     res.status(201).json({ message: 'Suspension added successfully', suspension: created });
@@ -1937,32 +2411,55 @@ exports.createSuspension = async (req, res) => {
       actor: req.headers['x-actor'] || 'System',
     });
   } catch (err) {
+    await connection.rollback();
     if (err.status === 404) return res.status(404).json({ error: err.message });
     log.error('create_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
     if (!res.headersSent) res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
   }
 };
 
-// PUT /employees/:id/suspensions/:suspensionId — update one record.
+// PUT /employees/:id/suspensions/:suspensionId — update one record. The
+// linked service-record mirror is updated in the same transaction instead of
+// inserting another entry.
 exports.updateSuspension = async (req, res) => {
+  const connection = await pool.getConnection();
   try {
-    const employee = await requireActiveEmployee(pool, req.params.id);
+    const employee = await requireActiveEmployee(connection, req.params.id);
     const b = req.body;
-    const [result] = await pool.query(
+    await connection.beginTransaction();
+    const [beforeRows] = await connection.query(
+      `SELECT suspension_id, personnel_id, service_record_id, mirror_created
+       FROM personnel_suspension
+       WHERE suspension_id = ? AND personnel_id = ? AND removed_at IS NULL
+       FOR UPDATE`,
+      [req.params.suspensionId, req.params.id]
+    );
+    if (!beforeRows.length) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Suspension record not found' });
+    }
+    const before = beforeRows[0];
+    await connection.query(
       `UPDATE personnel_suspension
        SET suspension_start = ?, suspension_end = ?, remarks = ?
        WHERE suspension_id = ? AND personnel_id = ? AND removed_at IS NULL`,
       [b.suspension_start, b.suspension_end || null, b.remarks || null, req.params.suspensionId, req.params.id]
     );
-    if (!result.affectedRows) {
-      return res.status(404).json({ error: 'Suspension record not found' });
-    }
-    const [rows] = await pool.query(
-      'SELECT suspension_id, personnel_id, DATE_FORMAT(suspension_start, \'%Y-%m-%d\') AS start_date, DATE_FORMAT(suspension_end, \'%Y-%m-%d\') AS end_date, remarks, created_at FROM personnel_suspension WHERE suspension_id = ?',
-      [req.params.suspensionId]
-    );
+    await syncSuspensionServiceRecord(connection, {
+      suspension_id: before.suspension_id,
+      personnel_id: before.personnel_id,
+      start_date: b.suspension_start,
+      end_date: b.suspension_end || null,
+      remarks: b.remarks || null,
+      service_record_id: before.service_record_id,
+      mirror_created: before.mirror_created,
+    });
+    await connection.commit();
+    const [rows] = await connection.query(suspensionRowSelect, [before.suspension_id]);
     const updated = rows[0] || null;
-    log.info('update_suspension_ok', { employeeId: req.params.id, suspensionId: req.params.suspensionId });
+    log.info('update_suspension_ok', { employeeId: req.params.id, suspensionId: before.suspension_id });
     res.json({ message: 'Suspension updated successfully', suspension: updated });
     logEmployeeEvent({
       personnelId: req.params.id,
@@ -1973,33 +2470,52 @@ exports.updateSuspension = async (req, res) => {
       actor: req.headers['x-actor'] || 'System',
     });
   } catch (err) {
+    await connection.rollback();
     if (err.status === 404) return res.status(404).json({ error: err.message });
     log.error('update_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
     if (!res.headersSent) res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
   }
 };
 
-// DELETE /employees/:id/suspensions/:suspensionId — remove one record.
+// DELETE /employees/:id/suspensions/:suspensionId — permanently remove one
+// record. When the suspension's service-record entry was created by the sync
+// itself, that mirror row is removed too (stamped mirror_created=1) so no
+// unlinked reflection is left behind. Adopted historical entries
+// (mirror_created=0) are never touched — they belong to the service history.
+// One transaction: a failure leaves either both rows or none.
 exports.deleteSuspension = async (req, res) => {
+  const connection = await pool.getConnection();
   try {
-    const employee = await requireActiveEmployee(pool, req.params.id);
-    const [beforeRows] = await pool.query(
+    const employee = await requireActiveEmployee(connection, req.params.id);
+    await connection.beginTransaction();
+    const [beforeRows] = await connection.query(
       `SELECT suspension_id,
          DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
-         DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date
+         DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date,
+         service_record_id, mirror_created
        FROM personnel_suspension WHERE suspension_id = ? AND personnel_id = ?`,
       [req.params.suspensionId, req.params.id]
     );
     if (!beforeRows.length) {
+      await connection.rollback();
       return res.status(404).json({ error: 'Suspension record not found' });
     }
-    await pool.query(
+    const removed = beforeRows[0];
+    if (removed.mirror_created && removed.service_record_id) {
+      await connection.query(
+        'DELETE FROM service_record WHERE service_record_id = ?',
+        [removed.service_record_id]
+      );
+    }
+    await connection.query(
       'DELETE FROM personnel_suspension WHERE suspension_id = ? AND personnel_id = ?',
       [req.params.suspensionId, req.params.id]
     );
+    await connection.commit();
     log.info('delete_suspension_ok', { employeeId: req.params.id, suspensionId: req.params.suspensionId });
     res.json({ message: 'Suspension removed successfully' });
-    const removed = beforeRows[0];
     logEmployeeEvent({
       personnelId: req.params.id,
       employeeName: suspensionEmployeeName(employee),
@@ -2009,8 +2525,11 @@ exports.deleteSuspension = async (req, res) => {
       actor: req.headers['x-actor'] || 'System',
     });
   } catch (err) {
+    await connection.rollback();
     if (err.status === 404) return res.status(404).json({ error: err.message });
     log.error('delete_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
     if (!res.headersSent) res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
   }
 };
