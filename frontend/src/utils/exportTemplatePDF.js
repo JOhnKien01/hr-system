@@ -685,6 +685,12 @@ export async function buildExportPDF(
     // A table carries its name as plain bold text, not a band — unless the
     // block asks for the band (the dashboard's sections do).
     if (block.kind === "table") {
+      // A document built from several tables (the Archive's employees, then
+      // its contracts) starts a table that asked for it on a fresh page.
+      if (block.pageBreakBefore && y < topY - 1) {
+        await addPage();
+      }
+
       const reserve =
         (block.title ? density.sectionBand + density.sectionGap : 0) +
         (block.note ? 13 : 0) +

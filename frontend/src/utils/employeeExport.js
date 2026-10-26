@@ -2,14 +2,16 @@ import * as XLSX from "xlsx";
 import JSZip from "jszip";
 import { downloadCSVFile, drawReportPDF, savePDFBlob } from "./exportFile.js";
 import { mergePDFBlobs } from "./mergePDF.js";
-import { exportTemplatePDF } from "./exportTemplatePDF.js";
+import { exportTemplatePDF, fetchExportTemplateBytes } from "./exportTemplatePDF.js";
 import { cellXml, fetchTemplateBuffer, saveBytes } from "./templateXLSX.js";
 import { formatEmployeeName } from "./display.js";
+import { formatDisplayDate } from "./date.js";
 import { formatTinDisplay } from "./tin.js";
 import { latestSuspension } from "./employeeRecord.js";
-import { exportFullDetailsXLSX } from "./exportXLSX.js";
+import { buildTableWorkbook, exportFullDetailsXLSX } from "./exportXLSX.js";
 import { exportEmployeeDataOnlyXLSX } from "./exportEmployeeDataOnlyXLSX.js";
 import { buildServiceRecordPDF } from "./serviceRecordForm.js";
+import { xlsxWorkbookPreview } from "./xlsxPreview.js";
 import { showError } from "./toast.js";
 
 // ─────────────────────────────────────────────────────────────
@@ -328,10 +330,15 @@ const employeeName = (employee) =>
   employee?.full_name ||
   `Employee ${employee?.employee_id ?? ""}`.trim();
 
-export function exportEmployeeListPDF(
+export async function exportEmployeeListPDF(
   employees = [],
   variant = "core",
-  { save = true, templateBytes = null } = {},
+  {
+    save = true,
+    templateBytes = null,
+    serviceRecords = null,
+    serviceTemplateBytes = null,
+  } = {},
 ) {
   if (!employees || employees.length === 0) {
     showError("No employee data available for export.", { key: "export" });
@@ -368,24 +375,50 @@ export function exportEmployeeListPDF(
   // same sections the detail reports use. The report type (9 pt values, 9 pt
   // bold labels, navy section bars) is used here; a full record runs over as
   // many pages as it needs.
-  const blocks = [];
-  employees.forEach((employee, index) => {
-    blocks.push({
-      kind: "heading",
-      text: `${index + 1}. ${employeeName(employee)}`,
-      pageBreakBefore: index > 0,
-    });
-    blocks.push(...sectionBlocks(employee));
-  });
+  //
+  // Each employee's pages are written as their own document and then joined
+  // in order, so the official Service Record form can follow that employee's
+  // sections — the same document the profile's "All Data" export appends.
+  const fileName = listFileName("full", "pdf");
+  const letterhead = templateBytes ?? (await fetchExportTemplateBytes());
+  const parts = [];
 
-  return exportTemplatePDF({
-    blocks,
-    title: "Employee Roster — Full Details",
-    subject: "Employee Roster — Full Details",
-    fileName: listFileName("full", "pdf"),
-    save,
-    templateBytes,
-  });
+  for (const [index, employee] of employees.entries()) {
+    parts.push(
+      await exportTemplatePDF({
+        blocks: [
+          { kind: "heading", text: `${index + 1}. ${employeeName(employee)}` },
+          ...sectionBlocks(employee),
+        ],
+        title: "Employee Roster — Full Details",
+        subject: "Employee Roster — Full Details",
+        fileName,
+        save: false,
+        templateBytes: letterhead,
+      }),
+    );
+
+    // The employee's complete Service Record — the official form, written by
+    // the same builder the profile's All Data export uses. Only added when
+    // the caller supplied the histories (the Employees page fetches them).
+    if (serviceRecords) {
+      parts.push(
+        await exportEmployeeServiceRecordsPDF(
+          employee,
+          serviceRecords[employee.employee_id] ?? [],
+          { save: false, templateBytes: serviceTemplateBytes },
+        ),
+      );
+    }
+  }
+
+  const blob = parts.length === 1 ? parts[0] : await mergePDFBlobs(parts);
+
+  if (save) {
+    await savePDFBlob(blob, fileName);
+  }
+
+  return blob;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -986,6 +1019,7 @@ const CONTRACT_SECTIONS = [
   {
     title: "Contract Information",
     fields: [
+      { key: "contract_information_id", label: "Contract ID Number", forceText: true, get: (record) => record?.contract_information_id || record?.employee_id },
       { key: "position", label: "Position" },
       { key: "employment_status_name", label: "Contract Type" },
       { key: "engagement_date", label: "Date Hired", pdfFormat: displayDate },
@@ -998,6 +1032,25 @@ const CONTRACT_SECTIONS = [
 export function contractFileName(record, ext) {
   return `${employeeFileStem(record)}_Contract_Information_${stampDate()}.${ext}`;
 }
+
+// The file name of the list export: every contract in one document.
+export function contractListFileName(ext) {
+  return `contract-of-service-full-details-${stampDate()}.${ext}`;
+}
+
+// One contract's blocks — the sections the profile document prints, shared
+// by the single-contract export and the list export.
+const contractSectionBlocks = (record) =>
+  CONTRACT_SECTIONS.map((section) => ({
+    kind: "fields",
+    title: section.title,
+    fields: section.fields.map((field) => ({
+      label: field.label,
+      value: field.pdfFormat
+        ? field.pdfFormat(valueOf(record, field))
+        : pdfString(record, field),
+    })),
+  }));
 
 // The CSV rows of the contract document: a section heading, then its fields.
 const contractCsvRows = (record) =>
@@ -1040,22 +1093,48 @@ export function exportContractProfilePDF(
   record,
   { save = true, templateBytes = null } = {}
 ) {
-  const blocks = CONTRACT_SECTIONS.map((section) => ({
-    kind: "fields",
-    title: section.title,
-    fields: section.fields.map((field) => ({
-      label: field.label,
-      value: field.pdfFormat
-        ? field.pdfFormat(valueOf(record, field))
-        : pdfString(record, field),
-    })),
-  }));
+  const blocks = contractSectionBlocks(record);
 
   return exportTemplatePDF({
     blocks,
     title: "Contract of Service Information",
     subject: "Contract of Service Information",
     fileName: contractFileName(record, "pdf"),
+    save,
+    templateBytes,
+  });
+}
+
+// Full Contract Data, for the Contract of Service page: every field of every
+// contract in the list, one record per page — the same sections the contract
+// profile document prints.
+export function exportContractListPDF(
+  records = [],
+  { save = true, templateBytes = null } = {},
+) {
+  if (!records || records.length === 0) {
+    showError("No contract data available for export.", { key: "export" });
+    return;
+  }
+
+  const blocks = [];
+
+  records.forEach((record, index) => {
+    const mapped = contractExportRecord(record);
+
+    blocks.push({
+      kind: "heading",
+      text: `${index + 1}. ${employeeName(mapped)}`,
+      pageBreakBefore: index > 0,
+    });
+    blocks.push(...contractSectionBlocks(mapped));
+  });
+
+  return exportTemplatePDF({
+    blocks,
+    title: "Contract of Service / Job Order — Full Details",
+    subject: "Contract of Service / Job Order — Full Details",
+    fileName: contractListFileName("pdf"),
     save,
     templateBytes,
   });
@@ -1069,6 +1148,163 @@ export async function exportContractProfileXLSX(record) {
 
 export async function contractXlsxPreview(record, { templateBytes = null } = {}) {
   return xlsxTablePreview(contractXlsxRows(record), { templateBytes });
+}
+
+// ─────────────────────────────────────────────────────────────
+// CONTRACT LIST XLSX (Contract of Service page)
+//
+// The two documents the page exports as PDF, as workbooks: the compact
+// table of the contracts in view, and every field of each contract, grouped
+// by the same two sections the full PDF prints.
+// ─────────────────────────────────────────────────────────────
+
+// The Data Only table names a contract by its full name, exactly as the
+// page's table and its PDF do.
+const contractListName = (record) =>
+  String(record?.full_name ?? "").trim() || employeeName(record);
+
+const CONTRACT_DATA_XLSX_COLUMNS = [
+  { label: "NO.", width: 6, get: (record, index) => index + 1 },
+  { label: "FULL NAME", width: 30, get: contractListName },
+  { label: "SEX", width: 10, key: "sex" },
+  { label: "CIVIL STATUS", width: 14, key: "civil_status" },
+  {
+    label: "DATE HIRED",
+    width: 18,
+    // The Date Only table shows dates the way the page's table does.
+    get: (record) =>
+      record.engagement_date ? formatDisplayDate(record.engagement_date) : "",
+  },
+  { label: "EMPLOYMENT STATUS", width: 22, key: "employment_status_name" },
+];
+
+const CONTRACT_FULL_XLSX_COLUMNS = [
+  { label: "NO.", width: 6, get: (record, index) => index + 1 },
+  {
+    label: "FULL NAME",
+    width: 30,
+    section: "PERSONAL INFORMATION",
+    get: employeeName,
+  },
+  { label: "SEX", width: 8, section: "PERSONAL INFORMATION", key: "sex" },
+  {
+    label: "DATE OF BIRTH",
+    width: 14,
+    section: "PERSONAL INFORMATION",
+    get: (record) => (record.date_of_birth ? displayDate(record.date_of_birth) : ""),
+  },
+  {
+    label: "CIVIL STATUS",
+    width: 14,
+    section: "PERSONAL INFORMATION",
+    key: "civil_status_code",
+  },
+  {
+    label: "CITIZENSHIP",
+    width: 14,
+    section: "PERSONAL INFORMATION",
+    key: "citizenship_code",
+  },
+  {
+    label: "TIN",
+    width: 16,
+    section: "PERSONAL INFORMATION",
+    identifier: true,
+    get: (record) => formatTinDisplay(record.tin),
+  },
+  {
+    label: "EMAIL ADDRESS",
+    width: 28,
+    section: "PERSONAL INFORMATION",
+    key: "email_address",
+  },
+  {
+    label: "MOBILE NUMBER",
+    width: 16,
+    section: "PERSONAL INFORMATION",
+    key: "mobile_number",
+    identifier: true,
+  },
+  {
+    label: "POSITION",
+    width: 26,
+    section: "CONTRACT INFORMATION",
+    key: "position",
+  },
+  {
+    label: "CONTRACT TYPE",
+    width: 22,
+    section: "CONTRACT INFORMATION",
+    key: "employment_status_name",
+  },
+  {
+    label: "DATE HIRED",
+    width: 16,
+    section: "CONTRACT INFORMATION",
+    get: (record) => (record.engagement_date ? displayDate(record.engagement_date) : ""),
+  },
+  {
+    label: "DATE OF SEPARATION",
+    width: 18,
+    section: "CONTRACT INFORMATION",
+    get: (record) => (record.separation_date ? displayDate(record.separation_date) : ""),
+  },
+  {
+    label: "REASON FOR SEPARATION",
+    width: 26,
+    section: "CONTRACT INFORMATION",
+    key: "separation_cause",
+  },
+];
+
+// The contract API names a few fields differently from the export columns
+// (civil_status / tin_id / email / contact_number), so every record is mapped
+// once, here, exactly as the single-contract export maps it.
+const contractXlsxRecords = (records = []) => records.map(contractExportRecord);
+
+export function buildContractDataXLSX(records = []) {
+  return buildTableWorkbook({
+    columns: CONTRACT_DATA_XLSX_COLUMNS,
+    records: contractXlsxRecords(records),
+    sheetName: "Contract Data",
+  });
+}
+
+export async function contractDataXlsxPreview(records = []) {
+  return xlsxWorkbookPreview(await buildContractDataXLSX(records));
+}
+
+export async function exportContractDataXLSX(records = []) {
+  if (!records || records.length === 0) {
+    showError("No contract data available for export.", { key: "export" });
+    return;
+  }
+
+  saveBytes(
+    await buildContractDataXLSX(records),
+    `contract-of-service-${stampDate()}.xlsx`,
+  );
+}
+
+export function buildContractFullXLSX(records = []) {
+  return buildTableWorkbook({
+    columns: CONTRACT_FULL_XLSX_COLUMNS,
+    records: contractXlsxRecords(records),
+    sheetName: "Contract Full Data",
+  });
+}
+
+export async function contractFullXlsxPreview(records = []) {
+  return xlsxWorkbookPreview(await buildContractFullXLSX(records));
+}
+
+export async function exportContractFullXLSX(records = []) {
+  if (!records || records.length === 0) {
+    showError("No contract data available for export.", { key: "export" });
+    return;
+  }
+
+  saveBytes(await buildContractFullXLSX(records), contractListFileName("xlsx"));
 }
 
 // The official Service Record form: the template PDF with the record's

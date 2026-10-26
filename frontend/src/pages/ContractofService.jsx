@@ -10,8 +10,23 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
 import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
+import ExportMenu from "../components/ExportMenu";
+import ExportPreviewModal from "../components/ExportPreviewModal";
 
 import { getContractEmployees } from "../api/contractApi";
+import {
+  contractDataXlsxPreview,
+  contractFullXlsxPreview,
+  exportContractDataXLSX,
+  exportContractFullXLSX,
+  exportContractListPDF,
+} from "../utils/employeeExport";
+import {
+  buildRecordListRows,
+  CONTRACT_LIST_COLUMNS,
+  exportRecordListPDF,
+  recordListFileName,
+} from "../utils/recordListExport";
 import { matchesTin } from "../utils/tin";
 import { showError, showSuccess } from "../utils/toast";
 import {
@@ -409,6 +424,83 @@ export default function ContractOfService() {
   ).length;
 
   // =======================================================
+  // PDF EXPORT
+  //
+  // Two documents, like the Employees page: the compact table of the
+  // contracts in view (Data Only), or every field of each contract, one
+  // record per page (Full Data). Both preview before they download.
+  // =======================================================
+
+  // "core" | "full" — which document the preview shows.
+  const [exportPreview, setExportPreview] = useState(null);
+
+  // The document is rebuilt when the records it prints change — not when the
+  // page merely re-renders.
+  const exportPreviewKey = useMemo(
+    () =>
+      JSON.stringify(
+        exportPreview === "core"
+          ? buildRecordListRows(CONTRACT_LIST_COLUMNS, sortedContracts)
+          : sortedContracts,
+      ),
+    [exportPreview, sortedContracts],
+  );
+
+  const buildExportPdf = () => {
+    if (exportPreview === "full") {
+      return exportContractListPDF(sortedContracts, { save: false });
+    }
+
+    return exportRecordListPDF(CONTRACT_LIST_COLUMNS, sortedContracts, {
+      title: "Contract of Service / Job Order",
+      save: false,
+    });
+  };
+
+  const downloadExportPdf = () => {
+    if (exportPreview === "full") {
+      return exportContractListPDF(sortedContracts);
+    }
+
+    return exportRecordListPDF(CONTRACT_LIST_COLUMNS, sortedContracts, {
+      title: "Contract of Service / Job Order",
+      fileName: recordListFileName("contract-of-service", "pdf"),
+    });
+  };
+
+  // The XLSX preview is the workbook's own cells; the download writes the
+  // very workbook the preview shows.
+  const buildExportXlsxPreview = () =>
+    exportPreview === "full"
+      ? contractFullXlsxPreview(sortedContracts)
+      : contractDataXlsxPreview(sortedContracts);
+
+  const downloadExportXlsx = () =>
+    exportPreview === "full"
+      ? exportContractFullXLSX(sortedContracts)
+      : exportContractDataXLSX(sortedContracts);
+
+  // The export menu: WHAT to export. The formats live in the preview card.
+  const exportCategories = [
+    {
+      id: "core",
+      label: "Contract Data Only",
+      description: `${sortedContracts.length} contract ${
+        sortedContracts.length === 1 ? "record" : "records"
+      } in view, as one table`,
+      disabled: sortedContracts.length === 0,
+      onClick: () => setExportPreview("core"),
+    },
+    {
+      id: "full",
+      label: "Full Contract Data",
+      description: "Every field of each contract in view, one record per page",
+      disabled: sortedContracts.length === 0,
+      onClick: () => setExportPreview("full"),
+    },
+  ];
+
+  // =======================================================
   // PAGE
   // =======================================================
 
@@ -441,23 +533,32 @@ export default function ContractOfService() {
           </div>
 
           {/* =================================================
-              ADD EMPLOYEE BUTTON
+              PAGE ACTIONS — export the records in view, then add
           ================================================= */}
 
-          <button
-            type="button"
-            className="contract-service-add-button"
-            onClick={handleAddEmployee}
-          >
-            <Plus
-              size={17}
-              strokeWidth={2.5}
+          <div className="contract-service-page-actions">
+
+            <ExportMenu
+              label="Export"
+              categories={exportCategories}
             />
 
-            <span>
-              Add Contract of Service / Job Order
-            </span>
-          </button>
+            <button
+              type="button"
+              className="contract-service-add-button"
+              onClick={handleAddEmployee}
+            >
+              <Plus
+                size={17}
+                strokeWidth={2.5}
+              />
+
+              <span>
+                Add Contract of Service / Job Order
+              </span>
+            </button>
+
+          </div>
 
         </div>
 
@@ -591,6 +692,38 @@ export default function ContractOfService() {
         </div>
 
       </div>
+
+      {/* =====================================================
+          EXPORT PREVIEW — the PDF is shown before it is downloaded.
+          "Data Only" is the compact table; "Full Data" prints every
+          field of each contract in view.
+      ===================================================== */}
+
+      {exportPreview && (
+        <ExportPreviewModal
+          title={
+            exportPreview === "full"
+              ? "Export Full Contract Data"
+              : "Export Contract Data Only"
+          }
+          formats={["pdf", "xlsx"]}
+          formatHints={{
+            pdf:
+              exportPreview === "full"
+                ? "Every field, one contract per page"
+                : "Compact table of the contracts in view",
+            xlsx:
+              exportPreview === "full"
+                ? "Every field, one contract per row"
+                : "Table with the columns the page shows",
+          }}
+          previewKey={exportPreviewKey}
+          buildPdf={buildExportPdf}
+          buildXlsxPreview={buildExportXlsxPreview}
+          onDownload={{ pdf: downloadExportPdf, xlsx: downloadExportXlsx }}
+          onClose={() => setExportPreview(null)}
+        />
+      )}
 
       {/* =====================================================
           SINGLE DELETE CONFIRMATION (simple)

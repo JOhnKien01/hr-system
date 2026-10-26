@@ -34,6 +34,7 @@ router.get('/employees/state/trash', recordStateController.getTrashedEmployees);
 router.get('/employees/state/contracts/archived', recordStateController.getArchivedContracts);
 router.get('/employees/state/contracts/trash', recordStateController.getTrashedContracts);
 router.post('/employees/state/trash/preview', recordStateController.previewTrashCleanup);
+router.post('/employees/state/trash/purge-selected', recordStateController.purgeTrashSelected);
 router.post('/employees/state/trash/purge', recordStateController.purgeTrash);
 router.post('/employees/state/trash/restore', recordStateController.restoreTrashBulk);
 router.post('/employees/state/trash', recordStateController.trashEmployeesBulk);
