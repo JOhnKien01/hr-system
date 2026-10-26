@@ -477,13 +477,26 @@ async function purgeOneEmployee(connection, employeeId) {
     [employeeId]
   );
   await connection.query('DELETE FROM official_employment WHERE personnel_id = ?', [employeeId]);
+  const [contractRows] = await connection.query(
+    'SELECT contract_information_id FROM contract_employment WHERE personnel_id = ?',
+    [employeeId]
+  );
   await connection.query(
     `DELETE ce FROM contract_employment ce
      JOIN contract_information cf ON cf.contract_information_id = ce.contract_information_id
      WHERE ce.personnel_id = ?`,
     [employeeId]
   );
-  await connection.query('DELETE FROM contract_information WHERE contract_information_id NOT IN (SELECT contract_information_id FROM contract_employment)');
+  if (contractRows.length) {
+    const contractIds = contractRows.map((row) => row.contract_information_id);
+    const placeholders = contractIds.map(() => '?').join(',');
+    await connection.query(
+      `DELETE FROM contract_information
+       WHERE contract_information_id IN (${placeholders})
+         AND contract_information_id NOT IN (SELECT contract_information_id FROM contract_employment)`,
+      contractIds
+    );
+  }
   await connection.query('DELETE FROM contact_information WHERE personnel_id = ?', [employeeId]);
   await connection.query('DELETE FROM personnel_eligibility WHERE personnel_id = ?', [employeeId]);
   await connection.query('DELETE FROM personnel WHERE personnel_id = ?', [employeeId]);
@@ -491,6 +504,66 @@ async function purgeOneEmployee(connection, employeeId) {
 
 // The WHERE clause every trashed-employee query shares.
 const TRASHED_WHERE = `(trashed_at IS NOT NULL OR deleted_at IS NOT NULL) AND archived_at IS NULL`;
+
+// POST /employees/state/trash/purge-selected — permanently delete selected
+// trashed personnel as one transaction. Irreversible.
+exports.purgeTrashSelected = async (req, res) => {
+  const requestedIds = req.body?.ids;
+  if (
+    !Array.isArray(requestedIds) ||
+    requestedIds.length === 0 ||
+    requestedIds.some((id) => {
+      if (typeof id === 'number') return !Number.isSafeInteger(id) || id <= 0;
+      if (typeof id === 'string') return !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id));
+      return true;
+    })
+  ) {
+    return res.status(400).json({ error: 'Valid employee IDs are required' });
+  }
+
+  const ids = [...new Set(requestedIds.map(Number))];
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const placeholders = ids.map(() => '?').join(',');
+    const [victims] = await connection.query(
+      `SELECT personnel_id, CONCAT(first_name, ' ', last_name) AS full_name
+       FROM personnel
+       WHERE personnel_id IN (${placeholders}) AND ${TRASHED_WHERE}
+       FOR UPDATE`,
+      ids
+    );
+    const foundIds = new Set(victims.map((victim) => Number(victim.personnel_id)));
+    if (ids.some((id) => !foundIds.has(id))) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'One or more selected records are not in the Trash Bin' });
+    }
+
+    for (const victim of victims) {
+      await purgeOneEmployee(connection, victim.personnel_id);
+    }
+
+    await connection.commit();
+    log.info('purge_trash_selected_ok', { purged: victims.length });
+    res.json({
+      message: `Permanently deleted ${victims.length} selected record(s) from the Trash Bin`,
+      purged: victims.length,
+      ids: victims.map((victim) => victim.personnel_id),
+    });
+    logSystemEvent({
+      action: 'permanently deleted selected trash records',
+      description: `Permanently deleted ${victims.length} selected record(s) and all related records.`,
+      actor: actorOf(req),
+    });
+  } catch (err) {
+    await connection.rollback();
+    log.error('purge_trash_selected_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
+  }
+};
 
 // Shared by the bulk Trash endpoints: move the given personnel ids to the bin.
 // Archived rows are eligible too (Archive "Move to Trash" / bulk), and the

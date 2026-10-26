@@ -142,6 +142,18 @@ export async function restoreTrashBulk(ids) {
   return response.json();
 }
 
+// POST /employees/state/trash/purge-selected — permanently delete selected
+// trashed records and their related data in one transaction. IRREVERSIBLE.
+export async function purgeTrashSelected(ids) {
+  const response = await apiFetch(`${API_URL}/employees/state/trash/purge-selected`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 // POST /employees/state/trash — bulk move selected active OR archived
 // employees to the Trash Bin. Response: { message, trashed, ids }
 export async function trashEmployeesBulk(ids) {

@@ -10,6 +10,8 @@ import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
 import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
+import ExportMenu from "../components/ExportMenu";
+import ExportPreviewModal from "../components/ExportPreviewModal";
 
 import { restoreErrorPayload, getArchivedEmployees, restoreEmployee, restoreArchivedBulk, trashEmployee, trashEmployeesBulk, friendlyTrashError } from "../api/recordStateApi";
 import { showSuccess } from "../utils/toast";
@@ -19,6 +21,13 @@ import {
   sortDirectionConfig,
   sortRecords,
 } from "../utils/tableSort";
+import {
+  ARCHIVED_CONTRACT_COLUMNS,
+  ARCHIVED_EMPLOYEE_COLUMNS,
+  buildRecordListRows,
+  exportRecordListsPDF,
+  recordListFileName,
+} from "../utils/recordListExport";
 
 import "../styles/pages/Archive.css";
 
@@ -34,6 +43,41 @@ const TABS = [
     icon: Briefcase,
   },
 ];
+
+// The fields the page's search reads. Both tabs are filtered by the same
+// search box, so one predicate serves the tables and the PDF export.
+const matchesSearch = (record, searchValue) =>
+  record.full_name?.toLowerCase().includes(searchValue) ||
+  record.plantilla_item_no?.toLowerCase().includes(searchValue) ||
+  record.position_title?.toLowerCase().includes(searchValue) ||
+  record.employment_status_name?.toLowerCase().includes(searchValue);
+
+const filterRecords = (records = [], search = "") => {
+  const searchValue = search.toLowerCase().trim();
+
+  if (!searchValue) return records;
+
+  return records.filter((record) => matchesSearch(record, searchValue));
+};
+
+// What the PDF export can cover: one archived list, or both in one file.
+const EXPORT_SCOPES = {
+  employee: {
+    title: "Export Archived Employees",
+    documentTitle: "Archived Employees",
+    stem: "archived-employees",
+  },
+  contract: {
+    title: "Export Archived Contract of Service / Job Order",
+    documentTitle: "Archived Contract of Service / Job Order",
+    stem: "archived-contracts",
+  },
+  both: {
+    title: "Export All Archived Records",
+    documentTitle: "Archived Records",
+    stem: "archived-records",
+  },
+};
 
 export default function ArchivePage() {
   const [activeTab, setActiveTab] = useState("employee");
@@ -191,20 +235,10 @@ export default function ArchivePage() {
   // The page already owns this manual memoization; keep it explicit while
   // adding the independent sort memo below.
   // eslint-disable-next-line react-hooks/preserve-manual-memoization
-  const visibleRecords = useMemo(() => {
-    const searchValue = search.toLowerCase().trim();
-
-    return records.filter((record) => {
-      if (!searchValue) return true;
-
-      return (
-        record.full_name?.toLowerCase().includes(searchValue) ||
-        record.plantilla_item_no?.toLowerCase().includes(searchValue) ||
-        record.position_title?.toLowerCase().includes(searchValue) ||
-        record.employment_status_name?.toLowerCase().includes(searchValue)
-      );
-    });
-  }, [records, search]);
+  const visibleRecords = useMemo(
+    () => filterRecords(records, search),
+    [records, search],
+  );
 
   // ── BATCH RESTORE — Archive → Active (multiple records, employee tab only) ──
   // Records whose plantilla item is already occupied are skipped by the
@@ -432,6 +466,129 @@ export default function ArchivePage() {
 
   const sortedRecords = sortRecords(visibleRecords, sortConfig);
 
+  // =======================================================
+  // PDF EXPORT
+  //
+  // The export button offers the two archived lists separately or both in
+  // one file. Either way the document follows the page's search and sort,
+  // so it prints exactly the records the tables show.
+  // =======================================================
+
+  const employeeExportRecords = useMemo(
+    () => filterRecords(dbEmployees, search),
+    [dbEmployees, search],
+  );
+
+  const contractExportRecords = useMemo(
+    () => filterRecords(dbContracts, search),
+    [dbContracts, search],
+  );
+
+  const [exportPreview, setExportPreview] = useState(null);
+
+  // The tables the picked export covers, in document order.
+  const exportReports = useMemo(() => {
+    if (!exportPreview) return [];
+
+    const reports = [];
+
+    if (exportPreview.scope !== "contract") {
+      reports.push({
+        title: "Archived Employees",
+        columns: ARCHIVED_EMPLOYEE_COLUMNS,
+        records: sortRecords(employeeExportRecords, sortConfig),
+      });
+    }
+
+    if (exportPreview.scope !== "employee") {
+      reports.push({
+        title: "Archived Contract of Service / Job Order",
+        columns: ARCHIVED_CONTRACT_COLUMNS,
+        records: sortRecords(contractExportRecords, sortConfig),
+        // Both lists in one file: the contracts start on their own page.
+        pageBreakBefore: exportPreview.scope === "both",
+      });
+    }
+
+    return reports;
+  }, [
+    exportPreview,
+    employeeExportRecords,
+    contractExportRecords,
+    sortConfig,
+  ]);
+
+  // The document is rebuilt when the records it prints change — not when the
+  // page merely re-renders.
+  const exportPreviewKey = useMemo(
+    () =>
+      JSON.stringify(
+        exportReports.map((report) =>
+          buildRecordListRows(report.columns, report.records),
+        ),
+      ),
+    [exportReports],
+  );
+
+  const exportFileName = exportPreview
+    ? recordListFileName(exportPreview.stem, "pdf")
+    : "archived-records.pdf";
+
+  const buildExportPdf = () =>
+    exportRecordListsPDF(exportReports, {
+      title: exportPreview?.documentTitle,
+      fileName: exportFileName,
+      save: false,
+    });
+
+  const downloadExportPdf = () =>
+    exportRecordListsPDF(exportReports, {
+      title: exportPreview?.documentTitle,
+      fileName: exportFileName,
+    });
+
+  // The export menu: what the file covers — the archived employees, the
+  // archived contracts, or both.
+  const employeeExportCount = employeeExportRecords.length;
+  const contractExportCount = contractExportRecords.length;
+
+  const exportCategories = [
+    {
+      id: "employee",
+      label: "Archived Employees",
+      description:
+        employeeExportCount > 0
+          ? `${employeeExportCount} archived ${
+              employeeExportCount === 1 ? "employee" : "employees"
+            } in view`
+          : "No archived employees to export",
+      disabled: employeeExportCount === 0,
+      onClick: () => setExportPreview({ scope: "employee", ...EXPORT_SCOPES.employee }),
+    },
+    {
+      id: "contract",
+      label: "Archived Contract of Service / Job Order",
+      description:
+        contractExportCount > 0
+          ? `${contractExportCount} archived ${
+              contractExportCount === 1 ? "contract" : "contracts"
+            } in view`
+          : "No archived contracts to export",
+      disabled: contractExportCount === 0,
+      onClick: () => setExportPreview({ scope: "contract", ...EXPORT_SCOPES.contract }),
+    },
+    {
+      id: "both",
+      label: "All Archived Records",
+      description:
+        employeeExportCount + contractExportCount > 0
+          ? "Employees and contracts, each list on its own page"
+          : "Nothing archived to export",
+      disabled: employeeExportCount + contractExportCount === 0,
+      onClick: () => setExportPreview({ scope: "both", ...EXPORT_SCOPES.both }),
+    },
+  ];
+
   return (
     <>
       <Helmet>
@@ -454,6 +611,10 @@ export default function ArchivePage() {
             Records removed from the active lists but preserved as historical
             data. Restoring a record returns it to its original page.
           </p>
+
+          <div className="header-actions">
+            <ExportMenu label="Export PDF" categories={exportCategories} />
+          </div>
         </div>
 
         {/* =================================================
@@ -531,6 +692,7 @@ export default function ArchivePage() {
             onSortKeyChange={handleSortKeyChange}
             onSortDirToggle={handleSortDirToggle}
           />
+
           <BulkActionBar
             open={isEmployeeTab && hasSelection}
             count={selectedIds.size}
@@ -638,6 +800,24 @@ export default function ArchivePage() {
           />
         )}
       </div>
+
+      {/* =====================================================
+          EXPORT PREVIEW — the PDF is shown before it is downloaded.
+          It covers the archived list(s) the user picked in the export
+          menu: employees, contracts, or both.
+      ===================================================== */}
+
+      {exportPreview && (
+        <ExportPreviewModal
+          title={exportPreview.title}
+          formats={["pdf"]}
+          formatHints={{ pdf: "Print-ready table of the archived records in view" }}
+          previewKey={exportPreviewKey}
+          buildPdf={buildExportPdf}
+          onDownload={{ pdf: downloadExportPdf }}
+          onClose={() => setExportPreview(null)}
+        />
+      )}
 
       {/* =====================================================
           RESTORE CONFIRMATION (single)

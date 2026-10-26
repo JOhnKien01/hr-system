@@ -276,6 +276,111 @@ export function buildFullDetailsXLSX(employees = []) {
   });
 }
 
+// A one-sheet table workbook for any column set — the Contract of Service
+// page's Data Only and Full Data exports are both tables of this shape.
+//
+//   { label, width, key?, get?(record, index), identifier?, section? }
+//
+// A column with `section` groups it under that heading in the second header
+// row (the rows the employee workbook uses), and `identifier` keeps values
+// such as TINs from being rendered in scientific notation.
+//
+export function buildTableWorkbook({
+  columns = [],
+  records = [],
+  sheetName = "Sheet 1",
+} = {}) {
+  if (!columns.length) {
+    throw new Error("A table workbook needs at least one column.");
+  }
+
+  const rows = [columns.map((column) => headerStyle(textCell(column.label)))];
+  const grouped = columns.some((column) => column.section);
+
+  if (grouped) {
+    rows.push(
+      columns.map((column) =>
+        column.section
+          ? subHeaderStyle(textCell(column.section))
+          : headerStyle(textCell("")),
+      ),
+    );
+  }
+
+  const headerRows = rows.length;
+
+  records.forEach((record, index) => {
+    const zebra = index % 2 === 0;
+
+    rows.push(
+      columns.map((column) => {
+        const raw = column.get ? column.get(record, index) : record?.[column.key];
+        const isEmpty =
+          raw === null || raw === undefined || String(raw).trim() === "";
+
+        const cell = isEmpty
+          ? textCell("")
+          : column.identifier
+            ? identifierCell(raw)
+            : textCell(String(raw));
+
+        return zebraStyle(cell, zebra);
+      }),
+    );
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(rows, { cellStyles: true });
+
+  // Fixed column widths only — long values wrap inside them.
+  ws["!cols"] = columns.map((column) => ({ wch: column.width }));
+
+  // Excel won't autofit wrapped rows on open, so heights come from here.
+  for (let r = 0; r < rows.length; r++) {
+    let maxLines = 1;
+
+    for (let c = 0; c < columns.length; c++) {
+      const cell = ws[XLSX.utils.encode_cell({ c, r })];
+      if (!cell || cell.v === undefined || cell.v === null) continue;
+      maxLines = Math.max(maxLines, estimatedLines(cell.v, columns[c].width));
+    }
+
+    ws["!rows"] = ws["!rows"] || [];
+    ws["!rows"][r] = {
+      hpt: r < headerRows ? 32 : Math.max(15, maxLines * LINE_HEIGHT),
+    };
+  }
+
+  const lastCol = columnLetter(columns.length - 1);
+  const lastRow = headerRows + records.length;
+
+  ws["!autofilter"] = { ref: `A1:${lastCol}${lastRow}` };
+
+  const margins = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 };
+  ws["!margins"] = margins;
+  ws["!pageSetup"] = {
+    orientation: "landscape",
+    fitToWidth: 1,
+    fitToHeight: 0,
+    paperSize: 9,
+    margins,
+    horizontalCentered: true,
+  };
+  ws["!print"] = {
+    printArea: `A1:${lastCol}${lastRow}`,
+    repeatRows: headerRows === 2 ? "1:2" : "1",
+  };
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, sheetName);
+
+  // The freeze pane never survives the SheetJS write, so it is injected into
+  // the sheet XML afterwards — the headers stay frozen while the data scrolls.
+  return freezeHeaderPane(XLSX.write(wb, { type: "array", bookType: "xlsx" }), {
+    rows: headerRows,
+    columns: 1,
+  });
+}
+
 export function exportFullDetailsXLSX(employees = []) {
   if (!employees || employees.length === 0) {
     showError("No employee data available for export.", { key: "export" });
