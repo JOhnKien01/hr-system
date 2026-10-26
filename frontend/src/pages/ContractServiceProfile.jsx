@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
 import COSCertificateModal from "../components/COSCertificateModal";
 import InfoCard from "../components/InfoCard";
+import InfoRow from "../components/InfoRow";
 import EditableRow from "../components/EditableRow";
 import NotSpecified from "../components/NotSpecified";
 import LoadStateMessage from "../components/LoadStateMessage";
@@ -20,10 +21,8 @@ import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
 import { showError, showSuccess } from "../utils/toast";
 import {
-  contractCsvContent,
   contractExportRecord,
   contractXlsxPreview,
-  exportContractProfileCSV,
   exportContractProfilePDF,
   exportContractProfileXLSX,
 } from "../utils/employeeExport";
@@ -409,10 +408,7 @@ export default function ContractServiceProfile() {
     [exportRecord],
   );
 
-  const buildExportPreviewCsv = useCallback(
-    () => contractCsvContent(exportRecord),
-    [exportRecord],
-  );
+
 
   const buildExportPreviewXlsx = useCallback(
     () => contractXlsxPreview(exportRecord),
@@ -422,8 +418,7 @@ export default function ContractServiceProfile() {
   const handleExportContractPDF = () =>
     exportContractProfilePDF(exportRecord);
 
-  const handleExportContractCSV = () =>
-    exportContractProfileCSV(exportRecord);
+
 
   const handleExportContractXLSX = () =>
     exportContractProfileXLSX(exportRecord);
@@ -756,7 +751,11 @@ export default function ContractServiceProfile() {
           ================================================= */}
 
             <InfoCard title="Contract Information">
-              
+              <InfoRow
+                label="Contract ID Number"
+                value={employee.contract_information_id || employee.employee_id}
+              />
+
                <EditableRow
                 label="Position"
                 active={isFieldActive("position")}
@@ -919,8 +918,47 @@ export default function ContractServiceProfile() {
               </EditableRow>
             </InfoCard>
           </div>
-        </div>
 
+          {/* =================================================
+              CONTRACT HISTORY — timeline of this contract record:
+              date hired, end of contract / separation date, and
+              the reason (renewed vs. not renewed).
+          ================================================= */}
+          <div style={{ marginTop: 16 }}>
+            <InfoCard title="Contract History">
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: "left", padding: "8px 6px", borderBottom: "1px solid var(--border-color)" }}>
+                      Date Hired
+                    </th>
+                    <th style={{ textAlign: "left", padding: "8px 6px", borderBottom: "1px solid var(--border-color)" }}>
+                      Date of Separation / End of Contract
+                    </th>
+                    <th style={{ textAlign: "left", padding: "8px 6px", borderBottom: "1px solid var(--border-color)" }}>
+                      Reason / Remarks
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style={{ padding: "8px 6px" }}>{displayDate("engagement_date")}</td>
+                    <td style={{ padding: "8px 6px" }}>
+                      {employee.separation_date
+                        ? displayDate("separation_date")
+                        : "Present"}
+                    </td>
+                    <td style={{ padding: "8px 6px" }}>
+                      {employee.separation_cause ||
+                        (employee.separation_date ? "—" : "Renewed / Active")}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </InfoCard>
+          </div>
+
+      </div>
       </div>
 
       {/* =================================================
@@ -985,13 +1023,11 @@ export default function ContractServiceProfile() {
       {showExportPreview && exportRecord && (
         <ExportPreviewModal
           title="Export Contract Information"
-          formats={["pdf", "csv", "xlsx"]}
+          formats={["pdf", "xlsx"]}
           buildPdf={buildExportPreviewPdf}
-          buildCsvPreview={buildExportPreviewCsv}
           buildXlsxPreview={buildExportPreviewXlsx}
           onDownload={{
             pdf: handleExportContractPDF,
-            csv: handleExportContractCSV,
             xlsx: handleExportContractXLSX,
           }}
           onClose={() => setShowExportPreview(false)}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 
 import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
@@ -692,12 +692,54 @@ export default function EmployeesPage() {
       ? `${sortedEmployees.length} of ${employees.length} active employees`
       : `${employees.length} active ${employees.length === 1 ? "employee" : "employees"}`;
 
+  // ==========================================
+  // SERVICE RECORD HISTORY (for the full export)
+  //
+  // The Full Employee Data PDF prints each employee's official Service
+  // Record form, so every employee's history is fetched from the API. The
+  // cache is keyed by employee id: opening the preview and then downloading
+  // reuses the same requests, and a failed fetch is retried next time.
+  // ==========================================
+
+  const serviceRecordsCache = useRef(new Map());
+
+  const loadServiceRecords = useCallback(async (list) => {
+    const entries = await Promise.all(
+      list.map(async (employee) => {
+        const employeeId = employee.employee_id;
+        const cache = serviceRecordsCache.current;
+
+        if (!cache.has(employeeId)) {
+          cache.set(
+            employeeId,
+            getServiceRecordHistory(employeeId).catch((error) => {
+              console.error(
+                `Failed to load service records for employee ${employeeId}:`,
+                error,
+              );
+              cache.delete(employeeId);
+              return [];
+            }),
+          );
+        }
+
+        return [employeeId, await cache.get(employeeId)];
+      }),
+    );
+
+    return Object.fromEntries(entries);
+  }, []);
+
   // `list` is the employees the export covers — the picked ones for the
   // Full Employee Data export, the whole scope for the others.
-  const handleExport = (variant, format, list = scopeEmployees) => {
+  const handleExport = async (variant, format, list = scopeEmployees) => {
     try {
       if (format === "pdf") {
-        exportEmployeeListPDF(list, variant);
+        // Full Employee Data carries each employee's own Service Record.
+        const serviceRecords =
+          variant === "full" ? await loadServiceRecords(list) : null;
+
+        await exportEmployeeListPDF(list, variant, { serviceRecords });
       } else if (format === "xlsx") {
         if (variant === "core") {
           exportEmployeeDataOnlyXLSX(list);
@@ -801,23 +843,25 @@ export default function EmployeesPage() {
       });
     }
 
-    // Full Employee Data covers the employees the user picked.
-    const employees =
-      exportPreview?.categoryId === "full"
-        ? selectedExportEmployees
-        : scopeEmployees;
+    // Full Employee Data covers the employees the user picked, and carries
+    // each one's Service Record — the histories are fetched on demand.
+    if (exportPreview?.categoryId === "full") {
+      const serviceRecords = await loadServiceRecords(selectedExportEmployees);
 
-    return exportEmployeeListPDF(
-      employees,
-      exportPreview?.categoryId === "full" ? "full" : "core",
-      { save: false },
-    );
+      return exportEmployeeListPDF(selectedExportEmployees, "full", {
+        save: false,
+        serviceRecords,
+      });
+    }
+
+    return exportEmployeeListPDF(scopeEmployees, "core", { save: false });
   }, [
     exportPreview,
     scopeEmployees,
     selectedExportEmployees,
     serviceRecordOf,
     serviceRecordDetails,
+    loadServiceRecords,
   ]);
 
   // The XLSX preview: the workbook's own cells.
@@ -872,7 +916,7 @@ export default function EmployeesPage() {
     const list =
       variant === "full" ? selectedExportEmployees : scopeEmployees;
 
-    handleExport(variant, format, list);
+    await handleExport(variant, format, list);
   };
 
   // The export menu: three categories, each expanding into its formats.
