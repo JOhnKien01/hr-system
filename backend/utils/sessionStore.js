@@ -1,0 +1,113 @@
+// Persist express-session sessions in MySQL so a backend restart does not
+// sign everyone out. The default MemoryStore is ephemeral: on a local
+// deployment the backend process restarts (updates, reboots) and every
+// otherwise-valid session would vanish. One store class, one small table;
+// the cookie behaviour itself is unchanged (httpOnly, 7 days) and a logout
+// destroys the row server-side like any session store does.
+const { pool } = require('../config/db');
+// Extend the library's Store base (an EventEmitter): it implements the
+// regenerate/load plumbing passport's login rotates the session ID through.
+const SessionStoreBase = require('express-session/session/store');
+
+const STORE_TABLE = 'hris_sessions';
+
+// Purge expired rows on a low-frequency timer instead of per request; a read
+// never returns an expired row anyway.
+const SWEEP_INTERVAL_MS = 15 * 60 * 1000;
+
+// Same window as the login cookie in app.js, used when a session row carries
+// no explicit expiry ("until the browser closes").
+const DEFAULT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+class MySqlSessionStore extends SessionStoreBase {
+  constructor() {
+    super();
+    // Fail fast like the SESSION_SECRET policy: a store that cannot
+    // initialise means login sessions cannot persist as intended.
+    this.ready = (async () => {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS ${STORE_TABLE} (
+          session_id VARCHAR(64) NOT NULL PRIMARY KEY,
+          data MEDIUMTEXT NOT NULL,
+          expires DATETIME NOT NULL,
+          INDEX idx_${STORE_TABLE}_expires (expires)
+        )
+      `);
+    })();
+
+    this.timer = setInterval(() => {
+      pool.query(`DELETE FROM ${STORE_TABLE} WHERE expires < NOW()`)
+        .catch(() => { /* sweep is opportunistic; reads ignore expired rows */ });
+    }, SWEEP_INTERVAL_MS);
+    this.timer.unref();
+  }
+
+  async get(sid, callback) {
+    try {
+      await this.ready;
+      const [rows] = await pool.query(
+        `SELECT data FROM ${STORE_TABLE} WHERE session_id = ? AND expires > NOW()`,
+        [sid],
+      );
+      callback?.(null, rows.length ? JSON.parse(rows[0].data) : null);
+    } catch (err) {
+      callback?.(err);
+    }
+  }
+
+  async set(sid, session, callback) {
+    try {
+      await this.ready;
+      const expireAt = session?.cookie?.expires
+        ? new Date(session.cookie.expires)
+        : new Date(Date.now() + DEFAULT_TTL_MS);
+      await pool.query(
+        `REPLACE INTO ${STORE_TABLE} (session_id, data, expires) VALUES (?, ?, ?)`,
+        [sid, JSON.stringify(session), expireAt],
+      );
+      callback?.();
+    } catch (err) {
+      callback?.(err);
+    }
+  }
+
+  async touch(sid, session, callback) {
+    try {
+      await this.ready;
+      if (session?.cookie?.expires) {
+        await pool.query(
+          `UPDATE ${STORE_TABLE} SET expires = ? WHERE session_id = ?`,
+          [new Date(session.cookie.expires), sid],
+        );
+      }
+      callback?.();
+    } catch (err) {
+      callback?.(err);
+    }
+  }
+
+  async destroy(sid, callback) {
+    try {
+      await this.ready;
+      await pool.query(`DELETE FROM ${STORE_TABLE} WHERE session_id = ?`, [sid]);
+      callback?.();
+    } catch (err) {
+      callback?.(err);
+    }
+  }
+
+  async all(callback) {
+    try {
+      await this.ready;
+      const [rows] = await pool.query(
+        `SELECT data FROM ${STORE_TABLE} WHERE expires > NOW()`,
+      );
+      callback?.(null, rows.map((row) => JSON.parse(row.data)));
+    } catch (err) {
+      callback?.(err);
+    }
+  }
+}
+
+module.exports = MySqlSessionStore;
+module.exports.STORE_TABLE = STORE_TABLE;

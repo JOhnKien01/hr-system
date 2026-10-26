@@ -1,8 +1,19 @@
 import { RouterProvider,  } from "react-router-dom";
 import { router } from "../src/routes/index";
 import ToastHost from "./components/ToastHost";
+import { useEffect } from "react";
+import { purgeExpiredDrafts } from "./utils/drafts";
 
 export default function App() {
+  // Draft expiry sweeps: once at start, then a lazy every-5-minutes pass —
+  // the lowest-frequency interval that still keeps an always-running dev tab
+  // from accumulating rows.
+  useEffect(() => {
+    purgeExpiredDrafts();
+    const timer = setInterval(purgeExpiredDrafts, 5 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, []);
+
   return (
     <>
       <RouterProvider router={router}/>

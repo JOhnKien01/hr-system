@@ -33,6 +33,7 @@ import {
   getAllEmployees,
   getDashboardStats,
   getDropdownOptions,
+  getRecentPromotions,
 } from "../api/employeeApi";
 
 import { getContractEmployees } from "../api/contractApi";
@@ -76,6 +77,17 @@ export default function Dashboard() {
   const [upcomingBirthdays, setUpcomingBirthdays] = useState([]);
   const [recentPromotions, setRecentPromotions] = useState([]);
   const [retirementMonitoring, setRetirementMonitoring] = useState([]);
+
+  // Recent-Promotions period filter. Server-side windows vs the real current
+  // calendar, so a month/year rollover is picked up by the 30s auto-refresh
+  // plus any period change — no cron or reload. "year" is the default view
+  // because it matches the statistics card's "promotions" count.
+  const [promotionPeriod, setPromotionPeriod] = useState("year");
+  const [promotionsLoading, setPromotionsLoading] = useState(false);
+  const [promotionsError, setPromotionsError] = useState(null);
+  // Latest period a promotions load was started for: a slow response for an
+  // abandoned period (user already switched) must not overwrite the list.
+  const promotionsPeriodRef = useRef("year");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -191,7 +203,6 @@ export default function Dashboard() {
       setGender(data.gender ?? []);
       if (contracts) setContractEmployees(contracts);
       setUpcomingBirthdays(data.upcomingBirthdays);
-      setRecentPromotions(data.recentPromotions);
       setRetirementMonitoring(data.retirementMonitoring ?? []);
 
       if (!silent) setError(null);
@@ -210,8 +221,41 @@ export default function Dashboard() {
     loadDashboard();
   }, [loadDashboard]);
 
-  // Auto-refresh in the background (30s) without flashing the loader.
-  const isRefreshing = useAutoRefresh(() => loadDashboard({ silent: true }));
+  // The Recent-Promotions list loads for the selected period on mount and
+  // on every filter change — the card updates in place, no page reload.
+  const loadPromotions = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setPromotionsLoading(true);
+    const requestedPeriod = (promotionsPeriodRef.current = promotionPeriod);
+    try {
+      const data = await getRecentPromotions(requestedPeriod);
+      if (promotionsPeriodRef.current !== requestedPeriod) return; // period changed meanwhile
+      setRecentPromotions(data.promotions ?? []);
+      setPromotionsError(null);
+    } catch (err) {
+      if (!silent) {
+        console.error("Recent promotions loading error:", err);
+        setPromotionsError(err);
+      }
+    } finally {
+      if (!silent && promotionsPeriodRef.current === requestedPeriod) setPromotionsLoading(false);
+    }
+  }, [promotionPeriod]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadPromotions();
+  }, [loadPromotions]);
+
+  // Auto-refresh in the background (30s) without flashing the loader. Both
+  // polls run together: the 30s tick also re-evaluates the promotions window
+  // against the current date, so a month/year rollover shows up on its own.
+  const isRefreshing = useAutoRefresh(() => {
+    const poll = [
+      loadDashboard({ silent: true }),
+      loadPromotions({ silent: true }),
+    ];
+    return Promise.allSettled(poll);
+  });
 
   useEffect(() => {
   window.dispatchEvent(
@@ -574,10 +618,34 @@ export default function Dashboard() {
               >
                 <div className="card-header">
                   <h3>Recent Promotions</h3>
-                  
+                  <div className="promotion-period-filter" role="group" aria-label="Promotions period">
+                    {[
+                      { value: "month", label: "This Month" },
+                      { value: "year", label: "This Year" },
+                      { value: "all", label: "All Time" },
+                    ].map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        className={`promotion-period-filter__option${promotionPeriod === option.value ? " promotion-period-filter__option--active" : ""}`}
+                        aria-pressed={promotionPeriod === option.value}
+                        onClick={() => setPromotionPeriod(option.value)}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div className="list-group">
-                  {recentPromotions.length > 0 ? (
+                  {promotionsLoading ? (
+                    <LoadStateMessage variant="loading" title="Loading promotions..." />
+                  ) : promotionsError ? (
+                    <LoadStateMessage
+                      variant="error"
+                      title="Couldn't load promotions"
+                      detail={promotionsError}
+                    />
+                  ) : recentPromotions.length > 0 ? (
                     recentPromotions.map((employee) => (
                       <div className="list-item" key={employee.id}>
                         <span className="list-avatar list-avatar-promotion">
@@ -587,13 +655,13 @@ export default function Dashboard() {
                           <h4>{employee.name}</h4>
                           <p>{employee.position}</p>
                         </div>
-                        <span className="list-item-date">{employee.date}</span>
+                        <span className="list-item-date">{employee.date || "No effective date"}</span>
                       </div>
                     ))
                   ) : (
                     <EmptyState
                       icon={TrendingUp}
-                      title="No recent promotions."
+                      title="No promotions found for this period."
                       compact
                     />
                   )}

@@ -66,7 +66,6 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [optionsError, setOptionsError] = useState(null);
-  const [showRequiredErrors, setShowRequiredErrors] = useState(false);
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [pasteText, setPasteText] = useState("");
 
@@ -362,7 +361,6 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
   const clearForm = () => {
     setRows([createEmptyRowWithStatus(defaultEmploymentStatusId)]);
     setError(null);
-    setShowRequiredErrors(false);
     setShowPasteBox(false);
     setPasteText("");
   };
@@ -383,26 +381,21 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    setShowRequiredErrors(true);
+    // Columns left blank are legitimate: they display as "Not Specified" and
+    // save as NULL. Only a row carrying no user-entered data at all (dates,
+    // designation, salary, station, cause) is dropped; the status/W-O Pay
+    // defaults alone do not make a row real.
+    const saveableRows = rows.filter((row) =>
+      row.dateFrom ||
+      row.dateTo ||
+      row.designation ||
+      String(row.salary ?? "").trim() ||
+      row.station ||
+      String(row.separation ?? "").trim()
+    );
 
-    const requiredFields = [
-      "designation",
-      "employmentStatusId",
-      "salary",
-      "leaveWithoutPay",
-    ];
-
-    if (
-      rows.some((row) =>
-        requiredFields.some(
-          (field) =>
-            !String(row[field] ?? "").trim()
-        )
-      )
-    ) {
-      setError(
-        "Please complete all required fields. From/To dates and Date/Cause may be left blank."
-      );
+    if (saveableRows.length === 0) {
+      setError("Please fill in at least one service record.");
       return;
     }
 
@@ -437,7 +430,7 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
 
     try {
       await onSubmit({
-        records: rows.map((row) => ({
+        records: saveableRows.map((row) => ({
           ...row,
           salary: String(row.salary ?? "").trim()
             ? extractSalary(row.salary)
@@ -726,11 +719,8 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
                           )
                         }
                         disabled={loadingOptions}
-                        invalid={
-                          showRequiredErrors &&
-                          !row.designation
-                        }
                         ariaLabel={`Designation for record ${rowIndex + 1}`}
+                        placeholder="Not Specified"
                         allowFreeText
                       />
                     </td>
@@ -747,11 +737,8 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
                           )
                         }
                         disabled={loadingOptions}
-                        invalid={
-                          showRequiredErrors &&
-                          !row.employmentStatusId
-                        }
                         ariaLabel={`Status for record ${rowIndex + 1}`}
+                        placeholder="Not Specified"
                       />
                     </td>
 
@@ -766,11 +753,7 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
                           )
                         }
                         aria-label={`Salary for record ${rowIndex + 1}`}
-                        placeholder="Enter salary"
-                        invalid={
-                          showRequiredErrors &&
-                          !row.salary.trim()
-                        }
+                        placeholder="Not Specified"
                       />
                     </td>
 
@@ -785,7 +768,7 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
                           )
                         }
                         aria-label={`Station for record ${rowIndex + 1}`}
-                        placeholder="Type station"
+                        placeholder="Not Specified"
                       />
                     </td>
 
@@ -800,10 +783,7 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
                           )
                         }
                         aria-label={`Leave without pay for record ${rowIndex + 1}`}
-                        invalid={
-                          showRequiredErrors &&
-                          !row.leaveWithoutPay.trim()
-                        }
+                        placeholder="Not Specified"
                       />
                     </td>
 

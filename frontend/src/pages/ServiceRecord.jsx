@@ -32,6 +32,14 @@ export default function ServiceRecord({ employeeId, refreshKey, onUpdated }) {
     loadRecords(employeeId);
   }, [employeeId, refreshKey, loadRecords]);
 
+  // Table edits (designation/status/salary of the current record) change the
+  // employee's current appointment details too, so the Personal Information
+  // cards must refresh — mirrors how adds, deletes, and promotions notify.
+  const handleRecordsUpdated = () => {
+    loadRecords(employeeId);
+    onUpdated?.();
+  };
+
   const handlePreviousServiceSubmit = async (recordData) => {
     await addPreviousServiceRecord(employeeId, recordData);
     await loadRecords(employeeId);
@@ -80,7 +88,7 @@ export default function ServiceRecord({ employeeId, refreshKey, onUpdated }) {
             <ServiceRecordTable
               records={records}
               employeeId={employeeId}
-              onUpdated={() => loadRecords(employeeId)}
+              onUpdated={handleRecordsUpdated}
               onDeleted={handleRecordDeleted}
               onDeletedIds={handleRecordsDeleted}
               onAdd={() => setShowPreviousServiceForm(true)}

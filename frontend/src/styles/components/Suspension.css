@@ -434,6 +434,13 @@
     white-space: normal;
 }
 
+/* Rows derived from the service history (no suspension_id) */
+.suspension-history-derived {
+    font-size: 0.85em;
+    opacity: 0.6;
+    white-space: nowrap;
+}
+
 
 /* =========================================================
    STATUS BADGES

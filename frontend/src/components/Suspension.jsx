@@ -62,9 +62,13 @@ export default function Suspension({
     return dateB - dateA;
   });
 
-  // Latest ACTIVE record drives the details panel — soft-removed rows are
-  // history-only. When nothing is active, the panel shows the empty state.
-  const activeHistory = sortedHistory.filter((item) => !isRemoved(item));
+  // Latest ACTIVE *edit* record drives the details panel — soft-removed and
+  // service-history-derived rows are history-only (they have no suspension_id,
+  // so they cannot be edited or removed from this module). When nothing is
+  // editable, the panel shows the empty state.
+  const activeHistory = sortedHistory.filter(
+    (item) => !isRemoved(item) && item.suspension_id,
+  );
 
   const latestSuspension =
     activeHistory.length > 0 ? activeHistory[0] : suspension || {};
@@ -347,9 +351,17 @@ export default function Suspension({
                         )}
                       </td>
 
-                      <td className="suspension-history-remarks">
+                      <td
+                        className="suspension-history-remarks"
+                      >
                         {itemRemarks ||
                           "No remarks recorded."}
+                        {!item.suspension_id && (
+                          <span className="suspension-history-derived">
+                            {" "}
+                            (from service record)
+                          </span>
+                        )}
                       </td>
 
                       <td>

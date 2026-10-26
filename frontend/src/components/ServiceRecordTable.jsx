@@ -233,11 +233,14 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
     }
   };
 
-  // Empty cells use the shared "Not specified" placeholder, consistent with
-  // the rest of the app (profile pages).
-  const renderValue = (value) => (value ? value : <NotSpecified>Not specified</NotSpecified>);
+  // Empty cells (blank, null, undefined, whitespace) use the shared "Not
+  // Specified" placeholder, consistent with the rest of the app (profile
+  // pages). Display-only: nothing here is ever saved back.
+  const renderValue = (value) => (
+    value && String(value).trim() ? value : <NotSpecified>Not Specified</NotSpecified>
+  );
 
-  const formatDate = (value) => formatDisplayDate(value) || <NotSpecified>Not specified</NotSpecified>;
+  const formatDate = (value) => formatDisplayDate(value) || <NotSpecified>Not Specified</NotSpecified>;
 
   const recordTime = (value) => {
     if (!value) return 0;
@@ -264,7 +267,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
     if (record.date_to) return formatDate(record.date_to);
     return record.service_record_id === latestOpenRecordId
       ? "Present"
-      : <NotSpecified>Not specified</NotSpecified>;
+      : <NotSpecified>Not Specified</NotSpecified>;
   };
 
   // The OA-flagged row (or the earliest row when none is flagged) cannot be
@@ -298,7 +301,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
   };
 
   const formatSalary = (value) => {
-    if (value === null || value === undefined || value === "") return <NotSpecified>Not specified</NotSpecified>;
+    if (value === null || value === undefined || String(value).trim() === "") return <NotSpecified>Not Specified</NotSpecified>;
     const num = Number(value);
     if (Number.isNaN(num)) return value;
     return (
@@ -480,6 +483,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                           onChange={(event) =>
                             updateField("designation", event.target.value)
                           }
+                          placeholder="Not Specified"
                         />
                       </td>
                       <td>
@@ -490,7 +494,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                             updateField("employment_status_id", v)
                           }
                           ariaLabel="Employment status"
-                          placeholder="Select"
+                          placeholder="Not Specified"
                         />
                       </td>
                       <td>
@@ -500,6 +504,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                           onChange={(event) =>
                             updateField("salary", event.target.value)
                           }
+                          placeholder="Not Specified"
                         />
                       </td>
                       <td>
@@ -535,7 +540,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                             }, 0);
                           }}
                           aria-label="Station / Place of Assignment"
-                          placeholder="Type station"
+                          placeholder="Not Specified"
                         />
                       </td>
                       <td>
@@ -545,6 +550,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                           onChange={(event) =>
                             updateField("leave_without_pay", event.target.value)
                           }
+                          placeholder="Not Specified"
                         />
                       </td>
                       <td className="service-separation-edit-cell">

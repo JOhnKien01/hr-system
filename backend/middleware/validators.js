@@ -26,14 +26,14 @@ const EMPLOYMENT_TYPE_OPTIONS = ['Official', 'Contract'];
 const NAME_PATTERN = /^[A-Za-z\u00C0-\u024F\u2019'.-]+(?: [A-Za-z\u00C0-\u024F\u2019'.-]+)*$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE_PATTERN = /^\+639\d{9}$/;
-const TIN_PATTERN = /^\d{1,15}$/;
+const TIN_PATTERN = /^\d{12}$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const NAME_MAX = 255;
 const EMAIL_MAX = 254;
 const ADDRESS_MAX = 255;
 const ELIGIBILITY_MAX = 150;
-const TIN_MAX = 15;
+const TIN_MAX = 12;
 const STEP_MAX = 127;
 
 // ── Rule helpers ─────────────────────────────────────────────────────────────
@@ -154,15 +154,15 @@ const dateOfBirthRule = (field, label = 'Date of birth') =>
       return true;
     }).withMessage('Date of birth looks invalid or is in the future.');
 
-// Optional TIN: digits only, at most 15 digits. Dashes, spaces and commas
-// are accepted as display formatting (the forms show the TIN that way and
-// older records are stored that way) — every other character is rejected.
+// Optional TIN: exactly TIN_MAX digits once separators are removed. Dashes,
+// spaces and commas are accepted as display formatting (the forms show the
+// TIN that way) — every other character is rejected.
 const tinRule = (field, label = 'TIN') =>
   body(field)
     .optional({ values: 'falsy' })
     .trim()
     .custom((value) => TIN_PATTERN.test(String(value).replace(/[- ,]/g, '')))
-    .withMessage(`Enter a valid TIN (digits only, up to ${TIN_MAX} digits).`);
+    .withMessage(`Enter a valid TIN (exactly ${TIN_MAX} digits, digits only).`);
 
 const emailRule = (field, label = 'Email address') =>
   body(field)
@@ -370,9 +370,11 @@ exports.addPreviousServiceRecordsRules = [
     .optional({ values: 'falsy' })
     .trim()
     .custom(isValidDateString).withMessage('Enter a valid date.'),
+  // Optional: a blank designation is legitimate (it displays as "Not
+  // Specified"); the controller stores it as NULL when empty.
   body('records.*.designation')
+    .optional({ values: 'falsy' })
     .trim()
-    .notEmpty().withMessage('Designation is required for every record').bail()
     .isLength({ max: NAME_MAX }).withMessage('Designation must be 255 characters or fewer'),
   body('records.*.dateTo')
     .optional({ values: 'falsy' })

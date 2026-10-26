@@ -1,7 +1,7 @@
 const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
 const { MODULES, shortName, logEmployeeEvent, logSystemEvent } = require('../utils/auditLogger');
-const { contractQuery } = require('./employeeController');
+const { contractQuery, currentServiceRecordJoin } = require('./employeeController');
 const { findPlantillaOccupant, plantillaConflictMessage } = require('../utils/plantillaGuard');
 
 const log = createLogger('records');
@@ -29,12 +29,7 @@ const employeeSelect = `
   LEFT JOIN positions pos ON pos.position_id = pl.position_id
   LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
   LEFT JOIN place_assignment pa ON pa.place_assignment_id = pl.place_assignment_id
-  LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
-    AND sr.service_record_id = (
-      SELECT MAX(service_record_id)
-      FROM service_record
-      WHERE official_employment_id = oe.official_employment_id
-    )
+  ${currentServiceRecordJoin}
   LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
   LEFT JOIN contact_information ci ON ci.personnel_id = p.personnel_id`;
 

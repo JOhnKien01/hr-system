@@ -26,6 +26,7 @@ router.use(requireSession);
 
 router.get('/employees/dropdowns', employeeController.getDropdownOptions);
 router.get('/employees/dashboard-stats', employeeController.getDashboardStats);
+router.get('/employees/dashboard/recent-promotions', employeeController.getRecentPromotions);
 
 // Record-state endpoints (Archive / Trash Bin). Registered BEFORE the
 // parameterized routes so /employees/state/... is not captured by /:id.
