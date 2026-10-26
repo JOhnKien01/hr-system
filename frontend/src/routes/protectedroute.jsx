@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 
 import { getMe } from "../api/authApi";
 import { setActor } from "../api/historyApi";
+import OfflineSessionGuard from "../components/OfflineSessionGuard";
 
 // The truth about "signed in" lives in the backend's httpOnly session cookie —
 // never on the client. This route verifies the session with the server before
@@ -42,10 +43,12 @@ export default function ProtectedRoute() {
       />
     );
   }
-  // Backend unreachable: send the user to the login route with a banner that
-  // says the server can't be reached (never a fake "your session expired").
+  // Backend unreachable: keep the user in the app via OfflineSessionGuard —
+  // it never pretends the session ended, offers explicitly supported offline
+  // work (forms + auto-saved drafts), and revalidates when the backend is
+  // reachable again.
   if (status === "offline") {
-    return <Navigate to="/?backend=down" replace />;
+    return <OfflineSessionGuard />;
   }
 
   return <Outlet />;

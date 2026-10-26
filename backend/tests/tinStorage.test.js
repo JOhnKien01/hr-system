@@ -26,6 +26,7 @@ function cookieOf(res) {
 }
 
 const created = [];
+let cookie = null;
 
 const server = app.listen(PORT, async () => {
   try {
@@ -41,7 +42,7 @@ const server = app.listen(PORT, async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: EMAIL, password: PASSWORD }),
     });
-    const cookie = cookieOf(login);
+    cookie = cookieOf(login);
     test('login issues a session cookie', () => {
       assert.strictEqual(login.status, 200);
       assert.ok(cookie);
@@ -143,13 +144,17 @@ const server = app.listen(PORT, async () => {
     console.error(err);
     process.exitCode = 1;
   } finally {
-    for (const id of created) {
-      await fetch(`${BASE}/api/employees/${id}/trash`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-      });
-      await fetch(`${BASE}/api/employees/${id}/permanent`, { method: 'DELETE' });
+    // Cleanup must run even when a step failed mid-flow; requests need the
+    // session cookie (a bare fetch is a 401 and silently skips the delete).
+    if (cookie) {
+      for (const id of created) {
+        await fetch(`${BASE}/api/employees/${id}/trash`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: cookie },
+          body: '{}',
+        });
+        await fetch(`${BASE}/api/employees/${id}/permanent`, { method: 'DELETE', headers: { Cookie: cookie } });
+      }
     }
     await pool.execute('DELETE FROM users WHERE email = ?', [EMAIL]);
     await pool.end();

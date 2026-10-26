@@ -1,6 +1,6 @@
 // Backend request validation for the personnel fields that changed:
 //   • Civil status is optional (personnel.civil_status is nullable).
-//   • TIN is digits only, at most 15 digits.
+//   • TIN is digits only, exactly 12 digits (separators allowed in display).
 //
 // The rules live in middleware/validators.js; this file runs them the same
 // way the route does (chain by chain, then collect the errors).
@@ -38,7 +38,7 @@ const validEmployee = {
   sex: 'Male',
   citizenship: 'Filipino',
   dateOfBirth: '1990-01-15',
-  tin: '123456789012345',
+  tin: '123456789012',
   plantillaId: 1,
 };
 
@@ -49,7 +49,7 @@ const validOfficial = {
   sex: 'Male',
   citizenship_code: 'Filipino',
   date_of_birth: '1990-01-15',
-  tin: '123456789012345',
+  tin: '123456789012',
 };
 
 let passed = 0;
@@ -83,17 +83,25 @@ async function test(name, fn) {
     assert.ok(errors.civilStatus, 'civilStatus should have an error');
   });
 
-  await test('accepts a TIN of 15 digits', async () => {
+  await test('accepts a 12-digit TIN', async () => {
     const errors = await runRules(createEmployeeRules, validEmployee);
     assert.deepStrictEqual(errors, {});
   });
 
-  await test('accepts a TIN shorter than 15 digits', async () => {
+  await test('rejects a TIN shorter than 12 digits', async () => {
     const errors = await runRules(createEmployeeRules, {
       ...validEmployee,
       tin: '12345',
     });
-    assert.deepStrictEqual(errors, {});
+    assert.ok(errors.tin, 'tin should have an error');
+  });
+
+  await test('rejects a TIN of 13 digits', async () => {
+    const errors = await runRules(createEmployeeRules, {
+      ...validEmployee,
+      tin: '1234567890123',
+    });
+    assert.ok(errors.tin, 'tin should have an error');
   });
 
   await test('rejects a TIN of 16 digits', async () => {
@@ -140,7 +148,7 @@ async function test(name, fn) {
   await test('accepts a contract payload without a civil status', async () => {
     const errors = await runRules(updateContractEmployeeRules, {
       civil_status: '',
-      tin_id: '123456789012345',
+      tin_id: '123456789012',
     }, { id: '1' });
     assert.deepStrictEqual(errors, {});
   });
@@ -161,7 +169,7 @@ async function test(name, fn) {
 
   await test('accepts a contract TIN stored with dashes', async () => {
     const errors = await runRules(updateContractEmployeeRules, {
-      tin_id: '123-456-789-012-345',
+      tin_id: '123-456-789-012',
     }, { id: '1' });
     assert.deepStrictEqual(errors, {});
   });
