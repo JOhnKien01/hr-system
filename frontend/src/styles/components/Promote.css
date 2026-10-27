@@ -252,11 +252,44 @@
 
 
 .promote-section-header {
+    display: flex;
+    align-items: flex-start;
+
+    gap: 8px;
+
     margin-bottom: 10px;
 
     padding-bottom: 7px;
 
     border-bottom: 1px solid var(--border-color);
+}
+
+
+.promote-section-header > div {
+    flex: 1 1 auto;
+
+    min-width: 0;
+}
+
+
+.promote-section-number {
+    flex-shrink: 0;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 20px;
+    height: 20px;
+
+    border: 1px solid rgba(37, 99, 235, 0.35);
+    border-radius: 999px;
+
+    background: rgba(37, 99, 235, 0.10);
+    color: var(--primary-color);
+
+    font-size: 11px;
+    font-weight: 700;
 }
 
 
@@ -519,6 +552,68 @@
     border-color: var(--border-color);
 
     box-shadow: none;
+}
+
+
+/* =========================================================
+   AUTO-FILLED (READ-ONLY) VALUES
+   Plain value blocks — not inputs — so HR can tell editable
+   fields apart from auto-populated ones at a glance. The
+   dashed border reads as "locked to the Plantilla item".
+   ========================================================= */
+
+.promote-readonly-value {
+    box-sizing: border-box;
+    width: 100%;
+
+    min-height: 34px;
+
+    display: flex;
+    align-items: center;
+
+    padding: 0 9px;
+
+    border: 1px dashed var(--border-color);
+    border-radius: 8px;
+
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+
+    overflow-wrap: anywhere;
+}
+
+
+.promote-readonly-value.is-empty {
+    color: var(--text-muted);
+
+    font-style: italic;
+}
+
+
+/* "Auto-filled" badge next to a label — the same signal the
+   dashed border gives the value itself. */
+.promote-auto-badge {
+    display: inline-block;
+
+    margin-left: 6px;
+    padding: 1px 6px;
+
+    border: 1px solid rgba(37, 99, 235, 0.25);
+    border-radius: 999px;
+
+    background: rgba(37, 99, 235, 0.08);
+    color: var(--primary-color);
+
+    font-size: 9px;
+    font-weight: 600;
+
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+
+    vertical-align: 1px;
 }
 
 
@@ -914,6 +1009,13 @@
     font-size: 12px;
 
     line-height: 1.45;
+}
+
+/* Validation summary — one bullet per blocking field. */
+.promote-error-list {
+    margin: 6px 0 0;
+
+    padding-left: 18px;
 }
 
 
@@ -1586,4 +1688,25 @@
         padding-left: 12px;
         padding-right: 12px;
     }
+}
+
+
+/* =========================================================
+   CHANGED ROWS IN THE PROMOTION SUMMARY
+   The NEW card already has a blue border; this tints the
+   individual rows whose proposed value differs from the
+   current appointment so the changes are scannable.
+   ========================================================= */
+
+.promote-salary-card--new .promote-salary-card-row.promote-changed {
+    border-radius: 6px;
+
+    background: rgba(37, 99, 235, 0.08);
+}
+
+
+.promote-salary-card--new .promote-salary-card-row.promote-changed strong {
+    color: var(--primary-color);
+
+    font-weight: 700;
 }

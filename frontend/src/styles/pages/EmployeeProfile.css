@@ -578,6 +578,20 @@
     min-width: 0;
 }
 
+/* Why Promote / Step Increment are disabled — shown in place of the
+   hover-only tooltip when the employee has no service record yet. */
+.profile-promote-hint {
+    margin: 6px 0 0;
+
+    max-width: 420px;
+
+    color: var(--text-muted, #6b7280);
+
+    font-size: 12px;
+
+    line-height: 1.45;
+}
+
 
 /* =========================================================
    PROFILE SOLO EXPORT BUTTONS (PDF / XLSX)

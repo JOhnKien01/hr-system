@@ -1217,10 +1217,23 @@ exports.appendServiceRecord = async (req, res) => {
         [b.employmentStatusName]
       );
       employmentStatusId = status?.employment_status_id || null;
+      if (!employmentStatusId) {
+        await connection.rollback();
+        log.warn('append_service_record_unknown_status', { employeeId: req.params.id, statusName: b.employmentStatusName });
+        return res.status(400).json({ error: 'Please select a valid employment status.' });
+      }
     }
 
     let designation = b.designation || null;
     let salary = nullableSalary(b.salary);
+    // An explicitly supplied salary must be a real amount — zero means no
+    // pay at all, which is a caller mistake. Omitting salary carries over
+    // the current one instead.
+    if (salary !== null && salary <= 0) {
+      await connection.rollback();
+      log.warn('append_service_record_bad_salary', { employeeId: req.params.id, salary });
+      return res.status(400).json({ error: 'New salary must be greater than 0.' });
+    }
     // The Service Record table's "OFFICE ENTITY/DIVISION" column renders
     // station_name, so the Promote form's Office/Entity Division input is
     // stored there. stationName stays supported for other callers.
@@ -1247,6 +1260,32 @@ exports.appendServiceRecord = async (req, res) => {
         // The user-entered Office/Entity Division wins over the plantilla
         // item's place name — only fall back when nothing was supplied.
         stationName = stationName || plantilla.place_name || null;
+      } else {
+        // The item does not exist (or has no position row) — never silently
+        // promote without the plantilla data the selection promised.
+        await connection.rollback();
+        log.warn('append_service_record_plantilla_missing', { employeeId: req.params.id, plantillaId: b.plantillaId });
+        return res.status(400).json({ error: 'The selected Plantilla item was not found. Please select a valid item.' });
+      }
+
+      // One ACTIVE official employee per plantilla item: refuse to promote
+      // onto a held item, including the case where another employee claimed
+      // it between the form's dropdown load and this submission.
+      const occupant = await findPlantillaOccupant(
+        connection,
+        b.plantillaId,
+        Number(req.params.id)
+      );
+      if (occupant) {
+        await connection.rollback();
+        log.warn('append_service_record_plantilla_occupied', {
+          employeeId: req.params.id,
+          plantillaId: b.plantillaId,
+          occupantId: occupant.personnel_id,
+        });
+        return res.status(409).json({
+          error: plantillaConflictMessage(occupant, occupant.full_name, 'promoted'),
+        });
       }
 
       await connection.query(
