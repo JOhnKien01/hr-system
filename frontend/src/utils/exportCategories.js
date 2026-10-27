@@ -46,7 +46,7 @@ export function buildExportCategories({ scopeNote, serviceRecordAvailable }) {
         {
           key: "xlsx",
           label: "XLSX",
-          hint: "All fields grouped by section, filters & freeze",
+          hint: "Profile documents, one sheet per employee",
         },
       ],
     },

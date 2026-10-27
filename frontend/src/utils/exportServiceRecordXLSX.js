@@ -114,6 +114,38 @@ function addFormStyles(stylesXml) {
   };
 }
 
+// The record rows print every value centred in its cell, like the PDF form.
+// Clones the template's record cell format and adds centre alignment.
+function addCenteredStyle(stylesXml, styleId) {
+  const block = /<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(stylesXml);
+  if (!block) return { xml: stylesXml, value: styleId };
+
+  const xfs = block[1].match(/<xf\b[^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g) ?? [];
+  const target = xfs[Number(styleId)];
+  if (!target) return { xml: stylesXml, value: styleId };
+
+  const attrs = /<xf\b([^>]*?)\/?>/.exec(target)?.[1] ?? "";
+  const inner = /<xf\b[^>]*>([\s\S]*?)<\/xf>/.exec(target)?.[1] ?? "";
+  const baseAttrs = attrs
+    .replace(/\sapplyAlignment="[^"]*"/, "")
+    .replace(/\/\s*$/, "")
+    .trim();
+  const centered =
+    `<xf ${baseAttrs} applyAlignment="1">` +
+    `<alignment horizontal="center"/>` +
+    inner.replace(/<alignment\b[^>]*\/>/g, "") +
+    `</xf>`;
+
+  const xml = stylesXml
+    .replace(
+      /(<cellXfs[^>]*count=")(\d+)(")/,
+      (_, head, count, tail) => `${head}${Number(count) + 1}${tail}`,
+    )
+    .replace("</cellXfs>", `${centered}</cellXfs>`);
+
+  return { xml, value: String(xfs.length) };
+}
+
 // The form's own rules are the only lines it shows: the spreadsheet's cell
 // grid is switched off for the sheet, so blank cells around the name and
 // birthdate blocks stay white instead of being ruled into a grid.
@@ -260,8 +292,13 @@ export async function buildServiceRecordXLSX(templateBuffer, employee, records =
     xml = setCell(xml, "E48", values.signatoryPosition);
   }
 
-  // The record rows take the style of the template's own empty row.
+  // The record rows take the style of the template's own empty row, with
+  // every value centred in its cell.
   const recordStyle = styleOfCell(xml, `A${FIRST_ROW}`);
+  const centeredRecordStyle = formStyles
+    ? addCenteredStyle(formStyles.xml, recordStyle)
+    : { xml: null, value: recordStyle };
+  if (centeredRecordStyle.xml) zip.file(STYLES_PATH, centeredRecordStyle.xml);
 
   const list = records ?? [];
   const extra = Math.max(0, list.length - (LAST_ROW - FIRST_ROW + 1));
@@ -275,7 +312,7 @@ export async function buildServiceRecordXLSX(templateBuffer, employee, records =
     const row = recordRowXml(
       rowNum,
       list[i] ? recordValues(list[i], i, lastOpenIndex) : Array(8).fill(""),
-      recordStyle,
+      centeredRecordStyle.value,
     );
     if (rowNum <= LAST_ROW) xml = xml.replace(rowPattern(rowNum), () => row);
     else overflow += row;
@@ -295,19 +332,25 @@ export async function exportEmployeeServiceRecordsXLSX(
 ) {
   if (!employee) {
     showError("No employee data available for export.", { key: "export" });
-    return;
+    return null;
   }
   try {
     const buffer = await fetchTemplateBuffer(SERVICE_RECORD_TEMPLATE_NAME);
     const built = await buildServiceRecordXLSX(buffer, employee, serviceRecords, details);
 
     const name = [fileSafe(employee.first_name), fileSafe(employee.last_name)].filter(Boolean).join("_") || "Employee";
-    saveBytes(built, `${name}_Service_Record.xlsx`);
+    const fileName = `${name}_Service_Record.xlsx`;
+    saveBytes(built, fileName);
+
+    // The written workbook is returned so the audit log can retain the exact
+    // file the user received.
+    return { bytes: built, fileName };
   } catch (err) {
     console.error("Service Record XLSX export failed:", err);
     showError(`Could not export the Service Record: ${err.message}`, {
       key: "export",
     });
+    return null;
   }
 }
 

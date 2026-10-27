@@ -15,6 +15,7 @@ import {
   toggleSectionSelection,
 } from "../utils/dashboardReport";
 import { verifyPassword } from "../api/authApi";
+import { createSubmitLock } from "../utils/submitLock";
 import { showError, showSuccess } from "../utils/toast";
 import CheckboxCheckIcon from "./CheckboxCheckIcon";
 
@@ -317,6 +318,9 @@ export default function ExportPreviewModal({
   const [xlsxData, setXlsxData] = useState(null);
   const [previewError, setPreviewError] = useState("");
   const [isDownloading, setIsDownloading] = useState(false);
+  // Synchronous one-shot lock: a second click in the same tick cannot start
+  // a second download (and therefore a second audit record).
+  const downloadLock = useRef(createSubmitLock()).current;
   const [employeeSearch, setEmployeeSearch] = useState("");
   // Which checklist groups are open. Expansion is UI state only — folding a
   // group away never changes what the export includes.
@@ -516,7 +520,7 @@ export default function ExportPreviewModal({
   const handleDownload = async () => {
     const handler = onDownload[format];
 
-    if (!handler) return;
+    if (!handler || !downloadLock.start()) return;
 
     setIsDownloading(true);
 
@@ -529,6 +533,7 @@ export default function ExportPreviewModal({
       showError("Unable to export. Please try again.", { key: "export" });
     } finally {
       setIsDownloading(false);
+      downloadLock.finish();
     }
   };
 

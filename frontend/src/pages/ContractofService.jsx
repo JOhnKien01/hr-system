@@ -17,10 +17,12 @@ import { getContractEmployees } from "../api/contractApi";
 import {
   contractDataXlsxPreview,
   contractFullXlsxPreview,
+  contractListFileName,
   exportContractDataXLSX,
   exportContractFullXLSX,
   exportContractListPDF,
 } from "../utils/employeeExport";
+import { EXPORT_SECTIONS, logEmployeeExport } from "../utils/exportAudit";
 import {
   buildRecordListRows,
   CONTRACT_LIST_COLUMNS,
@@ -457,15 +459,34 @@ export default function ContractOfService() {
     });
   };
 
-  const downloadExportPdf = () => {
-    if (exportPreview === "full") {
-      return exportContractListPDF(sortedContracts);
-    }
+  const downloadExportPdf = async () => {
+    const isFull = exportPreview === "full";
 
-    return exportRecordListPDF(CONTRACT_LIST_COLUMNS, sortedContracts, {
-      title: "Contract of Service / Job Order",
-      fileName: recordListFileName("contract-of-service", "pdf"),
+    const fileName = isFull
+      ? contractListFileName("pdf")
+      : recordListFileName("contract-of-service", "pdf");
+
+    const blob = isFull
+      ? await exportContractListPDF(sortedContracts)
+      : await exportRecordListPDF(CONTRACT_LIST_COLUMNS, sortedContracts, {
+          title: "Contract of Service / Job Order",
+          fileName,
+        });
+
+    await logEmployeeExport({
+      exportType: isFull
+        ? "Contract of Service List — Full Details"
+        : "Contract of Service List — Contract Data Only",
+      format: "PDF",
+      employees: sortedContracts,
+      sections: isFull
+        ? [EXPORT_SECTIONS.personal, EXPORT_SECTIONS.contract]
+        : [EXPORT_SECTIONS.roster, EXPORT_SECTIONS.contract],
+      fileName,
+      fileBlob: blob,
     });
+
+    return blob;
   };
 
   // The XLSX preview is the workbook's own cells; the download writes the
@@ -475,10 +496,33 @@ export default function ContractOfService() {
       ? contractFullXlsxPreview(sortedContracts)
       : contractDataXlsxPreview(sortedContracts);
 
-  const downloadExportXlsx = () =>
-    exportPreview === "full"
-      ? exportContractFullXLSX(sortedContracts)
-      : exportContractDataXLSX(sortedContracts);
+  const downloadExportXlsx = async () => {
+    const isFull = exportPreview === "full";
+    const result = isFull
+      ? await exportContractFullXLSX(sortedContracts)
+      : await exportContractDataXLSX(sortedContracts);
+
+    if (!result) return null;
+
+    await logEmployeeExport({
+      exportType: isFull
+        ? "Contract of Service List — Full Details"
+        : "Contract of Service List — Contract Data Only",
+      format: "XLSX",
+      employees: sortedContracts,
+      sections: isFull
+        ? [
+            EXPORT_SECTIONS.personal,
+            EXPORT_SECTIONS.contract,
+            EXPORT_SECTIONS.employment,
+          ]
+        : [EXPORT_SECTIONS.roster, EXPORT_SECTIONS.contract],
+      fileName: result.fileName,
+      fileBlob: result.bytes,
+    });
+
+    return result;
+  };
 
   // The export menu: WHAT to export. The formats live in the preview card.
   const exportCategories = [
@@ -714,8 +758,8 @@ export default function ContractOfService() {
                 : "Compact table of the contracts in view",
             xlsx:
               exportPreview === "full"
-                ? "Every field, one contract per row"
-                : "Table with the columns the page shows",
+                ? "Letterhead, each contract in its sections"
+                : "The PDF's table, on the letterhead",
           }}
           previewKey={exportPreviewKey}
           buildPdf={buildExportPdf}

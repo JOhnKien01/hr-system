@@ -609,7 +609,7 @@ export default function Dashboard() {
 
               <div className="dashboard-card">
                 <div className="card-header">
-                  <h3>Permanent Employee Population</h3>
+                  <h3>Plantilla Employee Population</h3>
                   <span>Male vs. Female</span>
                 </div>
                 <div className="chart-container gender-chart-container">
