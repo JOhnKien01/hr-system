@@ -10,7 +10,8 @@ import RestoreConflictDialog from "../components/RestoreConflictDialog";
 import TrashCleanupDialog from "../components/TrashCleanupDialog";
 import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
-import RecordListExportButton from "../components/RecordListExportButton";
+import ExportMenu from "../components/ExportMenu";
+import ExportPreviewModal from "../components/ExportPreviewModal";
 import { showError, showSuccess } from "../utils/toast";
 
 import {
@@ -33,14 +34,59 @@ import {
 import {
   TRASHED_CONTRACT_COLUMNS,
   TRASHED_EMPLOYEE_COLUMNS,
+  buildRecordListRows,
+  exportRecordListsPDF,
+  recordListFileName,
 } from "../utils/recordListExport";
+import { EXPORT_SECTIONS, logEmployeeExport } from "../utils/exportAudit";
+
+const TRASH_EXPORT_TYPES = {
+  employee: "Trashed Employee List",
+  contract: "Trashed Contract List",
+  both: "All Trashed Records",
+};
 
 import "../styles/pages/Archive.css";
+
+// What the PDF export can cover: one trashed list, or both in one file.
+const EXPORT_SCOPES = {
+  employee: {
+    title: "Export Trashed Employees",
+    documentTitle: "Trashed Employees",
+    stem: "trashed-employees",
+  },
+  contract: {
+    title: "Export Trashed Contract of Service / Job Order",
+    documentTitle: "Trashed Contract of Service / Job Order",
+    stem: "trashed-contracts",
+  },
+  both: {
+    title: "Export All Trashed Records",
+    documentTitle: "Trashed Records",
+    stem: "trashed-records",
+  },
+};
+
+const filterRecords = (records = [], search = "") => {
+  const searchValue = search.toLowerCase().trim();
+
+  if (!searchValue) return records;
+
+  return records.filter(
+    (record) =>
+      record.full_name?.toLowerCase().includes(searchValue) ||
+      record.plantilla_item_no?.toLowerCase().includes(searchValue) ||
+      record.position_title?.toLowerCase().includes(searchValue),
+  );
+};
+
+const trashSortValue = (record, key) =>
+  key === "trashed_at" ? record.trashed_at || record.deleted_at : record[key];
 
 const TABS = [
   {
     key: "employee",
-    label: "Employees",
+    label: "Plantilla Employees",
     icon: Building2,
   },
   {
@@ -226,18 +272,10 @@ export default function TrashBin() {
   // The page already owns this manual memoization; keep it explicit while
   // adding the independent sort memo below.
   // eslint-disable-next-line react-hooks/preserve-manual-memoization
-  const visibleRecords = useMemo(() => {
-    const searchValue = search.toLowerCase().trim();
-
-    if (!searchValue) return records;
-
-    return records.filter(
-      (record) =>
-        record.full_name?.toLowerCase().includes(searchValue) ||
-        record.plantilla_item_no?.toLowerCase().includes(searchValue) ||
-        record.position_title?.toLowerCase().includes(searchValue),
-    );
-  }, [records, search]);
+  const visibleRecords = useMemo(
+    () => filterRecords(records, search),
+    [records, search],
+  );
 
   const sortOptions = isEmployeeTab
     ? [
@@ -253,20 +291,131 @@ export default function TrashBin() {
       ];
 
   const sortedRecords = useMemo(
-    () =>
-      sortRecords(visibleRecords, sortConfig, (record, key) =>
-        key === "trashed_at"
-          ? record.trashed_at || record.deleted_at
-          : record[key],
-      ),
+    () => sortRecords(visibleRecords, sortConfig, trashSortValue),
     [visibleRecords, sortConfig],
   );
 
-  // The PDF export prints the records of the active tab, in the order the
-  // table shows them.
-  const exportColumns = isEmployeeTab
-    ? TRASHED_EMPLOYEE_COLUMNS
-    : TRASHED_CONTRACT_COLUMNS;
+  // ── EXPORT — the file covers the trashed employees, the trashed
+  // contracts, or both, each list on its own page. ──
+  const [exportPreview, setExportPreview] = useState(null);
+
+  const employeeExportRecords = useMemo(
+    () => filterRecords(employeeRecords, search),
+    [employeeRecords, search],
+  );
+
+  const contractExportRecords = useMemo(
+    () => filterRecords(contractRecords, search),
+    [contractRecords, search],
+  );
+
+  const exportReports = useMemo(() => {
+    if (!exportPreview) return [];
+
+    const reports = [];
+
+    if (exportPreview.scope !== "contract") {
+      reports.push({
+        title: "Trashed Employees",
+        columns: TRASHED_EMPLOYEE_COLUMNS,
+        records: sortRecords(employeeExportRecords, sortConfig, trashSortValue),
+      });
+    }
+
+    if (exportPreview.scope !== "employee") {
+      reports.push({
+        title: "Trashed Contract of Service / Job Order",
+        columns: TRASHED_CONTRACT_COLUMNS,
+        records: sortRecords(contractExportRecords, sortConfig, trashSortValue),
+        pageBreakBefore: exportPreview.scope === "both",
+      });
+    }
+
+    return reports;
+  }, [exportPreview, employeeExportRecords, contractExportRecords, sortConfig]);
+
+  // The document is rebuilt when the records it prints change — not when the
+  // page merely re-renders.
+  const exportPreviewKey = useMemo(
+    () =>
+      JSON.stringify(
+        exportReports.map((report) =>
+          buildRecordListRows(report.columns, report.records),
+        ),
+      ),
+    [exportReports],
+  );
+
+  const exportFileName = exportPreview
+    ? recordListFileName(exportPreview.stem, "pdf")
+    : "trashed-records.pdf";
+
+  const buildExportPdf = () =>
+    exportRecordListsPDF(exportReports, {
+      title: exportPreview?.documentTitle,
+      fileName: exportFileName,
+      save: false,
+    });
+
+  const downloadExportPdf = async () => {
+    const blob = await exportRecordListsPDF(exportReports, {
+      title: exportPreview?.documentTitle,
+      fileName: exportFileName,
+    });
+
+    const employees = exportReports.flatMap((report) => report.records);
+
+    await logEmployeeExport({
+      exportType: TRASH_EXPORT_TYPES[exportPreview?.scope] || "Trashed Records",
+      format: "PDF",
+      employees,
+      sections: [EXPORT_SECTIONS.trashed],
+      fileName: exportFileName,
+      fileBlob: blob,
+    });
+
+    return blob;
+  };
+
+  const employeeExportCount = employeeExportRecords.length;
+  const contractExportCount = contractExportRecords.length;
+
+  const exportCategories = [
+    {
+      id: "employee",
+      label: "Trashed Employees",
+      description:
+        employeeExportCount > 0
+          ? `${employeeExportCount} trashed ${
+              employeeExportCount === 1 ? "employee" : "employees"
+            } in view`
+          : "No trashed employees to export",
+      disabled: employeeExportCount === 0,
+      onClick: () => setExportPreview({ scope: "employee", ...EXPORT_SCOPES.employee }),
+    },
+    {
+      id: "contract",
+      label: "Trashed Contract of Service / Job Order",
+      description:
+        contractExportCount > 0
+          ? `${contractExportCount} trashed ${
+              contractExportCount === 1 ? "contract" : "contracts"
+            } in view`
+          : "No trashed contracts to export",
+      disabled: contractExportCount === 0,
+      onClick: () => setExportPreview({ scope: "contract", ...EXPORT_SCOPES.contract }),
+    },
+    {
+      id: "both",
+      label: "All Trashed Records",
+      description:
+        employeeExportCount + contractExportCount > 0
+          ? "Employees and contracts, each list on its own page"
+          : "Nothing trashed to export",
+      disabled: employeeExportCount + contractExportCount === 0,
+      onClick: () => setExportPreview({ scope: "both", ...EXPORT_SCOPES.both }),
+    },
+  ];
 
   // ── BATCH RESTORE — Trash → Active (multiple records) ──
   // Records whose plantilla item is already occupied are skipped by the
@@ -450,7 +599,9 @@ export default function TrashBin() {
           <h1 className="archive-page-title">
             <span>Trash Bin</span>
 
-            <span className="archive-total-number">{records.length}</span>
+            <span className="archive-total-number">
+              {employeeRecords.length + contractRecords.length}
+            </span>
           </h1>
 
           <p className="archive-page-description">
@@ -459,12 +610,7 @@ export default function TrashBin() {
           </p>
 
           <div className="header-actions">
-            <RecordListExportButton
-              title={isEmployeeTab ? "Trashed Employees" : "Trashed Contracts"}
-              fileNameStem={isEmployeeTab ? "trashed-employees" : "trashed-contracts"}
-              columns={exportColumns}
-              records={sortedRecords}
-            />
+            <ExportMenu label="Export PDF" categories={exportCategories} />
             {records.length > 0 && (
               <button
                 type="button"
@@ -794,6 +940,24 @@ export default function TrashBin() {
           busy={cleaningUp}
           onConfirm={confirmCleanup}
           onCancel={() => setShowCleanupDialog(false)}
+        />
+      )}
+
+      {/* =====================================================
+          EXPORT PREVIEW — the PDF is shown before download. It
+          covers the trashed list(s) picked in the export menu:
+          employees, contracts, or both.
+      ===================================================== */}
+
+      {exportPreview && (
+        <ExportPreviewModal
+          title={exportPreview.title}
+          formats={["pdf"]}
+          formatHints={{ pdf: "Print-ready table of the trashed records in view" }}
+          previewKey={exportPreviewKey}
+          buildPdf={buildExportPdf}
+          onDownload={{ pdf: downloadExportPdf }}
+          onClose={() => setExportPreview(null)}
         />
       )}
     </>

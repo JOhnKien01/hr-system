@@ -581,9 +581,12 @@ export async function buildServiceRecordPDF(
     rows.forEach(({ cells, height }) => {
       const baseline = cursor - baselineOffset;
       cells.forEach((lines, column) => {
+        const cellWidthPx = columns[column + 1] - columns[column];
         lines.forEach((line, lineIndex) => {
           page.drawText(line, {
-            x: columns[column] + 3,
+            x:
+              columns[column] +
+              (cellWidthPx - font.widthOfTextAtSize(line, cellSize)) / 2,
             y: baseline - lineIndex * lineHeight,
             size: cellSize,
             font,

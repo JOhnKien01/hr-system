@@ -380,6 +380,16 @@ export async function buildCOS(values) {
 }
 
 // ---------------------------------------------------------------------------
+// The downloaded file's name. Also stored with the certificate history row,
+// so a later download carries the same name as the original.
+// ---------------------------------------------------------------------------
+
+export function cosFileName(fullName) {
+  return `COS-${safeText(fullName)
+    .replace(/[^a-z0-9_-]/gi, "_") || "contract"}.pdf`;
+}
+
+// ---------------------------------------------------------------------------
 // Triggers a browser download for an already-built COS PDF Blob.
 // ---------------------------------------------------------------------------
 
@@ -388,8 +398,7 @@ export function downloadCOS(blob, fullName) {
   const link = document.createElement("a");
 
   link.href = url;
-  link.download = `COS-${safeText(fullName)
-    .replace(/[^a-z0-9_-]/gi, "_") || "contract"}.pdf`;
+  link.download = cosFileName(fullName);
 
   document.body.appendChild(link);
   link.click();

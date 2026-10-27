@@ -6,14 +6,14 @@ import { fileURLToPath } from "node:url";
 
 import { PDFDocument, PDFArray, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 
-import {
-  EMPLOYEE_FIELDS,
-  exportEmployeeListPDF,
-} from "../src/utils/employeeExport.js";
+import { exportEmployeeListPDF } from "../src/utils/employeeExport.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "Export-template.pdf")
+);
+const SERVICE_RECORD_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "SERVICE RECORD-template.pdf")
 );
 
 // A complete employee record, exactly as the API returns it.
@@ -41,17 +41,11 @@ const LONG_EMPLOYEE = {
   ...EMPLOYEE,
   residential_address:
     "12 Magallanes Drive, Camp 6, Baguio City, Benguet, 2600 — beside the regional office annex building",
-  eligibility:
-    "Career Eligible — eligible for regular appointment in any LGU position with the same salary grade",
   position_title: "Supervising Transportation Development Officer III",
   operating_unit_name: "Cordillera Administrative Region — Land Transportation Office",
 };
 
-const NAVY = "0.11764705882352941 0.22745098039215686 0.42745098039215684 rg";
-const CHARCOAL = "0.2 0.2 0.2 rg";
-const RULE = "0.8470588235294118 0.8784313725490196 0.9215686274509803 RG";
-
-// Every content stream of a page — the letterhead's own and the report's.
+// Every content stream of a page — the letterhead's own and the document's.
 async function pageStreams(doc, index) {
   const page = doc.getPage(index);
   const resolved = doc.context.lookup(page.node.Contents());
@@ -65,12 +59,6 @@ async function pageStreams(doc, index) {
     }
   }
   return streams;
-}
-
-// The stream the report draws into (pdf-lib appends its own).
-async function reportStream(doc, index) {
-  const streams = await pageStreams(doc, index);
-  return streams.find((stream) => stream.includes(NAVY)) || streams.join("\n");
 }
 
 function decodeText(stream) {
@@ -100,26 +88,34 @@ async function build(employees) {
   const blob = await exportEmployeeListPDF(employees, "full", {
     save: false,
     templateBytes: TEMPLATE_BYTES,
+    serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
   });
   const doc = await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()));
   return { blob, doc };
 }
 
-test("the full export prints every field, in order, across its pages", async () => {
+test("the full export prints the personal profile's fields", async () => {
   const { doc } = await build([EMPLOYEE]);
   const text = await wholeText(doc);
 
-  const missing = EMPLOYEE_FIELDS.map((field) => field.label).filter(
-    (label) => label !== "Employee ID" && !text.includes(label),
-  );
-  assert.deepEqual(missing, [], "no exported field may go missing");
+  for (const label of [
+    "Full Name",
+    "Date of Birth",
+    "Position Title",
+    "Plantilla Item No.",
+    "Employment Status",
+    "Operating Unit",
+    "Place of Assignment",
+  ]) {
+    assert.ok(text.includes(label), `${label} must be printed`);
+  }
 
   assert.ok(text.includes("Dela Cruz Juan Santos"), "the employee's name must be printed");
   assert.ok(text.includes("Administrative Assistant"), "the position must be printed");
   assert.ok(text.includes("Under investigation"), "the suspension must be printed");
 });
 
-test("the employee id is not printed in the report", async () => {
+test("the employee id is not printed in the export", async () => {
   const { doc } = await build([EMPLOYEE]);
   const text = await wholeText(doc);
 
@@ -127,85 +123,16 @@ test("the employee id is not printed in the report", async () => {
   assert.ok(!text.includes("2843"), "the employee id must not be printed");
 });
 
-test("the report uses navy bars, charcoal values and light row rules", async () => {
-  const { doc } = await build([EMPLOYEE]);
-  const stream = await reportStream(doc, 0);
+test("a long record wraps instead of losing its values", async () => {
+  const { doc } = await build([LONG_EMPLOYEE]);
+  const text = await wholeText(doc);
 
-  assert.ok(stream.includes(NAVY), "the section bars must be navy #1E3A6D");
-  assert.ok(stream.includes(CHARCOAL), "the values must be dark charcoal #333333");
-  assert.ok(stream.includes(RULE), "the row rules must be the light blue-gray #D8E0EB");
-});
-
-test("the report type is 9 pt values and labels, 10 pt section bars", async () => {
-  const { doc } = await build([EMPLOYEE]);
-  const stream = await reportStream(doc, 0);
-
-  assert.ok(/\/Helvetica(?:-Bold)?-\S+ 9 Tf/.test(stream), "the field text must be 9 pt");
-  assert.ok(/\/Helvetica-Bold-\S+ 10 Tf/.test(stream), "the section bars must be 10 pt");
-});
-
-test("the labels share one left edge and the values one column", async () => {
-  const { doc } = await build([EMPLOYEE]);
-  const stream = await reportStream(doc, 0);
-
-  // The label column starts on the left margin; the values start after the
-  // 35% label column.
-  const xs = [...stream.matchAll(/1 0 0 1 ([\d.]+) [\d.]+ Tm/g)].map((m) => Number(m[1]));
-  const labelXs = new Set(xs.filter((x) => x === 72.024));
-  const valueXs = new Set(xs.filter((x) => x > 200 && x < 260));
-
-  assert.equal(labelXs.size, 1, "the labels must share one left edge");
-  assert.ok(valueXs.size >= 1, "the values must share one column");
-  assert.ok(
-    [...valueXs].every((x) => Math.abs(x - 237.9) < 1),
-    "the value column must start after the 35% label column",
-  );
-});
-
-test("a long record flows over pages without losing a field", async () => {
-  const short = await build([EMPLOYEE]);
-  const long = await build([LONG_EMPLOYEE]);
-
-  assert.ok(long.doc.getPageCount() >= short.doc.getPageCount());
-
-  const text = await wholeText(long.doc);
-  const missing = EMPLOYEE_FIELDS.map((field) => field.label).filter(
-    (label) => label !== "Employee ID" && !text.includes(label),
-  );
-  assert.deepEqual(missing, [], "no exported field may go missing");
   assert.ok(
     text.includes("Magallanes Drive, Camp 6, Baguio City, Benguet, 2600"),
     "the long address must be printed",
   );
-});
-
-test("no section bar is stranded at the foot of a page", async () => {
-  const { doc } = await build([EMPLOYEE]);
-
-  for (let index = 0; index < doc.getPageCount(); index += 1) {
-    const stream = await reportStream(doc, index);
-
-    // The navy band rectangles are drawn as a path translated to the band.
-    const bandTops = [...stream.matchAll(/1 0 0 1 ([\d.]+) ([\d.]+) cm/g)]
-      .map((m) => Number(m[2]))
-      .filter((y) => y > 76 && y < 710);
-    const textYs = [...stream.matchAll(/1 0 0 1 [\d.]+ ([\d.]+) Tm/g)].map((m) => Number(m[1]));
-
-    for (const bandY of bandTops) {
-      const hasRowBelow = textYs.some((textY) => textY < bandY - 4);
-      assert.ok(
-        hasRowBelow,
-        `page ${index + 1}: a section bar at y=${bandY} has no row under it`,
-      );
-    }
-  }
-});
-
-test("each employee starts on its own page", async () => {
-  const { doc } = await build([EMPLOYEE, LONG_EMPLOYEE]);
-  const text = await wholeText(doc);
-
-  assert.ok(text.includes("Dela Cruz Juan Santos"));
-  assert.ok(text.includes("Magallanes Drive, Camp 6"));
-  assert.ok(doc.getPageCount() >= 3, "two records must not share a page");
+  assert.ok(
+    text.includes("Supervising Transportation Development Officer"),
+    "the long position must be printed",
+  );
 });

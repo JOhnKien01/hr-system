@@ -1,10 +1,12 @@
 import * as XLSX from "xlsx";
 import { formatDisplayDate } from "./date.js";
 import { fetchTemplateBuffer, saveBytes } from "./templateXLSX.js";
+import { showError } from "./toast.js";
 import {
   PERSONAL_XLSX_TEMPLATE_NAME,
   buildPersonalXLSX,
   buildXLSXTable,
+  employeeListFileName,
   profileFileName,
 } from "./employeeExport.js";
 import {
@@ -14,12 +16,15 @@ import {
 import { mergeWorkbooks } from "./mergeWorkbooks.js";
 import { formatEmployeeName } from "./display.js";
 
-// The Employee Profile's "All Data" workbook: the three profile documents
-// themselves, one sheet each — the Personal Information letterhead, the
-// official Service Record form, then the Suspension Records letterhead.
+// The Employee Profile's "All Data" workbook and the Employees page's
+// "Full Employee Data" workbook: the three profile documents themselves,
+// one sheet each — the Personal Information letterhead, the official
+// Service Record form, then the Suspension Records letterhead.
+//
 // Each sheet is built by that document's own builder and then merged into
 // one workbook, so the layouts do not drift from the single-document
-// exports.
+// exports, and the list export is the same documents as the Full Employee
+// Data PDF, sheet after sheet.
 
 const PERSONAL_SHEET = "Personal Information";
 const SERVICE_SHEET = "Service Record";
@@ -70,9 +75,11 @@ export async function buildSuspensionXLSX(
   return buildXLSXTable(templateBytes, rows);
 }
 
-// The very bytes the download writes — pure, so the workbook can be checked
-// in Node without a browser.
-export async function buildProfileAllDataXLSX(
+// One employee's three documents as three single-sheet workbooks, in the
+// order the profile prints them. The building blocks every workbook below
+// joins, so the Personal Information, Service Record and Suspension sheets
+// are always the very documents the single-document exports write.
+export async function profileDocumentSheets(
   employee,
   related = {},
   { templateBytes = {} } = {},
@@ -97,33 +104,115 @@ export async function buildProfileAllDataXLSX(
     related.suspensions || [],
   );
 
-  return mergeWorkbooks([
+  return [
     { name: PERSONAL_SHEET, bytes: personal },
     { name: SERVICE_SHEET, bytes: service },
     { name: SUSPENSION_SHEET, bytes: suspension },
-  ]);
+  ];
+}
+
+// The very bytes the download writes — pure, so the workbook can be checked
+// in Node without a browser.
+export async function buildProfileAllDataXLSX(
+  employee,
+  related = {},
+  { templateBytes = {} } = {},
+) {
+  return mergeWorkbooks(
+    await profileDocumentSheets(employee, related, { templateBytes }),
+  );
+}
+
+// The Full Employee Data workbook (the Employees page's export button): the
+// profile's three documents for every picked employee, in the picked order —
+// the same documents, in the same order, as the Full Employee Data PDF.
+//
+// `related.serviceRecords` and `related.suspensions` are keyed by employee
+// id — the shape the page fetches them in for the PDF — so both formats
+// carry exactly the same histories.
+export async function buildFullEmployeeDataXLSX(
+  employees = [],
+  related = {},
+  { templateBytes = {} } = {},
+) {
+  const documents = [];
+
+  for (const [index, employee] of employees.entries()) {
+    const employeeId = employee.employee_id;
+    const sheets = await profileDocumentSheets(
+      employee,
+      {
+        serviceRecords: related.serviceRecords?.[employeeId] ?? [],
+        suspensions: related.suspensions
+          ? related.suspensions[employeeId] ?? []
+          : employee.suspension ?? [],
+      },
+      { templateBytes },
+    );
+
+    // A workbook's sheet names must be unique: one employee keeps the
+    // documents' own names, several are numbered in the order they print.
+    const prefix = employees.length > 1 ? `${index + 1}. ` : "";
+    documents.push(
+      ...sheets.map((sheet) => ({ ...sheet, name: `${prefix}${sheet.name}` })),
+    );
+  }
+
+  if (documents.length === 0) {
+    throw new Error("No employee data to export.");
+  }
+
+  return mergeWorkbooks(documents);
+}
+
+export async function exportFullEmployeeDataXLSX(
+  employees = [],
+  related = {},
+) {
+  if (!employees || employees.length === 0) {
+    showError("No employee data available for export.", { key: "export" });
+    return null;
+  }
+
+  try {
+    const bytes = await buildFullEmployeeDataXLSX(employees, related);
+    const fileName = employeeListFileName("full", "xlsx");
+    saveBytes(bytes, fileName);
+
+    // The written workbook is returned so the audit log can retain the exact
+    // file the user received.
+    return { bytes, fileName };
+  } catch (error) {
+    console.error("Full Employee Data XLSX export failed:", error);
+    showError("Unable to export. Please try again.", { key: "export" });
+    return null;
+  }
 }
 
 export async function exportEmployeeProfileXLSX(employee, related = {}) {
   if (!employee) {
     alert("No employee data available for export.");
-    return;
+    return null;
   }
 
   try {
-    saveBytes(
-      await buildProfileAllDataXLSX(employee, related),
-      profileFileName(employee, "xlsx"),
-    );
+    const bytes = await buildProfileAllDataXLSX(employee, related);
+    const fileName = profileFileName(employee, "xlsx");
+    saveBytes(bytes, fileName);
+
+    // The written workbook is returned so the audit log can retain the exact
+    // file the user received.
+    return { bytes, fileName };
   } catch (error) {
     console.error("Profile XLSX export failed:", error);
     alert("Unable to export. Please try again.");
+    return null;
   }
 }
 
-// The preview shows the merged workbook's own sheets and cells, tab by tab.
-export async function profileAllDataXlsxPreview(employee, related = {}, options = {}) {
-  const bytes = await buildProfileAllDataXLSX(employee, related, options);
+// Every sheet's own cells, tab by tab — the preview shows the very
+// worksheets the download writes.
+export function workbookSheetsPreview(bytes) {
   const workbook = XLSX.read(bytes, { type: "array" });
 
   return {
@@ -137,4 +226,25 @@ export async function profileAllDataXlsxPreview(employee, related = {}, options 
       startRow: 1,
     })),
   };
+}
+
+// The preview shows the merged workbook's own sheets and cells, tab by tab.
+export async function profileAllDataXlsxPreview(
+  employee,
+  related = {},
+  options = {},
+) {
+  return workbookSheetsPreview(
+    await buildProfileAllDataXLSX(employee, related, options),
+  );
+}
+
+export async function fullEmployeeDataXlsxPreview(
+  employees = [],
+  related = {},
+  options = {},
+) {
+  return workbookSheetsPreview(
+    await buildFullEmployeeDataXLSX(employees, related, options),
+  );
 }
