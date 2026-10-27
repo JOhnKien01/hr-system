@@ -1,6 +1,9 @@
 import { createPortal } from "react-dom";
 import { useEffect, useRef } from "react";
 import { Archive, AlertTriangle, Info, RotateCcw, Trash2 } from "lucide-react";
+
+import ConfirmCountdown from "./ConfirmCountdown";
+import useConfirmCountdown from "../hooks/useConfirmCountdown";
 import "../styles/components/ConfirmDialog.css";
 
 // Picks a badge icon from the action wording so every call site (Restore,
@@ -49,6 +52,12 @@ export default function ConfirmDialog({
   onCancel,
 }) {
   const cancelRef = useRef(null);
+  const countdownReady = useConfirmCountdown(open);
+
+  const handleConfirm = () => {
+    if (busy || !countdownReady) return;
+    onConfirm?.();
+  };
 
   // Keyboard support: Escape acts as Cancel (suppressed while busy so an
   // in-flight request can't be dismissed mid-submission), and focus moves
@@ -109,12 +118,18 @@ export default function ConfirmDialog({
           <button
             type="button"
             className={danger ? "confirm-danger-btn" : "confirm-primary-btn"}
-            onClick={onConfirm}
-            disabled={busy}
+            onClick={handleConfirm}
+            disabled={busy || !countdownReady}
           >
             {busy ? "Working…" : confirmLabel}
           </button>
         </div>
+
+        {!countdownReady && (
+          <ConfirmCountdown
+            accent={danger ? "var(--danger-color)" : "var(--primary-color)"}
+          />
+        )}
       </div>
     </div>,
     document.body

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, X, RotateCcw, Trash2, Archive } from "lucide-react";
 
+import ConfirmCountdown from "./ConfirmCountdown";
+import useConfirmCountdown from "../hooks/useConfirmCountdown";
 import "../styles/components/ArchiveConfirmDialog.css";
 
 // Verification dialog for bulk delete-to-archive / restore.
@@ -81,6 +83,7 @@ export default function ArchiveConfirmDialog({
   const [typedValue, setTypedValue] = useState("");
   const inputRef = useRef(null);
   const prevOpenRef = useRef(open);
+  const countdownReady = useConfirmCountdown(open);
 
   const config = ACTION_CONFIG[actionType] ?? ACTION_CONFIG.warning;
   const DynamicIcon = Icon ?? config.icon;
@@ -89,6 +92,7 @@ export default function ArchiveConfirmDialog({
 
   const isConfirmed =
     typedValue.trim().toLowerCase() === confirmWord.toLowerCase();
+  const canConfirm = isConfirmed && countdownReady;
 
   // Clear the typed word and focus input when dialog opens.
   // Using a ref to track previous open state avoids the "setState in effect" lint warning.
@@ -125,7 +129,7 @@ export default function ArchiveConfirmDialog({
   if (!open) return null;
 
   const handleConfirm = () => {
-    if (!isConfirmed || busy) return;
+    if (!canConfirm || busy) return;
     onConfirm?.();
   };
 
@@ -261,17 +265,19 @@ export default function ArchiveConfirmDialog({
             type="button"
             className="archive-modal-confirm"
             onClick={handleConfirm}
-            disabled={!isConfirmed || busy}
+            disabled={!canConfirm || busy}
             style={{
-              background: isConfirmed ? config.confirmBg : undefined,
-              borderColor: isConfirmed ? config.confirmBorder : undefined,
-              color: isConfirmed ? "var(--on-accent)" : undefined,
-              boxShadow: isConfirmed ? `0 4px 14px color-mix(in srgb, ${config.accent} 25%, transparent)` : undefined,
+              background: canConfirm ? config.confirmBg : undefined,
+              borderColor: canConfirm ? config.confirmBorder : undefined,
+              color: canConfirm ? "var(--on-accent)" : undefined,
+              boxShadow: canConfirm ? `0 4px 14px color-mix(in srgb, ${config.accent} 25%, transparent)` : undefined,
             }}
           >
             {busy ? busyLabel : confirmLabel}
           </button>
         </div>
+
+        {!countdownReady && <ConfirmCountdown accent={config.accent} />}
       </div>
     </div>,
     document.body,
