@@ -653,12 +653,23 @@
   background: var(--primary-light, #dbeafe);
 }
 
+/* A suspended row keeps its soft red highlight so it is easy to spot. */
 .employee-row-suspended td {
   background: var(--danger-bg);
 }
 
+/* Hover keeps the suspension's red — the generic blue hover must not wash over it. */
 .employee-row-suspended:hover td {
-  background: var(--danger-color);
+  background: var(--danger-bg);
+}
+
+/* Red outline on the row's outer side edges only. */
+.employee-row-suspended td:first-child {
+  border-left: 5px solid var(--danger-color);
+}
+
+.employee-row-suspended td:last-child {
+  border-right: 0.1px solid var(--danger-color);
 }
 
 .employee-row-deleting td {

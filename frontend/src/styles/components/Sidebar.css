@@ -290,10 +290,11 @@
     transform var(--dur-fast) var(--ease-spring),
     opacity 200ms ease;
 }
-/* On the rail the tile hugs the icon instead of running into the edge. */
+/* On the rail the CSS pill replaces the sliding tile: the tile's own rounded
+   shape (10px, gray) used to bleed through the pill's left arc while both
+   faded, which the eye reads as a broken left edge. No tile, no overlap. */
 .sb-panel[data-collapsed="true"] .sb-indicator {
-  left: 8px;
-  width: 34px;
+  display: none;
 }
 
 /* On the rail the card stops right below the last item instead of filling the column. */

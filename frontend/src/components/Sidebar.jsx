@@ -50,6 +50,35 @@ export default function Sidebar({ isOpen, onToggle }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onToggle]);
 
+  // Hover state can survive "the pointer left" when the browser itself loses
+  // focus or the pointer never crosses an element leave event (alt-tab, switch
+  // to another program, the browser button, ...). Clear it from anywhere: as
+  // soon as the pointer isn't over the sidebar, or when the window regains
+  // focus, so the rail never comes back with a pill or tooltip stuck on.
+  useEffect(() => {
+    const resetHover = () => {
+      setHoverId(null);
+      setTip((current) => ({ ...current, visible: false }));
+    };
+    const handleMouseOverOutside = (event) => {
+      if (!rootRef.current?.contains(event.target)) resetHover();
+    };
+    window.addEventListener("blur", resetHover);
+    window.addEventListener("pagehide", resetHover);
+    window.addEventListener("focus", resetHover);
+    document.addEventListener("pointerleave", resetHover);
+    document.addEventListener("visibilitychange", resetHover);
+    document.addEventListener("mouseover", handleMouseOverOutside);
+    return () => {
+      window.removeEventListener("blur", resetHover);
+      window.removeEventListener("pagehide", resetHover);
+      window.removeEventListener("focus", resetHover);
+      document.removeEventListener("pointerleave", resetHover);
+      document.removeEventListener("visibilitychange", resetHover);
+      document.removeEventListener("mouseover", handleMouseOverOutside);
+    };
+  }, []);
+
   // Sliding hover highlight: one tile per list that exists only under the pointer
   // (or keyboard focus); it fades in where you point and glides between rows.
   useLayoutEffect(() => {

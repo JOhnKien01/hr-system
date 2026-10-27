@@ -25,6 +25,7 @@ const TABS = [
 
 const SORT_OPTIONS = [
   { value: "retirement", label: "Retirement date (soonest)" },
+  { value: "retirement-desc", label: "Retirement date (latest)" },
   { value: "age-desc", label: "Age (oldest first)" },
   { value: "age-asc", label: "Age (youngest first)" },
 ];
@@ -41,37 +42,72 @@ export default function RetirementMonitoringCard({ employees, onViewChange }) {
   const [tab, setTab] = useState("all");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("retirement");
+  const [year, setYear] = useState("");
 
-  const rows = useMemo(() => buildRetirementRows(employees), [employees]);
+  const rows = useMemo(
+    () => buildRetirementRows(employees, { year }),
+    [employees, year],
+  );
 
-  const counts = useMemo(
-    () => ({
+  const currentYear = new Date().getFullYear();
+
+  // Years a person can turn 65, listed one by one from this year onward so the
+  // filter can jump to any upcoming retirement year — not only years that
+  // already have someone on the list.
+  // shortcut: fixed 10-year horizon; raise if planning further ahead is needed.
+  const yearOptions = useMemo(() => {
+    const lastYear = currentYear + 10;
+    const options = [];
+    for (let y = currentYear; y <= lastYear; y += 1) {
+      options.push({ value: String(y), label: String(y) });
+    }
+    return options;
+  }, [currentYear]);
+
+  const counts = useMemo(() => {
+    const mandatoryCount = year
+      ? rows.filter((row) => row.milestone.getFullYear() === Number(year)).length
+      : rows.filter((row) => row.category === "Mandatory").length;
+    return {
       all: rows.length,
       Optional: rows.filter((row) => row.category === "Optional").length,
-      Mandatory: rows.filter((row) => row.category === "Mandatory").length,
-    }),
-    [rows],
-  );
+      Mandatory: mandatoryCount,
+    };
+  }, [rows, year]);
 
   const visibleRows = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    const filtered = rows.filter(
-      (row) =>
-        (tab === "all" || row.category === tab) &&
-        (!query || row.fullName.toLowerCase().includes(query)),
-    );
+    const filtered = rows.filter((row) => {
+      if (tab === "Optional" && row.category !== "Optional") return false;
+      if (tab === "Mandatory") {
+        if (year) {
+          if (row.milestone.getFullYear() !== Number(year)) return false;
+        } else if (row.category !== "Mandatory") {
+          return false;
+        }
+      }
+      if (query && !row.fullName.toLowerCase().includes(query)) return false;
+      return true;
+    });
 
     return filtered.sort((a, b) => {
       if (sort === "age-desc") return b.age - a.age || a.fullName.localeCompare(b.fullName);
       if (sort === "age-asc") return a.age - b.age || a.fullName.localeCompare(b.fullName);
+      if (sort === "retirement-desc") return b.milestone - a.milestone || a.fullName.localeCompare(b.fullName);
       return a.milestone - b.milestone || a.fullName.localeCompare(b.fullName);
     });
-  }, [rows, tab, search, sort]);
+  }, [rows, tab, year, search, sort]);
 
   useEffect(() => {
-    onViewChange?.({ tab, tabLabel: TABS.find((t) => t.key === tab)?.label, search, rows: visibleRows });
-  }, [onViewChange, tab, search, visibleRows]);
+    onViewChange?.({
+      tab,
+      tabLabel: TABS.find((t) => t.key === tab)?.label,
+      search,
+      year,
+      rows: visibleRows,
+    });
+  }, [onViewChange, tab, search, year, visibleRows]);
 
   return (
     <div className="dashboard-card retirement-card">
@@ -117,10 +153,11 @@ export default function RetirementMonitoringCard({ employees, onViewChange }) {
 
         <div className="retirement-sort-wrap">
           <FilterDropdown
-            label="Sort by"
-            value={sort}
-            onChange={setSort}
-            options={SORT_OPTIONS}
+            label="Year"
+            value={year}
+            onChange={setYear}
+            options={yearOptions}
+            scrollOnOpen
           />
         </div>
       </div>
@@ -132,7 +169,7 @@ export default function RetirementMonitoringCard({ employees, onViewChange }) {
           description={
             rows.length === 0
               ? "No active employee has reached retirement age (60) yet."
-              : "Try a different category or search term."
+              : "Try a different category, year or search term."
           }
           compact
         />

@@ -779,6 +779,7 @@ export function buildOverviewReport(
       title: "Retirement Monitoring",
       note: [
         `Category: ${retirement.tabLabel || "All"}`,
+        retirement.year ? `Year: ${retirement.year}` : null,
         retirement.search ? `Search: “${retirement.search}”` : null,
         `${retirementRows.length} shown`,
       ]
