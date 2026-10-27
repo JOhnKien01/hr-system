@@ -76,17 +76,22 @@ export function buildEmployeeDataOnlyXLSX(templateBuffer, employees = []) {
 export async function exportEmployeeDataOnlyXLSX(employees = []) {
   if (!employees || employees.length === 0) {
     showError("No employee data available for export.", { key: "export" });
-    return;
+    return null;
   }
   try {
     const buffer = await fetchTemplateBuffer(TEMPLATE_NAME);
     const bytes = await buildEmployeeDataOnlyXLSX(buffer, employees);
-    saveBytes(bytes, `employees-data-${stampDate()}.xlsx`);
+    const fileName = `employees-data-${stampDate()}.xlsx`;
+    saveBytes(bytes, fileName);
+    // The written workbook is returned so the audit log can retain the exact
+    // file the user received.
+    return { bytes, fileName };
   } catch (err) {
     console.error("Employee Data Only XLSX export failed:", err);
     showError(`Could not export the employee list: ${err.message}`, {
       key: "export",
     });
+    return null;
   }
 }
 

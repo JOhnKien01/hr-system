@@ -585,6 +585,16 @@ export async function buildCOE(employee) {
 }
 
 // ---------------------------------------------------------------------------
+// The downloaded file's name. Also stored with the certificate history row,
+// so a later download carries the same name as the original.
+// ---------------------------------------------------------------------------
+
+export function coeFileName(fullName) {
+  return `COE-${safeText(fullName)
+    .replace(/[^a-z0-9_-]/gi, "_") || "employee"}.pdf`;
+}
+
+// ---------------------------------------------------------------------------
 // Triggers a browser download for an already-built COE PDF Blob.
 // ---------------------------------------------------------------------------
 
@@ -593,8 +603,7 @@ export function downloadCOE(blob, fullName) {
   const link = document.createElement("a");
 
   link.href = url;
-  link.download = `COE-${safeText(fullName)
-    .replace(/[^a-z0-9_-]/gi, "_") || "employee"}.pdf`;
+  link.download = coeFileName(fullName);
 
   document.body.appendChild(link);
   link.click();

@@ -37,12 +37,14 @@ import ExportMenu from "../components/ExportMenu";
 import ExportPreviewModal from "../components/ExportPreviewModal";
 
 import {
+  employeeListFileName,
   exportEmployeeListPDF,
   exportEmployeeProfilePDF,
   exportEmployeeServiceRecordsPDF,
-  exportFullDetailsXLSX,
   exportEmployeeDataOnlyXLSX,
+  profileFileName,
 } from "../utils/employeeExport";
+import { EXPORT_SECTIONS, logEmployeeExport } from "../utils/exportAudit";
 
 import {
   buildEmployeeDataOnlyXLSX,
@@ -56,7 +58,10 @@ import {
   createServiceRecordDetails,
   SERVICE_RECORD_DETAIL_FIELDS,
 } from "../utils/serviceRecordForm";
-import { buildFullDetailsXLSX } from "../utils/exportXLSX";
+import {
+  exportFullEmployeeDataXLSX,
+  fullEmployeeDataXlsxPreview,
+} from "../utils/exportProfileXLSX";
 import { fetchTemplateBuffer } from "../utils/templateXLSX";
 import { xlsxWorkbookPreview } from "../utils/xlsxPreview";
 
@@ -730,26 +735,115 @@ export default function EmployeesPage() {
     return Object.fromEntries(entries);
   }, []);
 
+  // Suspension history for the same full export. Keyed and retried like the
+  // service records, so the preview and the download share one fetch.
+  const suspensionCache = useRef(new Map());
+
+  const loadSuspensionHistory = useCallback(async (list) => {
+    const entries = await Promise.all(
+      list.map(async (employee) => {
+        const employeeId = employee.employee_id;
+        const cache = suspensionCache.current;
+
+        if (!cache.has(employeeId)) {
+          cache.set(
+            employeeId,
+            getSuspensions(employeeId).catch((error) => {
+              console.error(
+                `Failed to load suspensions for employee ${employeeId}:`,
+                error,
+              );
+              cache.delete(employeeId);
+              return [];
+            }),
+          );
+        }
+
+        return [employeeId, await cache.get(employeeId)];
+      }),
+    );
+
+    return Object.fromEntries(entries);
+  }, []);
+
   // `list` is the employees the export covers — the picked ones for the
   // Full Employee Data export, the whole scope for the others.
   const handleExport = async (variant, format, list = scopeEmployees) => {
     try {
-      if (format === "pdf") {
-        // Full Employee Data carries each employee's own Service Record.
-        const serviceRecords =
-          variant === "full" ? await loadServiceRecords(list) : null;
+      let fileContent = null;
+      let fileName = "";
 
-        await exportEmployeeListPDF(list, variant, { serviceRecords });
+      // Full Employee Data carries each employee's own Service Record and
+      // Suspension history in BOTH formats — the same documents the profile
+      // exports, so the PDF and the workbook hold the same records.
+      const [serviceRecords, suspensions] =
+        variant === "full"
+          ? await Promise.all([
+              loadServiceRecords(list),
+              loadSuspensionHistory(list),
+            ])
+          : [null, null];
+
+      if (format === "pdf") {
+        fileContent = await exportEmployeeListPDF(list, variant, {
+          serviceRecords,
+          suspensions,
+        });
+        fileName = employeeListFileName(variant, "pdf");
       } else if (format === "xlsx") {
-        if (variant === "core") {
-          exportEmployeeDataOnlyXLSX(list);
-        } else {
-          exportFullDetailsXLSX(list);
-        }
+        const result =
+          variant === "core"
+            ? await exportEmployeeDataOnlyXLSX(list)
+            : await exportFullEmployeeDataXLSX(list, {
+                serviceRecords,
+                suspensions,
+              });
+
+        if (!result) return null;
+        fileContent = result.bytes;
+        fileName = result.fileName;
       }
+
+      if (!fileContent) return null;
+
+      // What the file actually carried: the compact roster fields, or the
+      // profile's documents — every section of the full record plus each
+      // Service Record and Suspension history.
+      const sections =
+        variant === "core"
+          ? [
+              EXPORT_SECTIONS.roster,
+              EXPORT_SECTIONS.position,
+              EXPORT_SECTIONS.assignment,
+              EXPORT_SECTIONS.employment,
+            ]
+          : [
+              EXPORT_SECTIONS.personal,
+              EXPORT_SECTIONS.employment,
+              EXPORT_SECTIONS.position,
+              EXPORT_SECTIONS.assignment,
+              EXPORT_SECTIONS.career,
+              EXPORT_SECTIONS.service,
+              EXPORT_SECTIONS.suspension,
+            ];
+
+      await logEmployeeExport({
+        exportType:
+          variant === "core"
+            ? "Employee List — Employee Data Only"
+            : "Employee List — Full Employee Data",
+        format: format.toUpperCase(),
+        employees: list,
+        sections,
+        fileName,
+        fileBlob: fileContent,
+      });
+
+      return fileContent;
     } catch (error) {
       console.error("Export failed:", error);
       showError("Unable to export. Please try again.", { key: "export" });
+      return null;
     }
   };
 
@@ -844,13 +938,17 @@ export default function EmployeesPage() {
     }
 
     // Full Employee Data covers the employees the user picked, and carries
-    // each one's Service Record — the histories are fetched on demand.
+    // each one's Service Record and Suspension history — fetched on demand.
     if (exportPreview?.categoryId === "full") {
-      const serviceRecords = await loadServiceRecords(selectedExportEmployees);
+      const [serviceRecords, suspensions] = await Promise.all([
+        loadServiceRecords(selectedExportEmployees),
+        loadSuspensionHistory(selectedExportEmployees),
+      ]);
 
       return exportEmployeeListPDF(selectedExportEmployees, "full", {
         save: false,
         serviceRecords,
+        suspensions,
       });
     }
 
@@ -862,6 +960,7 @@ export default function EmployeesPage() {
     serviceRecordOf,
     serviceRecordDetails,
     loadServiceRecords,
+    loadSuspensionHistory,
   ]);
 
   // The XLSX preview: the workbook's own cells.
@@ -873,18 +972,23 @@ export default function EmployeesPage() {
       });
     }
 
-    const employees =
-      exportPreview?.categoryId === "full"
-        ? selectedExportEmployees
-        : scopeEmployees;
-
+    // Full Employee Data is the profile's documents per employee — the very
+    // workbook the download writes, one sheet per document.
     if (exportPreview?.categoryId === "full") {
-      return xlsxWorkbookPreview(await buildFullDetailsXLSX(employees));
+      const [serviceRecords, suspensions] = await Promise.all([
+        loadServiceRecords(selectedExportEmployees),
+        loadSuspensionHistory(selectedExportEmployees),
+      ]);
+
+      return fullEmployeeDataXlsxPreview(selectedExportEmployees, {
+        serviceRecords,
+        suspensions,
+      });
     }
 
     const template = await fetchTemplateBuffer(DATA_ONLY_TEMPLATE_NAME);
     return xlsxWorkbookPreview(
-      await buildEmployeeDataOnlyXLSX(template, employees),
+      await buildEmployeeDataOnlyXLSX(template, scopeEmployees),
     );
   }, [
     exportPreview,
@@ -892,6 +996,8 @@ export default function EmployeesPage() {
     selectedExportEmployees,
     serviceRecordOf,
     serviceRecordDetails,
+    loadServiceRecords,
+    loadSuspensionHistory,
   ]);
 
   // The download handler per format: the modal calls the one for the format
@@ -947,9 +1053,27 @@ export default function EmployeesPage() {
     } catch {
       // Falls back to the row data alone when history is unavailable.
     }
-    exportEmployeeProfilePDF(employee, related);
+
     try {
-      await exportEmployeeRecord(employee, related, format);
+      const blob = await exportEmployeeProfilePDF(employee, related);
+
+      await logEmployeeExport({
+        exportType: "Individual Employee Data — Employee Profile",
+        format: "PDF",
+        employees: [employee],
+        sections: [
+          EXPORT_SECTIONS.personal,
+          EXPORT_SECTIONS.employment,
+          EXPORT_SECTIONS.position,
+          EXPORT_SECTIONS.assignment,
+          EXPORT_SECTIONS.career,
+          ...(related.serviceRecords.length ? [EXPORT_SECTIONS.service] : []),
+          ...(related.suspensions.length ? [EXPORT_SECTIONS.suspension] : []),
+        ],
+        fileName: profileFileName(employee, "pdf"),
+        fileBlob: blob,
+      });
+
       showSuccess(`${employee.full_name || "Employee"} export ready.`, {
         key: "export",
       });

@@ -22,10 +22,12 @@ import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "
 import { showError, showSuccess } from "../utils/toast";
 import {
   contractExportRecord,
+  contractFileName,
   contractXlsxPreview,
   exportContractProfilePDF,
   exportContractProfileXLSX,
 } from "../utils/employeeExport";
+import { EXPORT_SECTIONS, logEmployeeExport } from "../utils/exportAudit";
 
 import {
   getContractEmployeeById,
@@ -415,13 +417,36 @@ export default function ContractServiceProfile() {
     [exportRecord],
   );
 
-  const handleExportContractPDF = () =>
-    exportContractProfilePDF(exportRecord);
+  const handleExportContractPDF = async () => {
+    const blob = await exportContractProfilePDF(exportRecord);
 
+    await logEmployeeExport({
+      exportType: "Individual Contract of Service Data — Contract Profile",
+      format: "PDF",
+      employees: [exportRecord],
+      sections: [EXPORT_SECTIONS.personal, EXPORT_SECTIONS.contract],
+      fileName: contractFileName(exportRecord, "pdf"),
+      fileBlob: blob,
+    });
 
+    return blob;
+  };
 
-  const handleExportContractXLSX = () =>
-    exportContractProfileXLSX(exportRecord);
+  const handleExportContractXLSX = async () => {
+    const result = await exportContractProfileXLSX(exportRecord);
+    if (!result) return null;
+
+    await logEmployeeExport({
+      exportType: "Individual Contract of Service Data — Contract Profile",
+      format: "XLSX",
+      employees: [exportRecord],
+      sections: [EXPORT_SECTIONS.personal, EXPORT_SECTIONS.contract],
+      fileName: result.fileName,
+      fileBlob: result.bytes,
+    });
+
+    return result;
+  };
 
   /*
   =========================================================
@@ -1040,6 +1065,7 @@ export default function ContractServiceProfile() {
 
       {certificateValues && (
         <COSCertificateModal
+          employeeId={employee.employee_id}
           initialValues={certificateValues}
           onClose={() => setCertificateValues(null)}
         />

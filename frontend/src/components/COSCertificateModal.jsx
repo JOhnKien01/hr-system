@@ -3,10 +3,17 @@ import { Award, CalendarDays, X } from "lucide-react";
 
 import {
   buildCOS,
+  cosFileName,
   downloadCOS,
   createCOSValues,
 } from "../utils/generateCOS";
 import { properCaseName } from "../utils/generateCOE";
+import {
+  blobToBase64,
+  createCertificateRecord,
+  createRequestKey,
+} from "../api/auditHistoryApi";
+import { createSubmitLock } from "../utils/submitLock";
 import { showError } from "../utils/toast";
 import SelectDropdown from "./SelectDropdown";
 
@@ -25,7 +32,7 @@ const RECORD_FIELDS = [
   { key: "position", label: "Present Position" },
 ];
 
-export default function COSCertificateModal({ initialValues, onClose }) {
+export default function COSCertificateModal({ employeeId, initialValues, onClose }) {
   const [values, setValues] = useState(() => {
     const base = createCOSValues(initialValues);
 
@@ -44,6 +51,11 @@ export default function COSCertificateModal({ initialValues, onClose }) {
 
   // Newest preview Blob's URL, revoked when replaced or on close.
   const urlRef = useRef("");
+
+  // One generation at a time, plus one idempotency key per modal session so
+  // a retried submit cannot create a duplicate history row.
+  const submitLock = useRef(createSubmitLock()).current;
+  const requestKey = useRef(createRequestKey("cos")).current;
 
   // Live preview: rebuild the PDF when the form changes (debounced).
   useEffect(() => {
@@ -93,20 +105,60 @@ export default function COSCertificateModal({ initialValues, onClose }) {
   };
 
   const handleDownload = async () => {
+    if (!submitLock.start()) return;
+
     setIsDownloading(true);
 
-    try {
-      const blob = await buildCOS(values);
+    let blob;
 
-      downloadCOS(blob, values.fullName);
-      onClose();
+    try {
+      blob = await buildCOS(values);
     } catch (error) {
       console.error("COS generation failed:", error);
       showError("Unable to generate the certificate. Please try again.", {
         key: "certificate",
       });
+      setIsDownloading(false);
+      submitLock.finish();
+      return;
+    }
+
+    try {
+      if (!employeeId) {
+        throw new Error("Employee information is missing.");
+      }
+
+      // The exact PDF is stored first; the history row and the download only
+      // follow once that succeeds.
+      await createCertificateRecord(employeeId, {
+        certificateType: "Certificate of Service",
+        fileFormat: "PDF",
+        fileName: cosFileName(values.fullName),
+        requestKey,
+        fileBase64: await blobToBase64(blob),
+        metadata: {
+          namePrefix: values.namePrefix,
+          position: values.position,
+          contractType: values.contractType,
+          engagementDate: values.engagementDate,
+          separationDate: values.separationDate,
+          issuedDate: values.issuedDate,
+          signatoryName: values.signatoryName,
+          signatoryPosition: values.signatoryPosition,
+        },
+      });
+
+      downloadCOS(blob, values.fullName);
+      onClose();
+    } catch (error) {
+      console.error("COS save failed:", error);
+      showError(
+        `Unable to save the certificate to Certificate History: ${error.message}`,
+        { key: "certificate" },
+      );
     } finally {
       setIsDownloading(false);
+      submitLock.finish();
     }
   };
 

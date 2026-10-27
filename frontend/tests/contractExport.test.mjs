@@ -274,17 +274,40 @@ test("the contract list PDF prints every contract, one per page", async () => {
 // A second contract whose own name fields differ from its pre-composed name.
 const SECOND_CONTRACT = { ...OTHER_CONTRACT, full_name: "Ana Cruz" };
 
+// The letterhead workbook's document rows: every cell from the table's first
+// row down, read by address so the letterhead above it is left out.
+const LETTERHEAD_COLUMNS = ["D", "E", "F", "G", "H", "I", "J", "K", "L"];
+const TABLE_START_ROW = 10; // the letterhead template's own table start
+
 const sheetGrid = (bytes) => {
   const workbook = XLSX.read(bytes, { type: "array" });
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  return XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+  // !ref is 0-based; the rows below are read by their sheet row number.
+  const lastRow = XLSX.utils.decode_range(sheet["!ref"]).e.r + 1;
+  const rows = [];
+
+  for (let row = TABLE_START_ROW; row <= lastRow; row++) {
+    rows.push(
+      LETTERHEAD_COLUMNS.map((column) => sheet[`${column}${row}`]?.v ?? ""),
+    );
+  }
+
+  return rows;
 };
 
-test("the Contract Data Only workbook carries the page's columns and rows", async () => {
-  const bytes = await buildContractDataXLSX([CONTRACT, SECOND_CONTRACT]);
-  const grid = sheetGrid(bytes);
+test("the Contract Data Only workbook is the PDF's table on the letterhead", async () => {
+  const bytes = await buildContractDataXLSX(
+    [CONTRACT, SECOND_CONTRACT],
+    { templateBytes: CSV_TEMPLATE_BYTES },
+  );
+  const rows = sheetGrid(bytes);
 
-  assert.deepEqual(grid[0], [
+  assert.equal(
+    rows[0][0],
+    "Contract of Service / Job Order",
+    "the table carries the title the PDF prints",
+  );
+  assert.deepEqual(rows[1].slice(0, 6), [
     "NO.",
     "FULL NAME",
     "SEX",
@@ -293,55 +316,94 @@ test("the Contract Data Only workbook carries the page's columns and rows", asyn
     "EMPLOYMENT STATUS",
   ]);
 
-  assert.equal(grid[1][0], "1");
-  assert.equal(grid[1][1], "Maria Santos Reyes");
-  assert.equal(grid[1][2], "Female");
-  assert.equal(grid[1][3], "Married");
-  assert.equal(grid[1][4], "January 6, 2026");
-  assert.equal(grid[1][5], "Contract of Service");
-
-  assert.equal(grid[2][0], "2");
-  assert.equal(grid[2][1], "Ana Cruz");
-  assert.equal(grid[2][5], "Job Order");
+  assert.deepEqual(rows[2].slice(0, 6), [
+    "1",
+    "Maria Santos Reyes",
+    "Female",
+    "Married",
+    "January 6, 2026",
+    "Contract of Service",
+  ]);
+  assert.deepEqual(rows[3].slice(0, 6), [
+    "2",
+    "Ana Cruz",
+    "Female",
+    "Married",
+    "January 6, 2026",
+    "Job Order",
+  ]);
 });
 
-test("the Full Contract Data workbook groups every field by section", async () => {
-  const bytes = await buildContractFullXLSX([CONTRACT]);
-  const grid = sheetGrid(bytes);
-  const header = grid[0];
-  const sections = grid[1];
-  const row = grid[2];
+test("the Full Contract Data workbook is the PDF's document on the letterhead", async () => {
+  const bytes = await buildContractFullXLSX(
+    [CONTRACT, SECOND_CONTRACT],
+    { templateBytes: CSV_TEMPLATE_BYTES },
+  );
+  const rows = sheetGrid(bytes);
 
-  const column = (label) => header.indexOf(label);
+  // The first contract opens with the numbered heading the PDF gives it,
+  // then its two sections as label/value pairs — the label in D, its value
+  // in the value column G (the fourth cell of every row).
+  const valueOf = (label) => rows.find((row) => row[0] === label)?.[3];
 
-  assert.ok(sections.includes("PERSONAL INFORMATION"));
-  assert.ok(sections.includes("CONTRACT INFORMATION"));
+  assert.equal(rows[0][0], "1. Reyes Maria Santos");
+  assert.equal(rows[1][0], "PERSONAL INFORMATION");
+  assert.ok(rows.some((row) => row[0] === "CONTRACT INFORMATION"));
 
-  // The full document prints dates the way the contract profile does.
-  assert.equal(row[column("FULL NAME")], "Reyes Maria Santos");
-  assert.equal(row[column("SEX")], "Female");
-  assert.equal(row[column("DATE OF BIRTH")], "04/12/1990");
-  assert.equal(row[column("CIVIL STATUS")], "Married");
-  assert.equal(row[column("TIN")], formatTinDisplay("123456789"));
-  assert.equal(row[column("POSITION")], "Administrative Assistant II");
-  assert.equal(row[column("CONTRACT TYPE")], "Contract of Service");
-  assert.equal(row[column("DATE HIRED")], "01/06/2026");
+  assert.equal(valueOf("Full Name"), "Reyes Maria Santos");
+  assert.equal(valueOf("Sex"), "Female");
+  assert.equal(valueOf("Date of Birth"), "1990-04-12");
+  assert.equal(valueOf("Civil Status"), "Married");
+  assert.equal(valueOf("TIN"), formatTinDisplay("123456789"));
+  assert.equal(valueOf("Position"), "Administrative Assistant II");
+  assert.equal(valueOf("Contract Type"), "Contract of Service");
+  assert.equal(valueOf("Date Hired"), "2026-01-06");
+
+  // The next contract follows under its own heading, and its data never
+  // runs into the record before it.
+  const heading = rows.findIndex((row) => String(row[0]).startsWith("2. "));
+  assert.ok(heading > 0, "the second contract must have its own heading");
+  assert.ok(
+    !rows.slice(0, heading).some((row) => row.includes("Messenger")),
+    "another contract's position must not appear above its heading",
+  );
+  assert.ok(
+    rows.slice(heading).some((row) => row.includes("Messenger")),
+    "the second contract's own position must be printed",
+  );
+  assert.ok(
+    !rows.slice(0, heading).some((row) => row.includes("Job Order")),
+    "another contract's type must not appear above its heading",
+  );
 });
 
-test("the contract workbooks stay filterable with frozen headers", async () => {
-  const bytes = await buildContractDataXLSX([CONTRACT]);
+test("the contract workbooks are built on the letterhead template", async () => {
+  const bytes = await buildContractDataXLSX([CONTRACT], {
+    templateBytes: CSV_TEMPLATE_BYTES,
+  });
   const zip = await JSZip.loadAsync(bytes);
-  const xml = await zip.file("xl/worksheets/sheet1.xml").async("string");
 
-  assert.ok(xml.includes("<autoFilter"), "the columns must stay filterable");
-  assert.ok(xml.includes("<pane"), "the header row must stay frozen");
+  assert.ok(
+    zip.file("xl/drawings/drawing1.xml"),
+    "the letterhead logos must travel with the workbook",
+  );
+
+  const xml = await zip.file("xl/worksheets/sheet1.xml").async("string");
+  assert.ok(xml.includes("<mergeCell "), "the letterhead's merges must survive");
 });
 
 test("the contract list XLSX preview shows the workbook's own cells", async () => {
-  const preview = await contractDataXlsxPreview([CONTRACT]);
+  const preview = await contractDataXlsxPreview([CONTRACT], {
+    templateBytes: CSV_TEMPLATE_BYTES,
+  });
 
   assert.equal(preview.sheets.length, 1);
-  assert.deepEqual(preview.sheets[0].rows[0], [
+  assert.equal(
+    preview.sheets[0].startRow,
+    10,
+    "the table starts below the letterhead",
+  );
+  assert.deepEqual(preview.sheets[0].rows[1].slice(0, 6), [
     "NO.",
     "FULL NAME",
     "SEX",
@@ -349,7 +411,7 @@ test("the contract list XLSX preview shows the workbook's own cells", async () =
     "DATE HIRED",
     "EMPLOYMENT STATUS",
   ]);
-  assert.equal(preview.sheets[0].rows[1][1], "Maria Santos Reyes");
+  assert.equal(preview.sheets[0].rows[2][1], "Maria Santos Reyes");
 });
 
 // Both records of the list carry distinct values, so a mixed-up record shows.

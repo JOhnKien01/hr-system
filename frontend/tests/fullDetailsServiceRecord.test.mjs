@@ -126,29 +126,54 @@ const formPages = (pages) =>
     .map((text, index) => (text.includes("Issued in compliance") ? index : -1))
     .filter((index) => index !== -1);
 
-test("the full export carries each employee's official Service Record form", async () => {
+const personalPages = (pages) =>
+  pages
+    .map((text, index) => (text.includes("PERSONAL INFORMATION") ? index : -1))
+    .filter((index) => index !== -1);
+
+const suspensionPages = (pages) =>
+  pages
+    .map((text, index) => (text.includes("SUSPENSION HISTORY") ? index : -1))
+    .filter((index) => index !== -1);
+
+test("the full export is the profile's three documents per employee", async () => {
   const { pages } = await build([EMPLOYEE, OTHER_EMPLOYEE], SERVICE_RECORDS);
 
+  assert.equal(
+    personalPages(pages).length,
+    2,
+    "every employee gets their Personal Information document",
+  );
   assert.equal(
     formPages(pages).length,
     2,
     "every employee gets one Service Record form",
   );
+  assert.equal(
+    suspensionPages(pages).length,
+    2,
+    "every employee gets their Suspension Records document",
+  );
 });
 
-test("the service record follows its own employee's data", async () => {
+test("each employee's documents stay in the profile's order", async () => {
   const { pages } = await build([EMPLOYEE, OTHER_EMPLOYEE], SERVICE_RECORDS);
-  const [firstFormPage] = formPages(pages);
-  const secondEmployeePage = pages.findIndex((text) =>
-    text.includes("2. Santos Ana Reyes"),
+  const [firstPersonal] = personalPages(pages);
+  const [firstForm] = formPages(pages);
+  const [firstSuspension] = suspensionPages(pages);
+  const secondPersonal = pages.findIndex(
+    (text, index) =>
+      index > firstSuspension && text.includes("PERSONAL INFORMATION"),
   );
 
-  assert.ok(secondEmployeePage > -1, "the second employee's heading must be printed");
+  assert.ok(firstPersonal < firstForm, "Personal Information precedes the Service Record");
+  assert.ok(firstForm < firstSuspension, "the Service Record precedes the suspensions");
   assert.ok(
-    firstFormPage < secondEmployeePage,
-    "the first employee's form must sit before the second employee's data",
+    firstSuspension < secondPersonal,
+    "the next employee's documents start after the first employee's",
   );
-  assert.ok(pages[0].includes("Dela Cruz Juan Santos"), "the first data pages start the file");
+  assert.ok(pages[firstPersonal].includes("Dela Cruz Juan Santos"));
+  assert.ok(pages[secondPersonal].includes("Santos Ana Reyes"));
 });
 
 test("each form prints only the entries of its own employee", async () => {
@@ -176,41 +201,37 @@ test("each form prints only the entries of its own employee", async () => {
   );
 });
 
-test("the employee's sections stay ahead of their service record", async () => {
-  const withoutRecords = await build([EMPLOYEE], null);
+test("the personal profile stays ahead of its service record and suspensions", async () => {
   const withRecords = await build([EMPLOYEE], SERVICE_RECORDS);
 
+  const [personal] = personalPages(withRecords.pages);
+  const [form] = formPages(withRecords.pages);
+  const [suspension] = suspensionPages(withRecords.pages);
+
+  assert.ok(withRecords.pages[form].includes("Baguio City Office"), "the entries reach the form");
+  assert.ok(personal < form, "Personal Information comes first");
+  assert.ok(form < suspension, "the Service Record comes before the suspensions");
   assert.ok(
-    withRecords.pages.length > withoutRecords.pages.length,
-    "the form adds pages to the export",
+    withRecords.pages[personal].includes("Administrative Assistant"),
+    "the position is printed on the personal document",
   );
-
-  // Every field of the report is still printed, on the pages before the form.
-  const [formPage] = formPages(withRecords.pages);
-  const reportText = withRecords.pages.slice(0, formPage).join("\n");
-
-  for (const label of [
-    "PERSONAL INFORMATION",
-    "EMPLOYMENT INFORMATION",
-    "POSITION INFORMATION",
-    "ASSIGNMENT INFORMATION",
-    "CAREER / SERVICE INFORMATION",
-  ]) {
-    assert.ok(reportText.includes(label), `${label} must still be printed`);
-  }
-  assert.ok(reportText.includes("Administrative Assistant"), "the position is still printed");
 });
 
-test("an employee with no entries still gets the empty form", async () => {
+test("an employee with no entries still gets the empty profile documents", async () => {
   const { pages } = await build([EMPLOYEE], { 2843: [] });
 
+  assert.equal(personalPages(pages).length, 1);
   assert.equal(formPages(pages).length, 1);
+  assert.equal(suspensionPages(pages).length, 1);
   assert.ok(pages[formPages(pages)[0]].includes("Dela Cruz"));
+  assert.ok(pages.some((text) => text.includes("No suspension records on file.")));
 });
 
-test("without service record histories the export is the report only", async () => {
+test("without service record histories the export still has all three documents", async () => {
   const { pages } = await build([EMPLOYEE], null);
 
-  assert.equal(formPages(pages).length, 0, "no form pages must be appended");
+  assert.equal(formPages(pages).length, 1, "the empty Service Record form is still appended");
+  assert.equal(personalPages(pages).length, 1);
+  assert.equal(suspensionPages(pages).length, 1);
   assert.ok(pages[0].includes("Dela Cruz Juan Santos"));
 });

@@ -206,9 +206,7 @@ export default function ContractServiceTable({
                                 </th>
                             )}
 
-                            <th>
-                                Full Name
-                            </th>
+                            {renderHeader("Full Name", "full_name")}
 
                             {!isArchive && !isTrash && (
                                 renderHeader("Sex", "sex")

@@ -8,10 +8,8 @@ import { formatEmployeeName } from "./display.js";
 import { formatDisplayDate } from "./date.js";
 import { formatTinDisplay } from "./tin.js";
 import { latestSuspension } from "./employeeRecord.js";
-import { buildTableWorkbook, exportFullDetailsXLSX } from "./exportXLSX.js";
 import { exportEmployeeDataOnlyXLSX } from "./exportEmployeeDataOnlyXLSX.js";
 import { buildServiceRecordPDF } from "./serviceRecordForm.js";
-import { xlsxWorkbookPreview } from "./xlsxPreview.js";
 import { showError } from "./toast.js";
 
 // ─────────────────────────────────────────────────────────────
@@ -275,7 +273,9 @@ function reportSubtitle() {
 //   "core" → compact roster table (Employee Data Only)
 // ─────────────────────────────────────────────────────────────
 
-function listFileName(variant, ext) {
+// The exact filename the list exports write. Exported so the Export Logs
+// record names the file the user actually received.
+export function employeeListFileName(variant, ext) {
   const stem = variant === "core" ? "employees-data" : "employees-full-details";
   return `${stem}-${stampDate()}.${ext}`;
 }
@@ -306,7 +306,7 @@ export function exportEmployeeListCSV(employees = [], variant = "core") {
   }
 
   const content = employeeListCsvContent(employees, variant);
-  downloadCSVFile(listFileName(variant, "csv"), content.headers, content.rows);
+  downloadCSVFile(employeeListFileName(variant, "csv"), content.headers, content.rows);
 }
 
 // Sections for one employee — shared by the Full Details report and the
@@ -338,6 +338,8 @@ export async function exportEmployeeListPDF(
     templateBytes = null,
     serviceRecords = null,
     serviceTemplateBytes = null,
+    suspensions = null,
+    suspensionTemplateBytes = null,
   } = {},
 ) {
   if (!employees || employees.length === 0) {
@@ -364,52 +366,51 @@ export async function exportEmployeeListPDF(
       ],
       title: "Employee Roster",
       subject: "Employee Roster",
-      fileName: listFileName("core", "pdf"),
+      fileName: employeeListFileName("core", "pdf"),
       save,
       templateBytes,
       compact: true,
     });
   }
 
-  // Full Details: one employee per section set, on the letterhead, in the
-  // same sections the detail reports use. The report type (9 pt values, 9 pt
-  // bold labels, navy section bars) is used here; a full record runs over as
-  // many pages as it needs.
-  //
-  // Each employee's pages are written as their own document and then joined
-  // in order, so the official Service Record form can follow that employee's
-  // sections — the same document the profile's "All Data" export appends.
-  const fileName = listFileName("full", "pdf");
+  // Full Details: one employee's complete profile at a time — the same three
+  // documents the Employee Profile's "All Data" export joins, in the same
+  // order: Personal Information, the official Service Record form, then the
+  // Suspension Records document. Each keeps its own layout.
+  const fileName = employeeListFileName("full", "pdf");
   const letterhead = templateBytes ?? (await fetchExportTemplateBytes());
   const parts = [];
 
-  for (const [index, employee] of employees.entries()) {
+  for (const employee of employees) {
+    const employeeId = employee.employee_id;
+
     parts.push(
-      await exportTemplatePDF({
-        blocks: [
-          { kind: "heading", text: `${index + 1}. ${employeeName(employee)}` },
-          ...sectionBlocks(employee),
-        ],
-        title: "Employee Roster — Full Details",
-        subject: "Employee Roster — Full Details",
-        fileName,
+      await exportEmployeePersonalPDF(employee, {
         save: false,
         templateBytes: letterhead,
       }),
     );
 
-    // The employee's complete Service Record — the official form, written by
-    // the same builder the profile's All Data export uses. Only added when
-    // the caller supplied the histories (the Employees page fetches them).
-    if (serviceRecords) {
-      parts.push(
-        await exportEmployeeServiceRecordsPDF(
-          employee,
-          serviceRecords[employee.employee_id] ?? [],
-          { save: false, templateBytes: serviceTemplateBytes },
-        ),
-      );
-    }
+    parts.push(
+      await exportEmployeeServiceRecordsPDF(
+        employee,
+        serviceRecords?.[employeeId] ?? [],
+        { save: false, templateBytes: serviceTemplateBytes },
+      ),
+    );
+
+    // The caller supplies the full stored history (the Employees page fetches
+    // it); without it, the row's own latest suspension is printed.
+    const employeeSuspensions = suspensions
+      ? suspensions[employeeId] ?? []
+      : employee.suspension ?? [];
+
+    parts.push(
+      await exportEmployeeSuspensionRecordsPDF(employee, employeeSuspensions, {
+        save: false,
+        templateBytes: suspensionTemplateBytes ?? letterhead,
+      }),
+    );
   }
 
   const blob = parts.length === 1 ? parts[0] : await mergePDFBlobs(parts);
@@ -909,10 +910,12 @@ function xlsxRowsFromSheet(worksheet, rowCount) {
 export async function exportEmployeePersonalXLSX(employee) {
   const template = await fetchTemplateBuffer(PERSONAL_XLSX_TEMPLATE_NAME);
   const bytes = await buildPersonalXLSX(template, employee);
-  saveBytes(
-    bytes,
-    personalFileName(employee, "xlsx"),
-  );
+  const fileName = personalFileName(employee, "xlsx");
+  saveBytes(bytes, fileName);
+
+  // The written workbook is returned so the audit log can retain the exact
+  // file without rebuilding it.
+  return { bytes, fileName };
 }
 
 // The download and preview use the same filled workbook, including its
@@ -1143,7 +1146,9 @@ export function exportContractListPDF(
 export async function exportContractProfileXLSX(record) {
   const template = await fetchTemplateBuffer(PERSONAL_XLSX_TEMPLATE_NAME);
   const bytes = await buildXLSXTable(template, contractXlsxRows(record));
-  saveBytes(bytes, contractFileName(record, "xlsx"));
+  const fileName = contractFileName(record, "xlsx");
+  saveBytes(bytes, fileName);
+  return { bytes, fileName };
 }
 
 export async function contractXlsxPreview(record, { templateBytes = null } = {}) {
@@ -1153,9 +1158,11 @@ export async function contractXlsxPreview(record, { templateBytes = null } = {})
 // ─────────────────────────────────────────────────────────────
 // CONTRACT LIST XLSX (Contract of Service page)
 //
-// The two documents the page exports as PDF, as workbooks: the compact
-// table of the contracts in view, and every field of each contract, grouped
-// by the same two sections the full PDF prints.
+// The two documents the page exports as PDF, as workbooks on the same
+// letterhead the Personal Information document uses (buildXLSXTable): the
+// compact table of the contracts in view, and every field of each contract
+// stacked under the numbered heading the full PDF gives it, in the same two
+// sections the PDF prints.
 // ─────────────────────────────────────────────────────────────
 
 // The Data Only table names a contract by its full name, exactly as the
@@ -1163,98 +1170,20 @@ export async function contractXlsxPreview(record, { templateBytes = null } = {})
 const contractListName = (record) =>
   String(record?.full_name ?? "").trim() || employeeName(record);
 
+const CONTRACT_DATA_XLSX_TITLE = "Contract of Service / Job Order";
+
 const CONTRACT_DATA_XLSX_COLUMNS = [
-  { label: "NO.", width: 6, get: (record, index) => index + 1 },
-  { label: "FULL NAME", width: 30, get: contractListName },
-  { label: "SEX", width: 10, key: "sex" },
-  { label: "CIVIL STATUS", width: 14, key: "civil_status" },
+  { label: "NO.", get: (record, index) => index + 1 },
+  { label: "FULL NAME", get: contractListName },
+  { label: "SEX", key: "sex" },
+  { label: "CIVIL STATUS", key: "civil_status" },
   {
     label: "DATE HIRED",
-    width: 18,
-    // The Date Only table shows dates the way the page's table does.
+    // The Data Only table shows dates the way the page's table does.
     get: (record) =>
       record.engagement_date ? formatDisplayDate(record.engagement_date) : "",
   },
-  { label: "EMPLOYMENT STATUS", width: 22, key: "employment_status_name" },
-];
-
-const CONTRACT_FULL_XLSX_COLUMNS = [
-  { label: "NO.", width: 6, get: (record, index) => index + 1 },
-  {
-    label: "FULL NAME",
-    width: 30,
-    section: "PERSONAL INFORMATION",
-    get: employeeName,
-  },
-  { label: "SEX", width: 8, section: "PERSONAL INFORMATION", key: "sex" },
-  {
-    label: "DATE OF BIRTH",
-    width: 14,
-    section: "PERSONAL INFORMATION",
-    get: (record) => (record.date_of_birth ? displayDate(record.date_of_birth) : ""),
-  },
-  {
-    label: "CIVIL STATUS",
-    width: 14,
-    section: "PERSONAL INFORMATION",
-    key: "civil_status_code",
-  },
-  {
-    label: "CITIZENSHIP",
-    width: 14,
-    section: "PERSONAL INFORMATION",
-    key: "citizenship_code",
-  },
-  {
-    label: "TIN",
-    width: 16,
-    section: "PERSONAL INFORMATION",
-    identifier: true,
-    get: (record) => formatTinDisplay(record.tin),
-  },
-  {
-    label: "EMAIL ADDRESS",
-    width: 28,
-    section: "PERSONAL INFORMATION",
-    key: "email_address",
-  },
-  {
-    label: "MOBILE NUMBER",
-    width: 16,
-    section: "PERSONAL INFORMATION",
-    key: "mobile_number",
-    identifier: true,
-  },
-  {
-    label: "POSITION",
-    width: 26,
-    section: "CONTRACT INFORMATION",
-    key: "position",
-  },
-  {
-    label: "CONTRACT TYPE",
-    width: 22,
-    section: "CONTRACT INFORMATION",
-    key: "employment_status_name",
-  },
-  {
-    label: "DATE HIRED",
-    width: 16,
-    section: "CONTRACT INFORMATION",
-    get: (record) => (record.engagement_date ? displayDate(record.engagement_date) : ""),
-  },
-  {
-    label: "DATE OF SEPARATION",
-    width: 18,
-    section: "CONTRACT INFORMATION",
-    get: (record) => (record.separation_date ? displayDate(record.separation_date) : ""),
-  },
-  {
-    label: "REASON FOR SEPARATION",
-    width: 26,
-    section: "CONTRACT INFORMATION",
-    key: "separation_cause",
-  },
+  { label: "EMPLOYMENT STATUS", key: "employment_status_name" },
 ];
 
 // The contract API names a few fields differently from the export columns
@@ -1262,49 +1191,102 @@ const CONTRACT_FULL_XLSX_COLUMNS = [
 // once, here, exactly as the single-contract export maps it.
 const contractXlsxRecords = (records = []) => records.map(contractExportRecord);
 
-export function buildContractDataXLSX(records = []) {
-  return buildTableWorkbook({
-    columns: CONTRACT_DATA_XLSX_COLUMNS,
-    records: contractXlsxRecords(records),
-    sheetName: "Contract Data",
+// The Data Only workbook's rows: the table the PDF prints, under its own
+// title. The letterhead template decides the column widths and the styling.
+export const contractDataXlsxRows = (records = []) => [
+  { section: CONTRACT_DATA_XLSX_TITLE },
+  { table: CONTRACT_DATA_XLSX_COLUMNS.map((column) => column.label) },
+  ...contractXlsxRecords(records).map((record, index) => ({
+    row: CONTRACT_DATA_XLSX_COLUMNS.map((column) => {
+      const value = column.get ? column.get(record, index) : record?.[column.key];
+      return value === null || value === undefined ? "" : String(value);
+    }),
+  })),
+];
+
+// The Full Contract Data workbook's rows: one contract after another under a
+// single letterhead — each one's numbered heading, then its two sections,
+// laid out exactly as the profile's Personal Information document lays them
+// out. The PDF starts every contract on its own page; in a workbook a blank
+// row is the same breath between two records.
+export const contractListXlsxRows = (records = []) => {
+  const rows = [];
+
+  contractXlsxRecords(records).forEach((record, index) => {
+    if (index > 0) rows.push(["", ""]);
+    rows.push({ section: `${index + 1}. ${employeeName(record)}` });
+    rows.push(...contractXlsxRows(record));
   });
+
+  return rows;
+};
+
+export async function buildContractDataXLSX(records = [], { templateBytes = null } = {}) {
+  const template = templateBytes ?? (await fetchTemplateBuffer(PERSONAL_XLSX_TEMPLATE_NAME));
+  return buildXLSXTable(template, contractDataXlsxRows(records));
 }
 
-export async function contractDataXlsxPreview(records = []) {
-  return xlsxWorkbookPreview(await buildContractDataXLSX(records));
+export async function buildContractFullXLSX(records = [], { templateBytes = null } = {}) {
+  const template = templateBytes ?? (await fetchTemplateBuffer(PERSONAL_XLSX_TEMPLATE_NAME));
+  return buildXLSXTable(template, contractListXlsxRows(records));
+}
+
+// The letterhead workbook's own cells, read from the table's first row down —
+// the grid the export preview shows. Every column is read (unlike
+// xlsxTablePreview, which reads only a label/value pair), so a table's cells
+// all reach the preview.
+export async function letterheadXlsxPreview(rows, { templateBytes = null } = {}) {
+  const template = templateBytes ?? (await fetchTemplateBuffer(PERSONAL_XLSX_TEMPLATE_NAME));
+  const bytes = await buildXLSXTable(template, rows);
+  const workbook = XLSX.read(bytes, { type: "array" });
+  const name = workbook.SheetNames[0];
+  const sheet = workbook.Sheets[name];
+  // !ref is 0-based; the cells are read by their sheet row number, so the
+  // last row of the range is read as the 1-based number it is written as.
+  const lastRow = XLSX.utils.decode_range(sheet["!ref"]).e.r + 1;
+  const grid = [];
+
+  for (let row = PERSONAL_XLSX_HEADER_ROW; row <= lastRow; row++) {
+    grid.push(
+      PERSONAL_XLSX_COLUMNS.map((column) => sheet[`${column}${row}`]?.v ?? ""),
+    );
+  }
+
+  return {
+    sheets: [{ name, rows: grid, startRow: PERSONAL_XLSX_HEADER_ROW }],
+  };
+}
+
+export async function contractDataXlsxPreview(records = [], options = {}) {
+  return letterheadXlsxPreview(contractDataXlsxRows(records), options);
+}
+
+export async function contractFullXlsxPreview(records = [], options = {}) {
+  return letterheadXlsxPreview(contractListXlsxRows(records), options);
 }
 
 export async function exportContractDataXLSX(records = []) {
   if (!records || records.length === 0) {
     showError("No contract data available for export.", { key: "export" });
-    return;
+    return null;
   }
 
-  saveBytes(
-    await buildContractDataXLSX(records),
-    `contract-of-service-${stampDate()}.xlsx`,
-  );
-}
-
-export function buildContractFullXLSX(records = []) {
-  return buildTableWorkbook({
-    columns: CONTRACT_FULL_XLSX_COLUMNS,
-    records: contractXlsxRecords(records),
-    sheetName: "Contract Full Data",
-  });
-}
-
-export async function contractFullXlsxPreview(records = []) {
-  return xlsxWorkbookPreview(await buildContractFullXLSX(records));
+  const bytes = await buildContractDataXLSX(records);
+  const fileName = `contract-of-service-${stampDate()}.xlsx`;
+  saveBytes(bytes, fileName);
+  return { bytes, fileName };
 }
 
 export async function exportContractFullXLSX(records = []) {
   if (!records || records.length === 0) {
     showError("No contract data available for export.", { key: "export" });
-    return;
+    return null;
   }
 
-  saveBytes(await buildContractFullXLSX(records), contractListFileName("xlsx"));
+  const bytes = await buildContractFullXLSX(records);
+  const fileName = contractListFileName("xlsx");
+  saveBytes(bytes, fileName);
+  return { bytes, fileName };
 }
 
 // The official Service Record form: the template PDF with the record's
@@ -1382,7 +1364,7 @@ export function exportEmployeeSuspensionRecordsPDF(
   });
 }
 
-export { exportFullDetailsXLSX, exportEmployeeDataOnlyXLSX };
+export { exportEmployeeDataOnlyXLSX };
 
 // ─────────────────────────────────────────────────────────────
 // PROFILE EXPORT PREVIEW METADATA
