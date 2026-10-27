@@ -198,6 +198,13 @@ export default function ProfileHeader({
               </button>
             </div>
           </div>
+
+          {promoteDisabled && !actionsDisabled && (
+            <p className="profile-promote-hint" role="note">
+              Promotion and step increment are disabled until this employee has
+              at least one service record. Add a service record first.
+            </p>
+          )}
         </div>
       </div>
     </div>
