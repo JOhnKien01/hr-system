@@ -50,13 +50,59 @@ export function formatLongDate(date) {
  *   { employeeId, employmentType, fullName, age, category, dobLabel,
  *     milestone, milestoneReached }
  */
-export function buildRetirementRows(employees = [], today = new Date()) {
+// The calendar year a person turns 65 — the milestone the monitoring list is
+// keyed on. Accepts a retirement row, a date of birth string, or a Date.
+export function retirementYear(rowOrDob) {
+  if (rowOrDob && rowOrDob.milestone instanceof Date) {
+    return rowOrDob.milestone.getFullYear();
+  }
+  const dob =
+    rowOrDob instanceof Date
+      ? rowOrDob
+      : parseDob(
+          typeof rowOrDob === "string"
+            ? rowOrDob
+            : rowOrDob?.date_of_birth || rowOrDob?.dob,
+        );
+  return dob ? dob.getFullYear() + 65 : null;
+}
+
+export const getRetirementYear = retirementYear;
+export const turning65Year = retirementYear;
+
+// Normalize the (employees, today, options) call shapes the card and any
+// caller may use: `buildRetirementRows(list, today)`,
+// `buildRetirementRows(list, { today, year })` or
+// `buildRetirementRows(list, today, { year })` / `(..., today, year)`.
+function normalizeBuildArgs(second, third) {
+  let today = second instanceof Date ? second : new Date();
+  let options = {};
+  if (second && typeof second === "object" && !(second instanceof Date)) {
+    options = { ...second };
+    if (options.today) today = options.today instanceof Date ? options.today : new Date(options.today);
+  }
+  if (third && typeof third === "object") options = { ...options, ...third };
+  else if (typeof third === "number" || typeof third === "string") options.year = third;
+  return { today, year: options.year ?? null };
+}
+
+// The date the selected year is evaluated against: the end of that year, so an
+// employee's age reflects whether they will be eligible during that year.
+function asOfDate(year, today) {
+  if (year == null || year === "") return today;
+  return new Date(Number(year), 11, 31);
+}
+
+export function buildRetirementRows(employees = [], second = new Date(), third) {
+  const { today, year } = normalizeBuildArgs(second, third);
+  const asOf = asOfDate(year, today);
+
   return (employees || [])
     .map((employee) => {
       const dob = parseDob(employee.date_of_birth);
       if (!dob) return null;
 
-      const age = ageOn(dob, today);
+      const age = ageOn(dob, asOf);
       if (age < 60) return null;
 
       const category = age >= 65 ? "Mandatory" : "Optional";
@@ -72,7 +118,7 @@ export function buildRetirementRows(employees = [], today = new Date()) {
         category,
         dobLabel: formatLongDate(dob),
         milestone,
-        milestoneReached: milestone <= today,
+        milestoneReached: milestone <= asOf,
       };
     })
     .filter(Boolean);

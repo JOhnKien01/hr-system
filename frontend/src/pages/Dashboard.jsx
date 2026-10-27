@@ -384,6 +384,7 @@ export default function Dashboard() {
       rows: retirementView?.rows ?? buildRetirementRows(retirementMonitoring),
       tabLabel: retirementView?.tabLabel ?? "All",
       search: retirementView?.search ?? "",
+      year: retirementView?.year ?? "",
     },
     // The optional detail lists. Empty until the export's one fetch lands —
     // their own sections start unchecked, so the default report never
@@ -409,6 +410,7 @@ export default function Dashboard() {
     retirementView?.rows?.length ?? 0,
     retirementView?.tabLabel ?? "All",
     retirementView?.search ?? "",
+    retirementView?.year ?? "",
     exportSections.join(","),
     exportDetailsStatus,
     officialEmployees.length,
@@ -499,7 +501,7 @@ export default function Dashboard() {
                   <UserCheck size={30} />
                 </span>
                 <span className="stat-card-copy">
-                  <span>Permanent Employees</span>
+                  <span>Plantilla Employees</span>
                   <span className="stat-value">{statistics.officialCount}</span>
                 </span>
               </button>

@@ -8,7 +8,13 @@ import "../styles/components/Sorting.css";
 // plus a fully custom (non-native) options list, so it can actually be
 // rounded/themed, unlike a native <select>'s popup.
 // options: array of { value, label }
-export default function FilterDropdown({ label, value, onChange, options = [] }) {
+export default function FilterDropdown({
+  label,
+  value,
+  onChange,
+  options = [],
+  scrollOnOpen = false,
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef(null);
 
@@ -24,6 +30,13 @@ export default function FilterDropdown({ label, value, onChange, options = [] })
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  // Bring the open menu into view when it would otherwise be cut off by the
+  // viewport — used by the retirement year filter.
+  useEffect(() => {
+    if (!isOpen || !scrollOnOpen) return;
+    wrapperRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [isOpen, scrollOnOpen]);
 
   const handleSelect = (optionValue) => {
     onChange(optionValue);
