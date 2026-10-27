@@ -7,7 +7,23 @@ import "../styles/components/Promote.css";
 import { getDropdownOptions } from "../api/employeeApi";
 import DatePicker from "../components/DatePicker";
 import { ComboField } from "./FormFields";
+import ConfirmDialog from "./ConfirmDialog";
 import LoadStateMessage from "./LoadStateMessage";
+
+// Read-only value display for fields the form fills in automatically
+// (position title, salary grade, etc.). Rendered as a plain value block
+// instead of a disabled-looking input so HR can tell editable fields
+// apart from auto-populated ones at a glance.
+function AutoField({ value, title }) {
+  return (
+    <div
+      className={"promote-readonly-value" + (value ? "" : " is-empty")}
+      title={title || "Automatically populated from the selected Plantilla item."}
+    >
+      {value || "—"}
+    </div>
+  );
+}
 
 // Steps offered for a same-position / step-increment promotion.
 const STEP_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -242,6 +258,11 @@ export default function PromoteForm({
   // (current + 1). Expanded only when HR needs to pick a specific step.
   const [showManualAdjustment, setShowManualAdjustment] = useState(false);
 
+  // Unsaved-changes barrier: set the moment HR interacts with any form
+  // field, and prompt before discarding on Cancel / close.
+  const dirtyRef = useRef(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
   // Promotion Type picker removed — the flow is fixed by the entry
   // point: the Promote button opens new-position, Step Increment opens
   // same-position. promotionType still drives wording and validation.
@@ -257,6 +278,7 @@ export default function PromoteForm({
   const [officeEntityDivision, setOfficeEntityDivision] = useState("");
 
   const handleOfficeEntityDivisionChange = (event) => {
+    dirtyRef.current = true;
     setOfficeEntityDivision(event.target.value);
 
     setError(null);
@@ -268,6 +290,17 @@ export default function PromoteForm({
       delete next.officeEntityDivision;
       return next;
     });
+  };
+
+  // Close (Cancel label or header X): if anything was entered, ask before
+  // discarding. During submit the dialog stays closed (buttons disable).
+  const handleClose = () => {
+    if (dirtyRef.current && !isSubmitting) {
+      setConfirmDiscard(true);
+      return;
+    }
+
+    onClose();
   };
 
   /* =========================================================
@@ -731,6 +764,7 @@ export default function PromoteForm({
     field,
     value
   ) => {
+    dirtyRef.current = true;
     setFormData((previous) => ({
       ...previous,
       [field]: value,
@@ -753,6 +787,7 @@ export default function PromoteForm({
   const handlePlantillaSelect = (
     value
   ) => {
+    dirtyRef.current = true;
     if (!value) {
       setFormData((previous) => ({
         ...previous,
@@ -901,19 +936,24 @@ export default function PromoteForm({
   const validateForm = () => {
     const nextFieldErrors = {};
 
-    if (maxStepReached) {
-      nextFieldErrors.step =
-        "Maximum step reached.";
-    } else if (!formData.step) {
-      nextFieldErrors.step =
-        "Please choose a Step.";
-    } else if (
-      promotionType === "same-position" &&
-      currentStepNumber > 0 &&
-      Number(formData.step) <= currentStepNumber
-    ) {
-      nextFieldErrors.step =
-        `Step must be higher than the current step (Step ${currentStepNumber}).`;
+    // Step rules are step-increment-only. A promotion to a new position
+    // always restarts the ladder at Step 1 — being at the top step (or any
+    // step) never blocks a promotion, so the max-step check must not run
+    // in the new-position flow.
+    if (isStepIncrement) {
+      if (maxStepReached) {
+        nextFieldErrors.step =
+          "Maximum step reached.";
+      } else if (!formData.step) {
+        nextFieldErrors.step =
+          "Please choose a Step.";
+      } else if (
+        currentStepNumber > 0 &&
+        Number(formData.step) <= currentStepNumber
+      ) {
+        nextFieldErrors.step =
+          `Step must be higher than the current step (Step ${currentStepNumber}).`;
+      }
     }
 
     const promotionDateRaw =
@@ -972,9 +1012,12 @@ export default function PromoteForm({
     } else if (!Number.isFinite(salaryNumber)) {
       nextFieldErrors.salary =
         "Salary must be a valid numeric value.";
-    } else if (salaryNumber < 0 || salaryNumber > 99999999.99) {
+    } else if (salaryNumber <= 0) {
       nextFieldErrors.salary =
-        "Salary must be between 0 and 99,999,999.99.";
+        "Salary must be greater than 0.";
+    } else if (salaryNumber > 99999999.99) {
+      nextFieldErrors.salary =
+        "Salary must be at most 99,999,999.99.";
     }
 
     return nextFieldErrors;
@@ -983,6 +1026,30 @@ export default function PromoteForm({
   /* =========================================================
      SUBMIT
    ========================================================= */
+
+  // Anchors the scroll-to/focus fallback: submission failure scrolls to the
+  // first invalid field instead of leaving the errors at the bottom of the
+  // modal. Keys follow the form's visual order.
+  const FIRST_INVALID_FIELD_IDS = {
+    plantillaId: "promote-field-plantillaId",
+    salary: "promote-field-salary",
+    officeEntityDivision: "promote-field-office",
+    lastPromotionDate: "promote-field-date",
+    employmentStatus: "promote-field-status",
+    step: "promote-field-step",
+  };
+
+  const focusFirstInvalidField = (nextFieldErrors) => {
+    for (const field of Object.keys(FIRST_INVALID_FIELD_IDS)) {
+      if (!nextFieldErrors[field]) continue;
+      const wrapper = document.getElementById(FIRST_INVALID_FIELD_IDS[field]);
+      if (!wrapper) continue;
+      wrapper.scrollIntoView({ behavior: "smooth", block: "center" });
+      const focusable = wrapper.querySelector("input, button");
+      if (focusable) focusable.focus({ preventScroll: true });
+      return;
+    }
+  };
 
   const handleSubmit = async (
     event
@@ -995,6 +1062,7 @@ export default function PromoteForm({
 
     if (Object.keys(nextFieldErrors).length > 0) {
       setFieldErrors(nextFieldErrors);
+      focusFirstInvalidField(nextFieldErrors);
       return;
     }
 
@@ -1136,13 +1204,9 @@ export default function PromoteForm({
     currentSalary !== "" &&
     Number.isFinite(Number(currentSalary));
 
-  // Form is valid when all required fields pass validation — used to
-  // keep the Confirm button disabled until the form is complete.
-  const formIsValid = Object.keys(validateForm()).length === 0;
-
   /* =========================================================
      LOADING
-  ========================================================= */
+   ========================================================= */
 
   if (!dropdowns) {
     return (
@@ -1204,7 +1268,7 @@ export default function PromoteForm({
           <button
             type="button"
             className="promote-close-button"
-            onClick={onClose}
+            onClick={handleClose}
             disabled={isSubmitting}
           >
             <X size={20} />
@@ -1243,6 +1307,7 @@ export default function PromoteForm({
           <div className="promote-section">
 
             <div className="promote-section-header">
+              <span className="promote-section-number" aria-hidden="true">1</span>
               <h3>
                 Current Employee Information
               </h3>
@@ -1335,6 +1400,8 @@ export default function PromoteForm({
 
                   <div className="promote-section-header">
 
+                    <span className="promote-section-number" aria-hidden="true">2</span>
+
                     <div>
                       <h3>
                         New Position
@@ -1349,7 +1416,7 @@ export default function PromoteForm({
 
                   </div>
 
-                  <div className="promote-field promote-full-width">
+                  <div className="promote-field promote-full-width" id="promote-field-plantillaId">
 
                     <PlantillaSearchField
                       label="Plantilla Item Number"
@@ -1364,68 +1431,65 @@ export default function PromoteForm({
 
                   <div className="promote-grid">
 
-                    <div className="promote-field">
-
-                      <label>
-                        Position Title
-                      </label>
-
-                      <input
-                        type="text"
-                        value={
-                          selectedPlantilla
-                            ? getPositionTitle(
-                                selectedPlantilla
-                              ) || ""
-                            : ""
-                        }
-                        readOnly
-                      />
-
-                    </div>
-
-                    <div className="promote-field">
-
-                      <label>
-                        Salary Grade
-                      </label>
-
-                      <input
-                        type="text"
-                        value={
-                          selectedPlantilla
-                            ? getSalaryGrade(
-                                selectedPlantilla
-                              ) || ""
-                            : ""
-                        }
-                        readOnly
-                      />
-
-                    </div>
-
-                    {/* STEP IS AUTOMATICALLY 1 — a new appointment starts a
-                        fresh step cycle; the previous step is not carried. */}
-
-                    <div className="promote-field">
-
-                      <label>
-                        Step
-                      </label>
-
-                      <input
-                        type="text"
-                        value="1"
-                        readOnly
-                      />
-
-                      <small className="promote-field-hint">
-                        New appointments always start at Step 1.
-                      </small>
-
-                    </div>
-
 <div className="promote-field">
+
+                    <label>
+                      Position Title{" "}
+                      <span className="promote-auto-badge">Auto-filled</span>
+                    </label>
+
+                    <AutoField
+                      value={
+                        selectedPlantilla
+                          ? getPositionTitle(
+                              selectedPlantilla
+                            ) || ""
+                          : ""
+                      }
+                    />
+
+                  </div>
+
+                  <div className="promote-field">
+
+                    <label>
+                      Salary Grade{" "}
+                      <span className="promote-auto-badge">Auto-filled</span>
+                    </label>
+
+                    <AutoField
+                      value={
+                        selectedPlantilla
+                          ? getSalaryGrade(
+                              selectedPlantilla
+                            ) || ""
+                          : ""
+                      }
+                    />
+
+                  </div>
+
+                  {/* STEP IS AUTOMATICALLY 1 — a new appointment starts a
+                      fresh step cycle; the previous step is not carried. */}
+
+                  <div className="promote-field">
+
+                    <label>
+                      Step
+                    </label>
+
+                    <AutoField
+                      value="1"
+                      title="New appointments always start at Step 1."
+                    />
+
+                    <small className="promote-field-hint">
+                      New appointments always start at Step 1.
+                    </small>
+
+                  </div>
+
+                  <div className="promote-field" id="promote-field-salary">
 
                     <label>
                       New Salary{" "}
@@ -1484,11 +1548,11 @@ export default function PromoteForm({
                   <div className="promote-field">
 
                     <label>
-                        Type
+                        Type{" "}
+                        <span className="promote-auto-badge">Auto-filled</span>
                       </label>
 
-                      <input
-                        type="text"
+                      <AutoField
                         value={
                           selectedPlantilla
                             ? getType(
@@ -1496,7 +1560,6 @@ export default function PromoteForm({
                               ) || ""
                             : ""
                         }
-                        readOnly
                       />
 
                     </div>
@@ -1504,11 +1567,11 @@ export default function PromoteForm({
                     <div className="promote-field">
 
                       <label>
-                        Level
+                        Level{" "}
+                        <span className="promote-auto-badge">Auto-filled</span>
                       </label>
 
-                      <input
-                        type="text"
+                      <AutoField
                         value={
                           selectedPlantilla
                             ? getLevel(
@@ -1516,7 +1579,6 @@ export default function PromoteForm({
                               ) || ""
                             : ""
                         }
-                        readOnly
                       />
 
                     </div>
@@ -1531,9 +1593,11 @@ export default function PromoteForm({
 
                 <div className="promote-section">
 
-                  <div className="promote-section-header">
+<div className="promote-section-header">
 
-                    <div>
+                    <span className="promote-section-number" aria-hidden="true">3</span>
+
+<div>
                       <h3>
                         Assignment
                       </h3>
@@ -1541,14 +1605,13 @@ export default function PromoteForm({
                       <p className="promote-section-description">
                         Populated automatically from the selected plantilla.
                       </p>
-
                     </div>
 
                   </div>
 
                   <div className="promote-grid">
 
-                    <div className="promote-field">
+                    <div className="promote-field" id="promote-field-office">
 
                       <label>
                         Office/Entity Division{" "}
@@ -1581,11 +1644,11 @@ export default function PromoteForm({
                     <div className="promote-field">
 
                       <label>
-                        Operating Unit
+                        Operating Unit{" "}
+                        <span className="promote-auto-badge">Auto-filled</span>
                       </label>
 
-                      <input
-                        type="text"
+                      <AutoField
                         value={
                           selectedPlantilla
                             ? getOperatingUnitName(
@@ -1595,7 +1658,6 @@ export default function PromoteForm({
                               ) || ""
                             : ""
                         }
-                        readOnly
                       />
 
                     </div>
@@ -1606,11 +1668,11 @@ export default function PromoteForm({
                     <div className="promote-field">
 
                       <label>
-                        P/P/A Attribution
+                        P/P/A Attribution{" "}
+                        <span className="promote-auto-badge">Auto-filled</span>
                       </label>
 
-                      <input
-                        type="text"
+                      <AutoField
                         value={
                           selectedPlantilla
                             ? getPlantillaPpaAttribution(
@@ -1618,7 +1680,6 @@ export default function PromoteForm({
                               ) || ""
                             : formData.ppaAttribution || ""
                         }
-                        readOnly
                       />
 
                     </div>
@@ -1626,11 +1687,11 @@ export default function PromoteForm({
                     <div className="promote-field">
 
                       <label>
-                        Place of Assignment
+                        Place of Assignment{" "}
+                        <span className="promote-auto-badge">Auto-filled</span>
                       </label>
 
-                      <input
-                        type="text"
+                      <AutoField
                         value={
                           selectedPlantilla
                             ? getValue(
@@ -1639,7 +1700,6 @@ export default function PromoteForm({
                               )
                             : ""
                         }
-                        readOnly
                       />
 
                     </div>
@@ -1660,6 +1720,8 @@ export default function PromoteForm({
               <div className="promote-section">
 
                 <div className="promote-section-header">
+
+                  <span className="promote-section-number" aria-hidden="true">2</span>
 
                   <div>
                     <h3>
@@ -1802,7 +1864,7 @@ export default function PromoteForm({
 
                 {/* NEW SALARY — entered by HR; feeds the "New" preview above. */}
 
-                <div className="promote-field">
+                <div className="promote-field" id="promote-field-salary">
 
                   <label>
                     New Salary{" "}
@@ -1866,7 +1928,7 @@ export default function PromoteForm({
                     Normal step ups auto-advance; expand this only when a
                     specific step must be chosen instead. */}
 
-                <div className="promote-manual-adjust">
+                <div className="promote-manual-adjust" id="promote-field-step">
 
                   <button
                     type="button"
@@ -1929,15 +1991,17 @@ export default function PromoteForm({
 
             <div className="promote-section">
 
-              <div className="promote-section-header">
+<div className="promote-section-header">
 
-                <div>
-                  <h3>
-                    Appointment Information
-                  </h3>
+                  <span className="promote-section-number" aria-hidden="true">{isStepIncrement ? 3 : 4}</span>
+
+                  <div>
+                    <h3>
+                      Appointment Information
+                    </h3>
+                  </div>
+
                 </div>
-
-              </div>
 
               <div className="promote-grid">
 
@@ -1954,6 +2018,7 @@ export default function PromoteForm({
                       ? " promote-input-missing-wrap"
                       : "")
                   }
+                  id="promote-field-date"
                 >
 
                   <label>
@@ -2016,6 +2081,7 @@ export default function PromoteForm({
                       ? " promote-input-missing-wrap"
                       : "")
                   }
+                  id="promote-field-status"
                 >
 
                   <label>
@@ -2051,7 +2117,9 @@ export default function PromoteForm({
             {promotionType === "new-position" && selectedPlantilla && (
               <div className="promote-section">
 
-                <div className="promote-section-header">
+<div className="promote-section-header">
+
+                  <span className="promote-section-number" aria-hidden="true">5</span>
 
                   <div>
                     <h3>
@@ -2061,8 +2129,7 @@ export default function PromoteForm({
                     <p className="promote-section-description">
                       Verify the changes before confirming the promotion.
                     </p>
-
-                  </div>
+</div>
 
                 </div>
 
@@ -2113,26 +2180,58 @@ export default function PromoteForm({
                       NEW
                     </span>
 
-                    <div className="promote-salary-card-row">
+                    <div
+                      className={
+                        "promote-salary-card-row" +
+                        (getPositionTitle(selectedPlantilla) !== currentPosition
+                          ? " promote-changed"
+                          : "")
+                      }
+                      data-field="position"
+                    >
                       <span>Position</span>
                       <strong>
                         {getPositionTitle(selectedPlantilla) || "—"}
                       </strong>
                     </div>
 
-                    <div className="promote-salary-card-row">
+                    <div
+                      className={
+                        "promote-salary-card-row" +
+                        (getSalaryGrade(selectedPlantilla) !== currentSalaryGrade
+                          ? " promote-changed"
+                          : "")
+                      }
+                      data-field="salaryGrade"
+                    >
                       <span>Salary Grade</span>
                       <strong>
                         {getSalaryGrade(selectedPlantilla) || "—"}
                       </strong>
                     </div>
 
-                    <div className="promote-salary-card-row">
+                    <div
+                      className={
+                        "promote-salary-card-row" +
+                        (String(currentStepNumber || "—") !== "1"
+                          ? " promote-changed"
+                          : "")
+                      }
+                      data-field="step"
+                    >
                       <span>Step</span>
                       <strong>Step 1</strong>
                     </div>
 
-                    <div className="promote-salary-card-row">
+                    <div
+                      className={
+                        "promote-salary-card-row" +
+                        (Number(formData.salary) !== Number(currentSalary)
+                          ? " promote-changed"
+                          : "")
+                      }
+                      data-field="salary"
+                    >
                       <span>Salary</span>
                       <strong>
                         {formData.salary
@@ -2148,11 +2247,36 @@ export default function PromoteForm({
               </div>
             )}
 
-            {/* ERROR */}
+            {/* ERROR + VALIDATION SUMMARY — submit errors from the backend,
+                and the per-field reasons why the submit did not proceed.
+                The submit button is deliberately not disabled by validity:
+                clicking it always surfaces every blocking problem here. */}
 
             {error && (
               <div className="promote-error">
                 {error}
+              </div>
+            )}
+
+            {Object.keys(fieldErrors).length > 0 && (
+              <div
+                className="promote-error"
+                role="alert"
+                aria-live="assertive"
+              >
+                <strong>
+                  {isStepIncrement
+                    ? "Cannot confirm the step increment yet. Please resolve the following:"
+                    : "Cannot promote the employee yet. Please resolve the following:"}
+                </strong>
+
+                <ul className="promote-error-list">
+                  {Object.values(fieldErrors).map((message) => (
+                    <li key={message}>
+                      {message}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 
@@ -2163,7 +2287,7 @@ export default function PromoteForm({
               <button
                 type="button"
                 className="promote-cancel"
-                onClick={onClose}
+                onClick={handleClose}
                 disabled={isSubmitting}
               >
                 Cancel
@@ -2172,7 +2296,7 @@ export default function PromoteForm({
               <button
                 type="submit"
                 className="promote-submit"
-                disabled={isSubmitting || !formIsValid}
+                disabled={isSubmitting}
               >
                 <ArrowUp size={18} />
 
@@ -2187,6 +2311,21 @@ export default function PromoteForm({
 
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmDiscard}
+        title="Discard promotion changes?"
+        message="You have entered changes that are not yet saved. Closing now will discard them."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        danger={false}
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          onClose();
+        }}
+        onCancel={() => setConfirmDiscard(false)}
+      />
+
     </div>
   );
 }

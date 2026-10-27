@@ -53,7 +53,10 @@ function plantillaConflictMessage(row, occupantName, verb) {
     .join('-');
   const label = item || row.plantilla_id || 'position';
   const title = row.position_title ? ` (${row.position_title})` : '';
-  const closing = verb === 'created' ? 'before creating this record' : 'before restoring this record';
+  const closing =
+    verb === 'created' ? 'before creating this record'
+      : verb === 'restored' ? 'before restoring this record'
+        : 'before processing this promotion';
   return (
     `The employee cannot be ${verb} because plantilla position ${label}${title} is already ` +
     `occupied by another active official employee${occupantName ? ` — ${occupantName}` : ''}. ` +

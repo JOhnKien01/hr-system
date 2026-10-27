@@ -133,6 +133,62 @@ async function test(name, fn) {
       await pool.query('DELETE FROM service_record WHERE official_employment_id = ?', [officialEmploymentId]);
     });
 
+    // --- guard rejections for the promotion workflow ----------------------
+    let otherPersonnelId = null;
+    let otherEmploymentId = null;
+    try {
+      const [other] = await pool.query(
+        "INSERT INTO personnel (first_name, last_name, employment_type) VALUES ('__promo_other__', '__promo_other__', 'Official')"
+      );
+      otherPersonnelId = other.insertId;
+      // The test employee above already holds plantilla item 1, so a second
+      // official_employment on the same item models an occupied plantilla.
+      const [otherOe] = await pool.query(
+        'INSERT INTO official_employment (personnel_id, plantilla_id, step) VALUES (?, 1, 1)',
+        [otherPersonnelId]
+      );
+      otherEmploymentId = otherOe.insertId;
+
+      await test('rejects promoting onto an OCCUPIED plantilla item', async () => {
+        await addRecord('2015-01-02', null);
+        const res = await callPromote(personnelId, promoteBody({ plantillaId: 1 }));
+        assert.strictEqual(res.statusCode, 409, `expected 409, got ${res.statusCode}: ${JSON.stringify(res.body)}`);
+        assert.match(res.body.error, /occupied/i);
+        assert.strictEqual((await getRecords()).length, 1, 'no record should have been inserted');
+        await pool.query('DELETE FROM service_record WHERE official_employment_id = ?', [officialEmploymentId]);
+      });
+
+      await test('rejects promoting to a NONEXISTENT plantilla item', async () => {
+        await addRecord('2015-01-02', null);
+        const res = await callPromote(personnelId, promoteBody({ plantillaId: 999999999 }));
+        assert.strictEqual(res.statusCode, 400, `expected 400, got ${res.statusCode}: ${JSON.stringify(res.body)}`);
+        assert.match(res.body.error, /not found/i);
+        await pool.query('DELETE FROM service_record WHERE official_employment_id = ?', [officialEmploymentId]);
+      });
+    } finally {
+      if (otherEmploymentId) {
+        await pool.query('DELETE FROM service_record WHERE official_employment_id = ?', [otherEmploymentId]);
+        await pool.query('DELETE FROM official_employment WHERE official_employment_id = ?', [otherEmploymentId]);
+      }
+      if (otherPersonnelId) await pool.query('DELETE FROM personnel WHERE personnel_id = ?', [otherPersonnelId]);
+    }
+
+    await test('rejects a ZERO salary', async () => {
+      await addRecord('2015-01-02', null);
+      const res = await callPromote(personnelId, promoteBody({ salary: 0 }));
+      assert.strictEqual(res.statusCode, 400, `expected 400, got ${res.statusCode}: ${JSON.stringify(res.body)}`);
+      assert.match(res.body.error, /greater than 0/i);
+      await pool.query('DELETE FROM service_record WHERE official_employment_id = ?', [officialEmploymentId]);
+    });
+
+    await test('rejects an UNKNOWN employment status name', async () => {
+      await addRecord('2015-01-02', null);
+      const res = await callPromote(personnelId, promoteBody({ employmentStatusName: 'Not A Real Status' }));
+      assert.strictEqual(res.statusCode, 400, `expected 400, got ${res.statusCode}: ${JSON.stringify(res.body)}`);
+      assert.match(res.body.error, /employment status/i);
+      await pool.query('DELETE FROM service_record WHERE official_employment_id = ?', [officialEmploymentId]);
+    });
+
     console.log(`\n${passed} appendServiceRecord tests passed.`);
   } finally {
     try {
