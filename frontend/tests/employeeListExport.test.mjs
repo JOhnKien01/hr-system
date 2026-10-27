@@ -14,15 +14,9 @@ import {
   decodePDFRawStream,
 } from "pdf-lib";
 
-import {
-  EMPLOYEE_FIELDS,
-  exportEmployeeListPDF,
-} from "../src/utils/employeeExport.js";
+import { exportEmployeeListPDF } from "../src/utils/employeeExport.js";
 import { subscribeToasts } from "../src/utils/toast.js";
-import {
-  FULL_DETAILS_COLUMNS,
-  buildFullDetailsXLSX,
-} from "../src/utils/exportXLSX.js";
+import { buildFullEmployeeDataXLSX } from "../src/utils/exportProfileXLSX.js";
 import { buildEmployeeDataOnlyXLSX } from "../src/utils/exportEmployeeDataOnlyXLSX.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -32,6 +26,83 @@ const TEMPLATE_BYTES = fs.readFileSync(
 const DATA_ONLY_TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "employee_data_only_template_xlsx.xlsx")
 );
+const SERVICE_RECORD_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "SERVICE RECORD-template.pdf")
+);
+const XLSX_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "Export-template-with-header.csv.xlsx")
+);
+const SERVICE_RECORD_XLSX_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "Service_Record-1.xlsx")
+);
+
+// Node cannot fetch, so the workbook builders are handed the templates.
+const XLSX_OPTIONS = {
+  templateBytes: {
+    personal: XLSX_TEMPLATE_BYTES,
+    service: SERVICE_RECORD_XLSX_TEMPLATE_BYTES,
+  },
+};
+
+// Each employee's own history, keyed by employee id — the shape the page
+// fetches it in for the Full Employee Data export.
+const SERVICE_RECORDS = {
+  2843: [
+    {
+      date_from: "2015-01-06",
+      date_to: "2020-05-31",
+      designation: "Administrative Officer I",
+      status: "Permanent",
+      salary: "30000",
+      station: "Baguio City Office",
+    },
+    {
+      date_from: "2020-06-01",
+      designation: "Administrative Officer II",
+      status: "Permanent",
+      salary: "35000",
+      station: "Manila Central Office",
+    },
+  ],
+  2844: [
+    {
+      date_from: "2019-03-01",
+      designation: "Records Officer",
+      status: "Job Order",
+      salary: "20000",
+      station: "Cebu Field Office",
+    },
+  ],
+};
+
+const SUSPENSIONS = {
+  2843: [
+    {
+      start_date: "2023-05-01",
+      end_date: "2023-05-15",
+      remarks: "Under investigation",
+      status: "Cleared",
+    },
+  ],
+  2844: [],
+};
+
+const RELATED = { serviceRecords: SERVICE_RECORDS, suspensions: SUSPENSIONS };
+
+// One sheet of a workbook, as its own text — the documents print cells, not
+// table columns, so their values are read back cell by cell.
+const sheetText = (workbook, name) => {
+  const sheet = workbook.Sheets[name];
+  assert.ok(sheet, `the ${name} sheet must exist`);
+
+  return XLSX.utils
+    .sheet_to_json(sheet, { header: 1, blankrows: false, defval: "" })
+    .map((row) => row.join(" "))
+    .join("\n");
+};
+
+const workbookText = (workbook) =>
+  workbook.SheetNames.map((name) => sheetText(workbook, name)).join("\n");
 
 // A record shaped exactly like the one the employee API returns.
 const EMPLOYEE = {
@@ -171,85 +242,101 @@ test("the Employee Data Only XLSX is the official fixed-width template", async (
 
 // ── Full Employee Data ────────────────────────────────────────────────────
 
-test("the Full Employee Data PDF is a section-based report per employee", async () => {
+test("the Full Employee Data PDF is the profile's documents per employee", async () => {
+  const suspensions = Object.fromEntries(
+    EMPLOYEES.map((employee) => [employee.employee_id, employee.suspension ?? []]),
+  );
   const blob = await exportEmployeeListPDF(EMPLOYEES, "full", {
     save: false,
     templateBytes: TEMPLATE_BYTES,
+    serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
+    suspensions,
   });
   const doc = await PDFDocument.load(await bytesOf(blob));
 
-  // Every employee gets its own pages — the record is never mixed with the
-  // next one's.
-  assert.ok(doc.getPageCount() >= EMPLOYEES.length);
+  // Every employee gets their own Personal, Service Record and Suspension
+  // documents — never mixed with the next employee's.
+  assert.ok(doc.getPageCount() >= EMPLOYEES.length * 3);
 
-  // The sections run across the pages of one employee's record.
   let text = "";
   for (let index = 0; index < doc.getPageCount(); index += 1) {
     text += await pageText(doc, index);
   }
 
-  assert.ok(text.includes("PERSONAL INFORMATION"), "the personal section must be printed");
-  assert.ok(text.includes("EMPLOYMENT INFORMATION"), "the employment section must be printed");
-  assert.ok(text.includes("POSITION INFORMATION"), "the position section must be printed");
-  assert.ok(text.includes("ASSIGNMENT INFORMATION"), "the assignment section must be printed");
-  assert.ok(
-    text.includes("CAREER / SERVICE INFORMATION"),
-    "the career section must be printed",
-  );
+  assert.ok(text.includes("PERSONAL INFORMATION"), "the personal document must be printed");
+  assert.ok(text.includes("Issued in compliance"), "the Service Record form must be printed");
+  assert.ok(text.includes("SUSPENSION HISTORY"), "the suspension document must be printed");
   assert.ok(text.includes("Dela Cruz"), "the employee name must be printed");
   assert.ok(text.includes("Administrative Assistant"), "the position must be printed");
   assert.ok(text.includes("Under investigation"), "the suspension must be printed");
 });
 
-test("the Full Employee Data XLSX groups the fields, filters and freezes", async () => {
-  const bytes = await buildFullDetailsXLSX(EMPLOYEES);
-  const zip = await JSZip.loadAsync(bytes);
-  const xml = await zip.file("xl/worksheets/sheet1.xml").async("string");
-
-  // The freeze pane and the filters must reach the file.
-  assert.ok(xml.includes("<pane"), "the header rows must stay frozen");
-  assert.ok(xml.includes("state=\"frozen\""), "the pane must be a frozen pane");
-  assert.ok(xml.includes("<autoFilter"), "the columns must stay filterable");
-
-  // The workbook's own cells: the section row, then the data.
+test("the Full Employee Data XLSX is the profile's documents per employee", async () => {
+  const bytes = await buildFullEmployeeDataXLSX(EMPLOYEES, RELATED, XLSX_OPTIONS);
   const workbook = XLSX.read(bytes, { type: "array" });
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const header = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-
-  assert.ok(header[0].includes("PLANTILLA ITEM NUMBER"), "the columns must be headed");
-  assert.ok(header[1].includes("Personal Information"), "the fields must be grouped by section");
-  assert.ok(header[1].includes("Career / Service Information"), "every section must be there");
-  assert.ok(
-    header[0].includes("LATEST SUSPENSION REMARKS"),
-    "the suspension fields must be exported",
-  );
-
-  // The data row carries the record's own values.
-  const row = header[2];
-  assert.equal(row[header[0].indexOf("FULL NAME")], "Dela Cruz Juan Santos");
-  assert.equal(row[header[0].indexOf("LATEST SUSPENSION REMARKS")], "Under investigation");
-  assert.equal(row[header[0].indexOf("AREA TYPE CODE")], "R");
-});
-
-test("both full exports carry the same fields — no silent omissions", () => {
-  // The employee id is a key, not printed data — it is left out of both.
-  const catalogKeys = EMPLOYEE_FIELDS.map((field) => field.key)
-    .filter((key) => key !== "employee_id")
-    .sort();
-  const xlsxKeys = FULL_DETAILS_COLUMNS.map((column) => column.key)
-    .filter((key) => key !== "__seq__")
-    .sort();
 
   assert.deepEqual(
-    xlsxKeys,
-    catalogKeys,
-    "the XLSX columns and the PDF catalog must list the same fields",
+    workbook.SheetNames,
+    [
+      "1. Personal Information",
+      "1. Service Record",
+      "1. Suspension Records",
+      "2. Personal Information",
+      "2. Service Record",
+      "2. Suspension Records",
+    ],
+    "every employee gets the profile's three documents, in the order they print",
   );
 });
 
-test("the employee id is not printed in the XLSX", () => {
-  const xlsxHeaders = FULL_DETAILS_COLUMNS.map((column) => column.label);
-  assert.ok(!xlsxHeaders.includes("EMPLOYEE ID"), "the XLSX must not have an id column");
+test("each employee's sheets carry only their own documents", async () => {
+  const bytes = await buildFullEmployeeDataXLSX(EMPLOYEES, RELATED, XLSX_OPTIONS);
+  const workbook = XLSX.read(bytes, { type: "array" });
+
+  // The Personal Information sheet is the personal document itself.
+  assert.ok(
+    sheetText(workbook, "1. Personal Information").includes("Administrative Assistant"),
+    "the personal document must carry the employee's own fields",
+  );
+  assert.ok(
+    sheetText(workbook, "2. Personal Information").includes("Ana"),
+    "the next employee's own document must follow",
+  );
+  assert.ok(
+    !sheetText(workbook, "2. Personal Information").includes("Juan"),
+    "an employee's document must never carry another's name",
+  );
+
+  // The official Service Record form, filled with that employee's history.
+  const firstService = sheetText(workbook, "1. Service Record");
+  const secondService = sheetText(workbook, "2. Service Record");
+  assert.ok(firstService.includes("Baguio City Office"), "the entries must reach the form");
+  assert.ok(
+    !firstService.includes("Cebu Field Office"),
+    "another employee's entry must not appear on this form",
+  );
+  assert.ok(secondService.includes("Cebu Field Office"));
+  assert.ok(!secondService.includes("Baguio City Office"));
+
+  // The Suspension Records document, on the same letterhead.
+  assert.ok(
+    sheetText(workbook, "1. Suspension Records").includes("Under investigation"),
+    "the suspension history must be exported",
+  );
+  assert.ok(
+    sheetText(workbook, "2. Suspension Records").includes("No suspension records on file."),
+    "an empty history still gets its document",
+  );
+});
+
+test("the employee id is not printed in the XLSX", async () => {
+  const bytes = await buildFullEmployeeDataXLSX([EMPLOYEE], RELATED, XLSX_OPTIONS);
+  const text = workbookText(XLSX.read(bytes, { type: "array" }));
+
+  assert.ok(
+    !/employee id/i.test(text),
+    "the XLSX must not print an employee id column",
+  );
 });
 
 test("the exports cover only the employees that were picked", async () => {
@@ -262,6 +349,7 @@ test("the exports cover only the employees that were picked", async () => {
   const blob = await exportEmployeeListPDF(selected, "full", {
     save: false,
     templateBytes: TEMPLATE_BYTES,
+    serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
   });
   const doc = await PDFDocument.load(await bytesOf(blob));
   let text = "";
@@ -272,13 +360,20 @@ test("the exports cover only the employees that were picked", async () => {
   assert.ok(!text.includes("Ana"), "an employee that was not picked must not be printed");
 
   // XLSX — the workbook holds the picked employees only.
-  const workbook = XLSX.read(await buildFullDetailsXLSX(selected), { type: "array" });
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const grid = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-  assert.equal(grid.length, 3, "the header, the section row and one data row");
+  const bytes = await buildFullEmployeeDataXLSX(selected, RELATED, XLSX_OPTIONS);
+  const workbook = XLSX.read(bytes, { type: "array" });
+
+  assert.deepEqual(
+    workbook.SheetNames,
+    ["Personal Information", "Service Record", "Suspension Records"],
+    "one employee keeps the documents' own sheet names",
+  );
+
+  const xlsxText = workbookText(workbook);
+  assert.ok(xlsxText.includes("Juan"), "the picked employee must be in the workbook");
   assert.ok(
-    grid[2].some((cell) => String(cell).includes("Juan")),
-    "the picked employee must be in the workbook",
+    !xlsxText.includes("Ana"),
+    "an employee that was not picked must not be in the workbook",
   );
 });
 
@@ -299,5 +394,4 @@ test("an empty export says so instead of writing a blank document", () => {
   }
 
   assert.equal(seen.size, 2, "both exports must report the empty list");
-  assert.equal(seen.size, 1, "the export must report the empty list");
 });

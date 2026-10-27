@@ -9,12 +9,49 @@ import {
   buildEmployeeDataOnlyXLSX,
   DATA_ONLY_TEMPLATE_NAME,
 } from "../src/utils/exportEmployeeDataOnlyXLSX.js";
-import { buildFullDetailsXLSX } from "../src/utils/exportXLSX.js";
+import { fullEmployeeDataXlsxPreview } from "../src/utils/exportProfileXLSX.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "employee_data_only_template_xlsx.xlsx")
 );
+const PERSONAL_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "Export-template-with-header.csv.xlsx")
+);
+const SERVICE_TEMPLATE_BYTES = fs.readFileSync(
+  path.join(here, "..", "public", "templates", "Service_Record-1.xlsx")
+);
+
+const RELATED = {
+  serviceRecords: {
+    2843: [
+      {
+        date_from: "2020-01-06",
+        designation: "Administrative Assistant",
+        status: "Permanent",
+        salary: 30000,
+        station: "Manila",
+      },
+    ],
+  },
+  suspensions: {
+    2843: [
+      {
+        start_date: "2023-05-01",
+        end_date: "2023-05-15",
+        remarks: "Under investigation",
+        status: "Cleared",
+      },
+    ],
+  },
+};
+
+const OPTIONS = {
+  templateBytes: {
+    personal: PERSONAL_TEMPLATE_BYTES,
+    service: SERVICE_TEMPLATE_BYTES,
+  },
+};
 
 const EMPLOYEE = {
   employee_id: 2843, first_name: "Juan", middle_name: "Santos", last_name: "Dela Cruz",
@@ -53,22 +90,32 @@ test("the Employee Data Only workbook previews its own cells", async () => {
 });
 
 test("the Full Employee Data workbook previews its own cells", async () => {
-  const bytes = await buildFullDetailsXLSX([EMPLOYEE]);
-  const preview = xlsxWorkbookPreview(bytes);
+  const preview = await fullEmployeeDataXlsxPreview(
+    [EMPLOYEE],
+    RELATED,
+    OPTIONS,
+  );
 
-  const sheet = preview.sheets[0];
-  assert.equal(sheet.rows.length, 3, "the header, the section row and the data");
+  assert.deepEqual(
+    preview.sheets.map((sheet) => sheet.name),
+    ["Personal Information", "Service Record", "Suspension Records"],
+    "one tab per profile document",
+  );
+
+  const hasText = (sheet, text) =>
+    sheet.rows.some((row) => row.join(" ").includes(text));
+
   assert.ok(
-    sheet.rows[0].includes("PLANTILLA ITEM NUMBER"),
-    "the columns must be headed",
+    hasText(preview.sheets[0], "Administrative Assistant"),
+    "the personal document's own values must be previewed",
   );
   assert.ok(
-    sheet.rows[1].includes("Personal Information"),
-    "the fields must be grouped by section",
+    hasText(preview.sheets[1], "Dela Cruz"),
+    "the Service Record form's own cells must be previewed",
   );
   assert.ok(
-    sheet.rows[2].includes("Administrative Assistant"),
-    "the data row must carry the record's values",
+    hasText(preview.sheets[2], "Under investigation"),
+    "the suspension document's own cells must be previewed",
   );
 });
 

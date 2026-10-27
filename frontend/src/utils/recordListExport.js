@@ -171,7 +171,7 @@ export async function exportRecordListsPDF(
 
 /**
  * The single-table case: one column set, one list of records. Used by the
- * Trash Bin, whose export covers the tab it is showing.
+ * views whose export covers a single list.
  */
 export async function exportRecordListPDF(
   columns = [],

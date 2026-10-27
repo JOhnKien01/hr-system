@@ -38,11 +38,18 @@ import {
   exportEmployeeProfileAllDataPDF,
   exportEmployeeServiceRecordsPDF,
   exportEmployeeSuspensionRecordsPDF,
+  personalFileName,
   personalXlsxPreview,
+  profileFileName,
   PROFILE_EXPORT_OPTIONS,
+  serviceRecordFileName,
+  suspensionRecordsFileName,
 } from "../utils/employeeExport";
+import { EXPORT_SECTIONS, logEmployeeExport } from "../utils/exportAudit";
 
 import CertificateModal from "../components/CertificateModal";
+import CertificateHistory from "../components/CertificateHistory";
+import ExportLogs from "../components/ExportLogs";
 import ExportPreviewModal from "../components/ExportPreviewModal";
 import {
   exportEmployeeServiceRecordsXLSX,
@@ -94,7 +101,7 @@ export default function EmployeeProfile() {
   // TAB STATE
   // =========================================================
 
-  const [activeTab, setActiveTab] = useState("personal"); // "personal" | "suspension" | "history"
+  const [activeTab, setActiveTab] = useState("personal"); // "personal" | "suspension" | "history" | "certificates" | "export-logs"
 
   // =========================================================
   // INLINE FIELD EDIT STATE
@@ -1190,8 +1197,8 @@ const [promoting, setPromoting] = useState(false);
 
   // The export handlers return their promise — the preview modal awaits
   // it, so the download is finished before the modal closes.
-  const handleExportAllPDF = () =>
-    exportEmployeeProfileAllDataPDF(
+  const handleExportAllPDF = async () => {
+    const blob = await exportEmployeeProfileAllDataPDF(
       employeeData,
       {
         serviceRecords: serviceRecords || [],
@@ -1200,14 +1207,67 @@ const [promoting, setPromoting] = useState(false);
       { details: serviceRecordDetails },
     );
 
-  const handleExportAllXLSX = () =>
-    exportEmployeeProfileXLSX(employeeData, {
+    await logEmployeeExport({
+      exportType: "Individual Employee Data — All Data",
+      format: "PDF",
+      employees: [employeeData],
+      sections: [
+        EXPORT_SECTIONS.personal,
+        EXPORT_SECTIONS.plantilla,
+        EXPORT_SECTIONS.service,
+        EXPORT_SECTIONS.suspension,
+      ],
+      fileName: profileFileName(employeeData, "pdf"),
+      fileBlob: blob,
+    });
+
+    return blob;
+  };
+
+  const handleExportAllXLSX = async () => {
+    const result = await exportEmployeeProfileXLSX(employeeData, {
       serviceRecords: serviceRecords || [],
       suspensions: suspensionHistory,
       details: serviceRecordDetails,
     });
 
-  const handleExportPersonalPDF = () => exportEmployeePersonalPDF(employeeData);
+    if (!result) return null;
+
+    await logEmployeeExport({
+      exportType: "Individual Employee Data — All Data",
+      format: "XLSX",
+      employees: [employeeData],
+      sections: [
+        EXPORT_SECTIONS.personal,
+        EXPORT_SECTIONS.plantilla,
+        EXPORT_SECTIONS.service,
+        EXPORT_SECTIONS.suspension,
+      ],
+      fileName: result.fileName,
+      fileBlob: result.bytes,
+    });
+
+    return result;
+  };
+
+  const handleExportPersonalPDF = async () => {
+    const blob = await exportEmployeePersonalPDF(employeeData);
+
+    await logEmployeeExport({
+      exportType: "Individual Employee Data — Personal Information",
+      format: "PDF",
+      employees: [employeeData],
+      sections: [
+        EXPORT_SECTIONS.personal,
+        EXPORT_SECTIONS.plantilla,
+        EXPORT_SECTIONS.appointment,
+      ],
+      fileName: personalFileName(employeeData, "pdf"),
+      fileBlob: blob,
+    });
+
+    return blob;
+  };
   
   // Opens the certificate modal with the employee's values pre-filled —
   // every field stays editable in the modal; the profile itself never
@@ -1283,21 +1343,79 @@ const [promoting, setPromoting] = useState(false);
     });
   };
 
-  const handleExportPersonalXLSX = () =>
-    exportEmployeePersonalXLSX(employeeData);
+  const handleExportPersonalXLSX = async () => {
+    const result = await exportEmployeePersonalXLSX(employeeData);
+    if (!result) return null;
 
-  const handleExportServicePDF = () =>
-    exportEmployeeServiceRecordsPDF(employeeData, serviceRecords, {
+    await logEmployeeExport({
+      exportType: "Individual Employee Data — Personal Information",
+      format: "XLSX",
+      employees: [employeeData],
+      sections: [
+        EXPORT_SECTIONS.personal,
+        EXPORT_SECTIONS.plantilla,
+        EXPORT_SECTIONS.appointment,
+      ],
+      fileName: result.fileName,
+      fileBlob: result.bytes,
+    });
+
+    return result;
+  };
+
+  const handleExportServicePDF = async () => {
+    const blob = await exportEmployeeServiceRecordsPDF(employeeData, serviceRecords, {
       details: serviceRecordDetails,
     });
 
-  const handleExportServiceXLSX = () =>
-    exportEmployeeServiceRecordsXLSX(employeeData, serviceRecords, {
-      details: serviceRecordDetails,
+    await logEmployeeExport({
+      exportType: "Individual Employee Data — Service Record",
+      format: "PDF",
+      employees: [employeeData],
+      sections: [EXPORT_SECTIONS.service],
+      fileName: serviceRecordFileName(employeeData, "pdf"),
+      fileBlob: blob,
     });
 
-  const handleExportSuspensionPDF = () => {
-    exportEmployeeSuspensionRecordsPDF(employeeData, suspensionHistory);
+    return blob;
+  };
+
+  const handleExportServiceXLSX = async () => {
+    const result = await exportEmployeeServiceRecordsXLSX(
+      employeeData,
+      serviceRecords,
+      { details: serviceRecordDetails },
+    );
+    if (!result) return null;
+
+    await logEmployeeExport({
+      exportType: "Individual Employee Data — Service Record",
+      format: "XLSX",
+      employees: [employeeData],
+      sections: [EXPORT_SECTIONS.service],
+      fileName: result.fileName,
+      fileBlob: result.bytes,
+    });
+
+    return result;
+  };
+
+  const handleExportSuspensionPDF = async () => {
+    const blob = await exportEmployeeSuspensionRecordsPDF(
+      employeeData,
+      suspensionHistory,
+    );
+
+    await logEmployeeExport({
+      exportType: "Individual Employee Data — Suspension Records",
+      format: "PDF",
+      employees: [employeeData],
+      sections: [EXPORT_SECTIONS.suspension],
+      fileName: suspensionRecordsFileName(employeeData, "pdf"),
+      fileBlob: blob,
+    });
+
+    return blob;
   };
 
   // Download handler per format, per document — the preview modal calls
@@ -1720,6 +1838,12 @@ const [promoting, setPromoting] = useState(false);
           />
         )}
 
+        {activeTab === "certificates" && (
+          <CertificateHistory employeeId={id} employeeName={employee.fullName} />
+        )}
+
+        {activeTab === "export-logs" && <ExportLogs employeeId={id} />}
+
       </div>
 
       {/* =====================================================
@@ -1804,6 +1928,7 @@ const [promoting, setPromoting] = useState(false);
 
       {certificateValues && (
         <CertificateModal
+          employeeId={id}
           initialValues={certificateValues}
           onClose={() => setCertificateValues(null)}
         />

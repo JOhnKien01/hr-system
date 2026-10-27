@@ -416,7 +416,13 @@ export async function drawReportPDF({
     });
   }
 
-  if (!save) return doc.output("blob");
+  const blob = doc.output("blob");
+
+  if (!save) return blob;
 
   await savePDFDocument(doc, fileName);
+
+  // The written document is returned as well, so an audit log can retain the
+  // exact file the user received without rebuilding it.
+  return blob;
 }

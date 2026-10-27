@@ -28,13 +28,20 @@ import {
   exportRecordListsPDF,
   recordListFileName,
 } from "../utils/recordListExport";
+import { EXPORT_SECTIONS, logEmployeeExport } from "../utils/exportAudit";
+
+const ARCHIVE_EXPORT_TYPES = {
+  employee: "Archived Employee List",
+  contract: "Archived Contract List",
+  both: "All Archived Records",
+};
 
 import "../styles/pages/Archive.css";
 
 const TABS = [
   {
     key: "employee",
-    label: "Employees",
+    label: "Plantilla Employees",
     icon: Building2,
   },
   {
@@ -541,11 +548,26 @@ export default function ArchivePage() {
       save: false,
     });
 
-  const downloadExportPdf = () =>
-    exportRecordListsPDF(exportReports, {
+  const downloadExportPdf = async () => {
+    const blob = await exportRecordListsPDF(exportReports, {
       title: exportPreview?.documentTitle,
       fileName: exportFileName,
     });
+
+    const employees = exportReports.flatMap((report) => report.records);
+
+    await logEmployeeExport({
+      exportType:
+        ARCHIVE_EXPORT_TYPES[exportPreview?.scope] || "Archived Records",
+      format: "PDF",
+      employees,
+      sections: [EXPORT_SECTIONS.archived],
+      fileName: exportFileName,
+      fileBlob: blob,
+    });
+
+    return blob;
+  };
 
   // The export menu: what the file covers — the archived employees, the
   // archived contracts, or both.
@@ -604,7 +626,9 @@ export default function ArchivePage() {
           <h1 className="archive-page-title">
             <span>Archive</span>
 
-            <span className="archive-total-number">{records.length}</span>
+            <span className="archive-total-number">
+              {counts.employee + counts.contract}
+            </span>
           </h1>
 
           <p className="archive-page-description">
