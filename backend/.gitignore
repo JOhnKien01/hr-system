@@ -7,3 +7,4 @@
 plantilla_import.csv
 .env
 logs/
+storage/
