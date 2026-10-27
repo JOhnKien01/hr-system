@@ -15,6 +15,7 @@ const employeeRoutes = require('./routes/employeeRoutes');
 const lookupRoutes = require('./routes/lookupRoutes');
 const activityLogRoutes = require('./routes/activityLogRoutes');
 const accountRoutes = require('./routes/accountRoutes');
+const auditHistoryRoutes = require('./routes/auditHistoryRoutes');
 const requestLogger = require('./middleware/requestLogger');
 const errorHandler = requestLogger.errorHandler;
 
@@ -48,8 +49,6 @@ app.use(cors({
 // Registered before the body parser so parse failures also carry an id.
 app.use(requestLogger);
 
-app.use(express.json());
-
 // Fail fast: an unset session secret means every session is guessable, so the
 // server refuses to start rather than silently running with a hardcoded one.
 if (!process.env.SESSION_SECRET) {
@@ -77,6 +76,13 @@ app.use(session({
 // Initialize passport and session
 app.use(passport.initialize());
 app.use(passport.session());
+
+// Certificate history / export logs store the generated document alongside
+// the audit row, so their requests carry base64 file content and parse their
+// own larger JSON bodies. Mounted before the global parser on purpose.
+app.use('/api', auditHistoryRoutes);
+
+app.use(express.json());
 
 // Auth routes (register, PIN verification, login, logout, password reset)
 app.use('/api/auth', authRoutes);
