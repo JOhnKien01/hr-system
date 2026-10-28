@@ -31,7 +31,7 @@ import LoadStateMessage from "../components/LoadStateMessage";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
-import { showError, showSuccess } from "../utils/toast";
+import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
   exportEmployeePersonalPDF,
   exportEmployeePersonalXLSX,
@@ -220,6 +220,10 @@ const [promoting, setPromoting] = useState(false);
 
   const [showSuspensionDeleteConfirm, setShowSuspensionDeleteConfirm] =
     useState(false);
+
+  // Required removal reason — recorded in the backend audit history with the
+  // original suspension values when the suspension is soft-removed.
+  const [suspensionRemovalReason, setSuspensionRemovalReason] = useState("");
 
   // Suspension tab editing: the latest record is added/updated through the
   // DB endpoints; the history table always shows the full stored ledger.
@@ -454,8 +458,19 @@ const [promoting, setPromoting] = useState(false);
 
   // Soft-remove: the latest active record is stamped removed_at in the DB
   // and stays visible in the Suspension History table (marked "Removed").
+  // The same backend transaction deletes the suspension's Service Record
+  // entry, so a reason is required and both views are refreshed afterwards.
   const confirmRemoveSuspension = async () => {
+    const reason = (suspensionRemovalReason || "").trim();
+    if (!reason) {
+      showError("A removal reason is required to remove a suspension.", {
+        key: "suspension",
+      });
+      return;
+    }
+
     setShowSuspensionDeleteConfirm(false);
+    setSuspensionRemovalReason("");
 
     const latestActive = suspensionHistory.find(
       (row) => !row.removed_at && row.suspension_id,
@@ -465,14 +480,26 @@ const [promoting, setPromoting] = useState(false);
       return;
     }
 
+    let removed = false;
     try {
-      await removeSuspension(id, latestActive.suspension_id);
+      await removeSuspension(id, latestActive.suspension_id, reason);
+      removed = true;
       await refreshSuspensions();
-      showSuccess("Suspension removed from the profile.", { key: "suspension" });
-    } catch (err) {
-      showError(`Failed to remove suspension: ${err.message}`, {
-        key: "suspension",
-      });
+      // The Service Record tab and the profile summaries read from
+      // refreshKey-driven fetches — bump it so the removed entry
+      // disappears everywhere immediately (no stale "Ongoing" badge).
+      setRefreshKey((k) => k + 1);
+      showSuccess("Suspension removed successfully.", { key: "suspension" });
+    } catch {
+      if (removed) {
+        showWarning("Suspension was removed, but the profile could not be refreshed.", {
+          key: "suspension",
+        });
+      } else {
+        showError("Could not remove the suspension. Please try again.", {
+          key: "suspension",
+        });
+      }
     }
   };
 
@@ -506,6 +533,7 @@ const [promoting, setPromoting] = useState(false);
 
     setSavingSuspension(true);
 
+    let saved = false;
     try {
       // Only genuinely editable rows (real suspension records) update in
       // place; service-history-derived rows are not editable, so a save
@@ -524,17 +552,27 @@ const [promoting, setPromoting] = useState(false);
       } else {
         await createSuspension(id, payload);
       }
+      saved = true;
 
       const hadRecord = Boolean(latestActive?.suspension_id);
       await refreshSuspensions();
+      // Bump so the Service Record tab re-fetches the synchronized entry
+      // (dates, W/O Pay, cause) and the profile summaries stay current.
+      setRefreshKey((k) => k + 1);
       setEditingSuspension(false);
-      showSuccess(hadRecord ? "Suspension updated." : "Suspension added.", {
+      showSuccess(hadRecord ? "Suspension record updated successfully." : "Suspension record added successfully.", {
         key: "suspension",
       });
-    } catch (err) {
-      showError(`Failed to save suspension: ${err.message}`, {
-        key: "suspension",
-      });
+    } catch {
+      if (saved) {
+        showWarning("Suspension record was saved, but the profile could not be refreshed.", {
+          key: "suspension",
+        });
+      } else {
+        showError("Could not save the suspension record. Please try again.", {
+          key: "suspension",
+        });
+      }
     } finally {
       setSavingSuspension(false);
     }
@@ -660,6 +698,7 @@ const [promoting, setPromoting] = useState(false);
 
     setSavingField(true);
 
+    let saved = false;
     try {
       // The backend's PUT /employees/:id overwrites every personnel
       // column from the body (and its validators require first/last
@@ -684,6 +723,7 @@ const [promoting, setPromoting] = useState(false);
       };
 
       await editEmployee(id, payload);
+      saved = true;
 
       // Re-fetch so the UI shows the stored (cleaned) values, and
       // sync the editable copies — the cards and drafts read from
@@ -692,7 +732,17 @@ const [promoting, setPromoting] = useState(false);
       const refreshed = await getEmployeeById(id);
 
       setEmployeeData(refreshed);
-      setSuspensionHistory(normalizeSuspensionHistory(refreshed.suspension));
+
+      // The employee row only carries the latest ACTIVE suspension, so it
+      // must not replace the full ledger (removed + service-record-derived
+      // rows). Re-fetch the complete history instead; the suspension draft
+      // is left alone in case an edit is in progress.
+      try {
+        const ledger = await getSuspensions(id);
+        setSuspensionHistory(normalizeSuspensionHistory(ledger));
+      } catch {
+        // Keep the existing ledger if the refresh fails.
+      }
 
       setPersonalData({
         first_name: refreshed.first_name || "",
@@ -716,9 +766,13 @@ const [promoting, setPromoting] = useState(false);
 
       cancelFieldEdit();
 
-      showSuccess("Employee information saved.", { key: "employee-save" });
+      showSuccess("Employee information updated successfully.", { key: "employee-save" });
     } catch (err) {
-      if (err.fields) {
+      if (saved) {
+        showWarning("Employee information was saved, but the profile could not be refreshed.", {
+          key: "employee-save",
+        });
+      } else if (err.fields) {
         // Server-side validation failures (e.g. duplicate TIN) carry a
         // fields map — summarize the first message; anything else reports
         // the plain error.
@@ -726,11 +780,11 @@ const [promoting, setPromoting] = useState(false);
         const firstMessage = firstField
           ? `${firstField}: ${err.fields[firstField]}`
           : "";
-        showError(`Failed to save changes: ${firstMessage || err.message}`, {
+        showError(`Could not update employee information: ${firstMessage || "Please try again."}`, {
           key: "employee-save",
         });
       } else {
-        showError(`Failed to save changes: ${err.message}`, {
+        showError("Could not update employee information. Please try again.", {
           key: "employee-save",
         });
       }
@@ -817,10 +871,10 @@ const [promoting, setPromoting] = useState(false);
       // the toast lives above the routes, so it survives the navigation.
       setShowDeleteConfirm(false);
 
-      showSuccess("Employee deleted.", { key: "employee-delete" });
+      showSuccess("Employee moved to the Trash Bin.", { key: "employee-delete" });
       navigate("/employees");
-    } catch (err) {
-      showError(`Failed to delete employee: ${err.message}`, {
+    } catch {
+      showError("Could not move the employee to the Trash Bin. Please try again.", {
         key: "employee-delete",
       });
 
@@ -848,7 +902,7 @@ const [promoting, setPromoting] = useState(false);
       // promotion history, and audit logs are fully preserved.
       setShowArchiveConfirm(false);
 
-      showSuccess("Employee archived. Restore it from the Archive page.", {
+      showSuccess("Employee moved to the Archive.", {
         key: "employee-archive",
       });
       navigate("/employees");
@@ -900,8 +954,8 @@ const [promoting, setPromoting] = useState(false);
 
       showSuccess(
         pendingPromotionData.isSamePosition
-          ? "Step increment recorded."
-          : "Promotion recorded.",
+          ? "Step increment recorded successfully."
+          : "Promotion recorded successfully.",
         { key: "promotion" },
       );
     } catch (err) {
@@ -1206,6 +1260,7 @@ const [promoting, setPromoting] = useState(false);
       },
       { details: serviceRecordDetails },
     );
+    if (!blob) return null;
 
     await logEmployeeExport({
       exportType: "Individual Employee Data — All Data",
@@ -1252,6 +1307,7 @@ const [promoting, setPromoting] = useState(false);
 
   const handleExportPersonalPDF = async () => {
     const blob = await exportEmployeePersonalPDF(employeeData);
+    if (!blob) return null;
 
     await logEmployeeExport({
       exportType: "Individual Employee Data — Personal Information",
@@ -1367,6 +1423,7 @@ const [promoting, setPromoting] = useState(false);
     const blob = await exportEmployeeServiceRecordsPDF(employeeData, serviceRecords, {
       details: serviceRecordDetails,
     });
+    if (!blob) return null;
 
     await logEmployeeExport({
       exportType: "Individual Employee Data — Service Record",
@@ -1405,6 +1462,7 @@ const [promoting, setPromoting] = useState(false);
       employeeData,
       suspensionHistory,
     );
+    if (!blob) return null;
 
     await logEmployeeExport({
       exportType: "Individual Employee Data — Suspension Records",
@@ -1835,6 +1893,7 @@ const [promoting, setPromoting] = useState(false);
             employeeId={id}
             refreshKey={refreshKey}
             onUpdated={() => setRefreshKey((k) => k + 1)}
+            onGoToSuspensions={() => setActiveTab("suspension")}
           />
         )}
 
@@ -1887,13 +1946,31 @@ const [promoting, setPromoting] = useState(false);
       <ConfirmDialog
         open={showSuspensionDeleteConfirm}
         title="Remove suspension?"
-        message="This will remove the suspension from this profile. The record stays in the Suspension History, marked as removed."
+        message="This will mark the suspension as removed and delete its Service Record entry. The suspension stays in the Suspension History, marked as removed, with the reason recorded in the audit history."
         confirmLabel="Remove"
         cancelLabel="Cancel"
         danger={true}
         onConfirm={confirmRemoveSuspension}
-        onCancel={() => setShowSuspensionDeleteConfirm(false)}
-      />
+        onCancel={() => {
+          setShowSuspensionDeleteConfirm(false);
+          setSuspensionRemovalReason("");
+        }}
+      >
+        <label className="confirm-field">
+          <span>
+            Reason for removal <em>(required)</em>
+          </span>
+          <textarea
+            className="confirm-textarea"
+            rows={3}
+            maxLength={255}
+            placeholder="e.g. Duplicate entry, encoded by mistake"
+            value={suspensionRemovalReason}
+            onChange={(event) => setSuspensionRemovalReason(event.target.value)}
+            autoFocus
+          />
+        </label>
+      </ConfirmDialog>
 
       {/* =====================================================
           EDIT-AWAY CONFIRMATION

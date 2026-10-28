@@ -501,6 +501,16 @@ exports.updateSuspensionRules = [
     .isLength({ max: 255 }).withMessage('Remarks must be 255 characters or fewer'),
 ];
 
+// POST /employees/:id/suspensions/:suspensionId/remove — soft-remove. The
+// removal reason is optional free text recorded in the audit history.
+exports.removeSuspensionRules = [
+  ...suspensionParams,
+  body('reason')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 255 }).withMessage('Removal reason must be 255 characters or fewer'),
+];
+
 // DELETE /employees/:id and GET /employees/:id & /:id/service-record
 exports.employeeIdParams = employeeIdParams;
 exports.serviceRecordParams = serviceRecordParams;

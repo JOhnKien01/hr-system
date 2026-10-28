@@ -166,9 +166,9 @@ export default function ExportLogs({ employeeId }) {
         `/export-logs/${log.export_log_id}/file`,
         log.file_name || `export-${log.export_log_id}`,
       );
-      showSuccess("Stored export downloaded.", { key: "export-logs" });
-    } catch (err) {
-      showError(err.message || "Could not download the export file.", {
+      showSuccess("Export file downloaded successfully.", { key: "export-logs" });
+    } catch {
+      showError("Could not download the export file. Please try again.", {
         key: "export-logs",
       });
     } finally {

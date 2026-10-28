@@ -8,7 +8,7 @@ import AddServiceRecordForm from "../components/AddServiceRecordForm";
 import LoadStateMessage from "../components/LoadStateMessage";
 import { addPreviousServiceRecord, getServiceRecordHistory } from "../api/employeeApi";
 
-export default function ServiceRecord({ employeeId, refreshKey, onUpdated }) {
+export default function ServiceRecord({ employeeId, refreshKey, onUpdated, onGoToSuspensions }) {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -92,6 +92,7 @@ export default function ServiceRecord({ employeeId, refreshKey, onUpdated }) {
               onDeleted={handleRecordDeleted}
               onDeletedIds={handleRecordsDeleted}
               onAdd={() => setShowPreviousServiceForm(true)}
+              onGoToSuspensions={onGoToSuspensions}
             />
           )}
 
