@@ -88,7 +88,7 @@ export async function exportEmployeeDataOnlyXLSX(employees = []) {
     return { bytes, fileName };
   } catch (err) {
     console.error("Employee Data Only XLSX export failed:", err);
-    showError(`Could not export the employee list: ${err.message}`, {
+    showError("Could not export employee data. Please try again.", {
       key: "export",
     });
     return null;

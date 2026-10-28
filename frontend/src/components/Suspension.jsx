@@ -97,6 +97,14 @@ export default function Suspension({
       return "Ongoing";
     }
 
+    // Local today as YYYY-MM-DD; backend dates are also plain YYYY-MM-DD
+    // strings, so a lexicographic comparison is exact (no timezone drift).
+    const todayKey = new Date().toLocaleDateString("en-CA");
+
+    if (start > todayKey) {
+      return "Scheduled";
+    }
+
     const today = new Date();
     const endDateValue = new Date(end);
 

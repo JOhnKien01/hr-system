@@ -15,6 +15,7 @@ const {
   createSuspensionRules,
   updateSuspensionRules,
   suspensionParams,
+  removeSuspensionRules,
 } = require('../middleware/validators');
 const recordStateController = require('../controllers/recordStateController');
 const { requireSession } = require('../middleware/auth');
@@ -67,6 +68,6 @@ router.get('/employees/:id', employeeIdParams, handleValidationErrors, employeeC
 router.get('/employees/:id/suspensions', employeeIdParams, handleValidationErrors, employeeController.getSuspensions);
 router.post('/employees/:id/suspensions', createSuspensionRules, handleValidationErrors, employeeController.createSuspension);
 router.put('/employees/:id/suspensions/:suspensionId', updateSuspensionRules, handleValidationErrors, employeeController.updateSuspension);
-router.post('/employees/:id/suspensions/:suspensionId/remove', suspensionParams, handleValidationErrors, employeeController.removeSuspension);
+router.post('/employees/:id/suspensions/:suspensionId/remove', removeSuspensionRules, handleValidationErrors, employeeController.removeSuspension);
 
 module.exports = router;

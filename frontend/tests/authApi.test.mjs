@@ -14,7 +14,7 @@ function stubFetch(response = { ok: true, status: 200, json: async () => ({ mess
   };
 }
 
-const { forgotPassword, resetPassword, login, verifyEmail, resendVerification, getMe, registerAccount } = await import(
+const { forgotPassword, resetPassword, login, verifyEmail, resendVerification, getMe, registerAccount, logout } = await import(
   "../src/api/authApi.js"
 );
 
@@ -68,6 +68,12 @@ test("login posts the credentials and reads the session cookie", async () => {
   assert.equal(calls[0].options.credentials, "include");
   const body = JSON.parse(calls[0].options.body);
   assert.equal(body.email, "ana.reyes@gmail.com");
+  assert.equal(body.rememberMe, false, "remember me defaults to off (browser-session cookie)");
+});
+
+test("login forwards the remember-me choice to the backend", async () => {
+  await login({ email: "ana.reyes@gmail.com", password: "Str0ng!Pass", rememberMe: true });
+  assert.equal(JSON.parse(calls[0].options.body).rememberMe, true);
 });
 
 test("verifyEmail posts the code and the address", async () => {
@@ -94,4 +100,27 @@ test("getMe asks the backend who the session belongs to", async () => {
   await getMe();
   assert.equal(calls[0].url, "/api/auth/me");
   assert.equal(calls[0].options.credentials, "include");
+});
+
+test("getMe re-checks every time the answer is 'not signed in'", async () => {
+  await logout(); // drop any answer cached by the tests above
+  stubFetch({ ok: false, status: 401, json: async () => ({ error: "Not signed in." }) });
+  await getMe();
+  await getMe();
+  assert.equal(calls.length, 2, "a 401 must never be cached");
+});
+
+test("getMe reuses a fresh signed-in answer within the cache window", async () => {
+  stubFetch(); // 200
+  await getMe();
+  await getMe();
+  assert.equal(calls.length, 1, "the second call within the window must not re-fetch");
+});
+
+test("logout clears the cached /me answer", async () => {
+  await getMe(); // cache hit — no fetch
+  assert.equal(calls.length, 0);
+  await logout();
+  await getMe();
+  assert.equal(calls.length, 2, "logout POST + a fresh /me fetch, nothing cached");
 });

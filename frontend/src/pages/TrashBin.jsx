@@ -12,7 +12,7 @@ import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
 import ExportMenu from "../components/ExportMenu";
 import ExportPreviewModal from "../components/ExportPreviewModal";
-import { showError, showSuccess } from "../utils/toast";
+import { showError, showInfo, showSuccess, showWarning } from "../utils/toast";
 
 import {
   getTrashedEmployees,
@@ -362,6 +362,7 @@ export default function TrashBin() {
       title: exportPreview?.documentTitle,
       fileName: exportFileName,
     });
+    if (!blob) return null;
 
     const employees = exportReports.flatMap((report) => report.records);
 
@@ -418,16 +419,7 @@ export default function TrashBin() {
   ];
 
   // ── BATCH RESTORE — Trash → Active (multiple records) ──
-  // Records whose plantilla item is already occupied are skipped by the
-  // backend (skipped: [{ full_name, reason }]) and stay in the trash list.
-  const skippedNote = (result) => {
-    const skipped = Array.isArray(result?.skipped) ? result.skipped : [];
-    if (!skipped.length) return "";
-    return ` ${skipped.length} ${skipped.length === 1 ? "record" : "records"} could not be restored: ${skipped
-      .map((s) => `${s.full_name ? `${s.full_name}: ` : ""}${s.reason}`)
-      .join("\n")}`;
-  };
-
+  // Records whose plantilla item is already occupied are skipped by the backend.
   const RESTORE_CONFLICT_NOTE =
     "The record remains in the Trash Bin and no changes were applied. Resolve the plantilla assignment conflict before attempting restoration again.";
 
@@ -442,10 +434,18 @@ export default function TrashBin() {
       // Refresh both lists from server for consistent state.
       setSelectedIds(new Set());
       setRefreshKey((k) => k + 1);
-      showSuccess(
-        `${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`,
-        { key: "restore" },
-      );
+      const restored = result?.restored ?? ids.length;
+      const skipped = Array.isArray(result?.skipped) ? result.skipped.length : 0;
+      if (skipped > 0) {
+        showWarning(
+          `${restored} ${restored === 1 ? "record restored" : "records restored"}; ${skipped} could not be restored.`,
+          { key: "restore" },
+        );
+      } else {
+        showSuccess(`${restored} ${restored === 1 ? "record" : "records"} restored successfully.`, {
+          key: "restore",
+        });
+      }
     } catch (err) {
       setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
@@ -462,10 +462,18 @@ export default function TrashBin() {
       const result = await restoreTrashBulk(ids);
       setSelectedContractIds(new Set());
       setRefreshKey((k) => k + 1);
-      showSuccess(
-        `${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`,
-        { key: "restore" },
-      );
+      const restored = result?.restored ?? ids.length;
+      const skipped = Array.isArray(result?.skipped) ? result.skipped.length : 0;
+      if (skipped > 0) {
+        showWarning(
+          `${restored} ${restored === 1 ? "record restored" : "records restored"}; ${skipped} could not be restored.`,
+          { key: "restore" },
+        );
+      } else {
+        showSuccess(`${restored} ${restored === 1 ? "record" : "records"} restored successfully.`, {
+          key: "restore",
+        });
+      }
     } catch (err) {
       setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
@@ -498,11 +506,11 @@ export default function TrashBin() {
       setShowBulkPurgeDialog(false);
       setRefreshKey((key) => key + 1);
       showSuccess(
-        `${result.purged} ${result.purged === 1 ? "record was" : "records were"} permanently deleted with all related records.`,
+        `${result.purged} ${result.purged === 1 ? "record" : "records"} and related service data permanently deleted.`,
         { key: "trash-purge" },
       );
-    } catch (err) {
-      showError(`Failed to permanently delete selected records: ${err.message}`, {
+    } catch {
+      showError("Could not permanently delete the selected records. Please try again.", {
         key: "trash-purge",
       });
     } finally {
@@ -522,10 +530,7 @@ export default function TrashBin() {
       setRefreshKey((k) => k + 1);
 
       setRecordToRestore(null);
-      showSuccess(
-        `${recordToRestore.full_name || "The record"} has been returned to the active list.`,
-        { key: "restore" },
-      );
+      showSuccess("Record restored to the active list.", { key: "restore" });
     } catch (err) {
       setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
@@ -546,12 +551,9 @@ export default function TrashBin() {
       setRefreshKey((k) => k + 1);
 
       setRecordToPurge(null);
-      showSuccess(
-        `${recordToPurge.full_name || "The record"} and all related records have been permanently deleted.`,
-        { key: "trash-purge" },
-      );
-    } catch (err) {
-      showError(`Failed to permanently delete: ${err.message}`, {
+      showSuccess("Record and related service data permanently deleted.", { key: "trash-purge" });
+    } catch {
+      showError("Could not permanently delete the record. Please try again.", {
         key: "trash-purge",
       });
     } finally {
@@ -571,14 +573,16 @@ export default function TrashBin() {
       setShowCleanupDialog(false);
       // Refresh both lists from server for consistent state.
       setRefreshKey((k) => k + 1);
-      showSuccess(
-        data.purged > 0
-          ? `${data.purged} ${data.purged === 1 ? "record was" : "records were"} permanently deleted.`
-          : "No matching records to delete.",
-        { key: "trash-cleanup" },
-      );
-    } catch (err) {
-      showError(`Cleanup failed: ${err.message}`, { key: "trash-cleanup" });
+      if (data.purged > 0) {
+        showSuccess(
+          `${data.purged} ${data.purged === 1 ? "record" : "records"} permanently deleted.`,
+          { key: "trash-cleanup" },
+        );
+      } else {
+        showInfo("No matching records were found to delete.", { key: "trash-cleanup" });
+      }
+    } catch {
+      showError("Could not permanently delete the matching Trash Bin records. Please try again.", { key: "trash-cleanup" });
     } finally {
       setCleaningUp(false);
     }
@@ -603,11 +607,6 @@ export default function TrashBin() {
               {employeeRecords.length + contractRecords.length}
             </span>
           </h1>
-
-          <p className="archive-page-description">
-            Deleted records waiting for restoration or permanent deletion.
-            Records here are excluded from all active and archived lists.
-          </p>
 
           <div className="header-actions">
             <ExportMenu label="Export PDF" categories={exportCategories} />

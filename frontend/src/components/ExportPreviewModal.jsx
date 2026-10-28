@@ -296,6 +296,8 @@ export default function ExportPreviewModal({
   buildXlsxPreview,
   onDownload = {},
   onClose,
+  successMessage,
+  errorMessage,
   // Identifies the data the preview shows. The document is rebuilt when this
   // changes — not when the page re-renders.
   previewKey = "",
@@ -525,12 +527,13 @@ export default function ExportPreviewModal({
     setIsDownloading(true);
 
     try {
-      await handler();
-      showSuccess(`${current.label} export ready.`, { key: "export" });
+      const result = await handler();
+      if (result == null || result === false) return;
+      showSuccess(successMessage || `${exportSubject} exported successfully.`, { key: "export" });
       onClose();
     } catch (error) {
       console.error("Export failed:", error);
-      showError("Unable to export. Please try again.", { key: "export" });
+      showError(errorMessage || `Could not export ${exportSubject}. Please try again.`, { key: "export" });
     } finally {
       setIsDownloading(false);
       downloadLock.finish();
@@ -538,6 +541,7 @@ export default function ExportPreviewModal({
   };
 
   const current = FORMAT_META[format] || FORMAT_META.pdf;
+  const exportSubject = String(title || "Selected data").replace(/^Export\s+/i, "").trim();
 
   return (
     <div className="coe-overlay">
