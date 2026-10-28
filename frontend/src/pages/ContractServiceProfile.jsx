@@ -19,7 +19,7 @@ import { ComboField } from "../components/FormFields";
 import ExportPreviewModal from "../components/ExportPreviewModal";
 import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
-import { showError, showSuccess } from "../utils/toast";
+import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
   contractExportRecord,
   contractFileName,
@@ -221,6 +221,7 @@ export default function ContractServiceProfile() {
 
     setSavingField(true);
 
+    let saved = false;
     try {
       const editedValues =
         field === "full_name"
@@ -234,6 +235,7 @@ export default function ContractServiceProfile() {
             { [field]: field === "tin_id" ? normalizeTin(fieldDraft) : fieldDraft };
 
       await updateContractEmployee(employeeId, buildContractPayload(editedValues));
+      saved = true;
 
       // Re-fetch so the UI shows the stored (cleaned) values.
       const refreshed = await getContractEmployeeById(employeeId);
@@ -241,20 +243,24 @@ export default function ContractServiceProfile() {
 
       cancelFieldEdit();
 
-      showSuccess("Contract record updated.", { key: "contract-save" });
+      showSuccess("Contract of Service information updated successfully.", { key: "contract-save" });
     } catch (err) {
-      if (err.fields) {
+      if (saved) {
+        showWarning("Contract of Service information was saved, but the profile could not be refreshed.", {
+          key: "contract-save",
+        });
+      } else if (err.fields) {
         // Server-side validation failures carry a fields map —
         // summarize the first message; anything else reports the plain error.
         const firstField = Object.keys(err.fields)[0];
         const firstMessage = firstField
           ? `${firstField}: ${err.fields[firstField]}`
           : "";
-        showError(`Failed to save changes: ${firstMessage || err.message}`, {
+        showError(`Could not update Contract of Service information: ${firstMessage || "Please try again."}`, {
           key: "contract-save",
         });
       } else {
-        showError(`Failed to save changes: ${err.message}`, {
+        showError("Could not update Contract of Service information. Please try again.", {
           key: "contract-save",
         });
       }
@@ -419,6 +425,7 @@ export default function ContractServiceProfile() {
 
   const handleExportContractPDF = async () => {
     const blob = await exportContractProfilePDF(exportRecord);
+    if (!blob) return null;
 
     await logEmployeeExport({
       exportType: "Individual Contract of Service Data — Contract Profile",
@@ -472,7 +479,7 @@ export default function ContractServiceProfile() {
 
       setShowArchiveConfirm(false);
 
-      showSuccess("Contract record archived. Restore it from the Archive page.", {
+      showSuccess("Contract record moved to the Archive.", {
         key: "contract-archive",
       });
       navigate("/contract-of-service");
@@ -503,10 +510,10 @@ export default function ContractServiceProfile() {
 
       setShowDeleteConfirm(false);
 
-      showSuccess("Contract record deleted.", { key: "contract-delete" });
+      showSuccess("Contract record moved to the Trash Bin.", { key: "contract-delete" });
       navigate("/contract-of-service");
-    } catch (err) {
-      showError(`Failed to delete contract record: ${err.message}`, {
+    } catch {
+      showError("Could not move the Contract of Service record to the Trash Bin. Please try again.", {
         key: "contract-delete",
       });
 

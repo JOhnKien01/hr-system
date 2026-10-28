@@ -234,11 +234,17 @@ export async function updateSuspension(employeeId, suspensionId, suspensionData)
 
 // POST /employees/:id/suspensions/:suspensionId/remove — soft-remove one
 // suspension record: it stays in history (flagged removed) but no longer
-// counts as the employee's current suspension.
-export async function removeSuspension(employeeId, suspensionId) {
+// counts as the employee's current suspension. The optional reason is
+// recorded in the audit history, and the backend drops the linked
+// Service Record entry in the same transaction.
+export async function removeSuspension(employeeId, suspensionId, reason = "") {
   const response = await apiFetch(
     `${API_URL}/employees/${employeeId}/suspensions/${suspensionId}/remove`,
-      { credentials: "include", method: "POST" },
+      { credentials: "include",
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      },
   );
   if (!response.ok) throw await extractError(response);
   return response.json();

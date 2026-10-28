@@ -182,9 +182,9 @@ export default function CertificateHistory({ employeeId, employeeName }) {
         `/certificates/${certificate.certificate_id}/file`,
         certificate.file_name || `${certificate.reference_number}.pdf`,
       );
-      showSuccess("Certificate downloaded.", { key: "certificate-history" });
-    } catch (err) {
-      showError(err.message || "Could not download the certificate.", {
+      showSuccess("Certificate downloaded successfully.", { key: "certificate-history" });
+    } catch {
+      showError("Could not download the certificate. Please try again.", {
         key: "certificate-history",
       });
     } finally {
@@ -209,8 +209,8 @@ export default function CertificateHistory({ employeeId, employeeName }) {
       );
       previewUrlRef.current = url;
       setPreviewUrl(url);
-    } catch (err) {
-      showError(err.message || "Could not preview the certificate.", {
+    } catch {
+      showError("Could not preview the certificate. Please try again.", {
         key: "certificate-history",
       });
     } finally {
