@@ -74,7 +74,6 @@ export async function savePDFDocument(doc, fileName) {
   return savePDFBlob(doc.output("blob"), fileName);
 }
 
-
 // Shared report look & feel — one place for the header, typography,
 // margins, table styling, and footer every generated report reuses.
 const REPORT = {
@@ -425,4 +424,3 @@ export async function drawReportPDF({
   // exact file the user received without rebuilding it.
   return blob;
 }
-
