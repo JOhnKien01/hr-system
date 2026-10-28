@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
-import { downloadCSVFile, drawReportPDF, savePDFBlob } from "./exportFile.js";
+import { downloadCSVFile, savePDFBlob } from "./exportFile.js";
 import { mergePDFBlobs } from "./mergePDF.js";
 import { exportTemplatePDF, fetchExportTemplateBytes } from "./exportTemplatePDF.js";
 import { cellXml, fetchTemplateBuffer, saveBytes } from "./templateXLSX.js";
@@ -74,24 +74,17 @@ const EMPLOYEE_FIELDS = [
   // Employment
   { key: "employment_type", label: "Employment Type", weight: 13, section: "Employment Information" },
   { key: "employment_status_name", label: "Employment Status", weight: 16, core: true, section: "Employment Information" },
-  { key: "employment_status_id", label: "Employment Status ID", weight: 12, forceText: true, section: "Employment Information" },
-  { key: "official_employment_id", label: "Official Employment ID", weight: 13, forceText: true, section: "Employment Information" },
   { key: "eligibility", label: "Eligibility", weight: 18, section: "Employment Information" },
   { key: "origin_appointment", label: "Original Appointment", weight: 13, section: "Employment Information", pdfFormat: displayDate },
   { key: "salary", label: "Monthly Salary", weight: 14, core: true, section: "Employment Information", pdfFormat: money },
   { key: "step", label: "Step", weight: 6, section: "Employment Information" },
-  { key: "separation_date", label: "Separation Date", weight: 12, section: "Employment Information", pdfFormat: displayDate },
-  { key: "separation_cause", label: "Separation Cause", weight: 16, section: "Employment Information" },
 
   // Position
   { key: "position_title", label: "Position Title", weight: 22, core: true, section: "Position Information" },
-  { key: "position_id", label: "Position ID", weight: 10, forceText: true, section: "Position Information" },
-  { key: "position_code", label: "Position Code", weight: 12, forceText: true, section: "Position Information" },
   { key: "plantilla_item_no", label: "Plantilla Item No.", weight: 24, core: true, forceText: true, section: "Position Information" },
 
   { key: "salary_grade", label: "Salary Grade", weight: 9, core: true, section: "Position Information" },
   { key: "position_level_name", label: "Position Level", weight: 14, section: "Position Information" },
-  { key: "position_level_code", label: "Position Level Code", weight: 12, forceText: true, section: "Position Information" },
   { key: "designation", label: "Designation", weight: 18, section: "Position Information" },
   { key: "p_pa_attribute", label: "P/A Attribute", weight: 14, section: "Position Information" },
 
@@ -99,10 +92,6 @@ const EMPLOYEE_FIELDS = [
   { key: "operating_unit_name", label: "Operating Unit", weight: 20, core: true, section: "Assignment Information" },
   { key: "place_name", label: "Place of Assignment", weight: 18, core: true, section: "Assignment Information" },
   { key: "area_name", label: "Area", weight: 14, section: "Assignment Information" },
-  { key: "area_code", label: "Area Code", weight: 9, forceText: true, section: "Assignment Information" },
-  { key: "operating_unit_id", label: "Operating Unit ID", weight: 11, forceText: true, section: "Assignment Information" },
-  { key: "place_id", label: "Place Assignment ID", weight: 12, forceText: true, section: "Assignment Information" },
-  { key: "area_type_code", label: "Area Type Code", weight: 11, forceText: true, section: "Assignment Information" },
   { key: "area_type_name", label: "Area Type", weight: 12, section: "Assignment Information" },
 
   // Career / service
@@ -113,15 +102,7 @@ const EMPLOYEE_FIELDS = [
   { key: "last_promotion_designation", label: "Last Promotion Designation", weight: 18, section: "Career / Service Information" },
 ];
 
-const SECTION_ORDER = [
-  "Personal Information",
-  "Employment Information",
-  "Position Information",
-  "Assignment Information",
-  "Career / Service Information",
-];
-
-export { EMPLOYEE_FIELDS, SECTION_ORDER };
+export { EMPLOYEE_FIELDS };
 
 // The employee id is a key, not printed data: every export identifies the
 // person by name, so the id is left out of the documents.
@@ -146,25 +127,15 @@ const CORE_FIELDS = [
 // never renders them as scientific notation, drops leading zeros, or opens a
 // numeric format. Checked in csvCell IN ADDITION to a field's own forceText
 // flag, so any field catalog (including PERSONAL_SECTION_FIELDS below) is
-// covered automatically without repeating the flag on every entry.
+// covered automatically without repeating the flag on every entry. Only keys
+// a catalog still exports belong here — the internal id columns are no longer
+// catalogued, so they are gone from this list too.
 const IDENTIFIER_KEYS = new Set([
   "employee_id",
   "tin",
   "mobile_number",
-  "position_code",
   "plantilla_item_no",
-  "item_number",
-  "area_code",
-  "area_type_code",
-  "position_level_code",
-  "position_level_initial",
   "p_pa_attribute",
-  "official_employment_id",
-  "employment_status_id",
-  "plantilla_id",
-  "position_id",
-  "operating_unit_id",
-  "place_id",
 ]);
 
 // ─────────────────────────────────────────────────────────────
@@ -248,23 +219,6 @@ export function suspensionRecordsFileName(employee, ext) {
   return `${employeeFileStem(employee)}_Suspension_Records_${stampDate()}.${ext}`;
 }
 
-const orgLabel =
-  typeof window !== "undefined"
-    ? localStorage.getItem("hris_org_name") || "HR Audit System"
-    : "HR Audit System";
-
-function reportSubtitle() {
-  const generatedBy =
-    typeof window !== "undefined"
-      ? localStorage.getItem("hris_actor_email") || "System"
-      : "System";
-  return [
-    `Organization: ${orgLabel}`,
-    `Report Generated: ${new Date().toLocaleString()}`,
-    `Generated By: ${generatedBy}`,
-  ];
-}
-
 // ─────────────────────────────────────────────────────────────
 // EMPLOYEE LIST EXPORTS (Employees page)
 //
@@ -309,20 +263,44 @@ export function exportEmployeeListCSV(employees = [], variant = "core") {
   downloadCSVFile(employeeListFileName(variant, "csv"), content.headers, content.rows);
 }
 
-// Sections for one employee — shared by the Full Details report and the
-// single-employee Profile document.
+// One employee's three profile documents, in print order — Personal
+// Information, the official Service Record form, then the Suspension Records
+// document. This is the single composition the Employee Profile's "All Data"
+// export and the Employees page's Full Employee Data export both join, so the
+// per-employee report and the list export can never drift apart.
 //
-// The employee id is not printed: the printed record identifies the person by
-// name, and the id stays in the XLSX data export where it is the primary key.
-function sectionBlocks(employee) {
-  return SECTION_ORDER.map((section) => {
-    const fields = EXPORTED_FIELDS.filter((field) => field.section === section);
-    return {
-      kind: "fields",
-      title: section,
-      fields: fields.map((field) => ({ label: field.label, value: pdfString(employee, field) })),
-    };
+// The employee id is not printed in any of them: a document identifies the
+// person by name.
+async function buildProfileDocumentPDFs(
+  employee,
+  related = {},
+  { details = null, templateBytes = {} } = {},
+) {
+  const personal = await exportEmployeePersonalPDF(employee, {
+    save: false,
+    templateBytes: templateBytes.personal ?? null,
   });
+
+  const serviceRecord = await exportEmployeeServiceRecordsPDF(
+    employee,
+    related.serviceRecords || [],
+    {
+      save: false,
+      details,
+      templateBytes: templateBytes.service ?? null,
+    },
+  );
+
+  const suspension = await exportEmployeeSuspensionRecordsPDF(
+    employee,
+    related.suspensions || [],
+    {
+      save: false,
+      templateBytes: templateBytes.suspension ?? null,
+    },
+  );
+
+  return [personal, serviceRecord, suspension];
 }
 
 const employeeName = (employee) =>
@@ -382,34 +360,29 @@ export async function exportEmployeeListPDF(
   const parts = [];
 
   for (const employee of employees) {
-    const employeeId = employee.employee_id;
-
-    parts.push(
-      await exportEmployeePersonalPDF(employee, {
-        save: false,
-        templateBytes: letterhead,
-      }),
-    );
-
-    parts.push(
-      await exportEmployeeServiceRecordsPDF(
-        employee,
-        serviceRecords?.[employeeId] ?? [],
-        { save: false, templateBytes: serviceTemplateBytes },
-      ),
-    );
-
     // The caller supplies the full stored history (the Employees page fetches
     // it); without it, the row's own latest suspension is printed.
     const employeeSuspensions = suspensions
-      ? suspensions[employeeId] ?? []
+      ? suspensions[employee.employee_id] ?? []
       : employee.suspension ?? [];
 
+    // The profile's own documents for this employee, in the profile's order —
+    // one employee's records are never mixed with the next employee's.
     parts.push(
-      await exportEmployeeSuspensionRecordsPDF(employee, employeeSuspensions, {
-        save: false,
-        templateBytes: suspensionTemplateBytes ?? letterhead,
-      }),
+      ...(await buildProfileDocumentPDFs(
+        employee,
+        {
+          serviceRecords: serviceRecords?.[employee.employee_id] ?? [],
+          suspensions: employeeSuspensions,
+        },
+        {
+          templateBytes: {
+            personal: letterhead,
+            service: serviceTemplateBytes,
+            suspension: suspensionTemplateBytes ?? letterhead,
+          },
+        },
+      )),
     );
   }
 
@@ -427,72 +400,6 @@ export async function exportEmployeeListPDF(
 // EMPLOYEE PROFILE EXPORT (single employee)
 // ─────────────────────────────────────────────────────────────
 
-const serviceRecordsOf = (related) => related?.serviceRecords || [];
-const suspensionsOf = (related) => related?.suspensions || [];
-
-export function exportEmployeeProfilePDF(employee, related = {}) {
-  const blocks = sectionBlocks(employee);
-
-  const serviceRecords = serviceRecordsOf(related);
-  if (serviceRecords.length) {
-    blocks.push({
-      kind: "table",
-      title: "Service / Employment History",
-      headers: [
-        "Date From",
-        "Date To",
-        "Designation",
-        "Employment Status",
-        "Monthly Salary",
-        "Station",
-        "Leave Without Pay",
-        "Original Appt.",
-        "Separation Cause",
-      ],
-      colWeights: [16, 15, 30, 20, 16, 22, 14, 12, 22],
-      rows: serviceRecords.map((record) => [
-        displayDate(record.date_from),
-        record.date_to ? displayDate(record.date_to) : "Present",
-        record.designation || "—",
-        record.status || record.employment_status_name || "—",
-        money(record.salary),
-        record.station || record.station_name || "—",
-        record.leave_without_pay || "None",
-        Number(record.is_original_appointment) ? "Yes" : "—",
-        record.separation_cause || "—",
-      ]),
-    });
-  }
-
-  const suspensions = suspensionsOf(related);
-  if (suspensions.length) {
-    blocks.push({
-      kind: "table",
-      title: "Suspension History",
-      headers: ["Start Date", "End Date", "Remarks"],
-      colWeights: [20, 20, 100],
-      rows: suspensions.map((suspension) => [
-        displayDate(suspension.start_date),
-        suspension.end_date ? displayDate(suspension.end_date) : "—",
-        suspension.remarks || "—",
-      ]),
-    });
-  }
-
-  return drawReportPDF({
-    fileName: profileFileName(employee, "pdf"),
-    title: "Employee Profile",
-    subtitle: [employeeName(employee), ...reportSubtitle()],
-    meta: [
-      `Employee ID: ${pdfString(employee, EMPLOYEE_FIELDS[0])}`,
-      `Position: ${pdfString(employee, EMPLOYEE_FIELDS.find((f) => f.key === "position_title"))}`,
-      `Employment Status: ${pdfString(employee, EMPLOYEE_FIELDS.find((f) => f.key === "employment_status_name"))}`,
-    ],
-    organization: orgLabel,
-    blocks,
-  });
-}
-
 // All Data, PDF: the three profile documents joined in order — Personal
 // Information, the official Service Record form, then the Suspension
 // Records document. Each keeps its own layout, so the file opens as that
@@ -502,31 +409,12 @@ export async function exportEmployeeProfileAllDataPDF(
   related = {},
   { save = true, details = null, templateBytes = {} } = {},
 ) {
-  const personal = await exportEmployeePersonalPDF(employee, {
-    save: false,
-    templateBytes: templateBytes.personal ?? null,
+  const parts = await buildProfileDocumentPDFs(employee, related, {
+    details,
+    templateBytes,
   });
 
-  const serviceRecords = await exportEmployeeServiceRecordsPDF(
-    employee,
-    related.serviceRecords || [],
-    {
-      save: false,
-      details,
-      templateBytes: templateBytes.service ?? null,
-    },
-  );
-
-  const suspensions = await exportEmployeeSuspensionRecordsPDF(
-    employee,
-    related.suspensions || [],
-    {
-      save: false,
-      templateBytes: templateBytes.suspension ?? null,
-    },
-  );
-
-  const blob = await mergePDFBlobs([personal, serviceRecords, suspensions]);
+  const blob = await mergePDFBlobs(parts);
 
   if (save) {
     const saved = await savePDFBlob(blob, profileFileName(employee, "pdf"));
@@ -556,7 +444,6 @@ const PERSONAL_SECTION_FIELDS = [
   { key: "mobile_number", label: "Mobile Number" },
   { key: "residential_address", label: "Residential Address" },
   { key: "position_title", label: "Position Title" },
-  { key: "position_code", label: "Position Code" },
   { key: "salary_grade", label: "Salary Grade" },
   { key: "step", label: "Step" },
   { key: "plantilla_item_no", label: "Plantilla Item No." },

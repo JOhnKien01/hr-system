@@ -1,7 +1,3 @@
-// Named import (not the default one) so the same module loads under Node
-// for the unit tests — the default export is not a constructor there.
-import { jsPDF } from "jspdf";
-
 /**
  * Escapes a value for a CSV cell: quotes it when it contains a comma,
  * double-quote, or newline, and doubles any embedded double-quotes.

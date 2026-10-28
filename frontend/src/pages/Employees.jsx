@@ -39,7 +39,7 @@ import ExportPreviewModal from "../components/ExportPreviewModal";
 import {
   employeeListFileName,
   exportEmployeeListPDF,
-  exportEmployeeProfilePDF,
+  exportEmployeeProfileAllDataPDF,
   exportEmployeeServiceRecordsPDF,
   exportEmployeeDataOnlyXLSX,
   profileFileName,
@@ -1044,8 +1044,10 @@ export default function EmployeesPage() {
   }));
 
   // Solo export — fired from the per-row context menu. Loads the
-  // employee's service-record + suspension history first so the file
-  // contains everything related to them (like the profile export).
+  // employee's service-record + suspension history first, then writes the
+  // very documents the Employee Profile's "All Data" export writes —
+  // Personal Information, the official Service Record form and the Suspension
+  // Records document — so both pages produce the same report.
   const handleExportEmployee = async (employee) => {
     const related = { serviceRecords: [], suspensions: [] };
     try {
@@ -1064,17 +1066,14 @@ export default function EmployeesPage() {
       if (!blob) return;
 
       await logEmployeeExport({
-        exportType: "Individual Employee Data — Employee Profile",
+        exportType: "Individual Employee Data — All Data",
         format: "PDF",
         employees: [employee],
         sections: [
           EXPORT_SECTIONS.personal,
-          EXPORT_SECTIONS.employment,
-          EXPORT_SECTIONS.position,
-          EXPORT_SECTIONS.assignment,
-          EXPORT_SECTIONS.career,
-          ...(related.serviceRecords.length ? [EXPORT_SECTIONS.service] : []),
-          ...(related.suspensions.length ? [EXPORT_SECTIONS.suspension] : []),
+          EXPORT_SECTIONS.plantilla,
+          EXPORT_SECTIONS.service,
+          EXPORT_SECTIONS.suspension,
         ],
         fileName: profileFileName(employee, "pdf"),
         fileBlob: blob,
