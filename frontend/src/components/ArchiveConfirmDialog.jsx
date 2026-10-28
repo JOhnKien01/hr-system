@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, X, RotateCcw, Trash2, Archive } from "lucide-react";
 
-import ConfirmCountdown from "./ConfirmCountdown";
-import useConfirmCountdown from "../hooks/useConfirmCountdown";
 import "../styles/components/ArchiveConfirmDialog.css";
 
 // Verification dialog for bulk delete-to-archive / restore.
-// The confirm button stays disabled until the user types the confirm word.
+// Typing the confirm word is itself the safety delay, so there is no
+// countdown here — the confirm button stays disabled until the word matches.
 //
 // actionType controls the visual theme:
 //   "restore"  -> constructive (green/blue), icon=RotateCcw
@@ -83,7 +82,6 @@ export default function ArchiveConfirmDialog({
   const [typedValue, setTypedValue] = useState("");
   const inputRef = useRef(null);
   const prevOpenRef = useRef(open);
-  const countdownReady = useConfirmCountdown(open);
 
   const config = ACTION_CONFIG[actionType] ?? ACTION_CONFIG.warning;
   const DynamicIcon = Icon ?? config.icon;
@@ -92,7 +90,7 @@ export default function ArchiveConfirmDialog({
 
   const isConfirmed =
     typedValue.trim().toLowerCase() === confirmWord.toLowerCase();
-  const canConfirm = isConfirmed && countdownReady;
+  const canConfirm = isConfirmed;
 
   // Clear the typed word and focus input when dialog opens.
   // Using a ref to track previous open state avoids the "setState in effect" lint warning.
@@ -276,8 +274,6 @@ export default function ArchiveConfirmDialog({
             {busy ? busyLabel : confirmLabel}
           </button>
         </div>
-
-        {!countdownReady && <ConfirmCountdown accent={config.accent} />}
       </div>
     </div>,
     document.body,

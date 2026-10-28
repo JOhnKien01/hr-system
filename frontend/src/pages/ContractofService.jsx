@@ -30,7 +30,7 @@ import {
   recordListFileName,
 } from "../utils/recordListExport";
 import { matchesTin } from "../utils/tin";
-import { showError, showSuccess } from "../utils/toast";
+import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
   nextSortConfig,
   sortDirectionConfig,
@@ -135,14 +135,16 @@ export default function ContractOfService() {
     clearSelection();
     setBulkBusy(false);
 
-    if (failedIds.length > 0) {
-      showError(
-        `${archivedIds.length} archived, ${failedIds.length} could not be processed.`,
+    if (failedIds.length > 0 && archivedIds.length > 0) {
+      showWarning(
+        `${archivedIds.length} ${archivedIds.length === 1 ? "contract archived" : "contracts archived"}; ${failedIds.length} could not be archived.`,
         { key: "contract-archive" },
       );
+    } else if (failedIds.length > 0) {
+      showError("Could not archive the selected Contract of Service records. Please try again.", { key: "contract-archive" });
     } else {
       showSuccess(
-        `${archivedIds.length} ${archivedIds.length === 1 ? "record has" : "records have"} been archived.`,
+        `${archivedIds.length} ${archivedIds.length === 1 ? "contract" : "contracts"} archived successfully.`,
         { key: "contract-archive" },
       );
     }
@@ -173,14 +175,16 @@ export default function ContractOfService() {
     clearSelection();
     setBulkBusy(false);
 
-    if (failedIds.length > 0) {
-      showError(
-        `${trashedIds.length} moved, ${failedIds.length} could not be processed.`,
+    if (failedIds.length > 0 && trashedIds.length > 0) {
+      showWarning(
+        `${trashedIds.length} ${trashedIds.length === 1 ? "contract moved" : "contracts moved"} to the Trash Bin; ${failedIds.length} could not be moved.`,
         { key: "contract-delete" },
       );
+    } else if (failedIds.length > 0) {
+      showError("Could not move the selected Contract of Service records to the Trash Bin. Please try again.", { key: "contract-delete" });
     } else {
       showSuccess(
-        `${trashedIds.length} ${trashedIds.length === 1 ? "record has" : "records have"} been moved to the Trash Bin.`,
+        `${trashedIds.length} ${trashedIds.length === 1 ? "contract" : "contracts"} moved to the Trash Bin successfully.`,
         { key: "contract-delete" },
       );
     }
@@ -202,11 +206,11 @@ export default function ContractOfService() {
       );
 
       setContractToDelete(null);
-      showSuccess("Contract moved to the Trash Bin.", {
+      showSuccess("Contract of Service record moved to the Trash Bin.", {
         key: "contract-delete",
       });
-    } catch (err) {
-      showError(`Failed to delete: ${err.message}`, { key: "contract-delete" });
+    } catch {
+      showError("Could not move the Contract of Service record to the Trash Bin. Please try again.", { key: "contract-delete" });
     } finally {
       setDeleting(false);
     }
@@ -227,9 +231,9 @@ export default function ContractOfService() {
         ),
       );
       setContractToArchive(null);
-      showSuccess("Contract moved to the Archive.", { key: "contract-archive" });
-    } catch (err) {
-      showError(`Failed to archive: ${err.message}`, { key: "contract-archive" });
+      showSuccess("Contract of Service record moved to the Archive.", { key: "contract-archive" });
+    } catch {
+      showError("Could not move the Contract of Service record to the Archive. Please try again.", { key: "contract-archive" });
     }
   };
 
@@ -251,7 +255,6 @@ export default function ContractOfService() {
       // Keep the current list on reload failure.
     }
 
-    showSuccess("Contract added to the active list.", { key: "contract-add" });
   };
 
   // =======================================================
@@ -472,6 +475,7 @@ export default function ContractOfService() {
           title: "Contract of Service / Job Order",
           fileName,
         });
+    if (!blob) return null;
 
     await logEmployeeExport({
       exportType: isFull

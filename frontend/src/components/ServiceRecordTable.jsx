@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Flag, Ellipsis, Pencil, Plus, ScrollText, Trash2, X } from "lucide-react";
+import { Check, Flag, Ellipsis, Lock, Pencil, Plus, ScrollText, Trash2, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import "../styles/pages/Employees.css";
 import { deleteServiceRecord, getDropdownOptions, updateServiceRecord } from "../api/employeeApi";
 import { formatDisplayDate } from "../utils/date";
-import { showError, showSuccess } from "../utils/toast";
+import { showError, showSuccess, showWarning } from "../utils/toast";
 import ConfirmDialog from "./ConfirmDialog";
 import ArchiveConfirmDialog from "./ArchiveConfirmDialog";
 import NotSpecified from "./NotSpecified";
@@ -41,7 +41,17 @@ function normalizeSalary(value) {
   return Number.isFinite(numericValue) ? numericValue : value;
 }
 
-export default function ServiceRecordTable({ records = [], employeeId, onUpdated, onDeleted, onDeletedIds, onAdd }) {
+export default function ServiceRecordTable({
+  records = [],
+  employeeId,
+  onUpdated,
+  onDeleted,
+  onDeletedIds,
+  onAdd,
+  // Switches the profile to the Suspension Records tab (wired by
+  // EmployeeProfile) — offered when a suspension-managed entry is touched.
+  onGoToSuspensions,
+}) {
   const [editingId, setEditingId] = useState(null);
   const [editValues, setEditValues] = useState(null);
   const [dropdowns, setDropdowns] = useState(null);
@@ -52,7 +62,16 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [contextMenu, setContextMenu] = useState(null);
+  // A service-record entry whose row carries an active suspension_id is
+  // managed by the Suspension Records tab — Edit/Delete are intercepted and
+  // this dialog explains where to change it instead (the backend rejects
+  // direct calls with the same rule).
+  const [managedTarget, setManagedTarget] = useState(null);
   const contextMenuRef = useRef(null);
+
+  // Reliable link, not text matching: the backend exposes
+  // personnel_suspension.suspension_id on mirrored service-record rows.
+  const isSuspensionManaged = (record) => Boolean(Number(record?.suspension_id));
 
   useEffect(() => {
     let cancelled = false;
@@ -143,9 +162,9 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
       });
       cancelEdit();
       if (onUpdated) onUpdated();
-      showSuccess("Service record updated.", { key: "service-record" });
-    } catch (err) {
-      showError(`Failed to update service record: ${err.message}`, {
+      showSuccess("Service record updated successfully.", { key: "service-record" });
+    } catch {
+      showError("Could not update the Service Record. Please try again.", {
         key: "service-record",
       });
     } finally {
@@ -166,9 +185,9 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
       } else if (onUpdated) {
         onUpdated();
       }
-      showSuccess("Service record deleted.", { key: "service-record" });
-    } catch (err) {
-      showError(`Failed to delete service record: ${err.message}`, {
+      showSuccess("Service record deleted successfully.", { key: "service-record" });
+    } catch {
+      showError("Could not delete the Service Record. Please try again.", {
         key: "service-record",
       });
     } finally {
@@ -187,7 +206,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
 
   const toggleSelectAll = () => {
     const deletableIds = records
-      .filter((record) => record.service_record_id !== protectedRecordId)
+      .filter(isDeletableRecord)
       .map((record) => record.service_record_id);
     const allSelected = deletableIds.length > 0 && deletableIds.every((id) => selectedIds.includes(id));
     setSelectedIds(allSelected ? [] : deletableIds);
@@ -219,14 +238,18 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
       } else if (deletedIds.length > 0 && onUpdated) {
         onUpdated();
       }
-      if (lastError) {
-        showError(
-          `Deleted ${deletedIds.length} of ${selectedIds.length} records. One or more could not be deleted: ${lastError.message}`,
+      if (lastError && deletedIds.length > 0) {
+        showWarning(
+          `${deletedIds.length} of ${selectedIds.length} Service Records deleted; ${selectedIds.length - deletedIds.length} could not be deleted.`,
           { key: "service-record" },
         );
+      } else if (lastError) {
+        showError("Could not delete the selected Service Records. Please try again.", {
+          key: "service-record",
+        });
       } else if (deletedIds.length > 0) {
         showSuccess(
-          `${deletedIds.length} ${deletedIds.length === 1 ? "record" : "records"} deleted.`,
+          `${deletedIds.length} ${deletedIds.length === 1 ? "Service Record" : "Service Records"} deleted successfully.`,
           { key: "service-record" },
         );
       }
@@ -285,6 +308,13 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
     return sorted[0]?.service_record_id ?? null;
   };
   const protectedRecordId = findProtectedRecordId();
+
+  // Multi-select / bulk delete may only touch rows this table owns: not the
+  // protected OA row and not an entry managed by an active suspension (the
+  // Suspension Records tab owns those, and the backend rejects them too).
+  const isDeletableRecord = (record) =>
+    record.service_record_id !== protectedRecordId &&
+    !isSuspensionManaged(record);
 
   const formatSeparationDisplay = (record) => {
     // A flagged Original Appointment shows as the remark in the Separation
@@ -374,14 +404,10 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                     className="service-row-checkbox"
                     checked={
                       records.length > 1 &&
-                      records
-                        .filter((r) => r.service_record_id !== protectedRecordId)
-                        .every((r) =>
-                          selectedIds.includes(r.service_record_id),
-                        ) &&
-                      records.some(
-                        (r) => r.service_record_id !== protectedRecordId,
-                      )
+                      records.filter(isDeletableRecord).every((r) =>
+                        selectedIds.includes(r.service_record_id),
+                      ) &&
+                      records.some(isDeletableRecord)
                     }
                     onChange={toggleSelectAll}
                     disabled={records.length <= 1}
@@ -394,12 +420,10 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                   />
 
                   {records.length > 1 &&
-                    records
-                      .filter((r) => r.service_record_id !== protectedRecordId)
-                      .every((r) => selectedIds.includes(r.service_record_id)) &&
-                    records.some(
-                      (r) => r.service_record_id !== protectedRecordId,
-                    ) && <CheckboxCheckIcon />}
+                    records.filter(isDeletableRecord).every((r) =>
+                      selectedIds.includes(r.service_record_id),
+                    ) &&
+                    records.some(isDeletableRecord) && <CheckboxCheckIcon />}
                 </span>
               </th>
               <th colSpan="2">
@@ -434,6 +458,7 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
               const isEditing = editingId === record.service_record_id;
               const isProtected =
                 record.service_record_id === protectedRecordId;
+              const isManaged = isSuspensionManaged(record);
               const statusOptions = (dropdowns?.employmentStatuses || []).map(
                 (s) => ({
                   value: s.employment_status_id,
@@ -609,11 +634,13 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                               onChange={() =>
                                 toggleSelected(record.service_record_id)
                               }
-                              disabled={isProtected}
+                              disabled={isProtected || isManaged}
                               title={
-                                isProtected
-                                  ? "Protected record — delete the other records first"
-                                  : "Select for bulk delete"
+                                isManaged
+                                  ? "Managed by Suspension Records"
+                                  : isProtected
+                                    ? "Protected record — delete the other records first"
+                                    : "Select for bulk delete"
                               }
                               aria-label={`Select service record ${record.service_record_id}`}
                             />
@@ -663,6 +690,14 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                       </div>
                     ) : (
                       <div className="service-row-actions">
+                        {isManaged && (
+                          <span
+                            className="service-lock-badge"
+                            title="This entry is managed by Suspension Records"
+                          >
+                            <Lock size={13} />
+                          </span>
+                        )}
                         <button
                           type="button"
                           className="service-action-menu"
@@ -708,7 +743,11 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
             <button
               type="button"
               onClick={() => {
-                startEdit(contextMenu.record);
+                if (isSuspensionManaged(contextMenu.record)) {
+                  setManagedTarget(contextMenu.record);
+                } else {
+                  startEdit(contextMenu.record);
+                }
                 setContextMenu(null);
               }}
             >
@@ -725,7 +764,11 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
                 contextMenu.record.service_record_id === protectedRecordId
               }
               onClick={() => {
-                setDeleteTarget(contextMenu.record);
+                if (isSuspensionManaged(contextMenu.record)) {
+                  setManagedTarget(contextMenu.record);
+                } else {
+                  setDeleteTarget(contextMenu.record);
+                }
                 setContextMenu(null);
               }}
             >
@@ -749,6 +792,24 @@ export default function ServiceRecordTable({ records = [], employeeId, onUpdated
         busy={deleting}
         onConfirm={confirmDelete}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      {/* Suspension-mirrored entries are owned by the Suspension Records
+          tab. Direct edits/deletes are intercepted here (and rejected by
+          the backend with the same rule) — route the user there instead. */}
+      <ConfirmDialog
+        open={Boolean(managedTarget)}
+        title="Suspension Record Managed Separately"
+        message="This Service Record entry is linked to an existing suspension. To modify or remove this entry, go to Suspension Records and update the corresponding suspension."
+        confirmLabel="Go to Suspension Records"
+        cancelLabel="Cancel"
+        danger={false}
+        icon={Lock}
+        onConfirm={() => {
+          setManagedTarget(null);
+          if (onGoToSuspensions) onGoToSuspensions();
+        }}
+        onCancel={() => setManagedTarget(null)}
       />
 
       <ArchiveConfirmDialog

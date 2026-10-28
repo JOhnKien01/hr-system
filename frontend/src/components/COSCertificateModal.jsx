@@ -115,7 +115,7 @@ export default function COSCertificateModal({ employeeId, initialValues, onClose
       blob = await buildCOS(values);
     } catch (error) {
       console.error("COS generation failed:", error);
-      showError("Unable to generate the certificate. Please try again.", {
+      showError("Could not generate the Certificate of Service. Please try again.", {
         key: "certificate",
       });
       setIsDownloading(false);
@@ -153,7 +153,7 @@ export default function COSCertificateModal({ employeeId, initialValues, onClose
     } catch (error) {
       console.error("COS save failed:", error);
       showError(
-        `Unable to save the certificate to Certificate History: ${error.message}`,
+        "Could not save the Certificate of Service to Certificate History. Please try again.",
         { key: "certificate" },
       );
     } finally {
