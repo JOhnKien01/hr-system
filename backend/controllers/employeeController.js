@@ -1099,14 +1099,24 @@ exports.updateEmployee = async (req, res) => {
 exports.getServiceRecordHistory = async (req, res) => {
   try {
     // Full service history for one employee with status, station, and
-    // position title resolved for display.
+    // position title resolved for display. suspension_id exposes the
+    // reliable database link to an active suspension (personnel_suspension
+    // .service_record_id), so the frontend and every caller can tell which
+    // entries are managed by the Suspension module — no date/text matching.
     const [rows] = await pool.query(
-      `SELECT sr.*, es.status_name AS status, sr.station_name AS station, pos.position_title
+      `SELECT sr.*, es.status_name AS status, sr.station_name AS station, pos.position_title,
+              ps.suspension_id AS suspension_id
       FROM service_record sr
       JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
       LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
       LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
       LEFT JOIN positions pos ON pos.position_id = pl.position_id
+      LEFT JOIN (
+        SELECT service_record_id, MIN(suspension_id) AS suspension_id
+        FROM personnel_suspension
+        WHERE service_record_id IS NOT NULL AND removed_at IS NULL
+        GROUP BY service_record_id
+      ) ps ON ps.service_record_id = sr.service_record_id
       WHERE oe.personnel_id = ?
       ORDER BY sr.date_from, sr.service_record_id`, [req.params.id]);
     log.info('list_service_records', { employeeId: req.params.id, count: rows.length });
@@ -1576,6 +1586,21 @@ exports.updateServiceRecord = async (req, res) => {
     const b = req.body;
     await connection.beginTransaction();
 
+    // A service-record entry mirrored from a live suspension is managed by
+    // the Suspension module — direct edits would desync the two records.
+    const owningSuspensionId = await findOwningSuspension(connection, req.params.srId);
+    if (owningSuspensionId) {
+      await connection.rollback();
+      log.warn('update_service_record_suspension_managed', {
+        employeeId: req.params.id,
+        serviceRecordId: req.params.srId,
+        suspensionId: owningSuspensionId,
+      });
+      return res.status(403).json({
+        error: 'This Service Record entry is linked to an existing suspension. To modify or remove this entry, go to Suspension Records and update the corresponding suspension.',
+      });
+    }
+
     const [result] = await connection.query(
       `UPDATE service_record sr
        JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
@@ -1662,6 +1687,21 @@ exports.deleteServiceRecord = async (req, res) => {
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
+
+    // Same rule as the update path: a suspension-mirrored entry may only be
+    // changed through the Suspension Records workflow.
+    const owningSuspensionId = await findOwningSuspension(connection, req.params.srId);
+    if (owningSuspensionId) {
+      await connection.rollback();
+      log.warn('delete_service_record_suspension_managed', {
+        employeeId: req.params.id,
+        serviceRecordId: req.params.srId,
+        suspensionId: owningSuspensionId,
+      });
+      return res.status(403).json({
+        error: 'This Service Record entry is linked to an existing suspension. To modify or remove this entry, go to Suspension Records and update the corresponding suspension.',
+      });
+    }
 
     // The Original Appointment is an explicit flag on the service record.
     // The flagged row is protected from deletion while other records exist so
@@ -2302,6 +2342,21 @@ async function syncSuspensionServiceRecord(connection, suspension) {
   return insert.insertId;
 }
 
+// Ownership check for the mirror link: a service-record row that a LIVE
+// (non-removed) suspension points at belongs to the Suspension module.
+// Returns the owning suspension_id, or null when the row is freely editable.
+// The caller has already scoped the row to the employee (personnel_id JOIN),
+// so no extra ownership check is needed here.
+async function findOwningSuspension(connection, serviceRecordId) {
+  const [[row]] = await connection.query(
+    `SELECT suspension_id FROM personnel_suspension
+     WHERE service_record_id = ? AND removed_at IS NULL
+     LIMIT 1`,
+    [serviceRecordId]
+  );
+  return row ? row.suspension_id : null;
+}
+
 // Shared live-row SELECT including the mirror link columns.
 const suspensionRowSelect = `
   SELECT suspension_id, personnel_id,
@@ -2376,39 +2431,106 @@ exports.getSuspensions = async (req, res) => {
 // POST /employees/:id/suspensions/:suspensionId/remove — soft-remove: stamps
 // removed_at instead of deleting, so the record stays in history (marked
 // "Removed") while no longer counting as the employee's current suspension.
+//
+// The linked service-record mirror is removed in the SAME transaction: that
+// entry exists only because of this suspension (the link column is the
+// reliable relationship — created or adopted by the sync engine), so leaving
+// it behind would keep an invalid suspension visible as an active
+// "Suspension" entry with its W/O-Pay span. The suspension row itself (dates,
+// remarks), the removal reason, and the mirror details are preserved in the
+// audit history. One transaction: a failure leaves both records untouched.
 exports.removeSuspension = async (req, res) => {
+  const connection = await pool.getConnection();
   try {
-    const employee = await requireActiveEmployee(pool, req.params.id);
-    const [beforeRows] = await pool.query(
+    const employee = await requireActiveEmployee(connection, req.params.id);
+    const reason = req.body && req.body.reason ? String(req.body.reason).trim().slice(0, 255) : '';
+    await connection.beginTransaction();
+    const [beforeRows] = await connection.query(
       `SELECT suspension_id,
          DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
-         DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date
+         DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date,
+         remarks, service_record_id
        FROM personnel_suspension
-       WHERE suspension_id = ? AND personnel_id = ? AND removed_at IS NULL`,
+       WHERE suspension_id = ? AND personnel_id = ? AND removed_at IS NULL
+       FOR UPDATE`,
       [req.params.suspensionId, req.params.id]
     );
     if (!beforeRows.length) {
+      await connection.rollback();
       return res.status(404).json({ error: 'Suspension record not found (or already removed)' });
     }
-    await pool.query(
-      'UPDATE personnel_suspension SET removed_at = NOW() WHERE suspension_id = ? AND personnel_id = ?',
+    const removed = beforeRows[0];
+
+    // Drop the mirror entry — identified by the stored link, never by dates
+    // or text. Other service-record rows are untouched. If the deleted row
+    // happened to be the ledger's open ("Present") row (possible only for an
+    // adopted legacy entry), the latest remaining record is promoted back to
+    // Present, mirroring deleteServiceRecord's backlog rule.
+    let mirrorRemoved = null;
+    if (removed.service_record_id) {
+      const [[mirrorRow]] = await connection.query(
+        'SELECT official_employment_id, date_to FROM service_record WHERE service_record_id = ?',
+        [removed.service_record_id]
+      );
+      const [mirrorRes] = await connection.query(
+        'DELETE FROM service_record WHERE service_record_id = ?',
+        [removed.service_record_id]
+      );
+      if (mirrorRes.affectedRows) {
+        mirrorRemoved = removed.service_record_id;
+        if (mirrorRow && mirrorRow.date_to === null) {
+          const [[latest]] = await connection.query(
+            `SELECT service_record_id FROM service_record
+             WHERE official_employment_id = ?
+             ORDER BY date_from DESC, service_record_id DESC
+             LIMIT 1`,
+            [mirrorRow.official_employment_id]
+          );
+          if (latest) {
+            await connection.query(
+              'UPDATE service_record SET date_to = NULL WHERE service_record_id = ?',
+              [latest.service_record_id]
+            );
+          }
+        }
+      }
+    }
+    const [updateRes] = await connection.query(
+      `UPDATE personnel_suspension
+       SET removed_at = NOW(), service_record_id = NULL
+       WHERE suspension_id = ? AND personnel_id = ? AND removed_at IS NULL`,
       [req.params.suspensionId, req.params.id]
     );
-    log.info('remove_suspension_ok', { employeeId: req.params.id, suspensionId: req.params.suspensionId });
+    if (!updateRes.affectedRows) {
+      // Lost a race with another remove — undo the mirror delete.
+      await connection.rollback();
+      return res.status(404).json({ error: 'Suspension record not found (or already removed)' });
+    }
+    await connection.commit();
+    log.info('remove_suspension_ok', {
+      employeeId: req.params.id,
+      suspensionId: req.params.suspensionId,
+      mirrorRemoved,
+      reasonRecorded: Boolean(reason),
+    });
     res.json({ message: 'Suspension removed successfully (kept in history)' });
-    const removed = beforeRows[0];
+    const mirrorNote = mirrorRemoved ? ' | service record entry removed' : '';
     logEmployeeEvent({
       personnelId: req.params.id,
       employeeName: suspensionEmployeeName(employee),
       action: 'removed suspension record',
       category: MODULES.employee,
-      oldValue: `${removed.start_date} → ${removed.end_date || 'ongoing'}`,
+      oldValue: `${removed.start_date} → ${removed.end_date || 'ongoing'}${removed.remarks ? ` (${removed.remarks})` : ''}${mirrorNote}`,
+      newValue: reason ? `Removal reason: ${reason}` : null,
       actor: req.headers['x-actor'] || 'System',
     });
   } catch (err) {
+    await connection.rollback();
     if (err.status === 404) return res.status(404).json({ error: err.message });
     log.error('remove_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
     if (!res.headersSent) res.status(500).json({ error: err.message });
+  } finally {
+    connection.release();
   }
 };
 
@@ -2469,7 +2591,9 @@ exports.updateSuspension = async (req, res) => {
     const b = req.body;
     await connection.beginTransaction();
     const [beforeRows] = await connection.query(
-      `SELECT suspension_id, personnel_id, service_record_id, mirror_created
+      `SELECT suspension_id, personnel_id, service_record_id, mirror_created,
+         DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
+         DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date, remarks
        FROM personnel_suspension
        WHERE suspension_id = ? AND personnel_id = ? AND removed_at IS NULL
        FOR UPDATE`,
@@ -2505,7 +2629,9 @@ exports.updateSuspension = async (req, res) => {
       employeeName: suspensionEmployeeName(employee),
       action: 'updated suspension record',
       category: MODULES.employee,
-      newValue: updated ? `${updated.start_date} → ${updated.end_date || 'ongoing'}` : null,
+      // Original values preserved so the audit history shows what changed.
+      oldValue: `${before.start_date} → ${before.end_date || 'ongoing'}${before.remarks ? ` (${before.remarks})` : ''}`,
+      newValue: updated ? `${updated.start_date} → ${updated.end_date || 'ongoing'}${updated.remarks ? ` (${updated.remarks})` : ''}` : null,
       actor: req.headers['x-actor'] || 'System',
     });
   } catch (err) {

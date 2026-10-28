@@ -67,6 +67,45 @@
   line-height: 1.5;
 }
 
+/* Optional extra content between the message and the actions
+   (e.g. the suspension removal-reason textarea). */
+.confirm-field {
+  display: block;
+  margin: 0 0 20px;
+}
+
+.confirm-field > span {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.confirm-field > span em {
+  font-weight: 500;
+  font-style: normal;
+  color: var(--danger-color);
+}
+
+.confirm-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text-primary);
+  resize: vertical;
+}
+
+.confirm-textarea:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-color) 13%, transparent);
+}
+
 .confirm-actions {
   display: flex;
   justify-content: flex-end;

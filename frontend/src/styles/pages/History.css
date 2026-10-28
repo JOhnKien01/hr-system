@@ -96,7 +96,7 @@
 }
 
 .history-page-title {
-  margin: 0 0 3px;
+  margin: 0;
 
   font-size: 21px;
   font-weight: 700;
@@ -104,17 +104,6 @@
   line-height: 1.2;
 
   color: var(--text-primary);
-}
-
-.history-page-subtitle {
-  max-width: 62ch;
-
-  margin: 0;
-
-  font-size: 12px;
-  line-height: 1.4;
-
-  color: var(--text-secondary);
 }
 
 .history-page-actions {
