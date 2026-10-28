@@ -184,14 +184,14 @@ export async function exportFullEmployeeDataXLSX(
     return { bytes, fileName };
   } catch (error) {
     console.error("Full Employee Data XLSX export failed:", error);
-    showError("Unable to export. Please try again.", { key: "export" });
+    showError("Could not export full employee data. Please try again.", { key: "export" });
     return null;
   }
 }
 
 export async function exportEmployeeProfileXLSX(employee, related = {}) {
   if (!employee) {
-    alert("No employee data available for export.");
+    showError("Employee data is unavailable for export.", { key: "export" });
     return null;
   }
 
@@ -205,7 +205,7 @@ export async function exportEmployeeProfileXLSX(employee, related = {}) {
     return { bytes, fileName };
   } catch (error) {
     console.error("Profile XLSX export failed:", error);
-    alert("Unable to export. Please try again.");
+    showError("Could not export employee profile data. Please try again.", { key: "export" });
     return null;
   }
 }

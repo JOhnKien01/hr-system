@@ -25,6 +25,26 @@ export default function EmployeeLogin() {
   const [busy, setBusy] = useState(false);
   const [forgotError, setForgotError] = useState("");
 
+  // Remember me: keep the session cookie persistent (7 days) so a restart of
+  // the browser or the machine doesn't ask for credentials again. The last
+  // used choice is remembered on this device — one toggle, not a password.
+  const [rememberMe, setRememberMe] = useState(() => {
+    try {
+      return localStorage.getItem("hris_remember_me") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const handleRememberMe = (checked) => {
+    setRememberMe(checked);
+    try {
+      localStorage.setItem("hris_remember_me", checked ? "1" : "0");
+    } catch {
+      /* storage unavailable — the choice applies to this sign-in only */
+    }
+  };
+
   // Account status carried by the router: the registration / verification
   // outcome. This is a NEUTRAL, informational banner - never the red error
   // style, which is reserved for a failed sign-in.
@@ -61,7 +81,7 @@ export default function EmployeeLogin() {
     setStatus(null);
     setBusy(true);
     try {
-      await login({ email, password });
+      await login({ email, password, rememberMe });
 
       // The session cookie IS the login state. If the API is reached from
       // another origin (the page is on a different host than the API), the
@@ -253,6 +273,15 @@ export default function EmployeeLogin() {
 
           {/* Options row */}
           <div className="login-options-row">
+            <label className="login-remember" htmlFor="login-remember-me">
+              <input
+                id="login-remember-me"
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => handleRememberMe(e.target.checked)}
+              />
+              <span>Remember me</span>
+            </label>
             <div
               className="login-forgot"
               onClick={handleForgotPassword}

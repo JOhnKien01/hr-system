@@ -54,7 +54,7 @@ export async function savePDFBlob(blob, fileName) {
 
   if (typeof window.showSaveFilePicker !== "function") {
     download();
-    return;
+    return true;
   }
   try {
     const handle = await window.showSaveFilePicker({
@@ -65,16 +65,17 @@ export async function savePDFBlob(blob, fileName) {
     await writable.write(blob);
     await writable.close();
   } catch (err) {
-    if (err && err.name === "AbortError") return; // user cancelled the dialog
+    if (err && err.name === "AbortError") return false; // user cancelled the dialog
     download(); // picker blocked/unsupported → normal download
   }
+  return true;
 }
 
 // Opens a Save dialog so the user can pick the folder/filename,
 // then writes the PDF there. Falls back to doc.save() when the
 // File System Access API is missing or the write fails.
 export async function savePDFDocument(doc, fileName) {
-  await savePDFBlob(doc.output("blob"), fileName);
+  return savePDFBlob(doc.output("blob"), fileName);
 }
 
 // Shared report look & feel — one place for the header, typography,
@@ -420,7 +421,8 @@ export async function drawReportPDF({
 
   if (!save) return blob;
 
-  await savePDFDocument(doc, fileName);
+  const saved = await savePDFDocument(doc, fileName);
+  if (saved === false) return null;
 
   // The written document is returned as well, so an audit log can retain the
   // exact file the user received without rebuilding it.
