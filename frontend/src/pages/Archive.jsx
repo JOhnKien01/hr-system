@@ -14,7 +14,7 @@ import ExportMenu from "../components/ExportMenu";
 import ExportPreviewModal from "../components/ExportPreviewModal";
 
 import { restoreErrorPayload, getArchivedEmployees, restoreEmployee, restoreArchivedBulk, trashEmployee, trashEmployeesBulk, friendlyTrashError } from "../api/recordStateApi";
-import { showSuccess } from "../utils/toast";
+import { showSuccess, showWarning } from "../utils/toast";
 import { getArchivedContracts } from "../api/contractApi";
 import {
   nextSortConfig,
@@ -248,16 +248,7 @@ export default function ArchivePage() {
   );
 
   // ── BATCH RESTORE — Archive → Active (multiple records, employee tab only) ──
-  // Records whose plantilla item is already occupied are skipped by the
-  // backend (skipped: [{ full_name, reason }]) and stay in the archive list.
-  const skippedNote = (result) => {
-    const skipped = Array.isArray(result?.skipped) ? result.skipped : [];
-    if (!skipped.length) return "";
-    return ` ${skipped.length} ${skipped.length === 1 ? "record" : "records"} could not be restored: ${skipped
-      .map((s) => `${s.full_name ? `${s.full_name}: ` : ""}${s.reason}`)
-      .join("\n")}`;
-  };
-
+  // Records whose plantilla item is already occupied are skipped by the backend.
   const RESTORE_CONFLICT_NOTE =
     "The employee remains in the archive and no changes were applied. Resolve the plantilla assignment conflict before attempting restoration again.";
 
@@ -272,10 +263,18 @@ export default function ArchivePage() {
       // Refresh both lists from server for consistent state.
       setSelectedIds(new Set());
       setRefreshKey((k) => k + 1);
-      showSuccess(
-        `${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`,
-        { key: "restore" },
-      );
+      const restored = result?.restored ?? ids.length;
+      const skipped = Array.isArray(result?.skipped) ? result.skipped.length : 0;
+      if (skipped > 0) {
+        showWarning(
+          `${restored} ${restored === 1 ? "record restored" : "records restored"}; ${skipped} could not be restored.`,
+          { key: "restore" },
+        );
+      } else {
+        showSuccess(`${restored} ${restored === 1 ? "record" : "records"} restored successfully.`, {
+          key: "restore",
+        });
+      }
     } catch (err) {
       setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
@@ -292,10 +291,18 @@ export default function ArchivePage() {
       const result = await restoreArchivedBulk(ids);
       setSelectedContractIds(new Set());
       setRefreshKey((k) => k + 1);
-      showSuccess(
-        `${result?.restored ?? ids.length} ${result?.restored === 1 ? "record was" : "records were"} returned to the active list.${skippedNote(result)}`,
-        { key: "restore" },
-      );
+      const restored = result?.restored ?? ids.length;
+      const skipped = Array.isArray(result?.skipped) ? result.skipped.length : 0;
+      if (skipped > 0) {
+        showWarning(
+          `${restored} ${restored === 1 ? "record restored" : "records restored"}; ${skipped} could not be restored.`,
+          { key: "restore" },
+        );
+      } else {
+        showSuccess(`${restored} ${restored === 1 ? "record" : "records"} restored successfully.`, {
+          key: "restore",
+        });
+      }
     } catch (err) {
       setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
     } finally {
@@ -334,12 +341,18 @@ export default function ArchivePage() {
 
       setRefreshKey((k) => k + 1);
       setShowBulkTrashDialog(false);
-      showSuccess(
-        `${result?.trashed ?? moved.size} ${
-          (result?.trashed ?? moved.size) === 1 ? "record was" : "records were"
-        } moved to the Trash Bin.`,
-        { key: "trash" },
-      );
+      const trashed = result?.trashed ?? moved.size;
+      const skipped = bulkTrashIds.length - trashed;
+      if (skipped > 0) {
+        showWarning(
+          `${trashed} ${trashed === 1 ? "record moved" : "records moved"} to the Trash Bin; ${skipped} could not be moved.`,
+          { key: "trash" },
+        );
+      } else {
+        showSuccess(`${trashed} ${trashed === 1 ? "record" : "records"} moved to the Trash Bin.`, {
+          key: "trash",
+        });
+      }
     } catch (err) {
       setShowBulkTrashDialog(false);
       setRestoreError({
@@ -369,7 +382,7 @@ export default function ArchivePage() {
       // a consistent server-side state. Only this record is affected.
       setRefreshKey((k) => k + 1);
       setRecordToTrash(null);
-      showSuccess(`${target.full_name || "The record"} has been moved to the Trash Bin.`, {
+      showSuccess("Record moved to the Trash Bin.", {
         key: "trash",
       });
     } catch (err) {
@@ -408,10 +421,7 @@ export default function ArchivePage() {
       setRefreshKey((k) => k + 1);
 
       setRecordToRestore(null);
-      showSuccess(
-        `${target.full_name || "The record"} has been returned to the active list.`,
-        { key: "restore" },
-      );
+      showSuccess("Record restored to the active list.", { key: "restore" });
     } catch (err) {
       setRecordToRestore(null);
       setRestoreError(restoreErrorPayload(err, RESTORE_CONFLICT_NOTE));
@@ -553,6 +563,7 @@ export default function ArchivePage() {
       title: exportPreview?.documentTitle,
       fileName: exportFileName,
     });
+    if (!blob) return null;
 
     const employees = exportReports.flatMap((report) => report.records);
 
@@ -630,11 +641,6 @@ export default function ArchivePage() {
               {counts.employee + counts.contract}
             </span>
           </h1>
-
-          <p className="archive-page-description">
-            Records removed from the active lists but preserved as historical
-            data. Restoring a record returns it to its original page.
-          </p>
 
           <div className="header-actions">
             <ExportMenu label="Export PDF" categories={exportCategories} />

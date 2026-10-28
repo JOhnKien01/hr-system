@@ -347,7 +347,7 @@ export async function exportEmployeeServiceRecordsXLSX(
     return { bytes: built, fileName };
   } catch (err) {
     console.error("Service Record XLSX export failed:", err);
-    showError(`Could not export the Service Record: ${err.message}`, {
+    showError("Could not export the Service Record. Please try again.", {
       key: "export",
     });
     return null;
