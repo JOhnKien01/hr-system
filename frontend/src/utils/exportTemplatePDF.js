@@ -11,7 +11,7 @@ import { savePDFBlob } from "./exportFile.js";
 // that letterhead, and only the DATA is drawn on top of it — so the
 // report needs no title block of its own.
 //
-// Block shapes match the ones drawReportPDF() takes:
+// Block shapes (the same shapes the other report documents are built from):
 //   { kind: "fields", title?, fields: [{ label, value }] }
 //   { kind: "table",  title?, headers, colWeights, rows: [[value]] }
 // ─────────────────────────────────────────────────────────────

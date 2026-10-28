@@ -14,7 +14,10 @@ import {
   decodePDFRawStream,
 } from "pdf-lib";
 
-import { exportEmployeeListPDF } from "../src/utils/employeeExport.js";
+import {
+  exportEmployeeListPDF,
+  exportEmployeeProfileAllDataPDF,
+} from "../src/utils/employeeExport.js";
 import { subscribeToasts } from "../src/utils/toast.js";
 import { buildFullEmployeeDataXLSX } from "../src/utils/exportProfileXLSX.js";
 import { buildEmployeeDataOnlyXLSX } from "../src/utils/exportEmployeeDataOnlyXLSX.js";
@@ -375,6 +378,102 @@ test("the exports cover only the employees that were picked", async () => {
     !xlsxText.includes("Ana"),
     "an employee that was not picked must not be in the workbook",
   );
+});
+
+// ── The Full Employee Data documents are the profile's own ────────────────
+
+// The internal identifiers neither page may print — a document identifies the
+// person by name, not by database keys.
+const INTERNAL_FIELDS = [
+  "Employee ID",
+  "Employment Status ID",
+  "Official Employment ID",
+  "Employment ID",
+  "Separation Date",
+  "Separation Cause",
+  "Position ID",
+  "Position Code",
+  "Position Level Code",
+  "Level Code",
+  "Area Code",
+  "Operating Unit ID",
+  "Operating Unit Code",
+  "Place Assignment ID",
+  "Assignment ID",
+  "Area Type Code",
+  "Type Code",
+];
+
+const PROFILE_OPTIONS = {
+  save: false,
+  templateBytes: {
+    personal: TEMPLATE_BYTES,
+    service: SERVICE_RECORD_TEMPLATE_BYTES,
+    suspension: TEMPLATE_BYTES,
+  },
+};
+
+const pdfTextOf = async (blob) => {
+  const doc = await PDFDocument.load(await bytesOf(blob));
+  let text = "";
+  for (let index = 0; index < doc.getPageCount(); index += 1) {
+    text += await pageText(doc, index);
+  }
+  return text;
+};
+
+test("the Full Employee Data documents are the profile's All Data documents", async () => {
+  const related = {
+    serviceRecords: SERVICE_RECORDS[EMPLOYEE.employee_id] ?? [],
+    suspensions: SUSPENSIONS[EMPLOYEE.employee_id] ?? [],
+  };
+
+  const profile = await exportEmployeeProfileAllDataPDF(
+    EMPLOYEE,
+    related,
+    PROFILE_OPTIONS,
+  );
+
+  const list = await exportEmployeeListPDF([EMPLOYEE], "full", {
+    save: false,
+    templateBytes: TEMPLATE_BYTES,
+    serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
+    serviceRecords: SERVICE_RECORDS,
+    suspensions: SUSPENSIONS,
+  });
+
+  assert.equal(
+    await pdfTextOf(list),
+    await pdfTextOf(profile),
+    "the list export must write the profile's own documents",
+  );
+});
+
+test("the Full Employee Data documents print no internal system fields", async () => {
+  const related = {
+    serviceRecords: SERVICE_RECORDS,
+    suspensions: SUSPENSIONS,
+  };
+
+  const pdfText = await pdfTextOf(
+    await exportEmployeeListPDF(EMPLOYEES, "full", {
+      save: false,
+      templateBytes: TEMPLATE_BYTES,
+      serviceTemplateBytes: SERVICE_RECORD_TEMPLATE_BYTES,
+      ...related,
+    }),
+  );
+
+  const xlsxText = workbookText(
+    XLSX.read(await buildFullEmployeeDataXLSX(EMPLOYEES, related, XLSX_OPTIONS), {
+      type: "array",
+    }),
+  );
+
+  for (const label of INTERNAL_FIELDS) {
+    assert.ok(!pdfText.includes(label), `${label} must not appear in the PDF`);
+    assert.ok(!xlsxText.includes(label), `${label} must not appear in the XLSX`);
+  }
 });
 
 test("an empty export says so instead of writing a blank document", () => {
