@@ -17,7 +17,7 @@ import {
   NO_SERVICE_RECORD,
 } from "../utils/serviceRecord";
 import { cleanDisplayLabel, formatEmployeeName, employeeNameSortKey } from "../utils/display";
-import { showError, showSuccess } from "../utils/toast";
+import { showError, showSuccess, showWarning } from "../utils/toast";
 import { buildExportCategories } from "../utils/exportCategories";
 import { previewSignature } from "../utils/employeeSelection";
 import { nextSortConfig, sortDirectionConfig } from "../utils/tableSort";
@@ -300,8 +300,8 @@ export default function EmployeesPage() {
         next.delete(employeeId);
         return next;
       });
-    } catch (err) {
-      showError(`Failed to archive employee: ${err.message}`, { key: "employee-archive" });
+    } catch {
+      showError("Could not move the employee to the Trash Bin. Please try again.", { key: "employee-delete" });
     } finally {
       setDeletingIds((prev) => {
         const next = new Set(prev);
@@ -339,8 +339,8 @@ export default function EmployeesPage() {
       });
 
       showSuccess("Employee moved to the Archive.", { key: "employee-archive" });
-    } catch (err) {
-      showError(`Failed to archive employee: ${err.message}`, { key: "employee-archive" });
+    } catch {
+      showError("Could not move the employee to the Archive. Please try again.", { key: "employee-archive" });
     } finally {
       setDeletingIds((prev) => {
         const next = new Set(prev);
@@ -399,14 +399,16 @@ export default function EmployeesPage() {
 
     setArchivingSelected(false);
 
-    if (failedIds.length > 0) {
-      showError(
-        `${archivedIds.length} archived, ${failedIds.length} could not be processed.`,
+    if (failedIds.length > 0 && archivedIds.length > 0) {
+      showWarning(
+        `${archivedIds.length} ${archivedIds.length === 1 ? "employee archived" : "employees archived"}; ${failedIds.length} could not be archived.`,
         { key: "employee-archive" },
       );
+    } else if (failedIds.length > 0) {
+      showError("Could not archive the selected employees. Please try again.", { key: "employee-archive" });
     } else {
       showSuccess(
-        `${archivedIds.length} ${archivedIds.length === 1 ? "employee has" : "employees have"} been moved to the Archive.`,
+        `${archivedIds.length} ${archivedIds.length === 1 ? "employee" : "employees"} moved to the Archive.`,
         { key: "employee-archive" },
       );
     }
@@ -452,14 +454,16 @@ export default function EmployeesPage() {
 
     setArchivingSelected(false);
 
-    if (failedIds.length > 0) {
-      showError(
-        `${deletedIds.length} moved, ${failedIds.length} could not be processed.`,
+    if (failedIds.length > 0 && deletedIds.length > 0) {
+      showWarning(
+        `${deletedIds.length} ${deletedIds.length === 1 ? "employee moved" : "employees moved"} to the Trash Bin; ${failedIds.length} could not be moved.`,
         { key: "employee-delete" },
       );
+    } else if (failedIds.length > 0) {
+      showError("Could not move the selected employees to the Trash Bin. Please try again.", { key: "employee-delete" });
     } else {
       showSuccess(
-        `${deletedIds.length} ${deletedIds.length === 1 ? "employee has" : "employees have"} been moved to the Trash Bin.`,
+        `${deletedIds.length} ${deletedIds.length === 1 ? "employee" : "employees"} moved to the Trash Bin.`,
         { key: "employee-delete" },
       );
     }
@@ -842,8 +846,7 @@ export default function EmployeesPage() {
       return fileContent;
     } catch (error) {
       console.error("Export failed:", error);
-      showError("Unable to export. Please try again.", { key: "export" });
-      return null;
+      throw error;
     }
   };
 
@@ -889,7 +892,7 @@ export default function EmployeesPage() {
 
   const openExportPreview = (categoryId) => {
     if (scopeEmployees.length === 0) {
-      showError("No employee data available for export.", { key: "export" });
+      showError("No employee data is available to export.", { key: "export" });
       return;
     }
 
@@ -1007,22 +1010,24 @@ export default function EmployeesPage() {
       const { employee, records } = await serviceRecordOf();
 
       if (format === "pdf") {
-        exportEmployeeServiceRecordsPDF(employee, records, {
-          details: serviceRecordDetails,
-        });
-      } else if (format === "xlsx") {
-        exportEmployeeServiceRecordsXLSX(employee, records, {
+        return await exportEmployeeServiceRecordsPDF(employee, records, {
           details: serviceRecordDetails,
         });
       }
-      return;
+      if (format === "xlsx") {
+        return await exportEmployeeServiceRecordsXLSX(employee, records, {
+          details: serviceRecordDetails,
+        });
+      }
+      return null;
     }
 
     const variant = exportPreview?.categoryId === "full" ? "full" : "core";
     const list =
       variant === "full" ? selectedExportEmployees : scopeEmployees;
 
-    await handleExport(variant, format, list);
+    const result = await handleExport(variant, format, list);
+    return result ? { exported: true } : null;
   };
 
   // The export menu: three categories, each expanding into its formats.
@@ -1056,6 +1061,7 @@ export default function EmployeesPage() {
 
     try {
       const blob = await exportEmployeeProfilePDF(employee, related);
+      if (!blob) return;
 
       await logEmployeeExport({
         exportType: "Individual Employee Data — Employee Profile",
@@ -1074,12 +1080,10 @@ export default function EmployeesPage() {
         fileBlob: blob,
       });
 
-      showSuccess(`${employee.full_name || "Employee"} export ready.`, {
-        key: "export",
-      });
+      showSuccess("Employee data exported successfully.", { key: "export" });
     } catch (error) {
       console.error("Export failed:", error);
-      showError("Unable to export. Please try again.", { key: "export" });
+      showError("Could not export employee data. Please try again.", { key: "export" });
     }
   };
 

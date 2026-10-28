@@ -50,8 +50,12 @@ export default function ConfirmDialog({
   icon,
   onConfirm,
   onCancel,
+  // Optional extra content (e.g. a removal-reason textarea) rendered between
+  // the message and the action buttons. Unused by every existing caller.
+  children,
 }) {
   const cancelRef = useRef(null);
+  const modalRef = useRef(null);
   const countdownReady = useConfirmCountdown(open);
 
   const handleConfirm = () => {
@@ -59,14 +63,25 @@ export default function ConfirmDialog({
     onConfirm?.();
   };
 
-  // Keyboard support: Escape acts as Cancel (suppressed while busy so an
-  // in-flight request can't be dismissed mid-submission), and focus moves
-  // to the Cancel button on open — the least destructive action — so Enter
-  // can't accidentally fire the confirm and Tab starts from a sane spot.
+  // Focus once when the dialog opens. Prefer a caller-provided auto-focused
+  // field (such as the suspension-removal reason), then fall back to Cancel.
+  // This must not depend on callbacks: callers may pass inline handlers which
+  // change identity after every keystroke and would otherwise steal focus.
   useEffect(() => {
     if (!open) return undefined;
 
-    cancelRef.current?.focus?.();
+    const initialFocusTarget =
+      modalRef.current?.querySelector("[autofocus]") || cancelRef.current;
+    initialFocusTarget?.focus?.();
+
+    return undefined;
+  }, [open]);
+
+  // Escape acts as Cancel (suppressed while busy so an in-flight request
+  // can't be dismissed mid-submission). This handler may be refreshed when
+  // callbacks/state change, but it must never reset the user's current focus.
+  useEffect(() => {
+    if (!open) return undefined;
 
     const handleKeyDown = (event) => {
       if (event.key === "Escape" && !busy) onCancel?.();
@@ -84,6 +99,7 @@ export default function ConfirmDialog({
   return createPortal(
     <div className="confirm-overlay" onMouseDown={onCancel}>
       <div
+        ref={modalRef}
         className="confirm-modal"
         role="dialog"
         aria-modal="true"
@@ -103,6 +119,8 @@ export default function ConfirmDialog({
         </div>
 
         {message && <p className="confirm-message">{message}</p>}
+
+        {children}
 
         <div className="confirm-actions">
           <button

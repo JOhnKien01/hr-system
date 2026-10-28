@@ -45,9 +45,12 @@ export async function verifyEmail({ email, code }) {
   return response.json();
 }
 
-export async function login({ email, password }) {
+export async function login({ email, password, rememberMe = false }) {
   if (!API_URL) throw new Error("API URL is not configured.");
-  const response = await fetchWithTimeout(LOGIN_URL, jsonOptions({ email: email.trim().toLowerCase(), password }));
+  const response = await fetchWithTimeout(
+    LOGIN_URL,
+    jsonOptions({ email: email.trim().toLowerCase(), password, rememberMe: Boolean(rememberMe) }),
+  );
   if (response.status === 403) {
     // Keep the server's code (EMAIL_NOT_VERIFIED / ACCOUNT_DISABLED) so the
     // page can offer the resend + verification screen.
@@ -82,17 +85,30 @@ export async function logout() {
     /* backend down — still drop the local actor so the UI signs out */
   }
   setActor(null);
+  // The server session is gone; a cached /me answer must never outlive it.
+  meCache = { user: null, at: 0 };
 }
 
 // Distinguishes "definitively not signed in" (null, e.g. 401) from "can't
 // tell" (throw, e.g. the backend is down / the network is gone) — a transport
 // failure must never read as a logout, or the guards would bounce every user
 // back to the login page during any backend outage.
+//
+// Positive answers are cached for a few seconds so the login → dashboard
+// transition and route-guard mounts don't each re-ask /me (the guards run one
+// after another within the same page load). Only 200 answers are cached: a
+// 401 or a transport failure must always re-check. logout() clears it.
+const ME_CACHE_MS = 10 * 1000;
+let meCache = { user: null, at: 0 };
+
 export async function getMe() {
   if (!API_URL) return null;
+  if (meCache.user && Date.now() - meCache.at < ME_CACHE_MS) return meCache.user;
   const response = await fetchWithTimeout(ME_URL, { credentials: "include" });
   if (!response.ok) return null;
-  return response.json();
+  const user = await response.json();
+  meCache = { user, at: Date.now() };
+  return user;
 }
 
 // Re-checks the signed-in account's password before a sensitive change (the

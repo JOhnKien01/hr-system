@@ -281,7 +281,7 @@ export default function ContractServiceAddForm({
 
       // The backend confirmed the create - the list reloads and a compact
       // toast reports the result.
-      showSuccess("Contract of Service record added.", { key: "contract-add" });
+      showSuccess("Contract of Service record added successfully.", { key: "contract-add" });
       onSubmit();
     } catch (err) {
       setAttempted(true);

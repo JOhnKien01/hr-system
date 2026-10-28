@@ -132,7 +132,10 @@ passport.serializeUser((user, done) => {
 passport.deserializeUser(async (id, done) => {
   try {
     const [rows] = await pool.execute('SELECT * FROM users WHERE id = ?', [id]);
-    if (rows.length === 0) return done(null, false);
+    // A session must die the moment the account is no longer active —
+    // deactivation is server-side revocation for every live session of
+    // that account (the next request any of them makes gets a 401).
+    if (rows.length === 0 || rows[0].status !== 'active') return done(null, false);
     done(null, rows[0]);
   } catch (err) {
     done(err);
@@ -575,7 +578,18 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     }
 
     await establishSession(req, res, user);
-    log.info('login_ok', { id: user.id });
+
+    // Remember me decides the cookie LIFETIME only (never what the session
+    // can access): unchecked -> browser-session cookie (no Expires, gone
+    // when the browser closes); checked -> the default persistent 7-day
+    // cookie. The change is safe after logIn because the Set-Cookie header
+    // is built from the session's cookie state when the response is sent,
+    // and express-session ignores cookie-only changes when re-saving.
+    if (req.body?.rememberMe !== true) {
+      req.session.cookie.maxAge = null;
+    }
+
+    log.info('login_ok', { id: user.id, rememberMe: req.body?.rememberMe === true });
 
     // The session cookie is host-scoped and SameSite=Lax, so a page served
     // from a DIFFERENT host than the API (the app on one machine, the API on

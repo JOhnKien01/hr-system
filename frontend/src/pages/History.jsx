@@ -36,7 +36,7 @@ import {
   exportRecordListPDF,
 } from "../utils/recordListExport";
 import { buildHistoryLogColumns } from "../utils/historyLogColumns";
-import { showError, showSuccess } from "../utils/toast";
+import { showError, showInfo, showSuccess } from "../utils/toast";
 import "../styles/pages/History.css";
 
 const PAGE_SIZE = 10;
@@ -550,13 +550,20 @@ export default function History() {
   const confirmCleanup = async (scope) => {
     setCleaningUp(true);
     try {
-      await purgeHistory(scope);
+      const result = await purgeHistory(scope);
       setShowCleanupDialog(false);
       setRefreshKey((key) => key + 1);
       setLoading(true);
-      showSuccess("History cleaned up.", { key: "history-cleanup" });
-    } catch (err) {
-      showError(`Cleanup failed: ${err.message}`, { key: "history-cleanup" });
+      if (result.purged > 0) {
+        showSuccess(
+          `${result.purged} ${result.purged === 1 ? "History record" : "History records"} deleted successfully.`,
+          { key: "history-cleanup" },
+        );
+      } else {
+        showInfo("No matching History records were found to delete.", { key: "history-cleanup" });
+      }
+    } catch {
+      showError("Could not delete the selected History records. Please try again.", { key: "history-cleanup" });
     } finally {
       setCleaningUp(false);
     }
@@ -691,10 +698,6 @@ export default function History() {
           <div className="history-heading">
             <p className="history-kicker">Audit &amp; Monitoring Register</p>
             <h1 className="history-page-title">History Logs</h1>
-            <p className="history-page-subtitle">
-              Authoritative record of system activity and employee record
-              changes, listed newest first.
-            </p>
           </div>
 
           <div className="history-page-actions">

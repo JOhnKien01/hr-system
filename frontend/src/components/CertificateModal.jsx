@@ -151,7 +151,7 @@ export default function CertificateModal({ employeeId, initialValues, onClose })
       blob = await buildCOE(values);
     } catch (error) {
       console.error("COE generation failed:", error);
-      showError("Unable to generate the certificate. Please try again.", {
+      showError("Could not generate the Certificate of Employment. Please try again.", {
         key: "certificate",
       });
       setIsDownloading(false);
@@ -194,7 +194,7 @@ export default function CertificateModal({ employeeId, initialValues, onClose })
     } catch (error) {
       console.error("COE save failed:", error);
       showError(
-        `Unable to save the certificate to Certificate History: ${error.message}`,
+        "Could not save the Certificate of Employment to Certificate History. Please try again.",
         { key: "certificate" },
       );
     } finally {

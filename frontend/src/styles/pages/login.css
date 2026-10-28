@@ -364,8 +364,46 @@
 
 
 /* ==========================================
+   REMEMBER ME
+   ========================================== */
+
+.login-remember {
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    font-size: 14px;
+
+    color: var(--text-primary) !important;
+
+    cursor: pointer;
+
+    user-select: none;
+
+    white-space: nowrap;
+}
+
+
+.login-remember input[type="checkbox"] {
+    width: 16px;
+
+    height: 16px;
+
+    margin: 0;
+
+    accent-color: var(--primary-color);
+
+    cursor: pointer;
+
+    flex-shrink: 0;
+}
+
+
+/* ==========================================
    FORGOT PASSWORD
-========================================== */
+   ========================================== */
 
 .login-forgot {
     font-size: 14px;

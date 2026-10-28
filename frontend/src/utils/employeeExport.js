@@ -416,7 +416,8 @@ export async function exportEmployeeListPDF(
   const blob = parts.length === 1 ? parts[0] : await mergePDFBlobs(parts);
 
   if (save) {
-    await savePDFBlob(blob, fileName);
+    const saved = await savePDFBlob(blob, fileName);
+    if (saved === false) return null;
   }
 
   return blob;
@@ -528,7 +529,8 @@ export async function exportEmployeeProfileAllDataPDF(
   const blob = await mergePDFBlobs([personal, serviceRecords, suspensions]);
 
   if (save) {
-    await savePDFBlob(blob, profileFileName(employee, "pdf"));
+    const saved = await savePDFBlob(blob, profileFileName(employee, "pdf"));
+    if (saved === false) return null;
   }
 
   return blob;
@@ -1305,7 +1307,8 @@ export async function exportEmployeeServiceRecordsPDF(
   );
 
   if (save) {
-    await savePDFBlob(blob, serviceRecordFileName(employee, "pdf"));
+    const saved = await savePDFBlob(blob, serviceRecordFileName(employee, "pdf"));
+    if (saved === false) return null;
   }
 
   return blob;
