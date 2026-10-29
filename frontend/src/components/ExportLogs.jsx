@@ -48,12 +48,8 @@ export default function ExportLogs({ employeeId }) {
   const [refreshing, setRefreshing] = useState(false);
 
   const [search, setSearch] = useState("");
-  const [exportType, setExportType] = useState("");
-  const [exportFormat, setExportFormat] = useState("");
   const [exportedBy, setExportedBy] = useState("");
-  const [status, setStatus] = useState("");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const [dateExported, setDateExported] = useState("");
   const [page, setPage] = useState(1);
 
   const [details, setDetails] = useState(null);
@@ -85,14 +81,6 @@ export default function ExportLogs({ employeeId }) {
     loadLogs();
   }, [loadLogs]);
 
-  const typeOptions = useMemo(
-    () => distinctValues(logs, (row) => row.export_type),
-    [logs],
-  );
-  const formatOptions = useMemo(
-    () => distinctValues(logs, (row) => row.export_format),
-    [logs],
-  );
   const actorOptions = useMemo(
     () => distinctValues(logs, (row) => row.exported_by),
     [logs],
@@ -102,23 +90,10 @@ export default function ExportLogs({ employeeId }) {
     () =>
       filterExportLogs(logs, {
         search,
-        exportType,
-        exportFormat,
         exportedBy,
-        status,
-        from: fromDate,
-        to: toDate,
+        date: dateExported,
       }),
-    [
-      logs,
-      search,
-      exportType,
-      exportFormat,
-      exportedBy,
-      status,
-      fromDate,
-      toDate,
-    ],
+    [logs, search, exportedBy, dateExported],
   );
 
   const {
@@ -129,24 +104,12 @@ export default function ExportLogs({ employeeId }) {
     lastResult,
   } = paginate(filteredLogs, page, AUDIT_PAGE_SIZE);
 
-  const hasFilters = Boolean(
-    search ||
-      exportType ||
-      exportFormat ||
-      exportedBy ||
-      status ||
-      fromDate ||
-      toDate,
-  );
+  const hasFilters = Boolean(search || exportedBy || dateExported);
 
   const clearFilters = () => {
     setSearch("");
-    setExportType("");
-    setExportFormat("");
     setExportedBy("");
-    setStatus("");
-    setFromDate("");
-    setToDate("");
+    setDateExported("");
     setPage(1);
   };
 
@@ -185,10 +148,6 @@ export default function ExportLogs({ employeeId }) {
         { label: "Exported By", value: details.exported_by },
         { label: "Export Type", value: details.export_type },
         { label: "Format", value: details.export_format },
-        {
-          label: "Status",
-          value: details.status === "success" ? "Successful" : "Failed",
-        },
         { label: "Employee Records", value: String(details.employee_count) },
         {
           label: "Data Included",
@@ -260,26 +219,6 @@ export default function ExportLogs({ employeeId }) {
           </label>
 
           <FilterDropdown
-            label="Export Type"
-            value={exportType}
-            onChange={(value) => {
-              setExportType(value);
-              setPage(1);
-            }}
-            options={typeOptions.map((value) => ({ value, label: value }))}
-          />
-
-          <FilterDropdown
-            label="Format"
-            value={exportFormat}
-            onChange={(value) => {
-              setExportFormat(value);
-              setPage(1);
-            }}
-            options={formatOptions.map((value) => ({ value, label: value }))}
-          />
-
-          <FilterDropdown
             label="Exported By"
             value={exportedBy}
             onChange={(value) => {
@@ -289,42 +228,16 @@ export default function ExportLogs({ employeeId }) {
             options={actorOptions.map((value) => ({ value, label: value }))}
           />
 
-          <FilterDropdown
-            label="Status"
-            value={status}
-            onChange={(value) => {
-              setStatus(value);
-              setPage(1);
-            }}
-            options={[
-              { value: "success", label: "Successful" },
-              { value: "failed", label: "Failed" },
-            ]}
-          />
-
           <label className="record-audit-date">
-            <span>From</span>
+            <span>Date Exported</span>
             <input
               type="date"
-              value={fromDate}
+              value={dateExported}
               onChange={(event) => {
-                setFromDate(event.target.value);
+                setDateExported(event.target.value);
                 setPage(1);
               }}
-              aria-label="Exports from"
-            />
-          </label>
-
-          <label className="record-audit-date">
-            <span>To</span>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(event) => {
-                setToDate(event.target.value);
-                setPage(1);
-              }}
-              aria-label="Exports until"
+              aria-label="Exports made on"
             />
           </label>
 
@@ -365,16 +278,13 @@ export default function ExportLogs({ employeeId }) {
         ) : (
           <>
             <div className="record-audit-table-wrapper">
-              <table className="record-audit-table record-audit-table-wide">
+              <table className="record-audit-table">
                 <thead>
                   <tr>
-                    <th>Date and Time</th>
+                    <th>Exported Data</th>
                     <th>Exported By</th>
-                    <th>Export Type</th>
-                    <th>Employee Records</th>
-                    <th>Data Included</th>
-                    <th>Format</th>
-                    <th>Status</th>
+                    <th>Date Exported</th>
+                    <th>Employees Included</th>
                     <th className="record-audit-actions-head">Actions</th>
                   </tr>
                 </thead>
@@ -382,13 +292,19 @@ export default function ExportLogs({ employeeId }) {
                 <tbody>
                   {pageItems.map((log) => (
                     <tr key={log.export_log_id}>
-                      <td>{formatAuditTimestamp(log.exported_at)}</td>
-                      <td>{log.exported_by}</td>
                       <td>
                         <span className="record-audit-primary">
                           {log.export_type}
                         </span>
+                        <span
+                          className="record-audit-mono record-audit-subtext"
+                          title={log.file_name}
+                        >
+                          {log.file_name || "File not retained"}
+                        </span>
                       </td>
+                      <td>{log.exported_by}</td>
+                      <td>{formatAuditTimestamp(log.exported_at)}</td>
                       <td>
                         <span className="record-audit-count-cell">
                           {log.employee_count}
@@ -398,32 +314,6 @@ export default function ExportLogs({ employeeId }) {
                           title={employeeSummaryTitle(log.employees)}
                         >
                           {employeeSummary(log.employees)}
-                        </span>
-                      </td>
-                      <td>
-                        <span
-                          className="record-audit-subtext"
-                          title={(log.data_included || []).join(", ")}
-                        >
-                          {(log.data_included || []).length > 0
-                            ? `${log.data_included.slice(0, 2).join(", ")}${
-                                log.data_included.length > 2
-                                  ? ` +${log.data_included.length - 2} more`
-                                  : ""
-                              }`
-                            : "—"}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="record-audit-format">
-                          {log.export_format}
-                        </span>
-                      </td>
-                      <td>
-                        <span
-                          className={`record-audit-status record-audit-status-${log.status}`}
-                        >
-                          {log.status === "success" ? "Successful" : "Failed"}
                         </span>
                       </td>
                       <td>

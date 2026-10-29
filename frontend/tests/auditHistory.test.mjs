@@ -90,14 +90,7 @@ test("certificate search matches type, reference, actor, name and filename", () 
   );
 });
 
-test("certificate filters combine type, actor and inclusive date range", () => {
-  assert.deepEqual(
-    filterCertificates(CERTIFICATES, { certificateType: "Certificate of Employment" }).map(
-      (row) => row.certificate_id,
-    ),
-    [1],
-  );
-
+test("certificate filters combine actor, search and inclusive date range", () => {
   assert.deepEqual(
     filterCertificates(CERTIFICATES, {
       from: "2026-10-27",
@@ -106,15 +99,20 @@ test("certificate filters combine type, actor and inclusive date range", () => {
     [2],
   );
 
+  assert.deepEqual(
+    filterCertificates(CERTIFICATES, { search: "employment" }).map((row) => row.certificate_id),
+    [1],
+  );
+
   assert.equal(
     filterCertificates(CERTIFICATES, { generatedBy: "nobody@example.com" }).length,
     0,
   );
 });
 
-test("export log filters cover format, status, actor and employee names", () => {
+test("export log filters cover date, actor and employee names", () => {
   assert.deepEqual(
-    filterExportLogs(EXPORT_LOGS, { exportFormat: "XLSX" }).map(
+    filterExportLogs(EXPORT_LOGS, { date: "2026-10-27" }).map(
       (row) => row.export_log_id,
     ),
     [11],
@@ -127,7 +125,13 @@ test("export log filters cover format, status, actor and employee names", () => 
     [10],
   );
 
-  assert.equal(filterExportLogs(EXPORT_LOGS, { status: "failed" }).length, 0);
+  assert.deepEqual(
+    filterExportLogs(EXPORT_LOGS, { search: ".xlsx" }).map(
+      (row) => row.export_log_id,
+    ),
+    [11],
+  );
+
   assert.equal(
     filterExportLogs(EXPORT_LOGS, { exportedBy: "peter@example.com" }).length,
     1,
