@@ -53,6 +53,99 @@ import ExportPreviewModal from "../components/ExportPreviewModal";
 
 import "../styles/pages/Dashboard.css";
 
+// Month names — BirthdayCalendar parses this exact format ("October 15").
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+// Parses a personnel DOB ("YYYY-MM-DD...") into a birthday card
+// { id, name, position, month, day }. Feb 29 clamps to the month's length
+// (leap-year birthdays celebrate on Feb 28 in non-leap years), mirroring the
+// SQL that used to ask for LEAST/Day-of-last-day. Returns null without a
+// usable DOB or id.
+const toBirthday = (person) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(person.date_of_birth || "").slice(0, 10));
+  if (!match || person.employee_id == null) return null;
+  const daysInMonth = new Date(Number(match[1]), Number(match[2]), 0).getDate();
+  return {
+    id: person.employee_id,
+    name: person.full_name || `${person.first_name || ""} ${person.last_name || ""}`.trim(),
+    // Official rows carry the plantilla position; COS/JO rows their type name.
+    position: person.position_title || person.employment_status_name || "—",
+    month: Number(match[2]) - 1,
+    day: Math.min(Number(match[3]), daysInMonth),
+  };
+};
+
+// Filters the roster to the birthdays of the selected period. Windows bound
+// the NEXT occurrence (birthdays recur annually, so "all" and "year" differ
+// at person level only for months that already passed this year), mirroring
+// the promotions filter's SQL windows: month = today through the end of the
+// current month, year = today through Dec 31 of this year, all = everyone.
+const filterBirthdays = (people, period) => {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const nextYearStart = new Date(now.getFullYear() + 1, 0, 1);
+
+  return people
+    .map(toBirthday)
+    .filter(Boolean)
+    // A person holding both an official and a contract row lands on both
+    // rosters — one birthday per person.
+    .filter(((seenIds) => (birthday) =>
+      seenIds.has(birthday.id) ? false : (seenIds.add(birthday.id), true))(new Set()))
+    .map((birthday) => {
+      const thisYear = new Date(now.getFullYear(), birthday.month, birthday.day);
+      const next =
+        thisYear >= today
+          ? thisYear
+          : new Date(now.getFullYear() + 1, birthday.month, birthday.day);
+      return { ...birthday, next };
+    })
+    .filter(({ next }) =>
+      period === "all"
+        ? next >= today
+        : next >= today && next < (period === "month" ? nextMonthStart : nextYearStart),
+    )
+    .sort(
+      (a, b) =>
+        a.next - b.next ||
+        String(a.name).localeCompare(String(b.name)),
+    )
+    .map(({ id, name, position, month, day }) => ({
+      id, name, position, sex: null, month,
+      date: `${MONTH_NAMES[month]} ${day}`,
+    }));
+};
+
+// Recent birthdays: employees whose birthday fell in the past 3 months.
+const recentBirthdaysFrom = (people) => {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate());
+  return people
+    .map(toBirthday)
+    .filter(Boolean)
+    .filter(((seenIds) => (birthday) =>
+      seenIds.has(birthday.id) ? false : (seenIds.add(birthday.id), true))(new Set()))
+    .map((birthday) => {
+      const thisYear = new Date(now.getFullYear(), birthday.month, birthday.day);
+      const last =
+        thisYear < today
+          ? thisYear
+          : new Date(now.getFullYear() - 1, birthday.month, birthday.day);
+      return { ...birthday, last };
+    })
+    .filter(({ last }) => last >= threeMonthsAgo && last < today)
+    .sort((a, b) => b.last - a.last || String(a.name).localeCompare(String(b.name)))
+    .map(({ id, name, position, month, day }) => ({
+      id, name, position, sex: null, month,
+      date: `${MONTH_NAMES[month]} ${day}`,
+    }));
+};
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const recentPromotionsRef = useRef(null);
@@ -75,8 +168,17 @@ export default function Dashboard() {
   // Contract of Service / Job Order list — feeds the COS population graph.
   const [contractEmployees, setContractEmployees] = useState([]);
   const [upcomingBirthdays, setUpcomingBirthdays] = useState([]);
+  const [allBirthdays, setAllBirthdays] = useState([]);
+  const [recentBirthdays, setRecentBirthdays] = useState([]);
   const [recentPromotions, setRecentPromotions] = useState([]);
   const [retirementMonitoring, setRetirementMonitoring] = useState([]);
+
+  const [birthdaysLoading, setBirthdaysLoading] = useState(false);
+  const [birthdaysError, setBirthdaysError] = useState(null);
+
+  // Export-only: when set (0-11), the report prints only that month's
+  // birthdays instead of the dashboard's period-filtered list.
+  const [birthdayExportMonth, setBirthdayExportMonth] = useState(null);
 
   // Recent-Promotions period filter. Server-side windows vs the real current
   // calendar, so a month/year rollover is picked up by the 30s auto-refresh
@@ -202,7 +304,8 @@ export default function Dashboard() {
       setEmployeeStatus(data.employeeStatus ?? []);
       setGender(data.gender ?? []);
       if (contracts) setContractEmployees(contracts);
-      setUpcomingBirthdays(data.upcomingBirthdays);
+      // upcomingBirthdays is NOT set here: the card is period-filtered and
+      // loads its own data via loadBirthdays; the stats snapshot would clobber.
       setRetirementMonitoring(data.retirementMonitoring ?? []);
 
       if (!silent) setError(null);
@@ -246,13 +349,56 @@ export default function Dashboard() {
     loadPromotions();
   }, [loadPromotions]);
 
+  // The Upcoming-Birthdays card shows the current year by default. Frontend-
+  // only: the rosters already carry date_of_birth (Official page list +
+  // active COS/JO), so the card filters them client-side.
+  const loadBirthdays = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setBirthdaysLoading(true);
+    try {
+      const [officials, contracts] = await Promise.all([
+        getAllEmployees(),
+        getContractEmployees(),
+      ]);
+      const combined = [...officials, ...contracts];
+      setUpcomingBirthdays(filterBirthdays(combined, "year"));
+      setAllBirthdays(
+        combined
+          .map(toBirthday)
+          .filter(Boolean)
+          .filter(((seenIds) => (birthday) =>
+            seenIds.has(birthday.id) ? false : (seenIds.add(birthday.id), true))(new Set()))
+          .sort((a, b) => a.month - b.month || a.day - b.day)
+          .map(({ id, name, position, month, day }) => ({
+            id, name, position, sex: null, month,
+            date: `${MONTH_NAMES[month]} ${day}`,
+          })),
+      );
+      setRecentBirthdays(recentBirthdaysFrom(combined));
+      setBirthdaysError(null);
+    } catch (err) {
+      if (!silent) {
+        console.error("Upcoming birthdays loading error:", err);
+        setBirthdaysError(err);
+      }
+    } finally {
+      if (!silent) setBirthdaysLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadBirthdays();
+  }, [loadBirthdays]);
+
   // Auto-refresh in the background (30s) without flashing the loader. Both
-  // polls run together: the 30s tick also re-evaluates the promotions window
-  // against the current date, so a month/year rollover shows up on its own.
+  // polls run together: the 30s tick also re-evaluates the promotions and
+  // birthdays windows against the current date, so a month/year rollover
+  // shows up on its own.
   const isRefreshing = useAutoRefresh(() => {
     const poll = [
       loadDashboard({ silent: true }),
       loadPromotions({ silent: true }),
+      loadBirthdays({ silent: true }),
     ];
     return Promise.allSettled(poll);
   });
@@ -380,6 +526,9 @@ export default function Dashboard() {
     cosJoRows: cosJoDonutRows,
     recentPromotions,
     upcomingBirthdays,
+    allBirthdays,
+    recentBirthdays,
+    birthdayExportMonth,
     retirement: {
       rows: retirementView?.rows ?? buildRetirementRows(retirementMonitoring),
       tabLabel: retirementView?.tabLabel ?? "All",
@@ -407,6 +556,7 @@ export default function Dashboard() {
     cosJoDonutRows.length,
     recentPromotions.length,
     upcomingBirthdays.length,
+    birthdayExportMonth,
     retirementView?.rows?.length ?? 0,
     retirementView?.tabLabel ?? "All",
     retirementView?.search ?? "",
@@ -674,7 +824,17 @@ export default function Dashboard() {
                 <div className="card-header">
                   <h3>Upcoming Birthdays</h3>
                 </div>
-                <BirthdayCalendar birthdays={upcomingBirthdays} />
+                {birthdaysLoading ? (
+                  <LoadStateMessage variant="loading" title="Loading birthdays..." />
+                ) : birthdaysError ? (
+                  <LoadStateMessage
+                    variant="error"
+                    title="Couldn't load birthdays"
+                    detail={birthdaysError}
+                  />
+                ) : (
+                  <BirthdayCalendar birthdays={upcomingBirthdays} />
+                )}
               </div>
 
               <div className="dashboard-card">
@@ -822,6 +982,8 @@ export default function Dashboard() {
                   : null,
           }}
           previewKey={exportPreviewKey}
+          birthdayMonth={birthdayExportMonth}
+          onBirthdayMonthChange={setBirthdayExportMonth}
           onClose={() => setExportPreviewOpen(false)}
         />
       )}

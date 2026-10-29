@@ -392,10 +392,19 @@ export function buildOverviewReport(
   const cosJoRows = state.cosJoRows || [];
   const recentPromotions = state.recentPromotions || [];
   const upcomingBirthdays = state.upcomingBirthdays || [];
+  const allBirthdays = state.allBirthdays || [];
+  const recentBirthdays = state.recentBirthdays || [];
+  const birthdayExportMonth =
+    typeof state.birthdayExportMonth === "number" ? state.birthdayExportMonth : null;
   const retirement = state.retirement || {};
   const retirementRows = retirement.rows || [];
   const vacancies = state.vacantPositions || [];
+  const currentMonth = now.getMonth();
 
+  const monthOf = (birthday) =>
+    typeof birthday?.month === "number"
+      ? birthday.month
+      : MONTHS.indexOf(String(birthday?.date || "").split(" ")[0]);
   const statusTotal = employeeStatus.reduce(
     (sum, item) => sum + count(item.count),
     0,
@@ -629,22 +638,106 @@ export function buildOverviewReport(
       emptyText: "No recent promotions.",
     },
 
-    // D. Upcoming birthdays — the month the card opens on.
-    {
-      when: ["birthdays"],
-      kind: "table",
-      band: true,
-      title: "Upcoming Birthdays",
-      note: `${MONTHS[now.getMonth()]} ${now.getFullYear()}`,
-      headers: ["Employee", "Position", "Date"],
-      colWeights: [38, 42, 20],
-      rows: upcomingBirthdays.map((birthday) => [
-        birthday.name || "—",
-        birthday.position || "—",
-        birthday.date || "—",
-      ]),
-      emptyText: "No upcoming birthdays.",
-    },
+    // D. Birthdays. When a specific month is chosen in the export dialog, only
+    // that month's birthdays are printed; otherwise the dashboard's
+    // period-filtered list (sorted so the current month comes first) plus a
+    // "Recent Birthdays" block for the past 3 months.
+    ...(birthdayExportMonth !== null
+      ? [
+          {
+            when: ["birthdays"],
+            kind: "table",
+            band: true,
+            title: `${MONTHS[birthdayExportMonth]} Birthdays`,
+            note: `${MONTHS[birthdayExportMonth]} ${now.getFullYear()}`,
+            headers: ["Employee", "Position", "Date"],
+            colWeights: [38, 42, 20],
+            rows: allBirthdays
+              .filter((birthday) => monthOf(birthday) === birthdayExportMonth)
+              .sort((a, b) => {
+                const da = Number(String(a.date || "").split(" ")[1]) || 0;
+                const db = Number(String(b.date || "").split(" ")[1]) || 0;
+                return da - db || String(a.name).localeCompare(String(b.name));
+              })
+              .map((birthday) => [
+                birthday.name || "—",
+                birthday.position || "—",
+                birthday.date || "—",
+              ]),
+            emptyText: "No birthdays in this month.",
+          },
+        ]
+      : [
+          ...(() => {
+            const groups = new Map();
+            for (const birthday of upcomingBirthdays) {
+              const m = monthOf(birthday);
+              if (!groups.has(m)) groups.set(m, []);
+              groups.get(m).push(birthday);
+            }
+            if (groups.size === 0) {
+              return [
+                {
+                  when: ["birthdays"],
+                  kind: "table",
+                  band: true,
+                  title: "Upcoming Birthdays",
+                  note: `${MONTHS[currentMonth]} ${now.getFullYear()}`,
+                  headers: ["Employee", "Position", "Date"],
+                  colWeights: [38, 42, 20],
+                  rows: [],
+                  emptyText: "No upcoming birthdays.",
+                },
+              ];
+            }
+            const sortedMonths = [...groups.keys()].sort(
+              (a, b) =>
+                ((a - currentMonth + 12) % 12) - ((b - currentMonth + 12) % 12),
+            );
+            return sortedMonths.map((m) => ({
+              when: ["birthdays"],
+              kind: "table",
+              band: true,
+              title: `${MONTHS[m]} Birthdays`,
+              note: `${MONTHS[m]} ${now.getFullYear()}`,
+              headers: ["Employee", "Position", "Date"],
+              colWeights: [38, 42, 20],
+              rows: groups
+                .get(m)
+                .slice()
+                .sort((a, b) => {
+                  const da = Number(String(a.date || "").split(" ")[1]) || 0;
+                  const db = Number(String(b.date || "").split(" ")[1]) || 0;
+                  return da - db || String(a.name || "").localeCompare(String(b.name || ""));
+                })
+                .map((birthday) => [
+                  birthday.name || "—",
+                  birthday.position || "—",
+                  birthday.date || "—",
+                ]),
+              emptyText: "No birthdays in this month.",
+            }));
+          })(),
+          ...(recentBirthdays.length > 0
+            ? [
+                {
+                  when: ["birthdays"],
+                  kind: "table",
+                  band: true,
+                  title: "Recent Birthdays",
+                  note: "Past 3 months",
+                  headers: ["Employee", "Position", "Date"],
+                  colWeights: [38, 42, 20],
+                  rows: recentBirthdays.map((birthday) => [
+                    birthday.name || "—",
+                    birthday.position || "—",
+                    birthday.date || "—",
+                  ]),
+                  emptyText: "No recent birthdays.",
+                },
+              ]
+            : []),
+        ]),
 
     // E. Employee population by sex.
     {
