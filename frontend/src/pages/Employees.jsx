@@ -37,14 +37,11 @@ import ExportMenu from "../components/ExportMenu";
 import ExportPreviewModal from "../components/ExportPreviewModal";
 
 import {
-  employeeListFileName,
   exportEmployeeListPDF,
   exportEmployeeProfileAllDataPDF,
   exportEmployeeServiceRecordsPDF,
   exportEmployeeDataOnlyXLSX,
-  profileFileName,
 } from "../utils/employeeExport";
-import { EXPORT_SECTIONS, logEmployeeExport } from "../utils/exportAudit";
 
 import {
   buildEmployeeDataOnlyXLSX,
@@ -775,7 +772,6 @@ export default function EmployeesPage() {
   const handleExport = async (variant, format, list = scopeEmployees) => {
     try {
       let fileContent = null;
-      let fileName = "";
 
       // Full Employee Data carries each employee's own Service Record and
       // Suspension history in BOTH formats — the same documents the profile
@@ -793,7 +789,6 @@ export default function EmployeesPage() {
           serviceRecords,
           suspensions,
         });
-        fileName = employeeListFileName(variant, "pdf");
       } else if (format === "xlsx") {
         const result =
           variant === "core"
@@ -805,43 +800,9 @@ export default function EmployeesPage() {
 
         if (!result) return null;
         fileContent = result.bytes;
-        fileName = result.fileName;
       }
 
       if (!fileContent) return null;
-
-      // What the file actually carried: the compact roster fields, or the
-      // profile's documents — every section of the full record plus each
-      // Service Record and Suspension history.
-      const sections =
-        variant === "core"
-          ? [
-              EXPORT_SECTIONS.roster,
-              EXPORT_SECTIONS.position,
-              EXPORT_SECTIONS.assignment,
-              EXPORT_SECTIONS.employment,
-            ]
-          : [
-              EXPORT_SECTIONS.personal,
-              EXPORT_SECTIONS.employment,
-              EXPORT_SECTIONS.position,
-              EXPORT_SECTIONS.assignment,
-              EXPORT_SECTIONS.career,
-              EXPORT_SECTIONS.service,
-              EXPORT_SECTIONS.suspension,
-            ];
-
-      await logEmployeeExport({
-        exportType:
-          variant === "core"
-            ? "Employee List — Employee Data Only"
-            : "Employee List — Full Employee Data",
-        format: format.toUpperCase(),
-        employees: list,
-        sections,
-        fileName,
-        fileBlob: fileContent,
-      });
 
       return fileContent;
     } catch (error) {
@@ -1062,22 +1023,8 @@ export default function EmployeesPage() {
     }
 
     try {
-      const blob = await exportEmployeeProfilePDF(employee, related);
+      const blob = await exportEmployeeProfileAllDataPDF(employee, related);
       if (!blob) return;
-
-      await logEmployeeExport({
-        exportType: "Individual Employee Data — All Data",
-        format: "PDF",
-        employees: [employee],
-        sections: [
-          EXPORT_SECTIONS.personal,
-          EXPORT_SECTIONS.plantilla,
-          EXPORT_SECTIONS.service,
-          EXPORT_SECTIONS.suspension,
-        ],
-        fileName: profileFileName(employee, "pdf"),
-        fileBlob: blob,
-      });
 
       showSuccess("Employee data exported successfully.", { key: "export" });
     } catch (error) {

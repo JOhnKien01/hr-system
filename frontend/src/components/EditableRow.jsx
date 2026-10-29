@@ -25,6 +25,9 @@ export default function EditableRow({
   onConfirm,
   onCancel,
   onEditorKeyDown,
+  // Historical (archived/trashed) profiles hide the pencil entirely so the
+  // stored values cannot be changed from this view.
+  readOnly = false,
   children,
 }) {
   return (
@@ -78,17 +81,19 @@ export default function EditableRow({
             {children}
           </span>
 
-          <button
-            type="button"
-            className="editable-row-pencil"
-            onClick={onActivate}
-            disabled={saving}
-            aria-label={`Edit ${label}`}
-            title={pencilLabel || `Edit ${label}`}
-            tabIndex={-1}
-          >
-            <Pencil size={13} strokeWidth={2.2} />
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              className="editable-row-pencil"
+              onClick={onActivate}
+              disabled={saving}
+              aria-label={`Edit ${label}`}
+              title={pencilLabel || `Edit ${label}`}
+              tabIndex={-1}
+            >
+              <Pencil size={13} strokeWidth={2.2} />
+            </button>
+          )}
         </span>
       )}
     </div>

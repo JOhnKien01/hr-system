@@ -83,9 +83,9 @@ app.use(session({
 app.use(passport.initialize());
 app.use(passport.session());
 
-// Certificate history / export logs store the generated document alongside
-// the audit row, so their requests carry base64 file content and parse their
-// own larger JSON bodies. Mounted before the global parser on purpose.
+// Certificate history stores the generated document alongside the audit row,
+// so its requests carry base64 file content and parse their own larger JSON
+// bodies. Mounted before the global parser on purpose.
 app.use('/api', auditHistoryRoutes);
 
 app.use(express.json());

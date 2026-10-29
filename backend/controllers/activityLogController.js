@@ -171,7 +171,10 @@ exports.createSystemLog = async (req, res) => {
     if (!action || !String(action).trim()) {
       return res.status(400).json({ error: 'action is required' });
     }
-    const actor = req.headers['x-actor'] || 'System';
+    const actor =
+      (req.user && (req.user.name || [req.user.first_name, req.user.last_name].filter(Boolean).join(' ') || req.user.email)) ||
+      req.headers['x-actor'] ||
+      'System';
     const [result] = await pool.query(
       'INSERT INTO system_log (performed_by, action, description) VALUES (?, ?, ?)',
       [String(actor).slice(0, 150), String(action).slice(0, 100), String(description || '').slice(0, 255)]

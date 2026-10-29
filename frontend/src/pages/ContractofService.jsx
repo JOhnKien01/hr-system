@@ -22,7 +22,6 @@ import {
   exportContractFullXLSX,
   exportContractListPDF,
 } from "../utils/employeeExport";
-import { EXPORT_SECTIONS, logEmployeeExport } from "../utils/exportAudit";
 import {
   buildRecordListRows,
   CONTRACT_LIST_COLUMNS,
@@ -477,19 +476,6 @@ export default function ContractOfService() {
         });
     if (!blob) return null;
 
-    await logEmployeeExport({
-      exportType: isFull
-        ? "Contract of Service List — Full Details"
-        : "Contract of Service List — Contract Data Only",
-      format: "PDF",
-      employees: sortedContracts,
-      sections: isFull
-        ? [EXPORT_SECTIONS.personal, EXPORT_SECTIONS.contract]
-        : [EXPORT_SECTIONS.roster, EXPORT_SECTIONS.contract],
-      fileName,
-      fileBlob: blob,
-    });
-
     return blob;
   };
 
@@ -507,23 +493,6 @@ export default function ContractOfService() {
       : await exportContractDataXLSX(sortedContracts);
 
     if (!result) return null;
-
-    await logEmployeeExport({
-      exportType: isFull
-        ? "Contract of Service List — Full Details"
-        : "Contract of Service List — Contract Data Only",
-      format: "XLSX",
-      employees: sortedContracts,
-      sections: isFull
-        ? [
-            EXPORT_SECTIONS.personal,
-            EXPORT_SECTIONS.contract,
-            EXPORT_SECTIONS.employment,
-          ]
-        : [EXPORT_SECTIONS.roster, EXPORT_SECTIONS.contract],
-      fileName: result.fileName,
-      fileBlob: result.bytes,
-    });
 
     return result;
   };

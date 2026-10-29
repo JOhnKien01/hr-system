@@ -401,37 +401,125 @@
 
 /* Column 1 — Plantilla Item Number */
 .archive-page-shell .employees-table colgroup .col-plantilla {
-  width: 15%;
+  width: 14%;
 }
 
 /* Column 2 — Position Title */
 .archive-page-shell .employees-table colgroup .col-position {
-  width: 20%;
+  width: 18%;
 }
 
 /* Column 3 — Full Name */
 .archive-page-shell .employees-table colgroup .col-name {
-  width: 17%;
+  width: 16%;
 }
 
 /* Column 4 — Operating Unit */
 .archive-page-shell .employees-table colgroup .col-opunit {
-  width: 15%;
+  width: 14%;
 }
 
 /* Column 5 — Place of Assignment */
 .archive-page-shell .employees-table colgroup .col-place {
-  width: 14%;
+  width: 13%;
 }
 
-/* Column 6 — Date Archived */
+/* Column 6 — Previous Assignment (date + status, stacked) */
+.archive-page-shell .employees-table colgroup .col-assignment {
+  width: 16%;
+}
+
+/* Column 7 — Date Archived (only when the date is not already
+   shown inside the Previous Assignment cell) */
 .archive-page-shell .employees-table colgroup .col-archived {
-  width: 10%;
+  width: 12%;
 }
 
-/* Column 7 — Restore button */
+/* Column 8 — Restore button */
 .archive-page-shell .employees-table colgroup .col-action {
   width: 7%;
+}
+
+/* ==========================================
+   PREVIOUS ASSIGNMENT CELL
+
+   The date and the status badge are two block-level rows in a
+   column flex layout — never absolute-positioned, so they can
+   not overlap. The header wraps on word boundaries inside the
+   column instead of spilling into its neighbours.
+========================================== */
+
+.archive-page-shell .employees-table .employee-assignment-header {
+  white-space: normal;
+
+  overflow-wrap: break-word;
+  word-break: normal;
+
+  line-height: 1.25;
+
+  vertical-align: middle;
+}
+
+.archive-page-shell .employees-table .employee-assignment-header .employee-th-content,
+.archive-page-shell .employees-table .employee-assignment-header .employee-th-label {
+  white-space: normal;
+
+  overflow-wrap: break-word;
+  word-break: normal;
+
+  line-height: 1.25;
+}
+
+.archive-page-shell .employees-table .employee-assignment-cell {
+  vertical-align: middle;
+}
+
+.previous-assignment-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  gap: 6px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.previous-assignment-date {
+  display: block;
+
+  white-space: nowrap;
+
+  font-size: 12.5px;
+  line-height: 1.35;
+
+  color: var(--text-secondary);
+}
+
+.previous-assignment-cell .plantilla-status-badge {
+  align-self: flex-start;
+
+  max-width: 100%;
+
+  line-height: 1.3;
+
+  /* A long status may wrap instead of spilling into the next column. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Below this width the fixed column widths would squeeze the date and
+   badge, so the table keeps its readable minimum and scrolls instead. */
+@media (max-width: 1280px) {
+  .archive-page-shell .archive-employees-container .employees-table,
+  .archive-page-shell .trash-employees-container .employees-table {
+    min-width: 1080px;
+  }
+
+  .archive-page-shell .archive-employees-container .employees-table-wrapper,
+  .archive-page-shell .trash-employees-container .employees-table-wrapper {
+    overflow-x: auto;
+  }
 }
 
 /* ==========================================

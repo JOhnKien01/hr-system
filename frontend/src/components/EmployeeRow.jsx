@@ -21,6 +21,7 @@ export default function EmployeeRow({
   onArchive,
   showSelection = false,
   selectionMode = false,
+  showStateDate = true,
 }) {
 
   const isArchive = variant === "archive";
@@ -32,8 +33,8 @@ export default function EmployeeRow({
   // ==========================================
   // OPEN EMPLOYEE PROFILE
   //
-  // Archive rows carry only a snapshot of the record, so they
-  // don't navigate to the profile page.
+  // Archived and trashed rows open the same profile page; it loads the
+  // historical record and switches to read-only mode.
   // ==========================================
 
   const handleRowClick = () => {
@@ -44,10 +45,6 @@ export default function EmployeeRow({
 
     if (selectionMode && onToggleSelect) {
       onToggleSelect(row.employee_id);
-      return;
-    }
-
-    if (isArchive || isTrash) {
       return;
     }
 
@@ -238,11 +235,13 @@ const handleProfileClick = (event) => {
               ? "employee-status-cell"
               : column.key === "sex"
               ? "employee-sex-cell"
+              : column.key === "plantilla_status"
+              ? "employee-assignment-cell"
               : undefined
           }
         >
 
-          {column.key === "full_name" && !isArchive && !isTrash ? (
+          {column.key === "full_name" ? (
             <button
               type="button"
               className="employee-name-link"
@@ -270,7 +269,7 @@ const handleProfileClick = (event) => {
           rows deleted before the state system existed).
       ======================================== */}
 
-      {(isArchive || isTrash) && (
+      {(isArchive || isTrash) && showStateDate && (
         <td>
           {formatInstantDate(
             isTrash ? row.trashed_at || row.deleted_at : row.archived_at,
