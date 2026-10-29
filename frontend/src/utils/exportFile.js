@@ -19,7 +19,7 @@ export function escapeCsv(value) {
  * `headers` may be empty when the rows already carry their own header
  * block (the CSV document template) — no blank line is written then.
  */
-export function downloadCSVFile(fileName, headers = [], rows = []) {
+export async function downloadCSVFile(fileName, headers = [], rows = []) {
   const lines = [
     ...(headers.length ? [headers.map(escapeCsv).join(",")] : []),
     ...rows.map((row) => row.map(escapeCsv).join(",")),
@@ -27,44 +27,59 @@ export function downloadCSVFile(fileName, headers = [], rows = []) {
 
   const csv = `\uFEFF${lines.join("\r\n")}`;
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  a.click();
-  URL.revokeObjectURL(url);
+  return saveBlobToFile(blob, fileName);
 }
 
-// Triggers a browser download of a PDF Blob. Opens a Save dialog so the
-// user can pick the folder/filename when the browser supports it, and
-// falls back to a plain download otherwise.
-export async function savePDFBlob(blob, fileName) {
-  const download = () => {
+// Saves `blob` to a user-chosen location when the File System Access API is
+// available, so cancellation (AbortError) can be detected reliably. Falls
+// back to a plain download otherwise. Returns one of:
+//   "saved"      - bytes were written to the chosen file
+//   "canceled"   - the user dismissed the save dialog
+//   "initiated"  - a standard download was triggered (completion unknown)
+//   "failed"     - writing the chosen file failed
+export async function saveBlobToFile(blob, fileName) {
+  if (typeof window === "undefined" || typeof window.showSaveFilePicker !== "function") {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = fileName;
+    a.download = fileName || "document";
+    document.body.appendChild(a);
     a.click();
+    a.remove();
     URL.revokeObjectURL(url);
-  };
-
-  if (typeof window.showSaveFilePicker !== "function") {
-    download();
-    return true;
+    return "initiated";
   }
+
+  let handle;
   try {
-    const handle = await window.showSaveFilePicker({
-      suggestedName: fileName,
-      types: [{ description: "PDF File", accept: { "application/pdf": [".pdf"] } }],
-    });
+    handle = await window.showSaveFilePicker({ suggestedName: fileName });
+  } catch (err) {
+    if (err && err.name === "AbortError") return "canceled";
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName || "document";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    return "initiated";
+  }
+
+  try {
     const writable = await handle.createWritable();
     await writable.write(blob);
     await writable.close();
+    return "saved";
   } catch (err) {
-    if (err && err.name === "AbortError") return false; // user cancelled the dialog
-    download(); // picker blocked/unsupported → normal download
+    if (err && err.name === "AbortError") return "canceled";
+    return "failed";
   }
-  return true;
+}
+
+// Triggers a browser download of a PDF Blob. Returns the save outcome.
+export async function savePDFBlob(blob, fileName) {
+  return saveBlobToFile(blob, fileName);
 }
 
 // Opens a Save dialog so the user can pick the folder/filename,
@@ -418,7 +433,7 @@ export async function drawReportPDF({
   if (!save) return blob;
 
   const saved = await savePDFDocument(doc, fileName);
-  if (saved === false) return null;
+  if (saved === "canceled") return null;
 
   // The written document is returned as well, so an audit log can retain the
   // exact file the user received without rebuilding it.

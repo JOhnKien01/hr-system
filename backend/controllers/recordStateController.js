@@ -22,7 +22,25 @@ const employeeSelect = `
     pa.place_assignment_id AS place_id, pa.place_name,
     es.status_name AS employment_status_name,
     sr.salary AS latest_salary, sr.date_from AS latest_date_from,
-    ci.email_address, ci.mobile_number, ci.address AS residential_address
+    ci.email_address, ci.mobile_number, ci.address AS residential_address,
+    (
+      SELECT COUNT(*)
+      FROM official_employment occ_oe
+      JOIN personnel occ ON occ.personnel_id = occ_oe.personnel_id
+      WHERE occ_oe.plantilla_id = pl.plantilla_id
+        AND occ.personnel_id <> p.personnel_id
+        AND occ.deleted_at IS NULL AND occ.archived_at IS NULL AND occ.trashed_at IS NULL
+    ) AS plantilla_occupant_count,
+    (
+      SELECT CONCAT_WS(' ', occ.first_name, NULLIF(occ.middle_name, ''), occ.last_name)
+      FROM official_employment occ_oe
+      JOIN personnel occ ON occ.personnel_id = occ_oe.personnel_id
+      WHERE occ_oe.plantilla_id = pl.plantilla_id
+        AND occ.personnel_id <> p.personnel_id
+        AND occ.deleted_at IS NULL AND occ.archived_at IS NULL AND occ.trashed_at IS NULL
+      ORDER BY occ.last_name, occ.first_name
+      LIMIT 1
+    ) AS plantilla_occupant_name
   FROM personnel p
   LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
   LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
@@ -45,13 +63,54 @@ function officialListQuery() {
   );
 }
 
+// Prefer the signed-in user over a client-supplied header: the audit trail for
+// archive/trash actions must name an accountable actor, not an arbitrary one.
 function actorOf(req) {
+  if (req.user) {
+    const sessionName =
+      req.user.name ||
+      [req.user.first_name, req.user.last_name].filter(Boolean).join(' ') ||
+      req.user.email;
+    if (sessionName) return String(sessionName).slice(0, 150);
+  }
   return req.headers['x-actor'] || 'System';
 }
 
 function plantillaNumber(row) {
   if (!row || !row.item_number) return null;
-  return `${row.position_code || ''}-${row.item_number}-${row.plantilla_year || ''}`;
+  const parts = [row.position_code, row.item_number, row.plantilla_year].filter(Boolean);
+  return parts.length ? parts.join('-') : null;
+}
+
+// Previous-assignment status shown in the Archive / Trash Bin lists. Uses the
+// same active-occupant rule as the restore guard: archived, trashed and
+// deleted personnel never count as occupants.
+function plantillaAssignmentStatus(row) {
+  if (!row || !row.official_employment_id) {
+    return { status: 'not_applicable', label: 'Not Applicable', reason: null };
+  }
+  if (!row.plantilla_id) {
+    return {
+      status: 'review_required',
+      label: 'Review Required',
+      reason: 'No plantilla item is recorded for this official employee.',
+    };
+  }
+  if (Number(row.plantilla_occupant_count) > 0) {
+    return { status: 'occupied', label: 'Position Occupied', reason: null };
+  }
+  return { status: 'vacant', label: 'Position Vacant', reason: null };
+}
+
+function withPlantillaStatus(row) {
+  const assignment = plantillaAssignmentStatus(row);
+  return {
+    ...row,
+    plantilla_item_no: plantillaNumber(row),
+    plantilla_status: assignment.status,
+    plantilla_status_label: assignment.label,
+    plantilla_status_reason: assignment.reason,
+  };
 }
 
 // =========================================================================
@@ -62,7 +121,7 @@ exports.getArchivedEmployees = async (req, res) => {
   try {
     const [rows] = await officialListQuery();
     log.info('list_archived_employees', { count: rows.length });
-    res.json(rows.map((row) => ({ ...row, plantilla_item_no: plantillaNumber(row) })));
+    res.json(rows.map(withPlantillaStatus));
   } catch (err) {
     log.error('list_archived_employees_failed', { error: formatError(err) });
     res.status(500).json({ error: err.message });
@@ -83,9 +142,289 @@ exports.getTrashedEmployees = async (req, res) => {
        ORDER BY COALESCE(p.trashed_at, p.deleted_at) DESC`
     );
     log.info('list_trashed_employees', { count: rows.length });
-    res.json(rows.map((row) => ({ ...row, plantilla_item_no: plantillaNumber(row) })));
+    res.json(rows.map(withPlantillaStatus));
   } catch (err) {
     log.error('list_trashed_employees_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// =========================================================================
+// GET /employees/:id/historical — historical profile view
+//
+// Returns the retained record plus a comparison against current database
+// facts. Nothing is invented: a missing plantilla row is reported as
+// unavailable, and an occupant count of zero is only called vacant when the
+// item itself still exists.
+// =========================================================================
+
+exports.getEmployeeHistoricalRecord = async (req, res) => {
+  try {
+    const employeeId = Number(req.params.id);
+
+    const [rows] = await pool.query(
+      `SELECT p.personnel_id,
+         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+         p.employment_type, p.archived_at, p.trashed_at, p.deleted_at,
+         oe.official_employment_id, oe.plantilla_id, oe.step,
+         pl.item_number, pl.plantilla_year, pl.salary_grade,
+         pos.position_code, pos.position_title,
+         ou.operating_unit_name,
+         pa.place_name
+       FROM personnel p
+       LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+       LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+       LEFT JOIN positions pos ON pos.position_id = pl.position_id
+       LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
+       LEFT JOIN place_assignment pa ON pa.place_assignment_id = pl.place_assignment_id
+       WHERE p.personnel_id = ?`,
+      [employeeId]
+    );
+    const record = rows[0];
+    if (!record) {
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+
+    const state = record.trashed_at || record.deleted_at
+      ? 'trashed'
+      : record.archived_at
+        ? 'archived'
+        : 'active';
+    const stateAt = record.trashed_at || record.deleted_at || record.archived_at || null;
+
+    // Who performed the state change — the audit_log write that accompanies
+    // archive/trash. Null when no audit row exists (never guessed).
+    const stateAction = state === 'trashed'
+      ? 'moved employee to trash bin'
+      : 'archived employee record';
+    const [auditRows] = await pool.query(
+      `SELECT performed_by, action, created_at
+       FROM audit_log
+       WHERE personnel_id = ? AND action = ?
+       ORDER BY created_at DESC, audit_log_id DESC
+       LIMIT 1`,
+      [employeeId, stateAction]
+    );
+    const actor = auditRows[0]?.performed_by || null;
+    const actorAt = auditRows[0]?.created_at || null;
+
+    // The plantilla row is the authoritative current assignment record. Its
+    // absence means the historical item can no longer be verified.
+    let plantillaExists = false;
+    let occupant = null;
+    if (record.plantilla_id) {
+      const [[plantillaRow]] = await pool.query(
+        'SELECT plantilla_id FROM plantilla_information WHERE plantilla_id = ?',
+        [record.plantilla_id]
+      );
+      plantillaExists = Boolean(plantillaRow);
+
+      if (plantillaExists) {
+        const [occupants] = await pool.query(
+          `SELECT occ.personnel_id,
+             CONCAT_WS(' ', occ.first_name, NULLIF(occ.middle_name, ''), occ.last_name) AS full_name
+           FROM official_employment occ_oe
+           JOIN personnel occ ON occ.personnel_id = occ_oe.personnel_id
+           WHERE occ_oe.plantilla_id = ?
+             AND occ.personnel_id <> ?
+             AND occ.deleted_at IS NULL
+             AND occ.archived_at IS NULL AND occ.trashed_at IS NULL
+           ORDER BY occ.last_name, occ.first_name
+           LIMIT 1`,
+          [record.plantilla_id, employeeId]
+        );
+        occupant = occupants[0] || null;
+      }
+    }
+
+    const classification =
+      record.official_employment_id ? 'Official' : record.employment_type;
+    const classificationMismatch =
+      Boolean(record.official_employment_id) && record.employment_type !== 'Official';
+
+    let assignment;
+    if (!record.official_employment_id) {
+      assignment = {
+        status: 'not_applicable',
+        label: 'Not Applicable',
+        reason: 'This personnel classification does not use a plantilla assignment.',
+      };
+    } else if (!record.plantilla_id) {
+      assignment = {
+        status: 'review_required',
+        label: 'Review Required',
+        reason: 'No plantilla item is recorded for this official employee.',
+      };
+    } else if (!plantillaExists) {
+      assignment = {
+        status: 'unavailable',
+        label: 'No Longer Available',
+        reason: 'The former plantilla item is no longer present in the plantilla records.',
+      };
+    } else if (occupant) {
+      assignment = {
+        status: 'occupied',
+        label: 'Position Occupied',
+        reason: `Plantilla item ${plantillaNumber(record) || record.plantilla_id} is currently held by another active official employee.`,
+      };
+    } else {
+      assignment = {
+        status: 'vacant',
+        label: 'Position Vacant',
+        reason: 'No active official employee currently holds this plantilla item.',
+      };
+    }
+
+    if (classificationMismatch && assignment.status !== 'review_required') {
+      assignment = {
+        status: 'review_required',
+        label: 'Review Required',
+        reason: 'The employee is classified as Contract but holds an official plantilla assignment.',
+      };
+    }
+
+    const unavailable = 'Historical information unavailable.';
+    const historicalItem = plantillaExists || !record.plantilla_id
+      ? plantillaNumber(record)
+      : null;
+    const historicalPosition = plantillaExists || !record.plantilla_id
+      ? record.position_title
+      : null;
+    const historicalOffice = plantillaExists || !record.plantilla_id
+      ? record.operating_unit_name
+      : null;
+
+    const indicator = (value) => (value ? 'unchanged' : 'no_longer_available');
+
+    const comparison = [
+      {
+        key: 'full_name',
+        label: 'Employee Name',
+        historical: record.full_name || unavailable,
+        current: record.full_name || null,
+        indicator: indicator(record.full_name),
+      },
+      {
+        key: 'personnel_no',
+        label: 'Personnel Number',
+        historical: String(record.personnel_id),
+        current: String(record.personnel_id),
+        indicator: 'unchanged',
+      },
+      {
+        key: 'classification',
+        label: 'Employment Classification',
+        historical: classification || unavailable,
+        current: classification || null,
+        indicator: classificationMismatch ? 'review_required' : indicator(classification),
+        note: classificationMismatch
+          ? 'Personnel type and assignment relationship disagree.'
+          : null,
+      },
+      {
+        key: 'position_title',
+        label: 'Previous Position Title',
+        historical: historicalPosition || unavailable,
+        current: plantillaExists ? record.position_title || null : null,
+        indicator: plantillaExists
+          ? indicator(historicalPosition)
+          : record.plantilla_id
+            ? 'no_longer_available'
+            : 'review_required',
+      },
+      {
+        key: 'plantilla_item_no',
+        label: 'Previous Plantilla Item Number',
+        historical: historicalItem || unavailable,
+        current: plantillaExists ? plantillaNumber(record) : null,
+        indicator: plantillaExists
+          ? 'unchanged'
+          : record.plantilla_id
+            ? 'no_longer_available'
+            : 'review_required',
+      },
+      {
+        key: 'office',
+        label: 'Previous Office / Department',
+        historical: historicalOffice || unavailable,
+        current: plantillaExists ? record.operating_unit_name || null : null,
+        indicator: plantillaExists
+          ? indicator(historicalOffice)
+          : record.plantilla_id
+            ? 'no_longer_available'
+            : 'review_required',
+      },
+      {
+        key: 'state_date',
+        label: state === 'trashed' ? 'Date Moved to Trash Bin' : 'Date Archived',
+        historical: stateAt,
+        current: stateAt,
+        indicator: stateAt ? 'unchanged' : 'no_longer_available',
+      },
+      {
+        key: 'plantilla_status',
+        label: 'Current Status of Former Plantilla Item',
+        historical: historicalItem || unavailable,
+        current: assignment.label,
+        indicator: assignment.status,
+        note: assignment.reason,
+      },
+      {
+        key: 'occupant',
+        label: 'Current Occupant of Former Plantilla Item',
+        historical: historicalItem || unavailable,
+        current: assignment.status === 'not_applicable'
+          ? 'Not applicable'
+          : assignment.status === 'unavailable' || assignment.status === 'review_required'
+            ? unavailable
+            : occupant?.full_name || 'No active occupant recorded',
+        indicator: assignment.status === 'occupied'
+          ? 'occupied'
+          : assignment.status === 'vacant'
+            ? 'vacant'
+            : assignment.status === 'not_applicable'
+              ? 'not_applicable'
+              : 'review_required',
+      },
+    ];
+
+    log.info('historical_employee_viewed', { employeeId, state });
+    res.json({
+      employee_id: record.personnel_id,
+      state,
+      state_at: stateAt,
+      state_actor: actor,
+      state_actor_at: actorAt,
+      historical: {
+        full_name: record.full_name,
+        personnel_no: record.personnel_id,
+        employment_classification: classification,
+        position_title: historicalPosition,
+        plantilla_item_no: historicalItem,
+        plantilla_id: record.plantilla_id,
+        plantilla_available: record.plantilla_id ? plantillaExists : null,
+        operating_unit_name: historicalOffice,
+        place_name: plantillaExists || !record.plantilla_id ? record.place_name : null,
+      },
+      plantilla: {
+        ...assignment,
+        plantilla_id: record.plantilla_id,
+        item_number: plantillaNumber(record),
+        occupant: occupant
+          ? { personnel_id: occupant.personnel_id, full_name: occupant.full_name }
+          : null,
+      },
+      comparison,
+      warnings: [
+        ...(assignment.status === 'occupied'
+          ? [assignment.reason]
+          : []),
+        ...(assignment.status === 'review_required' ? [assignment.reason] : []),
+        ...(assignment.status === 'unavailable' ? [assignment.reason] : []),
+      ].filter(Boolean),
+    });
+  } catch (err) {
+    log.error('historical_employee_view_failed', { employeeId: req.params.id, error: formatError(err) });
     res.status(500).json({ error: err.message });
   }
 };
@@ -145,7 +484,7 @@ exports.restoreEmployee = async (req, res) => {
     // Snapshot the record (and its plantilla assignment) inside the
     // transaction that does the restore.
     const [rows] = await connection.query(
-      `SELECT p.personnel_id,
+      `SELECT p.personnel_id, p.employment_type,
          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
          oe.plantilla_id, pl.item_number, pl.plantilla_year,
          pos.position_code, pos.position_title
@@ -161,6 +500,28 @@ exports.restoreEmployee = async (req, res) => {
     if (!record) {
       await connection.rollback();
       return res.status(404).json({ error: 'Archived or trashed employee not found' });
+    }
+
+    // A record with an official plantilla assignment must be classified as
+    // Official. Inconsistent records are held for review instead of being
+    // restored on an assumption.
+    if (record.plantilla_id && record.employment_type !== 'Official') {
+      await connection.rollback();
+      log.warn('restore_employee_classification_conflict', {
+        employeeId: req.params.id,
+        employmentType: record.employment_type,
+      });
+      return res.status(409).json({
+        error:
+          'This record holds an official plantilla assignment but is classified as Contract. ' +
+          'Resolve the classification inconsistency before restoring it.',
+        conflict: {
+          plantilla_item: plantillaNumber(record),
+          position_title: record.position_title || null,
+          occupant_name: null,
+          review: true,
+        },
+      });
     }
 
     // Plantilla vacancy rule: an official employee with a plantilla item can
@@ -230,7 +591,8 @@ async function restoreVictims(connection, victims) {
   const skipped = [];
   for (const v of victims) {
     const [rows] = await connection.query(
-      `SELECT p.personnel_id, oe.plantilla_id, pl.item_number, pl.plantilla_year,
+      `SELECT p.personnel_id, p.employment_type,
+              oe.plantilla_id, pl.item_number, pl.plantilla_year,
               pos.position_code, pos.position_title
        FROM personnel p
        LEFT JOIN official_employment oe ON oe.personnel_id = p.personnel_id
@@ -240,6 +602,20 @@ async function restoreVictims(connection, victims) {
       [v.personnel_id]
     );
     const record = rows[0];
+    if (record && record.plantilla_id && record.employment_type !== 'Official') {
+      skipped.push({
+        personnel_id: v.personnel_id,
+        full_name: v.full_name,
+        reason:
+          'This record holds an official plantilla assignment but is classified as Contract. ' +
+          'Resolve the classification inconsistency before restoring it.',
+        plantilla_item: plantillaNumber(record),
+        position_title: record.position_title || null,
+        occupant_name: null,
+        review: true,
+      });
+      continue;
+    }
     if (record && record.plantilla_id) {
       const occupant = await findPlantillaOccupant(connection, record.plantilla_id, record.personnel_id);
       if (occupant) {

@@ -11,6 +11,7 @@ import EditableRow from "../components/EditableRow";
 import NotSpecified from "../components/NotSpecified";
 import LoadStateMessage from "../components/LoadStateMessage";
 import ConfirmDialog from "../components/ConfirmDialog";
+import HistoricalRecordBanner from "../components/HistoricalRecordBanner";
 
 import DatePicker from "../components/DatePicker";
 import SexRadio from "../components/SexRadio";
@@ -22,19 +23,17 @@ import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
   contractExportRecord,
-  contractFileName,
   contractXlsxPreview,
   exportContractProfilePDF,
   exportContractProfileXLSX,
 } from "../utils/employeeExport";
-import { EXPORT_SECTIONS, logEmployeeExport } from "../utils/exportAudit";
 
 import {
   getContractEmployeeById,
   updateContractEmployee,
 } from "../api/contractApi";
 import { deleteEmployee } from "../api/employeeApi";
-import { archiveEmployee } from "../api/recordStateApi";
+import { archiveEmployee, getEmployeeHistoricalRecord } from "../api/recordStateApi";
 
 import "../styles/pages/EmployeeProfile.css";
 import "../styles/pages/ContractServiceProfile.css";
@@ -75,6 +74,7 @@ export default function ContractServiceProfile() {
   const [error, setError] = useState(null);
 
   const [employee, setEmployee] = useState(null);
+  const [historicalInfo, setHistoricalInfo] = useState(null);
 
   const loadContractEmployee = useCallback(async () => {
     setLoading(true);
@@ -83,6 +83,18 @@ export default function ContractServiceProfile() {
     try {
       const data = await getContractEmployeeById(employeeId);
       setEmployee(data);
+
+      // Archived/trashed contracts show the historical banner and expose
+      // only read-only actions.
+      if (data.archived_at || data.trashed_at || data.deleted_at) {
+        try {
+          setHistoricalInfo(await getEmployeeHistoricalRecord(employeeId));
+        } catch {
+          setHistoricalInfo(null);
+        }
+      } else {
+        setHistoricalInfo(null);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -427,30 +439,12 @@ export default function ContractServiceProfile() {
     const blob = await exportContractProfilePDF(exportRecord);
     if (!blob) return null;
 
-    await logEmployeeExport({
-      exportType: "Individual Contract of Service Data — Contract Profile",
-      format: "PDF",
-      employees: [exportRecord],
-      sections: [EXPORT_SECTIONS.personal, EXPORT_SECTIONS.contract],
-      fileName: contractFileName(exportRecord, "pdf"),
-      fileBlob: blob,
-    });
-
     return blob;
   };
 
   const handleExportContractXLSX = async () => {
     const result = await exportContractProfileXLSX(exportRecord);
     if (!result) return null;
-
-    await logEmployeeExport({
-      exportType: "Individual Contract of Service Data — Contract Profile",
-      format: "XLSX",
-      employees: [exportRecord],
-      sections: [EXPORT_SECTIONS.personal, EXPORT_SECTIONS.contract],
-      fileName: result.fileName,
-      fileBlob: result.bytes,
-    });
 
     return result;
   };
@@ -582,6 +576,13 @@ export default function ContractServiceProfile() {
     );
   }
 
+  const historicalState = employee.archived_at
+    ? "archived"
+    : employee.trashed_at || employee.deleted_at
+      ? "trashed"
+      : null;
+  const isHistorical = Boolean(historicalState);
+
   return (
     <>
       <Helmet>
@@ -591,6 +592,18 @@ export default function ContractServiceProfile() {
       </Helmet>
 
       <div className="employee-profile">
+        {isHistorical && (
+          <HistoricalRecordBanner
+            state={historicalState}
+            stateAt={
+              historicalInfo?.state_at ||
+              employee.archived_at ||
+              employee.trashed_at ||
+              employee.deleted_at
+            }
+            stateActor={historicalInfo?.state_actor}
+          />
+        )}
         {/* =================================================
             PROFILE HEADER (back tab sits on the card's
             top-right edge, same as the employee profile)
@@ -607,6 +620,7 @@ export default function ContractServiceProfile() {
               : ""
           }
           actionsDisabled={Boolean(activeField)}
+          historical={isHistorical}
           onGenerateCertificate={handleGenerateCertificate}
           onOpenExport={() => setShowExportPreview(true)}
           onArchive={handleArchive}
@@ -626,6 +640,7 @@ export default function ContractServiceProfile() {
 
             <InfoCard title="Personal Information">
               <EditableRow
+                readOnly={isHistorical}
                 label="Full Name"
                 active={isNameEditing}
                 saving={savingField}
@@ -672,6 +687,7 @@ export default function ContractServiceProfile() {
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Sex"
                 active={isFieldActive("sex")}
                 saving={savingField}
@@ -691,6 +707,7 @@ export default function ContractServiceProfile() {
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Date of Birth"
                 active={isFieldActive("date_of_birth")}
                 saving={savingField}
@@ -714,6 +731,7 @@ export default function ContractServiceProfile() {
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Civil Status"
                 active={isFieldActive("civil_status")}
                 saving={savingField}
@@ -735,6 +753,7 @@ export default function ContractServiceProfile() {
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="TIN ID"
                 active={isFieldActive("tin_id")}
                 saving={savingField}
@@ -758,6 +777,7 @@ export default function ContractServiceProfile() {
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Eligibility"
                 active={isFieldActive("eligibility")}
                 saving={savingField}
@@ -789,6 +809,7 @@ export default function ContractServiceProfile() {
               />
 
                <EditableRow
+                readOnly={isHistorical}
                 label="Position"
                 active={isFieldActive("position")}
                 saving={savingField}
@@ -810,6 +831,7 @@ export default function ContractServiceProfile() {
               </EditableRow>
              
               <EditableRow
+                readOnly={isHistorical}
                 label="Date Hired"
                 active={isFieldActive("engagement_date")}
                 saving={savingField}
@@ -833,6 +855,7 @@ export default function ContractServiceProfile() {
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Date of Separation"
                 active={isFieldActive("separation_date")}
                 saving={savingField}
@@ -856,6 +879,7 @@ export default function ContractServiceProfile() {
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Status"
                 active={isFieldActive("employment_status_name")}
                 saving={savingField}
@@ -879,6 +903,7 @@ export default function ContractServiceProfile() {
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Reason for Separation"
                 active={isFieldActive("separation_cause")}
                 saving={savingField}
@@ -908,6 +933,7 @@ export default function ContractServiceProfile() {
 
             <InfoCard title="Contact Information">
               <EditableRow
+                readOnly={isHistorical}
                 label="Email"
                 active={isFieldActive("email")}
                 saving={savingField}
@@ -929,6 +955,7 @@ export default function ContractServiceProfile() {
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Phone Number"
                 active={isFieldActive("contact_number")}
                 saving={savingField}

@@ -3,12 +3,14 @@ import {
   History,
   BookAlert,
   Award,
-  FileSpreadsheet,
+  Scale,
 } from "lucide-react";
 
 export default function ProfileTabs({
   activeTab,
   setActiveTab,
+  // Historical (archived/trashed) profiles add the comparison tab.
+  showComparison = false,
 }) {
   return (
     <div className="profile-tabs">
@@ -69,19 +71,21 @@ export default function ProfileTabs({
         Certificate History
       </button>
 
-      <button
-        className={`tab-btn ${
-          activeTab === "export-logs"
-            ? "active"
-            : ""
-        }`}
-        onClick={() =>
-          setActiveTab("export-logs")
-        }
-      >
-        <FileSpreadsheet size={18} />
-        Export Logs
-      </button>
+      {showComparison && (
+        <button
+          className={`tab-btn ${
+            activeTab === "comparison"
+              ? "active"
+              : ""
+          }`}
+          onClick={() =>
+            setActiveTab("comparison")
+          }
+        >
+          <Scale size={18} />
+          Historical Record Comparison
+        </button>
+      )}
 
     </div>
   );

@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { saveBlobToFile } from "./exportFile.js";
 
 // Shared helpers for the template-based exports (Service Record,
 // Employee Data Only, the CSV document header). Each export loads its
@@ -31,13 +32,9 @@ export async function fetchTemplate(name) {
   return JSZip.loadAsync(await fetchTemplateBuffer(name));
 }
 
-export function saveBytes(bytes, fileName) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: XLSX_MIME }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  URL.revokeObjectURL(url);
+export async function saveBytes(bytes, fileName) {
+  const blob = new Blob([bytes], { type: XLSX_MIME });
+  return saveBlobToFile(blob, fileName);
 }
 
 export const esc = (value) =>

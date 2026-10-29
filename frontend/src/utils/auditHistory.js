@@ -1,10 +1,9 @@
 // ---------------------------------------------------------------
-// Certificate History / Export Logs — pure display and filtering helpers.
+// Certificate History — pure display and filtering helpers.
 //
-// The two tabs share one behaviour: newest first, a text search plus a small
-// set of dropdown/date filters, and client-side pagination over the bounded
-// feed the API returns. Keeping the logic here makes it testable without a
-// browser and keeps both tabs consistent.
+// Newest first, a text search plus a small set of dropdown/date filters, and
+// client-side pagination over the bounded feed the API returns. Keeping the
+// logic here makes it testable without a browser.
 // ---------------------------------------------------------------
 
 export const AUDIT_PAGE_SIZE = 8;
@@ -62,13 +61,6 @@ function withinDateRange(value, from, to) {
   return true;
 }
 
-function onGivenDay(value, date) {
-  if (!date) return true;
-
-  const key = auditDayKey(value);
-  return Boolean(key) && key === date;
-}
-
 function matchesSearch(value, term) {
   if (!term) return true;
   return String(value || "").toLowerCase().includes(term);
@@ -102,34 +94,6 @@ export function filterCertificates(
   });
 }
 
-export function filterExportLogs(
-  logs = [],
-  { search = "", exportedBy = "", date = "" } = {},
-) {
-  const term = String(search || "").trim().toLowerCase();
-
-  return logs.filter((entry) => {
-    if (exportedBy && entry.exported_by !== exportedBy) return false;
-    if (!onGivenDay(entry.exported_at, date)) return false;
-
-    const employeeNames = (entry.employees || [])
-      .map((employee) => employee.employee_name)
-      .join(" ");
-    const sections = (entry.data_included || []).join(" ");
-
-    return (
-      matchesSearch(entry.export_type, term) ||
-      matchesSearch(entry.exported_by, term) ||
-      matchesSearch(entry.file_name, term) ||
-      matchesSearch(employeeNames, term) ||
-      matchesSearch(sections, term) ||
-      !term
-    );
-  });
-}
-
-// The API already sorts newest first; this keeps that guarantee even if a
-// caller filters/reorders the list. Unknown timestamps sink to the bottom.
 export function sortNewestFirst(entries = [], getValue = (entry) => entry.generated_at) {
   return [...entries].sort((a, b) => {
     const timeA = parseInstant(getValue(a))?.getTime() ?? 0;

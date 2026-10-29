@@ -51,6 +51,9 @@ export default function ServiceRecordTable({
   // Switches the profile to the Suspension Records tab (wired by
   // EmployeeProfile) — offered when a suspension-managed entry is touched.
   onGoToSuspensions,
+  // Archived/trashed profiles display the ledger only: no add, edit, delete
+  // or selection actions.
+  readOnly = false,
 }) {
   const [editingId, setEditingId] = useState(null);
   const [editValues, setEditValues] = useState(null);
@@ -105,6 +108,7 @@ export default function ServiceRecordTable({
 
   const handleContextMenu = (event, record) => {
     event.preventDefault();
+    if (readOnly) return;
     setContextMenu({ record, x: event.clientX, y: event.clientY });
   };
 
@@ -347,17 +351,19 @@ export default function ServiceRecordTable({
       <div className="service-table-wrapper">
         <div className="service-table-titlebar">
           <h1 className="page-title">Service Record</h1>
-          <button
-            type="button"
-            className="service-record-add-button"
-            onClick={onAdd}
-          >
-            <Plus size={17} />
-            Add Service Record
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              className="service-record-add-button"
+              onClick={onAdd}
+            >
+              <Plus size={17} />
+              Add Service Record
+            </button>
+          )}
         </div>
 
-        {selectedIds.length > 0 && (
+        {!readOnly && selectedIds.length > 0 && (
           <div className="service-bulk-bar">
             <span className="service-bulk-count">
               {selectedIds.length} selected
@@ -410,7 +416,7 @@ export default function ServiceRecordTable({
                       records.some(isDeletableRecord)
                     }
                     onChange={toggleSelectAll}
-                    disabled={records.length <= 1}
+                    disabled={readOnly || records.length <= 1}
                     title={
                       records.length <= 1
                         ? "Nothing to multi-select"
@@ -634,7 +640,7 @@ export default function ServiceRecordTable({
                               onChange={() =>
                                 toggleSelected(record.service_record_id)
                               }
-                              disabled={isProtected || isManaged}
+                              disabled={readOnly || isProtected || isManaged}
                               title={
                                 isManaged
                                   ? "Managed by Suspension Records"
@@ -665,7 +671,7 @@ export default function ServiceRecordTable({
                     </>
                   )}
                   <td className="service-record-actions">
-                    {isEditing ? (
+                    {readOnly ? null : isEditing ? (
                       <div className="service-record-edit-actions">
                         <button
                           type="button"
