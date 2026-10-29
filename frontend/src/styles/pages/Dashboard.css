@@ -454,19 +454,6 @@
     font-weight: 600;
 }
 
-/* The Upcoming-Birthdays card keeps its filter inside the card body. */
-.birthday-filter-row {
-    display: flex;
-
-    justify-content: flex-end;
-
-    margin:
-        -12px
-        0
-        14px;
-}
-
-
 /* ==========================================
    CHART
 ========================================== */
