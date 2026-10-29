@@ -16,6 +16,8 @@ export default function Suspension({
   hasSuspension,
   suspensionHistory = [],
   onRemove,
+  // Archived/trashed profiles display the stored suspension ledger only.
+  readOnly = false,
 }) {
   /*
    * ----------------------------------------------------
@@ -131,7 +133,12 @@ export default function Suspension({
           </div>
 
           <div className="suspension-record-actions">
-            {hasSuspension && onRemove && !editing && (
+            {readOnly && (
+              <span className="suspension-readonly-note">
+                Read-only historical record
+              </span>
+            )}
+            {!readOnly && hasSuspension && onRemove && !editing && (
               <button
                 type="button"
                 className="suspension-remove-button"
@@ -140,7 +147,7 @@ export default function Suspension({
                 Remove Suspension
               </button>
             )}
-            {editing && onConfirm ? (
+            {!readOnly && (editing && onConfirm ? (
               <>
                 <button
                   type="button"
@@ -169,7 +176,7 @@ export default function Suspension({
                   {hasSuspension ? "Update Suspension" : "Add Suspension"}
                 </button>
               )
-            )}
+            ))}
           </div>
         </div>
 

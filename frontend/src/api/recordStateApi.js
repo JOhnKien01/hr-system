@@ -77,6 +77,14 @@ export async function getTrashedEmployees() {
   return response.json();
 }
 
+// GET /employees/:id/historical — archived/trashed profile metadata, the
+// former plantilla item's current occupancy, and the historical comparison.
+export async function getEmployeeHistoricalRecord(employeeId) {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/historical`);
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 // ── STATE TRANSITIONS ────────────────────────────────────────────────────────
 
 // POST /employees/:id/archive — Active → Archived (data fully preserved).

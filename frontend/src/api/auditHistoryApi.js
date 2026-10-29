@@ -91,33 +91,6 @@ export async function createCertificateRecord(employeeId, payload) {
   return data.certificate;
 }
 
-// ── EXPORT LOGS ───────────────────────────────────────────────────────────
-
-// GET /employees/:id/export-logs — every export that included this employee.
-export async function getExportLogs(employeeId) {
-  const response = await apiFetch(`${API_URL}/employees/${employeeId}/export-logs`, {
-    credentials: "include",
-  });
-  if (!response.ok) throw await extractError(response);
-
-  const data = await response.json();
-  return data.logs || [];
-}
-
-// POST /export-logs — records a completed export and, when the file is sent,
-// retains its exact bytes for "Download Again".
-export async function createExportLog(payload) {
-  const response = await apiFetch(`${API_URL}/export-logs`, {
-    credentials: "include",
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) throw await extractError(response);
-
-  const data = await response.json();
-  return data.log;
-}
 
 // ── STORED FILE ACCESS ────────────────────────────────────────────────────
 
