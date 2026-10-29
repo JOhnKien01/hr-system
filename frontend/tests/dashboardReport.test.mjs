@@ -274,7 +274,7 @@ test("the report carries the dashboard's own figures", () => {
   const summaryTitles = [
     "Employee Status",
     "Recent Promotions",
-    "Upcoming Birthdays",
+    "October Birthdays",
     "Permanent Employee Population",
     "Contract of Service / Job Order Population",
     "Contract of Service / Job Order Summary",
@@ -355,7 +355,7 @@ test("lists keep the dashboard's rows, including the retirement filter", () => {
     "2026-03-04",
   ]);
 
-  const birthdays = block(report, "table", "Upcoming Birthdays");
+  const birthdays = block(report, "table", "October Birthdays");
   assert.equal(birthdays.note, "October 2026", "the month the card opens on");
   assert.deepEqual(birthdays.rows[0], ["Ana Cruz", "Clerk III", "October 15"]);
 
@@ -434,7 +434,7 @@ test("the PDF is the official letterhead, A4 portrait, with every section", asyn
     "HUMAN RESOURCE OVERVIEW",
     "EMPLOYEE STATUS",
     "RECENT PROMOTIONS",
-    "UPCOMING BIRTHDAYS",
+    "OCTOBER BIRTHDAYS",
     "PERMANENT EMPLOYEE POPULATION",
     "CONTRACT OF SERVICE / JOB ORDER POPULATION",
     "CONTRACT OF SERVICE / JOB ORDER SUMMARY",
@@ -636,7 +636,7 @@ test("every top-level category still prints its original report", () => {
   assert.deepEqual(titlesFor(["summary"]), ["stats"]);
   assert.deepEqual(titlesFor(["status"]), ["Employee Status"]);
   assert.deepEqual(titlesFor(["promotions"]), ["Recent Promotions"]);
-  assert.deepEqual(titlesFor(["birthdays"]), ["Upcoming Birthdays"]);
+  assert.deepEqual(titlesFor(["birthdays"]), ["October Birthdays"]);
   assert.deepEqual(titlesFor(["population"]), [
     "Permanent Employee Population",
   ]);
@@ -696,7 +696,7 @@ test("a new export starts with every option selected", () => {
   for (const title of [
     "Employee Status",
     "Recent Promotions",
-    "Upcoming Birthdays",
+    "October Birthdays",
     "Permanent Employee Population",
     "Contract of Service / Job Order Population",
     "Contract of Service / Job Order Summary",
@@ -958,7 +958,7 @@ test("the PDF prints only the selected sections, header and pages intact", async
   // Every other section's heading, chart and rows are gone.
   for (const heading of [
     "RECENT PROMOTIONS",
-    "UPCOMING BIRTHDAYS",
+    "OCTOBER BIRTHDAYS",
     "PERMANENT EMPLOYEE POPULATION",
     "CONTRACT OF SERVICE / JOB ORDER POPULATION",
     "CONTRACT OF SERVICE / JOB ORDER SUMMARY",
