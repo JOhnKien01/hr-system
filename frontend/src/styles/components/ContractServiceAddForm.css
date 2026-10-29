@@ -187,6 +187,15 @@
   color: var(--text-primary);
 }
 
+/* Draft autosave pill — same indicator the Employee Add form shows. */
+.contract-service-draft-status {
+  display: flex;
+
+  justify-content: center;
+
+  margin-top: 6px;
+}
+
 
 
 /* =========================================================

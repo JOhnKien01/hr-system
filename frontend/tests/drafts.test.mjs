@@ -109,13 +109,48 @@ test("drafts: round-trip save/get, expiry purge, user purge, delete", async () =
   // purgeUserDrafts removes only that account's drafts.
   await drafts.saveDraft("a@x.test", "employee-add", { lastName: "Dela Cruz" });
   await drafts.saveDraft("b@x.test", "employee-add", { lastName: "Santos" });
-  await drafts.saveDraft("a@x.test", "contract-form", { employer: "LTO" });
+  await drafts.saveDraft("a@x.test", "contract-add", { employer: "LTO" });
   await drafts.purgeUserDrafts("a@x.test");
   assert.equal(await drafts.getDraft("a@x.test", "employee-add"), null);
-  assert.equal(await drafts.getDraft("a@x.test", "contract-form"), null);
+  assert.equal(await drafts.getDraft("a@x.test", "contract-add"), null);
   assert.equal((await drafts.getDraft("b@x.test", "employee-add")).value.lastName, "Santos");
 
   // Direct delete.
   await drafts.deleteDraft("b@x.test", "employee-add");
   assert.equal(await drafts.getDraft("b@x.test", "employee-add"), null);
+});
+
+// The COS Add form stores its draft under "contract-add"; the Employee Add
+// form uses "employee-add". One must never overwrite or resurrect the other.
+test("drafts: Contract of Service draft is isolated from the Employee draft", async () => {
+  installShims();
+  const drafts = await import("../src/utils/drafts.js");
+
+  await drafts.saveDraft("a@x.test", "employee-add", { lastName: "Dela Cruz" });
+  await drafts.saveDraft("a@x.test", "contract-add", {
+    last_name: "Reyes",
+    employment_status_name: "Job Order",
+    contract_start: "2026-11-02",
+  });
+
+  const contractDraft = await drafts.getDraft("a@x.test", "contract-add");
+  assert.equal(contractDraft.value.last_name, "Reyes");
+  assert.equal(contractDraft.value.employment_status_name, "Job Order");
+  assert.equal(
+    (await drafts.getDraft("a@x.test", "employee-add")).value.lastName,
+    "Dela Cruz",
+    "saving a COS draft leaves the employee draft untouched",
+  );
+
+  // Updating the COS draft replaces it instead of piling up records.
+  await drafts.saveDraft("a@x.test", "contract-add", { last_name: "Reyes", position: "Clerk" });
+  assert.equal((await drafts.getDraft("a@x.test", "contract-add")).value.position, "Clerk");
+
+  // Other accounts cannot see it.
+  assert.equal(await drafts.getDraft("b@x.test", "contract-add"), null);
+
+  // Discarding removes only the COS draft.
+  await drafts.deleteDraft("a@x.test", "contract-add");
+  assert.equal(await drafts.getDraft("a@x.test", "contract-add"), null);
+  assert.ok(await drafts.getDraft("a@x.test", "employee-add"));
 });
