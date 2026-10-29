@@ -1,6 +1,8 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, AlertCircle } from "lucide-react";
+import DraftStatusIndicator from "./DraftStatusIndicator";
+import { useDraft } from "../hooks/useDraft";
 import DatePicker from "../components/DatePicker";
 import Logo from "../assets/Dotr_logo.png";
 import SexRadio from "../components/SexRadio";
@@ -143,39 +145,70 @@ function ContractServiceSelect({ label, name, value, options, onChange, error })
   );
 }
 
+// Every COS field the draft must preserve. Kept outside the component so a
+// discard can restore the same blank shape the form started with.
+const initialContractFormData = {
+  first_name: "",
+  middle_name: "",
+  last_name: "",
+
+  sex: "",
+  civil_status: "",
+  citizenship: "Filipino",
+  date_of_birth: "",
+
+  tin_id: "",
+
+  email: "",
+  contact_number: "",
+
+  contract_start: "",
+  contract_end: "",
+
+  employment_status_name: "",
+
+  position: "",
+
+  eligibility: "",
+};
+
 export default function ContractServiceAddForm({
   onClose,
   onSubmit,
 }) {
-  const [formData, setFormData] = useState({
-    first_name: "",
-    middle_name: "",
-    last_name: "",
+  const [formData, setFormData] = useState(initialContractFormData);
 
-    sex: "",
-    civil_status: "",
-    citizenship: "Filipino",
-    date_of_birth: "",
+  // The draft loader/saver reads the latest values synchronously, so keep a
+  // ref in step with state (same pattern as the Employee Add form).
+  const formDataRef = useRef(initialContractFormData);
 
-    tin_id: "",
-
-    email: "",
-    contact_number: "",
-
-    contract_start: "",
-    contract_end: "",
-
-    employment_status_name: "",
-
-    position: "",
-
-    eligibility: "",
+  useEffect(() => {
+    formDataRef.current = formData;
   });
 
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [attempted, setAttempted] = useState(false);
+
+  // Draft tracking identity: the signed-in account (set at login, cleared on
+  // logout). One user never sees another user's COS draft, and the form key
+  // keeps COS drafts separate from Employee Add drafts.
+  const [draftUserEmail] = useState(() => localStorage.getItem("hris_actor_email") || "");
+
+  const draft = useDraft({
+    userEmail: draftUserEmail,
+    formKey: "contract-add",
+    loadDraftData: () => formDataRef.current,
+    applyDraftData: (data) => {
+      formDataRef.current = { ...initialContractFormData, ...data };
+      setFormData(formDataRef.current);
+    },
+    clearData: () => {
+      formDataRef.current = initialContractFormData;
+      setFormData(initialContractFormData);
+    },
+  });
 
   // Live re-validation of one field, only after the user has tried to submit
   // (so untouched fields don't scream "required" while the form is fresh).
@@ -196,22 +229,23 @@ export default function ContractServiceAddForm({
   const handleChange = (event) => {
     const { name, value } = event.target;
 
-    setFormData((previous) => {
-      const next = { ...previous, [name]: value };
-      runLiveValidation(name, next);
-      return next;
-    });
+    const next = { ...formDataRef.current, [name]: value };
+    formDataRef.current = next;
+    setFormData(next);
+    draft.scheduleSave();
+    runLiveValidation(name, next);
   };
 
   // TIN is dash-formatted as the user types; the formatted value is what's
   // stored/displayed, while validation and the submitted payload work on digits.
   const handleTinChange = (event) => {
     const { value } = event.target;
-    setFormData((previous) => {
-      const next = { ...previous, tin_id: formatTinInput(value) };
-      runLiveValidation("tin_id", next);
-      return next;
-    });
+
+    const next = { ...formDataRef.current, tin_id: formatTinInput(value) };
+    formDataRef.current = next;
+    setFormData(next);
+    draft.scheduleSave();
+    runLiveValidation("tin_id", next);
   };
 
 
@@ -220,11 +254,11 @@ export default function ContractServiceAddForm({
   // Used by SexRadio
   // ============================================================
   const handleComboSelect = (name, value) => {
-    setFormData((previous) => {
-      const next = { ...previous, [name]: value };
-      runLiveValidation(name, next);
-      return next;
-    });
+    const next = { ...formDataRef.current, [name]: value };
+    formDataRef.current = next;
+    setFormData(next);
+    draft.scheduleSave();
+    runLiveValidation(name, next);
   };
 
   // ============================================================
@@ -279,8 +313,11 @@ export default function ContractServiceAddForm({
         position: payload.position || undefined,
       });
 
-      // The backend confirmed the create - the list reloads and a compact
-      // toast reports the result.
+      // The backend confirmed the create — the draft has served its purpose,
+      // so clear it before the page reloads the list.
+      await draft.clear();
+
+      // The list reloads and a compact toast reports the result.
       showSuccess("Contract of Service record added successfully.", { key: "contract-add" });
       onSubmit();
     } catch (err) {
@@ -372,6 +409,10 @@ export default function ContractServiceAddForm({
           <h2 className="contract-service-form-title">
             Add Form
           </h2>
+
+          <div className="contract-service-draft-status">
+            <DraftStatusIndicator status={draft.status} savedAt={draft.savedAt} />
+          </div>
         </div>
 
         {/* =====================================================
@@ -381,6 +422,26 @@ export default function ContractServiceAddForm({
           onSubmit={handleSubmit}
           className="contract-service-modal-body"
         >
+          {draft.hasRestore && (
+            <div className="draft-restore-bar" role="alert">
+              <div className="draft-restore-bar__text">
+                <strong>Draft found.</strong> You have an unsaved draft. Would
+                you like to continue where you left off?
+              </div>
+              <div className="draft-restore-bar__actions">
+                <button type="button" onClick={draft.chooseDiscard}>
+                  Discard
+                </button>
+                <button
+                  type="button"
+                  className="draft-restore-bar__continue"
+                  onClick={draft.chooseRestore}
+                >
+                  Continue draft
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* ===================================================
               PERSONAL INFORMATION
