@@ -8,6 +8,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import RestoreConflictDialog from "../components/RestoreConflictDialog";
 import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
+import PreviousAssignmentCell from "../components/PreviousAssignmentCell";
 import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
 import ExportMenu from "../components/ExportMenu";
@@ -28,13 +29,6 @@ import {
   exportRecordListsPDF,
   recordListFileName,
 } from "../utils/recordListExport";
-import { EXPORT_SECTIONS, logEmployeeExport } from "../utils/exportAudit";
-
-const ARCHIVE_EXPORT_TYPES = {
-  employee: "Archived Employee List",
-  contract: "Archived Contract List",
-  both: "All Archived Records",
-};
 
 import "../styles/pages/Archive.css";
 
@@ -466,6 +460,21 @@ export default function ArchivePage() {
       label: "Place of Assignment",
       sortable: true,
     },
+
+    {
+      key: "plantilla_status",
+      label: "Previous Assignment",
+      sortable: true,
+      render: (row) => (
+        <PreviousAssignmentCell
+          date={row.archived_at}
+          dateLabel="Date archived"
+          status={row.plantilla_status}
+          label={row.plantilla_status_label}
+          reason={row.plantilla_status_reason}
+        />
+      ),
+    },
   ];
 
   const sortOptions = isEmployeeTab
@@ -565,17 +574,6 @@ export default function ArchivePage() {
     });
     if (!blob) return null;
 
-    const employees = exportReports.flatMap((report) => report.records);
-
-    await logEmployeeExport({
-      exportType:
-        ARCHIVE_EXPORT_TYPES[exportPreview?.scope] || "Archived Records",
-      format: "PDF",
-      employees,
-      sections: [EXPORT_SECTIONS.archived],
-      fileName: exportFileName,
-      fileBlob: blob,
-    });
 
     return blob;
   };
@@ -794,6 +792,7 @@ export default function ArchivePage() {
                   : "No archived records yet."
               }
               variant="archive"
+              showStateDate={false}
               onRestore={(record) => setRecordToRestore(record)}
               onDelete={(record) => setRecordToTrash(record)}
               selectedIds={selectedIds}

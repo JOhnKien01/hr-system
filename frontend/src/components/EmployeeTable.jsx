@@ -26,6 +26,9 @@ export default function EmployeeTable({
   onSort,
   showSelection = false,
   onExport,
+  // Archive/Trash employee tables show the state date inside the Previous
+  // Assignment cell, so the separate date column is optional there.
+  showStateDate = true,
 }) {
 
   // Sorting is opt-in: only columns the page registered as sortable get
@@ -389,9 +392,12 @@ export default function EmployeeTable({
               <col className="col-name" />
               <col className="col-opunit" />
               <col className="col-place" />
+              {columns.some((column) => column.key === "plantilla_status") && (
+                <col className="col-assignment" />
+              )}
               {!isArchive && !isTrash && <col className="col-sex" />}
               {!isArchive && !isTrash && <col className="col-date" />}
-              {(isArchive || isTrash) && <col className="col-archived" />}
+              {(isArchive || isTrash) && showStateDate && <col className="col-archived" />}
               <col className="col-action" />
             </colgroup>
 
@@ -447,6 +453,7 @@ export default function EmployeeTable({
                   // Headers stay clickable and keep aria-sort.
                   const isStatusCol = column.key === "employment_status_name";
                   const isSexCol = column.key === "sex";
+                  const isAssignmentCol = column.key === "plantilla_status";
                   return (
                     <th
                       key={column.key}
@@ -456,7 +463,8 @@ export default function EmployeeTable({
                             (isSorted ? " employee-th-sorted" : "")
                           : undefined) +
                         (isStatusCol ? " employee-status-header" : "") +
-                        (isSexCol ? " employee-sex-header" : "")
+                        (isSexCol ? " employee-sex-header" : "") +
+                        (isAssignmentCol ? " employee-assignment-header" : "")
                       }
                       {...(isSortable
                         ? {
@@ -484,7 +492,7 @@ export default function EmployeeTable({
                   );
                 })}
 
-                {(isArchive || isTrash) && (
+                {(isArchive || isTrash) && showStateDate && (
                   <th
                     className={
                       sortingEnabled && sortConfig?.key === variantDateKey
@@ -600,6 +608,7 @@ export default function EmployeeTable({
                     onArchive={onArchive}
 
                     showSelection={showSelection}
+                    showStateDate={showStateDate}
                   />
 
                 ))

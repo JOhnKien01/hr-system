@@ -6,7 +6,6 @@ import {
   employeeSummary,
   employeeSummaryTitle,
   filterCertificates,
-  filterExportLogs,
   formatAuditTimestamp,
   formatFileSize,
   paginate,
@@ -31,36 +30,6 @@ const CERTIFICATES = [
     generated_at: "2026-10-27T02:30:00.000Z", // Oct 27, 10:30 in Manila
     employee_name: "Dela Cruz Juan Santos",
     file_name: "COS-Dela_Cruz_Juan_Santos.pdf",
-  },
-];
-
-const EXPORT_LOGS = [
-  {
-    export_log_id: 10,
-    export_type: "Employee List — Full Employee Data",
-    export_format: "PDF",
-    exported_by: "maria@example.com",
-    exported_at: "2026-10-26T01:00:00.000Z",
-    status: "success",
-    employee_count: 2,
-    data_included: ["Personal Information", "Service Records"],
-    file_name: "employees-full-details-2026-10-26.pdf",
-    employees: [
-      { employee_name: "Dela Cruz Juan Santos", plantilla_item_no: "ITEM-1" },
-      { employee_name: "Reyes Ana", plantilla_item_no: "ITEM-2" },
-    ],
-  },
-  {
-    export_log_id: 11,
-    export_type: "Individual Employee Data — Service Record",
-    export_format: "XLSX",
-    exported_by: "peter@example.com",
-    exported_at: "2026-10-27T02:30:00.000Z",
-    status: "success",
-    employee_count: 1,
-    data_included: ["Service Records"],
-    file_name: "Dela_Cruz_Service_Record.xlsx",
-    employees: [{ employee_name: "Dela Cruz Juan Santos", plantilla_item_no: "ITEM-1" }],
   },
 ];
 
@@ -110,34 +79,6 @@ test("certificate filters combine actor, search and inclusive date range", () =>
   );
 });
 
-test("export log filters cover date, actor and employee names", () => {
-  assert.deepEqual(
-    filterExportLogs(EXPORT_LOGS, { date: "2026-10-27" }).map(
-      (row) => row.export_log_id,
-    ),
-    [11],
-  );
-
-  assert.deepEqual(
-    filterExportLogs(EXPORT_LOGS, { search: "Reyes Ana" }).map(
-      (row) => row.export_log_id,
-    ),
-    [10],
-  );
-
-  assert.deepEqual(
-    filterExportLogs(EXPORT_LOGS, { search: ".xlsx" }).map(
-      (row) => row.export_log_id,
-    ),
-    [11],
-  );
-
-  assert.equal(
-    filterExportLogs(EXPORT_LOGS, { exportedBy: "peter@example.com" }).length,
-    1,
-  );
-});
-
 test("pagination clamps the page and reports the visible range", () => {
   const page = paginate([1, 2, 3, 4, 5], 3, 2);
   assert.deepEqual(page.items, [5]);
@@ -183,7 +124,12 @@ test("employee summaries name a few records and count the rest", () => {
     "A, B and 2 more",
   );
 
-  assert.match(employeeSummaryTitle(EXPORT_LOGS[0].employees), /ITEM-1/);
+  assert.match(
+    employeeSummaryTitle([
+      { employee_name: "Dela Cruz Juan Santos", plantilla_item_no: "ITEM-1" },
+    ]),
+    /ITEM-1/,
+  );
   assert.equal(employeeSummary([]), "—");
 });
 

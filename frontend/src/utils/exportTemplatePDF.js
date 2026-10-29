@@ -787,7 +787,9 @@ export async function exportTemplatePDF({
 
   if (save) {
     const saved = await savePDFBlob(blob, fileName);
-    if (saved === false) return null;
+    if (saved === "canceled") {
+      return null;
+    }
   }
 
   return blob;

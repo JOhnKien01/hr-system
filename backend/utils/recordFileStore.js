@@ -1,7 +1,6 @@
 // utils/recordFileStore.js
 //
-// Persistent storage for audit-related files (generated certificates and
-// retained export files).
+// Persistent storage for audit-related files (generated certificates).
 //
 // Files live OUTSIDE the database, under backend/storage/<kind>/; the DB keeps
 // only the stored name, size and sha256. Stored names are generated here from
@@ -17,7 +16,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const STORAGE_ROOT = path.resolve(__dirname, '..', 'storage');
-const KINDS = new Set(['certificates', 'exports']);
+const KINDS = new Set(['certificates']);
 const EXTENSIONS = new Set(['.pdf', '.xlsx', '.csv']);
 
 // A generated certificate or a retained export is a few pages / a workbook —

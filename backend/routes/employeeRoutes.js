@@ -46,6 +46,11 @@ router.post('/employees/:id/restore', employeeIdParams, handleValidationErrors, 
 router.post('/employees/:id/trash', employeeIdParams, handleValidationErrors, recordStateController.trashEmployee);
 router.delete('/employees/:id/permanent', employeeIdParams, handleValidationErrors, recordStateController.purgeEmployee);
 
+// Historical profile view for archived / trashed personnel (banner data,
+// plantilla occupancy, and comparison with the current database). Registered
+// before GET /employees/:id so the more specific path always wins.
+router.get('/employees/:id/historical', employeeIdParams, handleValidationErrors, recordStateController.getEmployeeHistoricalRecord);
+
 router.get('/employees/official', employeeController.getAllOfficialEmployees);
 router.get('/employees/contract', employeeController.getAllContractEmployees);
 router.get('/employees/contract/:id', employeeController.getContractEmployeeById);

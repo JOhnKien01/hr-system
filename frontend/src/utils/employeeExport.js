@@ -227,8 +227,7 @@ export function suspensionRecordsFileName(employee, ext) {
 //   "core" → compact roster table (Employee Data Only)
 // ─────────────────────────────────────────────────────────────
 
-// The exact filename the list exports write. Exported so the Export Logs
-// record names the file the user actually received.
+// The exact filename the list exports write.
 export function employeeListFileName(variant, ext) {
   const stem = variant === "core" ? "employees-data" : "employees-full-details";
   return `${stem}-${stampDate()}.${ext}`;
@@ -390,7 +389,9 @@ export async function exportEmployeeListPDF(
 
   if (save) {
     const saved = await savePDFBlob(blob, fileName);
-    if (saved === false) return null;
+    if (saved === "canceled") {
+      return null;
+    }
   }
 
   return blob;
@@ -418,7 +419,9 @@ export async function exportEmployeeProfileAllDataPDF(
 
   if (save) {
     const saved = await savePDFBlob(blob, profileFileName(employee, "pdf"));
-    if (saved === false) return null;
+    if (saved === "canceled") {
+      return null;
+    }
   }
 
   return blob;
@@ -1037,6 +1040,9 @@ export async function exportContractProfileXLSX(record) {
   const bytes = await buildXLSXTable(template, contractXlsxRows(record));
   const fileName = contractFileName(record, "xlsx");
   saveBytes(bytes, fileName);
+
+  // The written workbook is returned so the audit log can retain the exact
+  // file without rebuilding it.
   return { bytes, fileName };
 }
 
@@ -1163,6 +1169,9 @@ export async function exportContractDataXLSX(records = []) {
   const bytes = await buildContractDataXLSX(records);
   const fileName = `contract-of-service-${stampDate()}.xlsx`;
   saveBytes(bytes, fileName);
+
+  // The written workbook is returned so the audit log can retain the exact
+  // file without rebuilding it.
   return { bytes, fileName };
 }
 
@@ -1175,6 +1184,9 @@ export async function exportContractFullXLSX(records = []) {
   const bytes = await buildContractFullXLSX(records);
   const fileName = contractListFileName("xlsx");
   saveBytes(bytes, fileName);
+
+  // The written workbook is returned so the audit log can retain the exact
+  // file without rebuilding it.
   return { bytes, fileName };
 }
 
@@ -1195,7 +1207,9 @@ export async function exportEmployeeServiceRecordsPDF(
 
   if (save) {
     const saved = await savePDFBlob(blob, serviceRecordFileName(employee, "pdf"));
-    if (saved === false) return null;
+    if (saved === "canceled") {
+      return null;
+    }
   }
 
   return blob;
