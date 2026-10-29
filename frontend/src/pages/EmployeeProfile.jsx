@@ -38,19 +38,15 @@ import {
   exportEmployeeProfileAllDataPDF,
   exportEmployeeServiceRecordsPDF,
   exportEmployeeSuspensionRecordsPDF,
-  personalFileName,
   personalXlsxPreview,
-  profileFileName,
   PROFILE_EXPORT_OPTIONS,
-  serviceRecordFileName,
-  suspensionRecordsFileName,
 } from "../utils/employeeExport";
-import { EXPORT_SECTIONS, logEmployeeExport } from "../utils/exportAudit";
 
 import CertificateModal from "../components/CertificateModal";
 import CertificateHistory from "../components/CertificateHistory";
-import ExportLogs from "../components/ExportLogs";
 import ExportPreviewModal from "../components/ExportPreviewModal";
+import HistoricalRecordBanner from "../components/HistoricalRecordBanner";
+import HistoricalRecordComparison from "../components/HistoricalRecordComparison";
 import {
   exportEmployeeServiceRecordsXLSX,
   buildServiceRecordXLSXPreview,
@@ -64,7 +60,7 @@ import {
   SERVICE_RECORD_DETAIL_FIELDS,
 } from "../utils/serviceRecordForm";
 import { Helmet } from "react-helmet-async";
-import { archiveEmployee } from "../api/recordStateApi";
+import { archiveEmployee, getEmployeeHistoricalRecord } from "../api/recordStateApi";
 
 import "../styles/pages/EmployeeProfile.css";
 import DatePicker from "../components/DatePicker";
@@ -101,7 +97,7 @@ export default function EmployeeProfile() {
   // TAB STATE
   // =========================================================
 
-  const [activeTab, setActiveTab] = useState("personal"); // "personal" | "suspension" | "history" | "certificates" | "export-logs"
+  const [activeTab, setActiveTab] = useState("personal"); // "personal" | "suspension" | "history" | "certificates"
 
   // =========================================================
   // INLINE FIELD EDIT STATE
@@ -155,6 +151,11 @@ const [promoting, setPromoting] = useState(false);
   // =========================================================
 
   const [employeeData, setEmployeeData] = useState(null);
+
+  // Archived/trashed records are read-only; this carries the backend's
+  // untouched historical facts used by the banner and comparison tab.
+  const [historicalInfo, setHistoricalInfo] = useState(null);
+  const [historicalLoaded, setHistoricalLoaded] = useState(false);
 
   const [suspensionHistory, setSuspensionHistory] = useState([]);
 
@@ -271,6 +272,26 @@ const [promoting, setPromoting] = useState(false);
       // employee row; the full history (including soft-removed records)
       // comes from the dedicated endpoint.
       setEmployeeData({ ...data, suspension: data.suspension || [] });
+
+      // Archived/trashed records load independently of the active list. The
+      // historical endpoint contributes the banner metadata and the
+      // comparison with current plantilla occupancy.
+      if (data.archived_at || data.trashed_at || data.deleted_at) {
+        setHistoricalLoaded(false);
+        try {
+          const historical = await getEmployeeHistoricalRecord(id);
+          setHistoricalInfo(historical);
+        } catch {
+          // The profile still opens; the banner and comparison degrade to
+          // "unavailable" rather than inventing values.
+          setHistoricalInfo(null);
+        } finally {
+          setHistoricalLoaded(true);
+        }
+      } else {
+        setHistoricalInfo(null);
+        setHistoricalLoaded(true);
+      }
 
       // The Service Record form's details start from the employee's own
       // values — but an edit the officer already made is kept.
@@ -1262,20 +1283,6 @@ const [promoting, setPromoting] = useState(false);
     );
     if (!blob) return null;
 
-    await logEmployeeExport({
-      exportType: "Individual Employee Data — All Data",
-      format: "PDF",
-      employees: [employeeData],
-      sections: [
-        EXPORT_SECTIONS.personal,
-        EXPORT_SECTIONS.plantilla,
-        EXPORT_SECTIONS.service,
-        EXPORT_SECTIONS.suspension,
-      ],
-      fileName: profileFileName(employeeData, "pdf"),
-      fileBlob: blob,
-    });
-
     return blob;
   };
 
@@ -1288,39 +1295,12 @@ const [promoting, setPromoting] = useState(false);
 
     if (!result) return null;
 
-    await logEmployeeExport({
-      exportType: "Individual Employee Data — All Data",
-      format: "XLSX",
-      employees: [employeeData],
-      sections: [
-        EXPORT_SECTIONS.personal,
-        EXPORT_SECTIONS.plantilla,
-        EXPORT_SECTIONS.service,
-        EXPORT_SECTIONS.suspension,
-      ],
-      fileName: result.fileName,
-      fileBlob: result.bytes,
-    });
-
     return result;
   };
 
   const handleExportPersonalPDF = async () => {
     const blob = await exportEmployeePersonalPDF(employeeData);
     if (!blob) return null;
-
-    await logEmployeeExport({
-      exportType: "Individual Employee Data — Personal Information",
-      format: "PDF",
-      employees: [employeeData],
-      sections: [
-        EXPORT_SECTIONS.personal,
-        EXPORT_SECTIONS.plantilla,
-        EXPORT_SECTIONS.appointment,
-      ],
-      fileName: personalFileName(employeeData, "pdf"),
-      fileBlob: blob,
-    });
 
     return blob;
   };
@@ -1403,19 +1383,6 @@ const [promoting, setPromoting] = useState(false);
     const result = await exportEmployeePersonalXLSX(employeeData);
     if (!result) return null;
 
-    await logEmployeeExport({
-      exportType: "Individual Employee Data — Personal Information",
-      format: "XLSX",
-      employees: [employeeData],
-      sections: [
-        EXPORT_SECTIONS.personal,
-        EXPORT_SECTIONS.plantilla,
-        EXPORT_SECTIONS.appointment,
-      ],
-      fileName: result.fileName,
-      fileBlob: result.bytes,
-    });
-
     return result;
   };
 
@@ -1424,15 +1391,6 @@ const [promoting, setPromoting] = useState(false);
       details: serviceRecordDetails,
     });
     if (!blob) return null;
-
-    await logEmployeeExport({
-      exportType: "Individual Employee Data — Service Record",
-      format: "PDF",
-      employees: [employeeData],
-      sections: [EXPORT_SECTIONS.service],
-      fileName: serviceRecordFileName(employeeData, "pdf"),
-      fileBlob: blob,
-    });
 
     return blob;
   };
@@ -1445,15 +1403,6 @@ const [promoting, setPromoting] = useState(false);
     );
     if (!result) return null;
 
-    await logEmployeeExport({
-      exportType: "Individual Employee Data — Service Record",
-      format: "XLSX",
-      employees: [employeeData],
-      sections: [EXPORT_SECTIONS.service],
-      fileName: result.fileName,
-      fileBlob: result.bytes,
-    });
-
     return result;
   };
 
@@ -1463,15 +1412,6 @@ const [promoting, setPromoting] = useState(false);
       suspensionHistory,
     );
     if (!blob) return null;
-
-    await logEmployeeExport({
-      exportType: "Individual Employee Data — Suspension Records",
-      format: "PDF",
-      employees: [employeeData],
-      sections: [EXPORT_SECTIONS.suspension],
-      fileName: suspensionRecordsFileName(employeeData, "pdf"),
-      fileBlob: blob,
-    });
 
     return blob;
   };
@@ -1501,6 +1441,27 @@ const [promoting, setPromoting] = useState(false);
     : null;
 
   // =========================================================
+  // HISTORICAL STATE
+  // An archived/trashed record is viewable but never editable. The restore
+  // action stays on the Archive / Trash Bin pages, where it is revalidated.
+  // =========================================================
+
+  const historicalState = employeeData.archived_at
+    ? "archived"
+    : employeeData.trashed_at || employeeData.deleted_at
+      ? "trashed"
+      : null;
+  const isHistorical = Boolean(historicalState);
+  const historicalBackTo =
+    historicalState === "trashed" ? "/trash-bin" : historicalState === "archived" ? "/archive" : "/employees";
+  const historicalBackLabel =
+    historicalState === "trashed"
+      ? "Back to Trash Bin"
+      : historicalState === "archived"
+        ? "Back to Archive"
+        : "Back to Employees";
+
+  // =========================================================
   // PAGE
   // =========================================================
 
@@ -1512,11 +1473,31 @@ const [promoting, setPromoting] = useState(false);
 
       <div className="employee-profile">
         {/* =================================================
+            HISTORICAL RECORD BANNER
+            Only archived / trashed profiles render this.
+        ================================================= */}
+
+        {isHistorical && (
+          <HistoricalRecordBanner
+            state={historicalState}
+            stateAt={
+              historicalInfo?.state_at ||
+              employeeData.archived_at ||
+              employeeData.trashed_at ||
+              employeeData.deleted_at
+            }
+            stateActor={historicalInfo?.state_actor}
+          />
+        )}
+
+        {/* =================================================
             PROFILE HEADER
         ================================================= */}
 
         <ProfileHeader
-          backToEmployees={() => navigate("/employees")}
+          backToEmployees={() => navigate(historicalBackTo)}
+          backLabel={historicalBackLabel}
+          historical={isHistorical}
           employee={employee}
 
           onGenerateCertificate={handleGenerateCertificate}
@@ -1540,7 +1521,15 @@ const [promoting, setPromoting] = useState(false);
             PROFILE TABS
         ================================================= */}
 
-        <ProfileTabs activeTab={activeTab} setActiveTab={setActiveTab} />
+        <ProfileTabs
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          showComparison={isHistorical}
+        />
+
+        {activeTab === "comparison" && isHistorical && (
+          <HistoricalRecordComparison data={historicalInfo} loading={!historicalLoaded} />
+        )}
 
         {/* =================================================
             OVERVIEW
@@ -1555,6 +1544,7 @@ const [promoting, setPromoting] = useState(false);
 
             <InfoCard title="Personal Information">
               <EditableRow
+                readOnly={isHistorical}
                 label="Full Name"
                 active={isNameEditing}
                 saving={savingField}
@@ -1601,6 +1591,7 @@ const [promoting, setPromoting] = useState(false);
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Sex"
                 active={isFieldActive("sex")}
                 saving={savingField}
@@ -1620,6 +1611,7 @@ const [promoting, setPromoting] = useState(false);
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Date of Birth"
                 active={isFieldActive("date_of_birth")}
                 saving={savingField}
@@ -1643,6 +1635,7 @@ const [promoting, setPromoting] = useState(false);
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Civil Status"
                 active={isFieldActive("civil_status_code")}
                 saving={savingField}
@@ -1666,6 +1659,7 @@ const [promoting, setPromoting] = useState(false);
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Citizenship"
                 active={isFieldActive("citizenship_code")}
                 saving={savingField}
@@ -1689,6 +1683,7 @@ const [promoting, setPromoting] = useState(false);
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="TIN Number"
                 active={isFieldActive("tin")}
                 saving={savingField}
@@ -1712,6 +1707,7 @@ const [promoting, setPromoting] = useState(false);
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Eligibility"
                 active={isFieldActive("eligibility")}
                 saving={savingField}
@@ -1792,6 +1788,7 @@ const [promoting, setPromoting] = useState(false);
 
             <InfoCard title="Contact Information">
               <EditableRow
+                readOnly={isHistorical}
                 label="Email Address"
                 active={isFieldActive("email_address")}
                 saving={savingField}
@@ -1815,6 +1812,7 @@ const [promoting, setPromoting] = useState(false);
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Mobile Number"
                 active={isFieldActive("mobile_number")}
                 saving={savingField}
@@ -1838,6 +1836,7 @@ const [promoting, setPromoting] = useState(false);
               </EditableRow>
 
               <EditableRow
+                readOnly={isHistorical}
                 label="Residential Address"
                 active={isFieldActive("residential_address")}
                 saving={savingField}
@@ -1874,17 +1873,18 @@ const [promoting, setPromoting] = useState(false);
           <Suspension
             suspension={suspension}
             suspensionData={suspensionData}
-            editing={editingSuspension}
+            editing={isHistorical ? false : editingSuspension}
             saving={savingSuspension}
             onChange={(name, value) =>
               setSuspensionData((previous) => ({ ...previous, [name]: value }))
             }
             formatDateValue={formatDateValue}
-            onEditToggle={handleSuspensionEditToggle}
+            onEditToggle={isHistorical ? undefined : handleSuspensionEditToggle}
             onConfirm={handleSuspensionSave}
             hasSuspension={suspensionHistory.some((row) => !row.removed_at)}
             suspensionHistory={suspensionHistory}
-            onRemove={handleRemoveSuspension}
+            onRemove={isHistorical ? undefined : handleRemoveSuspension}
+            readOnly={isHistorical}
           />
         )}
 
@@ -1894,6 +1894,7 @@ const [promoting, setPromoting] = useState(false);
             refreshKey={refreshKey}
             onUpdated={() => setRefreshKey((k) => k + 1)}
             onGoToSuspensions={() => setActiveTab("suspension")}
+            readOnly={isHistorical}
           />
         )}
 
@@ -1901,7 +1902,6 @@ const [promoting, setPromoting] = useState(false);
           <CertificateHistory employeeId={id} employeeName={employee.fullName} />
         )}
 
-        {activeTab === "export-logs" && <ExportLogs employeeId={id} />}
 
       </div>
 

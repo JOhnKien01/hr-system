@@ -83,6 +83,7 @@ export async function exportEmployeeDataOnlyXLSX(employees = []) {
     const bytes = await buildEmployeeDataOnlyXLSX(buffer, employees);
     const fileName = `employees-data-${stampDate()}.xlsx`;
     saveBytes(bytes, fileName);
+
     // The written workbook is returned so the audit log can retain the exact
     // file the user received.
     return { bytes, fileName };

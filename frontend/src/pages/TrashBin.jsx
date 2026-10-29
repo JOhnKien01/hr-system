@@ -4,6 +4,7 @@ import { Briefcase, Building2, RotateCcw, Search, Sparkles, X, Trash2 } from "lu
 
 import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
+import PreviousAssignmentCell from "../components/PreviousAssignmentCell";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
 import RestoreConflictDialog from "../components/RestoreConflictDialog";
@@ -38,13 +39,6 @@ import {
   exportRecordListsPDF,
   recordListFileName,
 } from "../utils/recordListExport";
-import { EXPORT_SECTIONS, logEmployeeExport } from "../utils/exportAudit";
-
-const TRASH_EXPORT_TYPES = {
-  employee: "Trashed Employee List",
-  contract: "Trashed Contract List",
-  both: "All Trashed Records",
-};
 
 import "../styles/pages/Archive.css";
 
@@ -126,6 +120,20 @@ const trashColumns = [
     key: "place_name",
     label: "Place of Assignment",
     sortable: true,
+  },
+  {
+    key: "plantilla_status",
+    label: "Previous Assignment",
+    sortable: true,
+    render: (row) => (
+      <PreviousAssignmentCell
+        date={row.trashed_at || row.deleted_at}
+        dateLabel="Date moved to Trash Bin"
+        status={row.plantilla_status}
+        label={row.plantilla_status_label}
+        reason={row.plantilla_status_reason}
+      />
+    ),
   },
 ];
 
@@ -364,16 +372,6 @@ export default function TrashBin() {
     });
     if (!blob) return null;
 
-    const employees = exportReports.flatMap((report) => report.records);
-
-    await logEmployeeExport({
-      exportType: TRASH_EXPORT_TYPES[exportPreview?.scope] || "Trashed Records",
-      format: "PDF",
-      employees,
-      sections: [EXPORT_SECTIONS.trashed],
-      fileName: exportFileName,
-      fileBlob: blob,
-    });
 
     return blob;
   };
@@ -770,6 +768,7 @@ export default function TrashBin() {
                   : "Trash Bin is empty."
               }
               variant="trash"
+              showStateDate={false}
               onRestore={(record) => setRecordToRestore(record)}
               onDelete={(record) => setRecordToPurge(record)}
               deleteLabel="Delete Permanently"

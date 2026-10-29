@@ -24,6 +24,8 @@ export default function ContractServiceProfileHeader({
   onArchive,
   onDelete,
   onBack,
+  // Archived/trashed contract records only offer read-only actions.
+  historical = false,
 }) {
   const getInitials = () => {
     const first = (firstName || "").trim();
@@ -94,6 +96,7 @@ export default function ContractServiceProfileHeader({
 
             {/* Record management pair — Archive + Delete share one grid
                 cell (under Export) and sit side by side inside it. */}
+            {!historical && (
             <div className="profile-danger-actions">
               <button
                 type="button"
@@ -115,6 +118,7 @@ export default function ContractServiceProfileHeader({
                 <span>Delete</span>
               </button>
             </div>
+            )}
           </div>
         </div>
       </div>

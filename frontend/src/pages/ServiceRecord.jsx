@@ -8,7 +8,14 @@ import AddServiceRecordForm from "../components/AddServiceRecordForm";
 import LoadStateMessage from "../components/LoadStateMessage";
 import { addPreviousServiceRecord, getServiceRecordHistory } from "../api/employeeApi";
 
-export default function ServiceRecord({ employeeId, refreshKey, onUpdated, onGoToSuspensions }) {
+export default function ServiceRecord({
+  employeeId,
+  refreshKey,
+  onUpdated,
+  onGoToSuspensions,
+  // Archived/trashed profiles show the stored ledger without write actions.
+  readOnly = false,
+}) {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -93,6 +100,7 @@ export default function ServiceRecord({ employeeId, refreshKey, onUpdated, onGoT
               onDeletedIds={handleRecordsDeleted}
               onAdd={() => setShowPreviousServiceForm(true)}
               onGoToSuspensions={onGoToSuspensions}
+              readOnly={readOnly}
             />
           )}
 
@@ -100,7 +108,7 @@ export default function ServiceRecord({ employeeId, refreshKey, onUpdated, onGoT
 
       </div>
 
-      {showPreviousServiceForm && (
+      {showPreviousServiceForm && !readOnly && (
         <AddServiceRecordForm
           onClose={() => setShowPreviousServiceForm(false)}
           onSubmit={handlePreviousServiceSubmit}
