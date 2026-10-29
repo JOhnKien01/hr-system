@@ -371,11 +371,8 @@ const today = formatToday();
           {draft.hasRestore && (
             <div className="draft-restore-bar" role="alert">
               <div className="draft-restore-bar__text">
-                <strong>Draft found.</strong>{" "}
-                You have an unsaved "Employee Add" entry{" "}
-                {draft.restorableFrom
-                  ? `from ${new Date(draft.restorableFrom).toLocaleString()}`
-                  : ""}. Continue where you left off?
+                <strong>Draft found.</strong> You have an unsaved draft. Would
+                you like to continue where you left off?
               </div>
               <div className="draft-restore-bar__actions">
                 <button type="button" onClick={draft.chooseDiscard}>
