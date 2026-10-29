@@ -136,6 +136,7 @@ const [promoting, setPromoting] = useState(false);
   // Certificate/COE modal — opens with pre-filled values instead of
   // downloading immediately, so HR can verify before printing.
   const [certificateValues, setCertificateValues] = useState(null);
+  const [certificateHistoryRefreshKey, setCertificateHistoryRefreshKey] = useState(0);
 
   // Export preview modal — the Export dropdown picks WHICH document
   // ("all", "personal", "history", "suspension"), then this holds that
@@ -1899,7 +1900,11 @@ const [promoting, setPromoting] = useState(false);
         )}
 
         {activeTab === "certificates" && (
-          <CertificateHistory employeeId={id} employeeName={employee.fullName} />
+          <CertificateHistory
+            employeeId={id}
+            employeeName={employee.fullName}
+            refreshKey={certificateHistoryRefreshKey}
+          />
         )}
 
 
@@ -2008,6 +2013,9 @@ const [promoting, setPromoting] = useState(false);
           employeeId={id}
           initialValues={certificateValues}
           onClose={() => setCertificateValues(null)}
+          onGenerated={() =>
+            setCertificateHistoryRefreshKey((key) => key + 1)
+          }
         />
       )}
 
