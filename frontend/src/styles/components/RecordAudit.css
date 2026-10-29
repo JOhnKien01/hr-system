@@ -440,12 +440,12 @@
     font-weight: 700;
 
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .record-audit-action-btn:hover:not(:disabled) {
-    background: var(--primary-color);
-    color: var(--on-accent);
+    background-color: var(--primary-color);
+    color: #fff;
 }
 
 .record-audit-action-muted {
@@ -458,9 +458,110 @@
     color: var(--text-primary);
 }
 
+/* Same outlined button treatment as Download, with the original black Details color. */
+.record-audit-action-black {
+    border-color: var(--border-color);
+    color: #000;
+}
+
+.record-audit-action-black:hover:not(:disabled) {
+    background-color: #4b5563;
+    border-color: #4b5563;
+    color: #fff;
+}
+
 .record-audit-action-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+}
+
+/* Keep the action column's width stable while revealing Delete on hover or keyboard focus. */
+.record-audit-delete-action {
+    color: var(--danger-color);
+    border-color: color-mix(in srgb, var(--danger-color) 55%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(3px);
+    transition: opacity 0.15s ease, transform 0.15s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.record-audit-table tbody tr:hover .record-audit-delete-action,
+.record-audit-table tbody tr:focus-within .record-audit-delete-action {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0);
+}
+
+.record-audit-delete-action:hover:not(:disabled) {
+    background-color: var(--danger-color);
+    border-color: var(--danger-color);
+    color: #fff;
+}
+
+.record-audit-delete-field {
+    margin-top: 16px;
+}
+
+.record-audit-password-input {
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.record-audit-password-input input {
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    padding: 0 11px;
+    box-sizing: border-box;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 14px;
+}
+
+.record-audit-password-input input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.record-audit-password-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-primary);
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.record-audit-password-toggle:hover:not(:disabled) {
+    color: var(--primary-color);
+    border-color: var(--primary-color);
+}
+
+.record-audit-delete-error {
+    display: block !important;
+    margin-top: 8px;
+    color: var(--danger-color) !important;
+    font-size: 12px;
+    font-weight: 500 !important;
+}
+
+@media (hover: none) {
+    .record-audit-delete-action {
+        opacity: 1;
+        pointer-events: auto;
+        transform: none;
+    }
 }
 
 /* =========================================================

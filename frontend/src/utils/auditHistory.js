@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------
 
 export const AUDIT_PAGE_SIZE = 8;
+export const CERTIFICATE_PAGE_SIZE = 10;
 
 const DISPLAY_TIME_ZONE = "Asia/Manila";
 
@@ -83,14 +84,21 @@ export function filterCertificates(
     if (generatedBy && certificate.generated_by !== generatedBy) return false;
     if (!withinDateRange(certificate.generated_at, from, to)) return false;
 
-    return (
-      matchesSearch(certificate.certificate_type, term) ||
-      matchesSearch(certificate.reference_number, term) ||
-      matchesSearch(certificate.generated_by, term) ||
-      matchesSearch(certificate.employee_name, term) ||
-      matchesSearch(certificate.file_name, term) ||
-      !term
-    );
+    const searchableDetails = [
+      certificate.certificate_type,
+      certificate.reference_number,
+      certificate.generated_by,
+      certificate.employee_name,
+      certificate.generated_at,
+      formatAuditTimestamp(certificate.generated_at),
+      certificate.file_name,
+      certificate.file_format,
+      certificate.file_size,
+      formatFileSize(certificate.file_size),
+      ...Object.values(certificate.metadata || {}),
+    ];
+
+    return !term || searchableDetails.some((value) => matchesSearch(value, term));
   });
 }
 
