@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 
 import "../styles/components/CertificateModal.css";
@@ -16,16 +17,22 @@ export default function SelectDropdown({
   options,
   onChange,
   id,
+  fixedPanel = false,
+  triggerClassName,
+  panelClassName = "export-menu-panel coe-select-panel",
 }) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef(null);
   const triggerRef = useRef(null);
+  const panelRef = useRef(null);
+  const [panelStyle, setPanelStyle] = useState(null);
   const labelId = `${id}-label`;
 
   // Close on outside click (same pattern as ExportMenu).
   useEffect(() => {
     const handleOutside = (event) => {
       if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
+        if (panelRef.current && panelRef.current.contains(event.target)) return;
         setOpen(false);
       }
     };
@@ -33,6 +40,30 @@ export default function SelectDropdown({
     document.addEventListener("mousedown", handleOutside);
     return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
+
+  // Fixed positioning for panels rendered in a scroll container: compute
+  // the trigger's viewport rect so the popup is never clipped.
+  useLayoutEffect(() => {
+    if (!fixedPanel || !open) return;
+    const update = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      setPanelStyle({
+        position: "fixed",
+        top: rect.bottom - 10,
+        left: rect.left,
+        minWidth: rect.width,
+        zIndex: 10000,
+      });
+    };
+    update();
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+    };
+  }, [fixedPanel, open]);
 
   const optionValue = (option) =>
     option && typeof option === "object" ? option.value : option;
@@ -57,7 +88,7 @@ export default function SelectDropdown({
       event.preventDefault();
 
       const items = [
-        ...wrapperRef.current.querySelectorAll(".coe-select-option"),
+        ...(panelRef.current?.querySelectorAll(".coe-select-option") ?? []),
       ];
       const current = items.indexOf(document.activeElement);
       const step = event.key === "ArrowDown" ? 1 : -1;
@@ -65,7 +96,37 @@ export default function SelectDropdown({
     }
   };
 
-  return (
+  const panel = open && (
+    <ul
+      ref={panelRef}
+      className={panelClassName}
+      role="listbox"
+      aria-labelledby={labelId}
+      style={fixedPanel ? panelStyle : undefined}
+    >
+      {options.map((option) => {
+        const optionVal = optionValue(option);
+
+        return (
+          <li key={optionVal} role="presentation">
+            <button
+              type="button"
+              role="option"
+              aria-selected={value === optionVal}
+              className={`export-menu-item coe-select-option${
+                value === optionVal ? " active" : ""
+              }`}
+              onClick={() => select(option)}
+            >
+              {optionLabel(option)}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
+  const body = (
     <div
       className="coe-field coe-select"
       ref={wrapperRef}
@@ -76,7 +137,7 @@ export default function SelectDropdown({
       <button
         type="button"
         ref={triggerRef}
-        className="coe-select-trigger"
+        className={`coe-select-trigger${triggerClassName ? ` ${triggerClassName}` : ""}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-labelledby={labelId}
@@ -89,33 +150,18 @@ export default function SelectDropdown({
         />
       </button>
 
-      {open && (
-        <ul
-          className="export-menu-panel coe-select-panel"
-          role="listbox"
-          aria-labelledby={labelId}
-        >
-          {options.map((option) => {
-            const optionVal = optionValue(option);
-
-            return (
-              <l key={optionVal} role="presentation">
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={value === optionVal}
-                  className={`export-menu-item coe-select-option${
-                    value === optionVal ? " active" : ""
-                  }`}
-                  onClick={() => select(option)}
-                >
-                  {optionLabel(option)}
-                </button>
-              </l>
-            );
-          })}
-        </ul>
-      )}
+      {!fixedPanel && panel}
     </div>
   );
+
+  if (fixedPanel && open && panel) {
+    return (
+      <>
+        {body}
+        {createPortal(panel, document.body)}
+      </>
+    );
+  }
+
+  return body;
 }
