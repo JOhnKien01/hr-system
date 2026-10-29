@@ -18,6 +18,7 @@ import { verifyPassword } from "../api/authApi";
 import { createSubmitLock } from "../utils/submitLock";
 import { showError, showSuccess } from "../utils/toast";
 import CheckboxCheckIcon from "./CheckboxCheckIcon";
+import SelectDropdown from "./SelectDropdown";
 
 // The row-select checkbox follows the app's own component styles.
 import "../styles/components/EmployeeCheckbox.css";
@@ -26,6 +27,11 @@ import "../styles/components/EmployeeCheckbox.css";
 // certificate modal's own CSS — both modals must look the same.
 import "../styles/components/CertificateModal.css";
 import "../styles/components/ExportPreviewModal.css";
+
+const BIRTHDAY_MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 
 const FORMAT_META = {
   pdf: { label: "PDF", icon: FileSignature, hint: "Print-ready document" },
@@ -308,6 +314,8 @@ export default function ExportPreviewModal({
   // whatever format is picked for the download.
   employeeSelection = null,
   sections = null,
+  birthdayMonth = null,
+  onBirthdayMonthChange = null,
   // Optional: the document's content, editable in the sidebar.
   //   { fields: [{ key, label, group? }], values: { key: value }, onChange }
   // Draft edits are applied together when the signed-in account's password
@@ -646,6 +654,10 @@ export default function ExportPreviewModal({
                     );
                     const expanded = Boolean(openSections[section.key]);
                     const hasChildren = Boolean(section.children?.length);
+                    const hasBirthdayMonth =
+                      section.key === "birthdays" &&
+                      Boolean(onBirthdayMonthChange);
+                    const hasExpandableContent = hasChildren || hasBirthdayMonth;
 
                     return (
                       <div key={section.key} className="export-section">
@@ -671,7 +683,7 @@ export default function ExportPreviewModal({
                             </span>
                           </label>
 
-                          {hasChildren && (
+                          {hasExpandableContent && (
                             <button
                               type="button"
                               className="export-section-disclosure"
@@ -688,37 +700,66 @@ export default function ExportPreviewModal({
                           )}
                         </div>
 
-                        {hasChildren && expanded && (
+                        {hasExpandableContent && expanded && (
                           <div className="export-section-children">
-                            {section.children.map((child) => {
-                              const checked = selectedSections.includes(
-                                child.key,
-                              );
+                            {hasChildren &&
+                              section.children.map((child) => {
+                                const checked = selectedSections.includes(
+                                  child.key,
+                                );
 
-                              return (
-                                <label
-                                  key={child.key}
-                                  className={`export-section-row export-section-child${
-                                    checked ? " selected" : ""
-                                  }`}
-                                >
-                                  <SectionCheckbox
-                                    state={checked ? "all" : "none"}
-                                    onChange={() =>
-                                      setSections(
-                                        toggleOptionSelection(
-                                          child.key,
-                                          selectedSections,
-                                        ),
-                                      )
-                                    }
-                                  />
-                                  <span className="export-section-label">
-                                    {child.label}
-                                  </span>
-                                </label>
-                              );
-                            })}
+                                return (
+                                  <label
+                                    key={child.key}
+                                    className={`export-section-row export-section-child${
+                                      checked ? " selected" : ""
+                                    }`}
+                                  >
+                                    <SectionCheckbox
+                                      state={checked ? "all" : "none"}
+                                      onChange={() =>
+                                        setSections(
+                                          toggleOptionSelection(
+                                            child.key,
+                                            selectedSections,
+                                          ),
+                                        )
+                                      }
+                                    />
+                                    <span className="export-section-label">
+                                      {child.label}
+                                    </span>
+                                  </label>
+                                );
+                              })}
+                            {hasBirthdayMonth && (
+                              <SelectDropdown
+                                key="birthday-month"
+                                label="Birthday month"
+                                value={birthdayMonth == null ? "" : birthdayMonth}
+                                options={[
+                                  {
+                                    value: "",
+                                    label: "Dashboard period (default)",
+                                  },
+                                  ...Array.from({ length: 12 }, (_, month) => ({
+                                    value: month,
+                                    label: BIRTHDAY_MONTH_NAMES[month],
+                                  })),
+                                ]}
+                                onChange={(optionValue) => {
+                                  onBirthdayMonthChange(
+                                    optionValue === ""
+                                      ? null
+                                      : Number(optionValue),
+                                  );
+                                }}
+                                id="birthday-month"
+                                fixedPanel
+                                triggerClassName="export-birthday-month__trigger"
+                                panelClassName="export-menu-panel coe-select-panel export-menu-panel--birthday"
+                              />
+                            )}
                           </div>
                         )}
                       </div>
@@ -726,7 +767,7 @@ export default function ExportPreviewModal({
                   })}
                 </div>
 
-                {sections.note && (
+                {sections?.note && (
                   <p className="export-sections-status">{sections.note}</p>
                 )}
 

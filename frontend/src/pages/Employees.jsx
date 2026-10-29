@@ -1062,6 +1062,8 @@ export default function EmployeesPage() {
     }
 
     try {
+
+
       const blob = await exportEmployeeProfilePDF(employee, related);
       if (!blob) return;
 

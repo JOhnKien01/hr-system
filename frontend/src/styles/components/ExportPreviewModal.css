@@ -325,6 +325,29 @@
     line-height: 1.4;
 }
 
+/* The birthday month picker is now the shared SelectDropdown (coe-select
+   trigger + export-menu panel), rendered under the Upcoming Birthdays
+   section row. No local overrides needed. */
+
+/* Compact birthday month panel: keeps five options visible and scrolls
+   for the rest of the year. */
+.export-menu-panel.export-menu-panel--birthday {
+  max-height: 200px;
+}
+
+/* Smaller trigger for the month picker — compact dropdown size. */
+.coe-field.coe-select .export-birthday-month__trigger {
+  padding: 6px 10px;
+
+  font-size: 12px;
+}
+
+.coe-field.coe-select .export-birthday-month__trigger:focus {
+  border-color: var(--primary-color);
+
+  box-shadow: 0 0 0 2px var(--primary-light);
+}
+
 
 /* =========================================================
    DOCUMENT PREVIEW — the content the file will carry, laid
