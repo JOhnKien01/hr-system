@@ -62,6 +62,13 @@ function withinDateRange(value, from, to) {
   return true;
 }
 
+function onGivenDay(value, date) {
+  if (!date) return true;
+
+  const key = auditDayKey(value);
+  return Boolean(key) && key === date;
+}
+
 function matchesSearch(value, term) {
   if (!term) return true;
   return String(value || "").toLowerCase().includes(term);
@@ -76,14 +83,11 @@ export function distinctValues(items = [], getValue) {
 
 export function filterCertificates(
   certificates = [],
-  { search = "", certificateType = "", generatedBy = "", from = "", to = "" } = {},
+  { search = "", generatedBy = "", from = "", to = "" } = {},
 ) {
   const term = String(search || "").trim().toLowerCase();
 
   return certificates.filter((certificate) => {
-    if (certificateType && certificate.certificate_type !== certificateType) {
-      return false;
-    }
     if (generatedBy && certificate.generated_by !== generatedBy) return false;
     if (!withinDateRange(certificate.generated_at, from, to)) return false;
 
@@ -100,24 +104,13 @@ export function filterCertificates(
 
 export function filterExportLogs(
   logs = [],
-  {
-    search = "",
-    exportType = "",
-    exportFormat = "",
-    exportedBy = "",
-    status = "",
-    from = "",
-    to = "",
-  } = {},
+  { search = "", exportedBy = "", date = "" } = {},
 ) {
   const term = String(search || "").trim().toLowerCase();
 
   return logs.filter((entry) => {
-    if (exportType && entry.export_type !== exportType) return false;
-    if (exportFormat && entry.export_format !== exportFormat) return false;
     if (exportedBy && entry.exported_by !== exportedBy) return false;
-    if (status && entry.status !== status) return false;
-    if (!withinDateRange(entry.exported_at, from, to)) return false;
+    if (!onGivenDay(entry.exported_at, date)) return false;
 
     const employeeNames = (entry.employees || [])
       .map((employee) => employee.employee_name)
