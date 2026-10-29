@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const componentPath = fileURLToPath(
+  new URL("../src/components/ExportPreviewModal.jsx", import.meta.url),
+);
+const componentSource = readFileSync(componentPath, "utf8");
+const dropdownPath = fileURLToPath(
+  new URL("../src/components/SelectDropdown.jsx", import.meta.url),
+);
+const dropdownSource = readFileSync(dropdownPath, "utf8");
+
+test("birthday month picker is inside the expanded Upcoming Birthdays content", () => {
+  assert.match(
+    componentSource,
+    /const hasBirthdayMonth =\s*section\.key === "birthdays" &&\s*Boolean\(onBirthdayMonthChange\);\s*const hasExpandableContent = hasChildren \|\| hasBirthdayMonth;/,
+  );
+  assert.match(
+    componentSource,
+    /\{hasExpandableContent && \([\s\S]*?aria-expanded=\{expanded\}/,
+  );
+
+  const expandedContent = componentSource.match(
+    /\{hasExpandableContent && expanded && \(\s*<div className="export-section-children">([\s\S]*?)\n\s*<\/div>\s*\)\}/,
+  );
+
+  assert.ok(expandedContent, "birthday section must have an expandable content panel");
+  assert.match(expandedContent[1], /label="Birthday month to export"/);
+});
+
+test("fixed birthday dropdown is positioned before the browser paints", () => {
+  assert.match(
+    dropdownSource,
+    /import \{[^}]*useLayoutEffect[^}]*\} from "react";/,
+  );
+  assert.match(
+    dropdownSource,
+    /useLayoutEffect\(\(\) => \{\s*if \(!fixedPanel \|\| !open\)/,
+  );
+});
