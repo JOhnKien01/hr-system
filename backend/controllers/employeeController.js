@@ -277,6 +277,7 @@ const employeeQuery = `
     p.first_name, p.middle_name, p.last_name, p.sex, p.date_of_birth,
     p.civil_status AS civil_status_code, p.citizenship AS citizenship_code,
     p.tin_number AS tin, p.employment_type,
+    p.archived_at, p.trashed_at, p.deleted_at,
     CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
     oe.official_employment_id,
     ${derivedStepSql},
@@ -509,6 +510,7 @@ exports.getContractEmployeeById = async (req, res) => {
 exports.updateContractEmployee = async (req, res) => {
   const connection = await pool.getConnection();
   try {
+    if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
     const b = req.body;
     await connection.beginTransaction();
 
@@ -593,10 +595,12 @@ exports.updateContractEmployee = async (req, res) => {
 
 exports.getEmployeeById = async (req, res) => {
   try {
-    // Single non-deleted personnel by id; 404 if missing. Official profile
-    // page only — contract personnel have their own profile endpoint.
+    // Official profile by id. Archived and trashed records are returned too,
+    // so the Archive / Trash Bin can open the historical profile. The response
+    // carries archived_at/trashed_at/deleted_at so the client can switch to
+    // read-only mode; active lists are filtered elsewhere.
     const [rows] = await pool.query(
-      `${employeeQuery} WHERE p.personnel_id = ? AND oe.official_employment_id IS NOT NULL AND p.deleted_at IS NULL`,
+      `${employeeQuery} WHERE p.personnel_id = ? AND oe.official_employment_id IS NOT NULL`,
       [req.params.id]
     );
     if (!rows.length) {
@@ -963,6 +967,7 @@ exports.deleteEmployee = async (req, res) => {
 
 exports.updateEmployee = async (req, res) => {
   try {
+    if (await rejectHistoricalWrite(res, req.params.id)) return;
     const b = req.body;
     // Classification guard: contract personnel are edited through
     // PUT /employees/contract/:id, never through the official endpoint.
@@ -1134,6 +1139,7 @@ exports.getServiceRecordHistory = async (req, res) => {
 exports.appendServiceRecord = async (req, res) => {
   const connection = await pool.getConnection();
   try {
+    if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
     const b = req.body;
     const dateFrom = b.dateFrom && String(b.dateFrom).trim();
 
@@ -1442,6 +1448,7 @@ exports.addPreviousServiceRecord = async (req, res) => {
   const connection = await pool.getConnection();
   let transactionStarted = false;
   try {
+    if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
     const records = Array.isArray(req.body.records) ? req.body.records : [];
     log.debug('add_previous_records_start', {
       employeeId: req.params.id,
@@ -1583,6 +1590,7 @@ exports.addPreviousServiceRecord = async (req, res) => {
 exports.updateServiceRecord = async (req, res) => {
   const connection = await pool.getConnection();
   try {
+    if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
     const b = req.body;
     await connection.beginTransaction();
 
@@ -1686,6 +1694,7 @@ exports.updateServiceRecord = async (req, res) => {
 exports.deleteServiceRecord = async (req, res) => {
   const connection = await pool.getConnection();
   try {
+    if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
     await connection.beginTransaction();
 
     // Same rule as the update path: a suspension-mirrored entry may only be
@@ -2132,11 +2141,13 @@ const suspensionListQuery = `
   WHERE s.personnel_id = ?
   ORDER BY s.suspension_start DESC, s.suspension_id DESC`;
 
-// Throws 404-shaped error when the personnel row does not exist (or is
-// soft-deleted) so every suspension endpoint rejects unknown employees.
-async function requireActiveEmployee(connection, personnelId) {
+// Throws 404-shaped error when the personnel row does not exist so read-only
+// historical views can still load separating records.
+async function requireEmployeeRow(connection, personnelId) {
   const [rows] = await connection.query(
-    'SELECT personnel_id, first_name, middle_name, last_name FROM personnel WHERE personnel_id = ? AND deleted_at IS NULL',
+    `SELECT personnel_id, first_name, middle_name, last_name,
+            archived_at, trashed_at, deleted_at
+     FROM personnel WHERE personnel_id = ?`,
     [personnelId]
   );
   if (!rows.length) {
@@ -2146,6 +2157,38 @@ async function requireActiveEmployee(connection, personnelId) {
   }
   return rows[0];
 }
+
+// Archived and trashed records are historical: their profile is read-only
+// until the record is restored. Every ordinary write path uses this guard (or
+// rejectHistoricalWrite below) so a stale UI can never edit history.
+const HISTORICAL_READ_ONLY_MESSAGE =
+  'This employee record is archived or in the Trash Bin. Historical records are read-only; restore the record before making changes.';
+
+async function requireActiveEmployee(connection, personnelId) {
+  const row = await requireEmployeeRow(connection, personnelId);
+  if (row.archived_at || row.trashed_at || row.deleted_at) {
+    const err = new Error(HISTORICAL_READ_ONLY_MESSAGE);
+    err.status = 409;
+    err.code = 'HISTORICAL_RECORD';
+    throw err;
+  }
+  return row;
+}
+
+// Returns true (and writes the response) when `employeeId` is historical, so
+// a handler can simply `if (await rejectHistoricalWrite(res, id)) return;`.
+async function rejectHistoricalWrite(res, employeeId, connection = pool) {
+  const row = await requireEmployeeRow(connection, employeeId);
+  if (row.archived_at || row.trashed_at || row.deleted_at) {
+    res.status(409).json({
+      error: HISTORICAL_READ_ONLY_MESSAGE,
+      code: 'HISTORICAL_RECORD',
+    });
+    return true;
+  }
+  return false;
+}
+
 
 function suspensionEmployeeName(row) {
   return [row.first_name, row.middle_name, row.last_name].filter(Boolean).join(' ');
@@ -2376,7 +2419,8 @@ const suspensionRowSelect = `
 // the designation text; nothing is invented.
 exports.getSuspensions = async (req, res) => {
   try {
-    await requireActiveEmployee(pool, req.params.id);
+    // Read-only: archived/trashed records keep their suspension history.
+    await requireEmployeeRow(pool, req.params.id);
     const [liveRows] = await pool.query(suspensionListQuery, [req.params.id]);
     const [derivedRows] = await pool.query(
       `SELECT sr.service_record_id,
@@ -2422,7 +2466,9 @@ exports.getSuspensions = async (req, res) => {
     });
     res.json(rows);
   } catch (err) {
-    if (err.status === 404) return res.status(404).json({ error: err.message });
+    if (err.status === 404 || err.status === 409) {
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
     log.error('list_suspensions_failed', { employeeId: req.params.id, error: formatError(err) });
     res.status(500).json({ error: err.message });
   }
@@ -2526,7 +2572,9 @@ exports.removeSuspension = async (req, res) => {
     });
   } catch (err) {
     await connection.rollback();
-    if (err.status === 404) return res.status(404).json({ error: err.message });
+    if (err.status === 404 || err.status === 409) {
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
     log.error('remove_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
     if (!res.headersSent) res.status(500).json({ error: err.message });
   } finally {
@@ -2573,7 +2621,9 @@ exports.createSuspension = async (req, res) => {
     });
   } catch (err) {
     await connection.rollback();
-    if (err.status === 404) return res.status(404).json({ error: err.message });
+    if (err.status === 404 || err.status === 409) {
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
     log.error('create_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
     if (!res.headersSent) res.status(500).json({ error: err.message });
   } finally {
@@ -2636,7 +2686,9 @@ exports.updateSuspension = async (req, res) => {
     });
   } catch (err) {
     await connection.rollback();
-    if (err.status === 404) return res.status(404).json({ error: err.message });
+    if (err.status === 404 || err.status === 409) {
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
     log.error('update_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
     if (!res.headersSent) res.status(500).json({ error: err.message });
   } finally {
@@ -2691,7 +2743,9 @@ exports.deleteSuspension = async (req, res) => {
     });
   } catch (err) {
     await connection.rollback();
-    if (err.status === 404) return res.status(404).json({ error: err.message });
+    if (err.status === 404 || err.status === 409) {
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
     log.error('delete_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
     if (!res.headersSent) res.status(500).json({ error: err.message });
   } finally {

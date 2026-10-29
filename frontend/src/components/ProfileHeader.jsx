@@ -29,6 +29,10 @@ export default function ProfileHeader({
   // until one exists — matching the backend, which rejects such a request.
   promoteDisabled = false,
   backToEmployees,
+  backLabel = "Back to Employees",
+  // Archived/trashed profiles are historical: only read-only actions
+  // (certificate + export) are offered. Restore lives on the list pages.
+  historical = false,
 }) {
   // The Export control opens a list of the documents that can be exported:
   // all data first, then each section of the profile.
@@ -84,7 +88,7 @@ export default function ProfileHeader({
         >
           <FolderOpen size={15} />
           <ArrowLeft size={14} />
-          <span>Back to Employees</span>
+          <span>{backLabel}</span>
         </button>
       )}
 
@@ -118,16 +122,18 @@ export default function ProfileHeader({
               <span>Generate Certificate</span>
             </button>
 
-            <button
-              type="button"
-              className="profile-promote-btn"
-              onClick={onPromote}
-              disabled={actionsDisabled || promoteDisabled}
-              title={promoteDisabled ? "Add a service record before promoting" : undefined}
-            >
-              <ArrowUp size={17} />
-              <span>Promote</span>
-            </button>
+            {!historical && (
+              <button
+                type="button"
+                className="profile-promote-btn"
+                onClick={onPromote}
+                disabled={actionsDisabled || promoteDisabled}
+                title={promoteDisabled ? "Add a service record before promoting" : undefined}
+              >
+                <ArrowUp size={17} />
+                <span>Promote</span>
+              </button>
+            )}
 
             <div className="profile-export-menu" ref={exportMenuRef}>
               <button
@@ -162,44 +168,55 @@ export default function ProfileHeader({
               )}
             </div>
 
-            <button
-              type="button"
-              className="profile-stepincrement-btn"
-              onClick={onStepIncrement}
-              disabled={actionsDisabled || promoteDisabled}
-              title={promoteDisabled ? "Add a service record before incrementing the step" : undefined}
-            >
-              <TrendingUp size={17} />
-              <span>Step Increment</span>
-            </button>
+            {!historical && (
+              <button
+                type="button"
+                className="profile-stepincrement-btn"
+                onClick={onStepIncrement}
+                disabled={actionsDisabled || promoteDisabled}
+                title={promoteDisabled ? "Add a service record before incrementing the step" : undefined}
+              >
+                <TrendingUp size={17} />
+                <span>Step Increment</span>
+              </button>
+            )}
 
             {/* Record management pair: Archive + Delete share one grid
                 cell (column 3, row 2) and sit side by side inside it —
                 both change the employee's status. */}
-            <div className="profile-danger-actions">
-              <button
-                type="button"
-                className="profile-btn archive-action-button"
-                onClick={onArchive}
-                disabled={actionsDisabled}
-              >
-                <Archive size={18} />
-                <span>Archive</span>
-              </button>
+            {!historical && (
+              <div className="profile-danger-actions">
+                <button
+                  type="button"
+                  className="profile-btn archive-action-button"
+                  onClick={onArchive}
+                  disabled={actionsDisabled}
+                >
+                  <Archive size={18} />
+                  <span>Archive</span>
+                </button>
 
-              <button
-                type="button"
-                className="profile-btn delete-btn"
-                onClick={onDelete}
-                disabled={actionsDisabled}
-              >
-                <Trash2 size={18} />
-                <span>Delete</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  className="profile-btn delete-btn"
+                  onClick={onDelete}
+                  disabled={actionsDisabled}
+                >
+                  <Trash2 size={18} />
+                  <span>Delete</span>
+                </button>
+              </div>
+            )}
           </div>
 
-          {promoteDisabled && !actionsDisabled && (
+          {historical && (
+            <p className="profile-promote-hint" role="note">
+              This is a historical record and is read-only. Restore it from the
+              Archive or Trash Bin to make changes.
+            </p>
+          )}
+
+          {!historical && promoteDisabled && !actionsDisabled && (
             <p className="profile-promote-hint" role="note">
               Promotion and step increment are disabled until this employee has
               at least one service record. Add a service record first.

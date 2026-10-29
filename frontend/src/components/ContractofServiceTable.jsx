@@ -85,13 +85,11 @@ export default function ContractServiceTable({
     // =====================================================
     // OPEN CONTRACT PROFILE
     //
-    // Archive rows carry only a snapshot of the record, so
-    // they don't navigate to the profile page.
+    // Archived/trashed contract rows open the existing contract profile,
+    // which already loads the stored record by id (read-only in the UI).
     // =====================================================
 
     const handleViewProfile = (employee) => {
-        if (isArchive || isTrash) return;
-
         navigate(
             `/contract-of-service/profile/${employee.employee_id}`,
             {
@@ -298,17 +296,13 @@ export default function ContractServiceTable({
                 )}
 
                 <td>
-                    {!isArchive && !isTrash ? (
-                        <button
-                            type="button"
-                            className="contract-service-name-button"
-                            onClick={(event) => handleProfileClick(event, employee)}
-                        >
-                            {employee.full_name || "\u2014"}
-                        </button>
-                    ) : (
-                        employee.full_name || "\u2014"
-                    )}
+                    <button
+                        type="button"
+                        className="contract-service-name-button"
+                        onClick={(event) => handleProfileClick(event, employee)}
+                    >
+                        {employee.full_name || "\u2014"}
+                    </button>
                 </td>
 
                 {!isArchive && !isTrash && (
