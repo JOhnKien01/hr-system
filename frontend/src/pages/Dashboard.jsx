@@ -53,13 +53,6 @@ import ExportPreviewModal from "../components/ExportPreviewModal";
 
 import "../styles/pages/Dashboard.css";
 
-// Period options shared by the Recent-Promotions and Upcoming-Birthdays filters.
-const PERIOD_OPTIONS = [
-  { value: "month", label: "This Month" },
-  { value: "year", label: "This Year" },
-  { value: "all", label: "All Time" },
-];
-
 // Month names — BirthdayCalendar parses this exact format ("October 15").
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -180,15 +173,8 @@ export default function Dashboard() {
   const [recentPromotions, setRecentPromotions] = useState([]);
   const [retirementMonitoring, setRetirementMonitoring] = useState([]);
 
-  // Upcoming-Birthdays period filter — mirrors the Recent-Promotions filter
-  // above: server-side windows against the real current calendar, refreshed
-  // by the same 30s poll.
-  const [birthdayPeriod, setBirthdayPeriod] = useState("year");
   const [birthdaysLoading, setBirthdaysLoading] = useState(false);
   const [birthdaysError, setBirthdaysError] = useState(null);
-  // Latest period a birthdays load was started for: a slow response for an
-  // abandoned period (user already switched) must not overwrite the list.
-  const birthdaysPeriodRef = useRef("year");
 
   // Export-only: when set (0-11), the report prints only that month's
   // birthdays instead of the dashboard's period-filtered list.
@@ -363,21 +349,18 @@ export default function Dashboard() {
     loadPromotions();
   }, [loadPromotions]);
 
-  // The Upcoming-Birthdays list loads for the selected period on mount and on
-  // every filter change — mirrors loadPromotions above. Frontend-only: the
-  // rosters already carry date_of_birth (Official page list + active COS/JO),
-  // so the card filters them client-side with no extra backend endpoint.
+  // The Upcoming-Birthdays card shows the current year by default. Frontend-
+  // only: the rosters already carry date_of_birth (Official page list +
+  // active COS/JO), so the card filters them client-side.
   const loadBirthdays = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setBirthdaysLoading(true);
-    const requestedPeriod = (birthdaysPeriodRef.current = birthdayPeriod);
     try {
       const [officials, contracts] = await Promise.all([
         getAllEmployees(),
         getContractEmployees(),
       ]);
-      if (birthdaysPeriodRef.current !== requestedPeriod) return; // period changed meanwhile
       const combined = [...officials, ...contracts];
-      setUpcomingBirthdays(filterBirthdays(combined, requestedPeriod));
+      setUpcomingBirthdays(filterBirthdays(combined, "year"));
       setAllBirthdays(
         combined
           .map(toBirthday)
@@ -398,9 +381,9 @@ export default function Dashboard() {
         setBirthdaysError(err);
       }
     } finally {
-      if (!silent && birthdaysPeriodRef.current === requestedPeriod) setBirthdaysLoading(false);
+      if (!silent) setBirthdaysLoading(false);
     }
-  }, [birthdayPeriod]);
+  }, []);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -840,21 +823,6 @@ export default function Dashboard() {
               <div className="dashboard-card birthday-card">
                 <div className="card-header">
                   <h3>Upcoming Birthdays</h3>
-                </div>
-                <div className="birthday-filter-row">
-                  <div className="promotion-period-filter" role="group" aria-label="Birthdays period">
-                    {PERIOD_OPTIONS.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        className={`promotion-period-filter__option${birthdayPeriod === option.value ? " promotion-period-filter__option--active" : ""}`}
-                        aria-pressed={birthdayPeriod === option.value}
-                        onClick={() => setBirthdayPeriod(option.value)}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
                 </div>
                 {birthdaysLoading ? (
                   <LoadStateMessage variant="loading" title="Loading birthdays..." />
