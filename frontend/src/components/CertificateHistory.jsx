@@ -5,8 +5,10 @@ import {
   ChevronRight,
   Download,
   Eye,
+  EyeOff,
   RefreshCw,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 
@@ -14,14 +16,17 @@ import EmptyState from "./EmptyState";
 import FilterDropdown from "./FilterDropdown";
 import LoadStateMessage from "./LoadStateMessage";
 import AuditDetailsModal from "./AuditDetailsModal";
+import ConfirmDialog from "./ConfirmDialog";
 
 import {
+  deleteCertificateRecord,
+  deleteEmployeeCertificateHistory,
   downloadRecordFile,
   getCertificateHistory,
   previewRecordFile,
 } from "../api/auditHistoryApi";
 import {
-  AUDIT_PAGE_SIZE,
+  CERTIFICATE_PAGE_SIZE,
   distinctValues,
   filterCertificates,
   formatAuditTimestamp,
@@ -62,7 +67,11 @@ function pageWindow(currentPage, totalPages) {
     .sort((a, b) => a - b);
 }
 
-export default function CertificateHistory({ employeeId, employeeName }) {
+export default function CertificateHistory({
+  employeeId,
+  employeeName,
+  refreshKey = 0,
+}) {
   const [certificates, setCertificates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -70,15 +79,21 @@ export default function CertificateHistory({ employeeId, employeeName }) {
 
   const [search, setSearch] = useState("");
   const [generatedBy, setGeneratedBy] = useState("");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
   const [page, setPage] = useState(1);
 
   const [details, setDetails] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [previewLoading, setPreviewLoading] = useState(false);
   const [downloadingId, setDownloadingId] = useState(null);
+  const [certificateToDelete, setCertificateToDelete] = useState(null);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [clearHistoryConfirmation, setClearHistoryConfirmation] = useState("");
+  const [showDeletePassword, setShowDeletePassword] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [clearHistoryRequested, setClearHistoryRequested] = useState(false);
 
+  const deleteInFlightRef = useRef(false);
   const previewUrlRef = useRef("");
 
   const loadCertificates = useCallback(
@@ -105,7 +120,7 @@ export default function CertificateHistory({ employeeId, employeeName }) {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch for the active employee tab
     loadCertificates();
-  }, [loadCertificates]);
+  }, [loadCertificates, refreshKey]);
 
   // Revoke the last preview whenever the details dialog closes or this tab
   // unmounts.
@@ -126,27 +141,21 @@ export default function CertificateHistory({ employeeId, employeeName }) {
       filterCertificates(certificates, {
         search,
         generatedBy,
-        from: fromDate,
-        to: toDate,
       }),
-    [certificates, search, generatedBy, fromDate, toDate],
+    [certificates, search, generatedBy],
   );
 
   const {
     items: pageItems,
     currentPage,
     totalPages,
-    firstResult,
-    lastResult,
-  } = paginate(filteredCertificates, page, AUDIT_PAGE_SIZE);
+  } = paginate(filteredCertificates, page, CERTIFICATE_PAGE_SIZE);
 
-  const hasFilters = Boolean(search || generatedBy || fromDate || toDate);
+  const hasFilters = Boolean(search || generatedBy);
 
   const clearFilters = () => {
     setSearch("");
     setGeneratedBy("");
-    setFromDate("");
-    setToDate("");
     setPage(1);
   };
 
@@ -180,6 +189,72 @@ export default function CertificateHistory({ employeeId, employeeName }) {
       });
     } finally {
       setDownloadingId(null);
+    }
+  };
+
+  const openDeleteConfirmation = (certificate) => {
+    setCertificateToDelete(certificate);
+    setDeletePassword("");
+    setShowDeletePassword(false);
+    setDeleteError("");
+  };
+
+  const openClearHistoryConfirmation = () => {
+    setClearHistoryRequested(true);
+    setCertificateToDelete(null);
+    setDeletePassword("");
+    setClearHistoryConfirmation("");
+    setShowDeletePassword(false);
+    setDeleteError("");
+  };
+
+  const closeDeleteConfirmation = () => {
+    if (deleting) return;
+    setCertificateToDelete(null);
+    setClearHistoryRequested(false);
+    setDeletePassword("");
+    setClearHistoryConfirmation("");
+    setDeleteError("");
+  };
+
+  const handleDelete = async () => {
+    if ((!certificateToDelete && !clearHistoryRequested) || deleteInFlightRef.current) return;
+    if (clearHistoryRequested && clearHistoryConfirmation.trim().toUpperCase() !== "DELETE") {
+      setDeleteError('Type "DELETE" to continue.');
+      return;
+    }
+    if (certificateToDelete && !deletePassword) {
+      setDeleteError("Enter your current password to continue.");
+      return;
+    }
+
+    deleteInFlightRef.current = true;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      if (clearHistoryRequested) {
+        await deleteEmployeeCertificateHistory(employeeId, clearHistoryConfirmation);
+        setCertificates([]);
+        setPage(1);
+        setClearHistoryRequested(false);
+        showSuccess("Certificate history cleared.", { key: "certificate-history" });
+      } else {
+        await deleteCertificateRecord(certificateToDelete.certificate_id, deletePassword);
+        setCertificates((previous) =>
+          previous.filter((row) => row.certificate_id !== certificateToDelete.certificate_id),
+        );
+        if (pageItems.length === 1 && currentPage > 1) setPage(currentPage - 1);
+        setCertificateToDelete(null);
+        showSuccess("Certificate history record deleted.", { key: "certificate-history" });
+      }
+      setDeletePassword("");
+      setClearHistoryConfirmation("");
+    } catch (err) {
+      setDeleteError(err?.message || "Could not delete this certificate. Please try again.");
+      if (err?.status === 401) setDeletePassword("");
+    } finally {
+      deleteInFlightRef.current = false;
+      setDeleting(false);
     }
   };
 
@@ -237,10 +312,7 @@ export default function CertificateHistory({ employeeId, employeeName }) {
         <div className="record-audit-header">
           <div>
             <h3>Certificate History</h3>
-            <p>
-              Certificates generated from this employee's profile. The stored
-              file can be downloaded again without regenerating it.
-            </p>
+
           </div>
 
           <div className="record-audit-header-actions">
@@ -248,6 +320,20 @@ export default function CertificateHistory({ employeeId, employeeName }) {
               {certificates.length}{" "}
               {certificates.length === 1 ? "Certificate" : "Certificates"}
             </span>
+
+            {certificates.length > 0 && (
+              <button
+                type="button"
+                className="confirm-danger-btn"
+                onClick={openClearHistoryConfirmation}
+                disabled={deleting || loading || refreshing}
+                title="Clear all certificate history for this employee"
+                aria-label={`Clear all ${certificates.length} certificate history records`}
+              >
+                <Trash2 size={14} />
+                Clear History
+              </button>
+            )}
 
             <button
               type="button"
@@ -272,7 +358,7 @@ export default function CertificateHistory({ employeeId, employeeName }) {
                 setSearch(event.target.value);
                 setPage(1);
               }}
-              placeholder="Search type, reference number or generated by"
+              placeholder="Search certificate details"
               aria-label="Search certificate history"
             />
             {search && (
@@ -296,32 +382,6 @@ export default function CertificateHistory({ employeeId, employeeName }) {
             }}
             options={actorOptions.map((value) => ({ value, label: value }))}
           />
-
-          <label className="record-audit-date">
-            <span>From</span>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(event) => {
-                setFromDate(event.target.value);
-                setPage(1);
-              }}
-              aria-label="Certificates generated from"
-            />
-          </label>
-
-          <label className="record-audit-date">
-            <span>To</span>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(event) => {
-                setToDate(event.target.value);
-                setPage(1);
-              }}
-              aria-label="Certificates generated until"
-            />
-          </label>
 
           {hasFilters && (
             <button
@@ -367,7 +427,10 @@ export default function CertificateHistory({ employeeId, employeeName }) {
                     <th>Reference Number</th>
                     <th>Generated By</th>
                     <th>Date Generated</th>
-                    <th className="record-audit-actions-head">Actions</th>
+                    <th
+                      className="record-audit-actions-head"
+                      aria-label="Certificate options"
+                    />
                   </tr>
                 </thead>
 
@@ -403,12 +466,23 @@ export default function CertificateHistory({ employeeId, employeeName }) {
 
                           <button
                             type="button"
-                            className="record-audit-action-btn record-audit-action-muted"
+                            className="record-audit-action-btn record-audit-action-black"
                             onClick={() => openDetails(certificate)}
                             title="View certificate details"
                           >
                             <Eye size={14} />
                             Details
+                          </button>
+
+                          <button
+                            type="button"
+                            className="record-audit-action-btn record-audit-delete-action"
+                            onClick={() => openDeleteConfirmation(certificate)}
+                            title={`Delete ${certificate.certificate_type} history`}
+                            aria-label={`Delete ${certificate.certificate_type}, reference ${certificate.reference_number}`}
+                          >
+                            <Trash2 size={14} />
+                            Delete
                           </button>
                         </div>
                       </td>
@@ -419,9 +493,6 @@ export default function CertificateHistory({ employeeId, employeeName }) {
             </div>
 
             <div className="record-audit-pagination">
-              <span>
-                Showing {firstResult}–{lastResult} of {filteredCertificates.length}
-              </span>
 
               {totalPages > 1 && (
                 <div className="record-audit-pages">
@@ -470,6 +541,83 @@ export default function CertificateHistory({ employeeId, employeeName }) {
           </>
         )}
       </div>
+
+      {(certificateToDelete || clearHistoryRequested) && (
+        <ConfirmDialog
+          open
+          title={clearHistoryRequested ? "Clear certificate history?" : "Delete certificate history?"}
+          message={clearHistoryRequested
+            ? `This will permanently remove all ${certificates.length} certificate history records for ${employeeName || "this employee"}. This cannot be undone.`
+            : `This will permanently remove the ${certificateToDelete.certificate_type} history record for ${certificateToDelete.employee_name || employeeName || "this employee"} (reference ${certificateToDelete.reference_number}). The certificate history entry will be removed${certificateToDelete.file_retained ? " and its stored PDF will be removed if no other history record uses it" : ""}. This cannot be undone.`}
+          confirmLabel="Delete Permanently"
+          cancelLabel="Cancel"
+          danger
+          busy={deleting}
+          onConfirm={handleDelete}
+          onCancel={closeDeleteConfirmation}
+        >
+          <div className="confirm-field record-audit-delete-field">
+            {clearHistoryRequested ? (
+              <>
+                <label className="record-audit-delete-label" htmlFor="certificate-clear-confirmation">
+                  Type DELETE to confirm
+                </label>
+                <input
+                  id="certificate-clear-confirmation"
+                  type="text"
+                  value={clearHistoryConfirmation}
+                  onChange={(event) => {
+                    setClearHistoryConfirmation(event.target.value);
+                    setDeleteError("");
+                  }}
+                  autoComplete="off"
+                  autoFocus
+                  required
+                  disabled={deleting}
+                  aria-invalid={Boolean(deleteError)}
+                  aria-describedby={deleteError ? "certificate-delete-error" : undefined}
+                />
+              </>
+            ) : (
+              <>
+                <label className="record-audit-delete-label" htmlFor="certificate-delete-password">Enter your current password</label>
+                <span className="record-audit-password-input">
+                  <input
+                    id="certificate-delete-password"
+                    type={showDeletePassword ? "text" : "password"}
+                    value={deletePassword}
+                    onChange={(event) => {
+                      setDeletePassword(event.target.value);
+                      setDeleteError("");
+                    }}
+                    autoComplete="current-password"
+                    autoFocus
+                    required
+                    disabled={deleting}
+                    aria-invalid={Boolean(deleteError)}
+                    aria-describedby={deleteError ? "certificate-delete-error" : undefined}
+                  />
+                  <button
+                    type="button"
+                    className="record-audit-password-toggle"
+                    onClick={() => setShowDeletePassword((visible) => !visible)}
+                    aria-label={showDeletePassword ? "Hide password" : "Show password"}
+                    title={showDeletePassword ? "Hide password" : "Show password"}
+                    disabled={deleting}
+                  >
+                    {showDeletePassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </span>
+              </>
+            )}
+            {deleteError && (
+              <span id="certificate-delete-error" className="record-audit-delete-error" role="alert">
+                {deleteError}
+              </span>
+            )}
+          </div>
+        </ConfirmDialog>
+      )}
 
       {details && (
         <AuditDetailsModal

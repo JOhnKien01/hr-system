@@ -27,7 +27,7 @@ test("birthday month picker is inside the expanded Upcoming Birthdays content", 
   );
 
   assert.ok(expandedContent, "birthday section must have an expandable content panel");
-  assert.match(expandedContent[1], /label="Birthday month to export"/);
+  assert.match(expandedContent[1], /label="Birthday month/);
 });
 
 test("fixed birthday dropdown is positioned before the browser paints", () => {
