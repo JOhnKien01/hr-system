@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  AUDIT_PAGE_SIZE,
   auditDayKey,
+  CERTIFICATE_PAGE_SIZE,
   employeeSummary,
   employeeSummaryTitle,
   filterCertificates,
@@ -59,6 +61,26 @@ test("certificate search matches type, reference, actor, name and filename", () 
   );
 });
 
+test("certificate search matches details shown in the certificate record", () => {
+  const certificate = {
+    ...CERTIFICATES[0],
+    file_format: "PDF",
+    file_size: 1024,
+    metadata: {
+      position: "Senior Clerk",
+      salaryGrade: "SG-12",
+    },
+  };
+
+  for (const search of ["Oct 26, 2026", "PDF", "1.0 KB", "Senior Clerk", "SG-12"]) {
+    assert.equal(
+      filterCertificates([certificate], { search }).length,
+      1,
+      `search should match ${search}`,
+    );
+  }
+});
+
 test("certificate filters combine actor, search and inclusive date range", () => {
   assert.deepEqual(
     filterCertificates(CERTIFICATES, {
@@ -91,6 +113,18 @@ test("pagination clamps the page and reports the visible range", () => {
   assert.equal(empty.currentPage, 1);
   assert.equal(empty.totalPages, 1);
   assert.equal(empty.firstResult, 0);
+});
+
+test("certificate history shows ten records before the next page", () => {
+  assert.equal(AUDIT_PAGE_SIZE, 8, "other audit lists keep their current page size");
+
+  const certificates = Array.from({ length: 11 }, (_, index) => index + 1);
+  const firstPage = paginate(certificates, 1, CERTIFICATE_PAGE_SIZE);
+  const secondPage = paginate(certificates, 2, CERTIFICATE_PAGE_SIZE);
+
+  assert.equal(firstPage.items.length, 10);
+  assert.deepEqual(firstPage.items, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(secondPage.items, [11]);
 });
 
 test("newest-first sorting tolerates unknown timestamps", () => {

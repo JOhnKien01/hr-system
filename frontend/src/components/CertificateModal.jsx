@@ -41,7 +41,12 @@ const CERTIFICATE_FIELDS = [
 // Civil-title choices — selected by the HR officer, never inferred.
 const NAME_PREFIXES = ["Mr.", "Mrs.", "Ms."];
 
-export default function CertificateModal({ employeeId, initialValues, onClose }) {
+export default function CertificateModal({
+  employeeId,
+  initialValues,
+  onClose,
+  onGenerated = null,
+}) {
   const [values, setValues] = useState(() => {
     const base = createCertificateValues(initialValues);
     // The page preselects the title from the sex record; this fallback only
@@ -189,6 +194,7 @@ export default function CertificateModal({ employeeId, initialValues, onClose })
         },
       });
 
+      onGenerated?.();
       downloadCOE(blob, values.fullName);
       onClose();
     } catch (error) {
