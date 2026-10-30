@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -154,6 +154,9 @@ export default function Dashboard() {
   const [vacantPositionsLoading, setVacantPositionsLoading] = useState(false);
   const [vacantPositionsError, setVacantPositionsError] = useState(null);
   const [vacantSearch, setVacantSearch] = useState("");
+  const [employeeDirectoryView, setEmployeeDirectoryView] = useState(null);
+  const [employeeDirectorySearch, setEmployeeDirectorySearch] = useState("");
+  const [employeeDirectoryLoading, setEmployeeDirectoryLoading] = useState(false);
 
   const [statistics, setStatistics] = useState({
     totalEmployees: 0,
@@ -275,12 +278,36 @@ export default function Dashboard() {
     if (!activeDialog) return undefined;
 
     const handleEscape = (event) => {
-      if (event.key === "Escape") setActiveDialog(null);
+      if (event.key === "Escape") {
+        setActiveDialog(null);
+        setEmployeeDirectoryView(null);
+        setEmployeeDirectorySearch("");
+        setEmployeeDirectoryLoading(false);
+      }
     };
 
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
   }, [activeDialog]);
+
+  const openEmployeeDirectory = (view) => {
+    setEmployeeDirectoryView(view);
+    setEmployeeDirectorySearch("");
+    const alreadyLoaded =
+      view === "official"
+        ? officialEmployees.length > 0
+        : contractEmployees.length > 0;
+    if (alreadyLoaded) return;
+    setEmployeeDirectoryLoading(true);
+    const loader = view === "official" ? getAllEmployees() : getContractEmployees();
+    loader
+      .then((employees) => {
+        if (view === "official") setOfficialEmployees(employees || []);
+        else setContractEmployees(employees || []);
+      })
+      .catch((err) => console.error("Employee directory loading error:", err))
+      .finally(() => setEmployeeDirectoryLoading(false));
+  };
 
   // Loads dashboard stats. Pass { silent: true } for background auto-refresh
   // polls so they don't show the loader or replace live data with an error.
@@ -587,6 +614,40 @@ export default function Dashboard() {
       )
     : vacantPositions;
 
+  const directoryEmployees = useMemo(() => {
+    const source =
+      employeeDirectoryView === "official"
+        ? officialEmployees
+        : employeeDirectoryView === "contract"
+          ? contractEmployees
+          : [];
+    // One row per person — the contract roster can list the same person twice.
+    const seen = new Set();
+    const unique = source.filter((employee) => {
+      const key = employee.employee_id ?? employee.id ?? employee.full_name;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const query = employeeDirectorySearch.trim().toLowerCase();
+    if (!query) return unique;
+    return unique.filter((employee) => {
+      const name = String(
+        employee.full_name ||
+          `${employee.first_name || ""} ${employee.last_name || ""}`.trim(),
+      ).toLowerCase();
+      const position = String(
+        employee.position_title || employee.position || "",
+      ).toLowerCase();
+      return name.includes(query) || position.includes(query);
+    });
+  }, [
+    employeeDirectoryView,
+    officialEmployees,
+    contractEmployees,
+    employeeDirectorySearch,
+  ]);
+
   return (
     <>
       <Helmet>
@@ -635,7 +696,11 @@ export default function Dashboard() {
                 className="stat-card"
                 aria-haspopup="dialog"
                 aria-label={`Total Official Employees: ${statistics.totalEmployees}. Choose an employee directory.`}
-                onClick={() => setActiveDialog("employee-directories")}
+                onClick={() => {
+                  setEmployeeDirectoryView(null);
+                  setEmployeeDirectorySearch("");
+                  setActiveDialog("employee-directories");
+                }}
               >
                 <span className="stat-icon blue">
                   <Users size={30} />
@@ -997,7 +1062,12 @@ export default function Dashboard() {
         createPortal(
           <div
             className="dashboard-dialog-backdrop"
-            onMouseDown={() => setActiveDialog(null)}
+            onMouseDown={() => {
+              setActiveDialog(null);
+              setEmployeeDirectoryView(null);
+              setEmployeeDirectorySearch("");
+              setEmployeeDirectoryLoading(false);
+            }}
           >
             <section
               className="dashboard-drilldown-dialog"
@@ -1010,12 +1080,22 @@ export default function Dashboard() {
                 <div>
                   <h2 id="dashboard-drilldown-title">
                     {activeDialog === "employee-directories"
-                      ? "Total Employees"
+                      ? employeeDirectoryView === "official"
+                        ? "Official Employees"
+                        : employeeDirectoryView === "contract"
+                          ? "Contract Employees"
+                          : "Total Employees"
                       : "Vacant Positions"}
                   </h2>
                   <p>
                     {activeDialog === "employee-directories"
-                      ? "Choose an employee directory to view."
+                      ? employeeDirectoryView
+                        ? `${
+                            employeeDirectoryView === "official"
+                              ? officialEmployees.length
+                              : contractEmployees.length
+                          } employees`
+                        : "Choose an employee directory to view."
                       : `${statistics.vacantPlantilla} available plantilla positions`}
                   </p>
                 </div>
@@ -1023,35 +1103,126 @@ export default function Dashboard() {
                   type="button"
                   className="dashboard-dialog-close"
                   aria-label="Close dialog"
-                  onClick={() => setActiveDialog(null)}
+                  onClick={() => {
+                    setActiveDialog(null);
+                    setEmployeeDirectoryView(null);
+                    setEmployeeDirectorySearch("");
+                    setEmployeeDirectoryLoading(false);
+                  }}
                 >
                   <X size={20} />
                 </button>
               </div>
 
               {activeDialog === "employee-directories" ? (
-                <div className="dashboard-directory-options">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveDialog(null);
-                      navigate("/employees");
-                    }}
-                  >
-                    <span>Official Employees</span>
-                    <strong>{statistics.officialCount}</strong>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveDialog(null);
-                      navigate("/contract-of-service");
-                    }}
-                  >
-                    <span>Contract Employees</span>
-                    <strong>{statistics.contractCount}</strong>
-                  </button>
-                </div>
+                employeeDirectoryView === null ? (
+                  <div className="dashboard-directory-options">
+                    <button
+                      type="button"
+                      onClick={() => openEmployeeDirectory("official")}
+                    >
+                      <span>Official Employees</span>
+                      <strong>{statistics.officialCount}</strong>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEmployeeDirectory("contract")}
+                    >
+                      <span>Contract Employees</span>
+                      <strong>{statistics.contractCount}</strong>
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="dashboard-directory-back-row">
+                      <button
+                        type="button"
+                        className="dashboard-directory-back"
+                        onClick={() => {
+                          setEmployeeDirectoryView(null);
+                          setEmployeeDirectorySearch("");
+                        }}
+                      >
+                        ← Back to categories
+                      </button>
+                    </div>
+
+                    <div className="dashboard-vacancy-search">
+                      <div className="dashboard-vacancy-search-field">
+                        <Search
+                          size={16}
+                          className="dashboard-vacancy-search-icon"
+                          aria-hidden="true"
+                        />
+
+                        <input
+                          type="text"
+                          className="dashboard-vacancy-search-input"
+                          placeholder="Search by name or position"
+                          aria-label="Search employees"
+                          value={employeeDirectorySearch}
+                          onChange={(event) =>
+                            setEmployeeDirectorySearch(event.target.value)
+                          }
+                        />
+
+                        {employeeDirectorySearch && (
+                          <button
+                            type="button"
+                            className="dashboard-vacancy-search-clear"
+                            aria-label="Clear search"
+                            onClick={() => setEmployeeDirectorySearch("")}
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="dashboard-vacancy-list">
+                      {employeeDirectoryLoading ? (
+                        <LoadStateMessage
+                          variant="loading"
+                          title="Loading employees..."
+                        />
+                      ) : directoryEmployees.length === 0 &&
+                        employeeDirectorySearch ? (
+                        <EmptyState
+                          icon={Search}
+                          title="No employees match your search."
+                          compact
+                        />
+                      ) : directoryEmployees.length === 0 ? (
+                        <EmptyState
+                          icon={Users}
+                          title="No employees found."
+                          compact
+                        />
+                      ) : (
+                        <ul>
+                          {directoryEmployees.map((employee) => {
+                            const name =
+                              employee.full_name ||
+                              `${employee.first_name || ""} ${employee.last_name || ""}`.trim() ||
+                              "—";
+                            const position =
+                              employee.position_title ||
+                              employee.position ||
+                              "—";
+                            return (
+                              <li key={employee.employee_id ?? employee.id ?? name}>
+                                <div>
+                                  <strong>{name}</strong>
+                                  <span>{position}</span>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  </>
+                )
               ) : (
                 <>
                   {/* Search sits above the list and only appears once there
