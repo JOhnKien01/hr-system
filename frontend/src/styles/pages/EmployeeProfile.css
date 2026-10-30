@@ -1236,8 +1236,8 @@
 }
 
 .info-card-actions .box-save-btn {
-    background: var(--success-color, #16a34a);
-    border-color: var(--success-color, #16a34a);
+    background: var(--primary-color);
+    border-color: var(--primary-color);
     color: #fff;
 }
 

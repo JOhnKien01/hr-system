@@ -1511,19 +1511,19 @@ const [promoting, setPromoting] = useState(false);
                     <>
                       <button
                         type="button"
-                        className="box-save-btn"
-                        onClick={() => handleBoxSave("personal")}
-                        disabled={savingBox}
-                      >
-                        {savingBox ? "Saving…" : "Save Changes"}
-                      </button>
-                      <button
-                        type="button"
                         className="box-cancel-btn"
                         onClick={handleBoxCancel}
                         disabled={savingBox}
                       >
                         Cancel
+                      </button>
+<button
+                        type="button"
+                        className="box-save-btn"
+                        onClick={() => handleBoxSave("personal")}
+                        disabled={savingBox}
+                      >
+                        {savingBox ? "Saving…" : "Save Changes"}
                       </button>
                     </>
                   ) : (
@@ -1542,7 +1542,7 @@ const [promoting, setPromoting] = useState(false);
               <EditableRow
                 readOnly
                 label="Full Name"
-                active={isBoxEditing("personal")}
+                hideActions active={isBoxEditing("personal")}
                 saving={savingBox}
                 hideLabelWhenEditing
               >
@@ -1587,7 +1587,7 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Sex" active={isBoxEditing("personal")} saving={savingBox}>
+              <EditableRow readOnly label="Sex" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
                   <SexRadio
                     name="sex"
@@ -1601,7 +1601,7 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Date of Birth" active={isBoxEditing("personal")} saving={savingBox}>
+              <EditableRow readOnly label="Date of Birth" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
                   <DatePicker
                     type="date"
@@ -1616,7 +1616,7 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Civil Status" active={isBoxEditing("personal")} saving={savingBox}>
+              <EditableRow readOnly label="Civil Status" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
                   <ComboField
                     label="Civil Status"
@@ -1632,7 +1632,7 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Citizenship" active={isBoxEditing("personal")} saving={savingBox}>
+              <EditableRow readOnly label="Citizenship" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
                   <ComboField
                     label="Citizenship"
@@ -1648,7 +1648,7 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="TIN Number" active={isBoxEditing("personal")} saving={savingBox}>
+              <EditableRow readOnly label="TIN Number" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
                   <input
                     type="text"
@@ -1668,7 +1668,7 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Eligibility" active={isBoxEditing("personal")} saving={savingBox}>
+              <EditableRow readOnly label="Eligibility" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
                   <AutoGrowTextarea
                     value={personalDraft.eligibility}
@@ -1747,19 +1747,19 @@ const [promoting, setPromoting] = useState(false);
                     <>
                       <button
                         type="button"
-                        className="box-save-btn"
-                        onClick={() => handleBoxSave("contact")}
-                        disabled={savingBox}
-                      >
-                        {savingBox ? "Saving…" : "Save Changes"}
-                      </button>
-                      <button
-                        type="button"
                         className="box-cancel-btn"
                         onClick={handleBoxCancel}
                         disabled={savingBox}
                       >
                         Cancel
+                      </button>
+<button
+                        type="button"
+                        className="box-save-btn"
+                        onClick={() => handleBoxSave("contact")}
+                        disabled={savingBox}
+                      >
+                        {savingBox ? "Saving…" : "Save Changes"}
                       </button>
                     </>
                   ) : (
@@ -1775,7 +1775,7 @@ const [promoting, setPromoting] = useState(false);
                 )
               }
             >
-              <EditableRow readOnly label="Email Address" active={isBoxEditing("contact")} saving={savingBox}>
+              <EditableRow readOnly label="Email Address" hideActions active={isBoxEditing("contact")} saving={savingBox}>
                 {isBoxEditing("contact") && contactDraft ? (
                   <input
                     type="email"
@@ -1790,7 +1790,7 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Mobile Number" active={isBoxEditing("contact")} saving={savingBox}>
+              <EditableRow readOnly label="Mobile Number" hideActions active={isBoxEditing("contact")} saving={savingBox}>
                 {isBoxEditing("contact") && contactDraft ? (
                   <input
                     type="text"
@@ -1805,7 +1805,7 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Residential Address" active={isBoxEditing("contact")} saving={savingBox}>
+              <EditableRow readOnly label="Residential Address" hideActions active={isBoxEditing("contact")} saving={savingBox}>
                 {isBoxEditing("contact") && contactDraft ? (
                   <AutoGrowTextarea
                     value={contactDraft.residential_address}
