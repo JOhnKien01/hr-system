@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-<<<<<<< Updated upstream
-import { ArrowLeft, Award, History, User } from "lucide-react";
-=======
-import { ArrowLeft, Pencil } from "lucide-react";
->>>>>>> Stashed changes
+import { ArrowLeft, Award, History, Pencil, User } from "lucide-react";
 
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
 import COSCertificateModal from "../components/COSCertificateModal";
@@ -53,7 +49,6 @@ const CIVIL_STATUS_OPTIONS = [
   { value: "Divorced", label: "Divorced" },
 ];
 
-<<<<<<< Updated upstream
 const CONTRACT_STATUS_OPTIONS = [
   { value: "Job Order", label: "Job Order" },
   { value: "Contract of Service", label: "Contract of Service" },
@@ -96,8 +91,6 @@ function dateInputValue(value) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-=======
->>>>>>> Stashed changes
 export default function ContractServiceProfile() {
   const navigate = useNavigate();
   const { employeeId } = useParams();
@@ -150,6 +143,112 @@ export default function ContractServiceProfile() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadContractEmployee();
   }, [loadContractEmployee]);
+  // Which field is being edited right now — or null when no
+  // editor is open.
+  const [activeField, setActiveField] = useState(null);
+
+  // Draft value while a field is open, so Cancel can simply
+  // discard it without touching the loaded record.
+  const [fieldDraft, setFieldDraft] = useState("");
+
+  // Separate drafts for the Full Name row's three inputs.
+  const [nameDraft, setNameDraft] = useState({
+    first_name: "",
+    middle_name: "",
+    last_name: "",
+  });
+
+  const [savingField, setSavingField] = useState(false);
+
+  // Outside-click guard: while a field editor is open, clicking
+  // anywhere outside it asks whether to keep editing or discard.
+  const [showEditAwayDialog, setShowEditAwayDialog] = useState(false);
+
+  // Full Name is one display row backed by three inputs —
+  // edited and saved together.
+  const isNameEditing = activeField === "full_name";
+
+  const isFieldActive = (field) => activeField === field;
+
+  const handleFieldActivate = (field, currentValue) => {
+    setActiveField(field);
+    setFieldDraft(currentValue ?? "");
+
+    if (field === "full_name") {
+      setNameDraft({
+        first_name: employee.first_name || "",
+        middle_name: employee.middle_name || "",
+        last_name: employee.last_name || "",
+      });
+    }
+  };
+
+  const handleNameDraftChange = (name, value) => {
+    setNameDraft((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  const cancelFieldEdit = () => {
+    setActiveField(null);
+    setFieldDraft("");
+    setShowEditAwayDialog(false);
+  };
+
+  // While an editor is open, capture clicks anywhere on the page.
+  // Clicks inside the open editor row are ignored; anything else
+  // opens the "keep editing / discard" dialog instead of closing.
+  useEffect(() => {
+    if (!activeField) return undefined;
+
+    const handlePointerDown = (event) => {
+      const target = event.target;
+
+      if (!(target instanceof Element)) return;
+
+      // Ignore clicks inside the open editor row, or inside any
+      // portal overlay (dialogs, date picker popup).
+      if (
+        target.closest(".editable-row.editing") ||
+        target.closest(".date-picker-popup") ||
+        target.closest(".confirm-overlay")
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      setShowEditAwayDialog(true);
+    };
+
+    document.addEventListener("mousedown", handlePointerDown, true);
+
+    return () =>
+      document.removeEventListener("mousedown", handlePointerDown, true);
+  }, [activeField]);
+
+  // Columns the contract PUT accepts — always send the full record
+  // with just the edited field (or the three name parts) overridden.
+  const buildContractPayload = (overrides) => ({
+    first_name: employee.first_name || "",
+    middle_name: employee.middle_name || "",
+    last_name: employee.last_name || "",
+    sex: employee.sex || "",
+    date_of_birth: (employee.date_of_birth || "").slice(0, 10),
+    civil_status: employee.civil_status || "",
+    citizenship: employee.citizenship || "",
+    tin_id: employee.tin_id || "",
+    email: employee.email || "",
+    contact_number: employee.contact_number || "",
+    engagement_date: (employee.engagement_date || "").slice(0, 10),
+    separation_date: (employee.separation_date || "").slice(0, 10),
+    employment_status_name: employee.employment_status_name || "",
+    separation_cause: employee.separation_cause || "",
+    position: employee.position || "",
+    eligibility: employee.eligibility || "",
+    ...overrides,
+  });
 
   // =========================================================
   // PER-BOX BATCH EDITING
@@ -305,7 +404,6 @@ export default function ContractServiceProfile() {
     setPendingBoxEdit(null);
   };
 
-<<<<<<< Updated upstream
   // While an editor is open, capture clicks anywhere on the page.
   // Clicks inside the open editor row are ignored; anything else
   // opens the "keep editing / discard" dialog instead of closing.
@@ -458,31 +556,6 @@ export default function ContractServiceProfile() {
       cancelFieldEdit();
     }
   };
-=======
-  // Full Name is one display row backed by three inputs —
-  // edited and saved together.
-  // Columns the contract PUT accepts — always send the full record
-  // with just the edited field (or the three name parts) overridden.
-  const buildContractPayload = (overrides) => ({
-    first_name: employee.first_name || "",
-    middle_name: employee.middle_name || "",
-    last_name: employee.last_name || "",
-    sex: employee.sex || "",
-    date_of_birth: (employee.date_of_birth || "").slice(0, 10),
-    civil_status: employee.civil_status || "",
-    citizenship: employee.citizenship || "",
-    tin_id: employee.tin_id || "",
-    email: employee.email || "",
-    contact_number: employee.contact_number || "",
-    engagement_date: (employee.engagement_date || "").slice(0, 10),
-    separation_date: (employee.separation_date || "").slice(0, 10),
-    employment_status_name: employee.employment_status_name || "",
-    separation_cause: employee.separation_cause || "",
-    position: employee.position || "",
-    eligibility: employee.eligibility || "",
-    ...overrides,
-  });
->>>>>>> Stashed changes
 
   /*
   =========================================================
@@ -852,7 +925,6 @@ export default function ContractServiceProfile() {
                 )}
               </EditableRow>
 
-<<<<<<< Updated upstream
               <EditableRow
                 readOnly={isHistorical}
                 label="Date of Birth"
@@ -872,11 +944,6 @@ export default function ContractServiceProfile() {
                     onChange={handleDateDraftChange}
                     allowClear
                   />
-=======
-              <EditableRow readOnly label="Date of Birth" active={isBoxEditing("personal")} saving={savingBox}>
-                {isBoxEditing("personal") && personalDraft ? (
-                  <DatePicker name="date_of_birth" value={personalDraft.date_of_birth} onChange={(e) => setPersonalDraft((p) => ({ ...p, date_of_birth: e.target.value }))} allowClear />
->>>>>>> Stashed changes
                 ) : (
                   displayDate("date_of_birth")
                 )}
@@ -924,7 +991,6 @@ export default function ContractServiceProfile() {
 
               <InfoRow
                 label="Date Hired"
-<<<<<<< Updated upstream
                 active={isFieldActive("engagement_date")}
                 saving={savingField}
                 onActivate={() =>
@@ -944,15 +1010,10 @@ export default function ContractServiceProfile() {
                 ) : (
                   displayDate("engagement_date")
                 )}
-              </EditableRow>
-=======
-                value={displayDate("engagement_date")}
-              />
->>>>>>> Stashed changes
+              </InfoRow>
 
               <InfoRow
                 label="Date of Separation"
-<<<<<<< Updated upstream
                 active={isFieldActive("separation_date")}
                 saving={savingField}
                 onActivate={() =>
@@ -972,11 +1033,7 @@ export default function ContractServiceProfile() {
                 ) : (
                   displayDate("separation_date")
                 )}
-              </EditableRow>
-=======
-                value={displayDate("separation_date")}
-              />
->>>>>>> Stashed changes
+              </InfoRow>
 
               <InfoRow
                 label="Status"
