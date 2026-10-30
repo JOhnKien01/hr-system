@@ -71,6 +71,16 @@ const STATE = {
   upcomingBirthdays: [
     { id: 1, name: "Ana Cruz", position: "Clerk III", date: "October 15" },
   ],
+  // Every birthday on record — the export's monthly sections draw from it.
+  allBirthdays: [
+    {
+      id: 1,
+      name: "Ana Cruz",
+      position: "Clerk III",
+      month: 9,
+      date: "October 15",
+    },
+  ],
   // The roster the detail lists are drawn from — the Employees page's own
   // rows and the Contract of Service list.
   officialEmployees: [
@@ -373,6 +383,165 @@ test("lists keep the dashboard's rows, including the retirement filter", () => {
   assert.equal(retirement.rows[1][4], "Reached 65 on June 1, 2025");
 });
 
+// Every birthday on record, spread across the calendar for the month rules.
+const BIRTHDAYS = [
+  { id: 1, name: "Ana Cruz", position: "Clerk III", month: 9, date: "October 15" },
+  { id: 2, name: "Bea Dizon", position: "Clerk I", month: 9, date: "October 3" },
+  { id: 3, name: "Carlo Reyes", position: "Driver", month: 9, date: "October 28" },
+  { id: 4, name: "Deo Lim", position: "Utility Worker", month: 10, date: "November 12" },
+  { id: 5, name: "Ella Santos", position: "Administrative Officer I", month: 0, date: "January 5" },
+  { id: 6, name: "Fern Cruz", position: "Clerk II", month: 2, date: "March 3" },
+  { id: 7, name: "Gina Dizon", position: "Clerk III", month: 2, date: "March 12" },
+  { id: 8, name: "Hal Reyes", position: "Driver", month: 11, date: "December 28" },
+  // The same person listed twice — a monthly section shows them once.
+  { id: 1, name: "Ana Cruz", position: "Clerk III", month: 9, date: "October 15" },
+  // No usable month/date: never lands in any section.
+  { id: 9, name: "Ivan NoDate", position: "Clerk I", month: -1, date: null },
+];
+
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+// Only the birthday blocks, from a dashboard that holds the records above.
+const birthdayReport = (birthdayExportMonth, extra = {}) =>
+  buildOverviewReport(
+    {
+      allBirthdays: BIRTHDAYS,
+      recentBirthdays: [],
+      birthdayExportMonth,
+      ...extra,
+    },
+    { now: NOW, sections: ["birthdays"] },
+  );
+
+const birthdayTitles = (report) =>
+  report.blocks
+    .filter((item) => item.kind !== "title")
+    .map((item) => item.title);
+
+test("the default prints only the current month and the next one", () => {
+  const report = birthdayReport(null);
+
+  assert.deepEqual(birthdayTitles(report), [
+    "October Birthdays",
+    "November Birthdays",
+  ]);
+
+  const october = block(report, "table", "October Birthdays");
+  assert.equal(october.note, "October 2026");
+  // Day ascending — and one row per person even when the source repeats them.
+  assert.deepEqual(october.rows, [
+    ["Bea Dizon", "Clerk I", "October 3"],
+    ["Ana Cruz", "Clerk III", "October 15"],
+    ["Carlo Reyes", "Driver", "October 28"],
+  ]);
+
+  assert.deepEqual(block(report, "table", "November Birthdays").rows, [
+    ["Deo Lim", "Utility Worker", "November 12"],
+  ]);
+});
+
+test("All prints every month, January through December in calendar order", () => {
+  const report = birthdayReport("all");
+
+  assert.deepEqual(
+    birthdayTitles(report),
+    MONTH_NAMES.map((month) => `${month} Birthdays`),
+  );
+
+  // Past months stay in, and the current month does not reorder them.
+  assert.deepEqual(block(report, "table", "January Birthdays").rows, [
+    ["Ella Santos", "Administrative Officer I", "January 5"],
+  ]);
+  assert.deepEqual(
+    block(report, "table", "March Birthdays").rows.map((row) => row[2]),
+    ["March 3", "March 12"],
+  );
+
+  // An empty month prints its own section with no records at all.
+  const february = block(report, "table", "February Birthdays");
+  assert.deepEqual(february.rows, []);
+  assert.equal(february.emptyText, "No birthdays in this month.");
+
+  // An unusable date never lands in any section.
+  assert.ok(
+    report.blocks
+      .flatMap((item) => item.rows || [])
+      .every((row) => row[0] !== "Ivan NoDate"),
+    "an invalid birth date never lands in a section",
+  );
+});
+
+test("a specific month prints itself and the month after it", () => {
+  assert.deepEqual(birthdayTitles(birthdayReport(2)), [
+    "March Birthdays",
+    "April Birthdays",
+  ]);
+  assert.deepEqual(birthdayTitles(birthdayReport(10)), [
+    "November Birthdays",
+    "December Birthdays",
+  ]);
+
+  // December wraps into January, labelled as the following year.
+  const december = birthdayReport(11);
+  assert.deepEqual(birthdayTitles(december), [
+    "December Birthdays",
+    "January Birthdays",
+  ]);
+  assert.equal(block(december, "table", "December Birthdays").note, "December 2026");
+  assert.equal(block(december, "table", "January Birthdays").note, "January 2027");
+
+  // The following month with no birthdays still prints its own section.
+  assert.deepEqual(block(birthdayReport(2), "table", "April Birthdays").rows, []);
+});
+
+test("Recent Birthdays stays a separate section beside the month filter", () => {
+  const report = birthdayReport(null, {
+    recentBirthdays: [
+      { id: 8, name: "Hal Reyes", position: "Driver", month: 11, date: "December 28" },
+    ],
+  });
+
+  assert.deepEqual(birthdayTitles(report), [
+    "October Birthdays",
+    "November Birthdays",
+    "Recent Birthdays",
+  ]);
+  const recent = block(report, "table", "Recent Birthdays");
+  assert.equal(recent.note, "Past 3 months");
+  assert.deepEqual(recent.rows, [["Hal Reyes", "Driver", "December 28"]]);
+});
+
+test("the downloaded PDF carries the month sections the preview shows", async () => {
+  const blob = await exportOverviewPDF(
+    {
+      allBirthdays: BIRTHDAYS,
+      recentBirthdays: [],
+      birthdayExportMonth: "all",
+    },
+    {
+      save: false,
+      now: NOW,
+      templateBytes: TEMPLATE_BYTES,
+      sections: ["birthdays"],
+    },
+  );
+
+  const { text } = await documentText(blob);
+
+  for (const heading of [
+    "JANUARY BIRTHDAYS",
+    "MARCH BIRTHDAYS",
+    "DECEMBER BIRTHDAYS",
+  ]) {
+    assert.ok(text.includes(heading), `${heading} must be printed`);
+  }
+  assert.ok(text.includes("Fern Cruz"));
+  assert.ok(!text.includes("Ivan NoDate"));
+});
+
 test("empty dashboard data still lays out a complete report", () => {
   const report = buildOverviewReport(
     {
@@ -396,10 +565,18 @@ test("empty dashboard data still lays out a complete report", () => {
   assert.equal(block(report, "doughnut", "Employee Status").slices.length, 0);
   assert.equal(block(report, "table", "Recent Promotions").rows.length, 0);
   assert.equal(block(report, "table", "Recent Promotions").emptyText, "No recent promotions.");
-  assert.equal(
-    block(report, "table", "Upcoming Birthdays").emptyText,
-    "No upcoming birthdays.",
+  // The default still lays out its two month sections — with nothing in them.
+  assert.deepEqual(
+    report.blocks
+      .filter((item) => item.kind === "table" && item.title?.endsWith(" Birthdays"))
+      .map((item) => item.title),
+    ["October Birthdays", "November Birthdays"],
   );
+  assert.equal(
+    block(report, "table", "October Birthdays").emptyText,
+    "No birthdays in this month.",
+  );
+  assert.equal(block(report, "table", "November Birthdays").rows.length, 0);
   assert.equal(
     block(report, "table", "Retirement Monitoring").emptyText,
     "No employees match.",
@@ -485,7 +662,7 @@ test("an empty dashboard prints its messages instead of blank areas", async () =
   assert.ok(doc.getPageCount() >= 1);
   assert.ok(text.includes("No records"), "the rings say they are empty");
   assert.ok(text.includes("No recent promotions."));
-  assert.ok(text.includes("No upcoming birthdays."));
+  assert.ok(text.includes("No birthdays in this month."));
   assert.ok(text.includes("No employees match."));
 });
 
@@ -636,7 +813,10 @@ test("every top-level category still prints its original report", () => {
   assert.deepEqual(titlesFor(["summary"]), ["stats"]);
   assert.deepEqual(titlesFor(["status"]), ["Employee Status"]);
   assert.deepEqual(titlesFor(["promotions"]), ["Recent Promotions"]);
-  assert.deepEqual(titlesFor(["birthdays"]), ["October Birthdays"]);
+  assert.deepEqual(titlesFor(["birthdays"]), [
+    "October Birthdays",
+    "November Birthdays",
+  ]);
   assert.deepEqual(titlesFor(["population"]), [
     "Permanent Employee Population",
   ]);

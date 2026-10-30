@@ -16,6 +16,19 @@ test("Upcoming Birthdays card has no period filter", () => {
   assert.doesNotMatch(birthdayCard[1], /Birthdays period|birthday-filter-row/);
 });
 
+test("Upcoming Birthdays card uses the upcoming window, not the current-year window", () => {
+  // The card used to render straight from the dashboard stats snapshot, which
+  // keeps each person's NEXT birthday (wrapping into next year when this
+  // year's already passed). After moving the filter client-side it defaulted
+  // to the "year" window (today → Dec 31 this year), which drops people whose
+  // next birthday is next year — the card rendered empty even with upcoming
+  // birthdays on record.
+  assert.match(
+    dashboardSource,
+    /setUpcomingBirthdays\(filterBirthdays\(combined, "all"\)\)/,
+  );
+});
+
 test("Recent Promotions period filter remains available", () => {
   assert.match(dashboardSource, /aria-label="Promotions period"/);
 });

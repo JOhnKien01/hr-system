@@ -165,6 +165,10 @@
     flex-basis: 210px;
 }
 
+.contract-service-expiration-filter {
+    flex-basis: 200px;
+}
+
 .contract-service-filter .filter-dropdown,
 .contract-service-filter .filter-dropdown-trigger {
     width: 100%;

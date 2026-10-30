@@ -349,7 +349,7 @@ export default function Dashboard() {
     loadPromotions();
   }, [loadPromotions]);
 
-  // The Upcoming-Birthdays card shows the current year by default. Frontend-
+  // The Upcoming-Birthdays card shows the upcoming window. Frontend-
   // only: the rosters already carry date_of_birth (Official page list +
   // active COS/JO), so the card filters them client-side.
   const loadBirthdays = useCallback(async ({ silent = false } = {}) => {
@@ -360,7 +360,12 @@ export default function Dashboard() {
         getContractEmployees(),
       ]);
       const combined = [...officials, ...contracts];
-      setUpcomingBirthdays(filterBirthdays(combined, "year"));
+      // "all" = the upcoming window (next occurrence per person, wrapping
+      // into next year when this year's birthday already passed) — the same
+      // window the backend stats query uses. The old "year" window (today →
+      // Dec 31 this year) dropped those people, so the card rendered empty
+      // even with upcoming birthdays on record.
+      setUpcomingBirthdays(filterBirthdays(combined, "all"));
       setAllBirthdays(
         combined
           .map(toBirthday)

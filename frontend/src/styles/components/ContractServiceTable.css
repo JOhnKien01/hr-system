@@ -666,6 +666,10 @@
     width: 14%;
 }
 
+.col-expiration {
+    width: 13%;
+}
+
 .col-archived {
     width: 14%;
 }
@@ -793,6 +797,110 @@
 
 :is(:root[data-theme="dark"], :root[data-theme="midnight"]) .contract-service-row.employee-row-selected:hover td {
     background: var(--primary-hover);
+}
+
+/* =========================================================
+   CONTRACT EXPIRATION
+
+   Same treatment the Employee page gives a suspended row —
+   a soft wash plus a solid bar on the row's outer edge — in
+   the warning palette while a contract is approaching its
+   end date and in the danger palette once it has passed.
+   Defined after the selection rules so a warning row keeps
+   its own colour while selected.
+========================================================= */
+
+.contract-service-row.contract-row-expiring td {
+    background: var(--warning-bg);
+}
+
+.contract-service-row.contract-row-expiring:hover td {
+    background: var(--warning-bg);
+}
+
+.contract-service-row.contract-row-expiring td:first-child {
+    border-left: 5px solid var(--warning-color);
+}
+
+.contract-service-row.contract-row-expiring td:last-child {
+    border-right: 0.1px solid var(--warning-color);
+}
+
+.contract-service-row.contract-row-expired td {
+    background: var(--danger-bg);
+}
+
+.contract-service-row.contract-row-expired:hover td {
+    background: var(--danger-bg);
+}
+
+.contract-service-row.contract-row-expired td:first-child {
+    border-left: 5px solid var(--danger-color);
+}
+
+.contract-service-row.contract-row-expired td:last-child {
+    border-right: 0.1px solid var(--danger-color);
+}
+
+/* Badge beside the name: the row tint says "look here", the badge
+   says exactly what is happening and when. */
+.contract-expiration-badge {
+    display: inline-flex;
+
+    align-items: center;
+
+    margin-left: 8px;
+
+    padding: 4px 9px;
+
+    border-radius: 999px;
+
+    font-size: 11px;
+
+    font-weight: 700;
+
+    line-height: 1.2;
+
+    white-space: nowrap;
+
+    vertical-align: middle;
+}
+
+.contract-expiration-badge.today,
+.contract-expiration-badge.soon {
+    background: var(--warning-bg);
+
+    color: var(--warning-color);
+
+    box-shadow: inset 0 0 0 1px var(--warning-color);
+}
+
+.contract-expiration-badge.expired {
+    background: var(--danger-bg);
+
+    color: var(--danger-color);
+
+    box-shadow: inset 0 0 0 1px var(--danger-color);
+}
+
+/* End of Contract cell — the date stays readable on a tinted row. */
+.contract-expiration-date {
+    font-size: 13px;
+
+    white-space: nowrap;
+}
+
+.contract-expiration-date.today,
+.contract-expiration-date.soon {
+    color: var(--warning-color);
+
+    font-weight: 700;
+}
+
+.contract-expiration-date.expired {
+    color: var(--danger-color);
+
+    font-weight: 700;
 }
 
 /* Responsive column widths */
@@ -981,25 +1089,30 @@
     gap: 6px;
 }
 
-/* Active: select | name | sex | civil status | date | employment status | action */
+/* Active: select | name | sex | civil status | date hired | end of contract |
+   employment status | action */
 .contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-name {
-    width: 22%;
+    width: 20%;
 }
 
 .contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-sex {
-    width: 9%;
+    width: 8%;
 }
 
 .contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-civil {
-    width: 14%;
+    width: 11%;
 }
 
 .contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-date {
-    width: 15%;
+    width: 12%;
+}
+
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-expiration {
+    width: 13%;
 }
 
 .contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-status {
-    width: 17%;
+    width: 14%;
 }
 
 /* Archive/trash: select | name | type | hired | separation | state date | action */

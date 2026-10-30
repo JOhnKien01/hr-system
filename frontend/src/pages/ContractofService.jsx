@@ -29,6 +29,11 @@ import {
   recordListFileName,
 } from "../utils/recordListExport";
 import { matchesTin } from "../utils/tin";
+import {
+  getContractExpiration,
+  matchesExpirationFilter,
+} from "../utils/contractExpiration";
+import usePhilippineToday from "../hooks/usePhilippineToday";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
   nextSortConfig,
@@ -284,6 +289,15 @@ export default function ContractOfService() {
   const [dateHiredFrom, setDateHiredFrom] = useState("");
   const [dateHiredTo, setDateHiredTo] = useState("");
 
+  // "" = all contracts; otherwise one of EXPIRATION_FILTER (expiring today,
+  // within 3 days, expired, not expiring soon). Applied together with every
+  // other filter below.
+  const [expiration, setExpiration] = useState("");
+
+  // Today's Philippine calendar date, kept current while the page is open so
+  // the expiration warnings roll over at midnight without a re-fetch.
+  const today = usePhilippineToday();
+
   const [sortConfig, setSortConfig] = useState({
     key: null,
     direction: "asc",
@@ -294,6 +308,7 @@ export default function ContractOfService() {
     { value: "sex", label: "Sex" },
     { value: "civil_status", label: "Civil Status" },
     { value: "engagement_date", label: "Date Hired" },
+    { value: "separation_date", label: "End of Contract" },
     { value: "employment_status_name", label: "Employment Status" },
   ];
 
@@ -356,12 +371,20 @@ export default function ContractOfService() {
         (engagementDate &&
           engagementDate <= dateHiredTo);
 
+      // The contract's own end date (Date of Separation) drives this filter;
+      // a record without a valid end date never matches an expiring filter.
+      const matchesExpiration = matchesExpirationFilter(
+        getContractExpiration(contract.separation_date, today),
+        expiration,
+      );
+
       return (
         matchesSearch &&
         matchesStatus &&
         matchesSex &&
         matchesDateFrom &&
-        matchesDateTo
+        matchesDateTo &&
+        matchesExpiration
       );
     });
   }, [
@@ -369,6 +392,8 @@ export default function ContractOfService() {
     search,
     status,
     sex,
+    expiration,
+    today,
     dateHiredFrom,
     dateHiredTo,
   ]);
@@ -639,6 +664,9 @@ export default function ContractOfService() {
           sex={sex}
           setSex={setSex}
 
+          expiration={expiration}
+          setExpiration={setExpiration}
+
           dateHiredFrom={dateHiredFrom}
           setDateHiredFrom={setDateHiredFrom}
 
@@ -694,7 +722,7 @@ export default function ContractOfService() {
             loading={loading}
             loadingMessage="Loading Contract of Service records..."
             emptyMessage={
-              search || status || sex || dateHiredFrom || dateHiredTo
+              search || status || sex || expiration || dateHiredFrom || dateHiredTo
                 ? "No Contract of Service records match your filters."
                 : "No Contract of Service records found."
             }
@@ -703,6 +731,7 @@ export default function ContractOfService() {
             onToggleSelectAll={toggleSelectAll}
             onArchive={handleSingleArchive}
             onDelete={setContractToDelete}
+            today={today}
           />
         )}
 

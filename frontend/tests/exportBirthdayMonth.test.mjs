@@ -40,3 +40,23 @@ test("fixed birthday dropdown is positioned before the browser paints", () => {
     /useLayoutEffect\(\(\) => \{\s*if \(!fixedPanel \|\| !open\)/,
   );
 });
+
+test("birthday month options are default, All and every month in order", () => {
+  const picker = componentSource.match(
+    /<SelectDropdown\s+key="birthday-month"[\s\S]*?\/>/,
+  );
+
+  assert.ok(picker, "the birthday month picker must exist");
+
+  const defaultAt = picker[0].indexOf('label: "Dashboard period (default)"');
+  const allAt = picker[0].indexOf('label: "All"');
+  const monthsAt = picker[0].indexOf("BIRTHDAY_MONTH_NAMES[month]");
+
+  assert.ok(defaultAt > -1, "the default option comes first");
+  assert.ok(allAt > defaultAt, "All follows the default");
+  assert.ok(monthsAt > allAt, "January through December come last");
+
+  // "All" travels as its own value — never coerced into a month number.
+  assert.match(picker[0], /optionValue === "all"/);
+  assert.match(picker[0], /Number\(optionValue\)/);
+});
