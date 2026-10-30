@@ -12,7 +12,7 @@ import {
   updateSuspension,
   removeSuspension,
 } from "../api/employeeApi";
-import { ArrowLeft, TrendingUp } from "lucide-react";
+import { ArrowLeft, TrendingUp, Pencil } from "lucide-react";
 import ConfirmDialog from "../components/ConfirmDialog";
 
 import ProfileHeader from "../components/ProfileHeader";
@@ -444,11 +444,17 @@ const [promoting, setPromoting] = useState(false);
     };
   }, [id, refreshKey]);
 
-  // Switching employees must never carry the previous employee's
-  // certificate draft into the new profile.
+  // Switching employees must never carry the previous employee's draft
+  // or dialog state into the new profile.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- deliberate cross-route reset keyed by employee id
     setCertificateValues(null);
+    // Suspension tab reset...
+    setEditingSuspension(false);
+    setSavingSuspension(false);
+    setShowSuspensionDeleteConfirm(false);
+    setSuspensionRemovalReason("");
+    setSuspensionData({ start_date: "", end_date: "", remarks: "" });
   }, [id]);
 
   const handleRemoveSuspension = () => {
@@ -616,128 +622,142 @@ const [promoting, setPromoting] = useState(false);
   };
 
   // =========================================================
-  // INLINE FIELD EDITING
-  //
-  // The old whole-section edit form (Update button + section
-  // picker + bottom Save bar) was replaced by per-field editing:
-  // hovering a Personal/Contact row reveals a pencil; clicking it
-  // turns just that row into an editor. Enter or the check button
-  // saves that single field, Escape or the x button cancels.
+  // PER-BOX BATCH EDITING
+  // One info box at a time can be edited; the box's draft holds
+  // all of its editable fields so they save/cancel together.
   // =========================================================
+  const [editingBox, setEditingBox] = useState(null); // 'personal' | 'contact' | null
+  const [savingBox, setSavingBox] = useState(false);
+  const [personalDraft, setPersonalDraft] = useState(null);
+  const [contactDraft, setContactDraft] = useState(null);
+  const [pendingBoxEdit, setPendingBoxEdit] = useState(null); // box waiting for discard confirmation
+  const [showBoxDiscardDialog, setShowBoxDiscardDialog] = useState(false);
 
-  // Which field is being edited right now — e.g. "last_name",
-  // "email_address" — or null when no editor is open.
-  const [activeField, setActiveField] = useState(null);
+  // Reset per-box editing state when switching employees (state declared above).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- deliberate cross-route reset keyed by employee id
+    setEditingBox(null);
+    setSavingBox(false);
+    setPersonalDraft(null);
+    setContactDraft(null);
+    setShowBoxDiscardDialog(false);
+    setPendingBoxEdit(null);
+  }, [id]);
 
-  // Draft value while a field is open, so Cancel can simply
-  // discard it without touching personalData/contactData.
-  const [fieldDraft, setFieldDraft] = useState("");
+  const isBoxEditing = (box) => editingBox === box;
 
-  // Separate drafts for the Full Name row's three inputs.
-  const [nameDraft, setNameDraft] = useState({
-    first_name: "",
-    middle_name: "",
-    last_name: "",
-  });
+  const hasUnsavedBoxChanges = () => {
+    if (editingBox === "personal" && personalDraft) {
+      return (
+        JSON.stringify(personalDraft) !==
+        JSON.stringify({
+          first_name: personalData.first_name || "",
+          middle_name: personalData.middle_name || "",
+          last_name: personalData.last_name || "",
+          sex: personalData.sex || "",
+          date_of_birth: personalData.date_of_birth || "",
+          civil_status_code: personalData.civil_status_code || "",
+          citizenship_code: personalData.citizenship_code || "",
+          tin: personalData.tin || "",
+          eligibility: personalData.eligibility || "",
+        })
+      );
+    }
+    if (editingBox === "contact" && contactDraft) {
+      return (
+        JSON.stringify(contactDraft) !==
+        JSON.stringify({
+          email_address: contactData.email_address || "",
+          mobile_number: contactData.mobile_number || "",
+          residential_address: contactData.residential_address || "",
+        })
+      );
+    }
+    return false;
+  };
 
-  const [savingField, setSavingField] = useState(false);
-
-  // Outside-click guard: while a field editor is open, clicking
-  // anywhere outside it asks whether to keep editing or discard —
-  // nothing closes silently anymore.
-  const [showEditAwayDialog, setShowEditAwayDialog] = useState(false);
-
-  // Full Name is one display row backed by three inputs
-  // (last, first, middle) — edited and saved together.
-  const isNameEditing = activeField === "full_name";
-
-  const isFieldActive = (field) => activeField === field;
-
-  const handleFieldActivate = (field, currentValue) => {
-    setActiveField(field);
-    setFieldDraft(currentValue ?? "");
-
-    if (field === "full_name") {
-      setNameDraft({
+  const startBoxEdit = (box) => {
+    if (box === "personal") {
+      setPersonalDraft({
         first_name: personalData.first_name || "",
         middle_name: personalData.middle_name || "",
         last_name: personalData.last_name || "",
+        sex: personalData.sex || "",
+        date_of_birth: personalData.date_of_birth || "",
+        civil_status_code: personalData.civil_status_code || "",
+        citizenship_code: personalData.citizenship_code || "",
+        tin: personalData.tin || "",
+        eligibility: personalData.eligibility || "",
+      });
+    } else if (box === "contact") {
+      setContactDraft({
+        email_address: contactData.email_address || "",
+        mobile_number: contactData.mobile_number || "",
+        residential_address: contactData.residential_address || "",
       });
     }
+    setEditingBox(box);
   };
 
-  const handleNameDraftChange = (name, value) => {
-    setNameDraft((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-  };
-
-  const cancelFieldEdit = () => {
-    setActiveField(null);
-    setFieldDraft("");
-    setShowEditAwayDialog(false);
-  };
-
-  // While an editor is open, capture clicks anywhere on the page.
-  // Clicks inside the open editor row are ignored; anything else
-  // opens the "keep editing / discard" dialog instead of closing.
-  useEffect(() => {
-    if (!activeField) return undefined;
-
-    const handlePointerDown = (event) => {
-      const target = event.target;
-
-      if (!(target instanceof Element)) return;
-
-      // Ignore clicks inside the open editor row, or inside any
-      // portal overlay (dialogs, date picker popup).
-      if (
-        target.closest(".editable-row.editing") ||
-        target.closest(".date-picker-popup") ||
-        target.closest(".confirm-overlay")
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-      event.stopPropagation();
-      setShowEditAwayDialog(true);
-    };
-
-    document.addEventListener("mousedown", handlePointerDown, true);
-
-    return () =>
-      document.removeEventListener("mousedown", handlePointerDown, true);
-  }, [activeField]);
-
-  const handleFieldSave = async () => {
-    if (!activeField || savingField) {
+  const handleBoxEdit = (box) => {
+    const historical = !!(
+      employeeData?.archived_at ||
+      employeeData?.trashed_at ||
+      employeeData?.deleted_at
+    );
+    if (historical) return;
+    if (editingBox && editingBox !== box && hasUnsavedBoxChanges()) {
+      setPendingBoxEdit(box);
+      setShowBoxDiscardDialog(true);
       return;
     }
+    // discard any in-progress other box without prompt if no changes
+    if (editingBox && editingBox !== box) {
+      setEditingBox(null);
+      setPersonalDraft(null);
+      setContactDraft(null);
+    }
+    startBoxEdit(box);
+  };
 
-    const field = activeField;
+  const handleBoxCancel = () => {
+    setEditingBox(null);
+    setPersonalDraft(null);
+    setContactDraft(null);
+  };
 
-    setSavingField(true);
-
+  const handleBoxSave = async (box) => {
+    if (savingBox) return;
+    if (box === "personal" && personalDraft) {
+      if (!personalDraft.first_name?.trim() || !personalDraft.last_name?.trim()) {
+        showError("First name and last name are required.", { key: "employee-save" });
+        return;
+      }
+    }
+    setSavingBox(true);
     let saved = false;
     try {
-      // The backend's PUT /employees/:id overwrites every personnel
-      // column from the body (and its validators require first/last
-      // name), so — like the old whole-section form — we always send
-      // the full record: all current personal + contact data with
-      // just the edited field (or the three name parts) overridden.
       const editedValues =
-        field === "full_name"
+        box === "personal"
           ? {
-              first_name: nameDraft.first_name,
-              middle_name: nameDraft.middle_name,
-              last_name: nameDraft.last_name,
+              first_name: personalDraft.first_name,
+              middle_name: personalDraft.middle_name,
+              last_name: personalDraft.last_name,
+              sex: personalDraft.sex,
+              date_of_birth: personalDraft.date_of_birth,
+              civil_status_code: personalDraft.civil_status_code,
+              citizenship_code: personalDraft.citizenship_code,
+              tin: normalizeTin(personalDraft.tin),
+              eligibility: personalDraft.eligibility,
             }
-          : // The TIN is edited in the display format (129-687-942-000) but
-            // stored in the canonical form (digits only).
-            { [field]: field === "tin" ? normalizeTin(fieldDraft) : fieldDraft };
+          : {
+              email_address: contactDraft.email_address,
+              mobile_number: contactDraft.mobile_number,
+              residential_address: contactDraft.residential_address,
+            };
 
+      // Backend PUT overwrites every column from the body, so send the
+      // full record with the edited box's fields overridden.
       const payload = {
         ...personalData,
         ...contactData,
@@ -747,127 +767,67 @@ const [promoting, setPromoting] = useState(false);
       await editEmployee(id, payload);
       saved = true;
 
-      // Re-fetch so the UI shows the stored (cleaned) values, and
-      // sync the editable copies — the cards and drafts read from
-      // personalData/contactData, so without this the rows kept
-      // showing the pre-edit text after a successful save.
       const refreshed = await getEmployeeById(id);
-
       setEmployeeData(refreshed);
-
-      // The employee row only carries the latest ACTIVE suspension, so it
-      // must not replace the full ledger (removed + service-record-derived
-      // rows). Re-fetch the complete history instead; the suspension draft
-      // is left alone in case an edit is in progress.
       try {
         const ledger = await getSuspensions(id);
         setSuspensionHistory(normalizeSuspensionHistory(ledger));
       } catch {
-        // Keep the existing ledger if the refresh fails.
+        // keep existing ledger
       }
-
       setPersonalData({
         first_name: refreshed.first_name || "",
         middle_name: refreshed.middle_name || "",
         last_name: refreshed.last_name || "",
         sex: refreshed.sex || "",
-        date_of_birth: refreshed.date_of_birth
-          ? refreshed.date_of_birth.substring(0, 10)
-          : "",
+        date_of_birth: refreshed.date_of_birth ? refreshed.date_of_birth.substring(0, 10) : "",
         civil_status_code: refreshed.civil_status_code || "",
         citizenship_code: refreshed.citizenship_code || "",
         tin: refreshed.tin || "",
         eligibility: refreshed.eligibility || "",
       });
-
       setContactData({
         email_address: refreshed.email_address || "",
         mobile_number: refreshed.mobile_number || "",
         residential_address: refreshed.residential_address || "",
       });
 
-      cancelFieldEdit();
-
+      setEditingBox(null);
+      setPersonalDraft(null);
+      setContactDraft(null);
       showSuccess("Employee information updated successfully.", { key: "employee-save" });
     } catch (err) {
       if (saved) {
-        showWarning("Employee information was saved, but the profile could not be refreshed.", {
-          key: "employee-save",
-        });
+        showWarning("Employee information was saved, but the profile could not be refreshed.", { key: "employee-save" });
       } else if (err.fields) {
-        // Server-side validation failures (e.g. duplicate TIN) carry a
-        // fields map — summarize the first message; anything else reports
-        // the plain error.
         const firstField = Object.keys(err.fields)[0];
-        const firstMessage = firstField
-          ? `${firstField}: ${err.fields[firstField]}`
-          : "";
-        showError(`Could not update employee information: ${firstMessage || "Please try again."}`, {
-          key: "employee-save",
-        });
+        const firstMessage = firstField ? `${firstField}: ${err.fields[firstField]}` : "";
+        showError(`Could not update employee information: ${firstMessage || "Please try again."}`, { key: "employee-save" });
       } else {
-        showError("Could not update employee information. Please try again.", {
-          key: "employee-save",
-        });
+        showError("Could not update employee information. Please try again.", { key: "employee-save" });
       }
     } finally {
-      setSavingField(false);
+      setSavingBox(false);
     }
   };
 
-  // SexRadio fires onSelect(name, value) — map it into the draft.
-  const handleSexDraftSelect = (name, value) => {
-    setFieldDraft(value);
+  const confirmDiscardBoxEdit = () => {
+    const next = pendingBoxEdit;
+    setShowBoxDiscardDialog(false);
+    setPendingBoxEdit(null);
+    setEditingBox(null);
+    setPersonalDraft(null);
+    setContactDraft(null);
+    if (next) startBoxEdit(next);
   };
 
-  // ComboField fires onSelect(name, value); the draft just carries
-  // the selected value — the save payload already targets the right
-  // civil_status_code / citizenship_code column for that row.
-  const handleComboDraftSelect = (name, value) => {
-    setFieldDraft(value);
+  const cancelDiscardBoxEdit = () => {
+    setShowBoxDiscardDialog(false);
+    setPendingBoxEdit(null);
   };
 
-  // DatePicker fires onChange({ target: { name, value } }).
-  const handleDateDraftChange = (e) => {
-    setFieldDraft(e.target.value);
-  };
-
-  // Enter saves, Escape cancels (for text/date inputs).
-  const handleFieldEditorKeyDown = (event) => {
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      handleFieldSave();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      cancelFieldEdit();
-    }
-  };
-
-  // Full Name row: Enter saves all three name inputs at once.
-  const handleNameEditorKeyDown = (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      handleFieldSave();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      cancelFieldEdit();
-    }
-  };
-
-  // Address textarea: Ctrl+Enter saves so newlines still work;
-  // Escape still cancels.
-  const handleAddressEditorKeyDown = (event) => {
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      handleFieldSave();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      cancelFieldEdit();
-    }
-  };
-
-
-
+  // Full Name is one display row backed by three inputs
+  // (last, first, middle) — edited and saved together.
   // =========================================================
   // DELETE EMPLOYEE
   //
@@ -1514,7 +1474,7 @@ const [promoting, setPromoting] = useState(false);
           onDelete={handleDelete}
           onArchive={handleArchive}
           onOpenExport={setExportTarget}
-          actionsDisabled={Boolean(activeField)}
+          actionsDisabled={Boolean(editingBox)}
           promoteDisabled={serviceRecords !== null && serviceRecords.length === 0}
         />
 
@@ -1543,27 +1503,59 @@ const [promoting, setPromoting] = useState(false);
                 PERSONAL INFORMATION
             ================================================= */}
 
-            <InfoCard title="Personal Information">
+            <InfoCard
+              title="Personal Information"
+              actions={
+                !isHistorical && (
+                  isBoxEditing("personal") ? (
+                    <>
+                      <button
+                        type="button"
+                        className="box-save-btn"
+                        onClick={() => handleBoxSave("personal")}
+                        disabled={savingBox}
+                      >
+                        {savingBox ? "Saving…" : "Save Changes"}
+                      </button>
+                      <button
+                        type="button"
+                        className="box-cancel-btn"
+                        onClick={handleBoxCancel}
+                        disabled={savingBox}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="box-edit-btn"
+                      onClick={() => handleBoxEdit("personal")}
+                      disabled={savingBox}
+                    >
+                      <Pencil size={13} strokeWidth={2.2} /> Edit
+                    </button>
+                  )
+                )
+              }
+            >
               <EditableRow
-                readOnly={isHistorical}
+                readOnly
                 label="Full Name"
-                active={isNameEditing}
-                saving={savingField}
-                pencilLabel="Edit name"
+                active={isBoxEditing("personal")}
+                saving={savingBox}
                 hideLabelWhenEditing
-                onActivate={() => handleFieldActivate("full_name")}
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleNameEditorKeyDown}
               >
-                {isNameEditing ? (
+                {isBoxEditing("personal") && personalDraft ? (
                   <div className="editable-name-inputs">
                     <label className="editable-name-field">
                       <span className="editable-name-label">First Name</span>
                       <input
                         name="first_name"
-                        value={nameDraft.first_name}
-                        onChange={(e) => handleNameDraftChange("first_name", e.target.value)}
+                        value={personalDraft.first_name}
+                        onChange={(e) =>
+                          setPersonalDraft((p) => ({ ...p, first_name: e.target.value }))
+                        }
                         aria-label="First name"
                       />
                     </label>
@@ -1571,8 +1563,10 @@ const [promoting, setPromoting] = useState(false);
                       <span className="editable-name-label">Middle Name</span>
                       <input
                         name="middle_name"
-                        value={nameDraft.middle_name}
-                        onChange={(e) => handleNameDraftChange("middle_name", e.target.value)}
+                        value={personalDraft.middle_name}
+                        onChange={(e) =>
+                          setPersonalDraft((p) => ({ ...p, middle_name: e.target.value }))
+                        }
                         aria-label="Middle name"
                       />
                     </label>
@@ -1580,8 +1574,10 @@ const [promoting, setPromoting] = useState(false);
                       <span className="editable-name-label">Last Name</span>
                       <input
                         name="last_name"
-                        value={nameDraft.last_name}
-                        onChange={(e) => handleNameDraftChange("last_name", e.target.value)}
+                        value={personalDraft.last_name}
+                        onChange={(e) =>
+                          setPersonalDraft((p) => ({ ...p, last_name: e.target.value }))
+                        }
                         aria-label="Last name"
                       />
                     </label>
@@ -1591,67 +1587,44 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow
-                readOnly={isHistorical}
-                label="Sex"
-                active={isFieldActive("sex")}
-                saving={savingField}
-                onActivate={() => handleFieldActivate("sex", personalData.sex)}
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-              >
-                {isFieldActive("sex") ? (
+              <EditableRow readOnly label="Sex" active={isBoxEditing("personal")} saving={savingBox}>
+                {isBoxEditing("personal") && personalDraft ? (
                   <SexRadio
                     name="sex"
-                    value={fieldDraft}
-                    onSelect={handleSexDraftSelect}
+                    value={personalDraft.sex}
+                    onSelect={(name, value) =>
+                      setPersonalDraft((p) => ({ ...p, sex: value }))
+                    }
                   />
                 ) : (
                   employee.sex
                 )}
               </EditableRow>
 
-              <EditableRow
-                readOnly={isHistorical}
-                label="Date of Birth"
-                active={isFieldActive("date_of_birth")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("date_of_birth", personalData.date_of_birth)
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("date_of_birth") ? (
+              <EditableRow readOnly label="Date of Birth" active={isBoxEditing("personal")} saving={savingBox}>
+                {isBoxEditing("personal") && personalDraft ? (
                   <DatePicker
                     type="date"
                     name="date_of_birth"
-                    value={fieldDraft}
-                    onChange={handleDateDraftChange}
+                    value={personalDraft.date_of_birth}
+                    onChange={(e) =>
+                      setPersonalDraft((p) => ({ ...p, date_of_birth: e.target.value }))
+                    }
                   />
                 ) : (
                   employee.birthDate
                 )}
               </EditableRow>
 
-              <EditableRow
-                readOnly={isHistorical}
-                label="Civil Status"
-                active={isFieldActive("civil_status_code")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("civil_status_code", personalData.civil_status_code)
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-              >
-                {isFieldActive("civil_status_code") ? (
+              <EditableRow readOnly label="Civil Status" active={isBoxEditing("personal")} saving={savingBox}>
+                {isBoxEditing("personal") && personalDraft ? (
                   <ComboField
                     label="Civil Status"
                     name="civil_status"
-                    value={fieldDraft}
-                    onSelect={handleComboDraftSelect}
+                    value={personalDraft.civil_status_code}
+                    onSelect={(name, value) =>
+                      setPersonalDraft((p) => ({ ...p, civil_status_code: value }))
+                    }
                     options={CIVIL_STATUS_OPTIONS}
                   />
                 ) : (
@@ -1659,23 +1632,15 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow
-                readOnly={isHistorical}
-                label="Citizenship"
-                active={isFieldActive("citizenship_code")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("citizenship_code", personalData.citizenship_code)
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-              >
-                {isFieldActive("citizenship_code") ? (
+              <EditableRow readOnly label="Citizenship" active={isBoxEditing("personal")} saving={savingBox}>
+                {isBoxEditing("personal") && personalDraft ? (
                   <ComboField
                     label="Citizenship"
                     name="citizenship"
-                    value={fieldDraft}
-                    onSelect={handleComboDraftSelect}
+                    value={personalDraft.citizenship_code}
+                    onSelect={(name, value) =>
+                      setPersonalDraft((p) => ({ ...p, citizenship_code: value }))
+                    }
                     options={CITIZENSHIP_OPTIONS}
                   />
                 ) : (
@@ -1683,21 +1648,17 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow
-                readOnly={isHistorical}
-                label="TIN Number"
-                active={isFieldActive("tin")}
-                saving={savingField}
-                onActivate={() => handleFieldActivate("tin", personalData.tin)}
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("tin") ? (
+              <EditableRow readOnly label="TIN Number" active={isBoxEditing("personal")} saving={savingBox}>
+                {isBoxEditing("personal") && personalDraft ? (
                   <input
                     type="text"
-                    value={fieldDraft}
-                    onChange={(e) => setFieldDraft(formatTinInput(e.target.value))}
+                    value={personalDraft.tin}
+                    onChange={(e) =>
+                      setPersonalDraft((p) => ({
+                        ...p,
+                        tin: formatTinInput(e.target.value),
+                      }))
+                    }
                     inputMode="numeric"
                     maxLength={TIN_MAX_DIGITS + 4}
                     placeholder="Enter TIN"
@@ -1707,22 +1668,13 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow
-                readOnly={isHistorical}
-                label="Eligibility"
-                active={isFieldActive("eligibility")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("eligibility", personalData.eligibility)
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleAddressEditorKeyDown}
-              >
-                {isFieldActive("eligibility") ? (
+              <EditableRow readOnly label="Eligibility" active={isBoxEditing("personal")} saving={savingBox}>
+                {isBoxEditing("personal") && personalDraft ? (
                   <AutoGrowTextarea
-                    value={fieldDraft}
-                    onChange={(e) => setFieldDraft(e.target.value)}
+                    value={personalDraft.eligibility}
+                    onChange={(e) =>
+                      setPersonalDraft((p) => ({ ...p, eligibility: e.target.value }))
+                    }
                     placeholder="Enter eligibility"
                   />
                 ) : (
@@ -1787,24 +1739,50 @@ const [promoting, setPromoting] = useState(false);
                 CONTACT INFORMATION
             ================================================= */}
 
-            <InfoCard title="Contact Information">
-              <EditableRow
-                readOnly={isHistorical}
-                label="Email Address"
-                active={isFieldActive("email_address")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("email_address", contactData.email_address)
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("email_address") ? (
+            <InfoCard
+              title="Contact Information"
+              actions={
+                !isHistorical && (
+                  isBoxEditing("contact") ? (
+                    <>
+                      <button
+                        type="button"
+                        className="box-save-btn"
+                        onClick={() => handleBoxSave("contact")}
+                        disabled={savingBox}
+                      >
+                        {savingBox ? "Saving…" : "Save Changes"}
+                      </button>
+                      <button
+                        type="button"
+                        className="box-cancel-btn"
+                        onClick={handleBoxCancel}
+                        disabled={savingBox}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="box-edit-btn"
+                      onClick={() => handleBoxEdit("contact")}
+                      disabled={savingBox}
+                    >
+                      <Pencil size={13} strokeWidth={2.2} /> Edit
+                    </button>
+                  )
+                )
+              }
+            >
+              <EditableRow readOnly label="Email Address" active={isBoxEditing("contact")} saving={savingBox}>
+                {isBoxEditing("contact") && contactDraft ? (
                   <input
                     type="email"
-                    value={fieldDraft}
-                    onChange={(e) => setFieldDraft(e.target.value)}
+                    value={contactDraft.email_address}
+                    onChange={(e) =>
+                      setContactDraft((p) => ({ ...p, email_address: e.target.value }))
+                    }
                     placeholder="Enter email address"
                   />
                 ) : (
@@ -1812,23 +1790,14 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow
-                readOnly={isHistorical}
-                label="Mobile Number"
-                active={isFieldActive("mobile_number")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("mobile_number", contactData.mobile_number)
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("mobile_number") ? (
+              <EditableRow readOnly label="Mobile Number" active={isBoxEditing("contact")} saving={savingBox}>
+                {isBoxEditing("contact") && contactDraft ? (
                   <input
                     type="text"
-                    value={fieldDraft}
-                    onChange={(e) => setFieldDraft(e.target.value)}
+                    value={contactDraft.mobile_number}
+                    onChange={(e) =>
+                      setContactDraft((p) => ({ ...p, mobile_number: e.target.value }))
+                    }
                     placeholder="Enter mobile number"
                   />
                 ) : (
@@ -1836,25 +1805,13 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow
-                readOnly={isHistorical}
-                label="Residential Address"
-                active={isFieldActive("residential_address")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate(
-                    "residential_address",
-                    contactData.residential_address,
-                  )
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleAddressEditorKeyDown}
-              >
-                {isFieldActive("residential_address") ? (
+              <EditableRow readOnly label="Residential Address" active={isBoxEditing("contact")} saving={savingBox}>
+                {isBoxEditing("contact") && contactDraft ? (
                   <AutoGrowTextarea
-                    value={fieldDraft}
-                    onChange={(e) => setFieldDraft(e.target.value)}
+                    value={contactDraft.residential_address}
+                    onChange={(e) =>
+                      setContactDraft((p) => ({ ...p, residential_address: e.target.value }))
+                    }
                     placeholder="Enter residential address"
                   />
                 ) : (
@@ -1882,7 +1839,13 @@ const [promoting, setPromoting] = useState(false);
             formatDateValue={formatDateValue}
             onEditToggle={isHistorical ? undefined : handleSuspensionEditToggle}
             onConfirm={handleSuspensionSave}
-            hasSuspension={suspensionHistory.some((row) => !row.removed_at)}
+            // Same definition the details panel uses (Suspension.jsx):
+            // a current suspension is a real, not-removed record —
+            // service-history-derived rows have no suspension_id and
+            // must not flip the panel into Update/Remove mode.
+            hasSuspension={suspensionHistory.some(
+              (row) => !row.removed_at && row.suspension_id,
+            )}
             suspensionHistory={suspensionHistory}
             onRemove={isHistorical ? undefined : handleRemoveSuspension}
             readOnly={isHistorical}
@@ -1977,20 +1940,18 @@ const [promoting, setPromoting] = useState(false);
         </label>
       </ConfirmDialog>
 
-      {/* =====================================================
-          EDIT-AWAY CONFIRMATION
-          Shown when the user clicks outside an open field editor.
-      ===================================================== */}
+      {/* box discard dialog handled below */}
+
 
       <ConfirmDialog
-        open={showEditAwayDialog}
-        title="Discard changes?"
-        message="You have unsaved edits in this field. Discard them, or go back to finish saving."
+        open={showBoxDiscardDialog}
+        title="Discard unsaved changes?"
+        message="You have unsaved edits in the current box. Discard them and edit the other box?"
         confirmLabel="Discard"
         cancelLabel="Keep editing"
         danger={true}
-        onConfirm={cancelFieldEdit}
-        onCancel={() => setShowEditAwayDialog(false)}
+        onConfirm={confirmDiscardBoxEdit}
+        onCancel={cancelDiscardBoxEdit}
       />
 
       {/* =====================================================
