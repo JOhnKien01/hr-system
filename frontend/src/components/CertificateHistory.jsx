@@ -220,13 +220,8 @@ export default function CertificateHistory({
       );
       if (pageItems.length === 1 && currentPage > 1) setPage(currentPage - 1);
       setCertificateToDelete(null);
-<<<<<<< Updated upstream
       showSuccess("Certificate history record deleted.", { key: "certificate-history" });
       setDeletePassword("");
-=======
-      setDeletePassword("");
-      showSuccess("Certificate history record deleted.", { key: "certificate-history" });
->>>>>>> Stashed changes
     } catch (err) {
       setDeleteError(err?.message || "Could not delete this certificate. Please try again.");
       if (err?.status === 401) setDeletePassword("");
@@ -519,7 +514,6 @@ export default function CertificateHistory({
           onCancel={closeDeleteConfirmation}
         >
           <div className="confirm-field record-audit-delete-field">
-<<<<<<< Updated upstream
             <>
               <label className="record-audit-delete-label" htmlFor="certificate-delete-password">Enter your current password</label>
               <span className="record-audit-password-input">
@@ -550,36 +544,6 @@ export default function CertificateHistory({
                 </button>
               </span>
             </>
-=======
-            <label className="record-audit-delete-label" htmlFor="certificate-delete-password">Enter your current password</label>
-            <span className="record-audit-password-input">
-              <input
-                id="certificate-delete-password"
-                type={showDeletePassword ? "text" : "password"}
-                value={deletePassword}
-                onChange={(event) => {
-                  setDeletePassword(event.target.value);
-                  setDeleteError("");
-                }}
-                autoComplete="current-password"
-                autoFocus
-                required
-                disabled={deleting}
-                aria-invalid={Boolean(deleteError)}
-                aria-describedby={deleteError ? "certificate-delete-error" : undefined}
-              />
-              <button
-                type="button"
-                className="record-audit-password-toggle"
-                onClick={() => setShowDeletePassword((visible) => !visible)}
-                aria-label={showDeletePassword ? "Hide password" : "Show password"}
-                title={showDeletePassword ? "Hide password" : "Show password"}
-                disabled={deleting}
-              >
-                {showDeletePassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </span>
->>>>>>> Stashed changes
             {deleteError && (
               <span id="certificate-delete-error" className="record-audit-delete-error" role="alert">
                 {deleteError}
