@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-<<<<<<< Updated upstream
-import { ArrowLeft, Award, History, User } from "lucide-react";
-=======
-import { ArrowLeft, Pencil } from "lucide-react";
->>>>>>> Stashed changes
+import { ArrowLeft, Pencil, User, History, Award } from "lucide-react";
 
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
 import COSCertificateModal from "../components/COSCertificateModal";
@@ -44,6 +40,13 @@ import { archiveEmployee, getEmployeeHistoricalRecord } from "../api/recordState
 import "../styles/pages/EmployeeProfile.css";
 import "../styles/pages/ContractServiceProfile.css";
 
+// The contract profile's own tabs.
+const CONTRACT_PROFILE_TABS = [
+  { key: "personal", label: "Personal Information", icon: User },
+  { key: "history", label: "Contract History", icon: History },
+  { key: "certificates", label: "Certificate History", icon: Award },
+];
+
 // Fixed dropdown options (same values the old contract form offered).
 const CIVIL_STATUS_OPTIONS = [
   { value: "Single", label: "Single" },
@@ -53,51 +56,6 @@ const CIVIL_STATUS_OPTIONS = [
   { value: "Divorced", label: "Divorced" },
 ];
 
-<<<<<<< Updated upstream
-const CONTRACT_STATUS_OPTIONS = [
-  { value: "Job Order", label: "Job Order" },
-  { value: "Contract of Service", label: "Contract of Service" },
-];
-
-const SEPARATION_CAUSE_OPTIONS = [
-  { value: "Resignation", label: "Resignation" },
-  { value: "Did Not Renew Contract", label: "Did Not Renew Contract" },
-  { value: "Termination", label: "Termination" },
-];
-
-// Friendly names for the field-level errors the save endpoint can return.
-const FIELD_ERROR_LABELS = {
-  tin_id: "TIN",
-  civil_status: "Civil status",
-  employment_status_name: "Status",
-};
-
-// The contract profile's own tabs — same bar and styling as the employee
-// profile, with the contract modules in place of service/suspension records.
-const CONTRACT_PROFILE_TABS = [
-  { key: "personal", label: "Personal Information", icon: User },
-  { key: "history", label: "Contract History", icon: History },
-  { key: "certificates", label: "Certificate History", icon: Award },
-];
-
-// A date input needs the plain YYYY-MM-DD part. Strings are sliced (never run
-// through a Date object, which can shift a date-only value by one day); a Date
-// value, if the API ever returns one, is read in local calendar terms.
-function dateInputValue(value) {
-  if (!value) return "";
-  if (typeof value === "string") return value.slice(0, 10);
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
-=======
->>>>>>> Stashed changes
 export default function ContractServiceProfile() {
   const navigate = useNavigate();
   const { employeeId } = useParams();
@@ -305,160 +263,6 @@ export default function ContractServiceProfile() {
     setPendingBoxEdit(null);
   };
 
-<<<<<<< Updated upstream
-  // While an editor is open, capture clicks anywhere on the page.
-  // Clicks inside the open editor row are ignored; anything else
-  // opens the "keep editing / discard" dialog instead of closing.
-  useEffect(() => {
-    if (!activeField) return undefined;
-
-    const handlePointerDown = (event) => {
-      const target = event.target;
-
-      if (!(target instanceof Element)) return;
-
-      // Ignore clicks inside the open editor row, or inside any
-      // portal overlay (dialogs, date picker popup).
-      if (
-        target.closest(".editable-row.editing") ||
-        target.closest(".date-picker-popup") ||
-        target.closest(".confirm-overlay")
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-      event.stopPropagation();
-      setShowEditAwayDialog(true);
-    };
-
-    document.addEventListener("mousedown", handlePointerDown, true);
-
-    return () =>
-      document.removeEventListener("mousedown", handlePointerDown, true);
-  }, [activeField]);
-
-  // The contract PUT is a partial update: send ONLY the field this row edited
-  // (or the three name parts). Re-sending the whole record made an unrelated
-  // edit rewrite — and re-validate — stored values the user never touched, so
-  // one legacy value (e.g. an older, longer TIN) blocked every save.
-  const handleFieldSave = async () => {
-    if (!activeField || savingField) {
-      return;
-    }
-
-    const field = activeField;
-
-    setSavingField(true);
-
-    let saved = false;
-    try {
-      const editedValues =
-        field === "full_name"
-          ? {
-              first_name: nameDraft.first_name,
-              middle_name: nameDraft.middle_name,
-              last_name: nameDraft.last_name,
-            }
-          : // The TIN is edited in the display format (129-687-942-000) but
-            // stored in the canonical form (digits only).
-            { [field]: field === "tin_id" ? normalizeTin(fieldDraft) : fieldDraft };
-
-      await updateContractEmployee(employeeId, editedValues);
-      saved = true;
-
-      // Re-fetch so the UI shows the stored (cleaned) values.
-      const refreshed = await getContractEmployeeById(employeeId);
-      setEmployee(refreshed);
-
-      cancelFieldEdit();
-
-      showSuccess("Contract of Service information updated successfully.", { key: "contract-save" });
-    } catch (err) {
-      if (saved) {
-        showWarning("Contract of Service information was saved, but the profile could not be refreshed.", {
-          key: "contract-save",
-        });
-      } else if (err.fields) {
-        // Server-side validation failures carry a fields map —
-        // summarize the first message; anything else reports the plain error.
-        const firstField = Object.keys(err.fields)[0];
-        const firstMessage = firstField
-          ? `${FIELD_ERROR_LABELS[firstField] || firstField}: ${err.fields[firstField]}`
-          : "";
-        showError(`Could not update Contract of Service information: ${firstMessage || "Please try again."}`, {
-          key: "contract-save",
-        });
-      } else {
-        showError("Could not update Contract of Service information. Please try again.", {
-          key: "contract-save",
-        });
-      }
-    } finally {
-      setSavingField(false);
-    }
-  };
-
-  // SexRadio fires onSelect(name, value) — map it into the draft.
-  const handleSexDraftSelect = (name, value) => {
-    setFieldDraft(value);
-  };
-
-  // ComboField fires onSelect(name, value); the draft just carries
-  // the selected value.
-  const handleComboDraftSelect = (name, value) => {
-    setFieldDraft(value);
-  };
-
-  // DatePicker fires onChange({ target: { name, value } }).
-  const handleDateDraftChange = (e) => {
-    setFieldDraft(e.target.value);
-  };
-
-  // Enter saves, Escape cancels (for text/date inputs).
-  const handleFieldEditorKeyDown = (event) => {
-    if (event.key === "Enter" && !event.shiftKey) {
-      // The date picker's own inputs already handle Enter (applying the typed
-      // date). Saving here as well would submit the previous draft value
-      // before that date reached the draft, and the edit would look lost.
-      if (
-        event.target instanceof Element &&
-        event.target.closest(".date-picker-popup")
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-      handleFieldSave();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      cancelFieldEdit();
-    }
-  };
-
-  // Full Name row: Enter saves all three name inputs at once.
-  const handleNameEditorKeyDown = (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      handleFieldSave();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      cancelFieldEdit();
-    }
-  };
-
-  // Eligibility textarea: Ctrl+Enter saves so newlines still work;
-  // Escape still cancels.
-  const handleEligibilityEditorKeyDown = (event) => {
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      handleFieldSave();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      cancelFieldEdit();
-    }
-  };
-=======
   // Full Name is one display row backed by three inputs —
   // edited and saved together.
   // Columns the contract PUT accepts — always send the full record
@@ -482,7 +286,6 @@ export default function ContractServiceProfile() {
     eligibility: employee.eligibility || "",
     ...overrides,
   });
->>>>>>> Stashed changes
 
   /*
   =========================================================
@@ -808,11 +611,11 @@ export default function ContractServiceProfile() {
                 !isHistorical && (
                   isBoxEditing("personal") ? (
                     <>
-                      <button type="button" className="box-save-btn" onClick={() => handleBoxSave("personal")} disabled={savingBox}>
-                        {savingBox ? "Saving…" : "Save Changes"}
-                      </button>
                       <button type="button" className="box-cancel-btn" onClick={handleBoxCancel} disabled={savingBox}>
                         Cancel
+                      </button>
+<button type="button" className="box-save-btn" onClick={() => handleBoxSave("personal")} disabled={savingBox}>
+                        {savingBox ? "Saving…" : "Save Changes"}
                       </button>
                     </>
                   ) : (
@@ -823,7 +626,7 @@ export default function ContractServiceProfile() {
                 )
               }
             >
-              <EditableRow readOnly label="Full Name" active={isBoxEditing("personal")} saving={savingBox} hideLabelWhenEditing>
+              <EditableRow readOnly label="Full Name" hideActions active={isBoxEditing("personal")} saving={savingBox} hideLabelWhenEditing>
                 {isBoxEditing("personal") && personalDraft ? (
                   <div className="editable-name-inputs">
                     <label className="editable-name-field">
@@ -844,7 +647,7 @@ export default function ContractServiceProfile() {
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Sex" active={isBoxEditing("personal")} saving={savingBox}>
+              <EditableRow readOnly label="Sex" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
                   <SexRadio name="sex" value={personalDraft.sex} onSelect={(n, v) => setPersonalDraft((p) => ({ ...p, sex: v }))} />
                 ) : (
@@ -852,37 +655,15 @@ export default function ContractServiceProfile() {
                 )}
               </EditableRow>
 
-<<<<<<< Updated upstream
-              <EditableRow
-                readOnly={isHistorical}
-                label="Date of Birth"
-                active={isFieldActive("date_of_birth")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("date_of_birth", dateInputValue(employee.date_of_birth))
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("date_of_birth") ? (
-                  <DatePicker
-                    name="date_of_birth"
-                    value={fieldDraft}
-                    onChange={handleDateDraftChange}
-                    allowClear
-                  />
-=======
-              <EditableRow readOnly label="Date of Birth" active={isBoxEditing("personal")} saving={savingBox}>
+              <EditableRow readOnly label="Date of Birth" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
                   <DatePicker name="date_of_birth" value={personalDraft.date_of_birth} onChange={(e) => setPersonalDraft((p) => ({ ...p, date_of_birth: e.target.value }))} allowClear />
->>>>>>> Stashed changes
                 ) : (
                   displayDate("date_of_birth")
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Civil Status" active={isBoxEditing("personal")} saving={savingBox}>
+              <EditableRow readOnly label="Civil Status" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
                   <ComboField label="Civil Status" name="civil_status" value={personalDraft.civil_status} onSelect={(n, v) => setPersonalDraft((p) => ({ ...p, civil_status: v }))} options={CIVIL_STATUS_OPTIONS} />
                 ) : (
@@ -890,7 +671,7 @@ export default function ContractServiceProfile() {
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="TIN ID" active={isBoxEditing("personal")} saving={savingBox}>
+              <EditableRow readOnly label="TIN ID" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
                   <input type="text" value={personalDraft.tin_id} onChange={(e) => setPersonalDraft((p) => ({ ...p, tin_id: formatTinInput(e.target.value) }))} inputMode="numeric" maxLength={TIN_MAX_DIGITS + 4} placeholder="Enter TIN ID" />
                 ) : (
@@ -898,7 +679,7 @@ export default function ContractServiceProfile() {
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Eligibility" active={isBoxEditing("personal")} saving={savingBox}>
+              <EditableRow readOnly label="Eligibility" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
                   <AutoGrowTextarea value={personalDraft.eligibility} onChange={(e) => setPersonalDraft((p) => ({ ...p, eligibility: e.target.value }))} placeholder="Enter eligibility" />
                 ) : (
@@ -924,59 +705,13 @@ export default function ContractServiceProfile() {
 
               <InfoRow
                 label="Date Hired"
-<<<<<<< Updated upstream
-                active={isFieldActive("engagement_date")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("engagement_date", dateInputValue(employee.engagement_date))
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("engagement_date") ? (
-                  <DatePicker
-                    name="engagement_date"
-                    value={fieldDraft}
-                    onChange={handleDateDraftChange}
-                    allowClear
-                  />
-                ) : (
-                  displayDate("engagement_date")
-                )}
-              </EditableRow>
-=======
                 value={displayDate("engagement_date")}
               />
->>>>>>> Stashed changes
 
               <InfoRow
                 label="Date of Separation"
-<<<<<<< Updated upstream
-                active={isFieldActive("separation_date")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("separation_date", dateInputValue(employee.separation_date))
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("separation_date") ? (
-                  <DatePicker
-                    name="separation_date"
-                    value={fieldDraft}
-                    onChange={handleDateDraftChange}
-                    allowClear
-                  />
-                ) : (
-                  displayDate("separation_date")
-                )}
-              </EditableRow>
-=======
                 value={displayDate("separation_date")}
               />
->>>>>>> Stashed changes
 
               <InfoRow
                 label="Status"
@@ -999,11 +734,11 @@ export default function ContractServiceProfile() {
                 !isHistorical && (
                   isBoxEditing("contact") ? (
                     <>
-                      <button type="button" className="box-save-btn" onClick={() => handleBoxSave("contact")} disabled={savingBox}>
-                        {savingBox ? "Saving…" : "Save Changes"}
-                      </button>
                       <button type="button" className="box-cancel-btn" onClick={handleBoxCancel} disabled={savingBox}>
                         Cancel
+                      </button>
+<button type="button" className="box-save-btn" onClick={() => handleBoxSave("contact")} disabled={savingBox}>
+                        {savingBox ? "Saving…" : "Save Changes"}
                       </button>
                     </>
                   ) : (
@@ -1014,7 +749,7 @@ export default function ContractServiceProfile() {
                 )
               }
             >
-              <EditableRow readOnly label="Email" active={isBoxEditing("contact")} saving={savingBox}>
+              <EditableRow readOnly label="Email" hideActions active={isBoxEditing("contact")} saving={savingBox}>
                 {isBoxEditing("contact") && contactDraft ? (
                   <input type="email" value={contactDraft.email} onChange={(e) => setContactDraft((p) => ({ ...p, email: e.target.value }))} placeholder="Enter email" />
                 ) : (
@@ -1022,7 +757,7 @@ export default function ContractServiceProfile() {
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Phone Number" active={isBoxEditing("contact")} saving={savingBox}>
+              <EditableRow readOnly label="Phone Number" hideActions active={isBoxEditing("contact")} saving={savingBox}>
                 {isBoxEditing("contact") && contactDraft ? (
                   <input type="tel" value={contactDraft.contact_number} onChange={(e) => setContactDraft((p) => ({ ...p, contact_number: e.target.value }))} placeholder="Enter phone number" />
                 ) : (
