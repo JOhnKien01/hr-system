@@ -1077,10 +1077,31 @@ button {
     background: var(--bg-hover);
 }
 
+.dashboard-directory-back-row {
+    flex: 0 0 auto;
+    padding: 16px 22px 4px;
+}
+
+.dashboard-directory-back {
+    color: var(--primary-color);
+    font-size: 0.9rem;
+    font-weight: 600;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+}
+
+.dashboard-directory-back:hover {
+    text-decoration: underline;
+}
+
 .dashboard-directory-options {
     display: grid;
     gap: 12px;
+    width: 100%;
     padding: 20px 22px 22px;
+    box-sizing: border-box;
 }
 
 .dashboard-directory-options button {
@@ -1088,14 +1109,23 @@ button {
     align-items: center;
     justify-content: space-between;
     gap: 16px;
+    width: 100%;
+    min-width: 0;
     padding: 16px;
 
     color: var(--text-primary);
+    font-family: inherit;
+    font-size: 1rem;
     text-align: left;
     background: var(--bg-primary);
     border: 1px solid var(--border-color);
     border-radius: 10px;
     cursor: pointer;
+    box-sizing: border-box;
+
+    transition:
+        border-color 0.2s ease,
+        background-color 0.2s ease;
 }
 
 .dashboard-directory-options button:hover {
@@ -1103,7 +1133,15 @@ button {
     background: var(--primary-light);
 }
 
+.dashboard-directory-options button span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .dashboard-directory-options strong {
+    flex: 0 0 auto;
     color: var(--primary-color);
     font-size: 1.1rem;
 }
