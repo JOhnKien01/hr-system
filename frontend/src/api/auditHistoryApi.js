@@ -106,21 +106,6 @@ export async function deleteCertificateRecord(certificateId, password) {
 }
 
 
-// DELETE /certificates/:certificateId — permanently removes one certificate
-// history row (and its stored PDF) once the backend verifies the current
-// password against the signed-in session user's bcrypt hash.
-export async function deleteCertificateRecord(certificateId, password) {
-  const response = await apiFetch(`${API_URL}/certificates/${certificateId}`, {
-    credentials: "include",
-    method: "DELETE",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password }),
-  });
-  if (!response.ok) throw await extractError(response);
-  return response.json();
-}
-
-
 // ── STORED FILE ACCESS ────────────────────────────────────────────────────
 
 // The stored file is fetched through the authenticated API — never from a
