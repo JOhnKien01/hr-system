@@ -447,7 +447,15 @@ const contractQuery = `
     cinf.date_hired AS engagement_date,
     cinf.date_of_separation AS separation_date,
     cinf.separation_cause AS separation_cause,
-    cinf.position AS position
+    cinf.position AS position,
+    (
+      SELECT el.eligibility_name
+      FROM personnel_eligibility pe
+      JOIN eligibility el ON el.eligibility_id = pe.eligibility_id
+      WHERE pe.personnel_id = p.personnel_id
+      ORDER BY el.eligibility_name
+      LIMIT 1
+    ) AS eligibility
   FROM personnel p
   LEFT JOIN contact_information ci ON ci.personnel_id = p.personnel_id
   LEFT JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
@@ -503,15 +511,43 @@ exports.getContractEmployeeById = async (req, res) => {
 
 // =========================================================================
 // CONTRACT OF SERVICE — UPDATE (profile page Save)
-// Updates personnel basics + contact info + contract dates/type in one
-// transaction. Mirrors the audit-logging of updateEmployee.
+// PARTIAL update: only the keys present in the body are written. The profile
+// edits one field at a time, so it sends exactly that field — the stored
+// values of every other column are never rewritten (or re-validated) by an
+// unrelated edit. A caller that still posts the whole record keeps working,
+// because every provided key is applied.
 // =========================================================================
+
+// Personnel columns the contract profile may change. `tin_id` is the API's
+// name for the canonical `personnel.tin_number` column.
+const CONTRACT_PERSONNEL_FIELDS = [
+  { key: 'first_name', column: 'first_name', normalize: (v) => v || null },
+  { key: 'middle_name', column: 'middle_name', normalize: (v) => v || null },
+  { key: 'last_name', column: 'last_name', normalize: (v) => v || null },
+  { key: 'sex', column: 'sex', normalize: (v) => v || null },
+  { key: 'date_of_birth', column: 'date_of_birth', normalize: nullableDate },
+  { key: 'civil_status', column: 'civil_status', normalize: (v) => v || null },
+  { key: 'citizenship', column: 'citizenship', normalize: (v) => v || null },
+  { key: 'tin_id', column: 'tin_number', normalize: (v) => normalizeTin(v) || null },
+];
+
+// Contract leaves that live on contract_information (via the bridge row).
+const CONTRACT_HISTORY_FIELDS = [
+  { key: 'engagement_date', column: 'date_hired', normalize: nullableDate },
+  { key: 'separation_date', column: 'date_of_separation', normalize: nullableDate },
+  { key: 'separation_cause', column: 'separation_cause', normalize: (v) => v || null },
+  { key: 'position', column: 'position', normalize: (v) => v || null },
+];
+
+function hasBodyField(body, key) {
+  return Object.prototype.hasOwnProperty.call(body, key);
+}
 
 exports.updateContractEmployee = async (req, res) => {
   const connection = await pool.getConnection();
   try {
     if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
-    const b = req.body;
+    const b = req.body || {};
     await connection.beginTransaction();
 
     const [beforeRows] = await connection.query(
@@ -523,48 +559,106 @@ exports.updateContractEmployee = async (req, res) => {
       return res.status(404).json({ error: 'Contract employee not found' });
     }
 
-    // 1) Personnel basics.
-    await connection.query(
-      `UPDATE personnel SET
-        first_name = ?, middle_name = ?, last_name = ?, sex = ?, date_of_birth = ?,
-        civil_status = ?, citizenship = ?, tin_number = ?
-       WHERE personnel_id = ?`,
-      [b.first_name, b.middle_name || null, b.last_name, b.sex, nullableDate(b.date_of_birth),
-       b.civil_status || null, b.citizenship || null, normalizeTin(b.tin_id) || null, req.params.id]
-    );
+    // 0) Duplicate-TIN guard — only when this request actually changes the TIN
+    //    (the record's own row is excluded). Mirrors updateEmployee so the
+    //    user gets a field-level message instead of a raw unique-index 500.
+    if (hasBodyField(b, 'tin_id')) {
+      const duplicateTin = await findDuplicateTin(connection, b.tin_id, req.params.id);
+      if (duplicateTin) {
+        const message = duplicateTinError(duplicateTin);
+        await connection.rollback();
+        log.warn('update_contract_duplicate_tin', { employeeId: req.params.id });
+        return res.status(409).json({ error: message, fields: { tin_id: message } });
+      }
+    }
 
-    // 2) Contact info (1:1 row).
-    await connection.query(
-      `UPDATE contact_information SET email_address = ?, mobile_number = ? WHERE personnel_id = ?`,
-      [b.email || null, b.contact_number || null, req.params.id]
+    // 1) Personnel basics — only the columns this request actually carries.
+    const personnelFields = CONTRACT_PERSONNEL_FIELDS.filter((field) =>
+      hasBodyField(b, field.key)
     );
-
-    // 3) Contract dates + type via the bridge row.
-    const [[bridge]] = await connection.query(
-      'SELECT contract_information_id FROM contract_employment WHERE personnel_id = ?',
-      [req.params.id]
-    );
-    if (bridge) {
+    if (personnelFields.length) {
       await connection.query(
-        `UPDATE contract_information SET date_hired = ?, date_of_separation = ?, separation_cause = ?,
-         position = ?
-         WHERE contract_information_id = ?`,
-        [nullableDate(b.engagement_date), nullableDate(b.separation_date), b.separation_cause || null,
-         b.position || null, bridge.contract_information_id]
+        `UPDATE personnel SET ${personnelFields.map((field) => `${field.column} = ?`).join(', ')}
+         WHERE personnel_id = ?`,
+        [...personnelFields.map((field) => field.normalize(b[field.key])), req.params.id]
       );
+    }
 
-      if (b.employment_status_name) {
+    // 2) Contact info (1:1 row). Updated when it exists, created when the
+    //    record was created before contact details were captured — otherwise
+    //    the edit would silently disappear.
+    const contactFields = [
+      { key: 'email', column: 'email_address' },
+      { key: 'contact_number', column: 'mobile_number' },
+    ].filter((field) => hasBodyField(b, field.key));
+
+    if (contactFields.length) {
+      const [contactRows] = await connection.query(
+        'SELECT personnel_id FROM contact_information WHERE personnel_id = ?',
+        [req.params.id]
+      );
+      if (contactRows.length) {
+        await connection.query(
+          `UPDATE contact_information SET ${contactFields.map((field) => `${field.column} = ?`).join(', ')}
+           WHERE personnel_id = ?`,
+          [...contactFields.map((field) => b[field.key] || null), req.params.id]
+        );
+      } else {
+        await connection.query(
+          `INSERT INTO contact_information (personnel_id, ${contactFields.map((field) => field.column).join(', ')})
+           VALUES (?, ${contactFields.map(() => '?').join(', ')})`,
+          [req.params.id, ...contactFields.map((field) => b[field.key] || null)]
+        );
+      }
+    }
+
+    // 3) Contract dates/details + type via the bridge row.
+    const historyFields = CONTRACT_HISTORY_FIELDS.filter((field) =>
+      hasBodyField(b, field.key)
+    );
+    const typeProvided = hasBodyField(b, 'employment_status_name');
+
+    if (historyFields.length || typeProvided) {
+      const [[bridge]] = await connection.query(
+        'SELECT contract_information_id FROM contract_employment WHERE personnel_id = ?',
+        [req.params.id]
+      );
+      if (!bridge) {
+        await connection.rollback();
+        return res.status(400).json({ error: 'This contract record has no contract details to update.' });
+      }
+
+      if (historyFields.length) {
+        await connection.query(
+          `UPDATE contract_information SET ${historyFields.map((field) => `${field.column} = ?`).join(', ')}
+           WHERE contract_information_id = ?`,
+          [...historyFields.map((field) => field.normalize(b[field.key])), bridge.contract_information_id]
+        );
+      }
+
+      if (typeProvided) {
+        // An explicitly cleared/unknown status must fail loudly instead of
+        // reporting success while the stored type silently stays the same.
+        const statusName = b.employment_status_name ? String(b.employment_status_name).trim() : '';
         const [[typeRow]] = await connection.query(
           'SELECT contract_employment_type_id FROM contract_employment_types WHERE type_name = ?',
-          [b.employment_status_name]
+          [statusName]
         );
-        if (typeRow) {
-          await connection.query(
-            'UPDATE contract_employment SET contract_employment_type_id = ? WHERE personnel_id = ?',
-            [typeRow.contract_employment_type_id, req.params.id]
-          );
+        if (!typeRow) {
+          await connection.rollback();
+          return res.status(400).json({ error: 'Please choose a valid employment status.' });
         }
+        await connection.query(
+          'UPDATE contract_employment SET contract_employment_type_id = ? WHERE personnel_id = ?',
+          [typeRow.contract_employment_type_id, req.params.id]
+        );
       }
+    }
+
+    // 4) Eligibility (same shared helper the official profile uses). Only
+    //    touched when the request carries it, so unrelated edits leave it be.
+    if (hasBodyField(b, 'eligibility')) {
+      await setEligibility(connection, req.params.id, b.eligibility);
     }
 
     await connection.commit();
@@ -583,7 +677,7 @@ exports.updateContractEmployee = async (req, res) => {
   } catch (err) {
     await connection.rollback();
     log.error('update_contract_employee_failed', { employeeId: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not save this contract record. Please try again.' });
   } finally {
     connection.release();
   }

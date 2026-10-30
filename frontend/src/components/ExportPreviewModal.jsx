@@ -742,12 +742,17 @@ export default function ExportPreviewModal({
                                     value: "",
                                     label: "Dashboard period (default)",
                                   },
+                                  { value: "all", label: "All" },
                                   ...Array.from({ length: 12 }, (_, month) => ({
                                     value: month,
                                     label: BIRTHDAY_MONTH_NAMES[month],
                                   })),
                                 ]}
                                 onChange={(optionValue) => {
+                                  if (optionValue === "all") {
+                                    onBirthdayMonthChange("all");
+                                    return;
+                                  }
                                   onBirthdayMonthChange(
                                     optionValue === ""
                                       ? null

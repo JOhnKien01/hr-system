@@ -3,6 +3,7 @@ import "../styles/components/ContractServiceToolbar.css";
 import "../styles/components/EmployeeToolbar.css";
 import DatePicker from "../components/DatePicker";
 import FilterDropdown from "./FilterDropdown";
+import { EXPIRATION_FILTER_OPTIONS } from "../utils/contractExpiration";
 
 export default function ContractofServiceToolbar({
   search,
@@ -11,6 +12,8 @@ export default function ContractofServiceToolbar({
   setStatus,
   sex,
   setSex,
+  expiration,
+  setExpiration,
   dateHiredFrom,
   setDateHiredFrom,
   dateHiredTo,
@@ -18,10 +21,21 @@ export default function ContractofServiceToolbar({
   statusOptions = [],
   sexOptions = [],
 }) {
+  // The dropdown's own label for the selected expiration filter — the chip
+  // and the trigger read the same option list the menu shows.
+  const expirationLabel = EXPIRATION_FILTER_OPTIONS.find(
+    (option) => option.value === expiration,
+  )?.label;
+
   const activeFilters = [
     search && { key: "search", label: search, clear: () => setSearch("") },
     sex && { key: "sex", label: sex, clear: () => setSex("") },
     status && { key: "status", label: status, clear: () => setStatus("") },
+    expiration && {
+      key: "expiration",
+      label: expirationLabel || expiration,
+      clear: () => setExpiration(""),
+    },
     dateHiredFrom && {
       key: "dateHiredFrom",
       label: `Date Hired From: ${dateHiredFrom}`,
@@ -38,6 +52,7 @@ export default function ContractofServiceToolbar({
     setSearch("");
     setSex("");
     setStatus("");
+    setExpiration("");
     setDateHiredFrom("");
     setDateHiredTo("");
   };
@@ -87,6 +102,21 @@ export default function ContractofServiceToolbar({
             value: item.employment_status_name,
             label: item.employment_status_name,
           }))}
+        />
+      </div>
+
+
+      {/* ==========================================
+          CONTRACT EXPIRATION FILTER
+      ========================================== */}
+
+      <div className="contract-service-filter contract-service-expiration-filter">
+        <FilterDropdown
+          label="Expiration"
+          allLabel="All Contracts"
+          value={expiration}
+          onChange={setExpiration}
+          options={EXPIRATION_FILTER_OPTIONS}
         />
       </div>
 

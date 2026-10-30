@@ -8,12 +8,14 @@ import "../styles/components/Sorting.css";
 // plus a fully custom (non-native) options list, so it can actually be
 // rounded/themed, unlike a native <select>'s popup.
 // options: array of { value, label }
+// allLabel: text for the "no filter" item (defaults to the trigger label)
 export default function FilterDropdown({
   label,
   value,
   onChange,
   options = [],
   scrollOnOpen = false,
+  allLabel,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef(null);
@@ -64,7 +66,7 @@ export default function FilterDropdown({
               className={`filter-dropdown-option${!value ? " selected" : ""}`}
               onClick={() => handleSelect("")}
             >
-              {label}
+              {allLabel ?? label}
             </li>
             {options.map((opt) => (
               <li

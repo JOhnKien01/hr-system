@@ -6,87 +6,56 @@ import {
   Scale,
 } from "lucide-react";
 
+// The Employee Profile's own tabs. Pages that need a different set (e.g. the
+// Contract of Service profile) pass `tabs` and get the identical markup and
+// styling.
+const EMPLOYEE_TABS = [
+  { key: "personal", label: "Personal Information", icon: User },
+  { key: "history", label: "Service Records", icon: History },
+  { key: "suspension", label: "Suspension Records", icon: BookAlert },
+  { key: "certificates", label: "Certificate History", icon: Award },
+];
+
 export default function ProfileTabs({
   activeTab,
   setActiveTab,
   // Historical (archived/trashed) profiles add the comparison tab.
   showComparison = false,
+  // Optional custom tabs: [{ key, label, icon }]
+  tabs,
 }) {
+  const tabItems =
+    tabs ??
+    (showComparison
+      ? [
+          ...EMPLOYEE_TABS,
+          {
+            key: "comparison",
+            label: "Historical Record Comparison",
+            icon: Scale,
+          },
+        ]
+      : EMPLOYEE_TABS);
+
   return (
     <div className="profile-tabs">
-
-      <button
-        className={`tab-btn ${
-          activeTab === "personal"
-            ? "active"
-            : ""
-        }`}
-        onClick={() =>
-          setActiveTab("personal")
-        }
-      >
-        <User size={18} />
-        Personal Information
-      </button>
-
-      <button
-        className={`tab-btn ${
-          activeTab === "history"
-            ? "active"
-            : ""
-        }`}
-        onClick={() =>
-          setActiveTab("history")
-        }
-      >
-        <History size={18} />
-        Service Records
-      </button>
-
-         <button
-        className={`tab-btn ${
-          activeTab === "suspension"
-            ? "active"
-            : ""
-        }`}
-        onClick={() =>
-          setActiveTab("suspension")
-        }
-      >
-        <BookAlert size={18} />
-        Suspension Records
-      </button>
-
-      <button
-        className={`tab-btn ${
-          activeTab === "certificates"
-            ? "active"
-            : ""
-        }`}
-        onClick={() =>
-          setActiveTab("certificates")
-        }
-      >
-        <Award size={18} />
-        Certificate History
-      </button>
-
-      {showComparison && (
+      {tabItems.map(({ key, label, icon: Icon }) => (
         <button
+          key={key}
+          type="button"
           className={`tab-btn ${
-            activeTab === "comparison"
+            activeTab === key
               ? "active"
               : ""
           }`}
           onClick={() =>
-            setActiveTab("comparison")
+            setActiveTab(key)
           }
         >
-          <Scale size={18} />
-          Historical Record Comparison
+          <Icon size={18} />
+          {label}
         </button>
-      )}
-
+      ))}
     </div>
   );
 }

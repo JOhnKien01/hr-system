@@ -2,6 +2,10 @@ import { Archive, Check, FileText, RotateCcw, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { formatDisplayDate, formatInstantDate } from "../utils/date";
+import {
+  getContractExpiration,
+  philippineToday,
+} from "../utils/contractExpiration";
 
 import EmptyState from "./EmptyState";
 import LoadStateMessage from "./LoadStateMessage";
@@ -33,6 +37,7 @@ export default function ContractServiceTable({
     selectedIds,
     onToggleSelect,
     onToggleSelectAll,
+    today = philippineToday(),
 }) {
     const navigate = useNavigate();
 
@@ -41,6 +46,19 @@ export default function ContractServiceTable({
     const sortingEnabled = typeof onSort === "function";
 
     const emptyIcon = isTrash ? Trash2 : isArchive ? Archive : FileText;
+
+    // =====================================================
+    // CONTRACT EXPIRATION
+    //
+    // Only the ACTIVE list warns: an archived or trashed record is already
+    // out of the active list, so its end date is informational there and is
+    // shown by the existing "Date of Separation" column instead.
+    // =====================================================
+
+    const expirationOf = (employee) =>
+        isArchive || isTrash
+            ? { status: "none", days: null, label: "" }
+            : getContractExpiration(employee.separation_date, today);
 
     const renderHeader = (label, key, extraClassName = "") => {
         const isSorted = sortConfig?.key === key;
@@ -81,6 +99,17 @@ export default function ContractServiceTable({
     };
     const showSelection = true;
     const allVisibleSelected = data.length > 0 && data.every((c) => selectedIds?.has(c.employee_id));
+
+    // Column count for the empty-state cell — mirrors the header above it so
+    // it stays right when a column is added or hidden.
+    const columnCount =
+        (showSelection ? 1 : 0) +
+        1 + // Full Name
+        (isArchive || isTrash ? 1 : 2) + // Contract Type | Sex + Civil Status
+        1 + // Date Hired
+        (isArchive || isTrash ? 2 : 1) + // Date of Separation + state date | End of Contract
+        (isArchive || isTrash ? 0 : 1) + // Employment Status (active only)
+        1; // Action
 
     // =====================================================
     // OPEN CONTRACT PROFILE
@@ -177,6 +206,7 @@ export default function ContractServiceTable({
                         {(isArchive || isTrash) && <col className="col-type" />}
                         <col className="col-date" />
                         {(isArchive || isTrash) && <col className="col-sep" />}
+                        {!isArchive && !isTrash && <col className="col-expiration" />}
                         {!isArchive && !isTrash && <col className="col-status" />}
                         {(isArchive || isTrash) && <col className="col-archived" />}
                         <col className="col-action" />
@@ -225,6 +255,10 @@ export default function ContractServiceTable({
                             )}
 
                             {!isArchive && !isTrash && (
+                                renderHeader("End of Contract", "separation_date")
+                            )}
+
+                            {!isArchive && !isTrash && (
                                 renderHeader("Employment Status", "employment_status_name")
                             )}
 
@@ -249,6 +283,15 @@ export default function ContractServiceTable({
 
         const isSelected = selectedIds?.has(employee.employee_id);
 
+        const expiration = expirationOf(employee);
+
+        const expirationRowClass =
+            expiration.status === "expired"
+                ? " contract-row-expired"
+                : expiration.label
+                  ? " contract-row-expiring"
+                  : "";
+
         return (
 
                 <tr
@@ -257,6 +300,7 @@ export default function ContractServiceTable({
                 className={
                     "contract-service-row" +
                     (isSelected ? " employee-row-selected" : "") +
+                    expirationRowClass +
                     (isArchive
                         ? " contract-service-archive-row"
                         : "")
@@ -303,6 +347,16 @@ export default function ContractServiceTable({
                     >
                         {employee.full_name || "\u2014"}
                     </button>
+
+                    {/* Expiration badge beside the name — same read-at-a-glance
+                        role the suspension highlight plays on the Employee page. */}
+                    {expiration.label && (
+                        <span
+                            className={`contract-expiration-badge ${expiration.status}`}
+                        >
+                            {expiration.label}
+                        </span>
+                    )}
                 </td>
 
                 {!isArchive && !isTrash && (
@@ -340,6 +394,20 @@ export default function ContractServiceTable({
                 {(isArchive || isTrash) && (
                     <td>
                         {employee.separation_date ? formatDisplayDate(employee.separation_date) : "\u2014"}
+                    </td>
+                )}
+
+                {!isArchive && !isTrash && (
+                    <td
+                        className={
+                            expiration.label
+                                ? `contract-expiration-date ${expiration.status}`
+                                : "contract-expiration-date"
+                        }
+                    >
+                        {employee.separation_date
+                            ? formatDisplayDate(employee.separation_date)
+                            : "\u2014"}
                     </td>
                 )}
 
@@ -448,7 +516,7 @@ export default function ContractServiceTable({
 
     }) : (
         <tr>
-            <td colSpan={showSelection ? 7 : 6} className="no-data">
+            <td colSpan={columnCount} className="no-data">
                 <EmptyState
                     icon={emptyIcon}
                     title={emptyMessage}
