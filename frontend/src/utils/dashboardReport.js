@@ -1,4 +1,4 @@
-import { exportTemplatePDF } from "./exportTemplatePDF.js";
+﻿import { exportTemplatePDF } from "./exportTemplatePDF.js";
 import { formatDisplayDate } from "./date.js";
 import { formatLongDate } from "./retirement.js";
 
@@ -18,7 +18,7 @@ import { formatLongDate } from "./retirement.js";
 // tests check.
 // =========================================================
 
-// ─────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // THE SECTION TREE — the export modal's checklist.
 //
 // A section without `children` is a plain on/off block. A
@@ -29,7 +29,7 @@ import { formatLongDate } from "./retirement.js";
 // that passes only "summary" still gets the report it used to.
 //
 // The keys here are also the order the sections print in.
-// ─────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export const OVERVIEW_SECTIONS = [
   {
     key: "summary",
@@ -375,7 +375,7 @@ const rosterRows = (roster, columns) =>
  *
  * `state` is the dashboard's own state:
  *   { statistics, employeeStatus, gender, cosJoRows, recentPromotions,
- *     allBirthdays, recentBirthdays, birthdayExportMonth,
+ *     allBirthdays, birthdayExportMonth,
  *     retirement: { rows, tabLabel, search },
  *     officialEmployees, contractEmployees, vacantPositions }
  *
@@ -393,7 +393,6 @@ export function buildOverviewReport(
   const cosJoRows = state.cosJoRows || [];
   const recentPromotions = state.recentPromotions || [];
   const allBirthdays = state.allBirthdays || [];
-  const recentBirthdays = state.recentBirthdays || [];
   // null = the dashboard period (current month plus the next), "all" =
   // January through December, a number = that month plus the one after it.
   const birthdayExportMonth =
@@ -645,18 +644,16 @@ export function buildOverviewReport(
 
     // D. Birthdays — the monthly sections the export dialog's "Birthday
     // month" picker chooses: the dashboard period (current month plus the
-    // next), all twelve months in calendar order, or a chosen month plus
-    // the one after it. Every mode draws from the same list and the same
-    // day-ascending sort, so the preview and the download cannot differ.
+    // next), all twelve months in calendar order, or a chosen month alone.
+    // Every mode draws from the same list and the same day-ascending sort,
+    // so the preview and the download cannot differ.
     ...(() => {
-      const startMonth =
-        typeof birthdayExportMonth === "number"
-          ? birthdayExportMonth
-          : currentMonth;
       const months =
         birthdayExportMonth === "all"
           ? MONTHS.map((_, index) => index)
-          : [startMonth, (startMonth + 1) % 12];
+          : birthdayExportMonth === null
+            ? [currentMonth, (currentMonth + 1) % 12]
+            : [birthdayExportMonth];
 
       const dayOf = (birthday) =>
         Number(String(birthday.date || "").split(" ")[1]) || 0;
@@ -685,9 +682,7 @@ export function buildOverviewReport(
         return {
           when: ["birthdays"],
           kind: "table",
-          band: true,
           title: `${MONTHS[month]} Birthdays`,
-          note: `${MONTHS[month]} ${year}`,
           headers: ["Employee", "Position", "Date"],
           colWeights: [38, 42, 20],
           rows: rowsForMonth(month),
@@ -695,30 +690,34 @@ export function buildOverviewReport(
         };
       });
 
-      return [
-        ...monthBlocks,
-        // Recent Birthdays is its own past-3-months list — never filtered
-        // by the month picker above.
-        ...(recentBirthdays.length > 0
-          ? [
-              {
-                when: ["birthdays"],
-                kind: "table",
-                band: true,
-                title: "Recent Birthdays",
-                note: "Past 3 months",
-                headers: ["Employee", "Position", "Date"],
-                colWeights: [38, 42, 20],
-                rows: recentBirthdays.map((birthday) => [
-                  birthday.name || "—",
-                  birthday.position || "—",
-                  birthday.date || "—",
-                ]),
-                emptyText: "No recent birthdays.",
-              },
-            ]
-          : []),
-      ];
+      const birthdayBlocks = [];
+      for (let i = 0; i < months.length; i++) {
+        // Mark the current month's section with a plain-text heading.
+        if (months[i] === currentMonth) {
+          birthdayBlocks.push({
+            kind: "heading",
+            text: "Current Month",
+            section: true,
+            when: ["birthdays"],
+          });
+        }
+        birthdayBlocks.push(monthBlocks[i]);
+        // The dashboard period separates the next month with a band heading.
+        if (
+          birthdayExportMonth === null &&
+          i === 0 &&
+          months.length > 1
+        ) {
+          birthdayBlocks.push({
+            kind: "heading",
+            text: "Upcoming Birthday",
+            section: true,
+            when: ["birthdays"],
+          });
+        }
+      }
+
+      return birthdayBlocks;
     })(),
 
     // E. Employee population by sex.
@@ -859,7 +858,7 @@ export function buildOverviewReport(
         `${retirementRows.length} shown`,
       ]
         .filter(Boolean)
-        .join("  ·  "),
+        .join("  Â·  "),
       headers: ["Employee", "Age", "Date of Birth", "Category", "Milestone"],
       colWeights: [32, 8, 20, 16, 24],
       rows: retirementRows.map((row) => [
