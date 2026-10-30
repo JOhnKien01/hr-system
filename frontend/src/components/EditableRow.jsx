@@ -28,6 +28,9 @@ export default function EditableRow({
   // Historical (archived/trashed) profiles hide the pencil entirely so the
   // stored values cannot be changed from this view.
   readOnly = false,
+  // Batch mode: hide the per-row confirm/cancel buttons (saving is handled
+  // at the box level).
+  hideActions = false,
   children,
 }) {
   return (
@@ -44,36 +47,37 @@ export default function EditableRow({
 
       {active ? (
         <>
-          <div
-            className="editable-row-editor"
+          <div className="editable-row-editor"
             onKeyDown={onEditorKeyDown}
           >
             {children}
           </div>
 
-          <div className="editable-row-actions">
-            <button
-              type="button"
-              className="editable-row-btn confirm"
-              onClick={onConfirm}
-              disabled={saving}
-              aria-label={`Save ${label}`}
-              title={`Save ${label}`}
-            >
-              ✓
-            </button>
+          {!hideActions && (
+            <div className="editable-row-actions">
+              <button
+                type="button"
+                className="editable-row-btn confirm"
+                onClick={onConfirm}
+                disabled={saving}
+                aria-label={`Save ${label}`}
+                title={`Save ${label}`}
+              >
+                ✓
+              </button>
 
-            <button
-              type="button"
-              className="editable-row-btn cancel"
-              onClick={onCancel}
-              disabled={saving}
-              aria-label={`Cancel editing ${label}`}
-              title={`Cancel editing ${label}`}
-            >
-              ✕
-            </button>
-          </div>
+              <button
+                type="button"
+                className="editable-row-btn cancel"
+                onClick={onCancel}
+                disabled={saving}
+                aria-label={`Cancel editing ${label}`}
+                title={`Cancel editing ${label}`}
+              >
+                ✕
+              </button>
+            </div>
+          )}
         </>
       ) : (
         <span className="info-value editable-row-value">
