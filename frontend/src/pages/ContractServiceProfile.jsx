@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+<<<<<<< HEAD
 import { ArrowLeft, Pencil, User, History, Award } from "lucide-react";
+=======
+import { ArrowLeft, Award, History, Pencil, User } from "lucide-react";
+>>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
 
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
 import COSCertificateModal from "../components/COSCertificateModal";
@@ -56,6 +60,51 @@ const CIVIL_STATUS_OPTIONS = [
   { value: "Divorced", label: "Divorced" },
 ];
 
+<<<<<<< HEAD
+=======
+const CONTRACT_STATUS_OPTIONS = [
+  { value: "Job Order", label: "Job Order" },
+  { value: "Contract of Service", label: "Contract of Service" },
+];
+
+const SEPARATION_CAUSE_OPTIONS = [
+  { value: "Resignation", label: "Resignation" },
+  { value: "Did Not Renew Contract", label: "Did Not Renew Contract" },
+  { value: "Termination", label: "Termination" },
+];
+
+// Friendly names for the field-level errors the save endpoint can return.
+const FIELD_ERROR_LABELS = {
+  tin_id: "TIN",
+  civil_status: "Civil status",
+  employment_status_name: "Status",
+};
+
+// The contract profile's own tabs — same bar and styling as the employee
+// profile, with the contract modules in place of service/suspension records.
+const CONTRACT_PROFILE_TABS = [
+  { key: "personal", label: "Personal Information", icon: User },
+  { key: "history", label: "Contract History", icon: History },
+  { key: "certificates", label: "Certificate History", icon: Award },
+];
+
+// A date input needs the plain YYYY-MM-DD part. Strings are sliced (never run
+// through a Date object, which can shift a date-only value by one day); a Date
+// value, if the API ever returns one, is read in local calendar terms.
+function dateInputValue(value) {
+  if (!value) return "";
+  if (typeof value === "string") return value.slice(0, 10);
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+>>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
 export default function ContractServiceProfile() {
   const navigate = useNavigate();
   const { employeeId } = useParams();
@@ -108,6 +157,112 @@ export default function ContractServiceProfile() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadContractEmployee();
   }, [loadContractEmployee]);
+  // Which field is being edited right now — or null when no
+  // editor is open.
+  const [activeField, setActiveField] = useState(null);
+
+  // Draft value while a field is open, so Cancel can simply
+  // discard it without touching the loaded record.
+  const [fieldDraft, setFieldDraft] = useState("");
+
+  // Separate drafts for the Full Name row's three inputs.
+  const [nameDraft, setNameDraft] = useState({
+    first_name: "",
+    middle_name: "",
+    last_name: "",
+  });
+
+  const [savingField, setSavingField] = useState(false);
+
+  // Outside-click guard: while a field editor is open, clicking
+  // anywhere outside it asks whether to keep editing or discard.
+  const [showEditAwayDialog, setShowEditAwayDialog] = useState(false);
+
+  // Full Name is one display row backed by three inputs —
+  // edited and saved together.
+  const isNameEditing = activeField === "full_name";
+
+  const isFieldActive = (field) => activeField === field;
+
+  const handleFieldActivate = (field, currentValue) => {
+    setActiveField(field);
+    setFieldDraft(currentValue ?? "");
+
+    if (field === "full_name") {
+      setNameDraft({
+        first_name: employee.first_name || "",
+        middle_name: employee.middle_name || "",
+        last_name: employee.last_name || "",
+      });
+    }
+  };
+
+  const handleNameDraftChange = (name, value) => {
+    setNameDraft((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  const cancelFieldEdit = () => {
+    setActiveField(null);
+    setFieldDraft("");
+    setShowEditAwayDialog(false);
+  };
+
+  // While an editor is open, capture clicks anywhere on the page.
+  // Clicks inside the open editor row are ignored; anything else
+  // opens the "keep editing / discard" dialog instead of closing.
+  useEffect(() => {
+    if (!activeField) return undefined;
+
+    const handlePointerDown = (event) => {
+      const target = event.target;
+
+      if (!(target instanceof Element)) return;
+
+      // Ignore clicks inside the open editor row, or inside any
+      // portal overlay (dialogs, date picker popup).
+      if (
+        target.closest(".editable-row.editing") ||
+        target.closest(".date-picker-popup") ||
+        target.closest(".confirm-overlay")
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      setShowEditAwayDialog(true);
+    };
+
+    document.addEventListener("mousedown", handlePointerDown, true);
+
+    return () =>
+      document.removeEventListener("mousedown", handlePointerDown, true);
+  }, [activeField]);
+
+  // Columns the contract PUT accepts — always send the full record
+  // with just the edited field (or the three name parts) overridden.
+  const buildContractPayload = (overrides) => ({
+    first_name: employee.first_name || "",
+    middle_name: employee.middle_name || "",
+    last_name: employee.last_name || "",
+    sex: employee.sex || "",
+    date_of_birth: (employee.date_of_birth || "").slice(0, 10),
+    civil_status: employee.civil_status || "",
+    citizenship: employee.citizenship || "",
+    tin_id: employee.tin_id || "",
+    email: employee.email || "",
+    contact_number: employee.contact_number || "",
+    engagement_date: (employee.engagement_date || "").slice(0, 10),
+    separation_date: (employee.separation_date || "").slice(0, 10),
+    employment_status_name: employee.employment_status_name || "",
+    separation_cause: employee.separation_cause || "",
+    position: employee.position || "",
+    eligibility: employee.eligibility || "",
+    ...overrides,
+  });
 
   // =========================================================
   // PER-BOX BATCH EDITING
@@ -263,6 +418,7 @@ export default function ContractServiceProfile() {
     setPendingBoxEdit(null);
   };
 
+<<<<<<< HEAD
   // Full Name is one display row backed by three inputs —
   // edited and saved together.
   // Columns the contract PUT accepts — always send the full record
@@ -286,6 +442,160 @@ export default function ContractServiceProfile() {
     eligibility: employee.eligibility || "",
     ...overrides,
   });
+=======
+  // While an editor is open, capture clicks anywhere on the page.
+  // Clicks inside the open editor row are ignored; anything else
+  // opens the "keep editing / discard" dialog instead of closing.
+  useEffect(() => {
+    if (!activeField) return undefined;
+
+    const handlePointerDown = (event) => {
+      const target = event.target;
+
+      if (!(target instanceof Element)) return;
+
+      // Ignore clicks inside the open editor row, or inside any
+      // portal overlay (dialogs, date picker popup).
+      if (
+        target.closest(".editable-row.editing") ||
+        target.closest(".date-picker-popup") ||
+        target.closest(".confirm-overlay")
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      setShowEditAwayDialog(true);
+    };
+
+    document.addEventListener("mousedown", handlePointerDown, true);
+
+    return () =>
+      document.removeEventListener("mousedown", handlePointerDown, true);
+  }, [activeField]);
+
+  // The contract PUT is a partial update: send ONLY the field this row edited
+  // (or the three name parts). Re-sending the whole record made an unrelated
+  // edit rewrite — and re-validate — stored values the user never touched, so
+  // one legacy value (e.g. an older, longer TIN) blocked every save.
+  const handleFieldSave = async () => {
+    if (!activeField || savingField) {
+      return;
+    }
+
+    const field = activeField;
+
+    setSavingField(true);
+
+    let saved = false;
+    try {
+      const editedValues =
+        field === "full_name"
+          ? {
+              first_name: nameDraft.first_name,
+              middle_name: nameDraft.middle_name,
+              last_name: nameDraft.last_name,
+            }
+          : // The TIN is edited in the display format (129-687-942-000) but
+            // stored in the canonical form (digits only).
+            { [field]: field === "tin_id" ? normalizeTin(fieldDraft) : fieldDraft };
+
+      await updateContractEmployee(employeeId, editedValues);
+      saved = true;
+
+      // Re-fetch so the UI shows the stored (cleaned) values.
+      const refreshed = await getContractEmployeeById(employeeId);
+      setEmployee(refreshed);
+
+      cancelFieldEdit();
+
+      showSuccess("Contract of Service information updated successfully.", { key: "contract-save" });
+    } catch (err) {
+      if (saved) {
+        showWarning("Contract of Service information was saved, but the profile could not be refreshed.", {
+          key: "contract-save",
+        });
+      } else if (err.fields) {
+        // Server-side validation failures carry a fields map —
+        // summarize the first message; anything else reports the plain error.
+        const firstField = Object.keys(err.fields)[0];
+        const firstMessage = firstField
+          ? `${FIELD_ERROR_LABELS[firstField] || firstField}: ${err.fields[firstField]}`
+          : "";
+        showError(`Could not update Contract of Service information: ${firstMessage || "Please try again."}`, {
+          key: "contract-save",
+        });
+      } else {
+        showError("Could not update Contract of Service information. Please try again.", {
+          key: "contract-save",
+        });
+      }
+    } finally {
+      setSavingField(false);
+    }
+  };
+
+  // SexRadio fires onSelect(name, value) — map it into the draft.
+  const handleSexDraftSelect = (name, value) => {
+    setFieldDraft(value);
+  };
+
+  // ComboField fires onSelect(name, value); the draft just carries
+  // the selected value.
+  const handleComboDraftSelect = (name, value) => {
+    setFieldDraft(value);
+  };
+
+  // DatePicker fires onChange({ target: { name, value } }).
+  const handleDateDraftChange = (e) => {
+    setFieldDraft(e.target.value);
+  };
+
+  // Enter saves, Escape cancels (for text/date inputs).
+  const handleFieldEditorKeyDown = (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      // The date picker's own inputs already handle Enter (applying the typed
+      // date). Saving here as well would submit the previous draft value
+      // before that date reached the draft, and the edit would look lost.
+      if (
+        event.target instanceof Element &&
+        event.target.closest(".date-picker-popup")
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      handleFieldSave();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      cancelFieldEdit();
+    }
+  };
+
+  // Full Name row: Enter saves all three name inputs at once.
+  const handleNameEditorKeyDown = (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      handleFieldSave();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      cancelFieldEdit();
+    }
+  };
+
+  // Eligibility textarea: Ctrl+Enter saves so newlines still work;
+  // Escape still cancels.
+  const handleEligibilityEditorKeyDown = (event) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      handleFieldSave();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      cancelFieldEdit();
+    }
+  };
+>>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
 
   /*
   =========================================================
@@ -655,9 +965,31 @@ export default function ContractServiceProfile() {
                 )}
               </EditableRow>
 
+<<<<<<< HEAD
               <EditableRow readOnly label="Date of Birth" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
                   <DatePicker name="date_of_birth" value={personalDraft.date_of_birth} onChange={(e) => setPersonalDraft((p) => ({ ...p, date_of_birth: e.target.value }))} allowClear />
+=======
+              <EditableRow
+                readOnly={isHistorical}
+                label="Date of Birth"
+                active={isFieldActive("date_of_birth")}
+                saving={savingField}
+                onActivate={() =>
+                  handleFieldActivate("date_of_birth", dateInputValue(employee.date_of_birth))
+                }
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+                onEditorKeyDown={handleFieldEditorKeyDown}
+              >
+                {isFieldActive("date_of_birth") ? (
+                  <DatePicker
+                    name="date_of_birth"
+                    value={fieldDraft}
+                    onChange={handleDateDraftChange}
+                    allowClear
+                  />
+>>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
                 ) : (
                   displayDate("date_of_birth")
                 )}
@@ -705,6 +1037,7 @@ export default function ContractServiceProfile() {
 
               <InfoRow
                 label="Date Hired"
+<<<<<<< HEAD
                 value={displayDate("engagement_date")}
               />
 
@@ -712,6 +1045,51 @@ export default function ContractServiceProfile() {
                 label="Date of Separation"
                 value={displayDate("separation_date")}
               />
+=======
+                active={isFieldActive("engagement_date")}
+                saving={savingField}
+                onActivate={() =>
+                  handleFieldActivate("engagement_date", dateInputValue(employee.engagement_date))
+                }
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+                onEditorKeyDown={handleFieldEditorKeyDown}
+              >
+                {isFieldActive("engagement_date") ? (
+                  <DatePicker
+                    name="engagement_date"
+                    value={fieldDraft}
+                    onChange={handleDateDraftChange}
+                    allowClear
+                  />
+                ) : (
+                  displayDate("engagement_date")
+                )}
+              </InfoRow>
+
+              <InfoRow
+                label="Date of Separation"
+                active={isFieldActive("separation_date")}
+                saving={savingField}
+                onActivate={() =>
+                  handleFieldActivate("separation_date", dateInputValue(employee.separation_date))
+                }
+                onConfirm={handleFieldSave}
+                onCancel={cancelFieldEdit}
+                onEditorKeyDown={handleFieldEditorKeyDown}
+              >
+                {isFieldActive("separation_date") ? (
+                  <DatePicker
+                    name="separation_date"
+                    value={fieldDraft}
+                    onChange={handleDateDraftChange}
+                    allowClear
+                  />
+                ) : (
+                  displayDate("separation_date")
+                )}
+              </InfoRow>
+>>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
 
               <InfoRow
                 label="Status"
