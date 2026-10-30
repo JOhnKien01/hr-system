@@ -12,6 +12,8 @@ export default function EmployeeToolbar({
   setPlaceOfAssignment,
   sex,
   setSex,
+  suspension,
+  setSuspension,
   operatingUnitOptions = [],
   statusOptions = [],
   placeOfAssignmentOptions = [],
@@ -22,6 +24,11 @@ export default function EmployeeToolbar({
     placeOfAssignment && { key: "placeOfAssignment", label: placeOfAssignment, clear: () => setPlaceOfAssignment("") },
     sex && { key: "sex", label: sex, clear: () => setSex("") },
     status && { key: "status", label: status, clear: () => setStatus("") },
+    suspension && {
+      key: "suspension",
+      label: suspension === "suspended" ? "Currently Suspended" : "Not Suspended",
+      clear: () => setSuspension(""),
+    },
   ].filter(Boolean);
 
   const hasActiveFilters = activeFilters.length > 0;
@@ -32,6 +39,7 @@ export default function EmployeeToolbar({
     setStatus("");
     setPlaceOfAssignment("");
     setSex("");
+    setSuspension("");
   }
 
   return (
@@ -95,6 +103,17 @@ export default function EmployeeToolbar({
             value: option.employment_status_name,
             label: option.employment_status_name,
           }))}
+        />
+
+        <FilterDropdown
+          label="Suspension"
+          allLabel="All Suspensions"
+          value={suspension}
+          onChange={setSuspension}
+          options={[
+            { value: "suspended", label: "Currently Suspended" },
+            { value: "not_suspended", label: "Not Suspended" },
+          ]}
         />
 
         {hasActiveFilters && (

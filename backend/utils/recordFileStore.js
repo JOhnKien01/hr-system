@@ -105,6 +105,18 @@ async function removeStoredFile(absolutePath) {
   }
 }
 
+// Strict removal for destructive operations: an already-missing file is the
+// only tolerated outcome; filesystem failures are surfaced to the caller.
+async function removeStoredFileStrict(absolutePath) {
+  if (!absolutePath) throw new Error('No file path was provided.');
+  try {
+    await fs.unlink(absolutePath);
+  } catch (err) {
+    if (err && (err.code === 'ENOENT' || err.code === 'ENONENT')) return;
+    throw err;
+  }
+}
+
 module.exports = {
   STORAGE_ROOT,
   MAX_FILE_BYTES,
@@ -112,4 +124,5 @@ module.exports = {
   resolveStoredFile,
   storedFileExists,
   removeStoredFile,
+  removeStoredFileStrict,
 };

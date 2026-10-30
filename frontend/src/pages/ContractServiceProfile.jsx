@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Award, History, User } from "lucide-react";
 
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
 import COSCertificateModal from "../components/COSCertificateModal";
+import ProfileTabs from "../components/ProfileTabs";
+import CertificateHistory from "../components/CertificateHistory";
 import InfoCard from "../components/InfoCard";
 import InfoRow from "../components/InfoRow";
 import EditableRow from "../components/EditableRow";
@@ -58,6 +60,37 @@ const SEPARATION_CAUSE_OPTIONS = [
   { value: "Termination", label: "Termination" },
 ];
 
+// Friendly names for the field-level errors the save endpoint can return.
+const FIELD_ERROR_LABELS = {
+  tin_id: "TIN",
+  civil_status: "Civil status",
+  employment_status_name: "Status",
+};
+
+// The contract profile's own tabs — same bar and styling as the employee
+// profile, with the contract modules in place of service/suspension records.
+const CONTRACT_PROFILE_TABS = [
+  { key: "personal", label: "Personal Information", icon: User },
+  { key: "history", label: "Contract History", icon: History },
+  { key: "certificates", label: "Certificate History", icon: Award },
+];
+
+// A date input needs the plain YYYY-MM-DD part. Strings are sliced (never run
+// through a Date object, which can shift a date-only value by one day); a Date
+// value, if the API ever returns one, is read in local calendar terms.
+function dateInputValue(value) {
+  if (!value) return "";
+  if (typeof value === "string") return value.slice(0, 10);
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 export default function ContractServiceProfile() {
   const navigate = useNavigate();
   const { employeeId } = useParams();
@@ -75,6 +108,10 @@ export default function ContractServiceProfile() {
 
   const [employee, setEmployee] = useState(null);
   const [historicalInfo, setHistoricalInfo] = useState(null);
+
+  // "personal" | "history" | "certificates" — only the selected tab's
+  // section is rendered; the fetched record itself is never touched.
+  const [activeTab, setActiveTab] = useState("personal");
 
   const loadContractEmployee = useCallback(async () => {
     setLoading(true);
@@ -202,28 +239,10 @@ export default function ContractServiceProfile() {
       document.removeEventListener("mousedown", handlePointerDown, true);
   }, [activeField]);
 
-  // Columns the contract PUT accepts — always send the full record
-  // with just the edited field (or the three name parts) overridden.
-  const buildContractPayload = (overrides) => ({
-    first_name: employee.first_name || "",
-    middle_name: employee.middle_name || "",
-    last_name: employee.last_name || "",
-    sex: employee.sex || "",
-    date_of_birth: (employee.date_of_birth || "").slice(0, 10),
-    civil_status: employee.civil_status || "",
-    citizenship: employee.citizenship || "",
-    tin_id: employee.tin_id || "",
-    email: employee.email || "",
-    contact_number: employee.contact_number || "",
-    engagement_date: (employee.engagement_date || "").slice(0, 10),
-    separation_date: (employee.separation_date || "").slice(0, 10),
-    employment_status_name: employee.employment_status_name || "",
-    separation_cause: employee.separation_cause || "",
-    position: employee.position || "",
-    eligibility: employee.eligibility || "",
-    ...overrides,
-  });
-
+  // The contract PUT is a partial update: send ONLY the field this row edited
+  // (or the three name parts). Re-sending the whole record made an unrelated
+  // edit rewrite — and re-validate — stored values the user never touched, so
+  // one legacy value (e.g. an older, longer TIN) blocked every save.
   const handleFieldSave = async () => {
     if (!activeField || savingField) {
       return;
@@ -246,7 +265,7 @@ export default function ContractServiceProfile() {
             // stored in the canonical form (digits only).
             { [field]: field === "tin_id" ? normalizeTin(fieldDraft) : fieldDraft };
 
-      await updateContractEmployee(employeeId, buildContractPayload(editedValues));
+      await updateContractEmployee(employeeId, editedValues);
       saved = true;
 
       // Re-fetch so the UI shows the stored (cleaned) values.
@@ -266,7 +285,7 @@ export default function ContractServiceProfile() {
         // summarize the first message; anything else reports the plain error.
         const firstField = Object.keys(err.fields)[0];
         const firstMessage = firstField
-          ? `${firstField}: ${err.fields[firstField]}`
+          ? `${FIELD_ERROR_LABELS[firstField] || firstField}: ${err.fields[firstField]}`
           : "";
         showError(`Could not update Contract of Service information: ${firstMessage || "Please try again."}`, {
           key: "contract-save",
@@ -300,6 +319,16 @@ export default function ContractServiceProfile() {
   // Enter saves, Escape cancels (for text/date inputs).
   const handleFieldEditorKeyDown = (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
+      // The date picker's own inputs already handle Enter (applying the typed
+      // date). Saving here as well would submit the previous draft value
+      // before that date reached the draft, and the edit would look lost.
+      if (
+        event.target instanceof Element &&
+        event.target.closest(".date-picker-popup")
+      ) {
+        return;
+      }
+
       event.preventDefault();
       handleFieldSave();
     } else if (event.key === "Escape") {
@@ -629,9 +658,20 @@ export default function ContractServiceProfile() {
         />
 
         {/* =================================================
-            PROFILE INFORMATION
+            PROFILE TABS — the same tab bar the employee profile uses
         ================================================= */}
 
+        <ProfileTabs
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          tabs={CONTRACT_PROFILE_TABS}
+        />
+
+        {/* =================================================
+            PERSONAL INFORMATION TAB
+        ================================================= */}
+
+        {activeTab === "personal" && (
         <div className="personal-info-content">
           <div className="profile-grid">
             {/* =================================================
@@ -712,7 +752,7 @@ export default function ContractServiceProfile() {
                 active={isFieldActive("date_of_birth")}
                 saving={savingField}
                 onActivate={() =>
-                  handleFieldActivate("date_of_birth", (employee.date_of_birth || "").slice(0, 10))
+                  handleFieldActivate("date_of_birth", dateInputValue(employee.date_of_birth))
                 }
                 onConfirm={handleFieldSave}
                 onCancel={cancelFieldEdit}
@@ -836,7 +876,7 @@ export default function ContractServiceProfile() {
                 active={isFieldActive("engagement_date")}
                 saving={savingField}
                 onActivate={() =>
-                  handleFieldActivate("engagement_date", (employee.engagement_date || "").slice(0, 10))
+                  handleFieldActivate("engagement_date", dateInputValue(employee.engagement_date))
                 }
                 onConfirm={handleFieldSave}
                 onCancel={cancelFieldEdit}
@@ -860,7 +900,7 @@ export default function ContractServiceProfile() {
                 active={isFieldActive("separation_date")}
                 saving={savingField}
                 onActivate={() =>
-                  handleFieldActivate("separation_date", (employee.separation_date || "").slice(0, 10))
+                  handleFieldActivate("separation_date", dateInputValue(employee.separation_date))
                 }
                 onConfirm={handleFieldSave}
                 onCancel={cancelFieldEdit}
@@ -977,47 +1017,60 @@ export default function ContractServiceProfile() {
               </EditableRow>
             </InfoCard>
           </div>
+        </div>
+        )}
 
-          {/* =================================================
-              CONTRACT HISTORY — timeline of this contract record:
-              date hired, end of contract / separation date, and
-              the reason (renewed vs. not renewed).
-          ================================================= */}
-          <div style={{ marginTop: 16 }}>
+        {/* =================================================
+            CONTRACT HISTORY TAB — this contract record's own
+            history: date hired, end of contract / separation
+            date, and the reason (renewed vs. not renewed).
+        ================================================= */}
+
+        {activeTab === "history" && (
+          <div className="personal-info-content">
             <InfoCard title="Contract History">
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-                <thead>
-                  <tr>
-                    <th style={{ textAlign: "left", padding: "8px 6px", borderBottom: "1px solid var(--border-color)" }}>
-                      Date Hired
-                    </th>
-                    <th style={{ textAlign: "left", padding: "8px 6px", borderBottom: "1px solid var(--border-color)" }}>
-                      Date of Separation / End of Contract
-                    </th>
-                    <th style={{ textAlign: "left", padding: "8px 6px", borderBottom: "1px solid var(--border-color)" }}>
-                      Reason / Remarks
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td style={{ padding: "8px 6px" }}>{displayDate("engagement_date")}</td>
-                    <td style={{ padding: "8px 6px" }}>
-                      {employee.separation_date
-                        ? displayDate("separation_date")
-                        : "Present"}
-                    </td>
-                    <td style={{ padding: "8px 6px" }}>
-                      {employee.separation_cause ||
-                        (employee.separation_date ? "—" : "Renewed / Active")}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <div className="contract-history-table-wrapper">
+                <table className="contract-history-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Date Hired</th>
+                      <th scope="col">Date of Separation / End of Contract</th>
+                      <th scope="col">Reason / Remarks</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>{displayDate("engagement_date")}</td>
+                      <td>
+                        {employee.separation_date
+                          ? displayDate("separation_date")
+                          : "Present"}
+                      </td>
+                      <td>
+                        {employee.separation_cause ||
+                          (employee.separation_date ? "—" : "Renewed / Active")}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </InfoCard>
           </div>
+        )}
 
-      </div>
+        {/* =================================================
+            CERTIFICATE HISTORY TAB — the same component the
+            employee profile uses, keyed to this contract record's
+            own employee id so only its certificates are listed.
+        ================================================= */}
+
+        {activeTab === "certificates" && (
+          <CertificateHistory
+            employeeId={employee.employee_id}
+            employeeName={fullName}
+          />
+        )}
+
       </div>
 
       {/* =================================================

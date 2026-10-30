@@ -20,7 +20,6 @@ import ConfirmDialog from "./ConfirmDialog";
 
 import {
   deleteCertificateRecord,
-  deleteEmployeeCertificateHistory,
   downloadRecordFile,
   getCertificateHistory,
   previewRecordFile,
@@ -87,11 +86,9 @@ export default function CertificateHistory({
   const [downloadingId, setDownloadingId] = useState(null);
   const [certificateToDelete, setCertificateToDelete] = useState(null);
   const [deletePassword, setDeletePassword] = useState("");
-  const [clearHistoryConfirmation, setClearHistoryConfirmation] = useState("");
   const [showDeletePassword, setShowDeletePassword] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const [clearHistoryRequested, setClearHistoryRequested] = useState(false);
 
   const deleteInFlightRef = useRef(false);
   const previewUrlRef = useRef("");
@@ -199,31 +196,16 @@ export default function CertificateHistory({
     setDeleteError("");
   };
 
-  const openClearHistoryConfirmation = () => {
-    setClearHistoryRequested(true);
-    setCertificateToDelete(null);
-    setDeletePassword("");
-    setClearHistoryConfirmation("");
-    setShowDeletePassword(false);
-    setDeleteError("");
-  };
-
   const closeDeleteConfirmation = () => {
     if (deleting) return;
     setCertificateToDelete(null);
-    setClearHistoryRequested(false);
     setDeletePassword("");
-    setClearHistoryConfirmation("");
     setDeleteError("");
   };
 
   const handleDelete = async () => {
-    if ((!certificateToDelete && !clearHistoryRequested) || deleteInFlightRef.current) return;
-    if (clearHistoryRequested && clearHistoryConfirmation.trim().toUpperCase() !== "DELETE") {
-      setDeleteError('Type "DELETE" to continue.');
-      return;
-    }
-    if (certificateToDelete && !deletePassword) {
+    if (!certificateToDelete || deleteInFlightRef.current) return;
+    if (!deletePassword) {
       setDeleteError("Enter your current password to continue.");
       return;
     }
@@ -232,23 +214,14 @@ export default function CertificateHistory({
     setDeleting(true);
     setDeleteError("");
     try {
-      if (clearHistoryRequested) {
-        await deleteEmployeeCertificateHistory(employeeId, clearHistoryConfirmation);
-        setCertificates([]);
-        setPage(1);
-        setClearHistoryRequested(false);
-        showSuccess("Certificate history cleared.", { key: "certificate-history" });
-      } else {
-        await deleteCertificateRecord(certificateToDelete.certificate_id, deletePassword);
-        setCertificates((previous) =>
-          previous.filter((row) => row.certificate_id !== certificateToDelete.certificate_id),
-        );
-        if (pageItems.length === 1 && currentPage > 1) setPage(currentPage - 1);
-        setCertificateToDelete(null);
-        showSuccess("Certificate history record deleted.", { key: "certificate-history" });
-      }
+      await deleteCertificateRecord(certificateToDelete.certificate_id, deletePassword);
+      setCertificates((previous) =>
+        previous.filter((row) => row.certificate_id !== certificateToDelete.certificate_id),
+      );
+      if (pageItems.length === 1 && currentPage > 1) setPage(currentPage - 1);
+      setCertificateToDelete(null);
+      showSuccess("Certificate history record deleted.", { key: "certificate-history" });
       setDeletePassword("");
-      setClearHistoryConfirmation("");
     } catch (err) {
       setDeleteError(err?.message || "Could not delete this certificate. Please try again.");
       if (err?.status === 401) setDeletePassword("");
@@ -320,20 +293,6 @@ export default function CertificateHistory({
               {certificates.length}{" "}
               {certificates.length === 1 ? "Certificate" : "Certificates"}
             </span>
-
-            {certificates.length > 0 && (
-              <button
-                type="button"
-                className="confirm-danger-btn"
-                onClick={openClearHistoryConfirmation}
-                disabled={deleting || loading || refreshing}
-                title="Clear all certificate history for this employee"
-                aria-label={`Clear all ${certificates.length} certificate history records`}
-              >
-                <Trash2 size={14} />
-                Clear History
-              </button>
-            )}
 
             <button
               type="button"
@@ -542,13 +501,11 @@ export default function CertificateHistory({
         )}
       </div>
 
-      {(certificateToDelete || clearHistoryRequested) && (
+      {certificateToDelete && (
         <ConfirmDialog
           open
-          title={clearHistoryRequested ? "Clear certificate history?" : "Delete certificate history?"}
-          message={clearHistoryRequested
-            ? `This will permanently remove all ${certificates.length} certificate history records for ${employeeName || "this employee"}. This cannot be undone.`
-            : `This will permanently remove the ${certificateToDelete.certificate_type} history record for ${certificateToDelete.employee_name || employeeName || "this employee"} (reference ${certificateToDelete.reference_number}). The certificate history entry will be removed${certificateToDelete.file_retained ? " and its stored PDF will be removed if no other history record uses it" : ""}. This cannot be undone.`}
+          title="Delete certificate history?"
+          message={`This will permanently remove the ${certificateToDelete.certificate_type} history record for ${certificateToDelete.employee_name || employeeName || "this employee"} (reference ${certificateToDelete.reference_number}). The certificate history entry will be removed${certificateToDelete.file_retained ? " and its stored PDF will be removed if no other history record uses it" : ""}. This cannot be undone.`}
           confirmLabel="Delete Permanently"
           cancelLabel="Cancel"
           danger
@@ -557,59 +514,36 @@ export default function CertificateHistory({
           onCancel={closeDeleteConfirmation}
         >
           <div className="confirm-field record-audit-delete-field">
-            {clearHistoryRequested ? (
-              <>
-                <label className="record-audit-delete-label" htmlFor="certificate-clear-confirmation">
-                  Type DELETE to confirm
-                </label>
+            <>
+              <label className="record-audit-delete-label" htmlFor="certificate-delete-password">Enter your current password</label>
+              <span className="record-audit-password-input">
                 <input
-                  id="certificate-clear-confirmation"
-                  type="text"
-                  value={clearHistoryConfirmation}
+                  id="certificate-delete-password"
+                  type={showDeletePassword ? "text" : "password"}
+                  value={deletePassword}
                   onChange={(event) => {
-                    setClearHistoryConfirmation(event.target.value);
+                    setDeletePassword(event.target.value);
                     setDeleteError("");
                   }}
-                  autoComplete="off"
+                  autoComplete="current-password"
                   autoFocus
                   required
                   disabled={deleting}
                   aria-invalid={Boolean(deleteError)}
                   aria-describedby={deleteError ? "certificate-delete-error" : undefined}
                 />
-              </>
-            ) : (
-              <>
-                <label className="record-audit-delete-label" htmlFor="certificate-delete-password">Enter your current password</label>
-                <span className="record-audit-password-input">
-                  <input
-                    id="certificate-delete-password"
-                    type={showDeletePassword ? "text" : "password"}
-                    value={deletePassword}
-                    onChange={(event) => {
-                      setDeletePassword(event.target.value);
-                      setDeleteError("");
-                    }}
-                    autoComplete="current-password"
-                    autoFocus
-                    required
-                    disabled={deleting}
-                    aria-invalid={Boolean(deleteError)}
-                    aria-describedby={deleteError ? "certificate-delete-error" : undefined}
-                  />
-                  <button
-                    type="button"
-                    className="record-audit-password-toggle"
-                    onClick={() => setShowDeletePassword((visible) => !visible)}
-                    aria-label={showDeletePassword ? "Hide password" : "Show password"}
-                    title={showDeletePassword ? "Hide password" : "Show password"}
-                    disabled={deleting}
-                  >
-                    {showDeletePassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </span>
-              </>
-            )}
+                <button
+                  type="button"
+                  className="record-audit-password-toggle"
+                  onClick={() => setShowDeletePassword((visible) => !visible)}
+                  aria-label={showDeletePassword ? "Hide password" : "Show password"}
+                  title={showDeletePassword ? "Hide password" : "Show password"}
+                  disabled={deleting}
+                >
+                  {showDeletePassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </span>
+            </>
             {deleteError && (
               <span id="certificate-delete-error" className="record-audit-delete-error" role="alert">
                 {deleteError}
