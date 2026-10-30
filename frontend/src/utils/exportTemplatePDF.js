@@ -646,7 +646,11 @@ export async function buildExportPDF(
       if (block.pageBreakBefore) {
         await addPage();
       }
-      drawTitle(block.text, { uppercase: false });
+      // A section heading (the upcoming month) wears the section bar; a
+      // record heading (an employee's own name) stays plain bold. A plain
+      // heading is uppercase only when it asks for it (e.g. CURRENT MONTH).
+      if (block.section) drawSection(block.text, { uppercase: true });
+      else drawTitle(block.text, { uppercase: block.uppercase === true });
       continue;
     }
 
