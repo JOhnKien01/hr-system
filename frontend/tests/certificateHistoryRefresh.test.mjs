@@ -71,7 +71,7 @@ test("delete is password-confirmed, accessible, hover-revealed, and preserves ro
   assert.match(auditCssSource, /pointer-events: none;/);
 });
 
-test("single-record deletion retains password verification while bulk clear requires typed confirmation", () => {
+test("single-record deletion retains password verification", () => {
   assert.match(auditApiSource, /method: "DELETE"/);
   assert.match(auditApiSource, /body: JSON\.stringify\(\{ password \}\)/);
   assert.match(auditApiSource, /credentials: "include"/);
@@ -80,12 +80,9 @@ test("single-record deletion retains password verification while bulk clear requ
   assert.doesNotMatch(historySource, /console\.(log|error).*deletePassword/);
 });
 
-test("Clear History is scoped to the employee and confirms by typing DELETE", () => {
-  assert.match(historySource, /className="record-audit-clear-history-btn"/);
-  assert.match(historySource, /deleteEmployeeCertificateHistory\(employeeId, clearHistoryConfirmation\)/);
-  assert.match(historySource, /Type DELETE to confirm/);
-  assert.match(historySource, /clearHistoryConfirmation\.trim\(\)\.toUpperCase\(\) !== "DELETE"/);
-  assert.match(historySource, /await deleteEmployeeCertificateHistory\(employeeId, clearHistoryConfirmation\);\s*setCertificates\(\[\]\)/);
-  assert.match(auditApiSource, /employees\/\$\{employeeId\}\/certificates/);
-  assert.match(auditApiSource, /body: JSON\.stringify\(\{ confirmation \}\)/);
+test("Clear History button is removed while single-record deletion keeps password verification", () => {
+  assert.doesNotMatch(historySource, /Clear History/);
+  assert.doesNotMatch(historySource, /clearHistory/);
+  assert.doesNotMatch(historySource, /record-audit-clear-history-btn/);
+  assert.doesNotMatch(auditApiSource, /deleteEmployeeCertificateHistory/);
 });

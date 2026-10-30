@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const bcrypt = require('bcryptjs');
 
 const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
@@ -7,6 +8,7 @@ const {
   resolveStoredFile,
   storedFileExists,
   removeStoredFile,
+  removeStoredFileStrict,
 } = require('../utils/recordFileStore');
 
 const log = createLogger('audit-history');
@@ -371,6 +373,146 @@ exports.createCertificate = async (req, res) => {
       return res.status(err.status).json({ error: err.message, code: err.code });
     }
     return res.status(500).json({ error: 'Could not save the certificate history.' });
+  }
+};
+
+// The confirmation password is checked against the signed-in session user's
+// bcrypt hash before any row (or stored file) is touched. A missing row or an
+// incorrect password must never delete anything.
+async function verifySessionPassword(req) {
+  const password = String(req.body?.password || '');
+  if (!password) {
+    const error = new Error('The current password is required.');
+    error.status = 400;
+    throw error;
+  }
+  if (!req.user.password_hash) {
+    const error = new Error('This account has no password set.');
+    error.status = 400;
+    throw error;
+  }
+  const matches = await bcrypt.compare(password, req.user.password_hash);
+  if (!matches) {
+    const error = new Error('Incorrect password.');
+    error.status = 401;
+    error.code = 'INCORRECT_PASSWORD';
+    throw error;
+  }
+}
+
+// DELETE /certificates/:certificateId — permanently removes one certificate
+// history row and its stored PDF, after the signed-in user confirms with their
+// current password. The file is removed before the row, and the row deletion
+// plus its minimal audit event commit in one transaction.
+exports.deleteCertificate = async (req, res) => {
+  const certificateId = positiveInt(req.params.certificateId);
+  if (!certificateId) return res.status(400).json({ error: 'Invalid certificate id.' });
+
+  try {
+    await verifySessionPassword(req);
+
+    const [rows] = await pool.query(
+      'SELECT * FROM certificate_history WHERE certificate_id = ?',
+      [certificateId]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Certificate record not found.' });
+    }
+
+    const row = rows[0];
+    const storedFile = resolveStoredFile('certificates', row.stored_name);
+    if (!storedFile) {
+      throw httpError(500, 'Could not resolve the stored certificate file.', 'FILE_UNRESOLVABLE');
+    }
+    // An already-missing file is treated as already removed; anything else
+    // fails the delete before the database changes.
+    if (await storedFileExists(storedFile)) {
+      await removeStoredFileStrict(storedFile);
+    }
+
+    const actor = String(req.user?.email || actorOf(req)).slice(0, 150);
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      await connection.query(
+        'DELETE FROM certificate_history WHERE certificate_id = ?',
+        [certificateId]
+      );
+      await connection.query(
+        'INSERT INTO system_log (performed_by, action, description) VALUES (?, ?, ?)',
+        [actor, 'certificate_deleted', `Certificate ${row.reference_number} deleted`]
+      );
+      await connection.commit();
+    } catch (err) {
+      await connection.rollback();
+      throw err;
+    } finally {
+      connection.release();
+    }
+
+    log.info('certificate_deleted', { certificateId, actor });
+    return res.json({ message: 'Certificate history record deleted.' });
+  } catch (err) {
+    log.error('delete_certificate_failed', { certificateId, error: formatError(err) });
+    if (err.status) {
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
+    return res.status(500).json({ error: 'Could not delete the certificate history record.' });
+  }
+};
+
+// DELETE /employees/:id/certificates — permanently clears every certificate
+// history row for one employee. The caller confirms with the typed word.
+exports.clearEmployeeCertificates = async (req, res) => {
+  const employeeId = positiveInt(req.params.id);
+  if (!employeeId) return res.status(400).json({ error: 'Invalid employee id.' });
+
+  const confirmation = String(req.body?.confirmation || '');
+  if (confirmation.trim().toUpperCase() !== 'DELETE') {
+    return res.status(400).json({ error: 'Type DELETE to confirm clearing the certificate history.' });
+  }
+
+  try {
+    const [rows] = await pool.query(
+      `SELECT certificate_id, stored_name FROM certificate_history
+       WHERE personnel_id = ?`,
+      [employeeId]
+    );
+
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      for (const row of rows) {
+        const storedFile = resolveStoredFile('certificates', row.stored_name);
+        if (storedFile && (await storedFileExists(storedFile))) {
+          await removeStoredFileStrict(storedFile);
+        }
+      }
+      await connection.query(
+        'DELETE FROM certificate_history WHERE personnel_id = ?',
+        [employeeId]
+      );
+      await connection.query(
+        'INSERT INTO system_log (performed_by, action, description) VALUES (?, ?, ?)',
+        [String(actorOf(req)).slice(0, 150), 'certificate_history_cleared', `Cleared certificate history for employee #${employeeId}`]
+      );
+      await connection.commit();
+    } catch (err) {
+      await connection.rollback();
+      throw err;
+    } finally {
+      connection.release();
+    }
+
+    log.info('clear_certificate_history', { employeeId, cleared: rows.length });
+    return res.json({ message: 'Certificate history cleared.', cleared: rows.length });
+  } catch (err) {
+    log.error('clear_certificate_history_failed', { employeeId, error: formatError(err) });
+    if (err.status) {
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
+    return res.status(500).json({ error: 'Could not clear the certificate history.' });
   }
 };
 

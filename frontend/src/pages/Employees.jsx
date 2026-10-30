@@ -111,6 +111,10 @@ export default function EmployeesPage() {
 
   const [sex, setSex] = useState("");
 
+  // "" = all suspensions, "suspended" = currently suspended,
+  // "not_suspended" = no active suspension right now.
+  const [suspension, setSuspension] = useState("");
+
   // Column sorting: key of the active column (null = backend default
   // order: surname, then given name) + "asc" | "desc" direction.
   const [sortConfig, setSortConfig] = useState({
@@ -607,12 +611,21 @@ export default function EmployeesPage() {
 
     const matchesSex = !sex || employee.sex === sex;
 
+    // Reuses the suspension status computed from the employee's DB-backed
+    // suspension record (is_currently_suspended) — no separate logic.
+    const matchesSuspension =
+      !suspension ||
+      (suspension === "suspended"
+        ? employee.is_currently_suspended
+        : !employee.is_currently_suspended);
+
     return (
       matchesSearch &&
       matchesOperatingUnit &&
       matchesStatus &&
       matchesPlaceOfAssignment &&
-      matchesSex
+      matchesSex &&
+      matchesSuspension
     );
   });
 
@@ -687,7 +700,7 @@ export default function EmployeesPage() {
   const scopeEmployees = usingSelected ? selectedEmployees : sortedEmployees;
 
   const filtersActive = Boolean(
-    search || operatingUnit || status || placeOfAssignment || sex,
+    search || operatingUnit || status || placeOfAssignment || sex || suspension,
   );
 
   // What the export will cover: the selected rows, the filtered view, or
@@ -1280,6 +1293,8 @@ export default function EmployeesPage() {
               setPlaceOfAssignment={setPlaceOfAssignment}
               sex={sex}
               setSex={setSex}
+              suspension={suspension}
+              setSuspension={setSuspension}
               operatingUnitOptions={operatingUnitOptions}
               statusOptions={statusOptions}
               placeOfAssignmentOptions={placeOfAssignmentOptions}
