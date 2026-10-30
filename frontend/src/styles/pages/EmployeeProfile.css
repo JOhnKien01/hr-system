@@ -1175,11 +1175,80 @@
 ========================================================= */
 
 .info-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
     padding: 14px 18px;
 
     background: var(--bg-tertiary);
 
     border-bottom: 1px solid var(--border-color);
+}
+
+.info-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.info-card-actions button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    padding: 6px 12px;
+    border-radius: 6px;
+
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.info-card-actions button:hover:not(:disabled) {
+    background: var(--bg-tertiary);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+.info-card-actions button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.info-card-actions .box-edit-btn {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    color: #fff;
+}
+
+.info-card-actions .box-edit-btn:hover:not(:disabled) {
+    background: var(--primary-hover, var(--primary-color));
+    color: #fff;
+}
+
+.info-card-actions .box-save-btn {
+    background: var(--success-color, #16a34a);
+    border-color: var(--success-color, #16a34a);
+    color: #fff;
+}
+
+.info-card-actions .box-save-btn:hover:not(:disabled) {
+    opacity: 0.9;
+    color: #fff;
+}
+
+.info-card-actions .box-cancel-btn {
+    background: transparent;
+    color: var(--text-secondary);
 }
 
 .info-card-header h3 {

@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+<<<<<<< Updated upstream
 import { ArrowLeft, Award, History, User } from "lucide-react";
+=======
+import { ArrowLeft, Pencil } from "lucide-react";
+>>>>>>> Stashed changes
 
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
 import COSCertificateModal from "../components/COSCertificateModal";
@@ -49,6 +53,7 @@ const CIVIL_STATUS_OPTIONS = [
   { value: "Divorced", label: "Divorced" },
 ];
 
+<<<<<<< Updated upstream
 const CONTRACT_STATUS_OPTIONS = [
   { value: "Job Order", label: "Job Order" },
   { value: "Contract of Service", label: "Contract of Service" },
@@ -91,6 +96,8 @@ function dateInputValue(value) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+=======
+>>>>>>> Stashed changes
 export default function ContractServiceProfile() {
   const navigate = useNavigate();
   const { employeeId } = useParams();
@@ -144,69 +151,161 @@ export default function ContractServiceProfile() {
     loadContractEmployee();
   }, [loadContractEmployee]);
 
-  /*
-  =========================================================
-  INLINE FIELD EDITING — same pattern as the employee
-  profile: hovering a row reveals a pencil; clicking it
-  turns just that row into an editor. Enter or the check
-  button saves that single field, Escape or the x button
-  cancels.
-  =========================================================
-  */
+  // =========================================================
+  // PER-BOX BATCH EDITING
+  // =========================================================
+  const [editingBox, setEditingBox] = useState(null); // 'personal' | 'contract' | 'contact' | null
+  const [savingBox, setSavingBox] = useState(false);
+  const [personalDraft, setPersonalDraft] = useState(null);
+  const [contactDraft, setContactDraft] = useState(null);
+  const [pendingBoxEdit, setPendingBoxEdit] = useState(null);
+  const [showBoxDiscardDialog, setShowBoxDiscardDialog] = useState(false);
 
-  // Which field is being edited right now — or null when no
-  // editor is open.
-  const [activeField, setActiveField] = useState(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- deliberate cross-route reset keyed by employee id
+    setEditingBox(null);
+    setSavingBox(false);
+    setPersonalDraft(null);
+    setContactDraft(null);
+    setShowBoxDiscardDialog(false);
+    setPendingBoxEdit(null);
+  }, [employeeId]);
 
-  // Draft value while a field is open, so Cancel can simply
-  // discard it without touching the loaded record.
-  const [fieldDraft, setFieldDraft] = useState("");
+  const isBoxEditing = (box) => editingBox === box;
 
-  // Separate drafts for the Full Name row's three inputs.
-  const [nameDraft, setNameDraft] = useState({
-    first_name: "",
-    middle_name: "",
-    last_name: "",
-  });
-
-  const [savingField, setSavingField] = useState(false);
-
-  // Outside-click guard: while a field editor is open, clicking
-  // anywhere outside it asks whether to keep editing or discard.
-  const [showEditAwayDialog, setShowEditAwayDialog] = useState(false);
-
-  // Full Name is one display row backed by three inputs —
-  // edited and saved together.
-  const isNameEditing = activeField === "full_name";
-
-  const isFieldActive = (field) => activeField === field;
-
-  const handleFieldActivate = (field, currentValue) => {
-    setActiveField(field);
-    setFieldDraft(currentValue ?? "");
-
-    if (field === "full_name") {
-      setNameDraft({
+  const hasUnsavedBoxChanges = () => {
+    if (editingBox === "personal" && personalDraft && employee) {
+      const orig = {
         first_name: employee.first_name || "",
         middle_name: employee.middle_name || "",
         last_name: employee.last_name || "",
+        sex: employee.sex || "",
+        date_of_birth: (employee.date_of_birth || "").slice(0, 10),
+        civil_status: employee.civil_status || "",
+        tin_id: employee.tin_id || "",
+        eligibility: employee.eligibility || "",
+      };
+      return JSON.stringify(personalDraft) !== JSON.stringify(orig);
+    }
+    if (editingBox === "contact" && contactDraft && employee) {
+      const orig = {
+        email: employee.email || "",
+        contact_number: employee.contact_number || "",
+      };
+      return JSON.stringify(contactDraft) !== JSON.stringify(orig);
+    }
+    return false;
+  };
+
+  const startBoxEdit = (box) => {
+    if (!employee) return;
+    if (box === "personal") {
+      setPersonalDraft({
+        first_name: employee.first_name || "",
+        middle_name: employee.middle_name || "",
+        last_name: employee.last_name || "",
+        sex: employee.sex || "",
+        date_of_birth: (employee.date_of_birth || "").slice(0, 10),
+        civil_status: employee.civil_status || "",
+        tin_id: employee.tin_id || "",
+        eligibility: employee.eligibility || "",
       });
+    } else if (box === "contact") {
+      setContactDraft({
+        email: employee.email || "",
+        contact_number: employee.contact_number || "",
+      });
+    }
+    setEditingBox(box);
+  };
+
+  const handleBoxEdit = (box) => {
+    const isHistorical = !!(employee && (employee.archived_at || employee.trashed_at || employee.deleted_at));
+    if (isHistorical) return;
+    if (editingBox && editingBox !== box && hasUnsavedBoxChanges()) {
+      setPendingBoxEdit(box);
+      setShowBoxDiscardDialog(true);
+      return;
+    }
+    if (editingBox && editingBox !== box) {
+      setEditingBox(null);
+      setPersonalDraft(null);
+        setContactDraft(null);
+    }
+    startBoxEdit(box);
+  };
+
+  const handleBoxCancel = () => {
+    setEditingBox(null);
+    setPersonalDraft(null);
+    setContactDraft(null);
+  };
+
+  const handleBoxSave = async (box) => {
+    if (savingBox || !employee) return;
+    setSavingBox(true);
+    let saved = false;
+    try {
+      let overrides = {};
+      if (box === "personal" && personalDraft) {
+        overrides = {
+          first_name: personalDraft.first_name,
+          middle_name: personalDraft.middle_name,
+          last_name: personalDraft.last_name,
+          sex: personalDraft.sex,
+          date_of_birth: personalDraft.date_of_birth,
+          civil_status: personalDraft.civil_status,
+          tin_id: normalizeTin(personalDraft.tin_id),
+          eligibility: personalDraft.eligibility,
+        };
+      } else if (box === "contact" && contactDraft) {
+        overrides = {
+          email: contactDraft.email,
+          contact_number: contactDraft.contact_number,
+        };
+      }
+
+      await updateContractEmployee(employeeId, buildContractPayload(overrides));
+      saved = true;
+
+      const refreshed = await getContractEmployeeById(employeeId);
+      setEmployee(refreshed);
+
+      setEditingBox(null);
+      setPersonalDraft(null);
+        setContactDraft(null);
+      showSuccess("Contract of Service information updated successfully.", { key: "contract-save" });
+    } catch (err) {
+      if (saved) {
+        showWarning("Contract of Service information was saved, but the profile could not be refreshed.", { key: "contract-save" });
+      } else if (err.fields) {
+        const firstField = Object.keys(err.fields)[0];
+        const firstMessage = firstField ? `${firstField}: ${err.fields[firstField]}` : "";
+        showError(`Could not update Contract of Service information: ${firstMessage || "Please try again."}`, { key: "contract-save" });
+      } else {
+        showError("Could not update Contract of Service information. Please try again.", { key: "contract-save" });
+      }
+    } finally {
+      setSavingBox(false);
     }
   };
 
-  const handleNameDraftChange = (name, value) => {
-    setNameDraft((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
+  const confirmDiscardBoxEdit = () => {
+    const next = pendingBoxEdit;
+    setShowBoxDiscardDialog(false);
+    setPendingBoxEdit(null);
+    setEditingBox(null);
+    setPersonalDraft(null);
+    setContactDraft(null);
+    if (next) startBoxEdit(next);
   };
 
-  const cancelFieldEdit = () => {
-    setActiveField(null);
-    setFieldDraft("");
-    setShowEditAwayDialog(false);
+  const cancelDiscardBoxEdit = () => {
+    setShowBoxDiscardDialog(false);
+    setPendingBoxEdit(null);
   };
 
+<<<<<<< Updated upstream
   // While an editor is open, capture clicks anywhere on the page.
   // Clicks inside the open editor row are ignored; anything else
   // opens the "keep editing / discard" dialog instead of closing.
@@ -359,6 +458,31 @@ export default function ContractServiceProfile() {
       cancelFieldEdit();
     }
   };
+=======
+  // Full Name is one display row backed by three inputs —
+  // edited and saved together.
+  // Columns the contract PUT accepts — always send the full record
+  // with just the edited field (or the three name parts) overridden.
+  const buildContractPayload = (overrides) => ({
+    first_name: employee.first_name || "",
+    middle_name: employee.middle_name || "",
+    last_name: employee.last_name || "",
+    sex: employee.sex || "",
+    date_of_birth: (employee.date_of_birth || "").slice(0, 10),
+    civil_status: employee.civil_status || "",
+    citizenship: employee.citizenship || "",
+    tin_id: employee.tin_id || "",
+    email: employee.email || "",
+    contact_number: employee.contact_number || "",
+    engagement_date: (employee.engagement_date || "").slice(0, 10),
+    separation_date: (employee.separation_date || "").slice(0, 10),
+    employment_status_name: employee.employment_status_name || "",
+    separation_cause: employee.separation_cause || "",
+    position: employee.position || "",
+    eligibility: employee.eligibility || "",
+    ...overrides,
+  });
+>>>>>>> Stashed changes
 
   /*
   =========================================================
@@ -648,7 +772,7 @@ export default function ContractServiceProfile() {
               ? `Hired ${formatDisplayDate(employee.engagement_date) || employee.engagement_date}`
               : ""
           }
-          actionsDisabled={Boolean(activeField)}
+          actionsDisabled={Boolean(editingBox)}
           historical={isHistorical}
           onGenerateCertificate={handleGenerateCertificate}
           onOpenExport={() => setShowExportPreview(true)}
@@ -678,47 +802,41 @@ export default function ContractServiceProfile() {
                 PERSONAL INFORMATION
             ================================================= */}
 
-            <InfoCard title="Personal Information">
-              <EditableRow
-                readOnly={isHistorical}
-                label="Full Name"
-                active={isNameEditing}
-                saving={savingField}
-                pencilLabel="Edit name"
-                hideLabelWhenEditing
-                onActivate={() => handleFieldActivate("full_name")}
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleNameEditorKeyDown}
-              >
-                {isNameEditing ? (
+            <InfoCard
+              title="Personal Information"
+              actions={
+                !isHistorical && (
+                  isBoxEditing("personal") ? (
+                    <>
+                      <button type="button" className="box-save-btn" onClick={() => handleBoxSave("personal")} disabled={savingBox}>
+                        {savingBox ? "Saving…" : "Save Changes"}
+                      </button>
+                      <button type="button" className="box-cancel-btn" onClick={handleBoxCancel} disabled={savingBox}>
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="box-edit-btn" onClick={() => handleBoxEdit("personal")} disabled={savingBox}>
+                      <Pencil size={13} strokeWidth={2.2} /> Edit
+                    </button>
+                  )
+                )
+              }
+            >
+              <EditableRow readOnly label="Full Name" active={isBoxEditing("personal")} saving={savingBox} hideLabelWhenEditing>
+                {isBoxEditing("personal") && personalDraft ? (
                   <div className="editable-name-inputs">
                     <label className="editable-name-field">
                       <span className="editable-name-label">First Name</span>
-                      <input
-                        name="first_name"
-                        value={nameDraft.first_name}
-                        onChange={(e) => handleNameDraftChange("first_name", e.target.value)}
-                        aria-label="First name"
-                      />
+                      <input name="first_name" value={personalDraft.first_name} onChange={(e) => setPersonalDraft((p) => ({ ...p, first_name: e.target.value }))} aria-label="First name" />
                     </label>
                     <label className="editable-name-field">
                       <span className="editable-name-label">Middle Name</span>
-                      <input
-                        name="middle_name"
-                        value={nameDraft.middle_name}
-                        onChange={(e) => handleNameDraftChange("middle_name", e.target.value)}
-                        aria-label="Middle name"
-                      />
+                      <input name="middle_name" value={personalDraft.middle_name} onChange={(e) => setPersonalDraft((p) => ({ ...p, middle_name: e.target.value }))} aria-label="Middle name" />
                     </label>
                     <label className="editable-name-field">
                       <span className="editable-name-label">Last Name</span>
-                      <input
-                        name="last_name"
-                        value={nameDraft.last_name}
-                        onChange={(e) => handleNameDraftChange("last_name", e.target.value)}
-                        aria-label="Last name"
-                      />
+                      <input name="last_name" value={personalDraft.last_name} onChange={(e) => setPersonalDraft((p) => ({ ...p, last_name: e.target.value }))} aria-label="Last name" />
                     </label>
                   </div>
                 ) : (
@@ -726,26 +844,15 @@ export default function ContractServiceProfile() {
                 )}
               </EditableRow>
 
-              <EditableRow
-                readOnly={isHistorical}
-                label="Sex"
-                active={isFieldActive("sex")}
-                saving={savingField}
-                onActivate={() => handleFieldActivate("sex", employee.sex)}
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-              >
-                {isFieldActive("sex") ? (
-                  <SexRadio
-                    name="sex"
-                    value={fieldDraft}
-                    onSelect={handleSexDraftSelect}
-                  />
+              <EditableRow readOnly label="Sex" active={isBoxEditing("personal")} saving={savingBox}>
+                {isBoxEditing("personal") && personalDraft ? (
+                  <SexRadio name="sex" value={personalDraft.sex} onSelect={(n, v) => setPersonalDraft((p) => ({ ...p, sex: v }))} />
                 ) : (
                   displayValue("sex")
                 )}
               </EditableRow>
 
+<<<<<<< Updated upstream
               <EditableRow
                 readOnly={isHistorical}
                 label="Date of Birth"
@@ -765,73 +872,35 @@ export default function ContractServiceProfile() {
                     onChange={handleDateDraftChange}
                     allowClear
                   />
+=======
+              <EditableRow readOnly label="Date of Birth" active={isBoxEditing("personal")} saving={savingBox}>
+                {isBoxEditing("personal") && personalDraft ? (
+                  <DatePicker name="date_of_birth" value={personalDraft.date_of_birth} onChange={(e) => setPersonalDraft((p) => ({ ...p, date_of_birth: e.target.value }))} allowClear />
+>>>>>>> Stashed changes
                 ) : (
                   displayDate("date_of_birth")
                 )}
               </EditableRow>
 
-              <EditableRow
-                readOnly={isHistorical}
-                label="Civil Status"
-                active={isFieldActive("civil_status")}
-                saving={savingField}
-                onActivate={() => handleFieldActivate("civil_status", employee.civil_status)}
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-              >
-                {isFieldActive("civil_status") ? (
-                  <ComboField
-                    label="Civil Status"
-                    name="civil_status"
-                    value={fieldDraft}
-                    onSelect={handleComboDraftSelect}
-                    options={CIVIL_STATUS_OPTIONS}
-                  />
+              <EditableRow readOnly label="Civil Status" active={isBoxEditing("personal")} saving={savingBox}>
+                {isBoxEditing("personal") && personalDraft ? (
+                  <ComboField label="Civil Status" name="civil_status" value={personalDraft.civil_status} onSelect={(n, v) => setPersonalDraft((p) => ({ ...p, civil_status: v }))} options={CIVIL_STATUS_OPTIONS} />
                 ) : (
                   displayValue("civil_status")
                 )}
               </EditableRow>
 
-              <EditableRow
-                readOnly={isHistorical}
-                label="TIN ID"
-                active={isFieldActive("tin_id")}
-                saving={savingField}
-                onActivate={() => handleFieldActivate("tin_id", employee.tin_id)}
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("tin_id") ? (
-                  <input
-                    type="text"
-                    value={fieldDraft}
-                    onChange={(e) => setFieldDraft(formatTinInput(e.target.value))}
-                    inputMode="numeric"
-                    maxLength={TIN_MAX_DIGITS + 4}
-                    placeholder="Enter TIN ID"
-                  />
+              <EditableRow readOnly label="TIN ID" active={isBoxEditing("personal")} saving={savingBox}>
+                {isBoxEditing("personal") && personalDraft ? (
+                  <input type="text" value={personalDraft.tin_id} onChange={(e) => setPersonalDraft((p) => ({ ...p, tin_id: formatTinInput(e.target.value) }))} inputMode="numeric" maxLength={TIN_MAX_DIGITS + 4} placeholder="Enter TIN ID" />
                 ) : (
                   displayTin()
                 )}
               </EditableRow>
 
-              <EditableRow
-                readOnly={isHistorical}
-                label="Eligibility"
-                active={isFieldActive("eligibility")}
-                saving={savingField}
-                onActivate={() => handleFieldActivate("eligibility", employee.eligibility)}
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleEligibilityEditorKeyDown}
-              >
-                {isFieldActive("eligibility") ? (
-                  <AutoGrowTextarea
-                    value={fieldDraft}
-                    onChange={(e) => setFieldDraft(e.target.value)}
-                    placeholder="Enter eligibility"
-                  />
+              <EditableRow readOnly label="Eligibility" active={isBoxEditing("personal")} saving={savingBox}>
+                {isBoxEditing("personal") && personalDraft ? (
+                  <AutoGrowTextarea value={personalDraft.eligibility} onChange={(e) => setPersonalDraft((p) => ({ ...p, eligibility: e.target.value }))} placeholder="Enter eligibility" />
                 ) : (
                   displayValue("eligibility")
                 )}
@@ -848,31 +917,14 @@ export default function ContractServiceProfile() {
                 value={employee.contract_information_id || employee.employee_id}
               />
 
-               <EditableRow
-                readOnly={isHistorical}
+              <InfoRow
                 label="Position"
-                active={isFieldActive("position")}
-                saving={savingField}
-                onActivate={() => handleFieldActivate("position", employee.position)}
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("position") ? (
-                  <input
-                    type="text"
-                    value={fieldDraft}
-                    onChange={(e) => setFieldDraft(e.target.value)}
-                    placeholder="Enter position"
-                  />
-                ) : (
-                  displayValue("position")
-                )}
-              </EditableRow>
-             
-              <EditableRow
-                readOnly={isHistorical}
+                value={displayValue("position")}
+              />
+
+              <InfoRow
                 label="Date Hired"
+<<<<<<< Updated upstream
                 active={isFieldActive("engagement_date")}
                 saving={savingField}
                 onActivate={() =>
@@ -893,10 +945,14 @@ export default function ContractServiceProfile() {
                   displayDate("engagement_date")
                 )}
               </EditableRow>
+=======
+                value={displayDate("engagement_date")}
+              />
+>>>>>>> Stashed changes
 
-              <EditableRow
-                readOnly={isHistorical}
+              <InfoRow
                 label="Date of Separation"
+<<<<<<< Updated upstream
                 active={isFieldActive("separation_date")}
                 saving={savingField}
                 onActivate={() =>
@@ -917,100 +973,58 @@ export default function ContractServiceProfile() {
                   displayDate("separation_date")
                 )}
               </EditableRow>
+=======
+                value={displayDate("separation_date")}
+              />
+>>>>>>> Stashed changes
 
-              <EditableRow
-                readOnly={isHistorical}
+              <InfoRow
                 label="Status"
-                active={isFieldActive("employment_status_name")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("employment_status_name", employee.employment_status_name)
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-              >
-                {isFieldActive("employment_status_name") ? (
-                  <ComboField
-                    label="Status"
-                    name="employment_status_name"
-                    value={fieldDraft}
-                    onSelect={handleComboDraftSelect}
-                    options={CONTRACT_STATUS_OPTIONS}
-                  />
-                ) : (
-                  displayValue("employment_status_name")
-                )}
-              </EditableRow>
+                value={displayValue("employment_status_name")}
+              />
 
-              <EditableRow
-                readOnly={isHistorical}
+              <InfoRow
                 label="Reason for Separation"
-                active={isFieldActive("separation_cause")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("separation_cause", employee.separation_cause)
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-              >
-                {isFieldActive("separation_cause") ? (
-                  <ComboField
-                    label="Reason for Separation"
-                    name="separation_cause"
-                    value={fieldDraft}
-                    onSelect={handleComboDraftSelect}
-                    options={SEPARATION_CAUSE_OPTIONS}
-                  />
-                ) : (
-                  displayValue("separation_cause")
-                )}
-              </EditableRow>
+                value={displayValue("separation_cause")}
+              />
             </InfoCard>
 
           {/* =================================================
               CONTACT INFORMATION
           ================================================= */}
 
-            <InfoCard title="Contact Information">
-              <EditableRow
-                readOnly={isHistorical}
-                label="Email"
-                active={isFieldActive("email")}
-                saving={savingField}
-                onActivate={() => handleFieldActivate("email", employee.email)}
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("email") ? (
-                  <input
-                    type="email"
-                    value={fieldDraft}
-                    onChange={(e) => setFieldDraft(e.target.value)}
-                    placeholder="Enter email"
-                  />
+            <InfoCard
+              title="Contact Information"
+              actions={
+                !isHistorical && (
+                  isBoxEditing("contact") ? (
+                    <>
+                      <button type="button" className="box-save-btn" onClick={() => handleBoxSave("contact")} disabled={savingBox}>
+                        {savingBox ? "Saving…" : "Save Changes"}
+                      </button>
+                      <button type="button" className="box-cancel-btn" onClick={handleBoxCancel} disabled={savingBox}>
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="box-edit-btn" onClick={() => handleBoxEdit("contact")} disabled={savingBox}>
+                      <Pencil size={13} strokeWidth={2.2} /> Edit
+                    </button>
+                  )
+                )
+              }
+            >
+              <EditableRow readOnly label="Email" active={isBoxEditing("contact")} saving={savingBox}>
+                {isBoxEditing("contact") && contactDraft ? (
+                  <input type="email" value={contactDraft.email} onChange={(e) => setContactDraft((p) => ({ ...p, email: e.target.value }))} placeholder="Enter email" />
                 ) : (
                   displayValue("email")
                 )}
               </EditableRow>
 
-              <EditableRow
-                readOnly={isHistorical}
-                label="Phone Number"
-                active={isFieldActive("contact_number")}
-                saving={savingField}
-                onActivate={() => handleFieldActivate("contact_number", employee.contact_number)}
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("contact_number") ? (
-                  <input
-                    type="tel"
-                    value={fieldDraft}
-                    onChange={(e) => setFieldDraft(e.target.value)}
-                    placeholder="Enter phone number"
-                  />
+              <EditableRow readOnly label="Phone Number" active={isBoxEditing("contact")} saving={savingBox}>
+                {isBoxEditing("contact") && contactDraft ? (
+                  <input type="tel" value={contactDraft.contact_number} onChange={(e) => setContactDraft((p) => ({ ...p, contact_number: e.target.value }))} placeholder="Enter phone number" />
                 ) : (
                   displayValue("contact_number")
                 )}
@@ -1073,20 +1087,18 @@ export default function ContractServiceProfile() {
 
       </div>
 
-      {/* =================================================
-          EDIT-AWAY CONFIRMATION
-          Shown when the user clicks outside an open field editor.
-      ================================================= */}
+      {/* box discard dialog handled below */}
+
 
       <ConfirmDialog
-        open={showEditAwayDialog}
-        title="Discard changes?"
-        message="You have unsaved edits in this field. Discard them, or go back to finish saving."
+        open={showBoxDiscardDialog}
+        title="Discard unsaved changes?"
+        message="You have unsaved edits in the current box. Discard them and edit the other box?"
         confirmLabel="Discard"
         cancelLabel="Keep editing"
         danger={true}
-        onConfirm={cancelFieldEdit}
-        onCancel={() => setShowEditAwayDialog(false)}
+        onConfirm={confirmDiscardBoxEdit}
+        onCancel={cancelDiscardBoxEdit}
       />
 
       {/* =================================================
