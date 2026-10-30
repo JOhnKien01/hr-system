@@ -2,10 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 <<<<<<< HEAD
+<<<<<<< HEAD
 import { ArrowLeft, Pencil, User, History, Award } from "lucide-react";
 =======
 import { ArrowLeft, Award, History, Pencil, User } from "lucide-react";
 >>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
+=======
+import { ArrowLeft, Award, History, Pencil, User } from "lucide-react";
+>>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
 
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
 import COSCertificateModal from "../components/COSCertificateModal";
@@ -61,6 +65,7 @@ const CIVIL_STATUS_OPTIONS = [
 ];
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 const CONTRACT_STATUS_OPTIONS = [
   { value: "Job Order", label: "Job Order" },
@@ -105,6 +110,8 @@ function dateInputValue(value) {
 }
 
 >>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
+=======
+>>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
 export default function ContractServiceProfile() {
   const navigate = useNavigate();
   const { employeeId } = useParams();
@@ -419,6 +426,7 @@ export default function ContractServiceProfile() {
   };
 
 <<<<<<< HEAD
+<<<<<<< HEAD
   // Full Name is one display row backed by three inputs —
   // edited and saved together.
   // Columns the contract PUT accepts — always send the full record
@@ -443,6 +451,8 @@ export default function ContractServiceProfile() {
     ...overrides,
   });
 =======
+=======
+>>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
   // While an editor is open, capture clicks anywhere on the page.
   // Clicks inside the open editor row are ignored; anything else
   // opens the "keep editing / discard" dialog instead of closing.
@@ -595,7 +605,10 @@ export default function ContractServiceProfile() {
       cancelFieldEdit();
     }
   };
+<<<<<<< HEAD
 >>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
+=======
+>>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
 
   /*
   =========================================================
@@ -966,10 +979,13 @@ export default function ContractServiceProfile() {
               </EditableRow>
 
 <<<<<<< HEAD
+<<<<<<< HEAD
               <EditableRow readOnly label="Date of Birth" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
                   <DatePicker name="date_of_birth" value={personalDraft.date_of_birth} onChange={(e) => setPersonalDraft((p) => ({ ...p, date_of_birth: e.target.value }))} allowClear />
 =======
+=======
+>>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
               <EditableRow
                 readOnly={isHistorical}
                 label="Date of Birth"
@@ -989,7 +1005,10 @@ export default function ContractServiceProfile() {
                     onChange={handleDateDraftChange}
                     allowClear
                   />
+<<<<<<< HEAD
 >>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
+=======
+>>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
                 ) : (
                   displayDate("date_of_birth")
                 )}
@@ -1038,6 +1057,7 @@ export default function ContractServiceProfile() {
               <InfoRow
                 label="Date Hired"
 <<<<<<< HEAD
+<<<<<<< HEAD
                 value={displayDate("engagement_date")}
               />
 
@@ -1046,6 +1066,8 @@ export default function ContractServiceProfile() {
                 value={displayDate("separation_date")}
               />
 =======
+=======
+>>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
                 active={isFieldActive("engagement_date")}
                 saving={savingField}
                 onActivate={() =>
@@ -1089,7 +1111,10 @@ export default function ContractServiceProfile() {
                   displayDate("separation_date")
                 )}
               </InfoRow>
+<<<<<<< HEAD
 >>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
+=======
+>>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
 
               <InfoRow
                 label="Status"
