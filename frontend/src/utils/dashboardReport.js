@@ -683,6 +683,7 @@ export function buildOverviewReport(
           when: ["birthdays"],
           kind: "table",
           title: `${MONTHS[month]} Birthdays`,
+          note: `${MONTHS[month]} ${year}`,
           headers: ["Employee", "Position", "Date"],
           colWeights: [38, 42, 20],
           rows: rowsForMonth(month),
