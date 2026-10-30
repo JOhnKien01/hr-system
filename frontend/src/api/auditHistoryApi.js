@@ -91,6 +91,20 @@ export async function createCertificateRecord(employeeId, payload) {
   return data.certificate;
 }
 
+// DELETE /certificates/:certificateId — the server verifies the current
+// session user's password before deleting the selected history record.
+export async function deleteCertificateRecord(certificateId, password) {
+  const response = await apiFetch(`${API_URL}/certificates/${certificateId}`, {
+    credentials: "include",
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+  if (!response.ok) throw await extractError(response);
+
+  return response.json();
+}
+
 
 // DELETE /certificates/:certificateId — permanently removes one certificate
 // history row (and its stored PDF) once the backend verifies the current
