@@ -1,0 +1,181 @@
+import DatePicker from "./DatePicker";
+import SexRadio from "./SexRadio";
+import AutoGrowTextarea from "./AutoGrowTextarea";
+import { ComboField } from "./FormFields";
+import { dateInputValue } from "../utils/dateInput";
+import {
+  CIVIL_STATUS_OPTIONS,
+  CITIZENSHIP_OPTIONS,
+} from "../utils/profileOptions";
+import { formatTinInput, TIN_MAX_DIGITS } from "../utils/tin";
+import "../styles/components/PersonalInfoForm.css";
+
+/*
+ * Shared Personal Information edit form — one layout for the Employee
+ * Profile and the Contract of Service / Job Order Profile.
+ *
+ * The page owns the data: `values` is its draft object, `onChange(field,
+ * value)` updates it, and `errors[field]` (optional) renders the message
+ * under the control. Columns are driven by `fields`, so each page keeps
+ * exactly the keys its own API expects (tin vs tin_id, civil_status vs
+ * civil_status_code, ...) without a second form implementation.
+ */
+
+const FIELD_META = {
+  first_name: { label: "First Name", control: "text" },
+  middle_name: { label: "Middle Name", control: "text" },
+  last_name: { label: "Last Name", control: "text" },
+  sex: { label: "Sex", control: "sex" },
+  date_of_birth: { label: "Date of Birth", control: "date" },
+  civil_status: {
+    label: "Civil Status",
+    control: "combo",
+    options: CIVIL_STATUS_OPTIONS,
+  },
+  civil_status_code: {
+    label: "Civil Status",
+    control: "combo",
+    options: CIVIL_STATUS_OPTIONS,
+  },
+  citizenship: {
+    label: "Citizenship",
+    control: "combo",
+    options: CITIZENSHIP_OPTIONS,
+  },
+  citizenship_code: {
+    label: "Citizenship",
+    control: "combo",
+    options: CITIZENSHIP_OPTIONS,
+  },
+  tin: { label: "TIN Number", control: "tin" },
+  tin_id: { label: "TIN ID", control: "tin" },
+  eligibility: { label: "Eligibility", control: "textarea" },
+};
+
+// Label | control row. Every row shares the same grid tracks, so labels and
+// the left/right edges of the controls line up.
+function PersonalField({ label, error, children }) {
+  return (
+    <div className={`personal-info-field${error ? " has-error" : ""}`}>
+      <span className="personal-info-label">{label}</span>
+
+      <div className="personal-info-control">
+        {children}
+
+        {error && (
+          <p className="personal-info-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function FieldControl({ field, meta, value, error, onChange }) {
+  if (meta.control === "sex") {
+    return (
+      <SexRadio
+        name={field}
+        value={value}
+        onSelect={(name, next) => onChange(field, next)}
+      />
+    );
+  }
+
+  if (meta.control === "date") {
+    return (
+      <DatePicker
+        name={field}
+        value={dateInputValue(value)}
+        onChange={(event) => onChange(field, event.target.value ?? "")}
+        allowClear
+      />
+    );
+  }
+
+  if (meta.control === "combo") {
+    return (
+      <ComboField
+        label={meta.label}
+        name={field}
+        value={value}
+        onSelect={(name, next) => onChange(field, next)}
+        options={meta.options}
+        showChevron
+      />
+    );
+  }
+
+  if (meta.control === "tin") {
+    return (
+      <input
+        type="text"
+        name={field}
+        value={formatTinInput(value)}
+        onChange={(event) => onChange(field, formatTinInput(event.target.value))}
+        inputMode="numeric"
+        maxLength={TIN_MAX_DIGITS + 4}
+        placeholder="Enter TIN"
+        aria-label={meta.label}
+        aria-invalid={Boolean(error)}
+      />
+    );
+  }
+
+  if (meta.control === "textarea") {
+    return (
+      <AutoGrowTextarea
+        name={field}
+        value={value}
+        onChange={(event) => onChange(field, event.target.value)}
+        placeholder={`Enter ${meta.label.toLowerCase()}`}
+        aria-label={meta.label}
+        aria-invalid={Boolean(error)}
+      />
+    );
+  }
+
+  return (
+    <input
+      type="text"
+      name={field}
+      value={value}
+      onChange={(event) => onChange(field, event.target.value)}
+      placeholder={`Enter ${meta.label.toLowerCase()}`}
+      aria-label={meta.label}
+      aria-invalid={Boolean(error)}
+    />
+  );
+}
+
+export default function PersonalInfoForm({
+  values,
+  onChange,
+  errors = {},
+  fields = [],
+}) {
+  return (
+    <div className="personal-info-edit">
+      {fields.map((field) => {
+        const meta = FIELD_META[field];
+        if (!meta) return null;
+
+        const value = values?.[field] ?? "";
+        const error = errors[field];
+
+        return (
+          <PersonalField key={field} label={meta.label} error={error}>
+            <FieldControl
+              field={field}
+              meta={meta}
+              value={value}
+              error={error}
+              onChange={onChange}
+            />
+          </PersonalField>
+        );
+      })}
+    </div>
+  );
+}

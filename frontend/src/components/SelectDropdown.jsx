@@ -11,6 +11,42 @@ import "../styles/components/ExportMenu.css";
 // Custom listbox — a native <select>'s option popup is drawn by the
 // browser, so it cannot match the app's export menu. Options are
 // { value, label } (a plain string is accepted too).
+// ---------------------------------------------------------------------------
+// STACKING LAYER FOR A PORTALLED PANEL
+//
+// A portalled menu is a child of <body>, so its z-index competes with the
+// modal overlay that contains the trigger — not with the modal's own contents.
+// A fixed number can never be right for every host, so read the nearest
+// positioned ancestor's z-index and stack one layer above it. That keeps the
+// menu above its own modal (the underlying bug: it used to sit *behind* the
+// modal panel and looked like it was under the Current Contract card) without
+// inventing arbitrary values or affecting any other surface.
+// ---------------------------------------------------------------------------
+
+function panelStackingLayer(element) {
+  let node = element;
+  let layer = 0;
+
+  // The highest stacked ancestor wins: the menu has to clear every one of
+  // them, not just the first. Cards and fields inside the modal may carry
+  // small stacking values of their own, so a single "first match" could put
+  // the portal behind the panel that contains the field.
+  while (node && node !== document.body) {
+    const style = window.getComputedStyle(node);
+
+    if (style.position === "fixed" || style.position === "absolute") {
+      const zIndex = Number(style.zIndex);
+      if (Number.isFinite(zIndex) && zIndex > layer) layer = zIndex;
+    }
+
+    node = node.parentElement;
+  }
+
+  // No stacked ancestor (a dropdown on a plain page): stay above the band the
+  // app's existing menus/overlays already use.
+  return layer > 0 ? layer + 1 : 10000;
+}
+
 export default function SelectDropdown({
   label,
   value,
@@ -18,6 +54,11 @@ export default function SelectDropdown({
   onChange,
   id,
   fixedPanel = false,
+  // Inline panel: the menu stays in normal flow inside the card that owns the
+  // field (see coe-select-panel-inline) instead of being portalled, so it
+  // reads as part of the form rather than floating over it. Nothing can clip
+  // it and no stacking value is needed.
+  inlinePanel = false,
   triggerClassName,
   panelClassName = "export-menu-panel coe-select-panel",
 }) {
@@ -41,29 +82,96 @@ export default function SelectDropdown({
     return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
 
-  // Fixed positioning for panels rendered in a scroll container: compute
-  // the trigger's viewport rect so the popup is never clipped.
+  // Fixed positioning for panels rendered in a scroll container: compute the
+  // trigger's viewport rect so the popup is never clipped by the modal, a card
+  // or the scrolling body. The panel is portalled to <body> (see the render)
+  // and stacked above the overlay that owns the trigger. It opens directly
+  // below the input, flips above it when there is not enough room, and its
+  // height is capped to the available space with its own scrollbar.
   useLayoutEffect(() => {
     if (!fixedPanel || !open) return;
+
+    const GAP = 6;
+    const VIEWPORT_PADDING = 12;
+
     const update = () => {
-      const rect = triggerRef.current?.getBoundingClientRect();
+      const trigger = triggerRef.current;
+      const panel = panelRef.current;
+      const rect = trigger?.getBoundingClientRect();
+
       if (!rect) return;
+
+      // The panel is exactly as wide as the field it belongs to, so every
+      // option lines up with the trigger and long labels wrap instead of
+      // overflowing.
+      const panelWidth = Math.min(
+        rect.width,
+        window.innerWidth - VIEWPORT_PADDING * 2,
+      );
+
+      const panelHeight = panel?.offsetHeight || 0;
+      const spaceBelow =
+        window.innerHeight - rect.bottom - GAP - VIEWPORT_PADDING;
+      const spaceAbove = rect.top - GAP - VIEWPORT_PADDING;
+      const openAbove =
+        panelHeight > 0 && spaceBelow < panelHeight && spaceAbove > spaceBelow;
+      const available = Math.max(120, openAbove ? spaceAbove : spaceBelow);
+
       setPanelStyle({
         position: "fixed",
-        top: rect.bottom - 10,
-        left: rect.left,
-        minWidth: rect.width,
-        zIndex: 10000,
+        top: openAbove
+          ? Math.max(
+              VIEWPORT_PADDING,
+              rect.top - Math.min(panelHeight, available) - GAP,
+            )
+          : rect.bottom + GAP,
+        left: Math.max(
+          VIEWPORT_PADDING,
+          Math.min(
+            rect.left,
+            window.innerWidth - panelWidth - VIEWPORT_PADDING,
+          ),
+        ),
+        // Pin width/min/max inline: the panel's own class styles target an
+        // in-flow menu (min-width: 100% resolves against the viewport for a
+        // fixed element), which would otherwise stretch it off the field.
+        width: panelWidth,
+        minWidth: panelWidth,
+        maxWidth: panelWidth,
+        maxHeight: Math.min(320, available),
+        overflowY: "auto",
+        zIndex: panelStackingLayer(trigger),
       });
     };
+
     update();
+
+    // Measure once more after the width/height are applied: wrapping can make
+    // the panel taller than the unstyled measurement, which decides the flip.
+    const frame = window.requestAnimationFrame(update);
+
     window.addEventListener("scroll", update, true);
     window.addEventListener("resize", update);
+
     return () => {
+      window.cancelAnimationFrame(frame);
       window.removeEventListener("scroll", update, true);
       window.removeEventListener("resize", update);
     };
   }, [fixedPanel, open]);
+
+  // Keep the current selection visible inside the panel's own scroll area when
+  // the list opens (a long option list would otherwise start at the top). An
+  // inline panel grows the dialog's own scroll area, so bring it into view too
+  // — a menu opened near the footer would otherwise start below the fold.
+  useEffect(() => {
+    if (!open) return;
+
+    if (inlinePanel) panelRef.current?.scrollIntoView?.({ block: "nearest" });
+
+    const selected = panelRef.current?.querySelector(".coe-select-option.active");
+    selected?.scrollIntoView?.({ block: "nearest" });
+  }, [inlinePanel, open]);
 
   const optionValue = (option) =>
     option && typeof option === "object" ? option.value : option;
