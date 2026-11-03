@@ -17,7 +17,7 @@
   border-radius: 20px;
   background: var(--bg-secondary);
   color: var(--primary-color);
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -94,15 +94,15 @@
 
 .export-menu-item-label {
   color: var(--text-primary, #1f2a3d);
-  font-family: Arial, sans-serif;
-  font-size: 13.5px;
+  font-family: var(--font-family-base);
+  font-size: 13px;
   font-weight: 600;
 }
 
 .export-menu-item-hint {
   color: var(--text-secondary, #6b7583);
-  font-family: Arial, sans-serif;
-  font-size: 11.5px;
+  font-family: var(--font-family-base);
+  font-size: 12px;
   line-height: 1.35;
 }
 
@@ -156,15 +156,15 @@
 
 .export-menu-category-label {
   color: var(--text-primary, #1f2a3d);
-  font-family: Arial, sans-serif;
-  font-size: 13.5px;
+  font-family: var(--font-family-base);
+  font-size: 13px;
   font-weight: 700;
 }
 
 .export-menu-category-description {
   color: var(--text-secondary, #6b7583);
-  font-family: Arial, sans-serif;
-  font-size: 11.5px;
+  font-family: var(--font-family-base);
+  font-size: 12px;
   line-height: 1.35;
 }
 
@@ -194,7 +194,7 @@
 
 .export-menu-scope-label {
   color: var(--text-secondary, #6b7583);
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
@@ -212,8 +212,8 @@
   border-radius: 999px;
   background: transparent;
   color: var(--text-secondary, #6b7583);
-  font-family: Arial, sans-serif;
-  font-size: 11.5px;
+  font-family: var(--font-family-base);
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.12s ease;

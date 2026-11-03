@@ -1,10 +1,8 @@
 import { useState } from "react";
 import {
   User,
-  AtSign,
   Mail,
   MailCheck,
-  Phone,
   Briefcase,
   Shield,
   Lock,
@@ -28,6 +26,8 @@ import { requestLoginEmailChange } from "../api/loginEmailApi";
 import { useAccount, displayNameOf } from "../context/account";
 import "../styles/pages/ProfileSetting.css";
 
+// userName and phone stay in the profile object (and in the save payload —
+// the API still expects them) but they are no longer shown or edited here.
 const EMPTY_PROFILE = {
   userName: "",
   firstName: "",
@@ -39,23 +39,14 @@ const EMPTY_PROFILE = {
   office: "",
 };
 
-const PHONE_PATTERN = /^[0-9+\-\s()]{7,20}$/;
-const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,30}$/;
 const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Email is not validated here: it is locked to the sign-in email, so the user
 // cannot correct an error in it.
 function validateProfile(profile) {
   const errors = {};
-  if (!profile.userName.trim()) errors.userName = "Username is required.";
-  else if (!USERNAME_PATTERN.test(profile.userName.trim())) {
-    errors.userName = "Use 3-30 characters: letters, numbers, dot, underscore or hyphen.";
-  }
   if (!profile.firstName.trim()) errors.firstName = "First name is required.";
   if (!profile.lastName.trim()) errors.lastName = "Last name is required.";
-  if (profile.phone.trim() && !PHONE_PATTERN.test(profile.phone.trim())) {
-    errors.phone = "Enter a valid contact number.";
-  }
   return errors;
 }
 
@@ -416,7 +407,7 @@ export default function ProfileSetting() {
           </h3>
 
           <p className="profile-summary-role">
-            {account.position || ""}
+            {(editing ? draft.position : account.position) || ""}
           </p>
 
           <div className="profile-summary-divider" />
@@ -425,10 +416,6 @@ export default function ProfileSetting() {
             <div className="profile-summary-meta-item">
               <Mail size={14} />
               <span>{account.email || ""}</span>
-            </div>
-            <div className="profile-summary-meta-item">
-              <Phone size={14} />
-              <span>{account.phone || ""}</span>
             </div>
           </div>
 
@@ -478,29 +465,6 @@ export default function ProfileSetting() {
                 onSubmit={handleSaveClick}
               >
                 <div className={`profile-form-grid${editing ? "" : " is-readonly"}`}>
-
-                  {/* USERNAME — full width */}
-                  <div className="profile-form-group profile-form-full">
-                    <label htmlFor="userName">Username</label>
-                    <div className="profile-input-wrapper">
-                      <AtSign size={16} className="profile-input-icon" />
-                      <input
-                        id="userName"
-                        name="userName"
-                        type="text"
-                        value={editing ? draft.userName : account.userName}
-                        onChange={handleProfileChange}
-                        readOnly={!editing}
-                        tabIndex={editing ? undefined : -1}
-                        aria-readonly={!editing}
-                        autoComplete="username"
-                        placeholder=""
-                      />
-                    </div>
-                    {fieldErrors.userName && (
-                      <span className="profile-field-error">{fieldErrors.userName}</span>
-                    )}
-                  </div>
 
                   {/* FIRST NAME */}
                   <div className="profile-form-group">
@@ -582,28 +546,6 @@ export default function ProfileSetting() {
                         placeholder=""
                       />
                     </div>
-                  </div>
-
-                  {/* PHONE */}
-                  <div className="profile-form-group">
-                    <label htmlFor="phone">Contact Number</label>
-                    <div className="profile-input-wrapper">
-                      <Phone size={16} className="profile-input-icon" />
-                      <input
-                        id="phone"
-                        name="phone"
-                        type="text"
-                        value={editing ? draft.phone : account.phone}
-                        onChange={handleProfileChange}
-                        readOnly={!editing}
-                        tabIndex={editing ? undefined : -1}
-                        aria-readonly={!editing}
-                        placeholder=""
-                      />
-                    </div>
-                    {fieldErrors.phone && (
-                      <span className="profile-field-error">{fieldErrors.phone}</span>
-                    )}
                   </div>
 
                   {/* POSITION */}

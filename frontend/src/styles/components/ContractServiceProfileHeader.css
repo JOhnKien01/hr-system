@@ -226,7 +226,7 @@
 
     border-radius: 8px;
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 13px;
     font-weight: 600;
     white-space: nowrap;

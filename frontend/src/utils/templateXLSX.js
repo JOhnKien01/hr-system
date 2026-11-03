@@ -37,6 +37,12 @@ export async function saveBytes(bytes, fileName) {
   return saveBlobToFile(blob, fileName);
 }
 
+// Every generated workbook prints in the one application font family.
+// The official templates were authored in Aptos / Calibri / Times New Roman,
+// so their font table is rewritten to Arial before the file is saved.
+export const forceArial = (stylesXml) =>
+  stylesXml.replace(/<name val="[^"]*"/g, '<name val="Arial"');
+
 export const esc = (value) =>
   String(value)
     .replace(/(?![\t\n\r])\p{Cc}/gu, "")

@@ -16,8 +16,8 @@
   border-radius: 20px;
   background-color: var(--bg-secondary);
   color: var(--text-secondary);
-  font-family: Arial, sans-serif;
-  font-size: 14px;
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-control);
   cursor: pointer;
   transition:
     background-color 0.3s ease,
@@ -73,7 +73,7 @@
   padding: 10px 14px;
   border-radius: 10px;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--font-size-control);
   white-space: nowrap;
   cursor: pointer;
   transition: background 0.12s ease;
@@ -107,9 +107,9 @@
 }
 
 .employees-sort-label {
-  font-family: Arial, sans-serif;
-  font-size: 12px;
-  font-weight: 600;
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
   color: var(--success-color);
   white-space: nowrap;
 }
@@ -141,9 +141,9 @@
   border-radius: 0;
   background: transparent;
   color: var(--success-color);
-  font-family: Arial, sans-serif;
-  font-size: 12px;
-  font-weight: 600;
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
 }
 
 .employees-sort-control .filter-dropdown-menu {
@@ -162,9 +162,9 @@
   border-radius: 0 999px 999px 0;
   background: transparent;
   color: var(--success-color);
-  font-family: Arial, sans-serif;
-  font-size: 12px;
-  font-weight: 600;
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
   transition:
     background 0.2s ease,

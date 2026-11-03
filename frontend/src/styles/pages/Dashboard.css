@@ -83,7 +83,7 @@
 
     color: var(--primary-color);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 14px;
 
@@ -131,7 +131,7 @@
 
     border-radius: 10px;
 
-    font-size: 0.9rem;
+    font-size: 14px;
 }
 
 
@@ -154,7 +154,7 @@
 
     border-radius: 10px;
 
-    font-size: 0.9rem;
+    font-size: 14px;
 }
 
 
@@ -225,7 +225,7 @@
 .stat-card span {
     color: var(--text-muted);
 
-    font-size: 0.92rem;
+    font-size: 15px;
 }
 
 
@@ -391,7 +391,7 @@
 .card-header span {
     color: var(--text-muted);
 
-    font-size: 0.88rem;
+    font-size: 14px;
 
     white-space: nowrap;
 }
@@ -429,7 +429,7 @@
 
     background: transparent;
 
-    font-size: 0.82rem;
+    font-size: 13px;
 
     font-family: inherit;
 
@@ -517,7 +517,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 12px;
     color: var(--text-primary);
     white-space: nowrap;
@@ -722,7 +722,7 @@
 .list-item p {
     color: var(--text-muted);
 
-    font-size: 0.9rem;
+    font-size: 14px;
 
     margin: 0;
 
@@ -741,7 +741,7 @@
 
     font-weight: 600;
 
-    font-size: 0.85rem;
+    font-size: 14px;
 
     padding:
         7px
@@ -813,7 +813,7 @@
 
 
     .dashboard-header p {
-        font-size: 0.95rem;
+        font-size: 15px;
     }
 
 
@@ -888,7 +888,7 @@
 
 
     .dashboard-header p {
-        font-size: 0.9rem;
+        font-size: 14px;
     }
 
 
@@ -907,7 +907,7 @@
     .promotion-period-filter__option {
         padding: 4px 10px;
 
-        font-size: 0.78rem;
+        font-size: 12px;
     }
 
 
@@ -1055,7 +1055,7 @@ button {
 .dashboard-dialog-header p {
     margin: 6px 0 0;
     color: var(--text-muted);
-    font-size: 0.9rem;
+    font-size: 14px;
 }
 
 .dashboard-dialog-close {
@@ -1085,7 +1085,7 @@ button {
 
 .dashboard-directory-back {
     color: var(--primary-color);
-    font-size: 0.9rem;
+    font-size: 14px;
     font-weight: 600;
     background: transparent;
     border: none;
@@ -1180,8 +1180,8 @@ button {
     border: 1px solid var(--border-color);
     border-radius: 10px;
 
-    font-family: Arial, sans-serif;
-    font-size: 0.9rem;
+    font-family: var(--font-family-base);
+    font-size: 14px;
 
     outline: none;
 
@@ -1278,7 +1278,7 @@ button {
 
 .dashboard-vacancy-list li span {
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: 14px;
     overflow-wrap: anywhere;
     word-break: break-word;
 }
@@ -1353,7 +1353,7 @@ button {
 
     flex-shrink: 0;
 
-    font: 700 14px Arial, sans-serif;
+    font: 700 14px var(--font-family-base);
 
     letter-spacing: 0.5px;
 
@@ -1421,7 +1421,7 @@ button {
 
     border: 1px solid var(--border-color);
 
-    font-size: 0.82rem;
+    font-size: 13px;
 
     color: var(--text-muted);
 
@@ -1479,7 +1479,7 @@ button {
     background: var(--bg-secondary);
     color: var(--text-secondary);
     font-size: 12px;
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     cursor: pointer;
     transition:
         background 0.2s ease,
@@ -1509,7 +1509,7 @@ button {
     background: var(--bg-secondary);
     color: var(--text-primary);
     font-size: 12px;
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     min-width: 400px;
 }
 
@@ -1553,14 +1553,14 @@ button {
 
 .retirement-name {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: 15px;
     font-weight: 600;
     color: var(--text-primary);
 }
 
 .retirement-meta {
     margin: 4px 0 0;
-    font-size: 0.8rem;
+    font-size: 13px;
     color: var(--text-muted);
 }
 
@@ -1584,7 +1584,7 @@ button {
 }
 
 .retirement-milestone {
-    font-size: 0.78rem;
+    font-size: 12px;
     color: var(--text-secondary);
 }
 
@@ -1634,8 +1634,8 @@ button {
     justify-content: center;
     height: 100%;
     color: var(--text-muted);
-    font-size: 0.85rem;
-    font-family: Arial, sans-serif;
+    font-size: 14px;
+    font-family: var(--font-family-base);
 }
 
 .cos-jo-summary {
@@ -1656,8 +1656,8 @@ button {
 
 .cos-jo-summary-label {
     display: block;
-    font-size: 0.75rem;
-    font-family: Arial, sans-serif;
+    font-size: 12px;
+    font-family: var(--font-family-base);
     color: var(--text-muted);
 }
 

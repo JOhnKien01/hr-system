@@ -19,7 +19,7 @@
   background: var(--bg-secondary);
   color: var(--primary-color);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 14px;
   font-weight: 500;
 

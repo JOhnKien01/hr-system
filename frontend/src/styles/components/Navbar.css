@@ -25,7 +25,7 @@
 
     box-sizing: border-box;
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     position: relative;
 }
@@ -398,7 +398,7 @@
         background 0.3s ease,
         color 0.3s ease;
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 }
 
 .notification-panel-open {
@@ -951,7 +951,7 @@
 /* Initials stand in for a missing photo. */
 .profile-initials {
     color: var(--on-accent);
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.02em;
     line-height: 1;
@@ -986,7 +986,7 @@
 
 /* The role sits under the name, smaller and muted. */
 .profile-role {
-    font-size: 11.5px;
+    font-size: 12px;
 
     font-weight: 400;
 
