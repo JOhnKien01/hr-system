@@ -3,6 +3,7 @@ const { createLogger, formatError } = require('../utils/logger');
 const { MODULES, shortName, logEmployeeEvent, logSystemEvent } = require('../utils/auditLogger');
 const { contractQuery, currentServiceRecordJoin } = require('./employeeController');
 const { findPlantillaOccupant, plantillaConflictMessage } = require('../utils/plantillaGuard');
+const { archivePersonnelRecord } = require('../utils/personnelArchive');
 
 const log = createLogger('records');
 
@@ -435,14 +436,8 @@ exports.getEmployeeHistoricalRecord = async (req, res) => {
 
 exports.archiveEmployee = async (req, res) => {
   try {
-    const [result] = await pool.query(
-      `UPDATE personnel
-       SET archived_at = NOW(), trashed_at = NULL, deleted_at = NULL
-       WHERE personnel_id = ? AND deleted_at IS NULL
-         AND archived_at IS NULL AND trashed_at IS NULL`,
-      [req.params.id]
-    );
-    if (!result.affectedRows) {
+    const archivedRows = await archivePersonnelRecord(pool, req.params.id);
+    if (!archivedRows) {
       return res.status(404).json({ error: 'Active employee not found' });
     }
 

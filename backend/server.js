@@ -19,6 +19,7 @@ if (process.env.FORCE_PUBLIC_DNS === '1') {
 testConnection();
 const server = require('./app');
 const { startContractSeparationScheduler } = require('./utils/contractSeparationJob');
+const { startMandatoryRetirementScheduler } = require('./utils/mandatoryRetirementJob');
 
 const PORT = process.env.PORT;
 
@@ -36,9 +37,11 @@ process.on('unhandledRejection', (reason) => {
 server.listen(PORT, "0.0.0.0", () => {
     console.log(`Server is Online and listening on port ${PORT}`);
 
-    // Server-side expiry handler for Contract of Service / Job Order: expired
-    // contracts keep their red warning for the 3-day grace period, then are
-    // marked "Did Not Renew" and archived. It runs on startup (catching up
-    // after a restart) and hourly thereafter — never from a browser timer.
+    // Server-side separation handlers run on startup (catching up after a
+    // restart) and hourly thereafter — never from a browser timer.
+    // Contract COS/JO: expired contracts are archived after the grace period.
+    // Official personnel: confirmed mandatory retirements whose effective date
+    // has arrived are archived and their open service record is closed.
     startContractSeparationScheduler();
+    startMandatoryRetirementScheduler();
 });
