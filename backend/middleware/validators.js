@@ -242,6 +242,8 @@ exports.createEmployeeRules = [
   isoDateRule('dateHired', 'date hired'),
   isoDateRule('engagementDate', 'contract start date'),
   isoDateRule('separationDate', 'contract end date'),
+  isoDateRule('contract_start', 'contract start date'),
+  isoDateRule('contract_end', 'contract end date'),
   // The role a contract holder was hired for (contract records only).
   optionalTextRule('position', 'Position', NAME_MAX),
   optionalIntegerRule('contractEmploymentTypeId', 'Contract employment type'),
@@ -255,7 +257,7 @@ exports.createEmployeeRules = [
   // Official hires must not carry contract-only fields, and vice versa.
   body('employmentType').custom((value, { req }) => {
     const type = value || 'Official';
-    const contractOnly = ['engagementDate', 'separationDate', 'statusName', 'contractEmploymentTypeId', 'dateHired'];
+    const contractOnly = ['engagementDate', 'separationDate', 'statusName', 'contractEmploymentTypeId', 'dateHired', 'contract_start', 'contract_end'];
     const officialOnly = ['plantillaId'];
     if (type === 'Contract' && officialOnly.some((k) => req.body[k])) {
       throw new Error('Contract personnel cannot have a plantilla assignment — use an Official employee for that.');

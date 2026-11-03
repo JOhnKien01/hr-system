@@ -86,6 +86,12 @@ const EMPLOYEE_PERSONAL_FIELDS = [
   "eligibility",
 ];
 
+const EMPLOYEE_CONTACT_FIELDS = [
+  "email_address",
+  "mobile_number",
+  "residential_address",
+];
+
 // Backend field names → this form's draft keys, so a server validation
 // failure lands beside the input that caused it.
 const PERSONAL_SERVER_FIELD_MAP = {
@@ -670,6 +676,7 @@ const [promoting, setPromoting] = useState(false);
   // Per-field messages shown beneath the Personal Information controls.
   const [personalErrors, setPersonalErrors] = useState({});
   const [contactDraft, setContactDraft] = useState(null);
+  const [contactErrors, setContactErrors] = useState({});
   const [pendingBoxEdit, setPendingBoxEdit] = useState(null); // box waiting for discard confirmation
   const [showBoxDiscardDialog, setShowBoxDiscardDialog] = useState(false);
 
@@ -681,6 +688,7 @@ const [promoting, setPromoting] = useState(false);
     setPersonalDraft(null);
     setPersonalErrors({});
     setContactDraft(null);
+    setContactErrors({});
     setShowBoxDiscardDialog(false);
     setPendingBoxEdit(null);
   }, [id]);
@@ -767,6 +775,7 @@ const [promoting, setPromoting] = useState(false);
     setPersonalDraft(null);
     setPersonalErrors({});
     setContactDraft(null);
+    setContactErrors({});
   };
 
   // One draft update + clearing that field's message as soon as it changes.
@@ -775,6 +784,15 @@ const [promoting, setPromoting] = useState(false);
       previous ? { ...previous, [field]: value } : previous,
     );
     setPersonalErrors((previous) =>
+      previous[field] ? { ...previous, [field]: "" } : previous,
+    );
+  };
+
+  const updateContactField = (field, value) => {
+    setContactDraft((previous) =>
+      previous ? { ...previous, [field]: value } : previous,
+    );
+    setContactErrors((previous) =>
       previous[field] ? { ...previous, [field]: "" } : previous,
     );
   };
@@ -1824,6 +1842,7 @@ const [promoting, setPromoting] = useState(false);
 
             <InfoCard
               title="Contact Information"
+              className={`personal-info-card${isBoxEditing("contact") ? " is-editing" : ""}`}
               actions={
                 !isHistorical && (
                   isBoxEditing("contact") ? (
@@ -1858,49 +1877,28 @@ const [promoting, setPromoting] = useState(false);
                 )
               }
             >
-              <EditableRow readOnly label="Email Address" hideActions active={isBoxEditing("contact")} saving={savingBox}>
-                {isBoxEditing("contact") && contactDraft ? (
-                  <input
-                    type="email"
-                    value={contactDraft.email_address}
-                    onChange={(e) =>
-                      setContactDraft((p) => ({ ...p, email_address: e.target.value }))
-                    }
-                    placeholder="Enter email address"
-                  />
-                ) : (
-                  employee.email
-                )}
-              </EditableRow>
+              {isBoxEditing("contact") && contactDraft ? (
+                <PersonalInfoForm
+                  values={contactDraft}
+                  onChange={updateContactField}
+                  errors={contactErrors}
+                  fields={EMPLOYEE_CONTACT_FIELDS}
+                />
+              ) : (
+                <>
+                  <EditableRow readOnly label="Email Address" hideActions active={isBoxEditing("contact")} saving={savingBox}>
+                    {employee.email}
+                  </EditableRow>
 
-              <EditableRow readOnly label="Mobile Number" hideActions active={isBoxEditing("contact")} saving={savingBox}>
-                {isBoxEditing("contact") && contactDraft ? (
-                  <input
-                    type="text"
-                    value={contactDraft.mobile_number}
-                    onChange={(e) =>
-                      setContactDraft((p) => ({ ...p, mobile_number: e.target.value }))
-                    }
-                    placeholder="Enter mobile number"
-                  />
-                ) : (
-                  employee.contact
-                )}
-              </EditableRow>
+                  <EditableRow readOnly label="Mobile Number" hideActions active={isBoxEditing("contact")} saving={savingBox}>
+                    {employee.contact}
+                  </EditableRow>
 
-              <EditableRow readOnly label="Residential Address" hideActions active={isBoxEditing("contact")} saving={savingBox}>
-                {isBoxEditing("contact") && contactDraft ? (
-                  <AutoGrowTextarea
-                    value={contactDraft.residential_address}
-                    onChange={(e) =>
-                      setContactDraft((p) => ({ ...p, residential_address: e.target.value }))
-                    }
-                    placeholder="Enter residential address"
-                  />
-                ) : (
-                  employee.address
-                )}
-              </EditableRow>
+                  <EditableRow readOnly label="Residential Address" hideActions active={isBoxEditing("contact")} saving={savingBox}>
+                    {employee.address}
+                  </EditableRow>
+                </>
+              )}
             </InfoCard>
           </div>
           </div>
