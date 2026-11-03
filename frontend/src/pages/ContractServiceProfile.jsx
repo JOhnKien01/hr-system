@@ -1073,7 +1073,7 @@ export default function ContractServiceProfile() {
                 )}
               </EditableRow>
 
-              <InfoRow
+              <EditableRow
                 label="End of Contract"
                 active={isFieldActive("separation_date")}
                 saving={savingField}
