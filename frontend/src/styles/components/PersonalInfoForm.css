@@ -37,6 +37,10 @@
     font-weight: 600;
 }
 
+.personal-info-card .info-card-actions .box-edit-btn {
+    min-height: 30px;
+}
+
 .info-card .info-card-actions .box-save-btn:hover:not(:disabled) {
     background: var(--primary-color);
     border-color: var(--primary-color);
