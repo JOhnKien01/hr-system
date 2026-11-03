@@ -538,6 +538,18 @@
     grid-row: 2;
 }
 
+/* Disabled-action wrappers occupy the same cells as their buttons so the
+   toolbar layout never changes between enabled and disabled states. */
+.profile-actions-grid .profile-action-disabled-wrap--promote {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.profile-actions-grid .profile-action-disabled-wrap--step {
+    grid-column: 2;
+    grid-row: 2;
+}
+
 /* Record management pair — one grid cell, both buttons side by side.
    The individual buttons carry no grid placement of their own, so they
    can never land in the same cell as each other. */
