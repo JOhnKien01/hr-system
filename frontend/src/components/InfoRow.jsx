@@ -39,7 +39,7 @@ export default function InfoRow({
         )
       ) : (
         <span className="info-value">
-          {value === "N/A" ? <NotSpecified /> : value || "-"}
+          {value === "N/A" ? <NotSpecified /> : value || <NotSpecified />}
         </span>
       )}
     </div>
