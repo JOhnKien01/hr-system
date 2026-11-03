@@ -108,8 +108,8 @@ export default function ContractServiceTable({
         (isArchive || isTrash ? 1 : 2) + // Contract Type | Sex + Civil Status
         1 + // Date Hired
         (isArchive || isTrash ? 2 : 1) + // Date of Separation + state date | End of Contract
-        (isArchive || isTrash ? 0 : 1) + // Employment Status (active only)
-        1; // Action
+  (isArchive || isTrash ? 0 : 1) + // Employment Status (active only)
+  1; // Action
 
     // =====================================================
     // OPEN CONTRACT PROFILE
@@ -205,8 +205,7 @@ export default function ContractServiceTable({
                         {!isArchive && !isTrash && <col className="col-civil" />}
                         {(isArchive || isTrash) && <col className="col-type" />}
                         <col className="col-date" />
-                        {(isArchive || isTrash) && <col className="col-sep" />}
-                        {!isArchive && !isTrash && <col className="col-expiration" />}
+                        <col className="col-sep" />
                         {!isArchive && !isTrash && <col className="col-status" />}
                         {(isArchive || isTrash) && <col className="col-archived" />}
                         <col className="col-action" />
@@ -347,16 +346,6 @@ export default function ContractServiceTable({
                     >
                         {employee.full_name || "\u2014"}
                     </button>
-
-                    {/* Expiration badge beside the name — same read-at-a-glance
-                        role the suspension highlight plays on the Employee page. */}
-                    {expiration.label && (
-                        <span
-                            className={`contract-expiration-badge ${expiration.status}`}
-                        >
-                            {expiration.label}
-                        </span>
-                    )}
                 </td>
 
                 {!isArchive && !isTrash && (
