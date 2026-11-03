@@ -1,15 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-<<<<<<< HEAD
-<<<<<<< HEAD
-import { ArrowLeft, Pencil, User, History, Award } from "lucide-react";
-=======
 import { ArrowLeft, Award, History, Pencil, User } from "lucide-react";
->>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
-=======
-import { ArrowLeft, Award, History, Pencil, User } from "lucide-react";
->>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
 
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
 import COSCertificateModal from "../components/COSCertificateModal";
@@ -64,34 +56,12 @@ const CIVIL_STATUS_OPTIONS = [
   { value: "Divorced", label: "Divorced" },
 ];
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-const CONTRACT_STATUS_OPTIONS = [
-  { value: "Job Order", label: "Job Order" },
-  { value: "Contract of Service", label: "Contract of Service" },
-];
-
-const SEPARATION_CAUSE_OPTIONS = [
-  { value: "Resignation", label: "Resignation" },
-  { value: "Did Not Renew Contract", label: "Did Not Renew Contract" },
-  { value: "Termination", label: "Termination" },
-];
-
 // Friendly names for the field-level errors the save endpoint can return.
 const FIELD_ERROR_LABELS = {
   tin_id: "TIN",
   civil_status: "Civil status",
   employment_status_name: "Status",
 };
-
-// The contract profile's own tabs — same bar and styling as the employee
-// profile, with the contract modules in place of service/suspension records.
-const CONTRACT_PROFILE_TABS = [
-  { key: "personal", label: "Personal Information", icon: User },
-  { key: "history", label: "Contract History", icon: History },
-  { key: "certificates", label: "Certificate History", icon: Award },
-];
 
 // A date input needs the plain YYYY-MM-DD part. Strings are sliced (never run
 // through a Date object, which can shift a date-only value by one day); a Date
@@ -109,9 +79,6 @@ function dateInputValue(value) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
->>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
-=======
->>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
 export default function ContractServiceProfile() {
   const navigate = useNavigate();
   const { employeeId } = useParams();
@@ -425,34 +392,6 @@ export default function ContractServiceProfile() {
     setPendingBoxEdit(null);
   };
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-  // Full Name is one display row backed by three inputs —
-  // edited and saved together.
-  // Columns the contract PUT accepts — always send the full record
-  // with just the edited field (or the three name parts) overridden.
-  const buildContractPayload = (overrides) => ({
-    first_name: employee.first_name || "",
-    middle_name: employee.middle_name || "",
-    last_name: employee.last_name || "",
-    sex: employee.sex || "",
-    date_of_birth: (employee.date_of_birth || "").slice(0, 10),
-    civil_status: employee.civil_status || "",
-    citizenship: employee.citizenship || "",
-    tin_id: employee.tin_id || "",
-    email: employee.email || "",
-    contact_number: employee.contact_number || "",
-    engagement_date: (employee.engagement_date || "").slice(0, 10),
-    separation_date: (employee.separation_date || "").slice(0, 10),
-    employment_status_name: employee.employment_status_name || "",
-    separation_cause: employee.separation_cause || "",
-    position: employee.position || "",
-    eligibility: employee.eligibility || "",
-    ...overrides,
-  });
-=======
-=======
->>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
   // While an editor is open, capture clicks anywhere on the page.
   // Clicks inside the open editor row are ignored; anything else
   // opens the "keep editing / discard" dialog instead of closing.
@@ -605,10 +544,6 @@ export default function ContractServiceProfile() {
       cancelFieldEdit();
     }
   };
-<<<<<<< HEAD
->>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
-=======
->>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
 
   /*
   =========================================================
@@ -978,14 +913,6 @@ export default function ContractServiceProfile() {
                 )}
               </EditableRow>
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-              <EditableRow readOnly label="Date of Birth" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                {isBoxEditing("personal") && personalDraft ? (
-                  <DatePicker name="date_of_birth" value={personalDraft.date_of_birth} onChange={(e) => setPersonalDraft((p) => ({ ...p, date_of_birth: e.target.value }))} allowClear />
-=======
-=======
->>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
               <EditableRow
                 readOnly={isHistorical}
                 label="Date of Birth"
@@ -1005,10 +932,6 @@ export default function ContractServiceProfile() {
                     onChange={handleDateDraftChange}
                     allowClear
                   />
-<<<<<<< HEAD
->>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
-=======
->>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
                 ) : (
                   displayDate("date_of_birth")
                 )}
@@ -1056,18 +979,6 @@ export default function ContractServiceProfile() {
 
               <InfoRow
                 label="Date Hired"
-<<<<<<< HEAD
-<<<<<<< HEAD
-                value={displayDate("engagement_date")}
-              />
-
-              <InfoRow
-                label="Date of Separation"
-                value={displayDate("separation_date")}
-              />
-=======
-=======
->>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
                 active={isFieldActive("engagement_date")}
                 saving={savingField}
                 onActivate={() =>
@@ -1111,10 +1022,6 @@ export default function ContractServiceProfile() {
                   displayDate("separation_date")
                 )}
               </InfoRow>
-<<<<<<< HEAD
->>>>>>> b63027ecf949d18ad4ca1b1ab38f3ad76986cb98
-=======
->>>>>>> d788758d3d783f9c34993cf2cfd7115654420c09
 
               <InfoRow
                 label="Status"
