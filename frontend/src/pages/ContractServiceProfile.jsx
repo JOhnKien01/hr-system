@@ -39,6 +39,7 @@ import { archiveEmployee, getEmployeeHistoricalRecord } from "../api/recordState
 
 import "../styles/pages/EmployeeProfile.css";
 import "../styles/pages/ContractServiceProfile.css";
+import "../styles/components/ServiceRecordTable.css";
 
 // The contract profile's own tabs.
 const CONTRACT_PROFILE_TABS = [
@@ -1035,7 +1036,10 @@ export default function ContractServiceProfile() {
               CONTRACT INFORMATION
           ================================================= */}
 
-            <InfoCard title="Contract Information">
+            <InfoCard
+              title="Contract Information"
+              className="personal-info-card"
+            >
               <InfoRow
                 label="Contract ID Number"
                 value={employee.contract_information_id || employee.employee_id}
@@ -1165,10 +1169,13 @@ export default function ContractServiceProfile() {
         {activeTab === "history" && (
           <div className="personal-info-content">
             <InfoCard title="Contract History">
-              <div className="contract-history-table-wrapper">
-                <table className="contract-history-table">
+              <div className="service-table-wrapper contract-history-table-wrapper">
+                <table className="service-table contract-history-table">
                   <thead>
                     <tr>
+                      <th scope="col" className="contract-history-number-column">
+                        No.
+                      </th>
                       <th scope="col">Date Hired</th>
                       <th scope="col">Date of Separation / End of Contract</th>
                       <th scope="col">Reason / Remarks</th>
@@ -1176,6 +1183,9 @@ export default function ContractServiceProfile() {
                   </thead>
                   <tbody>
                     <tr>
+                      <td className="service-select-cell contract-history-number-column">
+                        <span className="service-row-number">1</span>
+                      </td>
                       <td>{displayDate("engagement_date")}</td>
                       <td>
                         {employee.separation_date

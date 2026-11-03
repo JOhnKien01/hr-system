@@ -1408,6 +1408,8 @@
 ========================================================= */
 
 .profile-grid .info-card-header {
+    min-height: 60px;
+
     padding: 14px 22px;
 
     background: linear-gradient(
@@ -1417,6 +1419,11 @@
     );
 
     border-bottom: 2px solid var(--primary-color);
+}
+
+.profile-grid .info-card-body {
+    padding-right: 22px;
+    padding-left: 22px;
 }
 
 .profile-grid .info-card-header h3 {
