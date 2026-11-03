@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { X, AlertCircle } from "lucide-react";
+import { X, AlertCircle, ChevronDown } from "lucide-react";
 import { cleanDisplayLabel } from "../utils/display";
 import "../styles/components/Addform.css";
 
@@ -44,6 +44,10 @@ export function ComboField({
   wrapperStyle,
   required,
   readOnly = true,
+  // Opt-in: render a chevron on the right edge so the field reads as a
+  // dropdown at a glance. Off by default because some layouts place their
+  // own trailing affordance in that corner.
+  showChevron = false,
   // Opt-in: smooth-scroll the open dropdown into view. Only needed
   // where the list renders IN FLOW below the input (e.g. the Promote
   // modal) so the user can see every option; skipped by default
@@ -150,7 +154,9 @@ export function ComboField({
 
   return (
     <div
-      className={`field combo-field${error ? " field-invalid" : ""}`}
+      className={`field combo-field${error ? " field-invalid" : ""}${
+        query ? " has-value" : ""
+      }`}
       style={wrapperStyle}
       ref={wrapperRef}
     >
@@ -180,6 +186,19 @@ export function ComboField({
           <X size={14} />
         </button>
       )}
+
+      {showChevron && !query && (
+        <button
+          type="button"
+          className={`combo-chevron${isOpen ? " open" : ""}`}
+          onClick={() => setIsOpen((previous) => !previous)}
+          aria-label={`Toggle ${label} options`}
+          aria-expanded={isOpen}
+        >
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+      )}
+
       {error && (
         <span className="field-error-icon" tabIndex={0}>
           <AlertCircle size={16} />

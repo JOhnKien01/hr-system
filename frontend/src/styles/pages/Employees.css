@@ -46,6 +46,19 @@
 }
 
 /* ==========================================
+   LOADING STATE
+
+   The Plantilla loader fills the same content
+   area the table occupies (flex: 1), so it
+   matches the Contract of Service loading
+   container's width and height.
+========================================== */
+
+.employees-page > .page-loader {
+  flex: 1 1 auto;
+}
+
+/* ==========================================
    PAGE TITLE + TOTAL COUNT
 ========================================== */
 

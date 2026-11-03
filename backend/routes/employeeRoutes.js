@@ -55,6 +55,11 @@ router.get('/employees/official', employeeController.getAllOfficialEmployees);
 router.get('/employees/contract', employeeController.getAllContractEmployees);
 router.get('/employees/contract/:id', employeeController.getContractEmployeeById);
 router.put('/employees/contract/:id', updateContractEmployeeRules, handleValidationErrors, employeeController.updateContractEmployee);
+// Manage Contract — renew or record a non-renewal (decision validated per
+// action in the controller, since the required fields differ).
+router.post('/employees/contract/:id/decision', employeeIdParams, handleValidationErrors, employeeController.updateContractDecision);
+// Contract History tab — renewal / non-renewal entries for this record.
+router.get('/employees/contract/:id/history', employeeIdParams, handleValidationErrors, employeeController.getContractHistory);
 router.get('/employees', employeeController.getAllEmployees);
 router.post('/employees', createEmployeeRules, handleValidationErrors, employeeController.createEmployee);
 router.post('/employees/bulk', bulkCreateEmployeesRules, handleValidationErrors, employeeController.bulkCreateEmployees);

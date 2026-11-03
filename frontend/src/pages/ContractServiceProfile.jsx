@@ -5,6 +5,7 @@ import { ArrowLeft, Award, History, Pencil, User } from "lucide-react";
 
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
 import COSCertificateModal from "../components/COSCertificateModal";
+import ManageContractModal from "../components/ManageContractModal";
 import ProfileTabs from "../components/ProfileTabs";
 import CertificateHistory from "../components/CertificateHistory";
 import InfoCard from "../components/InfoCard";
@@ -16,12 +17,11 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import HistoricalRecordBanner from "../components/HistoricalRecordBanner";
 
 import DatePicker from "../components/DatePicker";
-import SexRadio from "../components/SexRadio";
-import AutoGrowTextarea from "../components/AutoGrowTextarea";
-import { ComboField } from "../components/FormFields";
+import PersonalInfoForm from "../components/PersonalInfoForm";
 import ExportPreviewModal from "../components/ExportPreviewModal";
-import { formatDisplayDate } from "../utils/date";
-import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
+import { formatDisplayDate, formatInstantDate } from "../utils/date";
+import { dateInputValue } from "../utils/dateInput";
+import { formatTinDisplay, normalizeTin } from "../utils/tin";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
   contractExportRecord,
@@ -32,6 +32,7 @@ import {
 
 import {
   getContractEmployeeById,
+  getContractHistory,
   updateContractEmployee,
 } from "../api/contractApi";
 import { deleteEmployee } from "../api/employeeApi";
@@ -47,14 +48,101 @@ const CONTRACT_PROFILE_TABS = [
   { key: "certificates", label: "Certificate History", icon: Award },
 ];
 
-// Fixed dropdown options (same values the old contract form offered).
-const CIVIL_STATUS_OPTIONS = [
-  { value: "Single", label: "Single" },
-  { value: "Married", label: "Married" },
-  { value: "Widowed", label: "Widowed" },
-  { value: "Separated", label: "Separated" },
-  { value: "Divorced", label: "Divorced" },
+// Personal Information fields this record edits, in display order. Keys match
+// the PUT /employees/contract/:id payload (tin_id / civil_status / citizenship).
+const CONTRACT_PERSONAL_FIELDS = [
+  "first_name",
+  "middle_name",
+  "last_name",
+  "sex",
+  "date_of_birth",
+  "civil_status",
+  "citizenship",
+  "tin_id",
+  "eligibility",
 ];
+
+// Server field names → this form's draft keys, so a validation failure lands
+// beside the input that caused it.
+const CONTRACT_SERVER_FIELD_MAP = {
+  first_name: "first_name",
+  middle_name: "middle_name",
+  last_name: "last_name",
+  sex: "sex",
+  date_of_birth: "date_of_birth",
+  civil_status: "civil_status",
+  citizenship: "citizenship",
+  tin_id: "tin_id",
+  tin_number: "tin_id",
+  eligibility: "eligibility",
+};
+
+function mapContractServerErrors(fields = {}) {
+  const mapped = {};
+
+  for (const [key, message] of Object.entries(fields)) {
+    const target = CONTRACT_SERVER_FIELD_MAP[key];
+    if (target) mapped[target] = String(message);
+  }
+
+  return mapped;
+}
+
+// Human labels for the per-field save toast.
+const FIELD_ERROR_LABELS = {
+  first_name: "First name",
+  middle_name: "Middle name",
+  last_name: "Last name",
+  sex: "Sex",
+  date_of_birth: "Date of Birth",
+  civil_status: "Civil status",
+  citizenship: "Citizenship",
+  tin_id: "TIN ID",
+  eligibility: "Eligibility",
+  engagement_date: "Date hired",
+  separation_date: "Date of separation",
+};
+
+// Contract History tab — how an audit_log action reads in the table.
+function contractEventLabel(action) {
+  const text = String(action || "");
+
+  if (text.startsWith("renewed")) return "Renewed";
+  if (text.includes("not renewed") || text.includes("automatically separated")) {
+    return "Not renewed";
+  }
+  if (text.startsWith("archived")) return "Archived";
+  if (text.startsWith("updated")) return "Updated";
+  if (text.startsWith("created") || text.startsWith("added")) return "Created";
+
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "Event";
+}
+
+function contractEventTone(action) {
+  const label = contractEventLabel(action).toLowerCase();
+
+  if (label === "renewed") return "renewed";
+  if (label === "not renewed" || label === "archived") return "ended";
+
+  return "updated";
+}
+
+// "October 31, 2026 · 09:15 AM" in Philippine time; unknown values stay
+// honest instead of guessing.
+function formatContractEventStamp(value) {
+  if (!value) return "—";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+
+  const time = date.toLocaleTimeString("en-US", {
+    timeZone: "Asia/Manila",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  return `${formatInstantDate(value)} · ${time}`;
+}
 
 export default function ContractServiceProfile() {
   const navigate = useNavigate();
@@ -108,6 +196,49 @@ export default function ContractServiceProfile() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadContractEmployee();
   }, [loadContractEmployee]);
+
+  // Contract History tab — the renew / do-not-renew entries recorded for this
+  // contract, loaded when the tab opens and after every saved decision.
+  const [contractEvents, setContractEvents] = useState([]);
+  const [contractHistoryLoading, setContractHistoryLoading] = useState(false);
+  const [contractHistoryError, setContractHistoryError] = useState(null);
+
+  const loadContractHistory = useCallback(async () => {
+    setContractHistoryLoading(true);
+
+    try {
+      const events = await getContractHistory(employeeId);
+      setContractEvents(events);
+      setContractHistoryError(null);
+    } catch (err) {
+      setContractHistoryError(err.message);
+    } finally {
+      setContractHistoryLoading(false);
+    }
+  }, [employeeId]);
+
+  const handleManageContractComplete = useCallback(
+    async (decision) => {
+      // "Do Not Renew" archives the record immediately, so it is gone from the
+      // active list — open the Archive, the same destination the Archive
+      // action's flow belongs to.
+      if (decision === "do_not_renew") {
+        navigate("/archive");
+        return;
+      }
+
+      // Renewal: re-read the record (new dates / type) and its history so the
+      // profile and Contract History show exactly what was stored.
+      await Promise.all([loadContractEmployee(), loadContractHistory()]);
+    },
+    [loadContractEmployee, loadContractHistory, navigate],
+  );
+
+  useEffect(() => {
+    if (activeTab !== "history") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadContractHistory();
+  }, [activeTab, loadContractHistory]);
   // Which field is being edited right now — or null when no
   // editor is open.
   const [activeField, setActiveField] = useState(null);
@@ -221,6 +352,8 @@ export default function ContractServiceProfile() {
   const [editingBox, setEditingBox] = useState(null); // 'personal' | 'contract' | 'contact' | null
   const [savingBox, setSavingBox] = useState(false);
   const [personalDraft, setPersonalDraft] = useState(null);
+  // Per-field messages shown beneath the Personal Information controls.
+  const [personalErrors, setPersonalErrors] = useState({});
   const [contactDraft, setContactDraft] = useState(null);
   const [pendingBoxEdit, setPendingBoxEdit] = useState(null);
   const [showBoxDiscardDialog, setShowBoxDiscardDialog] = useState(false);
@@ -230,6 +363,7 @@ export default function ContractServiceProfile() {
     setEditingBox(null);
     setSavingBox(false);
     setPersonalDraft(null);
+    setPersonalErrors({});
     setContactDraft(null);
     setShowBoxDiscardDialog(false);
     setPendingBoxEdit(null);
@@ -246,6 +380,7 @@ export default function ContractServiceProfile() {
         sex: employee.sex || "",
         date_of_birth: (employee.date_of_birth || "").slice(0, 10),
         civil_status: employee.civil_status || "",
+        citizenship: employee.citizenship || "",
         tin_id: employee.tin_id || "",
         eligibility: employee.eligibility || "",
       };
@@ -271,6 +406,7 @@ export default function ContractServiceProfile() {
         sex: employee.sex || "",
         date_of_birth: (employee.date_of_birth || "").slice(0, 10),
         civil_status: employee.civil_status || "",
+        citizenship: employee.citizenship || "",
         tin_id: employee.tin_id || "",
         eligibility: employee.eligibility || "",
       });
@@ -294,7 +430,8 @@ export default function ContractServiceProfile() {
     if (editingBox && editingBox !== box) {
       setEditingBox(null);
       setPersonalDraft(null);
-        setContactDraft(null);
+      setPersonalErrors({});
+      setContactDraft(null);
     }
     startBoxEdit(box);
   };
@@ -302,11 +439,40 @@ export default function ContractServiceProfile() {
   const handleBoxCancel = () => {
     setEditingBox(null);
     setPersonalDraft(null);
+    setPersonalErrors({});
     setContactDraft(null);
+  };
+
+  // One draft update + clearing that field's message as soon as it changes.
+  const updatePersonalField = (field, value) => {
+    setPersonalDraft((previous) =>
+      previous ? { ...previous, [field]: value } : previous,
+    );
+    setPersonalErrors((previous) =>
+      previous[field] ? { ...previous, [field]: "" } : previous,
+    );
   };
 
   const handleBoxSave = async (box) => {
     if (savingBox || !employee) return;
+
+    if (box === "personal" && personalDraft) {
+      // The same required-name rule the backend enforces, surfaced inline.
+      const fieldErrors = {};
+      if (!personalDraft.first_name?.trim()) {
+        fieldErrors.first_name = "First name is required.";
+      }
+      if (!personalDraft.last_name?.trim()) {
+        fieldErrors.last_name = "Last name is required.";
+      }
+      if (Object.keys(fieldErrors).length) {
+        setPersonalErrors(fieldErrors);
+        showError("First name and last name are required.", { key: "contract-save" });
+        return;
+      }
+    }
+
+    setPersonalErrors({});
     setSavingBox(true);
     let saved = false;
     try {
@@ -317,8 +483,9 @@ export default function ContractServiceProfile() {
           middle_name: personalDraft.middle_name,
           last_name: personalDraft.last_name,
           sex: personalDraft.sex,
-          date_of_birth: personalDraft.date_of_birth,
+          date_of_birth: personalDraft.date_of_birth || "",
           civil_status: personalDraft.civil_status,
+          citizenship: personalDraft.citizenship,
           tin_id: normalizeTin(personalDraft.tin_id),
           eligibility: personalDraft.eligibility,
         };
@@ -337,14 +504,20 @@ export default function ContractServiceProfile() {
 
       setEditingBox(null);
       setPersonalDraft(null);
-        setContactDraft(null);
+      setPersonalErrors({});
+      setContactDraft(null);
       showSuccess("Contract of Service information updated successfully.", { key: "contract-save" });
     } catch (err) {
       if (saved) {
         showWarning("Contract of Service information was saved, but the profile could not be refreshed.", { key: "contract-save" });
       } else if (err.fields) {
-        const firstField = Object.keys(err.fields)[0];
-        const firstMessage = firstField ? `${firstField}: ${err.fields[firstField]}` : "";
+        const fieldErrors =
+          box === "personal" ? mapContractServerErrors(err.fields) : {};
+        if (box === "personal") setPersonalErrors(fieldErrors);
+        const firstField = Object.keys(fieldErrors)[0];
+        const firstMessage = firstField
+          ? `${FIELD_ERROR_LABELS[firstField] || firstField}: ${fieldErrors[firstField]}`
+          : "";
         showError(`Could not update Contract of Service information: ${firstMessage || "Please try again."}`, { key: "contract-save" });
       } else {
         showError("Could not update Contract of Service information. Please try again.", { key: "contract-save" });
@@ -360,6 +533,7 @@ export default function ContractServiceProfile() {
     setPendingBoxEdit(null);
     setEditingBox(null);
     setPersonalDraft(null);
+    setPersonalErrors({});
     setContactDraft(null);
     if (next) startBoxEdit(next);
   };
@@ -462,17 +636,6 @@ export default function ContractServiceProfile() {
     }
   };
 
-  // SexRadio fires onSelect(name, value) — map it into the draft.
-  const handleSexDraftSelect = (name, value) => {
-    setFieldDraft(value);
-  };
-
-  // ComboField fires onSelect(name, value); the draft just carries
-  // the selected value.
-  const handleComboDraftSelect = (name, value) => {
-    setFieldDraft(value);
-  };
-
   // DatePicker fires onChange({ target: { name, value } }).
   const handleDateDraftChange = (e) => {
     setFieldDraft(e.target.value);
@@ -550,6 +713,9 @@ export default function ContractServiceProfile() {
   ========================================================== */
 
   const [certificateValues, setCertificateValues] = useState(null);
+
+  // Manage Contract modal (renew / do not renew) — active records only.
+  const [showManageContract, setShowManageContract] = useState(false);
 
   const handleGenerateCertificate = () => {
     if (!employee) {
@@ -814,6 +980,7 @@ export default function ContractServiceProfile() {
           historical={isHistorical}
           onGenerateCertificate={handleGenerateCertificate}
           onOpenExport={() => setShowExportPreview(true)}
+          onManageContract={() => setShowManageContract(true)}
           onArchive={handleArchive}
           onDelete={handleDelete}
           onBack={() => navigate("/contract-of-service")}
@@ -842,6 +1009,7 @@ export default function ContractServiceProfile() {
 
             <InfoCard
               title="Personal Information"
+              className="personal-info-card"
               actions={
                 !isHistorical && (
                   isBoxEditing("personal") ? (
@@ -861,82 +1029,44 @@ export default function ContractServiceProfile() {
                 )
               }
             >
-              <EditableRow readOnly label="Full Name" hideActions active={isBoxEditing("personal")} saving={savingBox} hideLabelWhenEditing>
-                {isBoxEditing("personal") && personalDraft ? (
-                  <div className="editable-name-inputs">
-                    <label className="editable-name-field">
-                      <span className="editable-name-label">First Name</span>
-                      <input name="first_name" value={personalDraft.first_name} onChange={(e) => setPersonalDraft((p) => ({ ...p, first_name: e.target.value }))} aria-label="First name" />
-                    </label>
-                    <label className="editable-name-field">
-                      <span className="editable-name-label">Middle Name</span>
-                      <input name="middle_name" value={personalDraft.middle_name} onChange={(e) => setPersonalDraft((p) => ({ ...p, middle_name: e.target.value }))} aria-label="Middle name" />
-                    </label>
-                    <label className="editable-name-field">
-                      <span className="editable-name-label">Last Name</span>
-                      <input name="last_name" value={personalDraft.last_name} onChange={(e) => setPersonalDraft((p) => ({ ...p, last_name: e.target.value }))} aria-label="Last name" />
-                    </label>
-                  </div>
-                ) : (
-                  fullName || <NotSpecified />
-                )}
-              </EditableRow>
+              {isBoxEditing("personal") && personalDraft ? (
+                <PersonalInfoForm
+                  values={personalDraft}
+                  onChange={updatePersonalField}
+                  errors={personalErrors}
+                  fields={CONTRACT_PERSONAL_FIELDS}
+                />
+              ) : (
+                <>
+                  <EditableRow readOnly label="Full Name">
+                    {fullName || <NotSpecified />}
+                  </EditableRow>
 
-              <EditableRow readOnly label="Sex" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                {isBoxEditing("personal") && personalDraft ? (
-                  <SexRadio name="sex" value={personalDraft.sex} onSelect={(n, v) => setPersonalDraft((p) => ({ ...p, sex: v }))} />
-                ) : (
-                  displayValue("sex")
-                )}
-              </EditableRow>
+                  <EditableRow readOnly label="Sex">
+                    {displayValue("sex")}
+                  </EditableRow>
 
-              <EditableRow
-                readOnly={isHistorical}
-                label="Date of Birth"
-                active={isFieldActive("date_of_birth")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("date_of_birth", dateInputValue(employee.date_of_birth))
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("date_of_birth") ? (
-                  <DatePicker
-                    name="date_of_birth"
-                    value={fieldDraft}
-                    onChange={handleDateDraftChange}
-                    allowClear
-                  />
-                ) : (
-                  displayDate("date_of_birth")
-                )}
-              </EditableRow>
+                  <EditableRow readOnly label="Date of Birth">
+                    {displayDate("date_of_birth")}
+                  </EditableRow>
 
-              <EditableRow readOnly label="Civil Status" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                {isBoxEditing("personal") && personalDraft ? (
-                  <ComboField label="Civil Status" name="civil_status" value={personalDraft.civil_status} onSelect={(n, v) => setPersonalDraft((p) => ({ ...p, civil_status: v }))} options={CIVIL_STATUS_OPTIONS} />
-                ) : (
-                  displayValue("civil_status")
-                )}
-              </EditableRow>
+                  <EditableRow readOnly label="Civil Status">
+                    {displayValue("civil_status")}
+                  </EditableRow>
 
-              <EditableRow readOnly label="TIN ID" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                {isBoxEditing("personal") && personalDraft ? (
-                  <input type="text" value={personalDraft.tin_id} onChange={(e) => setPersonalDraft((p) => ({ ...p, tin_id: formatTinInput(e.target.value) }))} inputMode="numeric" maxLength={TIN_MAX_DIGITS + 4} placeholder="Enter TIN ID" />
-                ) : (
-                  displayTin()
-                )}
-              </EditableRow>
+                  <EditableRow readOnly label="Citizenship">
+                    {displayValue("citizenship")}
+                  </EditableRow>
 
-              <EditableRow readOnly label="Eligibility" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                {isBoxEditing("personal") && personalDraft ? (
-                  <AutoGrowTextarea value={personalDraft.eligibility} onChange={(e) => setPersonalDraft((p) => ({ ...p, eligibility: e.target.value }))} placeholder="Enter eligibility" />
-                ) : (
-                  displayValue("eligibility")
-                )}
-              </EditableRow>
+                  <EditableRow readOnly label="TIN ID">
+                    {displayTin()}
+                  </EditableRow>
+
+                  <EditableRow readOnly label="Eligibility">
+                    {displayValue("eligibility")}
+                  </EditableRow>
+                </>
+              )}
             </InfoCard>
 
           {/* =================================================
@@ -1091,6 +1221,55 @@ export default function ContractServiceProfile() {
                 </table>
               </div>
             </InfoCard>
+
+            {/* =================================================
+                CONTRACT ACTIONS — every renewal / non-renewal
+                recorded for this contract, newest first.
+            ================================================= */}
+
+            <InfoCard title="Contract Actions">
+              {contractHistoryLoading ? (
+                <p className="contract-history-empty">Loading contract actions…</p>
+              ) : contractHistoryError ? (
+                <p className="contract-history-empty">
+                  Could not load contract actions: {contractHistoryError}
+                </p>
+              ) : contractEvents.length === 0 ? (
+                <p className="contract-history-empty">
+                  No contract actions recorded yet. Renewing or not renewing this
+                  contract adds an entry here.
+                </p>
+              ) : (
+                <div className="contract-history-table-wrapper">
+                  <table className="contract-history-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Date &amp; Time</th>
+                        <th scope="col">Event</th>
+                        <th scope="col">Details</th>
+                        <th scope="col">Recorded By</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {contractEvents.map((event) => (
+                        <tr key={event.history_id}>
+                          <td>{formatContractEventStamp(event.created_at)}</td>
+                          <td>
+                            <span
+                              className={`contract-history-event ${contractEventTone(event.action)}`}
+                            >
+                              {contractEventLabel(event.action)}
+                            </span>
+                          </td>
+                          <td>{event.new_value || event.old_value || "—"}</td>
+                          <td>{event.performed_by || "System"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </InfoCard>
           </div>
         )}
 
@@ -1183,6 +1362,20 @@ export default function ContractServiceProfile() {
       {/* =====================================================
           CERTIFICATE OF SERVICE MODAL
       ====================================================== */}
+
+      {/* =====================================================
+          MANAGE CONTRACT MODAL — renew the contract or record a
+          non-renewal; both save to contract_information and add a
+          Contract History entry.
+      ====================================================== */}
+
+      {showManageContract && (
+        <ManageContractModal
+          employee={employee}
+          onClose={() => setShowManageContract(false)}
+          onComplete={handleManageContractComplete}
+        />
+      )}
 
       {certificateValues && (
         <COSCertificateModal

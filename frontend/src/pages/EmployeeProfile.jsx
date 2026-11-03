@@ -66,21 +66,53 @@ import "../styles/pages/EmployeeProfile.css";
 import DatePicker from "../components/DatePicker";
 import SexRadio from "../components/SexRadio";
 import { ComboField } from "../components/FormFields";
+import PersonalInfoForm from "../components/PersonalInfoForm";
+import {
+  CIVIL_STATUS_OPTIONS,
+  CITIZENSHIP_OPTIONS,
+} from "../utils/profileOptions";
 
-// Fixed dropdown options matching the Employee Add Form.
-const CIVIL_STATUS_OPTIONS = [
-  { value: "Single", label: "Single" },
-  { value: "Married", label: "Married" },
-  { value: "Widowed", label: "Widowed" },
-  { value: "Separated", label: "Separated" },
-  { value: "Divorced", label: "Divorced" },
+// Personal Information fields this record edits, in display order. Keys match
+// the PUT /employees/:id payload.
+const EMPLOYEE_PERSONAL_FIELDS = [
+  "first_name",
+  "middle_name",
+  "last_name",
+  "sex",
+  "date_of_birth",
+  "civil_status_code",
+  "citizenship_code",
+  "tin",
+  "eligibility",
 ];
 
-const CITIZENSHIP_OPTIONS = [
-  { value: "Filipino", label: "Filipino" },
-  { value: "Dual Citizenship", label: "Dual Citizenship" },
-  { value: "Foreign National", label: "Foreign National" },
-];
+// Backend field names → this form's draft keys, so a server validation
+// failure lands beside the input that caused it.
+const PERSONAL_SERVER_FIELD_MAP = {
+  first_name: "first_name",
+  middle_name: "middle_name",
+  last_name: "last_name",
+  sex: "sex",
+  date_of_birth: "date_of_birth",
+  civil_status: "civil_status_code",
+  civil_status_code: "civil_status_code",
+  citizenship: "citizenship_code",
+  citizenship_code: "citizenship_code",
+  tin: "tin",
+  tin_number: "tin",
+  eligibility: "eligibility",
+};
+
+function mapPersonalServerErrors(fields = {}) {
+  const mapped = {};
+
+  for (const [key, message] of Object.entries(fields)) {
+    const target = PERSONAL_SERVER_FIELD_MAP[key];
+    if (target) mapped[target] = String(message);
+  }
+
+  return mapped;
+}
 
 
 
@@ -629,6 +661,8 @@ const [promoting, setPromoting] = useState(false);
   const [editingBox, setEditingBox] = useState(null); // 'personal' | 'contact' | null
   const [savingBox, setSavingBox] = useState(false);
   const [personalDraft, setPersonalDraft] = useState(null);
+  // Per-field messages shown beneath the Personal Information controls.
+  const [personalErrors, setPersonalErrors] = useState({});
   const [contactDraft, setContactDraft] = useState(null);
   const [pendingBoxEdit, setPendingBoxEdit] = useState(null); // box waiting for discard confirmation
   const [showBoxDiscardDialog, setShowBoxDiscardDialog] = useState(false);
@@ -639,6 +673,7 @@ const [promoting, setPromoting] = useState(false);
     setEditingBox(null);
     setSavingBox(false);
     setPersonalDraft(null);
+    setPersonalErrors({});
     setContactDraft(null);
     setShowBoxDiscardDialog(false);
     setPendingBoxEdit(null);
@@ -677,6 +712,7 @@ const [promoting, setPromoting] = useState(false);
   };
 
   const startBoxEdit = (box) => {
+    setPersonalErrors({});
     if (box === "personal") {
       setPersonalDraft({
         first_name: personalData.first_name || "",
@@ -723,17 +759,39 @@ const [promoting, setPromoting] = useState(false);
   const handleBoxCancel = () => {
     setEditingBox(null);
     setPersonalDraft(null);
+    setPersonalErrors({});
     setContactDraft(null);
+  };
+
+  // One draft update + clearing that field's message as soon as it changes.
+  const updatePersonalField = (field, value) => {
+    setPersonalDraft((previous) =>
+      previous ? { ...previous, [field]: value } : previous,
+    );
+    setPersonalErrors((previous) =>
+      previous[field] ? { ...previous, [field]: "" } : previous,
+    );
   };
 
   const handleBoxSave = async (box) => {
     if (savingBox) return;
     if (box === "personal" && personalDraft) {
-      if (!personalDraft.first_name?.trim() || !personalDraft.last_name?.trim()) {
+      // Same rule as before (first + last name required), now surfaced under
+      // the offending inputs instead of only in a toast.
+      const fieldErrors = {};
+      if (!personalDraft.first_name?.trim()) {
+        fieldErrors.first_name = "First name is required.";
+      }
+      if (!personalDraft.last_name?.trim()) {
+        fieldErrors.last_name = "Last name is required.";
+      }
+      if (Object.keys(fieldErrors).length) {
+        setPersonalErrors(fieldErrors);
         showError("First name and last name are required.", { key: "employee-save" });
         return;
       }
     }
+    setPersonalErrors({});
     setSavingBox(true);
     let saved = false;
     try {
@@ -794,14 +852,18 @@ const [promoting, setPromoting] = useState(false);
 
       setEditingBox(null);
       setPersonalDraft(null);
+      setPersonalErrors({});
       setContactDraft(null);
       showSuccess("Employee information updated successfully.", { key: "employee-save" });
     } catch (err) {
       if (saved) {
         showWarning("Employee information was saved, but the profile could not be refreshed.", { key: "employee-save" });
       } else if (err.fields) {
-        const firstField = Object.keys(err.fields)[0];
-        const firstMessage = firstField ? `${firstField}: ${err.fields[firstField]}` : "";
+        const fieldErrors =
+          box === "personal" ? mapPersonalServerErrors(err.fields) : {};
+        if (box === "personal") setPersonalErrors(fieldErrors);
+        const firstField = Object.keys(fieldErrors)[0];
+        const firstMessage = firstField ? `${firstField}: ${fieldErrors[firstField]}` : "";
         showError(`Could not update employee information: ${firstMessage || "Please try again."}`, { key: "employee-save" });
       } else {
         showError("Could not update employee information. Please try again.", { key: "employee-save" });
@@ -1505,6 +1567,9 @@ const [promoting, setPromoting] = useState(false);
 
             <InfoCard
               title="Personal Information"
+              className={`personal-info-card${
+                isBoxEditing("personal") ? " is-editing" : ""
+              }`}
               actions={
                 !isHistorical && (
                   isBoxEditing("personal") ? (
@@ -1539,6 +1604,15 @@ const [promoting, setPromoting] = useState(false);
                 )
               }
             >
+              {isBoxEditing("personal") && personalDraft ? (
+                <PersonalInfoForm
+                  values={personalDraft}
+                  onChange={updatePersonalField}
+                  errors={personalErrors}
+                  fields={EMPLOYEE_PERSONAL_FIELDS}
+                />
+              ) : (
+                <>
               <EditableRow
                 readOnly
                 label="Full Name"
@@ -1681,6 +1755,8 @@ const [promoting, setPromoting] = useState(false);
                   employee.eligibility
                 )}
               </EditableRow>
+                </>
+              )}
             </InfoCard>
 
             {/* =================================================
