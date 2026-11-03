@@ -197,6 +197,12 @@ const [promoting, setPromoting] = useState(false);
   const [error, setError] = useState(null);
 
   const [serviceRecords, setServiceRecords] = useState(null);
+  const [openAddServiceRecord, setOpenAddServiceRecord] = useState(false);
+
+  const handleAddServiceRecord = () => {
+    setActiveTab("history");
+    setOpenAddServiceRecord(true);
+  };
 
   // The Service Record form's details — the values the HR officer may edit
   // in the export preview before the form is written.
@@ -1538,6 +1544,7 @@ const [promoting, setPromoting] = useState(false);
           onOpenExport={setExportTarget}
           actionsDisabled={Boolean(editingBox)}
           promoteDisabled={serviceRecords !== null && serviceRecords.length === 0}
+          onAddServiceRecord={handleAddServiceRecord}
         />
 
         {/* =================================================
@@ -1935,6 +1942,8 @@ const [promoting, setPromoting] = useState(false);
             onUpdated={() => setRefreshKey((k) => k + 1)}
             onGoToSuspensions={() => setActiveTab("suspension")}
             readOnly={isHistorical}
+            openAdd={openAddServiceRecord}
+            onAddOpened={() => setOpenAddServiceRecord(false)}
           />
         )}
 

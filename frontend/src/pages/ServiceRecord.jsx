@@ -15,6 +15,8 @@ export default function ServiceRecord({
   onGoToSuspensions,
   // Archived/trashed profiles show the stored ledger without write actions.
   readOnly = false,
+  openAdd = false,
+  onAddOpened,
 }) {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -38,6 +40,13 @@ export default function ServiceRecord({
     if (!employeeId) return;
     loadRecords(employeeId);
   }, [employeeId, refreshKey, loadRecords]);
+
+  useEffect(() => {
+    if (openAdd && !readOnly) {
+      setShowPreviousServiceForm(true);
+      onAddOpened?.();
+    }
+  }, [openAdd, readOnly, onAddOpened]);
 
   // Table edits (designation/status/salary of the current record) change the
   // employee's current appointment details too, so the Personal Information
