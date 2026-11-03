@@ -76,7 +76,7 @@
 
   margin: 0 0 4px;
 
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -98,10 +98,10 @@
 .history-page-title {
   margin: 0;
 
-  font-size: 21px;
-  font-weight: 700;
+  font-size: var(--font-size-page-title);
+  font-weight: var(--font-weight-bold);
   letter-spacing: -0.015em;
-  line-height: 1.2;
+  line-height: var(--line-height-tight);
 
   color: var(--text-primary);
 }
@@ -131,8 +131,8 @@
   border: 1px solid transparent;
   border-radius: 6px;
 
-  font-family: Arial, sans-serif;
-  font-size: 12.5px;
+  font-family: var(--font-family-base);
+  font-size: 12px;
   font-weight: 600;
 
   white-space: nowrap;
@@ -264,7 +264,7 @@
 }
 
 .history-metric-label {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -357,7 +357,7 @@
 
   color: var(--text-primary);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 13px;
 }
 
@@ -419,8 +419,8 @@
 
   color: var(--text-secondary);
 
-  font-family: Arial, sans-serif;
-  font-size: 12.5px;
+  font-family: var(--font-family-base);
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -475,7 +475,7 @@
 
   color: var(--text-secondary);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 13px;
   font-weight: 600;
 
@@ -528,7 +528,7 @@
 
   color: var(--text-muted);
 
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
 
   font-variant-numeric: tabular-nums;
@@ -562,7 +562,7 @@
 
   color: var(--text-secondary);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 12px;
   font-weight: 600;
 
@@ -783,7 +783,7 @@
   background: transparent;
 
   color: inherit;
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   text-align: left;
 
   cursor: pointer;
@@ -848,7 +848,7 @@
 }
 
 .history-record-title {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.35;
 
@@ -856,7 +856,7 @@
 }
 
 .history-record-summary {
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.5;
 
   color: var(--text-secondary);
@@ -894,7 +894,7 @@
 }
 
 .history-party-name {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
 
   color: var(--text-primary);
@@ -915,7 +915,7 @@
 }
 
 .history-record-clock {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
 
   font-variant-numeric: tabular-nums;
@@ -1011,7 +1011,7 @@
 .history-detail-item dd {
   margin: 0;
 
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.45;
 
@@ -1050,7 +1050,7 @@
 
   color: var(--text-secondary);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 11px;
 }
 
@@ -1074,7 +1074,7 @@
 .history-detail-value-text {
   margin: 0;
 
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.55;
 
   white-space: pre-wrap;
@@ -1103,8 +1103,8 @@
 
 /* Monospace code value for recorded action. */
 .history-detail-code {
-  font-family: Arial, sans-serif;
-  font-size: 11.5px;
+  font-family: var(--font-family-base);
+  font-size: 12px;
   font-weight: 500;
 
   color: var(--text-secondary);
@@ -1140,7 +1140,7 @@
 .history-detail-narrative {
   margin: 0;
 
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.6;
 
   color: var(--text-primary);
@@ -1205,7 +1205,7 @@
   border-radius: 4px;
   font-size: 11px;
   font-weight: 700;
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
 }
 
 .history-method-post {
@@ -1282,7 +1282,7 @@
 }
 
 .history-flag-method {
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   letter-spacing: 0.04em;
 }
 
@@ -1359,8 +1359,8 @@
 
   color: var(--text-secondary);
 
-  font-family: Arial, sans-serif;
-  font-size: 12.5px;
+  font-family: var(--font-family-base);
+  font-size: 12px;
   font-weight: 600;
 
   font-variant-numeric: tabular-nums;
@@ -1439,7 +1439,7 @@
 .history-empty-title {
   margin: 0;
 
-  font-size: 15px;
+  font-size: var(--font-size-card-title);
   font-weight: 700;
 
   color: var(--text-primary);
@@ -1449,7 +1449,7 @@
   max-width: 46ch;
   margin: 0;
 
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.55;
 
   color: var(--text-muted);

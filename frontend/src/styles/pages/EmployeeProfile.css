@@ -12,7 +12,7 @@
     background: var(--bg-primary);
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     transition:
         background 0.3s ease,
@@ -80,7 +80,7 @@
 
     color: var(--primary-color);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 14px;
     font-weight: 700;
     white-space: nowrap;
@@ -296,7 +296,7 @@
     border-radius: 60px;
     corner-shape: squircle; 
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 12px;
     font-weight: 600;
@@ -752,7 +752,7 @@
 
     color: var(--primary-color);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 12px;
     font-weight: 600;
@@ -833,7 +833,7 @@
 
     color: var(--text-secondary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 12px;
     font-weight: 600;
@@ -922,7 +922,7 @@
     background: transparent;
 
     color: var(--text-primary, #1f2a3d);
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 13px;
     font-weight: 600;
 
@@ -984,7 +984,7 @@
     border-radius: 60px;
     corner-shape: squircle; 
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 12px;
     font-weight: 500;
@@ -1211,7 +1211,7 @@
     background: transparent;
     color: var(--text-muted);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 12px;
     font-weight: 500;
@@ -1655,7 +1655,7 @@
 
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 14px;
 
@@ -1755,7 +1755,7 @@
 
     border-radius: 7px;
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 14px;
     font-weight: 600;

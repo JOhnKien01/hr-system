@@ -85,15 +85,15 @@
 }
 
 .toast-title {
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-bold);
   line-height: 1.25;
   color: var(--text-primary);
   letter-spacing: 0.01em;
 }
 
 .toast-message {
-  font-size: 13px;
+  font-size: var(--font-size-table);
   line-height: 1.45;
   color: var(--text-secondary);
   overflow-wrap: anywhere;

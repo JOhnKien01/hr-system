@@ -245,7 +245,7 @@
 }
 
 .preview-value {
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 13px;
   color: var(--text-primary);
   padding: 0;

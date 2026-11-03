@@ -52,10 +52,10 @@
 
     color: var(--text-primary);
 
-    font-size: 25px;
-    font-weight: 700;
+    font-size: var(--font-size-page-title);
+    font-weight: var(--font-weight-bold);
 
-    line-height: 1.2;
+    line-height: var(--line-height-tight);
     letter-spacing: -0.5px;
 }
 
@@ -106,7 +106,7 @@
     background: var(--primary-color);
     color: var(--on-accent);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 14px;
     font-weight: 500;
 
@@ -179,7 +179,7 @@
 
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 12px;
 
     cursor: pointer;
@@ -294,7 +294,7 @@
 
     margin: 0 0 12px;
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 }
 
 
@@ -328,8 +328,8 @@
     background: var(--bg-secondary);
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
-    font-size: 16px;
+    font-family: var(--font-family-base);
+    font-size: var(--font-size-control);
 
     transition:
         border-color 0.2s ease,
@@ -406,7 +406,7 @@
     background-color: var(--bg-secondary);
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 16px;
 
     cursor: pointer;
@@ -571,7 +571,7 @@
 @media (max-width: 900px) {
 
     .contract-service-page-title {
-        font-size: 25px;
+        font-size: var(--font-size-page-title);
     }
 
     .contract-service-toolbar {
@@ -839,7 +839,7 @@
 
 .contract-service-bulk-count {
     color: var(--text-secondary);
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 600;
 }
 
@@ -864,7 +864,7 @@
     background: var(--bg-primary);
     color: var(--text-primary);
 
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 600;
 
     cursor: pointer;
@@ -942,7 +942,7 @@
 .employees-bulk-count {
   color: var(--primary-color, #185fa5);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
 
   font-size: 14px;
 
@@ -973,7 +973,7 @@
 
   border-radius: 20px;
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
 
   font-size: 13px;
 
