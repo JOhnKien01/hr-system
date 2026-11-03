@@ -720,6 +720,25 @@ router.post('/reset-password', async (req, res, next) => {
   }
 });
 
+// Re-checks the signed-in account's password before a sensitive action.
+// Account Settings and the Trash Bin cleanup share this one bcrypt rule, so a
+// password accepted in one place is accepted (or rejected) identically in the
+// other. Returns { ok: true } or { ok: false, status, error }.
+async function verifyAccountPassword(user, password) {
+  const value = String(password || '');
+  if (!value) {
+    return { ok: false, status: 400, error: 'Current password is required.' };
+  }
+  if (!user?.password_hash) {
+    return { ok: false, status: 400, error: 'This account has no password set.' };
+  }
+  const matches = await bcrypt.compare(value, user.password_hash);
+  if (!matches) {
+    return { ok: false, status: 401, error: 'Current password is incorrect.' };
+  }
+  return { ok: true };
+}
+
 module.exports = router;
 // Shared trust-boundary validators/token helper, reused by /api/account routes.
 module.exports.validEmail = validEmail;
@@ -729,4 +748,6 @@ module.exports.createToken = createToken;
 module.exports.sanitizeUser = sanitizeUser;
 // Session guard, reused by the /api routes that serve employee data.
 module.exports.requireSession = requireSession;
+// Password re-check, reused by Account Settings and the Trash Bin purge.
+module.exports.verifyAccountPassword = verifyAccountPassword;
 

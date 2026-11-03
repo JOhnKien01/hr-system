@@ -604,6 +604,46 @@
     line-height: 1.45;
 }
 
+/* Compact read-only marker for trashed records. Sits in the action grid
+   beside Export; its tooltip carries the full explanation. Archived records
+   keep the full .profile-promote-hint note. */
+.profile-readonly-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    justify-self: end;
+
+    height: 30px;
+    padding: 0 12px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+
+    cursor: default;
+}
+
+.profile-readonly-badge svg {
+    flex-shrink: 0;
+    color: var(--text-muted);
+}
+
+.profile-actions-grid .profile-readonly-badge {
+    grid-column: 2;
+    grid-row: 1;
+}
+
 
 /* =========================================================
    DISABLED PROMOTE / STEP INCREMENT — hover popover
@@ -2037,6 +2077,15 @@
 
     .profile-actions-grid .profile-danger-actions {
         grid-column: 1 / -1;
+    }
+
+    /* On phones the badge auto-places next to Export instead of keeping its
+       desktop grid column. */
+    .profile-actions-grid .profile-readonly-badge {
+        grid-column: auto;
+        grid-row: auto;
+
+        justify-self: end;
     }
 
 

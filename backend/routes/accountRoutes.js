@@ -26,6 +26,7 @@ const {
   createToken,
   sanitizeUser,
   requireSession,
+  verifyAccountPassword,
 } = require('../middleware/auth');
 
 const router = express.Router();
@@ -45,19 +46,12 @@ function text(value, max) {
   return String(value ?? '').trim().slice(0, max);
 }
 
+// One shared bcrypt rule with the Trash Bin purge (middleware/auth.js), so
+// the same password works the same way on both paths.
 async function verifyCurrentPassword(req, res) {
-  const currentPassword = String(req.body?.currentPassword || '');
-  if (!currentPassword) {
-    res.status(400).json({ error: 'Current password is required.' });
-    return false;
-  }
-  if (!req.user.password_hash) {
-    res.status(400).json({ error: 'This account has no password set.' });
-    return false;
-  }
-  const ok = await bcrypt.compare(currentPassword, req.user.password_hash);
-  if (!ok) {
-    res.status(401).json({ error: 'Current password is incorrect.' });
+  const check = await verifyAccountPassword(req.user, req.body?.currentPassword);
+  if (!check.ok) {
+    res.status(check.status).json({ error: check.error });
     return false;
   }
   return true;

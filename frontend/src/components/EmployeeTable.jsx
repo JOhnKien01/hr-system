@@ -50,6 +50,10 @@ export default function EmployeeTable({
 
   const navigate = useNavigate();
 
+  // Shared profile route: tag the list the context-menu "Open" comes from so
+  // the sidebar keeps Archive / Trash Bin highlighted.
+  const originSection = isTrash ? "trash-bin" : isArchive ? "archive" : "";
+
 
   const [
     contextMenu,
@@ -228,7 +232,9 @@ export default function EmployeeTable({
 
 
     navigate(
-      `/employee/${employeeId}`
+      `/employee/${employeeId}${
+        originSection ? `?from=${originSection}` : ""
+      }`
     );
 
 };

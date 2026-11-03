@@ -120,8 +120,13 @@ export default function ContractServiceTable({
     // =====================================================
 
     const handleViewProfile = (employee) => {
+        // The active list, Archive and Trash Bin share this profile route, so
+        // tag the origin for the sidebar's parent-section highlight.
+        const originSection = isTrash ? "trash-bin" : isArchive ? "archive" : "";
         navigate(
-            `/contract-of-service/profile/${employee.employee_id}`,
+            `/contract-of-service/profile/${employee.employee_id}${
+                originSection ? `?from=${originSection}` : ""
+            }`,
             {
                 state: {
                     employee,

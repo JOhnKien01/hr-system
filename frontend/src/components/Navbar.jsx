@@ -14,6 +14,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 
+import dotrLogo from "../assets/Dotr_logo.png";
 import AutoRefreshIndicator from "./AutoRefreshIndicator";
 import { getDashboardStats } from "../api/employeeApi";
 import { logout } from "../api/authApi";
@@ -99,10 +100,15 @@ export default function Navbar() {
   const navigate = useNavigate();
   const {
     name: accountName,
-    role: accountRole,
     picture: accountPicture,
     initials: accountInitials,
   } = useAccountDisplay();
+
+  // Same image Account Settings shows: the saved account photo when there is
+  // one, otherwise its default logo. A broken image falls back to initials.
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState("");
+  const avatarSrc = accountPicture || dotrLogo;
+  const avatarShowsInitials = !avatarSrc || failedAvatarSrc === avatarSrc;
 
   // =========================================================
   // PROFILE DROPDOWN
@@ -479,11 +485,16 @@ export default function Navbar() {
               aria-haspopup="menu"
             >
 
-              <span className={`profile-av${accountPicture ? " profile-av-photo" : ""}`}>
-                {accountPicture ? (
-                  <img src={accountPicture} alt="" aria-hidden />
-                ) : (
+              <span className={`profile-av${accountPicture && !avatarShowsInitials ? " profile-av-photo" : ""}`}>
+                {avatarShowsInitials ? (
                   <span className="profile-initials">{accountInitials}</span>
+                ) : (
+                  <img
+                    src={avatarSrc}
+                    alt=""
+                    aria-hidden
+                    onError={() => setFailedAvatarSrc(avatarSrc)}
+                  />
                 )}
               </span>
 
@@ -492,12 +503,6 @@ export default function Navbar() {
                 <span className="profile-name">
                   {accountName}
                 </span>
-
-                {accountRole && (
-                  <span className="profile-role">
-                    {accountRole}
-                  </span>
-                )}
 
               </span>
 
@@ -525,27 +530,22 @@ export default function Navbar() {
 
                 <div className="profile-dropdown-header">
 
-                  <div className={`profile-dropdown-avatar${accountPicture ? " profile-av-photo" : ""}`}>
-                    {accountPicture ? (
-                      <img src={accountPicture} alt="" aria-hidden />
-                    ) : (
+                  <div className={`profile-dropdown-avatar${accountPicture && !avatarShowsInitials ? " profile-av-photo" : ""}`}>
+                    {avatarShowsInitials ? (
                       <span className="profile-initials">{accountInitials}</span>
+                    ) : (
+                      <img
+                        src={avatarSrc}
+                        alt=""
+                        aria-hidden
+                        onError={() => setFailedAvatarSrc(avatarSrc)}
+                      />
                     )}
                   </div>
 
-                  <div>
-
-                    <h4>
-                      {accountName}
-                    </h4>
-
-                    {accountRole && (
-                      <span className="profile-role">
-                        {accountRole}
-                      </span>
-                    )}
-
-                  </div>
+                  <h4>
+                    {accountName}
+                  </h4>
 
                 </div>
 

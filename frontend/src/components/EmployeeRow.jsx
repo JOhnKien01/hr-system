@@ -29,6 +29,14 @@ export default function EmployeeRow({
 
   const navigate = useNavigate();
 
+  // Active, archived and trashed rows all open the same profile route, so
+  // carry the section the profile was opened from; the sidebar uses it to keep
+  // the right parent item highlighted (and it survives a refresh).
+  const originSection = isTrash ? "trash-bin" : isArchive ? "archive" : "";
+  const profilePath = `/employee/${row.employee_id}${
+    originSection ? `?from=${originSection}` : ""
+  }`;
+
 
   // ==========================================
   // OPEN EMPLOYEE PROFILE
@@ -48,16 +56,14 @@ export default function EmployeeRow({
       return;
     }
 
-    navigate(
-      `/employee/${row.employee_id}`
-    );
+    navigate(profilePath);
 
   };
 
 const handleProfileClick = (event) => {
     event.preventDefault();
     event.stopPropagation();
-    navigate(`/employee/${row.employee_id}`);
+    navigate(profilePath);
   };
 
 

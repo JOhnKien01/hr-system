@@ -6,7 +6,6 @@ import {
   Download,
   Eye,
   EyeOff,
-  RefreshCw,
   Search,
   Trash2,
   X,
@@ -74,7 +73,6 @@ export default function CertificateHistory({
   const [certificates, setCertificates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
 
   const [search, setSearch] = useState("");
   const [generatedBy, setGeneratedBy] = useState("");
@@ -93,26 +91,21 @@ export default function CertificateHistory({
   const deleteInFlightRef = useRef(false);
   const previewUrlRef = useRef("");
 
-  const loadCertificates = useCallback(
-    async ({ silent = false } = {}) => {
-      if (!employeeId) return;
+  const loadCertificates = useCallback(async () => {
+    if (!employeeId) return;
 
-      if (silent) setRefreshing(true);
-      else setLoading(true);
-      setError("");
+    setLoading(true);
+    setError("");
 
-      try {
-        const rows = await getCertificateHistory(employeeId);
-        setCertificates(sortNewestFirst(rows));
-      } catch (err) {
-        setError(err);
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [employeeId],
-  );
+    try {
+      const rows = await getCertificateHistory(employeeId);
+      setCertificates(sortNewestFirst(rows));
+    } catch (err) {
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [employeeId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch for the active employee tab
@@ -283,27 +276,13 @@ export default function CertificateHistory({
     <div className="record-audit-wrapper">
       <div className="record-audit-panel">
         <div className="record-audit-header">
-          <div>
-            <h3>Certificate History</h3>
-
-          </div>
+          <h3>Certificate History</h3>
 
           <div className="record-audit-header-actions">
             <span className="record-audit-count">
               {certificates.length}{" "}
               {certificates.length === 1 ? "Certificate" : "Certificates"}
             </span>
-
-            <button
-              type="button"
-              className="record-audit-icon-btn"
-              onClick={() => loadCertificates({ silent: true })}
-              disabled={loading || refreshing}
-              title="Reload certificate history"
-              aria-label="Reload certificate history"
-            >
-              <RefreshCw size={15} className={refreshing ? "audit-spin" : undefined} />
-            </button>
           </div>
         </div>
 

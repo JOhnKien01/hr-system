@@ -228,12 +228,18 @@
 .sb-item:focus-visible {
   outline: none; /* the sliding highlight is the focus indicator */
 }
-.sb-item--active {
+.sb-item--active,
+.sb-item:hover,
+.sb-item:focus-visible,
+.sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"] {
   color: var(--primary-hover);
 }
-.sb-panel[data-collapsed="false"] .sb-item:hover,
-.sb-item:focus-visible {
-  color: var(--primary-hover);
+/* The icon's own colour is declared here, so it does not inherit the blue
+   label colour above; hover/focus keep it white over the blue circle. */
+.sb-item--active .sb-item__icon,
+.sb-item:hover .sb-item__icon,
+.sb-item:focus-visible .sb-item__icon {
+  color: var(--on-accent, #ffffff);
 }
 
 .sb-item__icon {
@@ -243,10 +249,42 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  transition: transform var(--dur-press) ease-out;
+  transition:
+    transform var(--dur-press) ease-out,
+    color 200ms ease;
 }
 .sb-item:active .sb-item__icon {
   transform: scale(0.88);
+}
+
+/* Active-page circle. The ::before paints behind the icon (it is generated
+   before the child SVG), is absolutely centred so it never shifts the row,
+   and every item uses the same 40px circle around the same 24px icon box. */
+.sb-item__icon::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--primary-color);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.85);
+  pointer-events: none;
+  transition:
+    opacity 200ms ease,
+    transform 200ms ease,
+    background-color 200ms ease;
+}
+/* Same circle for the active page and for hovering/focusing any item (one
+   pseudo-element, so active + hover never stacks a second background). */
+.sb-item--active .sb-item__icon::before,
+.sb-item:hover .sb-item__icon::before,
+.sb-item:focus-visible .sb-item__icon::before {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
 }
 
 /* Breathing room between menu items. */
@@ -313,9 +351,10 @@
   overflow: visible;
 }
 
-/* Soft light-blue pill behind the icon; widens rightward on hover/focus.
-   Lives in the item's own stacking context (item z-index: 1), so it rides
-   above the sliding indicator and the page content without any JS. */
+/* Solid-blue capsule behind the icon; widens rightward on hover/focus so it
+   reads as the blue circle expanding into the full pill. Lives in the item's
+   own stacking context (item z-index: 1), so it rides above the sliding
+   indicator and the page content without any JS. */
 .sb-panel[data-collapsed="true"] .sb-item::before {
   content: "";
   position: absolute;
@@ -325,16 +364,30 @@
   width: 60px;
   height: 100%;
   border-radius: 999px;
-  background: var(--primary-light, #eff6ff);
+  background: var(--primary-color);
   box-shadow:
     0 10px 25px -5px rgba(37, 99, 235, 0.25), /* theme-independent: accent glow, no matching token */
     0 4px 10px -4px rgba(37, 99, 235, 0.15);
   opacity: 0;
   pointer-events: none;
   transition:
-    width 300ms ease-out,
-    opacity 200ms ease-out,
-    background-color 200ms ease;
+    width 260ms ease-out,
+    opacity 160ms ease-out,
+    background-color 220ms ease;
+}
+
+/* Active page on the rail: a light-blue capsule around the blue icon circle,
+   so leaving a hovered item returns here rather than to a bare circle. */
+.sb-panel[data-collapsed="true"] .sb-item--active::before {
+  width: 60px;
+  opacity: 1;
+  background: var(--primary-light, #eff6ff);
+}
+
+/* Collapsed rail only: the label colour changes a touch more slowly than the
+   expanded list, matching the capsule animation. */
+.sb-panel[data-collapsed="true"] .sb-item {
+  transition: color 220ms ease;
 }
 
 .sb-panel[data-collapsed="true"] .sb-item__label {
@@ -357,6 +410,20 @@
   .sb-panel[data-collapsed="true"] .sb-item:focus-visible::before {
     width: 230px;
     opacity: 1;
+    /* Beats the active-at-rest light-blue capsule above. */
+    background: var(--primary-color);
+  }
+
+  /* On the solid-blue capsule both the glyph and the revealed label are white.
+     Scoped to the collapsed panel so the expanded list keeps its blue label. */
+  .sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"],
+  .sb-panel[data-collapsed="true"] .sb-item:focus-visible {
+    color: var(--on-accent, #ffffff);
+  }
+
+  .sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"] .sb-item__icon,
+  .sb-panel[data-collapsed="true"] .sb-item:focus-visible .sb-item__icon {
+    color: var(--on-accent, #ffffff);
   }
 
   .sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"] .sb-fade,
@@ -464,6 +531,7 @@
   .sb-toggle,
   .sb-pic,
   .sb-profile__name,
+  .sb-item__icon::before,
   .sb-panel[data-collapsed="true"] .sb-item::before {
     transition-duration: 1ms;
   }

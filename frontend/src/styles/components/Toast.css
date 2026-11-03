@@ -141,10 +141,9 @@
   animation-duration: 4000ms;
 }
 
-.toast:hover .toast-progress,
-.toast:focus-within .toast-progress {
-  animation-play-state: paused;
-}
+/* The countdown never pauses: the bar and the dismissal timeout are started
+   together with the same duration, and hover only changes appearance (the
+   .toast:hover lift above). */
 
 @keyframes toast-in {
   from {
