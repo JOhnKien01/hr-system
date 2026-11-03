@@ -11,6 +11,10 @@ const profileStylesPath = fileURLToPath(
   new URL("../src/styles/pages/ContractServiceProfile.css", import.meta.url),
 );
 const profileStyles = readFileSync(profileStylesPath, "utf8");
+const contractApiPath = fileURLToPath(
+  new URL("../src/api/contractApi.js", import.meta.url),
+);
+const contractApi = readFileSync(contractApiPath, "utf8");
 
 test("contract history reuses the employee service record table layout", () => {
   const historyMarkup = profile.match(
@@ -29,13 +33,36 @@ test("contract history reuses the employee service record table layout", () => {
     historyMarkup,
     /className="service-select-cell contract-history-number-column"/,
   );
-  assert.match(historyMarkup, /className="service-row-number">\s*1\s*</);
   assert.match(historyMarkup, /Date Hired/);
   assert.match(historyMarkup, /Date of Separation \/ End of Contract/);
   assert.match(historyMarkup, /Reason \/ Remarks/);
-  assert.match(historyMarkup, /displayDate\("engagement_date"\)/);
-  assert.match(historyMarkup, /displayDate\("separation_date"\)/);
-  assert.match(historyMarkup, /employee\.separation_cause/);
+});
+
+test("contract history renders EVERY service record, not just the latest", () => {
+  const historyMarkup = profile.match(
+    /activeTab === "history"[\s\S]*?<\/InfoCard>/,
+  )?.[0];
+
+  assert.ok(historyMarkup, "contract history card markup exists");
+  // Rows come from the service-records endpoint and are mapped, not hardcoded.
+  assert.match(contractApi, /\/service-records/);
+  assert.match(profile, /getContractServiceRecords\(/);
+  assert.match(historyMarkup, /historyRecords\.map\(/);
+  assert.match(historyMarkup, /record\.record_id/);
+  assert.match(historyMarkup, /displayContractDate\(record\.date_from\)/);
+  assert.match(historyMarkup, /displayContractDate\(record\.date_to\)/);
+  assert.match(historyMarkup, /record\.separation_cause/);
+});
+
+test("contract history shows loading and error states", () => {
+  const historyMarkup = profile.match(
+    /activeTab === "history"[\s\S]*?<\/InfoCard>/,
+  )?.[0];
+
+  assert.ok(historyMarkup, "contract history card markup exists");
+  assert.match(historyMarkup, /historyError/);
+  assert.match(historyMarkup, /historyRecords === null/);
+  assert.match(historyMarkup, /LoadStateMessage/);
 });
 
 test("contract history table text is slightly larger than the shared table default", () => {

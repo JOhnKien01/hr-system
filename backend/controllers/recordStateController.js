@@ -824,14 +824,16 @@ exports.trashEmployee = async (req, res) => {
 // =========================================================================
 // DELETE /employees/:id/permanent — Trash → gone. Irreversible.
 // Removes the employee AND all related rows inside one transaction:
-//   service_record → official_employment → contract_employment →
+//   service_record → official_employment → contract_service_record (via
+//   ON DELETE CASCADE on contract_employment) → contract_employment →
 //   contract_information → contact_information → personnel_eligibility →
 //   personnel (+ audit_log rows are KEPT for the historical trail).
 // =========================================================================
 
 // Shared purge routine: removes one trashed employee AND all related rows
 // inside the caller's transaction:
-//   service_record → official_employment → contract_employment →
+//   service_record → official_employment → contract_service_record (via
+//   ON DELETE CASCADE on contract_employment) → contract_employment →
 //   contract_information → contact_information → personnel_eligibility →
 //   personnel (+ audit_log rows are KEPT for the historical trail).
 async function purgeOneEmployee(connection, employeeId) {

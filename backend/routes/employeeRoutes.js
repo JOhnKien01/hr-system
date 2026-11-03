@@ -60,6 +60,8 @@ router.put('/employees/contract/:id', updateContractEmployeeRules, handleValidat
 router.post('/employees/contract/:id/decision', employeeIdParams, handleValidationErrors, employeeController.updateContractDecision);
 // Contract History tab — renewal / non-renewal entries for this record.
 router.get('/employees/contract/:id/history', employeeIdParams, handleValidationErrors, employeeController.getContractHistory);
+// Contract History tab — EVERY contract period held by this personnel.
+router.get('/employees/contract/:id/service-records', employeeIdParams, handleValidationErrors, employeeController.getContractServiceRecords);
 router.get('/employees', employeeController.getAllEmployees);
 router.post('/employees', createEmployeeRules, handleValidationErrors, employeeController.createEmployee);
 router.post('/employees/bulk', bulkCreateEmployeesRules, handleValidationErrors, employeeController.bulkCreateEmployees);

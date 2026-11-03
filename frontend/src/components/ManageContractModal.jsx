@@ -31,9 +31,9 @@ import "../styles/components/ManageContractModal.css";
 // section cards, and a fixed footer. Two mutually exclusive
 // outcomes:
 //
-//   Renew Contract  → new start / end dates (+ contract type). The new term
-//                     replaces the stored one and the renewal is recorded in
-//                     Contract History.
+//   Renew Contract  → new start / end dates (+ contract type). The current term
+//                     is closed and kept in Contract History; the renewed term
+//                     is saved as a NEW history record.
 //   Do Not Renew    → reason for separation. The effective separation date is
 //                     the current Philippine date (filled in by the server),
 //                     and the record is archived immediately through the same
@@ -234,8 +234,9 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
                 <div>
                   <h3>Current Contract Information</h3>
                   <p className="manage-contract-section-description">
-                    The term this record is on now. Renewing replaces these dates;
-                    not renewing ends the engagement.
+                    The term this record is on now. Renewing closes these dates
+                    into Contract History and adds the renewed term as a new
+                    record; not renewing ends the engagement.
                   </p>
                 </div>
               </div>

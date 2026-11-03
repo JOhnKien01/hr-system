@@ -32,6 +32,7 @@ import {
 
 import {
   getContractEmployeeById,
+  getContractServiceRecords,
   updateContractEmployee,
 } from "../api/contractApi";
 import { deleteEmployee } from "../api/employeeApi";
@@ -123,6 +124,11 @@ export default function ContractServiceProfile() {
   const [employee, setEmployee] = useState(null);
   const [historicalInfo, setHistoricalInfo] = useState(null);
 
+  // EVERY contract period this personnel has held — the Contract History
+  // tab renders all of them, never just the latest.
+  const [historyRecords, setHistoryRecords] = useState(null);
+  const [historyError, setHistoryError] = useState(null);
+
   // "personal" | "history" | "certificates" — only the selected tab's
   // section is rendered; the fetched record itself is never touched.
   const [activeTab, setActiveTab] = useState("personal");
@@ -157,6 +163,29 @@ export default function ContractServiceProfile() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadContractEmployee();
   }, [loadContractEmployee]);
+
+  // Contract History loads on demand (the tab) and refetches whenever the
+  // record reloads — i.e. right after a renewal saves.
+  useEffect(() => {
+    if (activeTab !== "history") return undefined;
+
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHistoryRecords(null);
+    setHistoryError(null);
+
+    getContractServiceRecords(employeeId)
+      .then((rows) => {
+        if (!cancelled) setHistoryRecords(Array.isArray(rows) ? rows : []);
+      })
+      .catch((err) => {
+        if (!cancelled) setHistoryError(err.message || "Could not load contract history.");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, employeeId, employee]);
 
   const handleManageContractComplete = useCallback(
     async (decision) => {
@@ -1161,45 +1190,65 @@ export default function ContractServiceProfile() {
         )}
 
         {/* =================================================
-            CONTRACT HISTORY TAB — this contract record's own
-            history: date hired, end of contract / separation
-            date, and the reason (renewed vs. not renewed).
+            CONTRACT HISTORY TAB — every contract period this
+            personnel has held, chronological. The latest row is
+            the current contract (unless it was closed).
         ================================================= */}
 
         {activeTab === "history" && (
           <div className="personal-info-content">
             <InfoCard title="Contract History">
-              <div className="service-table-wrapper contract-history-table-wrapper">
-                <table className="service-table contract-history-table">
-                  <thead>
-                    <tr>
-                      <th scope="col" className="contract-history-number-column">
-                        No.
-                      </th>
-                      <th scope="col">Date Hired</th>
-                      <th scope="col">Date of Separation / End of Contract</th>
-                      <th scope="col">Reason / Remarks</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td className="service-select-cell contract-history-number-column">
-                        <span className="service-row-number">1</span>
-                      </td>
-                      <td>{displayDate("engagement_date")}</td>
-                      <td>
-                        {employee.separation_date
-                          ? displayDate("separation_date")
-                          : "Present"}
-                      </td>
-                      <td>
-                        {employee.separation_cause ||
-                          (employee.separation_date ? "—" : "Renewed / Active")}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+              {historyError ? (
+                <LoadStateMessage
+                  variant="error"
+                  title="Couldn't load contract history"
+                  detail={historyError}
+                />
+              ) : historyRecords === null ? (
+                <LoadStateMessage variant="loading" title="Loading contract history..." />
+              ) : (
+                <div className="service-table-wrapper contract-history-table-wrapper">
+                  <table className="service-table contract-history-table">
+                    <thead>
+                      <tr>
+                        <th scope="col" className="contract-history-number-column">
+                          No.
+                        </th>
+                        <th scope="col">Date Hired</th>
+                        <th scope="col">Date of Separation / End of Contract</th>
+                        <th scope="col">Reason / Remarks</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {historyRecords.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="contract-history-empty">
+                            No contract records yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        historyRecords.map((record, index) => (
+                          <tr key={record.record_id}>
+                            <td className="service-select-cell contract-history-number-column">
+                              <span className="service-row-number">{index + 1}</span>
+                            </td>
+                            <td>{displayContractDate(record.date_from)}</td>
+                            <td>
+                              {record.date_to
+                                ? displayContractDate(record.date_to)
+                                : "Present"}
+                            </td>
+                            <td>
+                              {record.separation_cause ||
+                                (Number(record.is_current) ? "Current contract" : "—")}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </InfoCard>
           </div>
         )}
