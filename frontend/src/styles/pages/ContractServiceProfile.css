@@ -617,6 +617,42 @@ select.contract-profile-input {
     width: 100%;
 }
 
+/* Manage Contract — row 2, directly under Generate Certificate. */
+.contract-actions-grid .profile-manage-btn {
+    grid-column: 1;
+    grid-row: 2;
+
+    border: 1px solid var(--success-color);
+
+    background: transparent;
+    color: var(--success-color);
+}
+
+.contract-actions-grid .profile-manage-btn:not(:disabled):hover {
+    border-color: var(--success-color);
+
+    background: var(--success-color);
+    color: var(--on-accent);
+
+    box-shadow:
+        0 4px 10px
+        color-mix(in srgb, var(--success-color) 20%, transparent);
+
+    transform: translateY(-1px);
+}
+
+.contract-actions-grid .profile-manage-btn:not(:disabled):active {
+    transform: scale(0.97);
+}
+
+.contract-actions-grid .profile-manage-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+    transform: none;
+    box-shadow: none;
+}
+
 /* Record management pair — one grid cell, both buttons side by side. */
 .contract-actions-grid .profile-danger-actions {
     grid-column: 2;
@@ -652,6 +688,7 @@ select.contract-profile-input {
     }
 
     .contract-actions-grid .profile-certificate-btn,
+    .contract-actions-grid .profile-manage-btn,
     .contract-actions-grid .profile-export-menu,
     .contract-actions-grid .profile-danger-actions {
         grid-column: auto;
@@ -727,6 +764,47 @@ select.contract-profile-input {
 
 .contract-history-table tbody tr:hover {
     background: var(--bg-tertiary);
+}
+
+/* Contract Actions (Contract History tab) — the event chip and empty state. */
+.contract-history-empty {
+    margin: 0;
+
+    padding: 16px 4px;
+
+    color: var(--text-muted);
+
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.contract-history-event {
+    display: inline-flex;
+    align-items: center;
+
+    padding: 3px 9px;
+
+    border-radius: 999px;
+
+    font-size: 11px;
+    font-weight: 700;
+
+    white-space: nowrap;
+}
+
+.contract-history-event.renewed {
+    background: var(--success-bg);
+    color: var(--success-color);
+}
+
+.contract-history-event.ended {
+    background: var(--danger-bg);
+    color: var(--danger-color);
+}
+
+.contract-history-event.updated {
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
 }
 
 

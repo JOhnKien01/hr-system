@@ -1,0 +1,45 @@
+/* ==========================================
+   PAGE LOADER
+
+   White, rounded container that holds the shared
+   LoadStateMessage spinner + message. Sized and
+   bordered like the Contract of Service table
+   container so every list page reads the same
+   while its records are loading.
+   ========================================== */
+
+.page-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 220px;
+
+  padding: 24px;
+
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}
+
+/* The card already provides the breathing room; tighten the
+   message block so spinner and text sit centered, not floating
+   in extra vertical padding. */
+.page-loader .load-state {
+  padding: 24px;
+}
+
+/* ==========================================
+   RESPONSIVE
+   ========================================== */
+
+@media (max-width: 600px) {
+  .page-loader {
+    min-height: 180px;
+
+    padding: 16px;
+  }
+}

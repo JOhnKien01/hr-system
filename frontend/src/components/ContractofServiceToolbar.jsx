@@ -31,11 +31,6 @@ export default function ContractofServiceToolbar({
     search && { key: "search", label: search, clear: () => setSearch("") },
     sex && { key: "sex", label: sex, clear: () => setSex("") },
     status && { key: "status", label: status, clear: () => setStatus("") },
-    expiration && {
-      key: "expiration",
-      label: expirationLabel || expiration,
-      clear: () => setExpiration(""),
-    },
     dateHiredFrom && {
       key: "dateHiredFrom",
       label: `Date Hired From: ${dateHiredFrom}`,
@@ -45,6 +40,11 @@ export default function ContractofServiceToolbar({
       key: "dateHiredTo",
       label: `Date Hired To: ${dateHiredTo}`,
       clear: () => setDateHiredTo(""),
+    },
+    expiration && {
+      key: "expiration",
+      label: expirationLabel || expiration,
+      clear: () => setExpiration(""),
     },
   ].filter(Boolean);
 
@@ -107,21 +107,6 @@ export default function ContractofServiceToolbar({
 
 
       {/* ==========================================
-          CONTRACT EXPIRATION FILTER
-      ========================================== */}
-
-      <div className="contract-service-filter contract-service-expiration-filter">
-        <FilterDropdown
-          label="Expiration"
-          allLabel="All Contracts"
-          value={expiration}
-          onChange={setExpiration}
-          options={EXPIRATION_FILTER_OPTIONS}
-        />
-      </div>
-
-
-      {/* ==========================================
           DATE HIRED FROM
       ========================================== */}
 
@@ -147,6 +132,22 @@ export default function ContractofServiceToolbar({
           value={dateHiredTo}
           onChange={(e) => setDateHiredTo(e.target.value)}
           label="Date Hired To"
+        />
+      </div>
+
+
+      {/* ==========================================
+          CONTRACT EXPIRATION FILTER — last on the right,
+          after the Date Hired range.
+      ========================================== */}
+
+      <div className="contract-service-filter contract-service-expiration-filter">
+        <FilterDropdown
+          label="Expiration"
+          allLabel="All Contracts"
+          value={expiration}
+          onChange={setExpiration}
+          options={EXPIRATION_FILTER_OPTIONS}
         />
       </div>
 

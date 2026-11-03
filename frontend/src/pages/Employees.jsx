@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
 import EmployeeToolbar from "../components/EmployeeToolbar";
-import EmployeeLoader from "../components/EmployeeLoader";
+import PageLoader from "../components/PageLoader";
 import SortDropdown from "../components/SortDropdown";
 import LoadStateMessage from "../components/LoadStateMessage";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
@@ -1160,17 +1160,17 @@ export default function EmployeesPage() {
         <title>Plantilla Employees | DOTr Human Resource Information System</title>
       </Helmet>
 
-      {loading ? (
-        <EmployeeLoader />
-      ) : (
-        <div className="employees-page-shell">
-          <div className="employees-page-header">
-            <h1 className="employees-page-title">
-              <span>Plantilla Employees</span>
+      <div className="employees-page-shell">
+        <div className="employees-page-header">
+          <h1 className="employees-page-title">
+            <span>Plantilla Employees</span>
 
-              <span className="employees-total-number">{totalEmployees}</span>
-            </h1>
+            <span className="employees-total-number">{totalEmployees}</span>
+          </h1>
 
+          {/* Export / Add stay hidden until the first load finishes so no
+              record action can fire against an empty list. */}
+          {!loading && (
             <div className="employees-page-actions">
               <ExportMenu
                 label="Export"
@@ -1197,7 +1197,8 @@ export default function EmployeesPage() {
                 + Add Employee
               </button>
             </div>
-          </div>
+          )}
+        </div>
 
           {/* ====================================
             SEX & STATUS STATS
@@ -1306,7 +1307,7 @@ export default function EmployeesPage() {
             ================================== */}
 
             <BulkActionBar
-              open={selectedCount > 0}
+              open={!loading && selectedCount > 0}
               count={selectedCount}
               itemLabel="employee record"
               itemLabelPlural="employee records"
@@ -1332,13 +1333,15 @@ export default function EmployeesPage() {
               ERROR
           ================================== */}
 
-            {error ? (
-<LoadStateMessage
-              variant="error"
-              title="Couldn't load employees"
-              detail={error}
-            />
-          ) : (
+            {loading ? (
+              <PageLoader message="Loading Plantilla records..." />
+            ) : error ? (
+              <LoadStateMessage
+                variant="error"
+                title="Couldn't load employees"
+                detail={error}
+              />
+            ) : (
               <EmployeeTable
                 columns={columns}
                 data={sortedEmployees}
@@ -1528,7 +1531,6 @@ export default function EmployeesPage() {
             />
           </div>
         </div>
-      )}
 
     </>
   );

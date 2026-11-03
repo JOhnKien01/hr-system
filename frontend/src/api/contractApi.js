@@ -49,6 +49,31 @@ export async function updateContractEmployee(employeeId, data) {
   return response.json();
 }
 
+// ── MANAGE CONTRACT (renew / do not renew) ───────────────────────────────────
+
+// POST /employees/contract/:id/decision — one call for both decisions.
+// Body (renew):  { action: "renew", engagement_date, separation_date,
+//                  employment_status_name? }
+// Body (no renewal): { action: "do_not_renew", separation_cause,
+//                      separation_date }
+export async function decideContractRenewal(employeeId, decision) {
+  const response = await apiFetch(`${API_URL}/employees/contract/${employeeId}/decision`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(decision),
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// GET /employees/contract/:id/history — audit_log entries for this contract
+// (renewals, non-renewals, profile updates), newest first.
+export async function getContractHistory(employeeId) {
+  const response = await apiFetch(`${API_URL}/employees/contract/${employeeId}/history`);
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 // ── ARCHIVE / TRASH LISTS ────────────────────────────────────────────────────
 
 // GET /employees/state/contracts/archived — archived contracts (Archive tab).
