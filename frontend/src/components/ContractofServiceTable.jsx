@@ -357,7 +357,7 @@ export default function ContractServiceTable({
 
                 {!isArchive && !isTrash && (
                     <td>
-                        {employee.position || "\u2014"}
+                        {employee.position || ""}
                         {employee.civil_status ? (
                             employee.civil_status
                         ) : (
@@ -373,7 +373,7 @@ export default function ContractServiceTable({
                             className={`contract-service-status contract-type-${
                                 employee.employment_status_name
                                     ?.toLowerCase()
-                                    .replace(/\s+/g, "-") || ""
+                                    .replace(/\s+/g, "") || ""
                             }`}
                         >
                             {employee.employment_status_name ? (
@@ -416,7 +416,7 @@ export default function ContractServiceTable({
                             className={`contract-service-status contract-type-${
                                 employee.employment_status_name
                                     ?.toLowerCase()
-                                    .replace(/\s+/g, "-") || ""
+                                    .replace(/\s+/g, "") || ""
                             }`}
                         >
                             {employee.employment_status_name ? (
