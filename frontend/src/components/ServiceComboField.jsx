@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import "../styles/components/AddServiceRecordForm.css";
 import { cleanDisplayLabel } from "../utils/display";
 
-export default function ServiceComboField({ value, options, onSelect, ariaLabel, disabled, placeholder = "Select", allowFreeText = false, invalid = false }) {
+export default function ServiceComboField({ value, options, onSelect, ariaLabel, disabled, placeholder = "Select", allowFreeText = false, invalid = false, title }) {
   const [query, setQuery] = useState(() => {
     const selected = options.find((option) => String(option.value) === String(value));
     if (selected) return cleanDisplayLabel(selected.label);
@@ -143,7 +143,7 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
   };
 
   return (
-    <div className={`previous-service-combo${invalid ? " previous-service-required-field" : ""}`} ref={wrapperRef}>
+    <div className={`previous-service-combo${invalid ? " previous-service-required-field" : ""}`} ref={wrapperRef} title={title}>
       <textarea
         ref={textareaRef}
         rows={1}
