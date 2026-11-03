@@ -24,7 +24,7 @@ export default function NotFound({
   }, []);
 
   const target = backTo ?? (isAuthenticated ? "/dashboard" : "/");
-  const label = backLabel ?? (isAuthenticated ? "Back to Overview" : "Back to Login");
+  const label = backLabel ?? (isAuthenticated ? "Back to Dashboard" : "Back to Login");
 
   return (
     <>

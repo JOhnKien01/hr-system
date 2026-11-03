@@ -431,7 +431,7 @@
     width: 19.4%;
 }
 
-/* Column 3 — Civil Status */
+/* Column 3 — Position Title */
 .contract-service-table th:nth-child(3),
 .contract-service-table td:nth-child(3) {
     width: 19.4%;
@@ -649,7 +649,7 @@
 }
 
 .col-sex,
-.col-civil {
+.col-position {
     width: 10%;
 }
 
@@ -1060,7 +1060,7 @@
     width: 8%;
 }
 
-.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-civil {
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-position {
     width: 11%;
 }
 

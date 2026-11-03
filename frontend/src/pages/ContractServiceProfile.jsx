@@ -19,7 +19,7 @@ import HistoricalRecordBanner from "../components/HistoricalRecordBanner";
 import DatePicker from "../components/DatePicker";
 import PersonalInfoForm from "../components/PersonalInfoForm";
 import ExportPreviewModal from "../components/ExportPreviewModal";
-import { formatDisplayDate, formatInstantDate } from "../utils/date";
+import { formatDisplayDate } from "../utils/date";
 import { dateInputValue } from "../utils/dateInput";
 import { formatTinDisplay, normalizeTin } from "../utils/tin";
 import { showError, showSuccess, showWarning } from "../utils/toast";
@@ -32,7 +32,6 @@ import {
 
 import {
   getContractEmployeeById,
-  getContractHistory,
   updateContractEmployee,
 } from "../api/contractApi";
 import { deleteEmployee } from "../api/employeeApi";
@@ -105,47 +104,6 @@ const FIELD_ERROR_LABELS = {
   separation_date: "Date of separation",
 };
 
-// Contract History tab — how an audit_log action reads in the table.
-function contractEventLabel(action) {
-  const text = String(action || "");
-
-  if (text.startsWith("renewed")) return "Renewed";
-  if (text.includes("not renewed") || text.includes("automatically separated")) {
-    return "Not renewed";
-  }
-  if (text.startsWith("archived")) return "Archived";
-  if (text.startsWith("updated")) return "Updated";
-  if (text.startsWith("created") || text.startsWith("added")) return "Created";
-
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "Event";
-}
-
-function contractEventTone(action) {
-  const label = contractEventLabel(action).toLowerCase();
-
-  if (label === "renewed") return "renewed";
-  if (label === "not renewed" || label === "archived") return "ended";
-
-  return "updated";
-}
-
-// "October 31, 2026 · 09:15 AM" in Philippine time; unknown values stay
-// honest instead of guessing.
-function formatContractEventStamp(value) {
-  if (!value) return "—";
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-
-  const time = date.toLocaleTimeString("en-US", {
-    timeZone: "Asia/Manila",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
-  return `${formatInstantDate(value)} · ${time}`;
-}
-
 export default function ContractServiceProfile() {
   const navigate = useNavigate();
   const { employeeId } = useParams();
@@ -199,26 +157,6 @@ export default function ContractServiceProfile() {
     loadContractEmployee();
   }, [loadContractEmployee]);
 
-  // Contract History tab — the renew / do-not-renew entries recorded for this
-  // contract, loaded when the tab opens and after every saved decision.
-  const [contractEvents, setContractEvents] = useState([]);
-  const [contractHistoryLoading, setContractHistoryLoading] = useState(false);
-  const [contractHistoryError, setContractHistoryError] = useState(null);
-
-  const loadContractHistory = useCallback(async () => {
-    setContractHistoryLoading(true);
-
-    try {
-      const events = await getContractHistory(employeeId);
-      setContractEvents(events);
-      setContractHistoryError(null);
-    } catch (err) {
-      setContractHistoryError(err.message);
-    } finally {
-      setContractHistoryLoading(false);
-    }
-  }, [employeeId]);
-
   const handleManageContractComplete = useCallback(
     async (decision) => {
       // "Do Not Renew" archives the record immediately, so it is gone from the
@@ -229,18 +167,12 @@ export default function ContractServiceProfile() {
         return;
       }
 
-      // Renewal: re-read the record (new dates / type) and its history so the
-      // profile and Contract History show exactly what was stored.
-      await Promise.all([loadContractEmployee(), loadContractHistory()]);
+      // Renewal: re-read the record (new dates / type) so the profile reflects
+      // exactly what was stored.
+      await loadContractEmployee();
     },
-    [loadContractEmployee, loadContractHistory, navigate],
+    [loadContractEmployee, navigate],
   );
-
-  useEffect(() => {
-    if (activeTab !== "history") return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadContractHistory();
-  }, [activeTab, loadContractHistory]);
   // Which field is being edited right now — or null when no
   // editor is open.
   const [activeField, setActiveField] = useState(null);
@@ -1141,8 +1073,8 @@ export default function ContractServiceProfile() {
                 )}
               </EditableRow>
 
-              <EditableRow
-                label="Date of Separation"
+              <InfoRow
+                label="End of Contract"
                 active={isFieldActive("separation_date")}
                 saving={savingField}
                 onActivate={() =>
@@ -1258,55 +1190,6 @@ export default function ContractServiceProfile() {
                   </tbody>
                 </table>
               </div>
-            </InfoCard>
-
-            {/* =================================================
-                CONTRACT ACTIONS — every renewal / non-renewal
-                recorded for this contract, newest first.
-            ================================================= */}
-
-            <InfoCard title="Contract Actions">
-              {contractHistoryLoading ? (
-                <p className="contract-history-empty">Loading contract actions…</p>
-              ) : contractHistoryError ? (
-                <p className="contract-history-empty">
-                  Could not load contract actions: {contractHistoryError}
-                </p>
-              ) : contractEvents.length === 0 ? (
-                <p className="contract-history-empty">
-                  No contract actions recorded yet. Renewing or not renewing this
-                  contract adds an entry here.
-                </p>
-              ) : (
-                <div className="contract-history-table-wrapper">
-                  <table className="contract-history-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Date &amp; Time</th>
-                        <th scope="col">Event</th>
-                        <th scope="col">Details</th>
-                        <th scope="col">Recorded By</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {contractEvents.map((event) => (
-                        <tr key={event.history_id}>
-                          <td>{formatContractEventStamp(event.created_at)}</td>
-                          <td>
-                            <span
-                              className={`contract-history-event ${contractEventTone(event.action)}`}
-                            >
-                              {contractEventLabel(event.action)}
-                            </span>
-                          </td>
-                          <td>{event.new_value || event.old_value || "—"}</td>
-                          <td>{event.performed_by || "System"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
             </InfoCard>
           </div>
         )}
