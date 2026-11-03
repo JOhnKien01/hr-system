@@ -25,11 +25,21 @@ function DisabledActionWithPopover({
   onLeave,
   onFocus,
   onBlur,
+  showPopover = true,
+  variant,
   children,
 }) {
+  const wrapperClass = `profile-action-disabled-wrap${
+    variant ? ` profile-action-disabled-wrap--${variant}` : ""
+  }`;
+
+  if (!showPopover) {
+    return <div className={wrapperClass}>{children}</div>;
+  }
+
   return (
     <div
-      className="profile-action-disabled-wrap"
+      className={wrapperClass}
       tabIndex={0}
       aria-describedby={open ? popoverId : undefined}
       onMouseEnter={onEnter}
@@ -199,7 +209,7 @@ export default function ProfileHeader({
               <span>Generate Certificate</span>
             </button>
 
-            {!historical && (promoteDisabled && !actionsDisabled ? (
+            {!historical && (
               <DisabledActionWithPopover
                 popoverId="promote-disabled-popover"
                 onAddServiceRecord={onAddServiceRecord}
@@ -211,6 +221,8 @@ export default function ProfileHeader({
                   if (!event.currentTarget.contains(event.relatedTarget))
                     scheduleClosePopover("promote");
                 }}
+                showPopover={promoteDisabled && !actionsDisabled}
+                variant="promote"
               >
                 <button
                   type="button"
@@ -222,17 +234,7 @@ export default function ProfileHeader({
                   <span>Promote</span>
                 </button>
               </DisabledActionWithPopover>
-            ) : (
-              <button
-                type="button"
-                className="profile-promote-btn"
-                onClick={onPromote}
-                disabled={actionsDisabled || promoteDisabled}
-              >
-                <ArrowUp size={17} />
-                <span>Promote</span>
-              </button>
-            ))}
+            )}
 
             <div className="profile-export-menu" ref={exportMenuRef}>
               <button
@@ -267,7 +269,7 @@ export default function ProfileHeader({
               )}
             </div>
 
-            {!historical && (promoteDisabled && !actionsDisabled ? (
+            {!historical && (
               <DisabledActionWithPopover
                 popoverId="step-disabled-popover"
                 onAddServiceRecord={onAddServiceRecord}
@@ -279,6 +281,8 @@ export default function ProfileHeader({
                   if (!event.currentTarget.contains(event.relatedTarget))
                     scheduleClosePopover("step");
                 }}
+                showPopover={promoteDisabled && !actionsDisabled}
+                variant="step"
               >
                 <button
                   type="button"
@@ -290,17 +294,7 @@ export default function ProfileHeader({
                   <span>Step Increment</span>
                 </button>
               </DisabledActionWithPopover>
-            ) : (
-              <button
-                type="button"
-                className="profile-stepincrement-btn"
-                onClick={onStepIncrement}
-                disabled={actionsDisabled || promoteDisabled}
-              >
-                <TrendingUp size={17} />
-                <span>Step Increment</span>
-              </button>
-            ))}
+            )}
 
             {/* Record management pair: Archive + Delete share one grid
                 cell (column 3, row 2) and sit side by side inside it —
