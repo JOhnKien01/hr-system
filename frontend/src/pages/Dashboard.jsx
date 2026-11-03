@@ -1297,13 +1297,13 @@ export default function Dashboard() {
                       />
                     ) : (
                       <ul>
-                        {visibleVacantPositions.map((position) => (
+                        {visibleVacantPositions.map((position, index) => (
                           <li key={position.plantilla_id}>
-                            <div>
+                            <span className="dashboard-vacancy-index">{index + 1}</span>
+                            <div className="dashboard-vacancy-details">
                               <strong>{position.position_title}</strong>
                               <span>
-                                {position.operating_unit_name ||
-                                  position.plantilla_place_name ||
+                                {position.plantilla_place_name ||
                                   "Assignment not specified"}
                               </span>
                             </div>

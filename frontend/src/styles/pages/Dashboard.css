@@ -1246,10 +1246,10 @@ button {
 }
 
 .dashboard-vacancy-list li {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
+    gap: 8px 16px;
     padding: 14px 0;
     border-bottom: 1px solid var(--border-color);
 }
@@ -1258,20 +1258,34 @@ button {
     display: grid;
     gap: 5px;
     min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .dashboard-vacancy-list li strong {
     color: var(--text-primary);
 }
 
+.dashboard-vacancy-index {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
 .dashboard-vacancy-list li span {
     color: var(--text-muted);
     font-size: 0.85rem;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .dashboard-vacancy-code {
-    flex: 0 0 auto;
     text-align: right;
+    justify-self: end;
+    align-self: center;
 }
 
 .dashboard-vacancy-error > button {
@@ -1312,12 +1326,13 @@ button {
     }
 
     .dashboard-vacancy-list li {
+        grid-template-columns: auto 1fr;
         align-items: flex-start;
-        flex-direction: column;
         gap: 8px;
     }
 
     .dashboard-vacancy-code {
+        grid-column: 1 / -1;
         text-align: left;
     }
 }
