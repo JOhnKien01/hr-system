@@ -62,24 +62,6 @@ const CONTRACT_PERSONAL_FIELDS = [
   "eligibility",
 ];
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-// Friendly names for the field-level errors the save endpoint can return.
-const FIELD_ERROR_LABELS = {
-  tin_id: "TIN",
-  civil_status: "Civil status",
-  employment_status_name: "Status",
-};
-
-// A date input needs the plain YYYY-MM-DD part. Strings are sliced (never run
-// through a Date object, which can shift a date-only value by one day); a Date
-// value, if the API ever returns one, is read in local calendar terms.
-function dateInputValue(value) {
-  if (!value) return "";
-  if (typeof value === "string") return value.slice(0, 10);
-=======
-=======
->>>>>>> 12807a89a2dd49894fb74325953b325f59afb4fc
 // Server field names → this form's draft keys, so a validation failure lands
 // beside the input that caused it.
 const CONTRACT_SERVER_FIELD_MAP = {
@@ -102,10 +84,6 @@ function mapContractServerErrors(fields = {}) {
     const target = CONTRACT_SERVER_FIELD_MAP[key];
     if (target) mapped[target] = String(message);
   }
-<<<<<<< HEAD
->>>>>>> 5e5654b0b0aa3d20c7209ad959ef4a3d89fb6b98
-=======
->>>>>>> 12807a89a2dd49894fb74325953b325f59afb4fc
 
   return mapped;
 }
@@ -1068,41 +1046,9 @@ export default function ContractServiceProfile() {
                     {displayValue("sex")}
                   </EditableRow>
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-              <EditableRow
-                readOnly={isHistorical}
-                label="Date of Birth"
-                active={isFieldActive("date_of_birth")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("date_of_birth", dateInputValue(employee.date_of_birth))
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("date_of_birth") ? (
-                  <DatePicker
-                    name="date_of_birth"
-                    value={fieldDraft}
-                    onChange={handleDateDraftChange}
-                    allowClear
-                  />
-                ) : (
-                  displayDate("date_of_birth")
-                )}
-              </EditableRow>
-=======
                   <EditableRow readOnly label="Date of Birth">
                     {displayDate("date_of_birth")}
                   </EditableRow>
->>>>>>> 5e5654b0b0aa3d20c7209ad959ef4a3d89fb6b98
-=======
-                  <EditableRow readOnly label="Date of Birth">
-                    {displayDate("date_of_birth")}
-                  </EditableRow>
->>>>>>> 12807a89a2dd49894fb74325953b325f59afb4fc
 
                   <EditableRow readOnly label="Civil Status">
                     {displayValue("civil_status")}
