@@ -17,7 +17,6 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Briefcase,
   FileSignature,
   Trash2,
@@ -29,6 +28,7 @@ import HistoryTabs from "../components/HistoryTabs";
 import FilterDropdown from "../components/FilterDropdown";
 import HistoryCleanupDialog from "../components/HistoryCleanupDialog";
 import LoadStateMessage from "../components/LoadStateMessage";
+import PageLoader from "../components/PageLoader";
 import ExportPreviewModal from "../components/ExportPreviewModal";
 import { getActivityLogs, purgeHistory } from "../api/historyApi";
 import {
@@ -701,16 +701,21 @@ export default function History() {
           </div>
 
           <div className="history-page-actions">
-            <button
-              type="button"
-              className="history-btn history-btn-outline"
-              onClick={() => setExportPreview(true)}
-              disabled={filteredLogs.length === 0}
-              title="Preview and export the filtered results to PDF"
-            >
-              <FileSignature size={14} />
-              Export PDF
-            </button>
+            {/* Export and Clean Up act on the loaded entries, so they stay
+                hidden until the logs have arrived. Refresh stays visible —
+                it is how the user retries a slow or failed load. */}
+            {!loading && (
+              <button
+                type="button"
+                className="history-btn history-btn-outline"
+                onClick={() => setExportPreview(true)}
+                disabled={filteredLogs.length === 0}
+                title="Preview and export the filtered results to PDF"
+              >
+                <FileSignature size={14} />
+                Export PDF
+              </button>
+            )}
             <button
               type="button"
               className="history-btn history-btn-outline"
@@ -721,15 +726,17 @@ export default function History() {
               <RefreshCw size={14} className={loading ? "history-spin" : undefined} />
               Refresh
             </button>
-            <button
-              type="button"
-              className="history-btn history-btn-danger"
-              onClick={() => setShowCleanupDialog(true)}
-              title="Permanently delete history entries"
-            >
-              <Trash2 size={14} />
-              Clean Up
-            </button>
+            {!loading && (
+              <button
+                type="button"
+                className="history-btn history-btn-danger"
+                onClick={() => setShowCleanupDialog(true)}
+                title="Permanently delete history entries"
+              >
+                <Trash2 size={14} />
+                Clean Up
+              </button>
+            )}
           </div>
         </div>
 
@@ -824,15 +831,7 @@ export default function History() {
         </div>
 
         {loading ? (
-          <div className="history-empty">
-            <span className="history-empty-icon">
-              <Clock size={22} strokeWidth={1.4} />
-            </span>
-            <h2 className="history-empty-title">Loading history</h2>
-            <p className="history-empty-text">
-              Retrieving activity entries from the database.
-            </p>
-          </div>
+          <PageLoader message="Loading history records..." />
         ) : error ? (
           <LoadStateMessage
             variant="error"
