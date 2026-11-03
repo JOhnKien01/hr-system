@@ -1,6 +1,7 @@
 import { Archive, Check, FileText, RotateCcw, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
+import NotSpecified from "./NotSpecified";
 import { formatDisplayDate, formatInstantDate } from "../utils/date";
 import {
   getContractExpiration,
@@ -344,19 +345,24 @@ export default function ContractServiceTable({
                         className="contract-service-name-button"
                         onClick={(event) => handleProfileClick(event, employee)}
                     >
-                        {employee.full_name || "\u2014"}
+                        {employee.full_name ? employee.full_name : <NotSpecified />}
                     </button>
                 </td>
 
                 {!isArchive && !isTrash && (
                     <td>
-                        {employee.sex || "\u2014"}
+                        {employee.sex ? employee.sex : <NotSpecified />}
                     </td>
                 )}
 
                 {!isArchive && !isTrash && (
                     <td>
                         {employee.position || "\u2014"}
+                        {employee.civil_status ? (
+                            employee.civil_status
+                        ) : (
+                            <NotSpecified />
+                        )}
                     </td>
                 )}
 
@@ -370,19 +376,23 @@ export default function ContractServiceTable({
                                     .replace(/\s+/g, "-") || ""
                             }`}
                         >
-                            {employee.employment_status_name || "\u2014"}
+                            {employee.employment_status_name ? (
+                                employee.employment_status_name
+                            ) : (
+                                <NotSpecified />
+                            )}
                         </span>
                     </td>
                 )}
 
 
                 <td>
-                    {employee.engagement_date ? formatDisplayDate(employee.engagement_date) : "\u2014"}
+                    {employee.engagement_date ? formatDisplayDate(employee.engagement_date) : <NotSpecified />}
                 </td>
 
                 {(isArchive || isTrash) && (
                     <td>
-                        {employee.separation_date ? formatDisplayDate(employee.separation_date) : "\u2014"}
+                        {employee.separation_date ? formatDisplayDate(employee.separation_date) : <NotSpecified />}
                     </td>
                 )}
 
@@ -396,7 +406,7 @@ export default function ContractServiceTable({
                     >
                         {employee.separation_date
                             ? formatDisplayDate(employee.separation_date)
-                            : "\u2014"}
+                            : <NotSpecified />}
                     </td>
                 )}
 
@@ -409,7 +419,11 @@ export default function ContractServiceTable({
                                     .replace(/\s+/g, "-") || ""
                             }`}
                         >
-                            {employee.employment_status_name || "\u2014"}
+                            {employee.employment_status_name ? (
+                                employee.employment_status_name
+                            ) : (
+                                <NotSpecified />
+                            )}
                         </span>
                     </td>
                 )}
