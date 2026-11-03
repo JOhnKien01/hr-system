@@ -908,6 +908,22 @@ export default function ContractServiceProfile() {
     return formatDisplayDate(value) || value;
   };
 
+  // COS contract dates: prefer the API alias used by the profile payload,
+  // falling back to the raw column names so a differently-shaped response
+  // still renders the stored dates instead of a missing-value placeholder.
+  const contractEngagementDate = (employee || {}).engagement_date
+    || (employee || {}).date_hired
+    || null;
+  const contractSeparationDate = (employee || {}).separation_date
+    || (employee || {}).date_of_separation
+    || null;
+
+  const displayContractDate = (value) => {
+    if (!value) return <NotSpecified />;
+
+    return formatDisplayDate(value) || value;
+  };
+
   // The TIN is shown in the app's standard format (digits in groups of
   // three) - the same utility the input fields use.
   const displayTin = () => {
@@ -1098,7 +1114,11 @@ export default function ContractServiceProfile() {
                 value={displayValue("position")}
               />
 
-              <InfoRow
+              {/* EditableRow (not InfoRow) — it owns the active/saving/edit
+                  handlers and renders children (the DatePicker or the value)
+                  for this row. InfoRow ignored both, so the date always fell
+                  back to the missing-value placeholder. */}
+              <EditableRow
                 label="Date Hired"
                 active={isFieldActive("engagement_date")}
                 saving={savingField}
@@ -1117,11 +1137,11 @@ export default function ContractServiceProfile() {
                     allowClear
                   />
                 ) : (
-                  displayDate("engagement_date")
+                  displayContractDate(contractEngagementDate)
                 )}
-              </InfoRow>
+              </EditableRow>
 
-              <InfoRow
+              <EditableRow
                 label="Date of Separation"
                 active={isFieldActive("separation_date")}
                 saving={savingField}
@@ -1140,9 +1160,9 @@ export default function ContractServiceProfile() {
                     allowClear
                   />
                 ) : (
-                  displayDate("separation_date")
+                  displayContractDate(contractSeparationDate)
                 )}
-              </InfoRow>
+              </EditableRow>
 
               <InfoRow
                 label="Status"
