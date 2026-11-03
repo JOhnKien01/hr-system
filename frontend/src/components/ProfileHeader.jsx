@@ -9,12 +9,67 @@ import {
   FolderOpen,
   Award,
   ChevronDown,
+  Info,
+  Plus,
 } from "lucide-react";
 import { PROFILE_EXPORT_OPTIONS } from "../utils/employeeExport";
 
 // Personal and Contact information are edited field-by-field with an inline
 // pencil icon in each row (see EditableRow). While an inline editor is open
 // the page passes actionsDisabled so Delete / Promote can't fire.
+function DisabledActionWithPopover({
+  popoverId,
+  onAddServiceRecord,
+  open,
+  onEnter,
+  onLeave,
+  onFocus,
+  onBlur,
+  children,
+}) {
+  return (
+    <div
+      className="profile-action-disabled-wrap"
+      tabIndex={0}
+      aria-describedby={open ? popoverId : undefined}
+      onMouseEnter={onEnter}
+      onMouseLeave={onLeave}
+      onFocus={onFocus}
+      onBlur={onBlur}
+      onPointerDown={(event) => event.currentTarget.focus()}
+    >
+      {children}
+      <div
+        id={popoverId}
+        className={`profile-action-popover${open ? " is-open" : ""}`}
+        role="tooltip"
+        onMouseEnter={onEnter}
+        onMouseLeave={onLeave}
+        onFocus={onFocus}
+        onBlur={onBlur}
+      >
+        <div className="profile-action-popover-header">
+          <Info size={16} className="profile-action-popover-icon" />
+          <strong className="profile-action-popover-title">Service record required</strong>
+        </div>
+        <p className="profile-action-popover-desc">
+          Add at least one service record to enable this action.
+        </p>
+        <button
+          type="button"
+          className="profile-action-popover-btn"
+          onClick={() => {
+            onAddServiceRecord?.();
+          }}
+        >
+          <Plus size={14} />
+          <span>Add Service Record</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function ProfileHeader({
   employee,
   onPromote,
@@ -23,6 +78,7 @@ export default function ProfileHeader({
   onOpenExport,
   onGenerateCertificate,
   onArchive,
+  onAddServiceRecord,
   actionsDisabled = false,
   // True when the employee has no service record yet. Promote / Step Increment
   // both need an existing record as their baseline, so they stay disabled
@@ -38,6 +94,27 @@ export default function ProfileHeader({
   // all data first, then each section of the profile.
   const [exportOpen, setExportOpen] = useState(false);
   const exportMenuRef = useRef(null);
+
+  // Only one of the two disabled-action popovers may be open at a time.
+  const [openPopover, setOpenPopover] = useState(null);
+  const closeTimerRef = useRef(null);
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+  const openPopoverNow = (id) => {
+    clearCloseTimer();
+    setOpenPopover(id);
+  };
+  const scheduleClosePopover = (id) => {
+    clearCloseTimer();
+    closeTimerRef.current = setTimeout(() => {
+      setOpenPopover((prev) => (prev === id ? null : prev));
+    }, 250);
+  };
+  useEffect(() => () => clearCloseTimer(), []);
 
   useEffect(() => {
     if (!exportOpen) return undefined;
@@ -122,18 +199,40 @@ export default function ProfileHeader({
               <span>Generate Certificate</span>
             </button>
 
-            {!historical && (
+            {!historical && (promoteDisabled && !actionsDisabled ? (
+              <DisabledActionWithPopover
+                popoverId="promote-disabled-popover"
+                onAddServiceRecord={onAddServiceRecord}
+                open={openPopover === "promote"}
+                onEnter={() => openPopoverNow("promote")}
+                onLeave={() => scheduleClosePopover("promote")}
+                onFocus={() => openPopoverNow("promote")}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget))
+                    scheduleClosePopover("promote");
+                }}
+              >
+                <button
+                  type="button"
+                  className="profile-promote-btn"
+                  onClick={onPromote}
+                  disabled={actionsDisabled || promoteDisabled}
+                >
+                  <ArrowUp size={17} />
+                  <span>Promote</span>
+                </button>
+              </DisabledActionWithPopover>
+            ) : (
               <button
                 type="button"
                 className="profile-promote-btn"
                 onClick={onPromote}
                 disabled={actionsDisabled || promoteDisabled}
-                title={promoteDisabled ? "Add a service record before promoting" : undefined}
               >
                 <ArrowUp size={17} />
                 <span>Promote</span>
               </button>
-            )}
+            ))}
 
             <div className="profile-export-menu" ref={exportMenuRef}>
               <button
@@ -168,18 +267,40 @@ export default function ProfileHeader({
               )}
             </div>
 
-            {!historical && (
+            {!historical && (promoteDisabled && !actionsDisabled ? (
+              <DisabledActionWithPopover
+                popoverId="step-disabled-popover"
+                onAddServiceRecord={onAddServiceRecord}
+                open={openPopover === "step"}
+                onEnter={() => openPopoverNow("step")}
+                onLeave={() => scheduleClosePopover("step")}
+                onFocus={() => openPopoverNow("step")}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget))
+                    scheduleClosePopover("step");
+                }}
+              >
+                <button
+                  type="button"
+                  className="profile-stepincrement-btn"
+                  onClick={onStepIncrement}
+                  disabled={actionsDisabled || promoteDisabled}
+                >
+                  <TrendingUp size={17} />
+                  <span>Step Increment</span>
+                </button>
+              </DisabledActionWithPopover>
+            ) : (
               <button
                 type="button"
                 className="profile-stepincrement-btn"
                 onClick={onStepIncrement}
                 disabled={actionsDisabled || promoteDisabled}
-                title={promoteDisabled ? "Add a service record before incrementing the step" : undefined}
               >
                 <TrendingUp size={17} />
                 <span>Step Increment</span>
               </button>
-            )}
+            ))}
 
             {/* Record management pair: Archive + Delete share one grid
                 cell (column 3, row 2) and sit side by side inside it —
@@ -213,13 +334,6 @@ export default function ProfileHeader({
             <p className="profile-promote-hint" role="note">
               This is a historical record and is read-only. Restore it from the
               Archive or Trash Bin to make changes.
-            </p>
-          )}
-
-          {!historical && promoteDisabled && !actionsDisabled && (
-            <p className="profile-promote-hint" role="note">
-              Promotion and step increment are disabled until this employee has
-              at least one service record. Add a service record first.
             </p>
           )}
         </div>

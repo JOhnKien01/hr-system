@@ -594,6 +594,114 @@
 
 
 /* =========================================================
+   DISABLED PROMOTE / STEP INCREMENT — hover popover
+   Native disabled buttons don't fire pointer events, so each
+   is wrapped in a focusable container that owns the popover.
+   ========================================================= */
+.profile-action-disabled-wrap {
+    position: relative;
+
+    display: block;
+
+    width: 100%;
+}
+
+.profile-action-disabled-wrap:focus {
+    outline: none;
+}
+
+.profile-action-disabled-wrap .profile-promote-btn,
+.profile-action-disabled-wrap .profile-stepincrement-btn {
+    width: 100%;
+}
+
+.profile-action-popover {
+    position: absolute;
+
+    top: 0;
+    right: calc(100% + 8px);
+
+    z-index: 60;
+
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+
+    width: 260px;
+    padding: 12px;
+
+    background: var(--bg-secondary, #ffffff);
+    border: 1px solid var(--border-color, #e5e7eb);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.profile-action-popover.is-open,
+.profile-action-disabled-wrap:hover .profile-action-popover,
+.profile-action-disabled-wrap:focus-within .profile-action-popover {
+    display: flex;
+}
+
+.profile-action-popover-icon {
+    flex-shrink: 0;
+
+    color: var(--primary-color, #2563eb);
+}
+
+.profile-action-popover-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.profile-action-popover-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary, #111827);
+}
+
+.profile-action-popover-desc {
+    margin: 4px 0 10px;
+
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-muted, #6b7280);
+}
+
+.profile-action-popover-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    align-self: flex-start;
+
+    padding: 6px 10px;
+
+    background: var(--primary-color, #2563eb);
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition: background 0.15s ease;
+}
+
+.profile-action-popover-btn:hover {
+    background: var(--primary-color-deep, #1d4ed8);
+}
+
+.profile-action-popover-btn svg {
+    width: 14px;
+    height: 14px;
+}
+
+
+/* =========================================================
    PROFILE SOLO EXPORT BUTTONS (PDF / XLSX)
    Outlined pills above the Promote stack — secondary action.
 ========================================================= */
