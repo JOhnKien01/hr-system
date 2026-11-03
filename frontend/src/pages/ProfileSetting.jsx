@@ -79,6 +79,14 @@ export default function ProfileSetting() {
   const { account: loadedAccount, loading: loadingAccount, error: loadError, reload } = useAccount();
   const account = loadedAccount || EMPTY_PROFILE;
 
+  // The summary avatar is the same source the navbar uses: the saved account
+  // photo, falling back to the default logo.
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState("");
+  const summaryAvatarSrc =
+    account.picture && account.picture !== failedAvatarSrc
+      ? account.picture
+      : dotrLogo;
+
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(EMPTY_PROFILE);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -396,7 +404,12 @@ export default function ProfileSetting() {
         <div className="profile-summary-card">
 
           <div className="profile-summary-avatar">
-            <img src={dotrLogo} alt="DOTr logo" className="profile-summary-logo" />
+            <img
+              src={summaryAvatarSrc}
+              alt="Account profile"
+              className="profile-summary-logo"
+              onError={() => setFailedAvatarSrc(account.picture || "")}
+            />
             <button type="button" className="profile-summary-camera" aria-label="Change photo">
               <Camera size={14} />
             </button>

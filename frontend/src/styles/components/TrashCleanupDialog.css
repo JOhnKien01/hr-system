@@ -1,5 +1,6 @@
 /* =========================================================
    TRASH CLEANUP DIALOG
+   Spacing scale used throughout: 8 / 12 / 16 / 20.
    ========================================================= */
 
 .trash-cleanup-overlay {
@@ -36,7 +37,7 @@
   max-height: 90vh;
   overflow-y: auto;
 
-  padding: 22px;
+  padding: 24px;
 
   background: var(--bg-secondary, #ffffff);
   border: 1px solid var(--border-color, #e5e7eb);
@@ -94,7 +95,15 @@
   gap: 12px;
   align-items: flex-start;
 
+  /* Space before the first option card; the right padding keeps the
+     description clear of the absolutely-positioned close button. */
   margin-bottom: 16px;
+  padding-right: 34px;
+}
+
+.trash-cleanup-heading {
+  flex: 1;
+  min-width: 0;
 }
 
 .trash-cleanup-icon {
@@ -117,15 +126,16 @@
   font-family: var(--font-family-base);
   font-size: var(--font-size-section-title);
   font-weight: var(--font-weight-bold);
+  line-height: 1.25;
   color: var(--text-primary, #111827);
 }
 
 .trash-cleanup-subtitle {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
 
   font-family: var(--font-family-base);
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--text-secondary, #6b7280);
 }
 
@@ -136,7 +146,8 @@
   flex-direction: column;
   gap: 8px;
 
-  margin-bottom: 14px;
+  /* Space before the deletion summary. */
+  margin-bottom: 16px;
 }
 
 .trash-cleanup-option {
@@ -144,7 +155,7 @@
   flex-direction: column;
   gap: 0;
 
-  padding: 11px 13px;
+  padding: 12px 14px;
 
   border: 1.5px solid var(--border-color, #e5e7eb);
   border-radius: 12px;
@@ -208,6 +219,7 @@
   font-family: var(--font-family-base);
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.35;
   color: var(--text-primary, #111827);
 }
 
@@ -223,7 +235,7 @@
   align-items: center;
   gap: 8px;
 
-  margin-top: 6px;
+  margin-top: 8px;
   /* Aligns under the option copy: radio (13px) + gap (10px). */
   padding-left: 23px;
 
@@ -326,15 +338,15 @@
   width: 100%;
 }
 
-/* ── LIVE PREVIEW ──────────────────────────────────────── */
+/* ── LIVE PREVIEW / DELETION SUMMARY ───────────────────── */
 
 .trash-cleanup-preview {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 
-  padding: 11px 13px;
-  margin-bottom: 14px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
 
   border: 1px dashed var(--danger-color);
   border-radius: 10px;
@@ -347,7 +359,7 @@
 .trash-cleanup-preview-count {
   font-family: var(--font-family-base);
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--danger-color);
 }
 
@@ -359,7 +371,7 @@
 .trash-cleanup-preview-samples {
   font-family: var(--font-family-base);
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.5;
   color: var(--danger-color);
 }
 
@@ -388,55 +400,55 @@
   }
 }
 
-/* ── TYPE-TO-CONFIRM ───────────────────────────────────── */
+/* ── WARNING ───────────────────────────────────────────── */
 
-.trash-cleanup-confirm-row {
+/* The bottom margin is the gap before "CONFIRM YOUR PASSWORD"; before this it
+   had no bottom margin at all, so the label sat flush against the box. */
+.trash-cleanup-warning {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 8px;
 
-  margin-bottom: 16px;
-}
+  margin: 0 0 20px;
+  padding: 10px 12px;
 
-.trash-cleanup-confirm-row > span {
-  font-family: var(--font-family-base);
-  font-size: 12px;
-  color: var(--text-primary, #111827);
-}
-
-.trash-cleanup-confirm-row input {
-  height: 38px;
-  padding: 0 12px;
-
-  border: 1.5px solid var(--border-color, #d1d5db);
+  border: 1px solid rgba(239, 68, 68, 0.45);
   border-radius: 10px;
 
-  background: var(--bg-primary, #ffffff);
-  color: var(--text-primary, #111827);
+  background: rgba(239, 68, 68, 0.12); /* theme-independent: translucent danger tint */
+  color: var(--danger-color);
 
   font-family: var(--font-family-base);
-  font-size: 13px;
-
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  font-size: 12px;
+  line-height: 1.45;
 }
 
-.trash-cleanup-confirm-row input:focus {
-  outline: none;
-  border-color: var(--danger-color);
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+.trash-cleanup-warning svg {
+  color: var(--danger-color);
+  flex-shrink: 0;
+  margin-top: 1px;
 }
+
+/* The password field itself lives in PasswordConfirmField, shared by the
+   Clean up, individual-delete, and bulk-delete dialogs. */
 
 /* ── ACTIONS ───────────────────────────────────────────── */
 
 .trash-cleanup-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
+
+  /* Balanced gap after the password input (or its error message). */
+  margin-top: 20px;
 }
 
 .trash-cleanup-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
 
   height: 38px;
@@ -447,6 +459,8 @@
   font-family: var(--font-family-base);
   font-size: 13px;
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
 
   cursor: pointer;
 
@@ -490,6 +504,26 @@
   cursor: not-allowed;
 }
 
+/* ── SMALL SCREENS ─────────────────────────────────────── */
+
+@media (max-width: 520px) {
+  .trash-cleanup-overlay {
+    padding: 12px;
+  }
+
+  .trash-cleanup-dialog {
+    padding: 18px;
+  }
+
+  .trash-cleanup-header {
+    padding-right: 30px;
+  }
+
+  .trash-cleanup-btn {
+    flex: 1 1 auto;
+  }
+}
+
 /* ── DARK MODE ─────────────────────────────────────────── */
 
 :is(:root[data-theme="dark"], :root[data-theme="midnight"]) .trash-cleanup-close:hover:not(:disabled) {
@@ -511,25 +545,4 @@
 :is(:root[data-theme="dark"], :root[data-theme="midnight"]) .trash-cleanup-btn-ghost:hover:not(:disabled) {
   border-color: var(--text-muted);
   color: var(--text-primary);
-}
-
-
-.trash-cleanup-warning {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: rgba(239, 68, 68, 0.12); /* theme-independent: translucent danger tint */
-  border: 1px solid rgba(239, 68, 68, 0.45);
-  color: var(--danger-color);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.trash-cleanup-warning svg {
-  color: var(--danger-color);
-  flex-shrink: 0;
-  margin-top: 1px;
 }

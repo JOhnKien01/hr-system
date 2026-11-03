@@ -99,6 +99,10 @@ export default function ProfileHeader({
   // Archived/trashed profiles are historical: only read-only actions
   // (certificate + export) are offered. Restore lives on the list pages.
   historical = false,
+  // Which historical state this is — used only to word the read-only badge's
+  // tooltip ("Restore it from the Archive / Trash Bin"). Archived and trashed
+  // records both hide Generate Certificate and show the compact badge.
+  trashed = false,
 }) {
   // The Export control opens a list of the documents that can be exported:
   // all data first, then each section of the profile.
@@ -199,15 +203,17 @@ export default function ProfileHeader({
 
         <div className="profile-right">
           <div className="profile-actions-grid">
-            <button
-              type="button"
-              className="profile-btn profile-certificate-btn"
-              onClick={onGenerateCertificate}
-              disabled={actionsDisabled}
-            >
-              <Award size={17} />
-              <span>Generate Certificate</span>
-            </button>
+            {!historical && (
+              <button
+                type="button"
+                className="profile-btn profile-certificate-btn"
+                onClick={onGenerateCertificate}
+                disabled={actionsDisabled}
+              >
+                <Award size={17} />
+                <span>Generate Certificate</span>
+              </button>
+            )}
 
             {!historical && (
               <DisabledActionWithPopover
@@ -269,6 +275,24 @@ export default function ProfileHeader({
               )}
             </div>
 
+            {/* Compact read-only marker for historical (archived / trashed)
+                records — sits in the action grid beside Export. The full
+                explanation lives in the hover tooltip. */}
+            {historical && (
+              <span
+                className="profile-readonly-badge"
+                role="note"
+                title={
+                  trashed
+                    ? "This is a historical record and is read-only. Restore it from the Trash Bin to make changes."
+                    : "This is a historical record and is read-only. Restore it from the Archive to make changes."
+                }
+              >
+                <Info size={13} aria-hidden="true" />
+                <span>Historical record · Read-only</span>
+              </span>
+            )}
+
             {!historical && (
               <DisabledActionWithPopover
                 popoverId="step-disabled-popover"
@@ -324,12 +348,6 @@ export default function ProfileHeader({
             )}
           </div>
 
-          {historical && (
-            <p className="profile-promote-hint" role="note">
-              This is a historical record and is read-only. Restore it from the
-              Archive or Trash Bin to make changes.
-            </p>
-          )}
         </div>
       </div>
     </div>

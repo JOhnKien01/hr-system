@@ -3,7 +3,9 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, Calendar, Clock, Loader, Trash2, X } from "lucide-react";
 
 import { previewTrashCleanup } from "../api/recordStateApi";
+import { createSubmitLock } from "../utils/submitLock";
 import DatePicker from "./DatePicker";
+import PasswordConfirmField from "./PasswordConfirmField";
 
 import "../styles/components/TrashCleanupDialog.css";
 
@@ -16,12 +18,12 @@ import "../styles/components/TrashCleanupDialog.css";
 //   • Records trashed before a custom date
 //
 // The affected-record count is PREVIEWED live from the server whenever the
-// scope changes, and the confirm button stays disabled until the user types
-// the confirm word — the action permanently deletes records and must never
-// fire by accident.
+// scope changes, and the confirm button stays disabled until the user enters
+// their account password. The password is verified on the server, inside the
+// purge request, with the same bcrypt rule Account Settings uses — the action
+// permanently deletes records and must never fire by accident.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const CONFIRM_WORD = "I Agree";
 const DEFAULT_DAYS = 30;
 const MAX_DAYS = 3650;
 
@@ -43,12 +45,15 @@ export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
   const [previewing, setPreviewing] = useState(false);
   const [previewError, setPreviewError] = useState(null);
 
-  const [typedValue, setTypedValue] = useState("");
+  // Password confirmation. Held in component state only — never persisted,
+  // never logged, and never compared here: the server does the comparison.
+  const [password, setPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const inputRef = useRef(null);
-
-  const isConfirmed =
-    typedValue.trim().toLowerCase() === CONFIRM_WORD.toLowerCase() &&
-    preview?.count > 0;
+  // React state updates a tick later, so a synchronous lock is what actually
+  // stops a double-click (or Enter held down) from firing two purge requests.
+  const submitLock = useRef(createSubmitLock()).current;
 
   // Autofocus the confirm input once mounted.
   useEffect(() => {
@@ -95,11 +100,11 @@ export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
 
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (event.key === "Escape" && !busy) onCancel?.();
+      if (event.key === "Escape" && !busy && !submitting) onCancel?.();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [busy, onCancel]);
+  }, [busy, submitting, onCancel]);
 
   const count = preview?.count ?? 0;
   const countLabel =
@@ -246,11 +251,47 @@ const scopeOptions = (
     </>
   );
 
+  // The scope half of the purge payload. The password travels beside it and
+  // is checked by the server before a single row is removed.
+  const scopePayload = () =>
+    scope === "older_than"
+      ? { scope, days }
+      : scope === "before"
+        ? { scope, before }
+        : { scope: "all" };
+
+  const handleDelete = async () => {
+    if (!password.trim()) {
+      setPasswordError("Enter your account password.");
+      inputRef.current?.focus();
+      return;
+    }
+    if (!preview || preview.count === 0) return;
+    if (!submitLock.start()) return;
+
+    setSubmitting(true);
+    setPasswordError("");
+
+    try {
+      // The parent performs the purge; its response only arrives once the
+      // server has accepted the password and finished deleting. Anything the
+      // gate rejects is shown here, with the dialog still open for a retry.
+      await onConfirm({ ...scopePayload(), currentPassword: password });
+    } catch (err) {
+      setPasswordError(err?.message || "Incorrect password.");
+      setPassword("");
+      inputRef.current?.focus();
+    } finally {
+      setSubmitting(false);
+      submitLock.finish();
+    }
+  };
+
   return createPortal(
     <div
       className="trash-cleanup-overlay"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) onCancel?.();
+        if (event.target === event.currentTarget && !busy && !submitting) onCancel?.();
       }}
     >
       <div
@@ -263,7 +304,7 @@ const scopeOptions = (
           type="button"
           className="trash-cleanup-close"
           aria-label="Close"
-          disabled={busy}
+          disabled={busy || submitting}
           onClick={onCancel}
         >
           <X size={16} />
@@ -273,7 +314,7 @@ const scopeOptions = (
           <div className="trash-cleanup-icon">
             <Trash2 size={20} />
           </div>
-          <div>
+          <div className="trash-cleanup-heading">
             <h2 className="trash-cleanup-title">Clean up Trash Bin</h2>
             <p className="trash-cleanup-subtitle">
               This action is IRREVERSIBLE. Permanently removes records and all their service history. These records cannot be recovered once deleted.
@@ -320,48 +361,46 @@ const scopeOptions = (
           </div>
         )}
 
-        {/* ── TYPE-TO-CONFIRM ── */}
-        <label className="trash-cleanup-confirm-row">
-          <span>
-            Type <strong>{CONFIRM_WORD}</strong> to acknowledge this irreversible action
-          </span>
-          <input
-            ref={inputRef}
-            type="text"
-            value={typedValue}
-            placeholder={CONFIRM_WORD}
-            onChange={(event) => setTypedValue(event.target.value)}
-            disabled={busy || !preview || preview.count === 0}
-          />
-        </label>
+        {/* ── PASSWORD CONFIRMATION — shared field, same as Account Settings ── */}
+        <PasswordConfirmField
+          id="trashCleanupPassword"
+          value={password}
+          onChange={(nextValue) => {
+            setPassword(nextValue);
+            setPasswordError("");
+          }}
+          error={passwordError}
+          disabled={busy || submitting || !preview || preview.count === 0}
+          inputRef={inputRef}
+          onEnter={handleDelete}
+        />
 
         <div className="trash-cleanup-actions">
           <button
             type="button"
             className="trash-cleanup-btn trash-cleanup-btn-ghost"
             onClick={onCancel}
-            disabled={busy}
+            disabled={busy || submitting}
           >
             Cancel
           </button>
           <button
             type="button"
             className="trash-cleanup-btn trash-cleanup-btn-danger"
-            disabled={!isConfirmed || busy || previewing || count === 0}
-            onClick={() => {
-              const payload =
-                scope === "older_than"
-                  ? { scope, days }
-                  : scope === "before"
-                    ? { scope, before }
-                    : { scope: "all" };
-              onConfirm(payload);
-            }}
+            disabled={!password.trim() || busy || submitting || previewing || count === 0}
+            onClick={handleDelete}
           >
-            <Trash2 size={14} />
-            {busy
-              ? "Deleting…"
-              : `Permanently Delete ${count > 0 ? count : ""} ${count === 1 ? "record" : "records"}`}
+            {busy || submitting ? (
+              <>
+                <Loader size={14} className="spin" />
+                {busy ? "Deleting…" : "Verifying…"}
+              </>
+            ) : (
+              <>
+                <Trash2 size={14} />
+                {`Permanently Delete ${count > 0 ? count : ""} ${count === 1 ? "record" : "records"}`}
+              </>
+            )}
           </button>
         </div>
       </div>
