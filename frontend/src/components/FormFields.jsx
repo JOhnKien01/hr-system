@@ -54,6 +54,7 @@ export function ComboField({
   // because the standard absolute-positioned dropdown would otherwise
   // scroll the whole page.
   scrollIntoViewOnOpen = false,
+  placeholder = " ",
 }) {
   const [query, setQuery] = useState(() => {
     const found = options.find((o) => String(o.value) === String(value));
@@ -167,7 +168,7 @@ export function ComboField({
         onFocus={() => setIsOpen(true)}
         onKeyDown={readOnly ? undefined : handleKeyDown}
         autoComplete="off"
-        placeholder=" "
+        placeholder={placeholder}
         readOnly={readOnly}
       />
       <span className="field-label">

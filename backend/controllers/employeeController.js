@@ -1106,8 +1106,8 @@ async function createOneEmployee(connection, b) {
   // Contract hires may send either the camelCase payload the Addform uses
   // (engagementDate/separationDate + statusName) or the snake_case variant.
   if (b.employmentType === 'Contract') {
-    const engagementDate = b.engagementDate || b.dateHired || null;
-    const separationDate = b.separationDate || null;
+    const engagementDate = b.engagementDate || b.dateHired || b.contract_start || b.contractStart || null;
+    const separationDate = b.separationDate || b.contract_end || b.contractEnd || null;
     const separationCause = b.separationCause || null;
     const statusName = b.statusName || null;
 

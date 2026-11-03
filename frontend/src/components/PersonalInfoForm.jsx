@@ -50,6 +50,11 @@ const FIELD_META = {
   tin: { label: "TIN Number", control: "tin" },
   tin_id: { label: "TIN ID", control: "tin" },
   eligibility: { label: "Eligibility", control: "textarea" },
+  email_address: { label: "Email Address", control: "text" },
+  mobile_number: { label: "Mobile Number", control: "text" },
+  residential_address: { label: "Residential Address", control: "textarea" },
+  email: { label: "Email", control: "text" },
+  contact_number: { label: "Phone Number", control: "text" },
 };
 
 // Label | control row. Every row shares the same grid tracks, so labels and
@@ -90,6 +95,7 @@ function FieldControl({ field, meta, value, error, onChange }) {
         value={dateInputValue(value)}
         onChange={(event) => onChange(field, event.target.value ?? "")}
         allowClear
+        placeholder={`Select ${meta.label.toLowerCase()}`}
       />
     );
   }
@@ -103,6 +109,7 @@ function FieldControl({ field, meta, value, error, onChange }) {
         onSelect={(name, next) => onChange(field, next)}
         options={meta.options}
         showChevron
+        placeholder={`Select ${meta.label.toLowerCase()}`}
       />
     );
   }
