@@ -10,6 +10,7 @@ import BulkActionBar from "../components/BulkActionBar";
 import RestoreConflictDialog from "../components/RestoreConflictDialog";
 import TrashCleanupDialog from "../components/TrashCleanupDialog";
 import LoadStateMessage from "../components/LoadStateMessage";
+import PageLoader from "../components/PageLoader";
 import SortDropdown from "../components/SortDropdown";
 import ExportMenu from "../components/ExportMenu";
 import ExportPreviewModal from "../components/ExportPreviewModal";
@@ -586,6 +587,10 @@ export default function TrashBin() {
     }
   };
 
+  // Both tabs share one flag: whichever list is visible decides whether the
+  // page's data-dependent actions are safe to show.
+  const loading = isEmployeeTab ? employeeLoading : contractLoading;
+
   return (
     <>
       <Helmet>
@@ -607,8 +612,10 @@ export default function TrashBin() {
           </h1>
 
           <div className="header-actions">
-            <ExportMenu label="Export PDF" categories={exportCategories} />
-            {records.length > 0 && (
+            {!loading && (
+              <ExportMenu label="Export PDF" categories={exportCategories} />
+            )}
+            {!loading && records.length > 0 && (
               <button
                 type="button"
                 className="trash-cleanup-open-btn"
@@ -757,6 +764,8 @@ export default function TrashBin() {
               title="Couldn't load trashed employees"
               detail={employeeError}
             />
+          ) : employeeLoading ? (
+            <PageLoader message="Loading trash records..." />
           ) : (
             <EmployeeTable
               columns={trashColumns}
@@ -785,6 +794,8 @@ export default function TrashBin() {
             title="Couldn't load trashed contracts"
             detail={contractError}
           />
+        ) : contractLoading ? (
+          <PageLoader message="Loading trash records..." />
         ) : (
           <ContractServiceTable
              data={sortedRecords}

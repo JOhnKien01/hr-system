@@ -76,17 +76,24 @@ export default function ContractOfService() {
   const [bulkBusy, setBulkBusy] = useState(false);
 
   // Load contract employees from the database.
-  const loadContracts = useCallback(async () => {
-    setLoading(true);
+  //
+  // `silent` refreshes the records WITHOUT swapping the table for the initial
+  // loading state and without clearing the list on failure — used after a
+  // successful add so the page keeps its title, filters and layout.
+  // Resolves to true when the list was re-read, false when the read failed.
+  const loadContracts = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
 
     try {
       const data = await getContractEmployees();
       setContracts(data);
       setError(null);
+      return true;
     } catch (err) {
-      setError(err.message);
+      if (!silent) setError(err.message);
+      return false;
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -247,18 +254,14 @@ export default function ContractOfService() {
   // the server so the new row appears with its real ID.
   // =======================================================
 
+  // The form calls this only AFTER the backend confirmed the create, so the
+  // list is re-read from the server here — no page reload and no optimistic
+  // row that could duplicate on a retry. Returns whether the refresh worked
+  // so the form can report success (or a refresh warning) in the right order.
   const handleAddContract = async () => {
     setShowAddForm(false);
 
-    try {
-      setLoading(true);
-      const fresh = await getContractEmployees();
-      setContracts(fresh);
-      setError(null);
-    } catch {
-      // Keep the current list on reload failure.
-    }
-
+    return loadContracts({ silent: true });
   };
 
   // =======================================================
@@ -578,6 +581,10 @@ export default function ContractOfService() {
               PAGE ACTIONS — export the records in view, then add
           ================================================= */}
 
+          {/* Export and Add are data-dependent actions: they stay out of the
+              page while the initial records are loading, then return with the
+              list (and on the error state, where loading is already false). */}
+          {!loading && (
           <div className="contract-service-page-actions">
 
             <ExportMenu
@@ -601,6 +608,7 @@ export default function ContractOfService() {
             </button>
 
           </div>
+          )}
 
         </div>
 

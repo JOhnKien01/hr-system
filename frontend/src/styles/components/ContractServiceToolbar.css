@@ -305,6 +305,57 @@
 
 
 /* ==========================================
+   UNIFORM CONTROL HEIGHT
+
+   Every control in the toolbar renders exactly as tall as the
+   Search by Name field (48px desktop, 44px below 600px). The
+   wrapper owns that height — border included — and the inner
+   input, dropdown trigger and date input fill it instead of
+   adding a height of their own on top of it.
+========================================== */
+
+.contract-service-toolbar .contract-service-search {
+    box-sizing: border-box;
+}
+
+.contract-service-toolbar .contract-service-search .contract-service-search-input {
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+/* The filter pill's own 1px border counts inside its height, so the
+   trigger below fills 46px instead of pushing the control to 50px. */
+.contract-service-toolbar .contract-service-filter {
+    box-sizing: border-box;
+}
+
+.contract-service-toolbar .contract-service-filter .filter-dropdown,
+.contract-service-toolbar .contract-service-filter .filter-dropdown-trigger {
+    height: 100%;
+    min-height: 0;
+}
+
+/* The date picker stacks field → wrapper → input; all three fill the
+   control so the calendar icon and text stay centred. */
+.contract-service-toolbar .contract-service-date-filter .date-picker-field,
+.contract-service-toolbar .contract-service-date-filter .date-picker-input-wrapper {
+    display: flex;
+    align-items: center;
+
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+}
+
+.contract-service-toolbar .contract-service-date-filter .date-picker-input {
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+
+/* ==========================================
    RESPONSIVE
 ========================================== */
 

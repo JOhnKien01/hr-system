@@ -98,6 +98,29 @@ function parseDate(value) {
     }
 
     /*
+     * YYYY-MM-DD (date-only) or an ISO timestamp — take the calendar date
+     * exactly as stored. Parsing "1990-03-04" with new Date() treats it as
+     * UTC midnight, which renders as March 3 in timezones west of UTC and
+     * would save the wrong day.
+     */
+    const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s].*)?$/);
+
+    if (!parsed && isoMatch) {
+        const year = Number(isoMatch[1]);
+        const month = Number(isoMatch[2]);
+        const day = Number(isoMatch[3]);
+
+        if (
+            month >= 1 &&
+            month <= 12 &&
+            day >= 1 &&
+            day <= daysInMonth(year, month - 1)
+        ) {
+            parsed = new Date(year, month - 1, day);
+        }
+    }
+
+    /*
      * Otherwise allow normal JavaScript date strings,
      * including:
      *
