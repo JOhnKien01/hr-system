@@ -170,6 +170,7 @@ export default function DatePicker({
     // auto-fills the default date the moment it is opened, so a blank value
     // (e.g. "Present" for an open service record) is unreachable.
     allowClear = false,
+    showErrorTooltip = true,
 }) {
     const inputId = useId();
     const initialDate = parseDate(value);
@@ -843,9 +844,11 @@ useEffect(() => {
             </div>
 
             {error && (
-                <span className="field-error-icon" tabIndex={0}>
+                <span className="field-error-icon" tabIndex={0} title={error}>
                     <AlertCircle size={16} />
-                    <span className="field-error-tooltip">{error}</span>
+                    {showErrorTooltip && (
+                        <span className="field-error-tooltip">{error}</span>
+                    )}
                 </span>
             )}
 
