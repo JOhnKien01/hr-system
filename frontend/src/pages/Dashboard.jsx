@@ -71,8 +71,16 @@ const toBirthday = (person) => {
   return {
     id: person.employee_id,
     name: person.full_name || `${person.first_name || ""} ${person.last_name || ""}`.trim(),
-    // Official rows carry the plantilla position; COS/JO rows their type name.
-    position: person.position_title || person.employment_status_name || "—",
+    // Place of Assignment (plantilla place / employee assignment), never the
+    // position title or operating unit.
+    placeOfAssignment:
+      person.place_name ||
+      person.placeOfAssignment ||
+      person.place_of_assignment ||
+      person.plantilla_place_name ||
+      (["Job Order", "Contract of Service"].includes(person.employment_status_name)
+        ? person.employment_status_name
+        : null),
     month: Number(match[2]) - 1,
     day: Math.min(Number(match[3]), daysInMonth),
   };
@@ -400,8 +408,8 @@ export default function Dashboard() {
           .filter(((seenIds) => (birthday) =>
             seenIds.has(birthday.id) ? false : (seenIds.add(birthday.id), true))(new Set()))
           .sort((a, b) => a.month - b.month || a.day - b.day)
-          .map(({ id, name, position, month, day }) => ({
-            id, name, position, sex: null, month,
+          .map(({ id, name, placeOfAssignment, month, day }) => ({
+            id, name, placeOfAssignment, sex: null, month,
             date: `${MONTH_NAMES[month]} ${day}`,
           })),
       );
