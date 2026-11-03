@@ -666,7 +666,7 @@ export default function Dashboard() {
         <div className="dashboard-header">
           <div>
             <h1>
-              Human Resource Overview
+              Human Resource Dashboard 
             </h1>
           </div>
 
@@ -1031,7 +1031,7 @@ export default function Dashboard() {
 
       {exportPreviewOpen && (
         <ExportPreviewModal
-          title="Export Human Resource Overview"
+          title="Export Human Resource Dashboard"
           formats={["pdf"]}
           formatHints={{ pdf: "Dashboard report on the official letterhead" }}
           buildPdf={() =>

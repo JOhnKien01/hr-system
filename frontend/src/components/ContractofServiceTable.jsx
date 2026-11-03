@@ -106,7 +106,7 @@ export default function ContractServiceTable({
     const columnCount =
         (showSelection ? 1 : 0) +
         1 + // Full Name
-        (isArchive || isTrash ? 1 : 2) + // Contract Type | Sex + Civil Status
+        (isArchive || isTrash ? 1 : 2) + // Contract Type | Sex + Position Title
         1 + // Date Hired
         (isArchive || isTrash ? 2 : 1) + // Date of Separation + state date | End of Contract
   (isArchive || isTrash ? 0 : 1) + // Employment Status (active only)
@@ -203,7 +203,7 @@ export default function ContractServiceTable({
                         {showSelection && <col className="col-select" />}
                         <col className="col-name" />
                         {!isArchive && !isTrash && <col className="col-sex" />}
-                        {!isArchive && !isTrash && <col className="col-civil" />}
+                        {!isArchive && !isTrash && <col className="col-position" />}
                         {(isArchive || isTrash) && <col className="col-type" />}
                         <col className="col-date" />
                         <col className="col-sep" />
@@ -241,7 +241,7 @@ export default function ContractServiceTable({
                             )}
 
                             {!isArchive && !isTrash && (
-                                renderHeader("Civil Status", "civil_status")
+                                renderHeader("Position Title", "position")
                             )}
 
                             {(isArchive || isTrash) && (
@@ -357,6 +357,7 @@ export default function ContractServiceTable({
 
                 {!isArchive && !isTrash && (
                     <td>
+                        {employee.position || "\u2014"}
                         {employee.civil_status ? (
                             employee.civil_status
                         ) : (
