@@ -167,7 +167,7 @@ function resolveSelection(sections) {
 export const OVERVIEW_STATUS_COLORS = {
   Unspecified: "#2563eb",
   "Job Order": "#16a34a",
-  Permanent: "#ea580c",
+  Permanent: "#2563eb",
   Casual: "#ef4444",
   "Contract of Service": "#7c3aed",
 };

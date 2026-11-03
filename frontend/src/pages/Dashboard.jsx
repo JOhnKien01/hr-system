@@ -450,7 +450,7 @@ export default function Dashboard() {
     datasets: [
       {
         data: employeeStatus.map((item) => item.count),
-        backgroundColor: ["#2563eb", "#22c55e", "#f59e0b", "#ef4444"],
+        backgroundColor: employeeStatus.map((item) => getStatusColor(item.label)),
         borderWidth: 0,
       },
     ],
