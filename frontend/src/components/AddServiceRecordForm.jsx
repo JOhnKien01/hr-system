@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Flag, Plus, Trash2, X } from "lucide-react";
 
 import { getDropdownOptions } from "../api/employeeApi";
@@ -8,7 +8,17 @@ import ServiceComboField from "./ServiceComboField";
 import LoadStateMessage from "./LoadStateMessage";
 import "../styles/components/AddServiceRecordForm.css";
 
+let nextServiceRecordRowId = 1;
+
+function isValidDateInput(value) {
+  if (!value) return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00`);
+  return !Number.isNaN(date.getTime());
+}
+
 const createEmptyRow = () => ({
+  id: nextServiceRecordRowId++,
   dateFrom: "",
   dateTo: "",
   designation: "",
@@ -35,7 +45,7 @@ const createEmptyRowWithStatus = (employmentStatusId = "") => ({
 
 const OA_REMARK_TEXT = /^original\s+appointment$/i;
 
-function ServiceTextField({ value, onChange, ariaLabel, placeholder, invalid }) {
+function ServiceTextField({ value, onChange, ariaLabel, placeholder, invalid, title }) {
   const textareaRef = useRef(null);
 
   useLayoutEffect(() => {
@@ -54,6 +64,7 @@ function ServiceTextField({ value, onChange, ariaLabel, placeholder, invalid }) 
       onChange={onChange}
       aria-label={ariaLabel}
       placeholder={placeholder}
+      title={title}
     />
   );
 }
@@ -65,6 +76,47 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [showAllErrors, setShowAllErrors] = useState(false);
+
+  const fieldLabelMap = {
+    dateFrom: "From Date",
+    dateTo: "To Date",
+    designation: "Designation",
+    employmentStatusId: "Status",
+    salary: "Salary",
+    station: "Station",
+    leaveWithoutPay: "Leave w/o Pay",
+    separation: "Separation",
+  };
+
+  const validationErrorList = useMemo(() => {
+    const rowsById = new Map(rows.map((row, index) => [row.id, index]));
+    return Object.entries(fieldErrors).map(([key, message]) => {
+      const separatorIndex = key.indexOf(":");
+      const rowId = Number(key.slice(0, separatorIndex));
+      const field = key.slice(separatorIndex + 1);
+      const rowIndex = rowsById.has(rowId) ? rowsById.get(rowId) : 0;
+      return {
+        key,
+        rowId,
+        rowIndex,
+        recordNo: rowIndex + 1,
+        field,
+        fieldLabel: fieldLabelMap[field] || field,
+        message,
+      };
+    });
+  }, [fieldErrors, rows]);
+
+  const groupedValidationErrors = useMemo(() => {
+    const groups = new Map();
+    validationErrorList.forEach((entry) => {
+      if (!groups.has(entry.recordNo)) groups.set(entry.recordNo, []);
+      groups.get(entry.recordNo).push(entry);
+    });
+    return Array.from(groups.entries());
+  }, [validationErrorList]);
   const [optionsError, setOptionsError] = useState(null);
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [pasteText, setPasteText] = useState("");
@@ -74,6 +126,7 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
    * It will not affect other pages or other forms.
    */
   const modalRef = useRef(null);
+  const fieldRefs = useRef({});
 
   /*
    * STICKY TWO-ROW HEADER
@@ -134,6 +187,8 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
   }, []);
 
   const updateCell = (rowIndex, field, value) => {
+    const rowId = rows[rowIndex]?.id;
+
     setRows((previous) => previous.map((row, index) => {
       if (index === rowIndex) return { ...row, [field]: value };
 
@@ -147,6 +202,16 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
 
       return row;
     }));
+
+    if (rowId != null) {
+      setFieldErrors((previous) => {
+        const key = `${rowId}:${field}`;
+        if (!(key in previous)) return previous;
+        const next = { ...previous };
+        delete next[key];
+        return next;
+      });
+    }
 
     setError(null);
   };
@@ -251,6 +316,7 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
         ...base,
         ...incoming.map((row) => ({
           ...row,
+          id: nextServiceRecordRowId++,
           employmentStatusId:
             row.employmentStatusId || defaultEmploymentStatusId,
         })),
@@ -258,6 +324,7 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
     });
 
     setError(null);
+    setFieldErrors({});
   };
 
   const handleImportText = async (text) => {
@@ -351,9 +418,21 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
   }, []);
 
   const removeRecord = (rowIndex) => {
+    const rowId = rows[rowIndex]?.id;
+
     setRows((previous) =>
       previous.filter((_, index) => index !== rowIndex)
     );
+
+    if (rowId != null) {
+      setFieldErrors((previous) => {
+        const next = { ...previous };
+        Object.keys(next).forEach((key) => {
+          if (key.startsWith(`${rowId}:`)) delete next[key];
+        });
+        return next;
+      });
+    }
 
     setError(null);
   };
@@ -361,6 +440,7 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
   const clearForm = () => {
     setRows([createEmptyRowWithStatus(defaultEmploymentStatusId)]);
     setError(null);
+    setFieldErrors({});
     setShowPasteBox(false);
     setPasteText("");
   };
@@ -399,31 +479,97 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
       return;
     }
 
-    if (
-      rows.some(
-        (row) =>
-          row.dateFrom &&
-          row.dateTo &&
-          row.dateTo < row.dateFrom
-      )
-    ) {
-      setError(
-        "Date To cannot be earlier than Date From."
-      );
+    const collectedErrors = [];
+    const nextFieldErrors = {};
+
+    const recordNumber = (rowIndex) => rowIndex + 1;
+
+    rows.forEach((row, rowIndex) => {
+      const rid = row.id;
+
+      if (row.dateFrom && !isValidDateInput(row.dateFrom)) {
+        const message = "Please enter a valid date.";
+        nextFieldErrors[`${rid}:dateFrom`] = message;
+        collectedErrors.push({
+          rowId: rid,
+          rowIndex,
+          recordNo: recordNumber(rowIndex),
+          field: "dateFrom",
+          fieldLabel: "From Date",
+          message,
+        });
+      }
+
+      if (row.dateTo && !isValidDateInput(row.dateTo)) {
+        const message = "Please enter a valid date.";
+        nextFieldErrors[`${rid}:dateTo`] = message;
+        collectedErrors.push({
+          rowId: rid,
+          rowIndex,
+          recordNo: recordNumber(rowIndex),
+          field: "dateTo",
+          fieldLabel: "To Date",
+          message,
+        });
+      }
+
+      if (
+        row.dateFrom &&
+        row.dateTo &&
+        isValidDateInput(row.dateFrom) &&
+        isValidDateInput(row.dateTo) &&
+        row.dateTo < row.dateFrom
+      ) {
+        const message = "Date To cannot be earlier than Date From.";
+        nextFieldErrors[`${rid}:dateTo`] = message;
+        collectedErrors.push({
+          rowId: rid,
+          rowIndex,
+          recordNo: recordNumber(rowIndex),
+          field: "dateTo",
+          fieldLabel: "To Date",
+          message,
+        });
+      }
+
+      if (row.salary && extractSalary(row.salary) === null) {
+        const message = "Please enter a valid amount.";
+        nextFieldErrors[`${rid}:salary`] = message;
+        collectedErrors.push({
+          rowId: rid,
+          rowIndex,
+          recordNo: recordNumber(rowIndex),
+          field: "salary",
+          fieldLabel: "Salary",
+          message,
+        });
+      }
+    });
+
+    if (collectedErrors.length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setShowAllErrors(false);
+      setError(null);
+
+      const first = collectedErrors[0];
+      const ref = fieldRefs.current[`${first.rowId}:${first.field}`];
+      if (ref) {
+        try {
+          ref.scrollIntoView({ behavior: "smooth", block: "center" });
+        } catch {
+          // ignore
+        }
+        try {
+          ref.focus();
+        } catch {
+          // ignore
+        }
+      }
+
       return;
     }
 
-    for (const row of rows) {
-      if (
-        row.salary &&
-        extractSalary(row.salary) === null
-      ) {
-        setError(
-          `Invalid salary value: "${row.salary}"`
-        );
-        return;
-      }
-    }
+    setFieldErrors({});
 
     setSaving(true);
     setError(null);
@@ -519,9 +665,87 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
               title="Couldn't load form options"
               detail={optionsError}
             />
-          ) : error ? (
-            <p className="previous-service-error">{error}</p>
-          ) : null}
+          ) : (
+            <>
+              {error ? (
+                <p className="previous-service-error">{error}</p>
+              ) : null}
+
+              {validationErrorList.length > 0 ? (
+                <div
+                  className="previous-service-validation-summary"
+                  role="alert"
+                >
+                  <strong>
+                    Please review{" "}
+                    {validationErrorList.length} validation
+                    error
+                    {validationErrorList.length === 1 ? "" : "s"}
+                  </strong>
+                  <p>
+                    Some service record details need your
+                    attention before saving.
+                  </p>
+                  <ul>
+                    {(() => {
+                      const ordered = groupedValidationErrors.flatMap(
+                        ([, entries]) => entries
+                      );
+                      const visible = showAllErrors
+                        ? ordered
+                        : ordered.slice(0, 5);
+                      return visible.map((entry) => (
+                        <li key={entry.key}>
+                          <button
+                            type="button"
+                            className="previous-service-validation-link"
+                            onClick={() => {
+                              const ref =
+                                fieldRefs.current[
+                                  `${entry.rowId}:${entry.field}`
+                                ];
+                              if (ref) {
+                                try {
+                                  ref.scrollIntoView({
+                                    behavior: "smooth",
+                                    block: "center",
+                                  });
+                                } catch {
+                                  // ignore
+                                }
+                                try {
+                                  ref.focus();
+                                } catch {
+                                  // ignore
+                                }
+                              }
+                            }}
+                          >
+                            Record No. {entry.recordNo} –{" "}
+                            {entry.fieldLabel}
+                            <span>{entry.message}</span>
+                          </button>
+                        </li>
+                      ));
+                    })()}
+                  </ul>
+                  {validationErrorList.length > 5 ? (
+                    <button
+                      type="button"
+                      className="previous-service-validation-toggle"
+                      onClick={() =>
+                        setShowAllErrors((value) => !value)
+                      }
+                    >
+                      {showAllErrors
+                        ? "Show less"
+                        : `Show ${validationErrorList.length - 5} more`}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
+          )}
 
           <div className="previous-service-toolbar">
             <span>
@@ -670,41 +894,71 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
                     </td>
 
                     <td>
-                      <DatePicker
-                        type="date"
-                        value={row.dateFrom}
-                        onChange={(event) =>
-                          updateCell(
-                            rowIndex,
-                            "dateFrom",
-                            event.target.value
-                          )
-                        }
-                        placeholder="Date From"
-                        forceBelow
-                        allowClear
-                      />
+                      <span
+                        ref={(el) => {
+                          if (el) fieldRefs.current[`${row.id}:dateFrom`] = el;
+                        }}
+                        tabIndex={-1}
+                        className="previous-service-field-anchor"
+                      >
+                        <DatePicker
+                          type="date"
+                          value={row.dateFrom}
+                          onChange={(event) =>
+                            updateCell(
+                              rowIndex,
+                              "dateFrom",
+                              event.target.value
+                            )
+                          }
+                          placeholder="Date From"
+                          forceBelow
+                          allowClear
+                          error={fieldErrors[`${row.id}:dateFrom`]}
+                          showErrorTooltip={false}
+                        />
+                        {fieldErrors[`${row.id}:dateFrom`] ? (
+                          <span className="previous-service-inline-error">
+                            {fieldErrors[`${row.id}:dateFrom`]}
+                          </span>
+                        ) : null}
+                      </span>
                     </td>
 
                     <td>
-                      <DatePicker
-                        type="date"
-                        value={row.dateTo}
-                        onChange={(event) =>
-                          updateCell(
-                            rowIndex,
-                            "dateTo",
-                            event.target.value
-                          )
-                        }
-                        placeholder={
-                          rowIndex === rows.length - 1
-                            ? "Present"
-                            : "Date To"
-                        }
-                        forceBelow
-                        allowClear
-                      />
+                      <span
+                        ref={(el) => {
+                          if (el) fieldRefs.current[`${row.id}:dateTo`] = el;
+                        }}
+                        tabIndex={-1}
+                        className="previous-service-field-anchor"
+                      >
+                        <DatePicker
+                          type="date"
+                          value={row.dateTo}
+                          onChange={(event) =>
+                            updateCell(
+                              rowIndex,
+                              "dateTo",
+                              event.target.value
+                            )
+                          }
+                          placeholder={
+                            rowIndex === rows.length - 1
+                              ? "Present"
+                              : "Date To"
+                          }
+                          forceBelow
+                          allowClear
+                          error={fieldErrors[`${row.id}:dateTo`]}
+                          showErrorTooltip={false}
+                        />
+                        {fieldErrors[`${row.id}:dateTo`] ? (
+                          <span className="previous-service-inline-error">
+                            {fieldErrors[`${row.id}:dateTo`]}
+                          </span>
+                        ) : null}
+                      </span>
                     </td>
 
                     <td className="previous-service-combo-cell">
@@ -743,18 +997,33 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
                     </td>
 
                     <td>
-                      <ServiceTextField
-                        value={row.salary}
-                        onChange={(event) =>
-                          updateCell(
-                            rowIndex,
-                            "salary",
-                            event.target.value
-                          )
-                        }
-                        aria-label={`Salary for record ${rowIndex + 1}`}
-                        placeholder="Not Specified"
-                      />
+                      <span
+                        ref={(el) => {
+                          if (el) fieldRefs.current[`${row.id}:salary`] = el;
+                        }}
+                        tabIndex={-1}
+                        className="previous-service-field-anchor"
+                      >
+                        <ServiceTextField
+                          value={row.salary}
+                          onChange={(event) =>
+                            updateCell(
+                              rowIndex,
+                              "salary",
+                              event.target.value
+                            )
+                          }
+                          aria-label={`Salary for record ${rowIndex + 1}`}
+                          placeholder="Not Specified"
+                          invalid={!!fieldErrors[`${row.id}:salary`]}
+                          title={fieldErrors[`${row.id}:salary`]}
+                        />
+                        {fieldErrors[`${row.id}:salary`] ? (
+                          <span className="previous-service-inline-error">
+                            {fieldErrors[`${row.id}:salary`]}
+                          </span>
+                        ) : null}
+                      </span>
                     </td>
 
                     <td>
