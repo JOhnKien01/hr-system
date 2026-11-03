@@ -165,7 +165,7 @@ function resolveSelection(sections) {
 
 // Category colours, the same ones the dashboard's legend dots use.
 export const OVERVIEW_STATUS_COLORS = {
-  Unspecified: "#2563eb",
+  Unspecified: "#D1D5DB",
   "Job Order": "#16a34a",
   Permanent: "#2563eb",
   Casual: "#ef4444",
@@ -669,7 +669,7 @@ export function buildOverviewReport(
           )
           .map((birthday) => [
             birthday.name || "—",
-            birthday.position || "—",
+            birthday.placeOfAssignment || "Not Specified",
             birthday.date || "—",
           ]);
 
@@ -684,8 +684,8 @@ export function buildOverviewReport(
           kind: "table",
           title: `${MONTHS[month]} Birthdays`,
           note: `${MONTHS[month]} ${year}`,
-          headers: ["Employee", "Position", "Date"],
-          colWeights: [38, 42, 20],
+          headers: ["Employee", "Place of Assignment", "Date"],
+          colWeights: [34, 46, 20],
           rows: rowsForMonth(month),
           emptyText: "No birthdays in this month.",
         };
