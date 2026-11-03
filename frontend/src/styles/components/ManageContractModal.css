@@ -22,7 +22,7 @@
     backdrop-filter: blur(3px);
     -webkit-backdrop-filter: blur(3px);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 }
 
 .manage-contract-modal {
@@ -297,8 +297,8 @@
 .manage-contract-field > label {
     color: var(--text-secondary);
 
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-semibold);
 }
 
 .manage-contract-field .required-mark {
@@ -330,7 +330,7 @@
     background: var(--input-bg);
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 12px;
 
     transition:
@@ -373,8 +373,8 @@
 .manage-contract-field .coe-field > label {
     color: var(--text-secondary);
 
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-semibold);
 }
 
 /* Three classes deep so these win over CertificateModal.css's shared
@@ -389,7 +389,7 @@
 
     background: var(--input-bg);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 12px;
 }
 
@@ -429,7 +429,7 @@
 
     overflow-wrap: anywhere;
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 12px;
 
     transition: background 0.12s ease, color 0.12s ease;
@@ -495,7 +495,7 @@
     background: var(--bg-secondary);
     color: var(--text-secondary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 12px;
     font-weight: 600;
 
@@ -528,7 +528,7 @@
     background: var(--primary-color);
     color: var(--on-accent);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 12px;
     font-weight: 600;
 

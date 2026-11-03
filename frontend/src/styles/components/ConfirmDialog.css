@@ -55,14 +55,14 @@
 
 .confirm-title {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--font-size-section-title);
   color: var(--text-primary);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .confirm-message {
   margin: 0 0 20px;
-  font-size: 14px;
+  font-size: var(--font-size-body);
   color: var(--text-secondary);
   line-height: 1.5;
 }
@@ -77,8 +77,8 @@
 .confirm-field > span {
   display: block;
   margin-bottom: 8px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
 }
 
@@ -117,8 +117,8 @@
   border-radius: 20px;
   border: 1px solid var(--border-color);
   cursor: pointer;
-  font-weight: 500;
-  font-size: 14px;
+  font-weight: var(--font-weight-medium);
+  font-size: var(--font-size-button);
   transition: background 0.15s, border-color 0.15s;
 }
 

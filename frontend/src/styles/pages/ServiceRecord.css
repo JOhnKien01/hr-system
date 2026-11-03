@@ -64,9 +64,9 @@
 ========================================== */
 
 .page-title {
-    font-size: 20px;
+    font-size: var(--font-size-page-title);
 
-    font-weight: 700;
+    font-weight: var(--font-weight-bold);
 
     color: var(--text-primary);
 
@@ -124,7 +124,7 @@
 
     color: var(--on-accent);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 12px;
 
@@ -302,7 +302,7 @@
 .service-record-form-field label {
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 13px;
 
@@ -331,7 +331,7 @@
 
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 12px;
 
@@ -428,7 +428,7 @@
 
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 12px;
 
@@ -474,7 +474,7 @@
 
     color: var(--on-accent);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 12px;
 
@@ -660,7 +660,7 @@
 
 
     .page-title {
-        font-size: 20px;
+        font-size: var(--font-size-page-title);
     }
 
 

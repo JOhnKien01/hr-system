@@ -43,7 +43,7 @@
   background: var(--input-bg);
   color: var(--text-primary);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 14px;
   font-weight: 500;
 
@@ -238,7 +238,7 @@
 
   color: var(--text-primary);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
 }
 
 
@@ -308,7 +308,7 @@
 
   color: var(--primary-color);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
 
   font-size: 12px;
   font-weight: 600;
@@ -541,7 +541,7 @@
 
   color: var(--text-secondary);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
 
   font-size: 14px;
   font-weight: 500;
@@ -623,7 +623,7 @@
 
   color: var(--text-secondary);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
 
   font-size: 12px;
   font-weight: 600;
@@ -662,7 +662,7 @@
 
   color: var(--on-accent);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
 
   font-size: 12px;
   font-weight: 600;
@@ -702,7 +702,7 @@
 
   color: var(--text-primary);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
 
   font-size: 15px;
   font-weight: 700;

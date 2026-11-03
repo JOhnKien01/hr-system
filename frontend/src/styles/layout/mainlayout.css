@@ -119,7 +119,7 @@ body {
 
     width: 100%;
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 14px;
 
     transition:
@@ -148,7 +148,7 @@ body {
 
     z-index: 30;
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 14px;
 
     transition:

@@ -18,7 +18,7 @@
     backdrop-filter: blur(3px);
     -webkit-backdrop-filter: blur(3px);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 }
 
 
@@ -393,7 +393,7 @@
 
     color: var(--text-secondary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 13px;
     font-weight: 600;
@@ -480,8 +480,8 @@
 .promote-field label {
     color: var(--text-secondary);
 
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-semibold);
 }
 
 
@@ -506,7 +506,7 @@
     background: var(--input-bg);
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 12px;
 
@@ -579,7 +579,7 @@
     background: var(--bg-tertiary);
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 12px;
 
     overflow-wrap: anywhere;
@@ -651,7 +651,7 @@
     background: var(--input-bg);
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 12px;
 
     cursor: pointer;
@@ -772,8 +772,8 @@
 .promote-combo-field label {
     color: var(--text-secondary);
 
-    font-size: 12px;
-    font-weight: 600;
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-semibold);
 }
 
 
@@ -801,7 +801,7 @@
     background: var(--input-bg);
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 12px;
 
     outline: none;
@@ -1051,7 +1051,7 @@
 
     color: var(--text-secondary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 12px;
     font-weight: 600;
@@ -1095,7 +1095,7 @@
 
     color: var(--on-accent);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 12px;
     font-weight: 600;
@@ -1489,7 +1489,7 @@
 
     color: var(--text-secondary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 
     font-size: 12px;
     font-weight: 600;

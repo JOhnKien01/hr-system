@@ -10,12 +10,47 @@
 
 
     /* ==========================================
-       FONT
+       TYPOGRAPHY
+
+       The Plantilla Employees page is the official
+       typography reference for the whole system; these
+       values were measured on it. Arial is the only
+       font family — no web fonts are loaded anywhere.
+
+       Components must read these tokens instead of
+       hard-coding family, size or weight. A page may
+       still declare a size that matches its function
+       (dense tables, compact badges) as long as the
+       value comes from this scale.
     ========================================== */
 
-    --font-family: Arial, sans-serif;
+    --font-family-base: Arial, Helvetica, sans-serif;
+
+    /* Alias kept so every existing stylesheet reads one source. */
+    --font-family: var(--font-family-base);
 
     --font-size: 14px;
+
+    /* Hierarchy — page → section → card → body → support */
+    --font-size-page-title: 25px;
+    --font-size-section-title: 18px;
+    --font-size-card-title: 16px;
+    --font-size-body: var(--font-size);
+    --font-size-table: 13px;
+    --font-size-label: 13px;
+    --font-size-control: 14px;
+    --font-size-button: 14px;
+    --font-size-small: 12px;
+    --font-size-caption: 11px;
+
+    --font-weight-regular: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+
+    --line-height-heading: 1.3;
+    --line-height-body: 1.5;
+    --line-height-tight: 1.2;
 
 
     /* ==========================================
@@ -1057,9 +1092,7 @@ body {
 
     min-height: 100vh;
 
-    font-family:
-        Arial,
-        sans-serif;
+    font-family: var(--font-family-base);
 
     background:
         var(--bg-primary);
@@ -1115,9 +1148,7 @@ input,
 select,
 textarea {
 
-    font-family:
-        Arial,
-        sans-serif;
+    font-family: var(--font-family-base);
 
 }
 

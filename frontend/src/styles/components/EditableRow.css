@@ -206,7 +206,7 @@
 
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 14px;
     font-weight: 500;
 

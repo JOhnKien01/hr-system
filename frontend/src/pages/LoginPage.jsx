@@ -317,14 +317,6 @@ export default function EmployeeLogin() {
                   </button>
           </div>
         </div>
-
-        {/* Footer */}
-        <p className="login-support">
-            Having trouble signing in?{" "}
-           <Link to="/contact-it-support">
-              Contact IT support
-            </Link>
-        </p>
       </div>
     </div>
     </>

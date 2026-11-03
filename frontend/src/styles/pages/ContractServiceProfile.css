@@ -12,7 +12,7 @@
     background: var(--bg-primary);
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
 }
 
 
@@ -33,7 +33,7 @@
 
     color: var(--text-muted);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 14px;
     font-weight: 500;
 
@@ -281,7 +281,7 @@
 
     border-radius: 8px;
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 13px;
     font-weight: 600;
 
@@ -503,7 +503,7 @@
     background: var(--bg-primary);
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 14px;
 
     transition:
@@ -553,7 +553,7 @@ select.contract-profile-input {
     background: var(--bg-primary);
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 14px;
     line-height: 1.5;
 
@@ -716,7 +716,7 @@ select.contract-profile-input {
 }
 
 .service-table.contract-history-table thead th {
-    font-size: 13.5px;
+    font-size: 13px;
 }
 
 /* Contract Actions (Contract History tab) — the event chip and empty state. */
@@ -794,7 +794,7 @@ select.contract-profile-input {
     background: var(--bg-secondary);
     color: var(--text-primary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 13px;
     font-weight: 600;
 
@@ -827,7 +827,7 @@ select.contract-profile-input {
     background: var(--primary-color);
     color: var(--on-accent);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 13px;
     font-weight: 600;
 
