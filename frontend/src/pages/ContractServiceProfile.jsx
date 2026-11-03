@@ -62,6 +62,8 @@ const CONTRACT_PERSONAL_FIELDS = [
   "eligibility",
 ];
 
+const CONTRACT_CONTACT_FIELDS = ["email", "contact_number"];
+
 // Server field names → this form's draft keys, so a validation failure lands
 // beside the input that caused it.
 const CONTRACT_SERVER_FIELD_MAP = {
@@ -355,6 +357,7 @@ export default function ContractServiceProfile() {
   // Per-field messages shown beneath the Personal Information controls.
   const [personalErrors, setPersonalErrors] = useState({});
   const [contactDraft, setContactDraft] = useState(null);
+  const [contactErrors, setContactErrors] = useState({});
   const [pendingBoxEdit, setPendingBoxEdit] = useState(null);
   const [showBoxDiscardDialog, setShowBoxDiscardDialog] = useState(false);
 
@@ -365,6 +368,7 @@ export default function ContractServiceProfile() {
     setPersonalDraft(null);
     setPersonalErrors({});
     setContactDraft(null);
+    setContactErrors({});
     setShowBoxDiscardDialog(false);
     setPendingBoxEdit(null);
   }, [employeeId]);
@@ -441,6 +445,7 @@ export default function ContractServiceProfile() {
     setPersonalDraft(null);
     setPersonalErrors({});
     setContactDraft(null);
+    setContactErrors({});
   };
 
   // One draft update + clearing that field's message as soon as it changes.
@@ -449,6 +454,15 @@ export default function ContractServiceProfile() {
       previous ? { ...previous, [field]: value } : previous,
     );
     setPersonalErrors((previous) =>
+      previous[field] ? { ...previous, [field]: "" } : previous,
+    );
+  };
+
+  const updateContactField = (field, value) => {
+    setContactDraft((previous) =>
+      previous ? { ...previous, [field]: value } : previous,
+    );
+    setContactErrors((previous) =>
       previous[field] ? { ...previous, [field]: "" } : previous,
     );
   };
@@ -1146,6 +1160,7 @@ export default function ContractServiceProfile() {
           ================================================= */}
 
             <InfoCard
+              className="personal-info-card"
               title="Contact Information"
               actions={
                 !isHistorical && (
@@ -1166,21 +1181,24 @@ export default function ContractServiceProfile() {
                 )
               }
             >
-              <EditableRow readOnly label="Email" hideActions active={isBoxEditing("contact")} saving={savingBox}>
-                {isBoxEditing("contact") && contactDraft ? (
-                  <input type="email" value={contactDraft.email} onChange={(e) => setContactDraft((p) => ({ ...p, email: e.target.value }))} placeholder="Enter email" />
-                ) : (
-                  displayValue("email")
-                )}
-              </EditableRow>
+              {isBoxEditing("contact") && contactDraft ? (
+                <PersonalInfoForm
+                  values={contactDraft}
+                  onChange={updateContactField}
+                  errors={contactErrors}
+                  fields={CONTRACT_CONTACT_FIELDS}
+                />
+              ) : (
+                <>
+                  <EditableRow readOnly label="Email" hideActions active={isBoxEditing("contact")} saving={savingBox}>
+                    {displayValue("email")}
+                  </EditableRow>
 
-              <EditableRow readOnly label="Phone Number" hideActions active={isBoxEditing("contact")} saving={savingBox}>
-                {isBoxEditing("contact") && contactDraft ? (
-                  <input type="tel" value={contactDraft.contact_number} onChange={(e) => setContactDraft((p) => ({ ...p, contact_number: e.target.value }))} placeholder="Enter phone number" />
-                ) : (
-                  displayValue("contact_number")
-                )}
-              </EditableRow>
+                  <EditableRow readOnly label="Phone Number" hideActions active={isBoxEditing("contact")} saving={savingBox}>
+                    {displayValue("contact_number")}
+                  </EditableRow>
+                </>
+              )}
             </InfoCard>
           </div>
         </div>

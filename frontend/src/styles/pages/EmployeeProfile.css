@@ -1367,8 +1367,15 @@
 }
 
 .info-card-actions .box-cancel-btn {
-    background: transparent;
-    color: var(--text-secondary);
+    background: #c62828;
+    border-color: #c62828;
+    color: #fff;
+}
+
+.info-card-actions .box-cancel-btn:hover:not(:disabled) {
+    background: #a61b1b;
+    border-color: #a61b1b;
+    color: #fff;
 }
 
 .info-card-header h3 {
