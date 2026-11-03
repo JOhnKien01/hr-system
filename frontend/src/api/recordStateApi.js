@@ -116,9 +116,14 @@ export async function trashEmployee(employeeId) {
 }
 
 // DELETE /employees/:id/permanent — Trash → gone. IRREVERSIBLE.
-export async function purgeEmployee(employeeId) {
+// The body carries currentPassword: the server re-checks it with the same
+// bcrypt rule Account Settings uses, so a missing or wrong password deletes
+// nothing.
+export async function purgeEmployee(employeeId, currentPassword) {
   const response = await apiFetch(`${API_URL}/employees/${employeeId}/permanent`, {
     method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ currentPassword }),
   });
   if (!response.ok) throw await extractError(response);
   return response.json();
@@ -152,11 +157,13 @@ export async function restoreTrashBulk(ids) {
 
 // POST /employees/state/trash/purge-selected — permanently delete selected
 // trashed records and their related data in one transaction. IRREVERSIBLE.
-export async function purgeTrashSelected(ids) {
+// currentPassword is verified server-side (same bcrypt rule as Account
+// Settings) before any row is removed.
+export async function purgeTrashSelected(ids, currentPassword) {
   const response = await apiFetch(`${API_URL}/employees/state/trash/purge-selected`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, currentPassword }),
   });
   if (!response.ok) throw await extractError(response);
   return response.json();
@@ -197,9 +204,11 @@ export async function restoreArchivedBulk(ids) {
 
 // POST /employees/state/trash/purge — permanently delete every trashed
 // record matching the scope. IRREVERSIBLE.
-//   scope = { scope: "all" }
-//         | { scope: "older_than", days: 30 }
-//         | { scope: "before", before: "2026-08-01" }
+//   scope = { currentPassword, scope: "all" }
+//         | { currentPassword, scope: "older_than", days: 30 }
+//         | { currentPassword, scope: "before", before: "2026-08-01" }
+// The server re-checks currentPassword with the same bcrypt rule Account
+// Settings uses; a missing or wrong password deletes nothing.
 export async function purgeTrash(scope) {
   const response = await apiFetch(`${API_URL}/employees/state/trash/purge`, {
     method: "POST",

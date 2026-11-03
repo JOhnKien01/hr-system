@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect, useLayoutEffect } from "react";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 
 import {
   LayoutDashboard,
@@ -30,10 +30,52 @@ const NAV_ITEMS = [
   { id: "history", to: "/history", label: "History", Icon: History },
 ];
 
+// Central route-to-sidebar map. Each base matches the page itself and every
+// child route beneath it (profile tabs keep the parent highlighted). The
+// employee and contract profile routes are shared by the Plantilla / COS lists
+// and the Archive / Trash Bin, so those links carry their origin in `?from=`;
+// that origin wins over the path match.
+const SIDEBAR_ROUTE_MAP = [
+  { id: "overview", bases: ["/dashboard"] },
+  { id: "employees", bases: ["/employees", "/employee"] },
+  { id: "contract-of-service", bases: ["/contract-of-service"] },
+  { id: "archive", bases: ["/archive"] },
+  { id: "trash-bin", bases: ["/trash-bin"] },
+  { id: "history", bases: ["/history"] },
+];
+
+const PROFILE_ORIGIN_SECTIONS = {
+  archive: "archive",
+  "trash-bin": "trash-bin",
+};
+
+function matchesBase(pathname, base) {
+  return pathname === base || pathname.startsWith(`${base}/`);
+}
+
+function resolveActiveSection(pathname, search) {
+  const origin = new URLSearchParams(search).get("from");
+  if (
+    origin &&
+    PROFILE_ORIGIN_SECTIONS[origin] &&
+    (pathname.startsWith("/employee/") ||
+      pathname.startsWith("/contract-of-service/profile/"))
+  ) {
+    return PROFILE_ORIGIN_SECTIONS[origin];
+  }
+
+  const match = SIDEBAR_ROUTE_MAP.find(({ bases }) =>
+    bases.some((base) => matchesBase(pathname, base)),
+  );
+  return match?.id ?? null;
+}
+
 export default function Sidebar({ isOpen, onToggle }) {
   const rootRef = useRef(null);
   const listRef = useRef(null);
   const indicatorRef = useRef(null);
+  const location = useLocation();
+  const activeSection = resolveActiveSection(location.pathname, location.search);
   const { name: accountName } = useAccountDisplay();
   const [hoverId, setHoverId] = useState(null);
   const [tip, setTip] = useState({ label: "", y: 0, visible: false });
@@ -203,13 +245,14 @@ export default function Sidebar({ isOpen, onToggle }) {
                 </div>
 
                 {NAV_ITEMS.map(({ id, to, label, Icon, twoLine }) => (
-                  <NavLink
+                  <Link
                     key={id}
                     to={to}
                     data-nav-id={id}
-                    className={({ isActive }) =>
-                      isActive ? "sb-item sb-item--active" : "sb-item"
+                    className={
+                      activeSection === id ? "sb-item sb-item--active" : "sb-item"
                     }
+                    aria-current={activeSection === id ? "page" : undefined}
                     data-hover-active={hoverId === id}
                     onPointerEnter={(event) => {
                       if (isOpen) hover(id);
@@ -239,7 +282,7 @@ export default function Sidebar({ isOpen, onToggle }) {
                     ) : (
                       <span className="sb-item__label sb-fade">{label}</span>
                     )}
-                  </NavLink>
+                  </Link>
                 ))}
               </div>
             </div>

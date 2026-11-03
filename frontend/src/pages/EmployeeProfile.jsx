@@ -1361,6 +1361,11 @@ const [promoting, setPromoting] = useState(false);
       return;
     }
 
+    // Archived and trashed records are historical and read-only, so neither
+    // can generate a certificate. The header hides the button; this guard also
+    // keeps the handler itself unavailable.
+    if (employeeData.archived_at || employeeData.trashed_at || employeeData.deleted_at) return;
+
     setCertificateValues({
       // Civil title defaults from the stored sex value ("Male"/"Female" are
       // the backend's only accepted options); still editable in the modal.
@@ -1545,6 +1550,7 @@ const [promoting, setPromoting] = useState(false);
           backToEmployees={() => navigate(historicalBackTo)}
           backLabel={historicalBackLabel}
           historical={isHistorical}
+          trashed={historicalState === "trashed"}
           employee={employee}
 
           onGenerateCertificate={handleGenerateCertificate}
