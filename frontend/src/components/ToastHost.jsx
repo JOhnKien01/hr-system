@@ -7,12 +7,7 @@ import {
   Info,
   X,
 } from "lucide-react";
-import {
-  dismissToast,
-  pauseToast,
-  resumeToast,
-  subscribeToasts,
-} from "../utils/toast";
+import { dismissToast, subscribeToasts } from "../utils/toast";
 import "../styles/components/Toast.css";
 
 const ICONS = {
@@ -42,10 +37,6 @@ export default function ToastHost() {
             className={`toast toast--${toast.type}`}
             role="status"
             aria-live={toast.type === "error" ? "assertive" : "polite"}
-            onMouseEnter={() => pauseToast(toast.id)}
-            onMouseLeave={() => resumeToast(toast.id)}
-            onFocus={() => pauseToast(toast.id)}
-            onBlur={() => resumeToast(toast.id)}
           >
             <span className="toast-icon">
               <Icon size={17} />

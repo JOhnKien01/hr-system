@@ -962,12 +962,11 @@
    PROFILE INFORMATION
    ========================================== */
 
+/* The username is the only line now, so it centres on the avatar. */
 .profile-info {
     display: flex;
 
-    flex-direction: column;
-
-    align-items: flex-start;
+    align-items: center;
 
     justify-content: center;
 
@@ -982,22 +981,6 @@
     font-weight: 600;
 
     color: var(--text-primary);
-}
-
-/* The role sits under the name, smaller and muted. */
-.profile-role {
-    font-size: 12px;
-
-    font-weight: 400;
-
-    color: var(--text-muted);
-
-    margin-top: 2px;
-
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 150px;
 }
 
 /* ==========================================
@@ -1050,6 +1033,8 @@
    PROFILE DROPDOWN HEADER
 ========================================== */
 
+/* Height follows the 42px avatar; the padding only frames it now that the
+   role line is gone. */
 .profile-dropdown-header {
     display: flex;
 
@@ -1057,7 +1042,7 @@
 
     gap: 12px;
 
-    padding: 12px 10px;
+    padding: 10px;
 }
 
 /* ==========================================
@@ -1105,11 +1090,19 @@
 .profile-dropdown-header h4 {
     margin: 0;
 
+    min-width: 0;
+
     font-size: 14px;
 
     font-weight: 700;
 
+    line-height: 1.2;
+
     color: var(--text-primary);
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* ==========================================
@@ -1490,12 +1483,6 @@
 @media (max-width: 768px) {
     .navbar {
         height: 65px;
-    }
-
-    /* The role line is the first thing to go when the header gets tight -
-       the name and the avatar still identify the account. */
-    .profile-role {
-        display: none;
     }
 
     .profile-info {

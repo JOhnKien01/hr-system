@@ -9,6 +9,7 @@ import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
 import RestoreConflictDialog from "../components/RestoreConflictDialog";
 import TrashCleanupDialog from "../components/TrashCleanupDialog";
+import PasswordConfirmDialog from "../components/PasswordConfirmDialog";
 import LoadStateMessage from "../components/LoadStateMessage";
 import PageLoader from "../components/PageLoader";
 import SortDropdown from "../components/SortDropdown";
@@ -485,6 +486,15 @@ export default function TrashBin() {
   const bulkRestoreCount = isEmployeeTab ? selectedIds.size : selectedContractIds.size;
   const bulkPurgeCount = isEmployeeTab ? selectedIds.size : selectedContractIds.size;
 
+  // Names for the bulk-delete confirmation, read from the full tab list so a
+  // filtered search never hides who is about to be deleted.
+  const bulkPurgeNames = (isEmployeeTab ? employeeRecords : contractRecords)
+    .filter((record) =>
+      (isEmployeeTab ? selectedIds : selectedContractIds).has(record.employee_id),
+    )
+    .map((record) => record.full_name)
+    .filter(Boolean);
+
   const handleBulkRestoreConfirm = async () => {
     if (isEmployeeTab) await confirmBatchRestore();
     else await confirmContractBatchRestore();
@@ -493,13 +503,16 @@ export default function TrashBin() {
     setShowBulkRestoreDialog(false);
   };
 
-  const confirmBulkPurge = async () => {
+  // Bulk delete is gated on the account password, verified by the server inside
+  // the purge request. 400/401 are handed back to the dialog (it shows the
+  // message and stays open); anything else uses the page's usual toast.
+  const confirmBulkPurge = async (currentPassword) => {
     const ids = Array.from(isEmployeeTab ? selectedIds : selectedContractIds);
     if (!ids.length) return;
 
     setBatchPurging(true);
     try {
-      const result = await purgeTrashSelected(ids);
+      const result = await purgeTrashSelected(ids, currentPassword);
       if (isEmployeeTab) setSelectedIds(new Set());
       else setSelectedContractIds(new Set());
       setShowBulkPurgeDialog(false);
@@ -508,10 +521,11 @@ export default function TrashBin() {
         `${result.purged} ${result.purged === 1 ? "record" : "records"} and related service data permanently deleted.`,
         { key: "trash-purge" },
       );
-    } catch {
-      showError("Could not permanently delete the selected records. Please try again.", {
-        key: "trash-purge",
-      });
+    } catch (err) {
+      if (err?.status === 400 || err?.status === 401) throw err;
+      const message = "Could not permanently delete the selected records. Please try again.";
+      showError(message, { key: "trash-purge" });
+      throw new Error(message, { cause: err });
     } finally {
       setBatchPurging(false);
     }
@@ -537,37 +551,41 @@ export default function TrashBin() {
     }
   };
 
-  // ── PURGE — Trash → gone forever. The type-to-confirm dialog makes this
-  // deliberate: the record AND its service history are removed for good. ──
-  const confirmPurge = async () => {
+  // ── PURGE — Trash → gone forever. The account password makes this
+  // deliberate: the server re-checks it before the record AND its service
+  // history are removed for good. ──
+  const confirmPurge = async (currentPassword) => {
     if (!recordToPurge) return;
     setPurging(true);
 
     try {
-      await purgeEmployee(recordToPurge.employee_id);
+      await purgeEmployee(recordToPurge.employee_id, currentPassword);
 
       // Refresh both lists from server for consistent state.
       setRefreshKey((k) => k + 1);
 
       setRecordToPurge(null);
       showSuccess("Record and related service data permanently deleted.", { key: "trash-purge" });
-    } catch {
-      showError("Could not permanently delete the record. Please try again.", {
-        key: "trash-purge",
-      });
+    } catch (err) {
+      if (err?.status === 400 || err?.status === 401) throw err;
+      const message = "Could not permanently delete the record. Please try again.";
+      showError(message, { key: "trash-purge" });
+      throw new Error(message, { cause: err });
     } finally {
       setPurging(false);
     }
   };
 
   // ── BULK CLEANUP — empty all / older than N days / before custom date.
-  // The dialog already previewed the count and required typing "delete";
-  // afterwards both lists are reloaded from the server. ──
-  const confirmCleanup = async (scope) => {
+  // The dialog previews the count and collects the account password; the
+  // server re-checks that password inside the purge request (the same bcrypt
+  // rule Account Settings uses) before anything is deleted. Afterwards both
+  // lists are reloaded from the server. ──
+  const confirmCleanup = async ({ currentPassword, ...scope }) => {
     setCleaningUp(true);
 
     try {
-      const data = await purgeTrash(scope);
+      const data = await purgeTrash({ ...scope, currentPassword });
 
       setShowCleanupDialog(false);
       // Refresh both lists from server for consistent state.
@@ -580,8 +598,14 @@ export default function TrashBin() {
       } else {
         showInfo("No matching records were found to delete.", { key: "trash-cleanup" });
       }
-    } catch {
-      showError("Could not permanently delete the matching Trash Bin records. Please try again.", { key: "trash-cleanup" });
+    } catch (err) {
+      // 400/401 come from the password gate: hand them back to the dialog so
+      // it can show the message and stay open for a retry. Anything else is
+      // reported with the page's usual toast.
+      if (err?.status === 400 || err?.status === 401) throw err;
+      const message = "Could not permanently delete the matching Trash Bin records. Please try again.";
+      showError(message, { key: "trash-cleanup" });
+      throw new Error(message, { cause: err });
     } finally {
       setCleaningUp(false);
     }
@@ -874,22 +898,19 @@ export default function TrashBin() {
         onCancel={() => setShowBulkRestoreDialog(false)}
       />
 
-      <ArchiveConfirmDialog
+      {/* BULK PERMANENT DELETE — selected records only, account password
+          required. Unselected records are never touched. */}
+      <PasswordConfirmDialog
         open={showBulkPurgeDialog}
         count={bulkPurgeCount}
         itemLabel={isEmployeeTab ? "trashed employee" : "trashed contract"}
         itemLabelPlural={isEmployeeTab ? "trashed employees" : "trashed contracts"}
-        title={
-          bulkPurgeCount === 1
-            ? "Permanently delete this record?"
-            : `Permanently delete these ${bulkPurgeCount} records?`
-        }
-        bodyText="This permanently deletes the selected records and all related data. This cannot be undone."
-        confirmWord="delete"
-        confirmLabel="Delete Permanently"
-        badgeLabel="DELETE"
+        title="Permanently Delete Selected Records"
+        bodyText="This permanently deletes only the selected records and all their related data. This cannot be undone."
+        names={bulkPurgeNames}
+        namesLabel={isEmployeeTab ? "Selected employees" : "Selected contracts"}
+        confirmLabel="Permanently Delete"
         busyLabel="Deleting…"
-        actionType="delete"
         busy={batchPurging}
         onConfirm={confirmBulkPurge}
         onCancel={() => setShowBulkPurgeDialog(false)}
@@ -898,10 +919,10 @@ export default function TrashBin() {
       
 
       {/* =====================================================
-          PERMANENT DELETE — type-to-confirm (irreversible)
+          PERMANENT DELETE — account-password confirmation (irreversible)
       ===================================================== */}
 
-      <ArchiveConfirmDialog
+      <PasswordConfirmDialog
         open={Boolean(recordToPurge)}
         count={1}
         itemLabel="record"
@@ -916,13 +937,11 @@ export default function TrashBin() {
             ? `You're about to permanently delete ${recordToPurge.full_name} and all their related records. This cannot be undone.`
             : ""
         }
-        confirmWord="delete"
-        confirmLabel="Delete Permanently"
+        names={recordToPurge?.full_name ? [recordToPurge.full_name] : []}
+        namesLabel="Employee"
+        confirmLabel="Permanently Delete"
         busyLabel="Deleting…"
-        actionType="delete"
         busy={purging}
-        personName={recordToPurge?.full_name}
-        personLabel="Employee"
         onConfirm={confirmPurge}
         onCancel={() => setRecordToPurge(null)}
       />
@@ -941,7 +960,7 @@ export default function TrashBin() {
 
       {/* =====================================================
           BULK CLEANUP — empty all / older than N days / custom
-          date, with a live count preview and type-to-confirm.
+          date, with a live count preview and password confirmation.
       ===================================================== */}
 
       {showCleanupDialog && (

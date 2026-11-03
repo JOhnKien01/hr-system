@@ -33,7 +33,9 @@ const DEFAULT_TITLES = {
 let toasts = [];
 let nextId = 1;
 const listeners = new Set();
-const timers = new Map(); // id -> { timer, remaining, startedAt, paused }
+// One timeout per visible toast. There is deliberately no pause state: hover
+// and focus must never change the remaining time.
+const timers = new Map(); // id -> timeout handle
 
 function emit() {
   for (const listener of listeners) listener(toasts);
@@ -48,8 +50,8 @@ export function subscribeToasts(listener) {
 
 /** Remove a toast (manual dismissal, or its timer firing). */
 export function dismissToast(id) {
-  const entry = timers.get(id);
-  if (entry?.timer) clearTimeout(entry.timer);
+  const timer = timers.get(id);
+  if (timer) clearTimeout(timer);
   timers.delete(id);
   const next = toasts.filter((toast) => toast.id !== id);
   if (next.length !== toasts.length) {
@@ -58,29 +60,13 @@ export function dismissToast(id) {
   }
 }
 
+// Started once, when the toast is created, and never restarted by a render:
+// the CSS countdown bar uses the same `duration` (see ToastHost), so both
+// reach the end together.
 function schedule(id, delay) {
   const timer = setTimeout(() => dismissToast(id), delay);
   timer.unref?.();
-  timers.set(id, { timer, remaining: delay, startedAt: Date.now(), paused: false });
-}
-
-/** Pause a toast's dismissal timer (e.g. on hover/focus). */
-export function pauseToast(id) {
-  const entry = timers.get(id);
-  if (!entry || entry.paused || !entry.timer) return;
-  clearTimeout(entry.timer);
-  const elapsed = Date.now() - entry.startedAt;
-  const remaining = Math.max(0, entry.remaining - elapsed);
-  timers.set(id, { ...entry, timer: null, remaining, paused: true });
-}
-
-/** Resume a paused toast's dismissal timer from the remaining duration. */
-export function resumeToast(id) {
-  const entry = timers.get(id);
-  if (!entry || !entry.paused) return;
-  const timer = setTimeout(() => dismissToast(id), entry.remaining);
-  timer.unref?.();
-  timers.set(id, { ...entry, timer, startedAt: Date.now(), paused: false });
+  timers.set(id, timer);
 }
 
 /**
@@ -106,8 +92,8 @@ export function showToast(message, options = {}) {
   if (key) {
     const replaced = toasts.filter((toast) => toast.key === key);
     for (const t of replaced) {
-      const entry = timers.get(t.id);
-      if (entry?.timer) clearTimeout(entry.timer);
+      const timer = timers.get(t.id);
+      if (timer) clearTimeout(timer);
       timers.delete(t.id);
     }
   }
