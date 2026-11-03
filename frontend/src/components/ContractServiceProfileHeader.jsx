@@ -3,6 +3,7 @@ import {
   Archive,
   Award,
   Download,
+  FileSignature,
   FolderOpen,
   Trash2,
 } from "lucide-react";
@@ -21,6 +22,7 @@ export default function ContractServiceProfileHeader({
   actionsDisabled = false,
   onGenerateCertificate,
   onOpenExport,
+  onManageContract,
   onArchive,
   onDelete,
   onBack,
@@ -93,6 +95,21 @@ export default function ContractServiceProfileHeader({
                 <span>Export Contract Information</span>
               </button>
             </div>
+
+            {/* Contract decision (renew / do not renew) — sits under
+                Generate Certificate, the same cell the employee profile
+                uses for Promote. */}
+            {!historical && (
+              <button
+                type="button"
+                className="profile-btn profile-manage-btn"
+                onClick={onManageContract}
+                disabled={actionsDisabled}
+              >
+                <FileSignature size={17} />
+                <span>Manage Contract</span>
+              </button>
+            )}
 
             {/* Record management pair — Archive + Delete share one grid
                 cell (under Export) and sit side by side inside it. */}

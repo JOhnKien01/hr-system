@@ -16,7 +16,7 @@ import {
   focusContractError,
 } from "../utils/contractValidation";
 import { formatTinInput } from "../utils/tin";
-import { showSuccess } from "../utils/toast";
+import { showSuccess, showWarning } from "../utils/toast";
 import { createEmployee } from "../api/employeeApi";
 import "../styles/components/ContractServiceAddForm.css";
 
@@ -317,9 +317,19 @@ export default function ContractServiceAddForm({
       // so clear it before the page reloads the list.
       await draft.clear();
 
-      // The list reloads and a compact toast reports the result.
-      showSuccess("Contract of Service record added successfully.", { key: "contract-add" });
-      onSubmit();
+      // The page re-reads its list from the server (no browser reload and no
+      // optimistic row), then a compact toast reports the result — success, or
+      // a warning when the record saved but the list could not be refreshed.
+      const refreshed = await onSubmit?.();
+
+      if (refreshed === false) {
+        showWarning(
+          "The record was added, but the list could not be refreshed. Reload the page to see the new record.",
+          { key: "contract-add" },
+        );
+      } else {
+        showSuccess("Contract of Service record added successfully.", { key: "contract-add" });
+      }
     } catch (err) {
       setAttempted(true);
       if (err.fields) {

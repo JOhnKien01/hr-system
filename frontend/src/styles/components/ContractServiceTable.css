@@ -50,7 +50,7 @@
 .contract-service-table {
     width: 100%;
 
-    min-width: 1050px;
+    min-width: 0;
 
     border-collapse: collapse;
 
@@ -666,10 +666,6 @@
     width: 14%;
 }
 
-.col-expiration {
-    width: 13%;
-}
-
 .col-archived {
     width: 14%;
 }
@@ -842,48 +838,9 @@
     border-right: 0.1px solid var(--danger-color);
 }
 
-/* Badge beside the name: the row tint says "look here", the badge
-   says exactly what is happening and when. */
-.contract-expiration-badge {
-    display: inline-flex;
-
-    align-items: center;
-
-    margin-left: 8px;
-
-    padding: 4px 9px;
-
-    border-radius: 999px;
-
-    font-size: 11px;
-
-    font-weight: 700;
-
-    line-height: 1.2;
-
-    white-space: nowrap;
-
-    vertical-align: middle;
-}
-
-.contract-expiration-badge.today,
-.contract-expiration-badge.soon {
-    background: var(--warning-bg);
-
-    color: var(--warning-color);
-
-    box-shadow: inset 0 0 0 1px var(--warning-color);
-}
-
-.contract-expiration-badge.expired {
-    background: var(--danger-bg);
-
-    color: var(--danger-color);
-
-    box-shadow: inset 0 0 0 1px var(--danger-color);
-}
-
-/* End of Contract cell — the date stays readable on a tinted row. */
+/* End of Contract cell — the date carries the expiration warning now that
+   the status badge has its own column removed; it stays readable on a
+   tinted row. */
 .contract-expiration-date {
     font-size: 13px;
 
@@ -1090,7 +1047,11 @@
 }
 
 /* Active: select | name | sex | civil status | date hired | end of contract |
-   employment status | action */
+   employment status | action
+
+   Percentages total 77%; the fixed select (60px) and action (92px) tracks
+   still leave the table under 100% of its container, so it fits instead of
+   growing a horizontal scrollbar. */
 .contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-name {
     width: 20%;
 }
@@ -1105,10 +1066,6 @@
 
 .contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-date {
     width: 12%;
-}
-
-.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-expiration {
-    width: 13%;
 }
 
 .contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) col.col-status {
