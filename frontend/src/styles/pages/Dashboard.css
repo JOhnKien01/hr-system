@@ -632,7 +632,8 @@
     gap: 14px;
 
     flex: 1;
-
+    min-height: 0;
+    max-height: 32rem;
     overflow-y: auto;
 
     padding-right: 6px;
