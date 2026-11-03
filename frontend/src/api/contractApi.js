@@ -66,10 +66,11 @@ export async function decideContractRenewal(employeeId, decision) {
   return response.json();
 }
 
-// GET /employees/contract/:id/history — audit_log entries for this contract
-// (renewals, non-renewals, profile updates), newest first.
-export async function getContractHistory(employeeId) {
-  const response = await apiFetch(`${API_URL}/employees/contract/${employeeId}/history`);
+// GET /employees/contract/:id/service-records — EVERY contract period this
+// personnel has held, chronological (is_current flags the latest). Works for
+// archived records too. This is what the Contract History tab renders.
+export async function getContractServiceRecords(employeeId) {
+  const response = await apiFetch(`${API_URL}/employees/contract/${employeeId}/service-records`);
   if (!response.ok) throw await extractError(response);
   return response.json();
 }

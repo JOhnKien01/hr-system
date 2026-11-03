@@ -26,6 +26,9 @@ function resetScenario(overrides = {}) {
   scenario = {
     contactRow: true,
     bridgeId: 77,
+    employmentId: 88,
+    csrId: 55,
+    bridgeTypeId: 3,
     duplicateTinName: null,
     statusTypeId: 3,
     eligibilityId: 9,
@@ -73,8 +76,24 @@ const connection = {
     if (text.includes('SELECT personnel_id FROM contact_information')) {
       return [scenario.contactRow ? [{ personnel_id: 5 }] : [], []];
     }
-    if (text.includes('SELECT contract_information_id FROM contract_employment')) {
-      return [[{ contract_information_id: scenario.bridgeId }], []];
+    if (text.includes('FROM contract_employment ce')) {
+      return [[{
+        contract_employment_id: scenario.employmentId,
+        contract_information_id: scenario.bridgeId,
+        contract_employment_type_id: scenario.bridgeTypeId,
+        contract_type: 'Contract of Service',
+      }], []];
+    }
+    if (text.includes('FROM contract_service_record')) {
+      return [[{
+        contract_service_record_id: scenario.csrId,
+        contract_employment_id: scenario.employmentId,
+        date_from: '2026-01-05',
+        date_to: '2026-12-31',
+        separation_cause: null,
+        contract_employment_type_id: scenario.bridgeTypeId,
+        type_name: 'Contract of Service',
+      }], []];
     }
     if (text.includes('SELECT contract_employment_type_id FROM contract_employment_types')) {
       const known = values[0] === 'Job Order' || values[0] === 'Contract of Service';
@@ -161,11 +180,13 @@ test('saving just the Date of Separation writes only that column', async () => {
 
   assert.equal(res.statusCode, 200);
 
-  const updates = executed('UPDATE contract_information SET');
+  const updates = executed('UPDATE contract_service_record SET');
   assert.equal(updates.length, 1);
-  assert.match(updates[0][1], /SET date_of_separation = \?/);
-  assert.doesNotMatch(updates[0][1], /date_hired/);
-  assert.deepEqual(updates[0][2], ['2027-03-15', 77]);
+  assert.match(updates[0][1], /SET date_to = \?/);
+  assert.doesNotMatch(updates[0][1], /date_from/);
+  assert.deepEqual(updates[0][2], ['2027-03-15', 55]);
+  // The parent contract_information is never rewritten by a period edit.
+  assert.equal(executed('UPDATE contract_information SET').length, 0);
 
   // No other table is rewritten, and the untouched stored TIN is never
   // re-checked or re-validated.
@@ -193,8 +214,8 @@ test('clearing the Date of Separation stores NULL', async () => {
   const res = await save({ separation_date: '' });
 
   assert.equal(res.statusCode, 200);
-  const update = executed('SET date_of_separation = ?')[0];
-  assert.deepEqual(update[2], [null, 77]);
+  const update = executed('SET date_to = ?')[0];
+  assert.deepEqual(update[2], [null, 55]);
 });
 
 test('saving eligibility persists through personnel_eligibility', async () => {
@@ -270,7 +291,8 @@ test('the full-record payload still updates every section', async () => {
   assert.equal(res.statusCode, 200);
   assert.equal(executed('UPDATE personnel').length, 1);
   assert.equal(executed('UPDATE contact_information').length, 1);
-  assert.equal(executed('UPDATE contract_information').length, 1);
+  assert.equal(executed('UPDATE contract_service_record SET').length, 1);
+  assert.equal(executed('UPDATE contract_information SET').length, 1);
   assert.equal(executed('UPDATE contract_employment SET').length, 1);
   assert.equal(executed('DELETE FROM personnel_eligibility').length, 1);
 });
