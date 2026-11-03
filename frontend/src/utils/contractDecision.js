@@ -1,10 +1,11 @@
 // Contract renewal / non-renewal rules for the profile's Manage Contract
 // modal.
 //
-// The modal offers the two decisions the HRIS already models on
-// contract_information: renew (new date_hired / date_of_separation, and the
-// contract type when it changes) or do not renew (separation_cause +
-// date_of_separation). The separation reasons are the values the system
+// The modal offers the two decisions the HRIS records on contract periods
+// (one contract_service_record row each): renew (close the current period,
+// insert the renewed term as a NEW period, and the contract type when it
+// changes) or do not renew (separation_cause + effective date on the current
+// period, no new record). The separation reasons are the values the system
 // already records — the contract seed uses them, and the automatic expiry
 // handler writes "Did Not Renew" — so no new vocabulary is introduced.
 //
