@@ -36,6 +36,7 @@ function contract(overrides = {}) {
     full_name: overrides.full_name || `Employee ${employeeId}`,
     contract_type: 'Contract of Service',
     contract_information_id: overrides.contract_information_id ?? employeeId * 10,
+    contract_service_record_id: overrides.contract_service_record_id ?? employeeId * 100,
     engagement_date: '2026-01-05',
     separation_date: '2026-10-31',
     separation_cause: null,
@@ -45,8 +46,8 @@ function contract(overrides = {}) {
 }
 
 // In-memory stand-in for the app pool. It models personnel.archived_at, the
-// contract's separation_cause, audit_log and system_log, and throws for the
-// employee ids listed in `failIds`.
+// current period's separation_cause, audit_log and system_log, and throws for
+// the employee ids listed in `failIds`.
 function fakeDb(initialRows, { failIds = [] } = {}) {
   const rows = new Map(initialRows.map((row) => [row.employee_id, { ...row }]));
   const state = { audit: [], system: [] };
@@ -70,9 +71,9 @@ function fakeDb(initialRows, { failIds = [] } = {}) {
         return [{ affectedRows: 1 }, []];
       }
 
-      if (text.startsWith('UPDATE contract_information')) {
+      if (text.startsWith('UPDATE contract_service_record')) {
         const row = [...rows.values()].find(
-          (candidate) => candidate.contract_information_id === values[1],
+          (candidate) => candidate.contract_service_record_id === values[1],
         );
         if (!row) return [{ affectedRows: 0 }, []];
         if (!String(row.separation_cause ?? '').trim()) row.separation_cause = values[0];

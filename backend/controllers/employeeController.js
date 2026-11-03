@@ -2,6 +2,7 @@ const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
 const { MODULES, actionMethod, actionSeverity, shortName, logEmployeeEvent, logSystemEvent } = require('../utils/auditLogger');
 const { PlantillaConflictError, findPlantillaOccupant, plantillaConflictMessage } = require('../utils/plantillaGuard');
+const { LATEST_CSR_JOIN } = require('../utils/contractServiceRecord');
 
 const log = createLogger('employee');
 
@@ -434,7 +435,9 @@ exports.getAllOfficialEmployees = async (req, res) => {
 };
 
 // Contract-of-service list SELECT: personnel + contact info joined with the
-// contract tables that hold the contract-specific data (dates + type).
+// contract tables. Dates and per-period type come from the LATEST
+// contract_service_record row (the current contract period); the parent
+// contract_information row only anchors contract_information_id / position.
 const contractQuery = `
   SELECT p.personnel_id AS employee_id,
     p.first_name, p.middle_name, p.last_name,
@@ -444,9 +447,9 @@ const contractQuery = `
     ci.email_address AS email, ci.mobile_number AS contact_number,
     cet.type_name AS employment_status_name,
     cinf.contract_information_id,
-    cinf.date_hired AS engagement_date,
-    cinf.date_of_separation AS separation_date,
-    cinf.separation_cause AS separation_cause,
+    cur.date_from AS engagement_date,
+    cur.date_to AS separation_date,
+    cur.separation_cause AS separation_cause,
     cinf.position AS position,
     (
       SELECT el.eligibility_name
@@ -460,7 +463,9 @@ const contractQuery = `
   LEFT JOIN contact_information ci ON ci.personnel_id = p.personnel_id
   LEFT JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
   LEFT JOIN contract_information cinf ON cinf.contract_information_id = ce.contract_information_id
-  LEFT JOIN contract_employment_types cet ON cet.contract_employment_type_id = ce.contract_employment_type_id`;
+  ${LATEST_CSR_JOIN}
+  LEFT JOIN contract_employment_types cet
+    ON cet.contract_employment_type_id = COALESCE(cur.contract_employment_type_id, ce.contract_employment_type_id)`;
 
 // Reused by recordStateController for the Archive/Trash contract lists.
 exports.contractQuery = contractQuery;
@@ -531,13 +536,67 @@ const CONTRACT_PERSONNEL_FIELDS = [
   { key: 'tin_id', column: 'tin_number', normalize: (v) => normalizeTin(v) || null },
 ];
 
-// Contract leaves that live on contract_information (via the bridge row).
-const CONTRACT_HISTORY_FIELDS = [
-  { key: 'engagement_date', column: 'date_hired', normalize: nullableDate },
-  { key: 'separation_date', column: 'date_of_separation', normalize: nullableDate },
+// Contract period leaves — they live on the LATEST contract_service_record
+// row (the current contract), never on the parent contract_information.
+const CONTRACT_PERIOD_FIELDS = [
+  { key: 'engagement_date', column: 'date_from', normalize: nullableDate },
+  { key: 'separation_date', column: 'date_to', normalize: nullableDate },
   { key: 'separation_cause', column: 'separation_cause', normalize: (v) => v || null },
+];
+
+// Contract leaves that stay on contract_information (position title).
+const CONTRACT_HISTORY_FIELDS = [
   { key: 'position', column: 'position', normalize: (v) => v || null },
 ];
+
+// Fetches (and locks) the bridge row + the LATEST contract_service_record for
+// a personnel id. Self-heals a missing service record by seeding it from the
+// parent contract_information (only possible for pre-migration rows), so a
+// partial migration can never make the current period uneditable.
+async function lockCurrentContract(connection, personnelId) {
+  const [[bridge]] = await connection.query(
+    `SELECT ce.contract_employment_id, ce.contract_information_id,
+            ce.contract_employment_type_id,
+            cet.type_name AS contract_type
+     FROM contract_employment ce
+     LEFT JOIN contract_employment_types cet
+       ON cet.contract_employment_type_id = ce.contract_employment_type_id
+     WHERE ce.personnel_id = ?
+     FOR UPDATE`,
+    [personnelId]
+  );
+  if (!bridge) return { bridge: null, current: null };
+
+  const selectLatest = () =>
+    connection.query(
+      `SELECT csr.*, cet.type_name AS type_name
+       FROM contract_service_record csr
+       LEFT JOIN contract_employment_types cet
+         ON cet.contract_employment_type_id = csr.contract_employment_type_id
+       WHERE csr.contract_employment_id = ?
+       ORDER BY csr.contract_service_record_id DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [bridge.contract_employment_id]
+    );
+
+  let [rows] = await selectLatest();
+  if (!rows.length) {
+    await connection.query(
+      `INSERT INTO contract_service_record
+         (contract_employment_id, date_from, date_to, separation_cause, contract_employment_type_id)
+       SELECT ce.contract_employment_id, cinf.date_hired, cinf.date_of_separation,
+              cinf.separation_cause, ce.contract_employment_type_id
+       FROM contract_employment ce
+       JOIN contract_information cinf ON cinf.contract_information_id = ce.contract_information_id
+       WHERE ce.contract_employment_id = ?`,
+      [bridge.contract_employment_id]
+    );
+    [rows] = await selectLatest();
+  }
+
+  return { bridge, current: rows[0] || null };
+}
 
 function hasBodyField(body, key) {
   return Object.prototype.hasOwnProperty.call(body, key);
@@ -612,20 +671,30 @@ exports.updateContractEmployee = async (req, res) => {
       }
     }
 
-    // 3) Contract dates/details + type via the bridge row.
+    // 3) Contract period edits go to the LATEST contract_service_record row;
+    //    position stays on the parent contract_information; type stays on the
+    //    bridge (the current-type pointer).
+    const periodFields = CONTRACT_PERIOD_FIELDS.filter((field) =>
+      hasBodyField(b, field.key)
+    );
     const historyFields = CONTRACT_HISTORY_FIELDS.filter((field) =>
       hasBodyField(b, field.key)
     );
     const typeProvided = hasBodyField(b, 'employment_status_name');
 
-    if (historyFields.length || typeProvided) {
-      const [[bridge]] = await connection.query(
-        'SELECT contract_information_id FROM contract_employment WHERE personnel_id = ?',
-        [req.params.id]
-      );
+    if (periodFields.length || historyFields.length || typeProvided) {
+      const { bridge, current } = await lockCurrentContract(connection, req.params.id);
       if (!bridge) {
         await connection.rollback();
         return res.status(400).json({ error: 'This contract record has no contract details to update.' });
+      }
+
+      if (periodFields.length) {
+        await connection.query(
+          `UPDATE contract_service_record SET ${periodFields.map((field) => `${field.column} = ?`).join(', ')}
+           WHERE contract_service_record_id = ?`,
+          [...periodFields.map((field) => field.normalize(b[field.key])), current.contract_service_record_id]
+        );
       }
 
       if (historyFields.length) {
@@ -689,13 +758,16 @@ exports.updateContractEmployee = async (req, res) => {
 // One endpoint for both decisions so the profile's Manage Contract modal never
 // has to stitch two writes together:
 //
-//   renew        → new contract start/end (+ optional Job Order / Contract of
-//                  Service type); the recorded separation reason is cleared
-//                  because the contract is running again.
+//   renew        → the current (latest) contract_service_record is CLOSED with
+//                  separation_cause = 'Renewed' — its own dates are kept as the
+//                  historical period — and a NEW contract_service_record row is
+//                  inserted for the renewed term (+ optional Job Order /
+//                  Contract of Service type). The parent contract_information
+//                  row is never rewritten.
 //   do_not_renew → separation reason + the current Philippine date as the
 //                  effective separation date (stamped server-side, any client
-//                  date is ignored), stored on the same contract_information
-//                  row the profile and the automatic expiry handler read. The
+//                  date is ignored), recorded on the current
+//                  contract_service_record row — no new period is created. The
 //                  record is archived immediately with the same guarded soft
 //                  state change POST /employees/:id/archive performs, so the
 //                  manual decision never waits for the contract end date or
@@ -703,8 +775,8 @@ exports.updateContractEmployee = async (req, res) => {
 //                  repeated requests cannot create a duplicate archive record.
 //
 // Both decisions append one audit_log row (category "Contract of Service"),
-// which is what the profile's Contract History tab and the History Logs page
-// read — the existing history mechanism, no new table.
+// which is what the History Logs page reads; the profile's Contract History
+// tab reads contract_service_record itself.
 // =========================================================================
 
 const CONTRACT_DECISIONS = ['renew', 'do_not_renew'];
@@ -787,31 +859,26 @@ exports.updateContractDecision = async (req, res) => {
 
     await connection.beginTransaction();
 
-    // The contract row is locked for the whole decision so two requests can
-    // never interleave and record a renewal twice.
-    const [[contract]] = await connection.query(
-      `SELECT ce.contract_information_id,
-              cinf.date_hired, cinf.date_of_separation, cinf.separation_cause,
-              cet.contract_employment_type_id, cet.type_name AS contract_type,
-              CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name
+    // The contract rows are locked for the whole decision so two requests can
+    // never interleave and record a renewal twice. The current contract period
+    // is the LATEST contract_service_record row.
+    const [[person]] = await connection.query(
+      `SELECT CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name
        FROM personnel p
-       JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
-       JOIN contract_information cinf ON cinf.contract_information_id = ce.contract_information_id
-       LEFT JOIN contract_employment_types cet
-         ON cet.contract_employment_type_id = ce.contract_employment_type_id
-       WHERE p.personnel_id = ? AND p.employment_type = 'Contract'
-       FOR UPDATE`,
+       WHERE p.personnel_id = ? AND p.employment_type = 'Contract'`,
       [req.params.id]
     );
 
-    if (!contract) {
+    const { bridge, current } = await lockCurrentContract(connection, req.params.id);
+    if (!person || !bridge || !current) {
       await connection.rollback();
       return res.status(404).json({ error: 'Contract employee not found' });
     }
 
-    const currentStart = contractDateText(contract.date_hired);
-    const currentEnd = contractDateText(contract.date_of_separation);
-    const currentType = contract.contract_type || 'Contract of Service';
+    const currentStart = contractDateText(current.date_from);
+    const currentEnd = contractDateText(current.date_to);
+    const currentType = current.type_name || bridge.contract_type || 'Contract of Service';
+    const currentTypeId = current.contract_employment_type_id ?? bridge.contract_employment_type_id ?? null;
     const actor = contractActorOf(req);
 
     if (decision === 'renew') {
@@ -827,12 +894,12 @@ exports.updateContractDecision = async (req, res) => {
       if (start && end && end < start) {
         fields.separation_date = 'Contract end date cannot be earlier than the start date.';
       }
-      if (start && contract.date_hired && start < currentStart) {
+      if (start && current.date_from && start < currentStart) {
         fields.engagement_date = 'The new start date cannot be earlier than the current contract start date.';
       }
       // Duplicate-renewal guard: a renewal must actually extend the contract.
       // Re-submitting the stored dates (or a shorter term) is rejected.
-      if (end && contract.date_of_separation && end <= currentEnd) {
+      if (end && current.date_to && end <= currentEnd) {
         fields.separation_date = 'The new end date must be later than the current contract end date.';
       }
       if (typeName && !CONTRACT_TYPE_NAMES.includes(typeName)) {
@@ -847,14 +914,10 @@ exports.updateContractDecision = async (req, res) => {
         });
       }
 
-      await connection.query(
-        `UPDATE contract_information
-         SET date_hired = ?, date_of_separation = ?, separation_cause = NULL
-         WHERE contract_information_id = ?`,
-        [start, end, contract.contract_information_id]
-      );
-
+      // Resolve the renewed term's type first, so an unknown type aborts
+      // before any write happens.
       let newType = currentType;
+      let newTypeId = currentTypeId;
       if (typeName && typeName !== currentType) {
         const [[typeRow]] = await connection.query(
           'SELECT contract_employment_type_id FROM contract_employment_types WHERE type_name = ?',
@@ -867,11 +930,35 @@ exports.updateContractDecision = async (req, res) => {
             fields: { employment_status_name: 'Please choose a valid employment status.' },
           });
         }
+        newType = typeName;
+        newTypeId = typeRow.contract_employment_type_id;
+      }
+
+      // 1) Close the current period at its own contract end date. A reason
+      //    already on file is never overwritten; otherwise mark it Renewed.
+      await connection.query(
+        `UPDATE contract_service_record
+         SET separation_cause = COALESCE(NULLIF(TRIM(separation_cause), ''), 'Renewed')
+         WHERE contract_service_record_id = ?`,
+        [current.contract_service_record_id]
+      );
+
+      // 2) Insert the renewed term as a NEW period for the same personnel
+      //    (linked through the same contract_employment bridge row). The
+      //    parent contract_information is deliberately NOT rewritten.
+      await connection.query(
+        `INSERT INTO contract_service_record
+           (contract_employment_id, date_from, date_to, separation_cause, contract_employment_type_id)
+         VALUES (?, ?, ?, NULL, ?)`,
+        [bridge.contract_employment_id, start, end, newTypeId]
+      );
+
+      // 3) Keep the bridge's type pointer current (lists / Archive read it).
+      if (newTypeId !== currentTypeId) {
         await connection.query(
           'UPDATE contract_employment SET contract_employment_type_id = ? WHERE personnel_id = ?',
-          [typeRow.contract_employment_type_id, req.params.id]
+          [newTypeId, req.params.id]
         );
-        newType = typeName;
       }
 
       await recordContractHistory(
@@ -955,11 +1042,13 @@ exports.updateContractDecision = async (req, res) => {
       });
     }
 
+    // Close the current period: record the reason and stamp the effective
+    // separation date as the period's end. No new period is created.
     await connection.query(
-      `UPDATE contract_information
-       SET separation_cause = ?, date_of_separation = ?
-       WHERE contract_information_id = ?`,
-      [reason, effectiveDate, contract.contract_information_id]
+      `UPDATE contract_service_record
+       SET separation_cause = ?, date_to = ?
+       WHERE contract_service_record_id = ?`,
+      [reason, effectiveDate, current.contract_service_record_id]
     );
 
     // Contract History: the decision itself.
@@ -978,7 +1067,7 @@ exports.updateContractDecision = async (req, res) => {
       connection,
       req.params.id,
       actor,
-      contract.full_name || `Employee #${req.params.id}`,
+      person.full_name || `Employee #${req.params.id}`,
       'Moved to Archive (data preserved)',
       'archived employee record'
     );
@@ -1032,6 +1121,43 @@ exports.getContractHistory = async (req, res) => {
     res.json(rows);
   } catch (err) {
     log.error('list_contract_history_failed', {
+      employeeId: req.params.id,
+      error: formatError(err),
+    });
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// GET /employees/contract/:id/service-records — EVERY contract period this
+// personnel has held, chronological. No personnel-state filter: the history
+// stays readable after the record is archived or trashed. The latest row is
+// flagged is_current for display.
+exports.getContractServiceRecords = async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT csr.contract_service_record_id AS record_id,
+              csr.date_from,
+              csr.date_to,
+              csr.separation_cause,
+              cet.type_name AS contract_type,
+              (csr.contract_service_record_id = (
+                SELECT MAX(x.contract_service_record_id)
+                FROM contract_service_record x
+                WHERE x.contract_employment_id = csr.contract_employment_id
+              )) AS is_current
+       FROM contract_service_record csr
+       JOIN contract_employment ce ON ce.contract_employment_id = csr.contract_employment_id
+       LEFT JOIN contract_employment_types cet
+         ON cet.contract_employment_type_id = csr.contract_employment_type_id
+       WHERE ce.personnel_id = ?
+       ORDER BY csr.date_from IS NULL, csr.date_from, csr.contract_service_record_id`,
+      [req.params.id]
+    );
+
+    log.info('list_contract_service_records', { employeeId: req.params.id, count: rows.length });
+    res.json(rows);
+  } catch (err) {
+    log.error('list_contract_service_records_failed', {
       employeeId: req.params.id,
       error: formatError(err),
     });
@@ -1124,9 +1250,17 @@ async function createOneEmployee(connection, b) {
       'INSERT INTO contract_information (date_hired, date_of_separation, separation_cause, position) VALUES (?, ?, ?, ?)',
       [nullableDate(engagementDate), nullableDate(separationDate), separationCause, b.position || null]
     );
-    await connection.query(
+    const [bridge] = await connection.query(
       'INSERT INTO contract_employment (personnel_id, contract_information_id, contract_employment_type_id) VALUES (?, ?, ?)',
       [personnelId, contract.insertId, contractEmploymentTypeId]
+    );
+    // The initial contract period is the first history row; renewals append
+    // further rows to it instead of rewriting the parent contract_information.
+    await connection.query(
+      `INSERT INTO contract_service_record
+         (contract_employment_id, date_from, date_to, separation_cause, contract_employment_type_id)
+       VALUES (?, ?, ?, ?, ?)`,
+      [bridge.insertId, nullableDate(engagementDate), nullableDate(separationDate), separationCause, contractEmploymentTypeId]
     );
   } else {
     if (!b.plantillaId) {

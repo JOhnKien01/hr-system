@@ -28,11 +28,12 @@
 // employment_statuses only attaches to official service records. The existing
 // representation of an inactive/separated contract employee is therefore the
 // Archive (removed from the active list, record preserved) together with the
-// separation reason recorded on contract_information.
+// separation reason recorded on the current contract_service_record row.
 
 const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('./logger');
 const { MODULES } = require('./auditLogger');
+const { LATEST_CSR_JOIN } = require('./contractServiceRecord');
 
 const log = createLogger('contracts');
 
@@ -141,33 +142,35 @@ function isDueForAutomaticSeparation(endDate, today = philippineToday()) {
 
 // ── Selection ───────────────────────────────────────────────────────────────
 
-// Active COS/JO personnel whose contract end date is at least CONTRACT_GRACE_DAYS
-// days in the past (<= today − 3). The database pre-filters (CURDATE() is the
-// Philippine date because the session is pinned to +08:00);
-// isDueForAutomaticSeparation() is the final gate for every row, so a clock
-// difference can only delay a separation by one sweep — never cause an early
-// one.
+// Active COS/JO personnel whose CURRENT contract period ends at least
+// CONTRACT_GRACE_DAYS days in the past (current date_to <= today − 3). The
+// database pre-filters (CURDATE() is the Philippine date because the session
+// is pinned to +08:00); isDueForAutomaticSeparation() is the final gate for
+// every row, so a clock difference can only delay a separation by one sweep —
+// never cause an early one.
 const DUE_CONTRACTS_SQL = `
   SELECT p.personnel_id AS employee_id,
          p.first_name, p.middle_name, p.last_name,
          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
          cet.type_name AS contract_type,
          cinf.contract_information_id,
-         cinf.date_hired AS engagement_date,
-         cinf.date_of_separation AS separation_date,
-         cinf.separation_cause AS separation_cause
+         cur.contract_service_record_id,
+         cur.date_from AS engagement_date,
+         cur.date_to AS separation_date,
+         cur.separation_cause AS separation_cause
   FROM personnel p
   JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
   JOIN contract_information cinf
     ON cinf.contract_information_id = ce.contract_information_id
+  ${LATEST_CSR_JOIN}
   LEFT JOIN contract_employment_types cet
-    ON cet.contract_employment_type_id = ce.contract_employment_type_id
+    ON cet.contract_employment_type_id = COALESCE(cur.contract_employment_type_id, ce.contract_employment_type_id)
   WHERE p.archived_at IS NULL
     AND p.trashed_at IS NULL
     AND p.deleted_at IS NULL
-    AND cinf.date_of_separation IS NOT NULL
-    AND cinf.date_of_separation <= DATE_SUB(CURDATE(), INTERVAL ? DAY)
-  ORDER BY cinf.date_of_separation, p.personnel_id`;
+    AND cur.date_to IS NOT NULL
+    AND cur.date_to <= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+  ORDER BY cur.date_to, p.personnel_id`;
 
 // ── History entry ───────────────────────────────────────────────────────────
 
@@ -234,14 +237,14 @@ async function separateOne(db, employee, { processedAt }) {
 
     // Record "Did Not Renew" only when no reason is on file — an existing
     // reason (from the profile, an import, or a previous run) always wins.
-    // The effective separation date stays the contract's own end date.
+    // The contract's own end date stays the effective separation date.
     if (!existingReason) {
       await connection.query(
-        `UPDATE contract_information
+        `UPDATE contract_service_record
          SET separation_cause = ?
-         WHERE contract_information_id = ?
+         WHERE contract_service_record_id = ?
            AND (separation_cause IS NULL OR TRIM(separation_cause) = '')`,
-        [SEPARATION_REASON, employee.contract_information_id]
+        [SEPARATION_REASON, employee.contract_service_record_id]
       );
       reason = SEPARATION_REASON;
       reasonRecorded = true;

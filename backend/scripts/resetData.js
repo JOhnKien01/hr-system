@@ -41,6 +41,7 @@ const ALL_MODE = hasFlag('--all');
 const EMPLOYEE_TABLES = [
   'service_record',
   'official_employment',
+  'contract_service_record',
   'contract_employment',
   'contract_information',
   'contact_information',
