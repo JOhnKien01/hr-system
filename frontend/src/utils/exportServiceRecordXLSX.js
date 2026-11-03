@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import * as XLSX from "xlsx";
 import { formatDisplayDate } from "./date.js";
-import { cellXml, fetchTemplateBuffer, saveBytes, wrapLines } from "./templateXLSX.js";
+import { cellXml, fetchTemplateBuffer, forceArial, saveBytes, wrapLines } from "./templateXLSX.js";
 import { showError } from "./toast.js";
 
 // Service Record export, built by filling the official template
@@ -222,7 +222,7 @@ export async function buildServiceRecordXLSX(templateBuffer, employee, records =
   const formStyles = stylesFile
     ? addFormStyles(await stylesFile.async("string"))
     : null;
-  if (formStyles) zip.file(STYLES_PATH, formStyles.xml);
+  if (formStyles) zip.file(STYLES_PATH, forceArial(formStyles.xml));
 
   // The form carries two rules only: one under the three names, one under the
   // date and place. The template's other rules (above the names, above the
@@ -298,7 +298,9 @@ export async function buildServiceRecordXLSX(templateBuffer, employee, records =
   const centeredRecordStyle = formStyles
     ? addCenteredStyle(formStyles.xml, recordStyle)
     : { xml: null, value: recordStyle };
-  if (centeredRecordStyle.xml) zip.file(STYLES_PATH, centeredRecordStyle.xml);
+  if (centeredRecordStyle.xml) {
+    zip.file(STYLES_PATH, forceArial(centeredRecordStyle.xml));
+  }
 
   const list = records ?? [];
   const extra = Math.max(0, list.length - (LAST_ROW - FIRST_ROW + 1));

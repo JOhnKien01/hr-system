@@ -44,7 +44,7 @@
     background: var(--primary-color);
     color: var(--on-accent);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 14px;
     font-weight: 500;
     white-space: nowrap;
@@ -95,7 +95,7 @@
     border-radius: 999px;
     background: var(--bg-secondary);
 
-    font-family: Arial, sans-serif;
+    font-family: var(--font-family-base);
     font-size: 12px;
 }
 
@@ -182,8 +182,8 @@
 .backup-card-heading h3 {
     margin: 0 0 2px 0;
     color: var(--text-primary);
-    font-size: 15px;
-    font-weight: 700;
+    font-size: var(--font-size-card-title);
+    font-weight: var(--font-weight-semibold);
     line-height: 1.3;
 }
 

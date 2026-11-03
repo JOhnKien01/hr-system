@@ -74,7 +74,7 @@
 
 .bulk-bar-count {
   color: var(--primary-color, #185fa5);
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
@@ -104,7 +104,7 @@
   border: 1px solid transparent;
   border-radius: 22px;
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
@@ -235,6 +235,6 @@
   .bulk-bar-action {
     flex: 1;
     padding: 0 12px;
-    font-size: 12.5px;
+    font-size: 12px;
   }
 }

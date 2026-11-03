@@ -15,7 +15,7 @@
 
   box-sizing: border-box;
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
 }
 
 
@@ -38,8 +38,8 @@
   background: var(--primary-light);
   color: var(--primary-color);
 
-  font-size: 13px;
-  font-weight: 200;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
 
   transform: translateY(-50%);
 
@@ -124,7 +124,7 @@
 
   cursor: pointer;
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
 
   font-size: 14px;
   font-weight: 200;

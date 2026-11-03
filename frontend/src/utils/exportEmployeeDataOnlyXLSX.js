@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { formatEmployeeName } from "./display.js";
-import { cellXml, fetchTemplateBuffer, saveBytes, wrapLines } from "./templateXLSX.js";
+import { cellXml, fetchTemplateBuffer, forceArial, saveBytes, wrapLines } from "./templateXLSX.js";
 import { showError } from "./toast.js";
 
 // Employee Data Only export, built by filling the official template
@@ -11,6 +11,7 @@ import { showError } from "./toast.js";
 // text number format so identifiers never become scientific notation).
 
 const SHEET_PATH = "xl/worksheets/sheet1.xml";
+const STYLES_PATH = "xl/styles.xml";
 const TEMPLATE_NAME = "employee_data_only_template_xlsx.xlsx";
 export { TEMPLATE_NAME as DATA_ONLY_TEMPLATE_NAME };
 const FIRST_ROW = 2;
@@ -69,6 +70,12 @@ export function buildEmployeeDataOnlyXLSX(templateBuffer, employees = []) {
       .replace(/<dimension ref="[^"]+"/, `<dimension ref="A1:H${lastRow}"`);
 
     zip.file(SHEET_PATH, xml);
+
+    const stylesFile = zip.file(STYLES_PATH);
+    if (stylesFile) {
+      zip.file(STYLES_PATH, forceArial(await stylesFile.async("string")));
+    }
+
     return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
   });
 }

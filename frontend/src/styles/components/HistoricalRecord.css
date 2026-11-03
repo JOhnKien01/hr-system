@@ -48,14 +48,14 @@
 
 .historical-banner-title {
   margin: 0 0 4px;
-  font-size: 15px;
-  font-weight: 800;
+  font-size: var(--font-size-card-title);
+  font-weight: var(--font-weight-bold);
   letter-spacing: 0.06em;
 }
 
 .historical-banner-body {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -64,7 +64,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--text-secondary, #475467);
 }
 
@@ -132,7 +132,7 @@
 }
 
 .historical-summary-label {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -140,7 +140,7 @@
 }
 
 .historical-summary-value {
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--text-primary, #0f172a);
 }
 
@@ -195,7 +195,7 @@
 
 .historical-comparison-table thead th {
   background: var(--bg-tertiary, #f2f4f7);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -218,7 +218,7 @@
   padding: 2px 9px;
 
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 
@@ -264,7 +264,7 @@
 .historical-indicator-note {
   display: block;
   margin-top: 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted, #667085);
 }
 
@@ -287,7 +287,7 @@
   padding: 2px 9px;
 
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 

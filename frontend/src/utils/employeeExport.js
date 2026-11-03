@@ -3,7 +3,7 @@ import JSZip from "jszip";
 import { downloadCSVFile, savePDFBlob } from "./exportFile.js";
 import { mergePDFBlobs } from "./mergePDF.js";
 import { exportTemplatePDF, fetchExportTemplateBytes } from "./exportTemplatePDF.js";
-import { cellXml, fetchTemplateBuffer, saveBytes } from "./templateXLSX.js";
+import { cellXml, fetchTemplateBuffer, forceArial, saveBytes } from "./templateXLSX.js";
 import { formatEmployeeName } from "./display.js";
 import { formatDisplayDate } from "./date.js";
 import { formatTinDisplay } from "./tin.js";
@@ -716,7 +716,7 @@ export async function buildXLSXTable(templateBytes, rows) {
   );
 
   zip.file(PERSONAL_XLSX_SHEET_PATH, xml);
-  zip.file(PERSONAL_XLSX_STYLES_PATH, stylesXml);
+  zip.file(PERSONAL_XLSX_STYLES_PATH, forceArial(stylesXml));
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }
 

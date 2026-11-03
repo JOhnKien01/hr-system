@@ -18,7 +18,7 @@
   background: var(--bg-primary);
   color: var(--text-primary);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
 }
 
 @media (max-width: 768px) {
@@ -49,10 +49,10 @@
 
   color: var(--text-primary);
 
-  font-size: 25px;
-  font-weight: 700;
+  font-size: var(--font-size-page-title);
+  font-weight: var(--font-weight-bold);
 
-  line-height: 1.2;
+  line-height: var(--line-height-tight);
 }
 
 .archive-total-number {
@@ -114,7 +114,7 @@
 
   color: var(--text-secondary);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 13px;
   font-weight: 600;
 
@@ -197,7 +197,7 @@
   background: var(--danger-color);
   color: var(--on-accent);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 13px;
   font-weight: 600;
 
@@ -274,7 +274,7 @@
 
   color: var(--text-primary);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 14px;
 
   outline: none;
@@ -490,7 +490,7 @@
 
   white-space: nowrap;
 
-  font-size: 12.5px;
+  font-size: 12px;
   line-height: 1.35;
 
   color: var(--text-secondary);
@@ -732,7 +732,7 @@
 
   color: var(--primary-color);
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 13px;
   font-weight: 600;
 
@@ -870,8 +870,8 @@
   padding: 0 14px;
   border-radius: 8px;
   border: 1px solid transparent;
-  font-family: Arial, sans-serif;
-  font-size: 12.5px;
+  font-family: var(--font-family-base);
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;

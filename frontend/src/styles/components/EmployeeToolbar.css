@@ -47,7 +47,7 @@
   border-radius: 20px;
   background: var(--bg-secondary);
   color: var(--text-secondary);
-  font-family: Arial, sans-serif;
+  font-family: var(--font-family-base);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -75,8 +75,8 @@
   color: var(--primary-color, var(--text-primary));
   border-radius: 999px;
   padding: 5px 10px;
-  font-family: Arial, sans-serif;
-  font-size: 12.5px;
+  font-family: var(--font-family-base);
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
