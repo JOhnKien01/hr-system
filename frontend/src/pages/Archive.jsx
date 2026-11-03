@@ -10,6 +10,7 @@ import EmployeeTable from "../components/EmployeeTable";
 import ContractServiceTable from "../components/ContractofServiceTable";
 import PreviousAssignmentCell from "../components/PreviousAssignmentCell";
 import LoadStateMessage from "../components/LoadStateMessage";
+import PageLoader from "../components/PageLoader";
 import SortDropdown from "../components/SortDropdown";
 import ExportMenu from "../components/ExportMenu";
 import ExportPreviewModal from "../components/ExportPreviewModal";
@@ -641,7 +642,9 @@ export default function ArchivePage() {
           </h1>
 
           <div className="header-actions">
-            <ExportMenu label="Export PDF" categories={exportCategories} />
+            {!loading && (
+              <ExportMenu label="Export PDF" categories={exportCategories} />
+            )}
           </div>
         </div>
 
@@ -781,6 +784,8 @@ export default function ArchivePage() {
               title="Couldn't load archived employees"
               detail={dbError}
             />
+          ) : dbLoading ? (
+            <PageLoader message="Loading archived records..." />
           ) : (
             <EmployeeTable
               columns={employeeColumns}
@@ -809,6 +814,8 @@ export default function ArchivePage() {
             title="Couldn't load archived contracts"
             detail={contractError}
           />
+        ) : contractLoading ? (
+          <PageLoader message="Loading archived records..." />
         ) : (
           <ContractServiceTable
             data={sortedRecords}

@@ -684,6 +684,362 @@ exports.updateContractEmployee = async (req, res) => {
 };
 
 // =========================================================================
+// CONTRACT OF SERVICE — RENEW / DO NOT RENEW (Manage Contract)
+//
+// One endpoint for both decisions so the profile's Manage Contract modal never
+// has to stitch two writes together:
+//
+//   renew        → new contract start/end (+ optional Job Order / Contract of
+//                  Service type); the recorded separation reason is cleared
+//                  because the contract is running again.
+//   do_not_renew → separation reason + the current Philippine date as the
+//                  effective separation date (stamped server-side, any client
+//                  date is ignored), stored on the same contract_information
+//                  row the profile and the automatic expiry handler read. The
+//                  record is archived immediately with the same guarded soft
+//                  state change POST /employees/:id/archive performs, so the
+//                  manual decision never waits for the contract end date or
+//                  the 3-day grace period. That UPDATE is idempotent, so
+//                  repeated requests cannot create a duplicate archive record.
+//
+// Both decisions append one audit_log row (category "Contract of Service"),
+// which is what the profile's Contract History tab and the History Logs page
+// read — the existing history mechanism, no new table.
+// =========================================================================
+
+const CONTRACT_DECISIONS = ['renew', 'do_not_renew'];
+
+// The reasons the HRIS already records for a contract separation (the contract
+// seed uses these; the automatic expiry handler writes "Did Not Renew").
+const CONTRACT_SEPARATION_REASONS = [
+  'Did Not Renew',
+  'End of Contract',
+  'Non-renewal',
+  'Resignation',
+  'Transfer to Other Agency',
+];
+
+const CONTRACT_TYPE_NAMES = ['Job Order', 'Contract of Service'];
+const CONTRACT_REASON_MAX = 255;
+
+// "YYYY-MM-DD" → the same string when it is a real calendar date, else null.
+function isoDateOrNull(value) {
+  const text = String(value ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+
+  const [year, month, day] = text.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+
+  return text;
+}
+
+const contractDateText = (value) =>
+  value ? String(value).slice(0, 10) : 'not set';
+
+// Prefer the signed-in user over a client-supplied header, like the archive and
+// restore endpoints: the history entry must name an accountable actor.
+function contractActorOf(req) {
+  if (req.user) {
+    const sessionName =
+      req.user.name ||
+      [req.user.first_name, req.user.last_name].filter(Boolean).join(' ') ||
+      req.user.email;
+    if (sessionName) return String(sessionName).slice(0, 150);
+  }
+  return req.headers['x-actor'] || 'System';
+}
+
+// One history entry per decision, written inside the decision's transaction so
+// the profile can reload Contract History immediately and see it.
+async function recordContractHistory(connection, personnelId, actor, oldValue, newValue, action) {
+  await connection.query(
+    `INSERT INTO audit_log (personnel_id, category, old_value, new_value, action, performed_by)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [
+      personnelId,
+      MODULES.contract,
+      oldValue ? String(oldValue).slice(0, 255) : null,
+      newValue ? String(newValue).slice(0, 255) : null,
+      action,
+      actor,
+    ]
+  );
+}
+
+exports.updateContractDecision = async (req, res) => {
+  const connection = await pool.getConnection();
+  try {
+    if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
+
+    const b = req.body || {};
+    const decision = String(b.action || '').trim();
+    if (!CONTRACT_DECISIONS.includes(decision)) {
+      return res.status(400).json({ error: 'Choose whether the contract is renewed or not renewed.' });
+    }
+
+    await connection.beginTransaction();
+
+    // The contract row is locked for the whole decision so two requests can
+    // never interleave and record a renewal twice.
+    const [[contract]] = await connection.query(
+      `SELECT ce.contract_information_id,
+              cinf.date_hired, cinf.date_of_separation, cinf.separation_cause,
+              cet.contract_employment_type_id, cet.type_name AS contract_type,
+              CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name
+       FROM personnel p
+       JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
+       JOIN contract_information cinf ON cinf.contract_information_id = ce.contract_information_id
+       LEFT JOIN contract_employment_types cet
+         ON cet.contract_employment_type_id = ce.contract_employment_type_id
+       WHERE p.personnel_id = ? AND p.employment_type = 'Contract'
+       FOR UPDATE`,
+      [req.params.id]
+    );
+
+    if (!contract) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Contract employee not found' });
+    }
+
+    const currentStart = contractDateText(contract.date_hired);
+    const currentEnd = contractDateText(contract.date_of_separation);
+    const currentType = contract.contract_type || 'Contract of Service';
+    const actor = contractActorOf(req);
+
+    if (decision === 'renew') {
+      const start = isoDateOrNull(b.engagement_date);
+      const end = isoDateOrNull(b.separation_date);
+      const typeName = b.employment_status_name
+        ? String(b.employment_status_name).trim()
+        : null;
+      const fields = {};
+
+      if (!start) fields.engagement_date = 'Enter a valid contract start date.';
+      if (!end) fields.separation_date = 'Enter a valid contract end date.';
+      if (start && end && end < start) {
+        fields.separation_date = 'Contract end date cannot be earlier than the start date.';
+      }
+      if (start && contract.date_hired && start < currentStart) {
+        fields.engagement_date = 'The new start date cannot be earlier than the current contract start date.';
+      }
+      // Duplicate-renewal guard: a renewal must actually extend the contract.
+      // Re-submitting the stored dates (or a shorter term) is rejected.
+      if (end && contract.date_of_separation && end <= currentEnd) {
+        fields.separation_date = 'The new end date must be later than the current contract end date.';
+      }
+      if (typeName && !CONTRACT_TYPE_NAMES.includes(typeName)) {
+        fields.employment_status_name = 'Please choose a valid employment status.';
+      }
+
+      if (Object.keys(fields).length) {
+        await connection.rollback();
+        return res.status(400).json({
+          error: Object.values(fields)[0],
+          fields,
+        });
+      }
+
+      await connection.query(
+        `UPDATE contract_information
+         SET date_hired = ?, date_of_separation = ?, separation_cause = NULL
+         WHERE contract_information_id = ?`,
+        [start, end, contract.contract_information_id]
+      );
+
+      let newType = currentType;
+      if (typeName && typeName !== currentType) {
+        const [[typeRow]] = await connection.query(
+          'SELECT contract_employment_type_id FROM contract_employment_types WHERE type_name = ?',
+          [typeName]
+        );
+        if (!typeRow) {
+          await connection.rollback();
+          return res.status(400).json({
+            error: 'Please choose a valid employment status.',
+            fields: { employment_status_name: 'Please choose a valid employment status.' },
+          });
+        }
+        await connection.query(
+          'UPDATE contract_employment SET contract_employment_type_id = ? WHERE personnel_id = ?',
+          [typeRow.contract_employment_type_id, req.params.id]
+        );
+        newType = typeName;
+      }
+
+      await recordContractHistory(
+        connection,
+        req.params.id,
+        actor,
+        `${currentType} · ${currentStart} – ${currentEnd}`,
+        `${newType} · ${start} – ${end} · Renewed`,
+        'renewed contract of service record'
+      );
+
+      await connection.commit();
+      log.info('contract_renewed', {
+        employeeId: req.params.id,
+        start,
+        end,
+        contractType: newType,
+      });
+
+      return res.json({
+        message: 'Contract renewed successfully',
+        decision,
+        contract: {
+          engagement_date: start,
+          separation_date: end,
+          separation_cause: null,
+          employment_status_name: newType,
+        },
+      });
+    }
+
+    // ── DO NOT RENEW ──────────────────────────────────────────────────────
+    // The effective separation date is always the current Philippine date.
+    // Every pooled session is pinned to +08:00 (config/db.js), so CURDATE()
+    // answers in Manila whatever the server's own clock zone is; a date sent by
+    // the client is ignored so a wrong client clock can never set it.
+    const [[{ today }]] = await connection.query(
+      'SELECT DATE_FORMAT(CURDATE(), "%Y-%m-%d") AS today'
+    );
+    const effectiveDate = today;
+
+    const reason = String(b.separation_cause ?? '').trim();
+    const fields = {};
+
+    if (!reason) {
+      fields.separation_cause = 'Choose a reason for separation.';
+    } else if (!CONTRACT_SEPARATION_REASONS.includes(reason)) {
+      fields.separation_cause = 'Please choose a valid reason for separation.';
+    } else if (reason.length > CONTRACT_REASON_MAX) {
+      fields.separation_cause = `Reason for separation must be ${CONTRACT_REASON_MAX} characters or fewer.`;
+    }
+
+    if (Object.keys(fields).length) {
+      await connection.rollback();
+      return res.status(400).json({
+        error: Object.values(fields)[0],
+        fields,
+      });
+    }
+
+    // Archive first, with the same guarded soft state change POST
+    // /employees/:id/archive uses. A record that is already archived / trashed
+    // / deleted is left untouched, so repeated or overlapping requests cannot
+    // create a second archive entry — and nothing is ever deleted.
+    const [archived] = await connection.query(
+      `UPDATE personnel
+       SET archived_at = NOW(), trashed_at = NULL, deleted_at = NULL
+       WHERE personnel_id = ?
+         AND archived_at IS NULL
+         AND trashed_at IS NULL
+         AND deleted_at IS NULL`,
+      [req.params.id]
+    );
+
+    if (!archived.affectedRows) {
+      await connection.rollback();
+      log.warn('contract_not_renew_already_archived', { employeeId: req.params.id });
+      return res.status(409).json({
+        error: 'This contract record is already archived.',
+        alreadyArchived: true,
+      });
+    }
+
+    await connection.query(
+      `UPDATE contract_information
+       SET separation_cause = ?, date_of_separation = ?
+       WHERE contract_information_id = ?`,
+      [reason, effectiveDate, contract.contract_information_id]
+    );
+
+    // Contract History: the decision itself.
+    await recordContractHistory(
+      connection,
+      req.params.id,
+      actor,
+      `${currentType} · ${currentStart} – ${currentEnd}`,
+      `${currentType} · ${currentStart} – ${effectiveDate} · ${reason} · Not renewed · Archived`,
+      'marked contract as not renewed and archived it'
+    );
+
+    // Archive History: the same entry the Archive action leaves, so the History
+    // page and the archived profile's banner name the actor behind the archive.
+    await recordContractHistory(
+      connection,
+      req.params.id,
+      actor,
+      contract.full_name || `Employee #${req.params.id}`,
+      'Moved to Archive (data preserved)',
+      'archived employee record'
+    );
+
+    await connection.commit();
+    log.info('contract_marked_not_renewed', {
+      employeeId: req.params.id,
+      effectiveDate,
+      reason,
+      archived: true,
+    });
+
+    return res.json({
+      message: 'Contract marked as not renewed and archived',
+      decision,
+      archived: true,
+      contract: {
+        engagement_date: currentStart === 'not set' ? null : currentStart,
+        separation_date: effectiveDate,
+        separation_cause: reason,
+        employment_status_name: currentType,
+      },
+    });
+  } catch (err) {
+    await connection.rollback();
+    log.error('contract_decision_failed', {
+      employeeId: req.params.id,
+      error: formatError(err),
+    });
+    return res.status(500).json({ error: 'Could not save this contract decision. Please try again.' });
+  } finally {
+    connection.release();
+  }
+};
+
+// GET /employees/contract/:id/history — this contract record's decision history
+// (renewals, non-renewals and profile updates) from audit_log, newest first.
+exports.getContractHistory = async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT audit_log_id AS history_id, action, old_value, new_value,
+              performed_by, created_at
+       FROM audit_log
+       WHERE personnel_id = ? AND category = ?
+       ORDER BY audit_log_id DESC
+       LIMIT 50`,
+      [req.params.id, MODULES.contract]
+    );
+
+    log.info('list_contract_history', { employeeId: req.params.id, count: rows.length });
+    res.json(rows);
+  } catch (err) {
+    log.error('list_contract_history_failed', {
+      employeeId: req.params.id,
+      error: formatError(err),
+    });
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// =========================================================================
 // GET SINGLE EMPLOYEE
 // =========================================================================
 
