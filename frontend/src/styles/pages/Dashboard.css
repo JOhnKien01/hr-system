@@ -1478,7 +1478,7 @@ button {
     border: 1px solid var(--border-color);
     background: var(--bg-secondary);
     color: var(--text-secondary);
-    font-size: 12px;
+    font-size: var(--font-size-button);
     font-family: var(--font-family-base);
     cursor: pointer;
     transition:
@@ -1508,7 +1508,7 @@ button {
     border: 1px solid var(--border-color);
     background: var(--bg-secondary);
     color: var(--text-primary);
-    font-size: 12px;
+    font-size: var(--font-size-control);
     font-family: var(--font-family-base);
     min-width: 400px;
 }
@@ -1527,7 +1527,6 @@ button {
 .retirement-card .filter-dropdown-trigger {
     min-width: 0;
     padding: 6px 12px;
-    font-size: 12px;
 }
 
 .retirement-list {
@@ -1553,14 +1552,14 @@ button {
 
 .retirement-name {
     margin: 0;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: 1rem;
+    font-weight: var(--font-weight-semibold);
     color: var(--text-primary);
 }
 
 .retirement-meta {
     margin: 4px 0 0;
-    font-size: 13px;
+    font-size: var(--font-size-body);
     color: var(--text-muted);
 }
 
@@ -1576,15 +1575,16 @@ button {
     align-items: center;
     padding: 3px 10px;
     border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-tight);
     color: var(--badge-color, #6b7280);
     border: 1px solid var(--badge-color, #6b7280);
     background: transparent;
 }
 
 .retirement-milestone {
-    font-size: 12px;
+    font-size: var(--font-size-body);
     color: var(--text-secondary);
 }
 
