@@ -13,23 +13,23 @@ export function cleanDisplayLabel(label) {
 }
 
 /**
- * Builds a Surname-first display name from the separate name fields the
- * employee API returns: "Surname Given Middle" (e.g. "Dela Cruz Juan Santos").
+ * Builds a display name from the separate name fields the employee API
+ * returns: "First Middle Last" (e.g. "Evelyn Sapuay Dela Rosa").
  * Falls back to the pre-composed full_name when the parts are missing, so
  * snapshot records (e.g. the Archive page) still render a readable name.
  */
 export function formatEmployeeName(employee) {
   if (!employee) return "";
 
-  const surname = (employee.last_name || "").trim();
   const given = (employee.first_name || "").trim();
   const middle = (employee.middle_name || "").trim();
+  const surname = (employee.last_name || "").trim();
 
-  if (!surname && !given && !middle) {
+  if (!given && !middle && !surname) {
     return (employee.full_name || "").trim();
   }
 
-  return [surname, given, middle].filter(Boolean).join(" ");
+  return [given, middle, surname].filter(Boolean).join(" ");
 }
 
 /**
