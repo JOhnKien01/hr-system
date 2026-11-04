@@ -1057,6 +1057,125 @@
 }
 
 
+/* ==========================================
+   FIXED LIGHT SURFACE
+
+   Export dialogs and Add forms are fixed Light Mode surfaces: they keep
+   the light palette even while the rest of the application is in a dark
+   theme, and they stay light when the theme is switched while open.
+
+   The scope re-declares the light colour tokens from :root, so every
+   token-driven rule inside it — including shared components such as the
+   date picker, the select menu and the preview panes — resolves to its
+   light value with no per-property overrides and no !important.
+
+   Elements that are portalled to <body> (date pickers, dropdown panels)
+   are tagged with this same class when they open from a light surface
+   (see utils/lightSurface.js), because a portal does not inherit it by
+   ancestry.
+========================================== */
+
+.force-light-theme {
+
+    /* Native controls (date inputs, selects, scrollbars) follow the theme
+       they are drawn on, so this surface asks for light ones. */
+    color-scheme: light;
+
+    /* BACKGROUNDS */
+
+    --bg-primary: #f4f6f9;
+
+    --bg-secondary: #ffffff;
+
+    --bg-tertiary: #eef1f5;
+
+    /* TEXT */
+
+    --text-primary: #0f172a;
+
+    --text-secondary: #475569;
+
+    --text-muted: #5d6b7e;
+
+    /* BORDERS */
+
+    --border-color: #e2e8f0;
+
+    --border-light: #edf1f6;
+
+    /* CARDS / SHADOWS */
+
+    --card-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+
+    --card-shadow-hover: 0 14px 30px rgba(15, 23, 42, 0.10);
+
+    /* HOVER */
+
+    --hover-bg: #f1f5f9;
+
+    /* INPUTS */
+
+    --input-bg: #f8fafc;
+
+    --input-border: #cbd5e1;
+
+    --input-placeholder: #64748b;
+
+    /* PRIMARY */
+
+    --primary-color: #2563eb;
+
+    --primary-hover: #1d4ed8;
+
+    --primary-light: #e8f1fe;
+
+    /* SCROLLBAR */
+
+    --scrollbar-track: #eef1f5;
+
+    --scrollbar-thumb: #cbd5e1;
+
+    --scrollbar-thumb-hover: #94a3b8;
+
+    /* STATUS COLOURS — shared by every theme */
+
+    --success-color: #15803d;
+
+    --success-bg: #dcfce7;
+
+    --warning-color: #a3480a;
+
+    --warning-bg: #fdf0d5;
+
+    --danger-color: #c62828;
+
+    --danger-bg: #fbe3e3;
+
+    --info-color: #2563eb;
+
+    --info-bg: #e8f1fe;
+
+    /* OVERLAY */
+
+    --overlay-bg: rgba(15, 23, 42, 0.24);
+
+    /* ACCENT CONTRAST / INTERACTION */
+
+    --on-accent: #ffffff;
+
+    --danger-hover: #a61b1b;
+
+    --success-hover: #116232;
+
+    --focus-ring: rgba(37, 99, 235, 0.35);
+
+    --disabled-bg: #eef1f5;
+
+    --disabled-text: #7c8798;
+
+}
+
+
 
 
 /* ==========================================

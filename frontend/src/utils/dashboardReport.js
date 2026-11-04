@@ -293,6 +293,21 @@ const employeeName = (employee) =>
 const contractType = (employee) =>
   String(employee.employment_status_name || "").trim() || "Unspecified";
 
+// Place of assignment — the same field the Employee Profile and the Plantilla
+// Employees list read: the employee's own place record, falling back to the
+// place its plantilla item carries. The operating unit is a different thing
+// and never stands in for it; a record without a place prints the system's
+// missing-value label.
+const placeOfAssignment = (employee) => {
+  const value =
+    employee.place_name ||
+    employee.plantilla_place_name ||
+    employee.placeOfAssignment ||
+    employee.place_of_assignment;
+
+  return String(value ?? "").trim() || "Not Specified";
+};
+
 // The people the report can list. Officials carry their employment status
 // and plantilla item; contract personnel carry their engagement type and
 // dates. The two sources are disjoint: a person is one or the other.
@@ -302,6 +317,7 @@ function overviewRoster(state) {
     employmentType: "Official",
     name: employeeName(employee),
     position: employee.position_title || "—",
+    place: placeOfAssignment(employee),
     itemNo: employee.plantilla_item_no || "—",
     category:
       String(employee.employment_status_name || "").trim() || "Unspecified",
@@ -314,6 +330,7 @@ function overviewRoster(state) {
     employmentType: "Contract",
     name: employeeName(employee),
     position: employee.position || "—",
+    place: placeOfAssignment(employee),
     itemNo: "—",
     category: contractType(employee),
     engaged: employee.engagement_date || null,
@@ -492,15 +509,17 @@ export function buildOverviewReport(
       when: ["summary.names"],
       kind: "table",
       band: true,
+      bordered: true,
       title: "Employee Names by Employment Category",
       note: `${uniqueRows(roster).length} employees`,
-      headers: ["Category", "Employee", "Position"],
-      colWeights: [24, 36, 40],
+      headers: ["Category", "Employee", "Position", "Place of Assignment"],
+      colWeights: [20, 28, 26, 26],
       rows: categories.flatMap((category) =>
         rosterRows(rowsForCategory(roster, category), [
           () => category,
           (row) => row.name,
           (row) => row.position,
+          (row) => row.place,
         ]),
       ),
       emptyText: "No employee records.",
@@ -509,6 +528,7 @@ export function buildOverviewReport(
       when: ["summary.permanent"],
       kind: "table",
       band: true,
+      bordered: true,
       title: "Permanent Employees",
       note: `${uniqueRows(officialPermanent).length} employees`,
       headers: ["Employee", "Position", "Plantilla Item No."],
@@ -524,6 +544,7 @@ export function buildOverviewReport(
       when: ["summary.cos"],
       kind: "table",
       band: true,
+      bordered: true,
       title: "Contract of Service Employees",
       note: `${uniqueRows(contractCos).length} employees`,
       headers: ["Employee", "Position"],
@@ -538,6 +559,7 @@ export function buildOverviewReport(
       when: ["summary.jo"],
       kind: "table",
       band: true,
+      bordered: true,
       title: "Job Order Employees",
       note: `${uniqueRows(contractJo).length} employees`,
       headers: ["Employee", "Position"],
@@ -564,6 +586,7 @@ export function buildOverviewReport(
       when: ["status.names"],
       kind: "table",
       band: true,
+      bordered: true,
       title: "Employee Names by Status",
       note: `${uniqueRows(roster).length} employees`,
       headers: ["Status", "Employee"],
@@ -580,6 +603,7 @@ export function buildOverviewReport(
       when: ["status.permanent"],
       kind: "table",
       band: true,
+      bordered: true,
       title: "Permanent Employees",
       note: `${uniqueRows(officialPermanent).length} employees`,
       headers: ["Employee", "Position"],
@@ -594,6 +618,7 @@ export function buildOverviewReport(
       when: ["status.cos"],
       kind: "table",
       band: true,
+      bordered: true,
       title: "Contract of Service Employees",
       note: `${uniqueRows(contractCos).length} employees`,
       headers: ["Employee", "Position"],
@@ -608,6 +633,7 @@ export function buildOverviewReport(
       when: ["status.jo"],
       kind: "table",
       band: true,
+      bordered: true,
       title: "Job Order Employees",
       note: `${uniqueRows(contractJo).length} employees`,
       headers: ["Employee", "Position"],
@@ -682,6 +708,7 @@ export function buildOverviewReport(
         return {
           when: ["birthdays"],
           kind: "table",
+          bordered: true,
           title: `${MONTHS[month]} Birthdays`,
           note: `${MONTHS[month]} ${year}`,
           headers: ["Employee", "Place of Assignment", "Date"],
@@ -777,6 +804,7 @@ export function buildOverviewReport(
       when: ["cosJo.cos"],
       kind: "table",
       band: true,
+      bordered: true,
       title: "Contract of Service Employees",
       note: `${uniqueRows(contractCos).length} employees`,
       headers: ["Employee", "Position", "Date Hired", "Separation Date"],
@@ -793,6 +821,7 @@ export function buildOverviewReport(
       when: ["cosJo.jo"],
       kind: "table",
       band: true,
+      bordered: true,
       title: "Job Order Employees",
       note: `${uniqueRows(contractJo).length} employees`,
       headers: ["Employee", "Position", "Date Hired", "Separation Date"],
@@ -809,6 +838,7 @@ export function buildOverviewReport(
       when: ["cosJo.names"],
       kind: "table",
       band: true,
+      bordered: true,
       title: "COS / JO Employee Names",
       headers: ["Type", "Employee"],
       colWeights: [28, 72],
@@ -836,6 +866,7 @@ export function buildOverviewReport(
       when: VACANCY_COLUMNS.map((column) => column.key),
       kind: "table",
       band: true,
+      bordered: true,
       title: "Vacant Positions",
       note: `${vacancies.length} plantilla items`,
       headers: vacancyColumns.map((column) => column.header),
@@ -851,6 +882,7 @@ export function buildOverviewReport(
       when: ["retirement"],
       kind: "table",
       band: true,
+      bordered: true,
       title: "Retirement Monitoring",
       note: [
         `Category: ${retirement.tabLabel || "All"}`,

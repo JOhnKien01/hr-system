@@ -360,14 +360,15 @@ export default function ContractServiceTable({
                     </td>
                 )}
 
+                {/* Position Title comes from contract_information.position — the
+                    same field the contract profile prints as "Position". Civil
+                    status is a personnel column and must never be rendered
+                    here. */}
                 {!isArchive && !isTrash && (
                     <td>
-                        {employee.position || ""}
-                        {employee.civil_status ? (
-                            employee.civil_status
-                        ) : (
-                            <NotSpecified />
-                        )}
+                        {employee.position && String(employee.position).trim()
+                            ? employee.position
+                            : <NotSpecified />}
                     </td>
                 )}
 

@@ -245,7 +245,25 @@ exports.createEmployeeRules = [
   isoDateRule('contract_start', 'contract start date'),
   isoDateRule('contract_end', 'contract end date'),
   // The role a contract holder was hired for (contract records only).
-  optionalTextRule('position', 'Position', NAME_MAX),
+  // Required for Contract hires: it is the record's Position Title on the
+  // COS/JO list and the contract profile. Whitespace-only counts as empty.
+  body('position')
+    .trim()
+    .custom((value, { req }) => {
+      // Official (plantilla) hires do not carry a contract position at all.
+      if ((req.body.employmentType || 'Official') !== 'Contract') {
+        if (value && String(value).length > NAME_MAX) {
+          throw new Error(`Position Title must be ${NAME_MAX} characters or fewer`);
+        }
+        return true;
+      }
+      // Contract hires must name the role they were hired for.
+      if (!isTrimmedNonEmpty(value)) throw new Error('Position Title is required');
+      if (String(value).length > NAME_MAX) {
+        throw new Error(`Position Title must be ${NAME_MAX} characters or fewer`);
+      }
+      return true;
+    }),
   optionalIntegerRule('contractEmploymentTypeId', 'Contract employment type'),
   // Job Order / Contract of Service chosen by name on the contract form.
   body('statusName')
@@ -334,6 +352,16 @@ exports.updateContractEmployeeRules = [
   // Civil status is optional (the personnel column is nullable).
   optionalOptionRule('civil_status', 'Civil status', CIVIL_STATUS_OPTIONS),
   tinRule('tin_id'),
+  // Position Title is required whenever this request carries it; a partial
+  // update of an unrelated field leaves the stored position untouched.
+  body('position')
+    .if((value, { req }) =>
+      Object.prototype.hasOwnProperty.call(req.body || {}, 'position')
+    )
+    .trim()
+    .notEmpty().withMessage('Position Title is required').bail()
+    .isLength({ max: NAME_MAX })
+    .withMessage(`Position Title must be ${NAME_MAX} characters or fewer`),
 ];
 
 // POST /employees/:id/service-record — append (promotion / new entry)

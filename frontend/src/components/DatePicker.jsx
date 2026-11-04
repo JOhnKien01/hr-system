@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronUp, ChevronDown, CalendarDays, AlertCircle, X } from "lucide-react";
 import { createPortal } from "react-dom";
+import { lightSurfaceClass } from "../utils/lightSurface";
 import "../styles/components/DatePicker.css";
 
 const MONTHS = [
@@ -187,6 +188,11 @@ export default function DatePicker({
 
     const [isOpen, setIsOpen] = useState(false);
 
+    // The popup is portalled to <body>, so it cannot inherit the Light Mode
+    // scope of the Add form that opened it by ancestry. The class is read
+    // from the input's own ancestors when the picker opens.
+    const [popupSurfaceClass, setPopupSurfaceClass] = useState("");
+
     const [selectedDate, setSelectedDate] = useState(
         initialDate || defaultDate
     );
@@ -229,6 +235,7 @@ const handleSelectDefault = () => {
         }
 
         activeDatePickerId = inputId;
+        setPopupSurfaceClass(lightSurfaceClass(inputWrapperRef.current));
         setIsOpen(true);
         return true;
     };
@@ -859,7 +866,7 @@ useEffect(() => {
             {isOpen && createPortal(
                 <div
                     ref={pickerRef}
-                    className="date-picker-popup"
+                    className={`date-picker-popup${popupSurfaceClass}`}
                     style={{ top: popupPosition.top, left: popupPosition.left }}
                 >
 

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import "../styles/components/AddServiceRecordForm.css";
 import { cleanDisplayLabel } from "../utils/display";
+import { lightSurfaceClass } from "../utils/lightSurface";
 
 export default function ServiceComboField({ value, options, onSelect, ariaLabel, disabled, placeholder = "Select", allowFreeText = false, invalid = false, title }) {
   const [query, setQuery] = useState(() => {
@@ -15,6 +16,11 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [dropdownPosition, setDropdownPosition] = useState(null);
   const wrapperRef = useRef(null);
+
+  // The list is portalled to <body>, so it cannot inherit the Light Mode
+  // scope of the Add form that opened it by ancestry. The class is read from
+  // the field's own ancestors when the list opens.
+  const [surfaceClass, setSurfaceClass] = useState("");
   const dropdownRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -97,6 +103,7 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
     event.stopPropagation();
     setQuery("");
     onSelect("");
+    setSurfaceClass(lightSurfaceClass(wrapperRef.current));
     setIsOpen(true);
     setHighlightedIndex(-1);
   };
@@ -104,6 +111,7 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
   const handleInputChange = (event) => {
     const typed = event.target.value;
     setQuery(typed);
+    setSurfaceClass(lightSurfaceClass(wrapperRef.current));
     setIsOpen(true);
     setHighlightedIndex(-1);
     const match = options.find((option) => cleanDisplayLabel(option.label).toLowerCase() === typed.toLowerCase());
@@ -120,6 +128,7 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
       const selected = options.find((option) => String(option.value) === String(value));
       return selected ? cleanDisplayLabel(selected.label) : (allowFreeText && value ? String(value) : "");
     });
+    setSurfaceClass(lightSurfaceClass(wrapperRef.current));
     setIsOpen(true);
     setHighlightedIndex(-1);
   };
@@ -169,7 +178,10 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
         </button>
       )}
       {isOpen && filteredOptions.length > 0 && dropdownPosition && createPortal(
-        <ul ref={dropdownRef} className="previous-service-combo-dropdown">
+        <ul
+          ref={dropdownRef}
+          className={`previous-service-combo-dropdown${surfaceClass}`}
+        >
           {filteredOptions.map((option, index) => (
             <li
               key={option.value}
@@ -184,7 +196,10 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
         document.body,
       )}
       {isOpen && filteredOptions.length === 0 && dropdownPosition && createPortal(
-        <ul ref={dropdownRef} className="previous-service-combo-dropdown">
+        <ul
+          ref={dropdownRef}
+          className={`previous-service-combo-dropdown${surfaceClass}`}
+        >
           <li className="combo-empty">
             {allowFreeText ? "No matches — your text will be saved as typed" : "No matches found"}
           </li>

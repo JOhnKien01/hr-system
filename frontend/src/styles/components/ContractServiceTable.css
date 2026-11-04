@@ -9,8 +9,13 @@
 
     max-width: 100%;
 
-    flex: 1;
+    /* Content-sized like the Plantilla table: as tall as its header and
+       rows, never stretched to fill the page.  It only grows when rows
+       need the room, and stops at the space the page has left — past that
+       the wrapper scrolls internally (the sticky header stays put). */
+    flex: 0 1 auto;
     min-height: 0;
+    max-height: 100%;
 
     overflow-y: auto;
     overflow-x: hidden;
@@ -152,7 +157,8 @@
     color: var(--text-primary);
     font-family: var(--font-family-base);
     font-size: var(--font-size-table);
-    font-weight: 600;
+    font-weight: 700;
+    text-transform: uppercase;
     cursor: pointer;
     text-align: left;
 }
@@ -175,15 +181,17 @@
 
     justify-content: center;
 
-    min-width: 70px;
-
-    padding: 6px 11px;
+    padding: 5px 12px;
 
     border-radius: 999px;
 
-    font-size: 12px;
+    font-size: var(--font-size-small);
 
-    font-weight: 700;
+    font-weight: var(--font-weight-bold);
+
+    line-height: 1.2;
+
+    white-space: nowrap;
 }
 
 
@@ -291,7 +299,7 @@
 ========================================== */
 
 .contract-service-table-wrapper::-webkit-scrollbar {
-    width: 8px;
+    width: 10px;
 }
 
 .contract-service-table-wrapper::-webkit-scrollbar-track {
@@ -379,7 +387,7 @@
 /* No underline / blue name */
 
 .contract-service-table td:nth-child(2) {
-    font-weight: 600;
+    font-weight: 700;
 }
 
 
@@ -872,15 +880,17 @@
 /* Employee table visual parity: keep the contract table's own columns while
    matching the shared table density, container, and selection layout. */
 .contract-service-table-wrapper {
-    height: 100%;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding-bottom: 6px;
+    height: auto;
+    margin-bottom: 6px;
     box-sizing: border-box;
 }
 
+/* The wrapper is the scroll container, so the sticky header sticks to it.
+   A nested scroll box here would capture the header instead. */
 .contract-service-table-scroll {
-    overflow-x: hidden;
+    width: 100%;
+    height: auto;
+    overflow: visible;
 }
 
 .contract-service-table {
@@ -896,12 +906,14 @@
 }
 
 .contract-service-table th {
-    padding: 10px 10px;
+    padding: 10px 5px;
     border-bottom: 2px solid var(--border-color);
+    overflow-wrap: normal;
+    word-break: normal;
 }
 
 .contract-service-table td {
-    padding: 14px 16px;
+    padding: 10px 5px;
     overflow-wrap: normal;
     word-break: normal;
 }
@@ -919,7 +931,7 @@
     padding-right: 0 !important;
     box-sizing: border-box;
     text-align: center;
-    vertical-align: top;
+    vertical-align: middle;
 }
 
 .contract-service-table .employee-select-cell {
@@ -1099,6 +1111,10 @@
 }
 
 @media (max-width: 700px) {
+    .contract-service-table-wrapper {
+        border-radius: 10px;
+    }
+
     .contract-service-table {
         min-width: 0;
     }
@@ -1117,7 +1133,7 @@
 /* Match the Employee table action cell on the active contract list. */
 .contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
     .contract-service-action-col {
-    width: 92px;
+    width: 90px;
     padding-left: 8px !important;
     padding-right: 8px !important;
     text-align: center;
@@ -1125,7 +1141,9 @@
 
 .contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
     col.col-action {
-    width: 92px;
+    width: 90px;
+    min-width: 90px;
+    max-width: 90px;
 }
 
 .contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash)
@@ -1190,11 +1208,17 @@
     transform: scale(0.92);
 }
 
-.contract-service-table-scroll {
-    overflow-x: auto;
-}
-
 .contract-service-table .employee-select-header,
 .contract-service-table .employee-select-cell {
-    vertical-align: top;
+    vertical-align: middle;
+}
+
+/* Active list: Sex and Employment Status are centred, like the
+   Plantilla Employees table's Sex and Status columns. */
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) th:nth-child(3),
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) td:nth-child(3),
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) th:nth-child(7),
+.contract-service-table:not(.contract-service-table-archive):not(.contract-service-table-trash) td:nth-child(7) {
+    text-align: center;
+    vertical-align: middle;
 }

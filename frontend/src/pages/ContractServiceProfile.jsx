@@ -305,7 +305,12 @@ export default function ContractServiceProfile() {
     separation_date: (employee.separation_date || "").slice(0, 10),
     employment_status_name: employee.employment_status_name || "",
     separation_cause: employee.separation_cause || "",
-    position: employee.position || "",
+    // The contract PUT is partial: omit a blank Position Title instead of
+    // sending "", so editing another box never rewrites (or trips the
+    // required rule on) a legacy record that has no position stored.
+    ...(employee.position && String(employee.position).trim()
+      ? { position: employee.position }
+      : {}),
     eligibility: employee.eligibility || "",
     ...overrides,
   });
@@ -965,7 +970,7 @@ export default function ContractServiceProfile() {
           statusText={employee.employment_status_name}
           hiredText={
             employee.engagement_date
-              ? `Hired ${formatDisplayDate(employee.engagement_date) || employee.engagement_date}`
+              ? `Hired: ${formatDisplayDate(employee.engagement_date) || employee.engagement_date}`
               : ""
           }
           actionsDisabled={Boolean(editingBox)}
