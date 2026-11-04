@@ -491,6 +491,48 @@
     border-bottom: 1px solid var(--border-color);
 
     flex-shrink: 0;
+    min-height: 44px;
+}
+
+/* ==========================================
+   NOTIFICATION TABS
+========================================== */
+
+.notification-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    flex-shrink: 0;
+}
+
+.notification-tab {
+    flex: 1;
+    padding: 8px 12px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.notification-tab:hover {
+    background: var(--hover-bg);
+    color: var(--primary-color);
+}
+
+.notification-tab-active {
+    background: var(--primary-color);
+    color: var(--on-accent);
+}
+
+.notification-tab-active:hover {
+    background: var(--primary-color);
+    color: var(--on-accent);
 }
 
 .mark-all-button {
@@ -651,6 +693,23 @@
 }
 
 /* ==========================================
+   ICON
+========================================== */
+
+.notification-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--primary-light);
+    color: var(--primary-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+/* ==========================================
    CONTENT
 ========================================== */
 
@@ -690,10 +749,22 @@
     line-height: 1.5;
 }
 
+.notification-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
 .notification-time {
     color: var(--text-muted);
 
     font-size: 11px;
+}
+
+.notification-chevron {
+    color: var(--text-muted);
+    flex-shrink: 0;
 }
 
 /* ==========================================

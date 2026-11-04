@@ -23,6 +23,8 @@ const { createLogger, formatError } = require('./logger');
 const { MODULES } = require('./auditLogger');
 const { archivePersonnelRecord } = require('./personnelArchive');
 const { philippineToday, philippineStamp } = require('./contractSeparationJob');
+const { createNotification, NOTIFICATION_TYPES, recordMaintenanceExecution, recordMaintenanceExecutionDetail } = require('./notificationService');
+const crypto = require('crypto');
 
 const log = createLogger('retirement');
 
@@ -251,6 +253,7 @@ async function retireOne(db, employee, { today, processedAt }) {
 async function processMandatoryRetirements({ db = pool, now = new Date(), logger = log } = {}) {
   const today = philippineToday(now);
   const processedAt = philippineStamp(now);
+  const executionId = `retire_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   const summary = {
     today,
     processedAt,
@@ -259,7 +262,20 @@ async function processMandatoryRetirements({ db = pool, now = new Date(), logger
     skipped: 0,
     failed: 0,
     employees: [],
+    executionId,
   };
+
+  try {
+    await recordMaintenanceExecution({
+      executionId,
+      jobType: 'mandatory_retirement',
+      status: 'running',
+      triggeredBy: AUTOMATIC_ACTOR,
+      db,
+    });
+  } catch (err) {
+    logger.error('record_retirement_execution_start_failed', { error: formatError(err) });
+  }
 
   const [rows] = await db.query(DUE_MANDATORY_RETIREMENTS_SQL);
   summary.scanned = rows.length;
@@ -275,6 +291,20 @@ async function processMandatoryRetirements({ db = pool, now = new Date(), logger
 
       if (result.status !== 'retired') {
         summary.skipped += 1;
+        try {
+          await recordMaintenanceExecutionDetail({
+            executionId,
+            actionPerformed: 'mandatory_retirement_check',
+            personnelId: employee.employee_id,
+            relatedRecordId: employee.employee_id?.toString(),
+            relatedRecordType: 'personnel',
+            reason: result.reason || result.status,
+            success: false,
+            db,
+          });
+        } catch (detailErr) {
+          logger.error('record_retirement_detail_failed', { error: formatError(detailErr) });
+        }
         logger.info('mandatory_retirement_skipped', {
           employeeId: employee.employee_id,
           reason: result.reason || result.status,
@@ -290,6 +320,21 @@ async function processMandatoryRetirements({ db = pool, now = new Date(), logger
         last_day_of_service: result.last_day_of_service,
       });
 
+      try {
+        await recordMaintenanceExecutionDetail({
+          executionId,
+          actionPerformed: 'automatic_personnel_archiving_mandatory_retirement',
+          personnelId: employee.employee_id,
+          relatedRecordId: employee.employee_id?.toString(),
+          relatedRecordType: 'personnel',
+          reason: `Mandatory retirement effective ${result.retirement_effective_date}`,
+          success: true,
+          db,
+        });
+      } catch (detailErr) {
+        logger.error('record_retirement_detail_failed', { error: formatError(detailErr) });
+      }
+
       logger.info('mandatory_retirement_archived', {
         employeeId: employee.employee_id,
         retirementEffectiveDate: result.retirement_effective_date,
@@ -298,12 +343,61 @@ async function processMandatoryRetirements({ db = pool, now = new Date(), logger
       });
     } catch (err) {
       summary.failed += 1;
+      try {
+        await recordMaintenanceExecutionDetail({
+          executionId,
+          actionPerformed: 'automatic_personnel_archiving_mandatory_retirement',
+          personnelId: employee.employee_id,
+          relatedRecordId: employee.employee_id?.toString(),
+          relatedRecordType: 'personnel',
+          reason: `Mandatory retirement effective ${employee.retirement_effective_date}`,
+          success: false,
+          errorMessage: formatError(err).message,
+          db,
+        });
+      } catch (detailErr) {
+        logger.error('record_retirement_detail_failed', { error: formatError(detailErr) });
+      }
       logger.error('mandatory_retirement_failed', {
         employeeId: employee.employee_id,
         retirementEffectiveDate: employee.retirement_effective_date,
         error: formatError(err),
       });
     }
+  }
+
+  if (summary.retired > 0) {
+    try {
+      await createNotification({
+        type: NOTIFICATION_TYPES.ARCHIVE,
+        category: 'automatic_hr',
+        title: 'Automatic Personnel Archiving',
+        description: `${summary.retired} personnel were automatically archived due to mandatory retirement.`,
+        icon: 'Archive',
+        relatedRecordType: 'maintenance',
+        relatedRecordId: executionId,
+        reason: 'Mandatory retirement processing',
+        db,
+      });
+    } catch (notifErr) {
+      logger.error('create_retirement_notification_failed', { error: formatError(notifErr) });
+    }
+  }
+
+  try {
+    await recordMaintenanceExecution({
+      executionId,
+      jobType: 'mandatory_retirement',
+      status: summary.failed > 0 && summary.retired === 0 ? 'failed' : 'completed',
+      affectedCount: summary.retired,
+      successCount: summary.retired,
+      failedCount: summary.failed,
+      summary,
+      triggeredBy: AUTOMATIC_ACTOR,
+      db,
+    });
+  } catch (execErr) {
+    logger.error('record_retirement_execution_end_failed', { error: formatError(execErr) });
   }
 
   if (summary.retired > 0 || summary.failed > 0) {

@@ -12,6 +12,15 @@ import {
   DatabaseBackup,
   LogOut,
   ChevronDown,
+  Archive,
+  Cake,
+  FileClock,
+  UserRound,
+  Settings,
+  CheckCircle,
+  AlertTriangle,
+  XCircle,
+  ChevronRight,
 } from "lucide-react";
 
 import dotrLogo from "../assets/Dotr_logo.png";
@@ -19,6 +28,7 @@ import AutoRefreshIndicator from "./AutoRefreshIndicator";
 import { getDashboardStats } from "../api/employeeApi";
 import { logout } from "../api/authApi";
 import { useAccountDisplay } from "../context/account";
+import { getNotifications, getUnreadNotificationCount, markNotificationAsRead, markAllNotificationsAsRead } from "../api/notificationApi";
 
 import "../styles/components/Navbar.css";
 import { useTheme } from "../context/ThemeContext.jsx";
@@ -28,6 +38,23 @@ const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
+
+function formatTimeAgo(date) {
+  if (!date) return '';
+  const now = new Date();
+  const past = new Date(date);
+  const diffMs = now - past;
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMs / 3600000);
+  const diffDays = Math.floor(diffMs / 86400000);
+  
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins} min${diffMins > 1 ? 's' : ''} ago`;
+  if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+  if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+  
+  return past.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: past.getFullYear() !== now.getFullYear() ? 'numeric' : undefined });
+}
 
 function getBirthdayCountdown(birthdayDate, today = new Date()) {
   const match = /^([A-Za-z]+)\s+(\d{1,2})$/.exec(
@@ -126,6 +153,12 @@ export default function Navbar() {
     useState(false);
 
   const [notifications, setNotifications] = useState([]);
+  const [backendNotifications, setBackendNotifications] = useState([]);
+  const [unreadBackendCount, setUnreadBackendCount] = useState(0);
+  const [activeTab, setActiveTab] = useState('all'); // all, unread, read
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsError, setNotificationsError] = useState(null);
+
   const [birthdayAlerts, setBirthdayAlerts] = useState([]);
   const [birthdayNotificationStates, setBirthdayNotificationStates] =
     useState(readBirthdayNotificationStates);
@@ -157,6 +190,30 @@ export default function Navbar() {
     }
   }, []);
 
+  const loadBackendNotifications = useCallback(async () => {
+    try {
+      setNotificationsLoading(true);
+      setNotificationsError(null);
+      const [notifRes, countRes] = await Promise.all([
+        getNotifications({ limit: 100 }),
+        getUnreadNotificationCount(),
+      ]);
+      if (notifRes?.notifications) {
+        setBackendNotifications(notifRes.notifications);
+      }
+      if (countRes?.count !== undefined) {
+        setUnreadBackendCount(countRes.count);
+      } else if (countRes?.unreadCount !== undefined) {
+        setUnreadBackendCount(countRes.unreadCount);
+      }
+    } catch (error) {
+      console.error("Failed to load backend notifications:", error);
+      setNotificationsError(error);
+    } finally {
+      setNotificationsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     const load = () => loadBirthdayAlerts(() => cancelled);
@@ -165,17 +222,32 @@ export default function Navbar() {
     };
 
     load();
+    loadBackendNotifications();
     const refreshTimer = window.setInterval(load, 60 * 60 * 1000);
+    const notifRefreshTimer = window.setInterval(loadBackendNotifications, 5 * 60 * 1000);
     window.addEventListener("focus", load);
     document.addEventListener("visibilitychange", loadWhenVisible);
 
     return () => {
       cancelled = true;
       window.clearInterval(refreshTimer);
+      window.clearInterval(notifRefreshTimer);
       window.removeEventListener("focus", load);
       document.removeEventListener("visibilitychange", loadWhenVisible);
     };
-  }, [loadBirthdayAlerts]);
+  }, [loadBirthdayAlerts, loadBackendNotifications]);
+
+  const getNotificationIcon = (type, icon) => {
+    if (icon === 'Archive' || type === 'archive' || type === 'retirement') return <Archive size={18} />;
+    if (icon === 'Cake' || type === 'birthday') return <Cake size={18} />;
+    if (icon === 'FileClock' || type === 'contract_expiration') return <FileClock size={18} />;
+    if (icon === 'UserRound' || type === 'personnel_update') return <UserRound size={18} />;
+    if (icon === 'Settings' || type === 'system_maintenance') return <Settings size={18} />;
+    if (icon === 'CheckCircle' || type === 'success') return <CheckCircle size={18} />;
+    if (icon === 'AlertTriangle' || type === 'warning') return <AlertTriangle size={18} />;
+    if (icon === 'XCircle' || type === 'error') return <XCircle size={18} />;
+    return <Bell size={18} />;
+  };
 
   const liveBirthdayNotifications = birthdayAlerts
     .map((birthday) => {
@@ -198,18 +270,48 @@ export default function Navbar() {
         id,
         title: "Upcoming Birthday",
         message: `${birthday.name}'s birthday is ${birthdayDate} (${birthday.date}).`,
+        description: `${birthday.name}'s birthday is ${birthdayDate} (${birthday.date}).`,
         time: timeLabel,
         type: "birthday",
         read: Boolean(status.read),
         dismissed: Boolean(status.dismissed),
+        icon: <Cake size={18} />,
+        source: 'birthday',
       };
     })
     .filter((notification) => !notification.dismissed);
 
+  const formattedBackendNotifications = backendNotifications.map((notif) => ({
+    id: notif.id || notif.notification_id,
+    title: notif.title,
+    message: notif.message || notif.description,
+    description: notif.description || notif.message,
+    time: notif.time || formatTimeAgo(notif.created_at),
+    type: notif.type || notif.category,
+    read: notif.read || notif.is_read,
+    icon: getNotificationIcon(notif.type || notif.category, notif.icon),
+    source: 'backend',
+    related_personnel_id: notif.related_personnel_id,
+    related_record_id: notif.related_record_id,
+    related_record_type: notif.related_record_type,
+    action_url: notif.action_url,
+  }));
+
   const visibleNotifications = [
+    ...formattedBackendNotifications,
     ...notifications,
     ...liveBirthdayNotifications,
   ];
+
+  const filteredNotifications = activeTab === 'unread' 
+    ? visibleNotifications.filter(n => !n.read)
+    : activeTab === 'read'
+    ? visibleNotifications.filter(n => n.read)
+    : visibleNotifications;
+
+  const unreadCount = visibleNotifications.filter(
+    (notification) => !notification.read
+  ).length;
 
   // =========================================================
   // AUTO REFRESH STATE
@@ -313,9 +415,12 @@ export default function Navbar() {
   // MARK SINGLE NOTIFICATION AS READ
   // =========================================================
 
-  const markAsRead = (id) => {
+  const markAsRead = async (id) => {
     const isBirthdayNotification = liveBirthdayNotifications.some(
       (notification) => notification.id === id,
+    );
+    const isBackendNotification = backendNotifications.some(
+      (notification) => (notification.id || notification.notification_id) == id,
     );
 
     setNotifications(
@@ -330,8 +435,30 @@ export default function Navbar() {
         )
     );
 
+    setBackendNotifications(
+      (previousNotifications) =>
+        previousNotifications.map((notification) =>
+          (notification.id || notification.notification_id) == id
+            ? {
+                ...notification,
+                read: true,
+                is_read: true,
+              }
+            : notification
+        )
+    );
+
     if (isBirthdayNotification) {
       updateBirthdayNotificationState(id, { read: true });
+    }
+
+    if (isBackendNotification) {
+      try {
+        await markNotificationAsRead(id);
+        setUnreadBackendCount((prev) => Math.max(0, prev - 1));
+      } catch (error) {
+        console.error("Failed to mark notification as read:", error);
+      }
     }
   };
 
@@ -339,12 +466,21 @@ export default function Navbar() {
   // MARK ALL AS READ
   // =========================================================
 
-  const markAllAsRead = () => {
+  const markAllAsRead = async () => {
     setNotifications(
       (previousNotifications) =>
         previousNotifications.map((notification) => ({
           ...notification,
           read: true,
+        }))
+    );
+
+    setBackendNotifications(
+      (previousNotifications) =>
+        previousNotifications.map((notification) => ({
+          ...notification,
+          read: true,
+          is_read: true,
         }))
     );
 
@@ -359,6 +495,48 @@ export default function Navbar() {
       setBirthdayNotificationStates(nextStates);
       persistBirthdayNotificationStates(nextStates);
     }
+
+    try {
+      await markAllNotificationsAsRead();
+      setUnreadBackendCount(0);
+    } catch (error) {
+      console.error("Failed to mark all notifications as read:", error);
+    }
+  };
+
+  // =========================================================
+  // HANDLE NOTIFICATION CLICK
+  // =========================================================
+
+  const handleNotificationClick = (notification) => {
+    markAsRead(notification.id);
+    
+    // Navigate based on notification type
+    try {
+      if (notification.type === 'birthday' || notification.source === 'birthday') {
+        // Stay on current page or could navigate to dashboard
+        setIsNotificationOpen(false);
+        return;
+      }
+      if (notification.type === 'archive' || notification.type === 'retirement') {
+        setIsNotificationOpen(false);
+        navigate('/employees/state/archived');
+        return;
+      }
+      if (notification.type === 'contract_expiration') {
+        setIsNotificationOpen(false);
+        navigate('/employees/contract');
+        return;
+      }
+      if (notification.related_personnel_id) {
+        setIsNotificationOpen(false);
+        navigate(`/employees/${notification.related_personnel_id}`);
+        return;
+      }
+    } catch (e) {
+      console.error('Navigation failed:', e);
+    }
+    setIsNotificationOpen(false);
   };
 
   // =========================================================
@@ -371,6 +549,14 @@ export default function Navbar() {
         previousNotifications.filter(
           (notification) =>
             notification.id !== id
+        )
+    );
+
+    setBackendNotifications(
+      (previousNotifications) =>
+        previousNotifications.filter(
+          (notification) =>
+            (notification.id || notification.notification_id) != id
         )
     );
 
@@ -798,9 +984,8 @@ export default function Navbar() {
             MARK ALL AS READ
         ================================================= */}
 
-        {unreadCount > 0 && (
-          <div className="notification-actions">
-
+        <div className="notification-actions">
+          {unreadCount > 0 && (
             <button
               type="button"
               onClick={markAllAsRead}
@@ -809,9 +994,36 @@ export default function Navbar() {
               <Check size={15} />
               Mark all as read
             </button>
+          )}
+        </div>
 
-          </div>
-        )}
+        {/* =================================================
+            TABS
+        ================================================= */}
+
+        <div className="notification-tabs">
+          <button
+            type="button"
+            className={`notification-tab ${activeTab === 'all' ? 'notification-tab-active' : ''}`}
+            onClick={() => setActiveTab('all')}
+          >
+            All
+          </button>
+          <button
+            type="button"
+            className={`notification-tab ${activeTab === 'unread' ? 'notification-tab-active' : ''}`}
+            onClick={() => setActiveTab('unread')}
+          >
+            Unread
+          </button>
+          <button
+            type="button"
+            className={`notification-tab ${activeTab === 'read' ? 'notification-tab-active' : ''}`}
+            onClick={() => setActiveTab('read')}
+          >
+            Read
+          </button>
+        </div>
 
         {/* =================================================
             NOTIFICATION LIST
@@ -823,14 +1035,23 @@ export default function Navbar() {
             <div className="notification-load-error" role="alert">
               Couldn't load upcoming birthday notifications:{" "}
               {birthdayNotificationError.message}
-              <button type="button" onClick={() => loadBirthdayAlerts()}>
+              <button type="button" onClick={() => { loadBirthdayAlerts(); loadBackendNotifications(); }}>
+                Retry
+              </button>
+            </div>
+          )}
+          {notificationsError && (
+            <div className="notification-load-error" role="alert">
+              Couldn't load notifications:{" "}
+              {notificationsError.message}
+              <button type="button" onClick={() => loadBackendNotifications()}>
                 Retry
               </button>
             </div>
           )}
 
-          {visibleNotifications.length > 0 ? (
-            visibleNotifications.map(
+          {filteredNotifications.length > 0 ? (
+            filteredNotifications.map(
               (notification) => (
 
                 <div
@@ -840,16 +1061,16 @@ export default function Navbar() {
                       ? "notification-unread"
                       : ""
                   }`}
-                  onClick={() =>
-                    markAsRead(
-                      notification.id
-                    )
-                  }
+                  onClick={() => handleNotificationClick(notification)}
                 >
 
                   {!notification.read && (
                     <span className="notification-unread-dot" />
                   )}
+
+                  <div className="notification-icon">
+                    {notification.icon || getNotificationIcon(notification.type, notification.icon)}
+                  </div>
 
                   <div className="notification-content">
 
@@ -868,12 +1089,15 @@ export default function Navbar() {
                     </div>
 
                     <p>
-                      {notification.message}
+                      {notification.description || notification.message}
                     </p>
 
-                    <span className="notification-time">
-                      {notification.time}
-                    </span>
+                    <div className="notification-meta">
+                      <span className="notification-time">
+                        {notification.time}
+                      </span>
+                      <ChevronRight size={14} className="notification-chevron" />
+                    </div>
 
                   </div>
 
@@ -924,11 +1148,11 @@ export default function Navbar() {
               <Bell size={30} strokeWidth={1.4} />
 
               <h4>
-                No notifications
+                {activeTab === 'unread' ? 'No unread notifications' : activeTab === 'read' ? 'No read notifications' : 'No notifications'}
               </h4>
 
               <p>
-                You're all caught up.
+                {activeTab === 'all' ? "You're all caught up." : "Nothing to see here."}
               </p>
 
             </div>
