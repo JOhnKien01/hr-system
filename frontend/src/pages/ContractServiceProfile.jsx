@@ -1307,6 +1307,7 @@ export default function ContractServiceProfile() {
       <ConfirmDialog
         open={showArchiveConfirm}
         title={archiveError ? "Failed to archive contract record" : "Archive this contract record?"}
+        subject={fullName}
         message={
           archiveError ||
           `${fullName || "This contract record"} will be removed from the active contract list. All records are fully preserved and can be restored from the Archive page.`

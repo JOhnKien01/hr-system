@@ -315,7 +315,8 @@ const employeeQuery = `
   LIMIT 1
 ) AS last_promotion_designation,
     es.employment_status_id, es.status_name AS employment_status_name,
-    sr.designation, sr.salary, sr.separation_date, sr.separation_cause,
+    sr.service_record_id,
+     sr.designation, sr.salary, sr.separation_date, sr.separation_cause,
     ac.area_code_number AS area_code, ac.area_name,
     atc.area_initial AS area_type_code, atc.area_type_name,
     plv.position_level_initial AS position_level_code, plv.position_level_name,

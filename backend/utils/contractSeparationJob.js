@@ -34,6 +34,8 @@ const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('./logger');
 const { MODULES } = require('./auditLogger');
 const { LATEST_CSR_JOIN } = require('./contractServiceRecord');
+const { createNotification, NOTIFICATION_TYPES, recordMaintenanceExecution, recordMaintenanceExecutionDetail } = require('./notificationService');
+const crypto = require('crypto');
 
 const log = createLogger('contracts');
 
@@ -293,6 +295,7 @@ async function separateOne(db, employee, { processedAt }) {
 async function processExpiredContracts({ db = pool, now = new Date(), logger = log } = {}) {
   const today = philippineToday(now);
   const processedAt = philippineStamp(now);
+  const executionId = `contract_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
 
   const summary = {
     today,
@@ -302,7 +305,20 @@ async function processExpiredContracts({ db = pool, now = new Date(), logger = l
     skipped: 0,
     failed: 0,
     employees: [],
+    executionId,
   };
+
+  try {
+    await recordMaintenanceExecution({
+      executionId,
+      jobType: 'contract_expiration',
+      status: 'running',
+      triggeredBy: AUTOMATIC_ACTOR,
+      db,
+    });
+  } catch (err) {
+    logger.error('record_contract_execution_start_failed', { error: formatError(err) });
+  }
 
   const [rows] = await db.query(DUE_CONTRACTS_SQL, [CONTRACT_GRACE_DAYS]);
   summary.scanned = rows.length;
@@ -318,6 +334,20 @@ async function processExpiredContracts({ db = pool, now = new Date(), logger = l
 
       if (result.status === 'already_inactive') {
         summary.skipped += 1;
+        try {
+          await recordMaintenanceExecutionDetail({
+            executionId,
+            actionPerformed: 'contract_expiration_check',
+            personnelId: employee.employee_id,
+            relatedRecordId: employee.contract_service_record_id?.toString(),
+            relatedRecordType: 'contract_service_record',
+            reason: 'Already inactive/archived',
+            success: false,
+            db,
+          });
+        } catch (detailErr) {
+          logger.error('record_contract_detail_failed', { error: formatError(detailErr) });
+        }
         continue;
       }
 
@@ -331,6 +361,21 @@ async function processExpiredContracts({ db = pool, now = new Date(), logger = l
         reason: result.reason,
       });
 
+      try {
+        await recordMaintenanceExecutionDetail({
+          executionId,
+          actionPerformed: 'contract_expiration_update',
+          personnelId: employee.employee_id,
+          relatedRecordId: employee.contract_service_record_id?.toString(),
+          relatedRecordType: 'contract_service_record',
+          reason: `Contract expired - ${result.reason}`,
+          success: true,
+          db,
+        });
+      } catch (detailErr) {
+        logger.error('record_contract_detail_failed', { error: formatError(detailErr) });
+      }
+
       logger.info('contract_auto_separated', {
         employeeId: employee.employee_id,
         contractType: employee.contract_type || null,
@@ -340,6 +385,21 @@ async function processExpiredContracts({ db = pool, now = new Date(), logger = l
       });
     } catch (err) {
       summary.failed += 1;
+      try {
+        await recordMaintenanceExecutionDetail({
+          executionId,
+          actionPerformed: 'contract_expiration_update',
+          personnelId: employee.employee_id,
+          relatedRecordId: employee.contract_service_record_id?.toString(),
+          relatedRecordType: 'contract_service_record',
+          reason: `Contract expiration processing failed`,
+          success: false,
+          errorMessage: formatError(err).message,
+          db,
+        });
+      } catch (detailErr) {
+        logger.error('record_contract_detail_failed', { error: formatError(detailErr) });
+      }
       logger.error('contract_auto_separation_failed', {
         employeeId: employee.employee_id,
         separationDate: employee.separation_date,
@@ -363,6 +423,49 @@ async function processExpiredContracts({ db = pool, now = new Date(), logger = l
     } catch (err) {
       logger.error('contract_separation_system_log_failed', { error: formatError(err) });
     }
+
+    try {
+      const preview = summary.employees.slice(0, 3).map(p => p.full_name).filter(Boolean).join(', ');
+      const more = summary.employees.length > 3 ? ` and ${summary.employees.length - 3} more` : '';
+      const names = `${preview}${more}`.trim();
+      const description = summary.employees.length === 1
+        ? `${summary.employees[0].full_name}'s contract reached its expiration date and was updated.`
+        : `${names}' contracts reached their expiration dates and were updated.`;
+      await createNotification({
+        type: NOTIFICATION_TYPES.CONTRACT_EXPIRATION,
+        category: 'automatic_hr',
+        title: 'Contract Expiration',
+        description: description,
+        message: JSON.stringify({
+          count: summary.separated,
+          personnel: summary.employees.map(p => ({ personnel_id: p.employee_id, full_name: p.full_name }))
+        }),
+        icon: 'FileClock',
+        relatedRecordType: 'maintenance',
+        relatedRecordId: executionId,
+        reason: 'Expired contracts processed',
+        dedupKey: `${NOTIFICATION_TYPES.CONTRACT_EXPIRATION}:${today}`,
+        db,
+      });
+    } catch (notifErr) {
+      logger.error('create_contract_notification_failed', { error: formatError(notifErr) });
+    }
+  }
+
+  try {
+    await recordMaintenanceExecution({
+      executionId,
+      jobType: 'contract_expiration',
+      status: summary.failed > 0 && summary.separated === 0 ? 'failed' : 'completed',
+      affectedCount: summary.separated,
+      successCount: summary.separated,
+      failedCount: summary.failed,
+      summary,
+      triggeredBy: AUTOMATIC_ACTOR,
+      db,
+    });
+  } catch (execErr) {
+    logger.error('record_contract_execution_end_failed', { error: formatError(execErr) });
   }
 
   if (summary.separated > 0 || summary.failed > 0) {
