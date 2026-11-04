@@ -486,11 +486,11 @@
 }
 
 .employees-table colgroup .col-plantilla {
-  width: 12%;
+  width: 15%;
 }
 
 .employees-table colgroup .col-position {
-  width: 16%;
+  width: 19%;
 }
 
 .employees-table colgroup .col-name {
@@ -502,24 +502,23 @@
 }
 
 .employees-table colgroup .col-place {
-  width: 14%;
+  width: 15%;
 }
 
 .employees-table colgroup .col-sex {
-  width: 8%;
+  width: 6%;
 }
 
 .employees-table colgroup .col-status {
-  width: 13%;
+  width: 6%;
 }
 
 /* Wide enough for the two 32px icon buttons (Archive + Delete) that
    sit side by side on hover; table-layout: fixed takes the width from
    this col, so a narrower column would stack them. */
 .employees-table colgroup .col-action {
-  width: 90px;
-  min-width: 90px;
-  max-width: 90px;
+  width: 5%;
+ 
 }
 
 /* ==========================================
@@ -793,7 +792,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  font-weight: 700;
+  font-weight: 750;
   text-align: inherit;
   cursor: pointer;
   text-transform: uppercase;

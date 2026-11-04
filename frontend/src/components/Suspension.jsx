@@ -124,7 +124,14 @@ export default function Suspension({
           LATEST / RECENT SUSPENSION
           ================================================== */}
 
-      <div className="suspension-records-panel">
+      {/* The suspension entry form is a fixed Light Mode surface, like the
+          other Add forms; the history ledger below stays on the page theme. */}
+      <div
+        className={
+          "suspension-records-panel" +
+          (editing ? " force-light-theme" : "")
+        }
+      >
 
         {/* HEADER */}
         <div className="suspension-record-header">

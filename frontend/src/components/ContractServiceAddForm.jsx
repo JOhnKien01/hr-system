@@ -376,7 +376,8 @@ export default function ContractServiceAddForm({
   // FORM
   // ============================================================
   return createPortal(
-    <div className="contract-service-overlay">
+    // Fixed Light Mode: the Add form never follows a dark app theme.
+    <div className="contract-service-overlay force-light-theme">
       <div className="contract-service-modal">
 
         {/* =====================================================
@@ -738,7 +739,7 @@ export default function ContractServiceAddForm({
                 />
 
                 <span className="contract-service-field-label">
-                  Position (optional)
+                  Position Title
                 </span>
 
                 {fieldErrors.position && (

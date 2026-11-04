@@ -90,6 +90,7 @@ const STATE = {
       position_title: "Administrative Officer I",
       plantilla_item_no: "OSEC-DOTrB-123-456-2024",
       employment_status_name: "Permanent",
+      place_name: "Regional Office",
     },
     {
       employee_id: "E-2",
@@ -97,6 +98,7 @@ const STATE = {
       position_title: "Clerk III",
       plantilla_item_no: "OSEC-DOTrB-124-457-2024",
       employment_status_name: "Permanent",
+      place_name: "LTO Benguet District Office",
     },
     {
       employee_id: "E-3",
@@ -104,6 +106,8 @@ const STATE = {
       position_title: "Clerk II",
       plantilla_item_no: "OSEC-DOTrB-125-458-2024",
       employment_status_name: "Casual",
+      // No place recorded: the report prints the system's missing-value label.
+      place_name: null,
     },
     {
       employee_id: "E-4",
@@ -111,6 +115,7 @@ const STATE = {
       position_title: "Utility Worker",
       plantilla_item_no: "OSEC-DOTrB-126-459-2024",
       employment_status_name: null,
+      plantilla_place_name: "LTO Abra District Office",
     },
   ],
   contractEmployees: [
@@ -431,6 +436,8 @@ test("the default prints only the current month and the next one", () => {
 
   const october = block(report, "table", "October Birthdays");
   assert.equal(october.note, "October 2026");
+  // Birthday lists print with the same grid style as the employee tables.
+  assert.equal(october.bordered, true);
   // Day ascending — and one row per person even when the source repeats them.
   assert.deepEqual(october.rows, [
     ["Bea Dizon", "Clerk I", "October 3"],
@@ -995,16 +1002,36 @@ test("employee lists group people under the dashboard's own categories", () => {
   });
 
   const named = block(report, "table", "Employee Names by Employment Category");
+  // Place of Assignment follows Position, and is never the operating unit.
+  assert.deepEqual(named.headers, [
+    "Category",
+    "Employee",
+    "Position",
+    "Place of Assignment",
+  ]);
+  // Every employee roster table prints with the black cell grid; lists that
+  // are not employee rosters keep the report's previous table styling.
+  assert.equal(named.bordered, true);
+  assert.equal(
+    block(
+      buildOverviewReport(STATE, { now: NOW, sections: ["promotions.names"] }),
+      "table",
+      "Recent Promotions",
+    ).bordered,
+    undefined,
+  );
   assert.deepEqual(named.rows, [
-    ["Permanent", "Juan Dela Cruz", "Administrative Officer I"],
-    ["Permanent", "Maria Santos", "Clerk III"],
-    ["Casual", "Ana Cruz", "Clerk II"],
+    ["Permanent", "Juan Dela Cruz", "Administrative Officer I", "Regional Office"],
+    ["Permanent", "Maria Santos", "Clerk III", "LTO Benguet District Office"],
+    // No place on record: the system's own missing-value label.
+    ["Casual", "Ana Cruz", "Clerk II", "Not Specified"],
     // A contract worker's engagement type is their category — it is never
     // presented as an employment status.
-    ["Contract of Service", "Pedro Reyes", "Driver"],
-    ["Job Order", "Rosa Lim", "Utility"],
-    // An official with no status is the chart's own "Unspecified".
-    ["Unspecified", "Nora Aide", "Utility Worker"],
+    ["Contract of Service", "Pedro Reyes", "Driver", "Not Specified"],
+    ["Job Order", "Rosa Lim", "Utility", "Not Specified"],
+    // The plantilla item's own place stands in when the employee record has
+    // none; an official with no status is the chart's own "Unspecified".
+    ["Unspecified", "Nora Aide", "Utility Worker", "LTO Abra District Office"],
   ]);
 
   // The contract list's duplicate row is listed once.
@@ -1113,6 +1140,8 @@ test("vacancy options build the table from the plantilla items", () => {
       "Office / Place of Assignment",
     ],
   );
+  // The vacancy list prints with the same grid style as the employee tables.
+  assert.equal(block(report, "table", "Vacant Positions").bordered, true);
   assert.deepEqual(block(report, "table", "Vacant Positions").rows[0], [
     "Administrative Officer II",
     "OSEC-DOTrB-123-456-2024",

@@ -445,12 +445,16 @@ export default function ContractOfService() {
   // STATISTICS
   // =======================================================
 
-  const activeContracts = contracts.filter(
+  // Counts come from ALL loaded contracts, never the filtered view — the
+  // same rule the Plantilla page's chips follow, so a chip's number keeps
+  // describing the whole category while other filters are applied.
+
+  const jobOrderCount = contracts.filter(
     (contract) =>
       contract.employment_status_name === "Job Order"
   ).length;
 
-  const expiredContracts = contracts.filter(
+  const contractServiceCount = contracts.filter(
     (contract) =>
       contract.employment_status_name === "Contract of Service"
   ).length;
@@ -616,35 +620,102 @@ export default function ContractOfService() {
             STATISTICS
         ================================================= */}
 
+        {/* Employment type pills. They drive the SAME `status` state as the
+            toolbar's Employment Status dropdown, exactly like the Plantilla
+            Employees page's status chips drive its status dropdown, so the
+            two can never hold conflicting values. Clicking the selected pill
+            again clears it back to All. */}
+
         <div className="contract-service-stats-row">
+
+          {/* all */}
+
+          <button
+            type="button"
+            className={
+              "contract-stat-chip contract-stat-all" +
+              (status === "" ? " contract-stat-chip-active" : "")
+            }
+            title={
+              status === ""
+                ? "Showing every Job Order and Contract of Service record"
+                : "Show all Job Order and Contract of Service records"
+            }
+            aria-pressed={status === ""}
+            onClick={() => setStatus("")}
+          >
+
+            <span className="contract-stat-label">
+              All
+            </span>
+
+            <span className="contract-stat-value">
+              {contracts.length}
+            </span>
+
+          </button>
 
           {/* joborder */}
 
-          <div className="contract-stat-chip contract-stat-active">
+          <button
+            type="button"
+            className={
+              "contract-stat-chip contract-stat-job-order" +
+              (status === "Job Order" ? " contract-stat-chip-active" : "")
+            }
+            title={
+              status === "Job Order"
+                ? "Click to remove Job Order filter"
+                : "Filter by Job Order"
+            }
+            aria-pressed={status === "Job Order"}
+            onClick={() =>
+              setStatus(status === "Job Order" ? "" : "Job Order")
+            }
+          >
 
             <span className="contract-stat-label">
               Job Order
             </span>
 
             <span className="contract-stat-value">
-              {activeContracts}
+              {jobOrderCount}
             </span>
 
-          </div>
+          </button>
 
           {/* contractofservie */}
 
-          <div className="contract-stat-chip contract-stat-expired">
+          <button
+            type="button"
+            className={
+              "contract-stat-chip contract-stat-contract-service" +
+              (status === "Contract of Service"
+                ? " contract-stat-chip-active"
+                : "")
+            }
+            title={
+              status === "Contract of Service"
+                ? "Click to remove Contract of Service filter"
+                : "Filter by Contract of Service"
+            }
+            aria-pressed={status === "Contract of Service"}
+            onClick={() =>
+              setStatus(
+                status === "Contract of Service" ? "" : "Contract of Service",
+              )
+            }
+          >
 
             <span className="contract-stat-label">
               Contract of Service
             </span>
 
             <span className="contract-stat-value">
-              {expiredContracts}
+              {contractServiceCount}
             </span>
 
-          </div>
+          </button>
 
           <SortDropdown
             options={sortOptions}

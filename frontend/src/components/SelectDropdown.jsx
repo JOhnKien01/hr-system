@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 
+import { lightSurfaceClass } from "../utils/lightSurface";
+
 import "../styles/components/CertificateModal.css";
 // The popup reuses the Export Personal Information menu's panel classes
 // (export-menu-panel / export-menu-item) so both menus are the same
@@ -63,6 +65,11 @@ export default function SelectDropdown({
   panelClassName = "export-menu-panel coe-select-panel",
 }) {
   const [open, setOpen] = useState(false);
+
+  // A fixed panel is portalled to <body>, so it cannot inherit the Light Mode
+  // scope of the Add form or export dialog that opened it by ancestry. The
+  // class is read from the trigger's own ancestors when the menu opens.
+  const [surfaceClass, setSurfaceClass] = useState("");
   const wrapperRef = useRef(null);
   const triggerRef = useRef(null);
   const panelRef = useRef(null);
@@ -207,7 +214,7 @@ export default function SelectDropdown({
   const panel = open && (
     <ul
       ref={panelRef}
-      className={panelClassName}
+      className={`${panelClassName}${surfaceClass}`}
       role="listbox"
       aria-labelledby={labelId}
       style={fixedPanel ? panelStyle : undefined}
@@ -249,7 +256,10 @@ export default function SelectDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-labelledby={labelId}
-        onClick={() => setOpen((previous) => !previous)}
+        onClick={() => {
+          if (!open) setSurfaceClass(lightSurfaceClass(triggerRef.current));
+          setOpen((previous) => !previous);
+        }}
       >
         <span>{optionLabel(options.find((option) => optionValue(option) === value) ?? value)}</span>
         <ChevronDown

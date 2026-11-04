@@ -552,7 +552,8 @@ export default function ExportPreviewModal({
   const exportSubject = String(title || "Selected data").replace(/^Export\s+/i, "").trim();
 
   return (
-    <div className="coe-overlay">
+    // Fixed Light Mode: the export dialog never follows a dark app theme.
+    <div className="coe-overlay force-light-theme">
       <div className="coe-modal">
         {/* HEADER */}
 
