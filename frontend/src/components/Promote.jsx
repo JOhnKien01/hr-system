@@ -1210,7 +1210,8 @@ export default function PromoteForm({
 
   if (!dropdowns) {
     return (
-      <div className="promote-overlay">
+      // Fixed Light Mode: the Add form never follows a dark app theme.
+      <div className="promote-overlay force-light-theme">
         <div className="promote-modal">
           {dropdownError ? (
             <LoadStateMessage
@@ -1242,7 +1243,8 @@ export default function PromoteForm({
   ========================================================= */
 
   return (
-    <div className="promote-overlay">
+    // Fixed Light Mode: the Add form never follows a dark app theme.
+    <div className="promote-overlay force-light-theme">
       {/* Step increment only asks for step + salary + date, so its modal
           renders in a compact size with tighter spacing. */}
       <div

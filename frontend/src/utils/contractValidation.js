@@ -28,7 +28,7 @@ const FIELD_LABELS = {
   email: "Email address",
   contact_number: "Mobile number",
   employment_status_name: "Employment status",
-  position: "Position",
+  position: "Position Title",
   contract_start: "Contract start date",
   contract_end: "Contract end date",
   eligibility: "Eligibility",
@@ -41,6 +41,10 @@ const REQUIRED_FIELDS = new Set([
   // civil_status is optional — the personnel column is nullable.
   "date_of_birth",
   "tin_id",
+  // Every contract has a Position Title: the COS/JO list and the contract
+  // profile both read contract_information.position, so a blank one leaves
+  // the record without the role it was hired for.
+  "position",
   "employment_status_name",
   "contract_start",
   "contract_end",
@@ -191,8 +195,7 @@ export function validateContractField(name, value, formData = {}) {
     }
 
     case "position": {
-      // Optional free text — only sanity-check the value when one is given.
-      if (!trimmed) return "";
+      // Required (checked above) free text — only the length is left to check.
       if (trimmed.length > NAME_MAX)
         return `${label} must be ${NAME_MAX} characters or fewer.`;
       return "";

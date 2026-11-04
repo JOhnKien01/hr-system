@@ -1,4 +1,32 @@
 /* =========================================================
+   CONTRACT OF SERVICE / JOB ORDER PAGE
+
+   Layout, spacing and type follow the Plantilla Employees page
+   (styles/pages/Employees.css) — the system's design reference.
+========================================================= */
+
+.contract-service-page-shell {
+    height: calc(100vh - 50px);
+    min-height: 0;
+
+    padding: 10px 15px;
+    box-sizing: border-box;
+
+    overflow: hidden;
+
+    display: flex;
+    flex-direction: column;
+
+    color: var(--text-primary);
+    font-family: var(--font-family-base);
+
+    transition:
+        background 0.3s ease,
+        color 0.3s ease;
+}
+
+
+/* =========================================================
    PAGE HEADER
 ========================================================= */
 
@@ -10,23 +38,8 @@
     align-items: center;
     justify-content: space-between;
 
-    gap: 16px;
+    gap: 12px;
     margin-bottom: 12px;
-}
-
-
-.contract-service-page-shell {
-    padding: 10px 15px;
-}
-
-
-/* Export + Add sit together on the right of the header. */
-
-.contract-service-page-actions {
-    display: inline-flex;
-    align-items: center;
-
-    gap: 10px;
 }
 
 
@@ -56,7 +69,7 @@
     font-weight: var(--font-weight-bold);
 
     line-height: var(--line-height-tight);
-    letter-spacing: -0.5px;
+    letter-spacing: 0;
 }
 
 
@@ -69,10 +82,10 @@
     align-items: center;
     justify-content: center;
 
-    min-width: 42px;
-    height: 36px;
+    min-width: 50px;
+    height: 30px;
 
-    padding: 0 12px;
+    padding: 0 9px;
     box-sizing: border-box;
 
     border-radius: 999px;
@@ -80,10 +93,22 @@
     background: var(--primary-light);
     color: var(--primary-color);
 
-    font-size: 18px;
+    font-size: 20px;
     font-weight: 800;
 
     line-height: 1;
+}
+
+
+/* =========================================================
+   PAGE ACTIONS — export + add
+========================================================= */
+
+.contract-service-page-actions {
+    display: inline-flex;
+    align-items: center;
+
+    gap: 20px;
 }
 
 
@@ -107,8 +132,8 @@
     color: var(--on-accent);
 
     font-family: var(--font-family-base);
-    font-size: 14px;
-    font-weight: 500;
+    font-size: var(--font-size-button);
+    font-weight: var(--font-weight-medium);
 
     white-space: nowrap;
 
@@ -150,12 +175,11 @@
 
     display: flex;
     align-items: center;
-
     flex-wrap: wrap;
 
-    gap: 15px;
+    gap: 8px;
 
-    margin: 10px 0 18px;
+    margin: 0 0 5px;
 }
 
 
@@ -165,7 +189,6 @@
 
 .contract-stat-chip {
     display: inline-flex;
-
     align-items: center;
 
     gap: 6px;
@@ -192,31 +215,19 @@
         box-shadow 0.2s ease;
 }
 
-
 .contract-stat-chip:hover {
     transform: translateY(-1px);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 
-
 .contract-stat-chip:active {
     transform: scale(0.97);
 }
-
-
-/* =========================================================
-   STAT LABEL
-========================================================= */
 
 .contract-stat-label {
     color: var(--text-muted);
     font-weight: 600;
 }
-
-
-/* =========================================================
-   STAT VALUE
-========================================================= */
 
 .contract-stat-value {
     color: var(--text-primary);
@@ -225,33 +236,57 @@
 
 
 /* =========================================================
-   JOB ORDER
+   EMPLOYMENT TYPE COLOURS
+
+   The page's blue (Job Order) and red (Contract of Service) stay on
+   the pill at all times, the way the Plantilla page keeps Male blue
+   and Female pink even when their filter is off. The neutral All
+   pill uses the base chip styling.
 ========================================================= */
 
-.contract-stat-active {
+/* joborder */
+
+.contract-stat-job-order {
     border-color: var(--primary-color);
     background: var(--primary-light);
 }
 
-.contract-stat-active .contract-stat-value {
+.contract-stat-job-order .contract-stat-value {
     color: var(--primary-color);
 }
 
 
-/* =========================================================
-   CONTRACT OF SERVICE
-========================================================= */
+/* contractofservice */
 
-.contract-stat-expired {
+.contract-stat-contract-service {
     border-color: var(--danger-color);
     background: var(--danger-bg);
 }
 
-.contract-stat-expired .contract-stat-value {
+.contract-stat-contract-service .contract-stat-value {
     color: var(--danger-color);
 }
 
-/* Keep the shared sorting pill aligned with the statistics row. */
+
+/* =========================================================
+   SELECTED FILTER
+
+   Mirrors .stat-chip-active on the Plantilla page: the selected pill
+   gains the same focus ring, and the neutral All pill also takes the
+   primary border so the default filter reads as a real selection.
+========================================================= */
+
+.contract-stat-chip-active {
+    box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.contract-stat-all.contract-stat-chip-active {
+    border-color: var(--primary-color);
+}
+
+
+/* Keep the shared sorting pill on the far right of the stats row. */
+
 .contract-service-stats-row .employees-sort-control {
     margin-left: auto;
     margin-right: 0;
@@ -260,7 +295,7 @@
 
 /* =========================================================
    MAIN CONTENT AREA
-   Toolbar + Table
+   Toolbar + table
 ========================================================= */
 
 .contract-service-content {
@@ -271,6 +306,9 @@
 
     width: 100%;
 
+    padding: 5px 0;
+    box-sizing: border-box;
+
     display: flex;
     flex-direction: column;
 
@@ -279,324 +317,43 @@
 
 
 /* =========================================================
-   CONTRACT SERVICE TOOLBAR
+   DARK MODE
 ========================================================= */
 
-.contract-service-toolbar {
-    flex: 0 0 auto;
-
-    width: 100%;
-
-    display: flex;
-    align-items: center;
-
-    gap: 14px;
-
-    margin: 0 0 12px;
-
-    font-family: var(--font-family-base);
-}
-
-
-/* =========================================================
-   SEARCH
-========================================================= */
-
-.contract-service-search {
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-
-/* =========================================================
-   SEARCH INPUT
-========================================================= */
-
-.contract-service-search-input {
-    width: 100%;
-    height: 48px;
-
-    box-sizing: border-box;
-
-    padding: 0 19px;
-
-    border: 1px solid var(--border-color);
-    border-radius: 999px;
-
-    outline: none;
-
-    background: var(--bg-secondary);
-    color: var(--text-primary);
-
-    font-family: var(--font-family-base);
-    font-size: var(--font-size-control);
-
-    transition:
-        border-color 0.2s ease,
-        background-color 0.2s ease,
-        color 0.2s ease,
-        box-shadow 0.2s ease;
-}
-
-
-/* =========================================================
-   SEARCH PLACEHOLDER
-========================================================= */
-
-.contract-service-search-input::placeholder {
-    color: var(--input-placeholder);
-    opacity: 1;
-}
-
-
-/* =========================================================
-   SEARCH HOVER
-========================================================= */
-
-.contract-service-search-input:hover {
-    border-color: var(--border-color);
-}
-
-
-/* =========================================================
-   SEARCH FOCUS
-========================================================= */
-
-.contract-service-search-input:focus {
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .contract-stat-job-order {
     border-color: var(--primary-color);
-
-    box-shadow:
-        0 0 0 3px var(--focus-ring);
-}
-
-
-/* =========================================================
-   FILTER
-========================================================= */
-
-.contract-service-filter {
-    position: relative;
-
-    flex: 0 0 200px;
-
-    width: 200px;
-}
-
-
-/* =========================================================
-   FILTER SELECT
-========================================================= */
-
-.contract-service-filter-select {
-    width: 100%;
-    height: 48px;
-
-    box-sizing: border-box;
-
-    padding: 0 44px 0 18px;
-
-    border: 1px solid var(--border-color);
-    border-radius: 999px;
-
-    outline: none;
-
-    appearance: none;
-    -webkit-appearance: none;
-
-    background-color: var(--bg-secondary);
-    color: var(--text-primary);
-
-    font-family: var(--font-family-base);
-    font-size: 16px;
-
-    cursor: pointer;
-
-    transition:
-        border-color 0.2s ease,
-        background-color 0.2s ease,
-        color 0.2s ease,
-        box-shadow 0.2s ease;
-}
-
-
-/* =========================================================
-   FILTER HOVER
-========================================================= */
-
-.contract-service-filter-select:hover {
-    border-color: var(--border-color);
-}
-
-
-/* =========================================================
-   FILTER FOCUS
-========================================================= */
-
-.contract-service-filter-select:focus {
-    border-color: var(--primary-color);
-
-    box-shadow:
-        0 0 0 3px var(--focus-ring);
-}
-
-
-/* =========================================================
-   FILTER ARROW
-========================================================= */
-
-.contract-service-filter::after {
-    content: "";
-
-    position: absolute;
-
-    right: 19px;
-    top: 50%;
-
-    width: 8px;
-    height: 8px;
-
-    border-right: 2px solid var(--text-muted);
-    border-bottom: 2px solid var(--text-muted);
-
-    transform:
-        translateY(-65%)
-        rotate(45deg);
-
-    pointer-events: none;
-}
-
-
-/* =========================================================
-   SELECT OPTIONS
-========================================================= */
-
-.contract-service-filter-select option {
     background: var(--bg-secondary);
-    color: var(--text-primary);
+}
+
+:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .contract-stat-chip:hover {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
 
 /* =========================================================
-   IMPORTANT:
-   TABLE AREA
-
-   The ContractofServiceTable component should have a wrapper
-   that can receive the remaining height.
-
-   This class targets common table wrappers inside the component.
-========================================================= */
-
-.contract-service-content > *:last-child {
-    flex: 1 1 auto;
-
-    min-height: 0;
-    min-width: 0;
-
-    width: 100%;
-}
-
-
-/* =========================================================
-   TABLE SCROLL CONTAINER
-
-   These selectors allow the table's internal container to
-   become the ONLY vertically scrollable section.
-========================================================= */
-
-.contract-service-content .table-container,
-.contract-service-content .contract-service-table-container,
-.contract-service-content .contract-table-container,
-.contract-service-content .table-wrapper,
-.contract-service-content .contract-service-table-wrapper {
-    flex: 1 1 auto;
-
-    min-height: 0;
-    min-width: 0;
-
-    height: 100%;
-
-    overflow-y: auto;
-    overflow-x: hidden;
-
-    padding-bottom: 8px;
-
-    box-sizing: border-box;
-
-    scrollbar-width: thin;
-}
-
-
-/* =========================================================
-   TABLE ITSELF
-========================================================= */
-
-.contract-service-content table {
-    width: 100%;
-    min-width: 0;
-
-    border-collapse: separate;
-    border-spacing: 0;
-}
-
-
-/* =========================================================
-   TABLET
-========================================================= */
-
-@media (max-width: 1100px) {
-
-    .contract-service-page-shell {
-        padding: 18px 18px 10px;
-    }
-
-    .contract-service-toolbar {
-        flex-wrap: wrap;
-    }
-
-    .contract-service-search {
-        flex: 1 1 100%;
-    }
-
-    .contract-service-filter {
-        flex: 1 1 calc(50% - 7px);
-        width: auto;
-    }
-}
-
-
-/* =========================================================
-   900px
+   RESPONSIVE — matches the Plantilla Employees page
 ========================================================= */
 
 @media (max-width: 900px) {
-
-    .contract-service-page-title {
-        font-size: var(--font-size-page-title);
-    }
-
-    .contract-service-toolbar {
+    .contract-service-page-header {
+        flex-wrap: wrap;
         gap: 10px;
     }
 
-    .contract-service-filter {
-        flex: 1 1 calc(50% - 5px);
-        width: auto;
+    .contract-service-content {
+        padding: 18px;
     }
 }
 
 
-/* =========================================================
-   MOBILE
-========================================================= */
-
-@media (max-width: 600px) {
-
+@media (max-width: 768px) {
     .contract-service-page-shell {
         height: calc(100vh - 95px);
-
-        padding: 14px 14px 8px;
     }
+}
 
+
+@media (max-width: 600px) {
     .contract-service-page-header {
         align-items: flex-start;
         flex-direction: column;
@@ -604,17 +361,8 @@
         gap: 12px;
     }
 
-    .contract-service-page-title {
-        font-size: 24px;
-    }
-
-    .contract-service-total-number {
-        min-width: 32px;
-        height: 30px;
-
-        padding: 0 9px;
-
-        font-size: 15px;
+    .contract-service-page-actions {
+        width: 100%;
     }
 
     .contract-service-add-button {
@@ -622,60 +370,20 @@
         justify-content: center;
     }
 
-    .contract-service-stats-row {
-        gap: 15px;
-        margin-bottom: 14px;
+    .contract-service-content {
+        padding: 14px;
     }
 
     .contract-stat-chip {
         padding: 7px 12px;
-
         font-size: 12px;
-    }
-
-    .contract-service-toolbar {
-        flex-direction: column;
-        align-items: stretch;
-
-        gap: 10px;
-
-        margin-bottom: 10px;
-    }
-
-    .contract-service-search {
-        width: 100%;
-    }
-
-    .contract-service-search-input {
-        height: 46px;
-        font-size: 14px;
-    }
-
-    .contract-service-filter {
-        width: 100%;
-        flex: none;
-    }
-
-    .contract-service-filter-select {
-        height: 46px;
-        font-size: 14px;
     }
 }
 
 
-/* =========================================================
-   SMALL MOBILE
-========================================================= */
-
 @media (max-width: 400px) {
-
-    .contract-service-page-shell {
-        padding: 12px 12px 7px;
-    }
-
-    .contract-service-page-header {
-        flex-direction: column;
-        align-items: stretch;
+    .contract-service-content {
+        padding: 12px;
     }
 
     .contract-service-title-row {
@@ -687,415 +395,11 @@
     }
 
     .contract-service-total-number {
-        min-width: 29px;
-        height: 27px;
+        min-width: 27px;
+        height: 23px;
 
-        padding: 0 8px;
+        padding: 0 7px;
 
-        font-size: 13px;
+        font-size: 12px;
     }
-}
-
-
-/* =========================================================
-   DARK MODE
-========================================================= */
-
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .contract-stat-active {
-    background: var(--bg-secondary);
-}
-
-/* Match the Employees page layout and toolbar rhythm. */
-.contract-service-page-shell {
-    padding: 20px 24px;
-}
-
-.contract-service-page-header {
-    gap: 12px;
-    margin-bottom: 12px;
-}
-
-.contract-service-title-row {
-    gap: 10px;
-}
-
-.contract-service-page-title {
-    letter-spacing: 0;
-}
-
-.contract-service-total-number {
-    min-width: 50px;
-    height: 30px;
-    padding: 0 9px;
-    font-size: 20px;
-}
-
-.contract-service-stats-row {
-    gap: 15px;
-    margin: 0 0 12px;
-}
-
-.contract-service-content {
-    padding: 16px 0;
-    box-sizing: border-box;
-}
-
-.contract-service-toolbar {
-    gap: 12px;
-    margin-bottom: 16px;
-    flex-wrap: wrap;
-}
-
-.contract-service-search {
-    min-width: 200px;
-}
-
-.contract-service-search-input {
-    height: auto;
-    padding: 10px 14px;
-    font-size: 14px;
-}
-
-.contract-service-filter {
-    flex: 0 0 auto;
-    width: auto;
-}
-
-.contract-service-filter-select {
-    height: auto;
-    padding: 10px 34px 10px 14px;
-    font-size: 14px;
-}
-
-.contract-service-table {
-    min-width: 0;
-}
-
-.contract-service-table th {
-    padding: 15px;
-}
-
-.contract-service-table td {
-    overflow-wrap: normal;
-    word-break: normal;
-}
-
-.contract-service-view-button {
-    display: none;
-}
-
-@media (max-width: 1100px) {
-    .contract-service-page-shell {
-        padding: 20px 18px;
-    }
-
-    .contract-service-search {
-        flex: 1 1 100%;
-        min-width: 0;
-    }
-
-    .contract-service-filter {
-        flex: 1 1 calc(50% - 6px);
-        min-width: 140px;
-    }
-}
-
-@media (max-width: 768px) {
-    .contract-service-page-shell {
-        padding: 20px 14px;
-    }
-
-    .contract-service-toolbar {
-        gap: 8px;
-    }
-
-    .contract-service-filter {
-        flex: 1 1 100%;
-        min-width: 0;
-    }
-}
-
-
-/* =========================================================
-   BULK ACTION BAR
-========================================================= */
-
-.contract-service-bulk-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-
-    gap: 16px;
-
-    padding: 8px 16px;
-
-    background: var(--bg-tertiary);
-
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-
-    margin-top: 12px;
-}
-
-.contract-service-bulk-count {
-    color: var(--text-secondary);
-    font-size: 13px;
-    font-weight: 600;
-}
-
-.contract-service-bulk-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.contract-service-bulk-clear,
-.contract-service-bulk-archive,
-.contract-service-bulk-delete {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-
-    padding: 7px 14px;
-
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-
-    background: var(--bg-primary);
-    color: var(--text-primary);
-
-    font-size: 12px;
-    font-weight: 600;
-
-    cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.contract-service-bulk-clear:hover {
-    background: var(--bg-secondary);
-    border-color: var(--primary-color);
-}
-
-.contract-service-bulk-archive {
-    border-color: var(--warning-color);
-    color: var(--warning-color);
-    background: var(--warning-bg);
-}
-
-.contract-service-bulk-archive:hover {
-    background: color-mix(in srgb, var(--warning-color) 22%, var(--warning-bg));
-    border-color: var(--warning-color);
-    color: var(--warning-color);
-}
-
-.contract-service-bulk-delete {
-    border-color: var(--danger-color);
-    color: var(--danger-color);
-    background: var(--danger-bg);
-}
-
-.contract-service-bulk-delete:hover {
-    background: color-mix(in srgb, var(--danger-color) 22%, var(--danger-bg));
-    border-color: var(--danger-color);
-    color: var(--danger-color);
-}
-
-
-/* =========================================================
-   BULK ACTION BAR (mirrors Employees page)
-========================================================= */
-
-.employees-bulk-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  flex-wrap: wrap;
-
-  gap: 12px;
-
-  padding: 10px 16px;
-
-  margin-bottom: 12px;
-
-  border: 1px solid var(--primary-color);
-
-  border-radius: 12px;
-
-  background: var(--primary-light, #e6f1fb);
-
-  animation: employeesBulkBarIn 0.16s ease-out;
-}
-
-@keyframes employeesBulkBarIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.employees-bulk-count {
-  color: var(--primary-color, #185fa5);
-
-  font-family: var(--font-family-base);
-
-  font-size: 14px;
-
-  font-weight: 700;
-}
-
-.employees-bulk-actions {
-  display: flex;
-
-  align-items: center;
-
-  gap: 8px;
-}
-
-.employees-bulk-clear,
-.employees-bulk-archive {
-  display: inline-flex;
-
-  align-items: center;
-
-  justify-content: center;
-
-  gap: 7px;
-
-  height: 36px;
-
-  padding: 0 16px;
-
-  border-radius: 20px;
-
-  font-family: var(--font-family-base);
-
-  font-size: 13px;
-
-  font-weight: 600;
-
-  cursor: pointer;
-
-  white-space: nowrap;
-
-  transition:
-    background 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.15s ease;
-}
-
-.employees-bulk-clear {
-  border: 1px solid var(--border-color);
-
-  background: var(--bg-secondary);
-
-  color: var(--text-secondary);
-}
-
-.employees-bulk-clear:hover:not(:disabled) {
-  border-color: var(--primary-color);
-
-  color: var(--text-primary);
-}
-
-.employees-bulk-archive {
-  border: 1px solid var(--danger-color);
-
-  background: var(--danger-color);
-
-  color: var(--on-accent);
-}
-
-.employees-bulk-archive:hover:not(:disabled) {
-  background: var(--danger-hover);
-
-  border-color: var(--danger-hover);
-
-  box-shadow: 0 5px 12px rgba(220, 38, 38, 0.22);
-}
-
-.employees-bulk-archive:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.employees-bulk-clear:disabled,
-.employees-bulk-archive:disabled {
-  opacity: 0.6;
-
-  cursor: not-allowed;
-}
-
-/* Bulk ARCHIVE (preserve) button — blue primary, distinct from the red
-   delete button so the two bulk actions can't be confused. */
-
-.employees-bulk-archive-btn {
-  border: 1px solid var(--primary-color, #185fa5);
-
-  background: var(--primary-color, #185fa5);
-
-  color: var(--on-accent);
-}
-
-.employees-bulk-archive-btn:hover:not(:disabled) {
-  background: var(--primary-color-deep, #124a85);
-
-  border-color: var(--primary-color-deep, #124a85);
-
-  box-shadow: 0 5px 12px rgba(24, 95, 165, 0.22);
-}
-
-.employees-bulk-archive-btn:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-/* Dark mode */
-
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-bulk-bar {
-  background: var(--bg-secondary);
-}
-
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-bulk-archive-btn {
-  border-color: var(--primary-hover);
-
-  background: var(--primary-hover);
-}
-
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-bulk-archive-btn:hover:not(:disabled) {
-  background: var(--primary-color);
-
-  border-color: var(--primary-color);
-}
-
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-bulk-archive:hover:not(:disabled) {
-  background: var(--danger-color);
-
-  border-color: var(--danger-color);
-}
-
-/* Responsive */
-
-@media (max-width: 768px) {
-  .employees-bulk-bar {
-    flex-direction: column;
-
-    align-items: stretch;
-
-    gap: 10px;
-  }
-
-  .employees-bulk-actions {
-    width: 100%;
-  }
-
-  .employees-bulk-clear,
-  .employees-bulk-archive {
-    flex: 1;
-  }
 }

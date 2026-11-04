@@ -54,7 +54,13 @@ const COLORS = {
   // A light blue-gray rule between rows — a guide, not a table border.
   grid: rgb(216 / 255, 224 / 255, 235 / 255),
   muted: rgb(110 / 255, 118 / 255, 130 / 255),
+  // The grid style's cell rule: solid black, so consecutive records are
+  // unmistakably separate rows.
+  rule: rgb(0, 0, 0),
 };
+
+// Cell-rule thickness for the grid style (0.5–0.75 pt).
+const RULE_WIDTH = 0.6;
 
 // Type density. "normal" is the report setting (9 pt values, 9 pt bold
 // labels, 10 pt section bars); "compact" is the tight setting a wide table
@@ -525,6 +531,20 @@ export async function buildExportPDF(
 
   const drawTable = async (block) => {
     const { headers = [], colWeights = [], rows = [] } = block;
+    // A block asking for the grid gets plain white rows and black cell
+    // borders; every other table keeps the zebra fill and light guides.
+    const grid = block.bordered === true;
+    const tableRight = MARGIN.left + CONTENT_WIDTH;
+
+    // One black rule. The grid draws only the horizontal separators between
+    // records — the table has no vertical rules at all, inside or outside.
+    const hRule = (yPos) =>
+      page.drawLine({
+        start: { x: MARGIN.left, y: yPos },
+        end: { x: tableRight, y: yPos },
+        thickness: RULE_WIDTH,
+        color: COLORS.rule,
+      });
     const weights = headers.map((_, index) =>
       colWeights?.[index] > 0 ? colWeights[index] : 1
     );
@@ -545,6 +565,34 @@ export async function buildExportPDF(
     const headerHeight =
       Math.max(...headerLines.map((lines) => lines.length)) * density.cellLineHeight + 6;
 
+    // A grid cell is centred: horizontally inside its column, and as a block
+    // vertically inside the row when the value wraps onto several lines.
+    const drawGridCell = ({
+      text,
+      index,
+      textFont,
+      size,
+      yTop,
+      height,
+      lineIndex,
+      lineCount,
+      color,
+    }) => {
+      page.drawText(text, {
+        x:
+          xs[index] +
+          (widths[index] - textFont.widthOfTextAtSize(text, size)) / 2,
+        y:
+          yTop -
+          height / 2 +
+          ((lineCount - 1) / 2 - lineIndex) * density.cellLineHeight -
+          size * 0.26,
+        size,
+        font: textFont,
+        color,
+      });
+    };
+
     const drawHeader = () => {
       page.drawRectangle({
         x: MARGIN.left,
@@ -555,20 +603,43 @@ export async function buildExportPDF(
       });
 
       headers.forEach((header, index) => {
-        headerLines[index].forEach((line, lineIndex) => {
+        const lines = headerLines[index];
+
+        lines.forEach((line, lineIndex) => {
+          if (grid) {
+            drawGridCell({
+              text: line,
+              index,
+              textFont: boldFont,
+              size: density.cell,
+              yTop: y,
+              height: headerHeight,
+              lineIndex,
+              lineCount: lines.length,
+              color: COLORS.sectionText,
+            });
+            return;
+          }
+
           page.drawText(line, {
             x: xs[index] + padX,
             y:
               y -
               headerHeight +
               4 +
-              (headerLines[index].length - 1 - lineIndex) * density.cellLineHeight,
+              (lines.length - 1 - lineIndex) * density.cellLineHeight,
             size: density.cell,
             font: boldFont,
             color: COLORS.sectionText,
           });
         });
       });
+
+      // The header keeps its navy fill, framed by horizontal rules only.
+      if (grid) {
+        hRule(y);
+        hRule(y - headerHeight);
+      }
 
       y -= headerHeight;
     };
@@ -591,7 +662,9 @@ export async function buildExportPDF(
         drawHeader();
       }
 
-      if (rowIndex % 2 === 0) {
+      // The grid style has no zebra fill: every record sits on plain white,
+      // separated only by its black rules.
+      if (!grid && rowIndex % 2 === 0) {
         page.drawRectangle({
           x: MARGIN.left,
           y: y - rowHeight,
@@ -602,21 +675,38 @@ export async function buildExportPDF(
       }
 
       values.forEach((value, index) => {
-        cellLines[index].forEach((line, lineIndex) => {
+        const lines = cellLines[index];
+
+        lines.forEach((line, lineIndex) => {
+          if (grid) {
+            drawGridCell({
+              text: line,
+              index,
+              textFont: font,
+              size: density.cell,
+              yTop: y,
+              height: rowHeight,
+              lineIndex,
+              lineCount: lines.length,
+              color: COLORS.bodyText,
+            });
+            return;
+          }
+
           page.drawText(line, {
             x: xs[index] + padX,
             y:
               y -
               rowHeight +
               3 +
-              (cellLines[index].length - 1 - lineIndex) * density.cellLineHeight,
+              (lines.length - 1 - lineIndex) * density.cellLineHeight,
             size: density.cell,
             font,
             color: COLORS.bodyText,
           });
         });
 
-        if (index > 0) {
+        if (!grid && index > 0) {
           page.drawLine({
             start: { x: xs[index], y: y - rowHeight },
             end: { x: xs[index], y },
@@ -626,12 +716,16 @@ export async function buildExportPDF(
         }
       });
 
-      page.drawLine({
-        start: { x: MARGIN.left, y: y - rowHeight },
-        end: { x: MARGIN.left + CONTENT_WIDTH, y: y - rowHeight },
-        thickness: 0.5,
-        color: COLORS.grid,
-      });
+      if (grid) {
+        hRule(y - rowHeight);
+      } else {
+        page.drawLine({
+          start: { x: MARGIN.left, y: y - rowHeight },
+          end: { x: MARGIN.left + CONTENT_WIDTH, y: y - rowHeight },
+          thickness: 0.5,
+          color: COLORS.grid,
+        });
+      }
 
       y -= rowHeight;
     }

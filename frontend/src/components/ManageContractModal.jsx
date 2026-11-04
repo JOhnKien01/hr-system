@@ -184,8 +184,10 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
 
   return createPortal(
     <>
+      {/* Fixed Light Mode: the Add/Manage Contract form never follows a
+          dark app theme. */}
       <div
-        className="manage-contract-overlay"
+        className="manage-contract-overlay force-light-theme"
         onMouseDown={() => {
           if (!busy && !confirmOpen) onClose?.();
         }}
