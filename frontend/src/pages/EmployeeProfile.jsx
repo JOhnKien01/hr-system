@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
   getEmployeeById,
   editEmployee,
@@ -130,12 +130,18 @@ export default function EmployeeProfile() {
   const { id } = useParams();
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   // =========================================================
   // TAB STATE
   // =========================================================
 
-  const [activeTab, setActiveTab] = useState("personal"); // "personal" | "suspension" | "history" | "certificates"
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = location.state?.tab;
+    return ["personal", "suspension", "history", "certificates"].includes(tab)
+      ? tab
+      : "personal";
+  });
 
   // =========================================================
   // INLINE FIELD EDIT STATE
@@ -1969,6 +1975,7 @@ const [promoting, setPromoting] = useState(false);
       <ConfirmDialog
         open={showDeleteConfirm}
         title="Move this employee to Trash?"
+        subject={employee.fullName}
         message={`${employee.fullName || "This employee record"} will be moved to the Trash Bin. The record and its related data will be excluded from all active lists, but you can restore it — or delete it permanently — from there.`}
         confirmLabel="Move to Trash"
         cancelLabel="Cancel"
@@ -1988,6 +1995,7 @@ const [promoting, setPromoting] = useState(false);
       <ConfirmDialog
         open={showArchiveConfirm}
         title={archiveError ? "Failed to archive employee" : "Archive this employee?"}
+        subject={employee.fullName}
         message={
           archiveError ||
           `${employee.fullName || "This employee record"} will be removed from the active employee lists. All records are fully preserved — service history, promotions, and audit logs — and the employee can be restored from the Archive page.`

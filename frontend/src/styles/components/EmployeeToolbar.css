@@ -3,6 +3,7 @@
   flex-direction: column;
   gap: 10px;
   margin-bottom: 16px;
+  position: relative;
 }
 
 .employees-toolbar-wrapper .employees-toolbar {
@@ -134,5 +135,294 @@
   .employees-toolbar .filter-dropdown {
     flex: 1 1 100%;
     min-width: 0;
+  }
+}
+
+/* ==========================================
+   NEW FILTER TOOLBAR (quick + advanced)
+========================================== */
+
+.employees-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.employees-filters-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.employees-filters-btn:hover,
+.employees-filters-btn.active {
+  border-color: var(--primary-color);
+  color: var(--text-primary);
+}
+
+.employees-filters-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--primary-color);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.employees-quick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.employees-quick-filters .filter-dropdown {
+  flex: 0 0 auto;
+}
+
+.employees-advanced-panel {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  margin-top: 0;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-secondary);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+  z-index: 100;
+  overflow: hidden;
+}
+
+.employees-advanced-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.employees-advanced-header h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.employees-advanced-close {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.employees-advanced-close:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.employees-advanced-search {
+  flex-shrink: 0;
+  margin-bottom: 12px;
+}
+
+.employees-advanced-search-input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--input-bg, var(--bg-primary));
+  color: var(--text-primary);
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.employees-advanced-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding-right: 4px;
+  margin-bottom: 12px;
+}
+
+.employees-advanced-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.employees-advanced-group-title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.employees-advanced-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.employees-advanced-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.employees-advanced-unsupported {
+  opacity: 0.6;
+}
+
+.employees-advanced-unsupported-note {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.employees-advanced-footer {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+}
+
+.employees-advanced-reset {
+  padding: 8px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.employees-advanced-reset:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.employees-advanced-apply {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary-color);
+  color: var(--on-accent);
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.employees-advanced-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-primary, var(--bg-secondary));
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.employees-advanced-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-primary);
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.employees-advanced-option input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  accent-color: var(--primary-color);
+}
+
+.employees-advanced-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.employees-advanced-checkbox-label input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  accent-color: var(--primary-color);
+}
+
+.employees-advanced-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+@media (max-width: 768px) {
+  .employees-quick-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+
+  .employees-quick-filters .filter-dropdown {
+    flex: 0 0 auto;
+    min-width: 150px;
+  }
+
+  .employees-toolbar-actions {
+    flex-wrap: wrap;
+  }
+
+  .employees-advanced-panel {
+    padding: 12px;
+  }
+
+  .employees-advanced-body {
+    grid-template-columns: 1fr;
   }
 }

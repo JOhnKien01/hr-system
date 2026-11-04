@@ -103,17 +103,13 @@ export default function EmployeesPage() {
 
   const [search, setSearch] = useState("");
 
-  const [operatingUnit, setOperatingUnit] = useState("");
+  const [operatingUnit, setOperatingUnit] = useState([]);
+  const [status, setStatus] = useState([]);
+  const [placeOfAssignment, setPlaceOfAssignment] = useState([]);
+  const [sex, setSex] = useState([]);
+  const [suspension, setSuspension] = useState([]);
 
-  const [status, setStatus] = useState("");
-
-  const [placeOfAssignment, setPlaceOfAssignment] = useState("");
-
-  const [sex, setSex] = useState("");
-
-  // "" = all suspensions, "suspended" = currently suspended,
-  // "not_suspended" = no active suspension right now.
-  const [suspension, setSuspension] = useState("");
+  const [serviceRecord, setServiceRecord] = useState([]);
 
   // Column sorting: key of the active column (null = backend default
   // order: surname, then given name) + "asc" | "desc" direction.
@@ -602,22 +598,27 @@ export default function EmployeesPage() {
       employee.plantilla_item_no?.toLowerCase().includes(searchValue);
 
     const matchesOperatingUnit =
-      !operatingUnit || employee.operating_unit_name === operatingUnit;
+      operatingUnit.length === 0 || operatingUnit.includes(employee.operating_unit_name);
 
-    const matchesStatus = !status || employee.employment_status_name === status;
+    const matchesStatus = status.length === 0 || status.includes(employee.employment_status_name);
 
     const matchesPlaceOfAssignment =
-      !placeOfAssignment || employee.place_name === placeOfAssignment;
+      placeOfAssignment.length === 0 || placeOfAssignment.includes(employee.place_name);
 
-    const matchesSex = !sex || employee.sex === sex;
+    const matchesSex = sex.length === 0 || sex.includes(employee.sex);
 
     // Reuses the suspension status computed from the employee's DB-backed
     // suspension record (is_currently_suspended) — no separate logic.
     const matchesSuspension =
-      !suspension ||
-      (suspension === "suspended"
-        ? employee.is_currently_suspended
-        : !employee.is_currently_suspended);
+      suspension.length === 0 ||
+      suspension.includes(
+        employee.is_currently_suspended ? "suspended" : "not_suspended",
+      );
+
+    const hasServiceRecord = !!employee.service_record_id;
+    const matchesServiceRecord =
+      serviceRecord.length === 0 ||
+      serviceRecord.includes(hasServiceRecord ? "with_service_record" : "no_service_record");
 
     return (
       matchesSearch &&
@@ -625,7 +626,8 @@ export default function EmployeesPage() {
       matchesStatus &&
       matchesPlaceOfAssignment &&
       matchesSex &&
-      matchesSuspension
+      matchesSuspension &&
+      matchesServiceRecord
     );
   });
 
@@ -700,7 +702,13 @@ export default function EmployeesPage() {
   const scopeEmployees = usingSelected ? selectedEmployees : sortedEmployees;
 
   const filtersActive = Boolean(
-    search || operatingUnit || status || placeOfAssignment || sex || suspension,
+    search ||
+      operatingUnit.length ||
+      status.length ||
+      placeOfAssignment.length ||
+      sex.length ||
+      suspension.length ||
+      serviceRecord.length,
   );
 
   // What the export will cover: the selected rows, the filtered view, or
@@ -1296,6 +1304,8 @@ export default function EmployeesPage() {
               setSex={setSex}
               suspension={suspension}
               setSuspension={setSuspension}
+              serviceRecord={serviceRecord}
+              setServiceRecord={setServiceRecord}
               operatingUnitOptions={operatingUnitOptions}
               statusOptions={statusOptions}
               placeOfAssignmentOptions={placeOfAssignmentOptions}
@@ -1424,6 +1434,7 @@ export default function EmployeesPage() {
             <ConfirmDialog
               open={showDeleteConfirm}
               title="Move this record to the Trash Bin?"
+              subject={employeeToDelete?.full_name}
               message={
                 employeeToDelete
                   ? `${employeeToDelete.full_name || "This record"} will be moved to the Trash Bin. You can restore it later, or delete it permanently from there.`
@@ -1457,6 +1468,7 @@ export default function EmployeesPage() {
             <ConfirmDialog
               open={showArchiveRowConfirm}
               title={`Archive ${employeeToArchive?.full_name ?? "employee"}?`}
+              subject={employeeToArchive?.full_name}
               message={
                 employeeToArchive
                   ? `${employeeToArchive.full_name} will be moved to the Archive. All information and service history are preserved, and the record can be restored to the active list at any time.`

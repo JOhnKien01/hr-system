@@ -20,6 +20,11 @@ testConnection();
 const server = require('./app');
 const { startContractSeparationScheduler } = require('./utils/contractSeparationJob');
 const { startMandatoryRetirementScheduler } = require('./utils/mandatoryRetirementJob');
+const { startBirthdayReminderScheduler } = require('./utils/birthdayNotificationJob');
+const { startOptionalRetirementNotificationScheduler } = require('./utils/optionalRetirementNotificationJob');
+const { startSuspensionEndNotificationScheduler } = require('./utils/suspensionEndNotificationJob');
+const { startContractEndNotificationScheduler } = require('./utils/contractEndNotificationJob');
+const hrMaintenanceService = require('./services/hrMaintenanceService');
 
 const PORT = process.env.PORT;
 
@@ -44,4 +49,13 @@ server.listen(PORT, "0.0.0.0", () => {
     // has arrived are archived and their open service record is closed.
     startContractSeparationScheduler();
     startMandatoryRetirementScheduler();
+    startBirthdayReminderScheduler();
+    startOptionalRetirementNotificationScheduler();
+    startSuspensionEndNotificationScheduler();
+    startContractEndNotificationScheduler();
+
+    // Run centralized maintenance service on startup
+    hrMaintenanceService.runAllChecks({ triggeredBy: 'startup' }).catch(err => {
+      console.error('Startup maintenance check failed:', err);
+    });
 });
