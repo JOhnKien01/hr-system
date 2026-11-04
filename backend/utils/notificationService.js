@@ -5,9 +5,12 @@ const log = createLogger('notifications');
 
 const NOTIFICATION_TYPES = {
   RETIREMENT: 'retirement',
+  OPTIONAL_RETIREMENT: 'optional_retirement',
   ARCHIVE: 'archive',
   CONTRACT_EXPIRATION: 'contract_expiration',
+  CONTRACT_ENDED: 'contract_ended',
   BIRTHDAY: 'birthday',
+  SUSPENSION_ENDED: 'suspension_ended',
   PERSONNEL_UPDATE: 'personnel_update',
   SYSTEM_MAINTENANCE: 'system_maintenance',
   SUCCESS: 'success',
@@ -27,6 +30,7 @@ async function createNotification({
   relatedRecordType = null,
   actionUrl = null,
   reason = null,
+  dedupKey = null,
   db = pool,
 } = {}) {
   if (!title || !description) {
@@ -36,8 +40,8 @@ async function createNotification({
   try {
     const [result] = await db.query(
       `INSERT INTO notifications 
-       (type, category, title, description, message, icon, related_personnel_id, related_record_id, related_record_type, action_url, reason)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (type, category, title, description, message, icon, related_personnel_id, related_record_id, related_record_type, action_url, reason, dedup_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         type,
         category,
@@ -50,10 +54,17 @@ async function createNotification({
         relatedRecordType,
         actionUrl,
         reason,
+        dedupKey,
       ]
     );
     return { notification_id: result.insertId };
   } catch (err) {
+    // Safety: a unique dedup_key guarantees a notification fires only once
+    // even under concurrent job runs / restarts. Treat a duplicate as a no-op.
+    if (err && (err.code === 'ER_DUP_ENTRY' || /Duplicate entry/i.test(err.message || ''))) {
+      log.info('create_notification_duplicate_prevented', { type, dedupKey });
+      return { notification_id: null, duplicate: true };
+    }
     log.error('create_notification_failed', { error: formatError(err), title });
     throw err;
   }
@@ -97,6 +108,16 @@ async function getUnreadCount(db = pool) {
   } catch (err) {
     log.error('get_unread_count_failed', { error: formatError(err) });
     return 0;
+  }
+}
+
+async function deleteNotification(notificationId, db = pool) {
+  try {
+    await db.query('DELETE FROM notifications WHERE notification_id = ?', [notificationId]);
+    return true;
+  } catch (err) {
+    log.error('delete_notification_failed', { error: formatError(err) });
+    throw err;
   }
 }
 
@@ -212,6 +233,7 @@ module.exports = {
   getUnreadCount,
   markAsRead,
   markAllAsRead,
+  deleteNotification,
   recordMaintenanceExecution,
   recordMaintenanceExecutionDetail,
   hasRecentExecution,

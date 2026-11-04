@@ -1,5 +1,5 @@
 const { createLogger, formatError } = require('../utils/logger');
-const { getNotifications, getUnreadCount, markAsRead, markAllAsRead } = require('../utils/notificationService');
+const { getNotifications, getUnreadCount, markAsRead, markAllAsRead, deleteNotification } = require('../utils/notificationService');
 const { pool } = require('../config/db');
 
 const log = createLogger('notification-controller');
@@ -13,25 +13,42 @@ exports.getAllNotifications = async (req, res) => {
     const notifications = await getNotifications({ limit, offset, unreadOnly });
     
     // Format for frontend
-    const formatted = notifications.map(notif => ({
-      id: notif.notification_id,
-      notification_id: notif.notification_id,
-      type: notif.type,
-      category: notif.category,
-      title: notif.title,
-      message: notif.description || notif.message,
-      description: notif.description,
-      time: formatTimeAgo(notif.created_at),
-      created_at: notif.created_at,
-      read: notif.is_read === 1,
-      is_read: notif.is_read === 1,
-      icon: notif.icon,
-      related_personnel_id: notif.related_personnel_id,
-      related_record_id: notif.related_record_id,
-      related_record_type: notif.related_record_type,
-      action_url: notif.action_url,
-      reason: notif.reason,
-    }));
+    const formatNotif = (notif) => {
+      let parsed = null;
+      if (notif.message) {
+        try {
+          if (typeof notif.message === 'string' && notif.message.trim().startsWith('{')) {
+            parsed = JSON.parse(notif.message);
+          }
+        } catch (e) {
+          parsed = null;
+        }
+      }
+      return {
+        id: notif.notification_id,
+        notification_id: notif.notification_id,
+        type: notif.type,
+        category: notif.category,
+        title: notif.title,
+        message: notif.description || notif.message,
+        description: notif.description,
+        time: formatTimeAgo(notif.created_at),
+        created_at: notif.created_at,
+        read: notif.is_read === 1,
+        is_read: notif.is_read === 1,
+        icon: notif.icon,
+        related_personnel_id: notif.related_personnel_id,
+        related_record_id: notif.related_record_id,
+        related_record_type: notif.related_record_type,
+        action_url: notif.action_url,
+        reason: notif.reason,
+        data: parsed,
+        personnel: parsed?.personnel || null,
+        personnelCount: parsed?.count || null,
+      };
+    };
+    
+    const formatted = notifications.map(formatNotif);
     
     res.json({ notifications: formatted, success: true });
   } catch (err) {
@@ -67,6 +84,17 @@ exports.markAllNotificationsAsRead = async (req, res) => {
     res.json({ success: true, message: 'All notifications marked as read' });
   } catch (err) {
     log.error('mark_all_notifications_read_failed', { error: formatError(err) });
+    res.status(500).json({ error: err.message, success: false });
+  }
+};
+
+exports.deleteNotification = async (req, res) => {
+  try {
+    const { id } = req.params;
+    await deleteNotification(id);
+    res.json({ success: true, message: 'Notification deleted' });
+  } catch (err) {
+    log.error('delete_notification_failed', { error: formatError(err) });
     res.status(500).json({ error: err.message, success: false });
   }
 };

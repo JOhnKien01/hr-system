@@ -425,15 +425,26 @@ async function processExpiredContracts({ db = pool, now = new Date(), logger = l
     }
 
     try {
+      const preview = summary.employees.slice(0, 3).map(p => p.full_name).filter(Boolean).join(', ');
+      const more = summary.employees.length > 3 ? ` and ${summary.employees.length - 3} more` : '';
+      const names = `${preview}${more}`.trim();
+      const description = summary.employees.length === 1
+        ? `${summary.employees[0].full_name}'s contract reached its expiration date and was updated.`
+        : `${names}' contracts reached their expiration dates and were updated.`;
       await createNotification({
         type: NOTIFICATION_TYPES.CONTRACT_EXPIRATION,
         category: 'automatic_hr',
         title: 'Contract Expiration',
-        description: `${summary.separated} contract${summary.separated > 1 ? 's' : ''} ha${summary.separated > 1 ? 've' : 's'} reached its expiration date and its status was updated.`,
+        description: description,
+        message: JSON.stringify({
+          count: summary.separated,
+          personnel: summary.employees.map(p => ({ personnel_id: p.employee_id, full_name: p.full_name }))
+        }),
         icon: 'FileClock',
         relatedRecordType: 'maintenance',
         relatedRecordId: executionId,
         reason: 'Expired contracts processed',
+        dedupKey: `${NOTIFICATION_TYPES.CONTRACT_EXPIRATION}:${today}`,
         db,
       });
     } catch (notifErr) {

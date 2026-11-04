@@ -108,7 +108,9 @@ function wrapQuery(fn) {
       })
       .catch((err) => {
         const durationMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
-        dbErrLog.error('query_failed', {
+        const isDup = err && (err.code === 'ER_DUP_ENTRY' || /Duplicate entry/i.test(err.message || ''));
+        const logFn = isDup ? dbLog.debug : dbErrLog.error;
+        logFn(isDup ? 'query_duplicate_key' : 'query_failed', {
           ...summary,
           durationMs: Math.round(durationMs * 10) / 10,
           error: formatError(err),

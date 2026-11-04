@@ -1,7 +1,11 @@
+const { pool } = require('../config/db');
 const { createLogger, formatError } = require('../utils/logger');
 const { processMandatoryRetirements } = require('../utils/mandatoryRetirementJob');
 const { processExpiredContracts } = require('../utils/contractSeparationJob');
 const { processBirthdayReminders } = require('../utils/birthdayNotificationJob');
+const { processOptionalRetirementNotifications } = require('../utils/optionalRetirementNotificationJob');
+const { processSuspensionEndNotifications } = require('../utils/suspensionEndNotificationJob');
+const { processContractEndNotifications } = require('../utils/contractEndNotificationJob');
 const { recordMaintenanceExecution } = require('../utils/notificationService');
 const crypto = require('crypto');
 
@@ -13,7 +17,7 @@ class HRMaintenanceService {
     this.executions = [];
   }
 
-  async runAllChecks({ triggeredBy = 'system', db = null } = {}) {
+  async runAllChecks({ triggeredBy = 'system', db = pool } = {}) {
     if (this.running) {
       log.debug('hr_maintenance_already_running');
       return { status: 'skipped', reason: 'already_running' };
@@ -28,7 +32,10 @@ class HRMaintenanceService {
       triggeredBy,
       retirement: null,
       contracts: null,
+      contractEnds: null,
       birthdays: null,
+      optionalRetirement: null,
+      suspensionEnds: null,
       errors: [],
     };
 
@@ -61,10 +68,31 @@ class HRMaintenanceService {
       }
 
       try {
+        results.contractEnds = await processContractEndNotifications({ db });
+      } catch (err) {
+        results.errors.push({ type: 'contractEnds', error: formatError(err) });
+        log.error('centralized_contract_ends_failed', { error: formatError(err) });
+      }
+
+      try {
         results.birthdays = await processBirthdayReminders({ db });
       } catch (err) {
         results.errors.push({ type: 'birthdays', error: formatError(err) });
         log.error('centralized_birthdays_failed', { error: formatError(err) });
+      }
+
+      try {
+        results.optionalRetirement = await processOptionalRetirementNotifications({ db });
+      } catch (err) {
+        results.errors.push({ type: 'optionalRetirement', error: formatError(err) });
+        log.error('centralized_optional_retirement_failed', { error: formatError(err) });
+      }
+
+      try {
+        results.suspensionEnds = await processSuspensionEndNotifications({ db });
+      } catch (err) {
+        results.errors.push({ type: 'suspensionEnds', error: formatError(err) });
+        log.error('centralized_suspension_end_failed', { error: formatError(err) });
       }
 
       results.completedAt = new Date();

@@ -1,14 +1,10 @@
 import { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import { cleanDisplayLabel } from "../utils/display";
 
 import "../styles/components/Sorting.css";
 
-// Lightweight custom dropdown for toolbar filters — a styled trigger button
-// plus a fully custom (non-native) options list, so it can actually be
-// rounded/themed, unlike a native <select>'s popup.
-// options: array of { value, label }
-// allLabel: text for the "no filter" item (defaults to the trigger label)
 export default function FilterDropdown({
   label,
   value,
@@ -16,16 +12,19 @@ export default function FilterDropdown({
   options = [],
   scrollOnOpen = false,
   allLabel,
+  portal = false,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef(null);
-
-  const selected = options.find((o) => String(o.value) === String(value));
-  const displayText = selected ? cleanDisplayLabel(selected.label) : label;
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const [menuStyle, setMenuStyle] = useState({});
 
   useEffect(() => {
     function handleClickOutside(e) {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+      const inWrapper = wrapperRef.current && wrapperRef.current.contains(e.target);
+      const inMenu = menuRef.current && menuRef.current.contains(e.target);
+      if (!inWrapper && !inMenu) {
         setIsOpen(false);
       }
     }
@@ -33,22 +32,62 @@ export default function FilterDropdown({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Bring the open menu into view when it would otherwise be cut off by the
-  // viewport — used by the retirement year filter.
   useEffect(() => {
     if (!isOpen || !scrollOnOpen) return;
     wrapperRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [isOpen, scrollOnOpen]);
+
+  useEffect(() => {
+    if (!portal || !isOpen || !triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const menuHeight = 240;
+    const spaceBelow = vh - rect.bottom;
+    const top = spaceBelow >= menuHeight || spaceBelow >= rect.top
+      ? rect.bottom + 4
+      : Math.max(8, rect.top - menuHeight - 4);
+    setMenuStyle({
+      position: "fixed",
+      top: `${top}px`,
+      left: `${rect.left}px`,
+      width: `${rect.width}px`,
+      zIndex: 1000,
+    });
+  }, [portal, isOpen]);
 
   const handleSelect = (optionValue) => {
     onChange(optionValue);
     setIsOpen(false);
   };
 
+  const selected = options.find((o) => String(o.value) === String(value));
+  const displayText = selected ? cleanDisplayLabel(selected.label) : label;
+
+  const menu = (
+    <ul className="filter-dropdown-list">
+      <li
+        className={`filter-dropdown-option${!value ? " selected" : ""}`}
+        onClick={() => handleSelect("")}
+      >
+        {allLabel ?? label}
+      </li>
+      {options.map((opt) => (
+        <li
+          key={opt.value}
+          className={`filter-dropdown-option${String(opt.value) === String(value) ? " selected" : ""}`}
+          onClick={() => handleSelect(opt.value)}
+        >
+          {cleanDisplayLabel(opt.label)}
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <div className="filter-dropdown" ref={wrapperRef}>
       <button
         type="button"
+        ref={triggerRef}
         className={`filter-dropdown-trigger${value ? " has-value" : ""}`}
         onClick={() => setIsOpen((prev) => !prev)}
       >
@@ -56,29 +95,17 @@ export default function FilterDropdown({
         <ChevronDown size={16} className={`filter-dropdown-chevron${isOpen ? " open" : ""}`} />
       </button>
 
-      {isOpen && (
+      {isOpen && !portal && (
         <div className="filter-dropdown-menu">
-          {/* Outer box owns the border/radius/clip; the inner list is the
-              single scroll container, so its scrollbar stays inside the
-              rounded dropdown instead of riding its outer edge. */}
-          <ul className="filter-dropdown-list">
-            <li
-              className={`filter-dropdown-option${!value ? " selected" : ""}`}
-              onClick={() => handleSelect("")}
-            >
-              {allLabel ?? label}
-            </li>
-            {options.map((opt) => (
-              <li
-                key={opt.value}
-                className={`filter-dropdown-option${String(opt.value) === String(value) ? " selected" : ""}`}
-                onClick={() => handleSelect(opt.value)}
-              >
-                {cleanDisplayLabel(opt.label)}
-              </li>
-            ))}
-          </ul>
+          {menu}
         </div>
+      )}
+
+      {isOpen && portal && createPortal(
+        <div ref={menuRef} className="filter-dropdown-menu filter-dropdown-menu--portal" style={menuStyle}>
+          {menu}
+        </div>,
+        document.body
       )}
     </div>
   );
