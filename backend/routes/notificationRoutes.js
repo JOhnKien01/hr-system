@@ -10,5 +10,6 @@ router.get('/notifications/unread-count', notificationController.getUnreadNotifi
 router.put('/notifications/:id/read', notificationController.markNotificationAsRead);
 router.put('/notifications/mark-all-read', notificationController.markAllNotificationsAsRead);
 router.post('/notifications/maintenance/trigger', notificationController.triggerMaintenance);
+router.delete('/notifications/:id', notificationController.deleteNotification);
 
 module.exports = router;

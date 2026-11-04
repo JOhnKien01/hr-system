@@ -60,6 +60,18 @@
   font-weight: var(--font-weight-bold);
 }
 
+.confirm-subject {
+  margin: 0 0 8px;
+
+  font-size: var(--font-size-body);
+
+  font-weight: var(--font-weight-semibold, 600);
+
+  color: var(--text-primary);
+
+  line-height: 1.4;
+}
+
 .confirm-message {
   margin: 0 0 20px;
   font-size: var(--font-size-body);

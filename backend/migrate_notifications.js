@@ -58,16 +58,33 @@ async function migrate() {
           reason VARCHAR(255) NULL,
           is_read TINYINT(1) NOT NULL DEFAULT 0,
           read_at TIMESTAMP NULL,
+          dedup_key VARCHAR(100) NULL,
           created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
           INDEX idx_notifications_created (created_at),
           INDEX idx_notifications_read (is_read),
           INDEX idx_notifications_type (type),
           INDEX idx_notifications_personnel (related_personnel_id),
+          UNIQUE KEY uq_notifications_dedup_key (dedup_key),
           CONSTRAINT fk_notifications_personnel FOREIGN KEY (related_personnel_id) REFERENCES personnel(personnel_id) ON DELETE SET NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
       console.log('Created table: notifications');
     } else {
+      // Notification archive was removed — drop the flag if an earlier migration added it.
+      const hasArchiveColumn = await columnExists(conn, 'notifications', 'is_archived');
+      if (hasArchiveColumn) {
+        await conn.query(`ALTER TABLE notifications DROP COLUMN is_archived`);
+      }
+      // Safety: per-(type,date) dedup key so a notification can only fire once
+      // even under concurrent runs / restarts.
+      const hasDedupKey = await columnExists(conn, 'notifications', 'dedup_key');
+      if (!hasDedupKey) {
+        await conn.query(`ALTER TABLE notifications ADD COLUMN dedup_key VARCHAR(100) NULL`);
+      }
+      const hasDedupIndex = await indexExists(conn, 'notifications', 'uq_notifications_dedup_key');
+      if (!hasDedupIndex) {
+        await conn.query(`ALTER TABLE notifications ADD UNIQUE KEY uq_notifications_dedup_key (dedup_key)`);
+      }
       console.log('Table notifications already exists');
     }
 

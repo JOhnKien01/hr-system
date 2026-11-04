@@ -20,15 +20,14 @@ import {
   CheckCircle,
   AlertTriangle,
   XCircle,
-  ChevronRight,
 } from "lucide-react";
 
 import dotrLogo from "../assets/Dotr_logo.png";
 import AutoRefreshIndicator from "./AutoRefreshIndicator";
-import { getDashboardStats } from "../api/employeeApi";
 import { logout } from "../api/authApi";
 import { useAccountDisplay } from "../context/account";
-import { getNotifications, getUnreadNotificationCount, markNotificationAsRead, markAllNotificationsAsRead } from "../api/notificationApi";
+import { getNotifications, getUnreadNotificationCount, markNotificationAsRead, markAllNotificationsAsRead, deleteNotification } from "../api/notificationApi";
+import { showDelete, showError } from "../utils/toast";
 
 import "../styles/components/Navbar.css";
 import { useTheme } from "../context/ThemeContext.jsx";
@@ -158,37 +157,7 @@ export default function Navbar() {
   const [activeTab, setActiveTab] = useState('all'); // all, unread, read
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationsError, setNotificationsError] = useState(null);
-
-  const [birthdayAlerts, setBirthdayAlerts] = useState([]);
-  const [birthdayNotificationStates, setBirthdayNotificationStates] =
-    useState(readBirthdayNotificationStates);
-  const [birthdayNotificationError, setBirthdayNotificationError] =
-    useState(null);
-
-  const loadBirthdayAlerts = useCallback(async (isCancelled = () => false) => {
-    try {
-      const dashboardStats = await getDashboardStats();
-      if (!Array.isArray(dashboardStats.upcomingBirthdays)) {
-        throw new Error("Dashboard response did not include upcoming birthdays.");
-      }
-
-      const alerts = dashboardStats.upcomingBirthdays
-        .map((birthday) => {
-          const countdown = getBirthdayCountdown(birthday.date);
-          return countdown && countdown.daysUntil <= 3
-            ? { ...birthday, ...countdown }
-            : null;
-        })
-        .filter(Boolean);
-
-      if (isCancelled()) return;
-      setBirthdayAlerts(alerts);
-      setBirthdayNotificationError(null);
-    } catch (error) {
-      console.error("Failed to load birthday notifications:", error);
-      if (!isCancelled()) setBirthdayNotificationError(error);
-    }
-  }, []);
+  const [confirmDeleteNotificationId, setConfirmDeleteNotificationId] = useState(null);
 
   const loadBackendNotifications = useCallback(async () => {
     try {
@@ -215,27 +184,20 @@ export default function Navbar() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    const load = () => loadBirthdayAlerts(() => cancelled);
-    const loadWhenVisible = () => {
-      if (document.visibilityState === "visible") load();
-    };
-
-    load();
     loadBackendNotifications();
-    const refreshTimer = window.setInterval(load, 60 * 60 * 1000);
     const notifRefreshTimer = window.setInterval(loadBackendNotifications, 5 * 60 * 1000);
-    window.addEventListener("focus", load);
+    window.addEventListener("focus", loadBackendNotifications);
+    const loadWhenVisible = () => {
+      if (document.visibilityState === "visible") loadBackendNotifications();
+    };
     document.addEventListener("visibilitychange", loadWhenVisible);
 
     return () => {
-      cancelled = true;
-      window.clearInterval(refreshTimer);
       window.clearInterval(notifRefreshTimer);
-      window.removeEventListener("focus", load);
+      window.removeEventListener("focus", loadBackendNotifications);
       document.removeEventListener("visibilitychange", loadWhenVisible);
     };
-  }, [loadBirthdayAlerts, loadBackendNotifications]);
+  }, [loadBackendNotifications]);
 
   const getNotificationIcon = (type, icon) => {
     if (icon === 'Archive' || type === 'archive' || type === 'retirement') return <Archive size={18} />;
@@ -249,37 +211,7 @@ export default function Navbar() {
     return <Bell size={18} />;
   };
 
-  const liveBirthdayNotifications = birthdayAlerts
-    .map((birthday) => {
-      const id = `birthday-${birthday.id}-${birthday.birthdayYear}`;
-      const status = birthdayNotificationStates[id] || {};
-      const timeLabel =
-        birthday.daysUntil === 0
-          ? "Today"
-          : birthday.daysUntil === 1
-            ? "Tomorrow"
-            : `In ${birthday.daysUntil} days`;
-      const birthdayDate =
-        birthday.daysUntil === 0
-          ? "today"
-          : birthday.daysUntil === 1
-            ? "tomorrow"
-            : `in ${birthday.daysUntil} days`;
-
-      return {
-        id,
-        title: "Upcoming Birthday",
-        message: `${birthday.name}'s birthday is ${birthdayDate} (${birthday.date}).`,
-        description: `${birthday.name}'s birthday is ${birthdayDate} (${birthday.date}).`,
-        time: timeLabel,
-        type: "birthday",
-        read: Boolean(status.read),
-        dismissed: Boolean(status.dismissed),
-        icon: <Cake size={18} />,
-        source: 'birthday',
-      };
-    })
-    .filter((notification) => !notification.dismissed);
+  const liveBirthdayNotifications = [];
 
   const formattedBackendNotifications = backendNotifications.map((notif) => ({
     id: notif.id || notif.notification_id,
@@ -289,12 +221,15 @@ export default function Navbar() {
     time: notif.time || formatTimeAgo(notif.created_at),
     type: notif.type || notif.category,
     read: notif.read || notif.is_read,
+    is_read: notif.is_read,
     icon: getNotificationIcon(notif.type || notif.category, notif.icon),
     source: 'backend',
     related_personnel_id: notif.related_personnel_id,
     related_record_id: notif.related_record_id,
     related_record_type: notif.related_record_type,
     action_url: notif.action_url,
+    personnel: notif.personnel || notif.data?.personnel || null,
+    personnelCount: notif.personnelCount || notif.data?.count || null,
   }));
 
   const visibleNotifications = [
@@ -344,23 +279,6 @@ export default function Navbar() {
   // =========================================================
   // COUNT UNREAD NOTIFICATIONS
   // =========================================================
-
-  const unreadCount = visibleNotifications.filter(
-    (notification) => !notification.read
-  ).length;
-
-  const updateBirthdayNotificationState = (id, updates) => {
-    const nextStates = {
-      ...birthdayNotificationStates,
-      [id]: {
-        ...(birthdayNotificationStates[id] || {}),
-        ...updates,
-      },
-    };
-
-    setBirthdayNotificationStates(nextStates);
-    persistBirthdayNotificationStates(nextStates);
-  };
 
   // =========================================================
   // TOGGLE NOTIFICATIONS
@@ -416,9 +334,6 @@ export default function Navbar() {
   // =========================================================
 
   const markAsRead = async (id) => {
-    const isBirthdayNotification = liveBirthdayNotifications.some(
-      (notification) => notification.id === id,
-    );
     const isBackendNotification = backendNotifications.some(
       (notification) => (notification.id || notification.notification_id) == id,
     );
@@ -447,10 +362,6 @@ export default function Navbar() {
             : notification
         )
     );
-
-    if (isBirthdayNotification) {
-      updateBirthdayNotificationState(id, { read: true });
-    }
 
     if (isBackendNotification) {
       try {
@@ -484,23 +395,53 @@ export default function Navbar() {
         }))
     );
 
-    if (liveBirthdayNotifications.length > 0) {
-      const nextStates = { ...birthdayNotificationStates };
-      liveBirthdayNotifications.forEach(({ id }) => {
-        nextStates[id] = {
-          ...(nextStates[id] || {}),
-          read: true,
-        };
-      });
-      setBirthdayNotificationStates(nextStates);
-      persistBirthdayNotificationStates(nextStates);
-    }
-
     try {
       await markAllNotificationsAsRead();
       setUnreadBackendCount(0);
     } catch (error) {
       console.error("Failed to mark all notifications as read:", error);
+    }
+  };
+
+  // =========================================================
+  // DELETE NOTIFICATION (with inline two-step confirmation)
+  // =========================================================
+
+  const requestDeleteNotification = (id) => {
+    setConfirmDeleteNotificationId(id);
+  };
+
+  const deleteNotificationById = async (notificationId) => {
+    setConfirmDeleteNotificationId(null);
+
+    setNotifications(
+      (previousNotifications) =>
+        previousNotifications.filter(
+          (notification) => notification.id !== notificationId
+        )
+    );
+
+    setBackendNotifications(
+      (previousNotifications) =>
+        previousNotifications.filter(
+          (notification) =>
+            (notification.id || notification.notification_id) != notificationId
+        )
+    );
+
+    const removed = backendNotifications.find(
+      (notification) => (notification.id || notification.notification_id) === notificationId
+    );
+    if (removed && removed.is_read !== 1) {
+      setUnreadBackendCount((previous) => Math.max(0, previous - 1));
+    }
+
+    try {
+      await deleteNotification(notificationId);
+      showDelete("Notification deleted");
+    } catch (error) {
+      console.error("Failed to delete notification:", error);
+      showError("Failed to delete notification");
     }
   };
 
@@ -514,55 +455,73 @@ export default function Navbar() {
     // Navigate based on notification type
     try {
       if (notification.type === 'birthday' || notification.source === 'birthday') {
-        // Stay on current page or could navigate to dashboard
+        if (notification.related_personnel_id) {
+          setIsNotificationOpen(false);
+          navigate(`/employee/${notification.related_personnel_id}`, { state: { tab: notification.type === 'suspension_ended' ? 'suspension' : 'personal' } });
+          return;
+        }
+        if (notification.personnel && Array.isArray(notification.personnel) && notification.personnel.length === 1 && notification.personnel[0]?.personnel_id) {
+          setIsNotificationOpen(false);
+          navigate(`/employee/${notification.personnel[0].personnel_id}`, { state: { tab: notification.type === 'suspension_ended' ? 'suspension' : 'personal' } });
+          return;
+        }
         setIsNotificationOpen(false);
         return;
       }
-      if (notification.type === 'archive' || notification.type === 'retirement') {
+      if (notification.type === 'optional_retirement') {
+        if (notification.personnel && Array.isArray(notification.personnel) && notification.personnel.length === 1 && notification.personnel[0]?.personnel_id) {
+          setIsNotificationOpen(false);
+          navigate(`/employee/${notification.personnel[0].personnel_id}`);
+          return;
+        }
+        setIsNotificationOpen(false);
+        navigate('/employees', { state: { filter: 'optional_retirement' } });
+        return;
+      }
+      if (notification.type === 'retirement' || notification.type === 'archive') {
+        if (notification.related_personnel_id) {
+          setIsNotificationOpen(false);
+          navigate(`/employee/${notification.related_personnel_id}`, { state: { tab: 'personal' } });
+          return;
+        }
+        if (notification.personnel && Array.isArray(notification.personnel) && notification.personnel[0]?.personnel_id) {
+          setIsNotificationOpen(false);
+          navigate(`/employee/${notification.personnel[0].personnel_id}`, { state: { tab: 'personal' } });
+          return;
+        }
         setIsNotificationOpen(false);
         navigate('/employees/state/archived');
         return;
       }
-      if (notification.type === 'contract_expiration') {
+      if (notification.type === 'contract_expiration' || notification.type === 'contract_ended') {
         setIsNotificationOpen(false);
-        navigate('/employees/contract');
+        navigate('/contract-of-service');
+        return;
+      }
+      if (notification.type === 'suspension_ended') {
+        if (notification.related_personnel_id) {
+          setIsNotificationOpen(false);
+          navigate(`/employee/${notification.related_personnel_id}`, { state: { tab: 'suspension' } });
+          return;
+        }
+        if (notification.personnel && Array.isArray(notification.personnel) && notification.personnel[0]?.personnel_id) {
+          setIsNotificationOpen(false);
+          navigate(`/employee/${notification.personnel[0].personnel_id}`, { state: { tab: 'suspension' } });
+          return;
+        }
+        setIsNotificationOpen(false);
+        navigate('/employees');
         return;
       }
       if (notification.related_personnel_id) {
         setIsNotificationOpen(false);
-        navigate(`/employees/${notification.related_personnel_id}`);
+        navigate(`/employee/${notification.related_personnel_id}`, { state: { tab: 'personal' } });
         return;
       }
     } catch (e) {
       console.error('Navigation failed:', e);
     }
     setIsNotificationOpen(false);
-  };
-
-  // =========================================================
-  // REMOVE NOTIFICATION
-  // =========================================================
-
-  const removeNotification = (id) => {
-    setNotifications(
-      (previousNotifications) =>
-        previousNotifications.filter(
-          (notification) =>
-            notification.id !== id
-        )
-    );
-
-    setBackendNotifications(
-      (previousNotifications) =>
-        previousNotifications.filter(
-          (notification) =>
-            (notification.id || notification.notification_id) != id
-        )
-    );
-
-    if (liveBirthdayNotifications.some((notification) => notification.id === id)) {
-      updateBirthdayNotificationState(id, { dismissed: true });
-    }
   };
 
   // =========================================================
@@ -1031,15 +990,6 @@ export default function Navbar() {
 
         <div className="notification-list">
 
-          {birthdayNotificationError && (
-            <div className="notification-load-error" role="alert">
-              Couldn't load upcoming birthday notifications:{" "}
-              {birthdayNotificationError.message}
-              <button type="button" onClick={() => { loadBirthdayAlerts(); loadBackendNotifications(); }}>
-                Retry
-              </button>
-            </div>
-          )}
           {notificationsError && (
             <div className="notification-load-error" role="alert">
               Couldn't load notifications:{" "}
@@ -1056,12 +1006,20 @@ export default function Navbar() {
 
                 <div
                   key={notification.id}
+                  role="button"
+                  tabIndex={0}
                   className={`notification-item ${
                     !notification.read
                       ? "notification-unread"
                       : ""
                   }`}
                   onClick={() => handleNotificationClick(notification)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      handleNotificationClick(notification);
+                    }
+                  }}
                 >
 
                   {!notification.read && (
@@ -1092,11 +1050,48 @@ export default function Navbar() {
                       {notification.description || notification.message}
                     </p>
 
+                    {(notification.type === 'optional_retirement' || notification.type === 'birthday' || notification.type === 'retirement' || notification.type === 'archive' || notification.type === 'suspension_ended' || notification.type === 'contract_ended' || notification.type === 'contract_expiration') && notification.personnel && Array.isArray(notification.personnel) && notification.personnel.length > 0 && (
+                      <div className="notification-personnel-list" style={{ marginBottom: '8px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        {notification.personnel.slice(0, 3).map((person, idx) => (
+                          <button
+                            key={person.personnel_id || idx}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              markAsRead(notification.id);
+                              setIsNotificationOpen(false);
+                              if (person.personnel_id) {
+                                const tab = notification.type === 'suspension_ended' ? 'suspension' : 'personal';
+                                navigate(`/employee/${person.personnel_id}`, { state: { tab } });
+                              }
+                            }}
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              padding: '2px 0',
+                              textAlign: 'left',
+                              color: 'var(--primary-color)',
+                              fontSize: '12px',
+                              fontWeight: '600',
+                              cursor: 'pointer',
+                              textDecoration: 'none'
+                            }}
+                          >
+                            {person.full_name}
+                          </button>
+                        ))}
+                        {notification.personnel.length > 3 && (
+                          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                            +{notification.personnel.length - 3} more
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     <div className="notification-meta">
                       <span className="notification-time">
                         {notification.time}
                       </span>
-                      <ChevronRight size={14} className="notification-chevron" />
                     </div>
 
                   </div>
@@ -1120,19 +1115,33 @@ export default function Navbar() {
                     </button>
                   )}
 
-                  {/* REMOVE */}
+                  {/* DELETE (two-step confirmation) */}
 
                   <button
                     type="button"
-                    className="remove-notification-button"
+                    className={`notification-action-button notification-delete-button ${
+                      confirmDeleteNotificationId === notification.id
+                        ? "notification-delete-confirm"
+                        : ""
+                    }`}
                     onClick={(event) => {
                       event.stopPropagation();
 
-                      removeNotification(
-                        notification.id
-                      );
+                      if (confirmDeleteNotificationId === notification.id) {
+                        deleteNotificationById(
+                          notification.id
+                        );
+                      } else {
+                        requestDeleteNotification(
+                          notification.id
+                        );
+                      }
                     }}
-                    title="Remove notification"
+                    title={
+                      confirmDeleteNotificationId === notification.id
+                        ? "Click again to confirm permanent delete"
+                        : "Delete notification"
+                    }
                   >
                     <X size={14} />
                   </button>
@@ -1148,11 +1157,17 @@ export default function Navbar() {
               <Bell size={30} strokeWidth={1.4} />
 
               <h4>
-                {activeTab === 'unread' ? 'No unread notifications' : activeTab === 'read' ? 'No read notifications' : 'No notifications'}
+                {activeTab === 'unread'
+                  ? 'No unread notifications'
+                  : activeTab === 'read'
+                  ? 'No read notifications'
+                  : 'No notifications'}
               </h4>
 
               <p>
-                {activeTab === 'all' ? "You're all caught up." : "Nothing to see here."}
+                {activeTab === 'all'
+                  ? "You're all caught up."
+                  : 'Nothing to see here.'}
               </p>
 
             </div>

@@ -366,17 +366,32 @@ async function processMandatoryRetirements({ db = pool, now = new Date(), logger
     }
   }
 
-  if (summary.retired > 0) {
+  const retiredToday = summary.employees.filter(
+    (person) => person.retirement_effective_date === today
+  );
+
+  if (retiredToday.length > 0) {
     try {
+      const preview = retiredToday.slice(0, 3).map(p => p.full_name).filter(Boolean).join(', ');
+      const more = retiredToday.length > 3 ? ` and ${retiredToday.length - 3} more` : '';
+      const names = `${preview}${more}`.trim();
+      const description = retiredToday.length === 1
+        ? `${retiredToday[0].full_name} was automatically archived due to mandatory retirement today.`
+        : `${names} were automatically archived due to mandatory retirement today.`;
       await createNotification({
         type: NOTIFICATION_TYPES.ARCHIVE,
         category: 'automatic_hr',
         title: 'Automatic Personnel Archiving',
-        description: `${summary.retired} personnel were automatically archived due to mandatory retirement.`,
+        description: description,
+        message: JSON.stringify({
+          count: retiredToday.length,
+          personnel: retiredToday.map(p => ({ personnel_id: p.employee_id, full_name: p.full_name }))
+        }),
         icon: 'Archive',
         relatedRecordType: 'maintenance',
         relatedRecordId: executionId,
         reason: 'Mandatory retirement processing',
+        dedupKey: `${NOTIFICATION_TYPES.ARCHIVE}:${today}`,
         db,
       });
     } catch (notifErr) {

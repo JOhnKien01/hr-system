@@ -43,6 +43,7 @@ export default function ConfirmDialog({
   open,
   title = "Are you sure?",
   message,
+  subject,
   confirmLabel = "Delete",
   cancelLabel = "Cancel",
   danger = true,
@@ -117,6 +118,10 @@ export default function ConfirmDialog({
             {title}
           </h3>
         </div>
+
+        {subject && (
+          <p className="confirm-subject">{subject}</p>
+        )}
 
         {message && <p className="confirm-message">{message}</p>}
 

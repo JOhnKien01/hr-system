@@ -920,6 +920,7 @@ export default function ArchivePage() {
       <ConfirmDialog
         open={Boolean(recordToTrash)}
         title="Move record to Trash?"
+        subject={recordToTrash?.full_name}
         message={
           recordToTrash
             ? "Are you sure you want to move this archived record to Trash Bin? You can manage the record from Trash Bin afterward."
