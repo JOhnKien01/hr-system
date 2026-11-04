@@ -1,6 +1,20 @@
 /* ==========================================
    CONTRACT SERVICE TOOLBAR
+
+   Control heights, padding, borders and radii match the
+   Plantilla Employees toolbar (components/EmployeeToolbar.css
+   and components/Sorting.css).
 ========================================== */
+
+.contract-service-toolbar-wrapper {
+    display: flex;
+    flex-direction: column;
+
+    flex: 0 0 auto;
+
+    gap: 10px;
+    margin-bottom: 16px;
+}
 
 .contract-service-toolbar {
     width: 100%;
@@ -11,20 +25,9 @@
 
     gap: 12px;
 
-    margin-bottom: 18px;
+    margin-bottom: 0;
 
     font-family: var(--font-family-base);
-}
-
-.contract-service-toolbar-wrapper {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-bottom: 16px;
-}
-
-.contract-service-toolbar-wrapper .contract-service-toolbar {
-    margin-bottom: 0;
 }
 
 
@@ -35,332 +38,194 @@
 .contract-service-search {
     position: relative;
 
-    flex: 1 1 280px;
+    flex: 1;
     min-width: 200px;
-
-    height: 48px;
 
     display: flex;
     align-items: center;
 }
 
-
-/* ==========================================
-   SEARCH ICON
-========================================== */
-
-.contract-service-search-icon {
-    position: absolute;
-
-    left: 17px;
-
-    color: var(--text-muted);
-
-    pointer-events: none;
-}
-
-
-/* ==========================================
-   SEARCH INPUT
-========================================== */
-
 .contract-service-search-input {
     width: 100%;
-    height: 100%;
 
-    padding: 0 44px 0 43px;
+    padding: 10px 14px;
 
-    border: none;
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+
     outline: none;
 
-    background: transparent;
-
+    background: var(--input-bg);
     color: var(--text-primary);
 
     font-family: var(--font-family-base);
     font-size: var(--font-size-control);
 
-    border-radius: 24px;
+    transition:
+        background 0.3s ease,
+        color 0.3s ease,
+        border-color 0.3s ease,
+        box-shadow 0.3s ease;
 }
 
 .contract-service-search-input::placeholder {
-    color: var(--input-placeholder);
-
+    color: var(--text-muted);
     opacity: 1;
 }
 
+.contract-service-search-input:focus {
+    border-color: var(--primary-color);
 
-/* ==========================================
-   CLEAR SEARCH
-========================================== */
-
-.contract-service-search-clear {
-    position: absolute;
-
-    right: 13px;
-
-    width: 28px;
-    height: 28px;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    border: none;
-
-    background: transparent;
-
-    color: var(--text-muted);
-
-    cursor: pointer;
-
-    border-radius: 50%;
-}
-
-.contract-service-search-clear:hover {
-    background: var(--bg-hover);
-
-    color: var(--text-primary);
+    box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 
 /* ==========================================
-   FILTER
+   FILTER WRAPPER
 ========================================== */
 
 .contract-service-filter {
     position: relative;
 
-    flex: 0 1 180px;
-    min-width: 140px;
+    flex: 0 1 auto;
+    min-width: 160px;
 
-    height: 48px;
-
-    background: var(--bg-secondary);
-
-    border: 1px solid var(--border-color);
-
-    border-radius: 24px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
 
     overflow: visible;
-
-    transition:
-        background 0.2s ease,
-        border-color 0.2s ease,
-        box-shadow 0.2s ease;
-}
-
-.contract-service-filter:focus-within {
-    border-color: var(--border-color);
-
-    box-shadow:
-        0 0 0 3px var(--focus-ring);
-}
-
-.contract-service-sex-filter {
-    flex-basis: 160px;
-}
-
-.contract-service-status-filter {
-    flex-basis: 210px;
-}
-
-.contract-service-expiration-filter {
-    flex-basis: 200px;
 }
 
 .contract-service-filter .filter-dropdown,
 .contract-service-filter .filter-dropdown-trigger {
     width: 100%;
     min-width: 0;
-    height: 48px;
     box-sizing: border-box;
 }
 
 .contract-service-filter .filter-dropdown-trigger {
-    border: 0;
-    border-radius: 24px;
-    background: transparent;
-    font-size: 14px;
-}
+    padding: 10px 14px;
 
-.contract-service-filter::after {
-    display: none;
-}
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
 
+    background-color: var(--bg-secondary);
+    color: var(--text-secondary);
 
-/* ==========================================
-   SELECT
-========================================== */
+    font-size: var(--font-size-control);
 
-.contract-service-filter select {
-    width: 100%;
-    height: 100%;
-
-    padding: 0 42px 0 18px;
-
+    /* These filters are custom button dropdowns, so the Lucide chevron in
+       FilterDropdown is the only indicator. Resetting appearance and any
+       background artwork keeps the browser from drawing a second, native
+       arrow beside it if a control is ever rendered as a native select. */
     appearance: none;
     -webkit-appearance: none;
-
-    border: none;
-    outline: none;
-
-    background: transparent;
-
-    color: var(--text-primary);
-
-    font-family: var(--font-family-base);
-    font-size: 14px;
-
-    cursor: pointer;
+    background-image: none;
 }
 
-.contract-service-filter select option {
-    background: var(--bg-secondary);
+/* One chevron, centred on the trigger's line box. */
+.contract-service-filter .filter-dropdown-chevron {
+    display: block;
 
-    color: var(--text-primary);
+    flex: 0 0 auto;
+
+    align-self: center;
+
+    margin: 0;
 }
 
-
-/* ==========================================
-   FILTER ICON
-========================================== */
-
-.contract-service-filter-icon {
-    position: absolute;
-
-    right: 17px;
-    top: 50%;
-
-    transform: translateY(-50%);
-
-    color: var(--text-primary);
-
-    pointer-events: none;
+/* The right-most filter opens its menu inward so it never leaves the page. */
+.contract-service-toolbar > .contract-service-filter:last-of-type .filter-dropdown-menu {
+    left: auto;
+    right: 0;
 }
 
 
 /* ==========================================
-   DATE FILTER (Date Hired From / To)
+   DATE FILTERS — Date Hired From / To
 ========================================== */
 
 .contract-service-date-filter {
     display: flex;
     align-items: center;
 
-    flex: 0 1 170px;
-    min-width: 150px;
-    width: auto;
-    height: 48px;
-    padding-top: 0;
-    box-sizing: border-box;
-    border-radius: 24px;
-}
+    flex: 0 1 auto;
+    min-width: 160px;
 
-.contract-service-date-filter::after {
-    display: none;
+    height: auto;
+    padding: 0;
 }
 
 .contract-service-date-filter .date-picker-field,
 .contract-service-date-filter .date-picker-input-wrapper {
     width: 100%;
-    overflow: visible;
+    min-width: 0;
 }
 
 .contract-service-date-filter .date-picker-input {
-    height: 48px;
-    padding: 0 42px 0 18px;
-    border: none;
-    border-radius: 24px;
-    background: transparent;
+    width: 100%;
+    height: auto;
+
+    padding: 10px 42px 10px 14px;
+
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+
+    background: var(--bg-secondary);
     color: var(--text-primary);
+
     font-family: var(--font-family-base);
     font-size: var(--font-size-control);
+    font-weight: var(--font-weight-regular);
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.contract-service-date-filter .date-picker-input:hover {
+    border-color: var(--primary-color);
+}
+
+.contract-service-date-filter .date-picker-input:focus {
+    border-color: var(--primary-color);
+
+    box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .contract-service-date-filter .date-picker-label {
-    display: block;
-    left: 18px;
-    color: var(--text-muted);
+    left: 14px;
+
+    color: var(--text-secondary);
+
     background: var(--bg-secondary);
+
+    font-size: var(--font-size-control);
+    font-weight: var(--font-weight-regular);
 }
 
 .contract-service-date-filter .date-picker-input:focus + .date-picker-label,
 .contract-service-date-filter .date-picker-input:not(:placeholder-shown) + .date-picker-label {
     top: 2px;
     left: 20px;
-    transform: translateY(-50%);
+
     padding: 1px 5px;
+
     border-radius: 6px;
-    font-size: 13px;
+
     color: var(--primary-color);
     background: var(--primary-light);
-}
 
-.contract-service-date-filter .date-picker-input:focus {
-    border: none;
-    box-shadow: none;
-    background: transparent;
+    font-size: 13px;
 }
 
 
 /* ==========================================
-   UNIFORM CONTROL HEIGHT
-
-   Every control in the toolbar renders exactly as tall as the
-   Search by Name field (48px desktop, 44px below 600px). The
-   wrapper owns that height — border included — and the inner
-   input, dropdown trigger and date input fill it instead of
-   adding a height of their own on top of it.
-========================================== */
-
-.contract-service-toolbar .contract-service-search {
-    box-sizing: border-box;
-}
-
-.contract-service-toolbar .contract-service-search .contract-service-search-input {
-    height: 100%;
-    min-height: 0;
-    box-sizing: border-box;
-}
-
-/* The filter pill's own 1px border counts inside its height, so the
-   trigger below fills 46px instead of pushing the control to 50px. */
-.contract-service-toolbar .contract-service-filter {
-    box-sizing: border-box;
-}
-
-.contract-service-toolbar .contract-service-filter .filter-dropdown,
-.contract-service-toolbar .contract-service-filter .filter-dropdown-trigger {
-    height: 100%;
-    min-height: 0;
-}
-
-/* The date picker stacks field → wrapper → input; all three fill the
-   control so the calendar icon and text stay centred. */
-.contract-service-toolbar .contract-service-date-filter .date-picker-field,
-.contract-service-toolbar .contract-service-date-filter .date-picker-input-wrapper {
-    display: flex;
-    align-items: center;
-
-    height: 100%;
-    min-height: 0;
-    margin: 0;
-}
-
-.contract-service-toolbar .contract-service-date-filter .date-picker-input {
-    height: 100%;
-    min-height: 0;
-    box-sizing: border-box;
-}
-
-
-/* ==========================================
-   RESPONSIVE
+   RESPONSIVE — matches the Plantilla Employees toolbar
 ========================================== */
 
 @media (max-width: 1100px) {
-
     .contract-service-toolbar {
         align-items: stretch;
     }
@@ -370,37 +235,24 @@
         min-width: 0;
     }
 
-    .contract-service-filter,
-    .contract-service-date-filter {
+    .contract-service-filter {
         flex: 1 1 calc(50% - 6px);
         min-width: 140px;
+    }
+
+    .contract-service-toolbar .employees-clear-all {
+        flex-shrink: 0;
     }
 }
 
 
-@media (max-width: 600px) {
-
+@media (max-width: 768px) {
     .contract-service-toolbar {
         gap: 8px;
     }
 
-    .contract-service-filter,
-    .contract-service-date-filter {
+    .contract-service-filter {
         flex: 1 1 100%;
         min-width: 0;
-    }
-
-    .contract-service-search,
-    .contract-service-filter,
-    .contract-service-date-filter {
-        height: 44px;
-    }
-
-    .contract-service-filter select {
-        font-size: 14px;
-    }
-
-    .contract-service-date-filter .date-picker-input {
-        font-size: 14px;
     }
 }

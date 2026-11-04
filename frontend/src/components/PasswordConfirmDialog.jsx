@@ -101,7 +101,7 @@ export default function PasswordConfirmDialog({
 
   return createPortal(
     <div
-      className="trash-cleanup-overlay"
+      className="trash-cleanup-overlay force-light-theme"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy && !submitting) onCancel?.();
       }}

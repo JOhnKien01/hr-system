@@ -462,6 +462,15 @@
   z-index: 1;
 }
 
+/* Red asterisk for required fields, matching the Addform's
+   `.required-mark` convention. Scoped to this form's floating label so it
+   reads clearly on both the resting and floating states. */
+.contract-service-field-label  .required-mark::after {
+  color: var(--danger-color);
+
+  font-weight: 700;
+}
+
 .contract-service-field-label-floating {
   top: 2px;
   left: 20px;
