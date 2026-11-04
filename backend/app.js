@@ -16,6 +16,7 @@ const lookupRoutes = require('./routes/lookupRoutes');
 const activityLogRoutes = require('./routes/activityLogRoutes');
 const accountRoutes = require('./routes/accountRoutes');
 const auditHistoryRoutes = require('./routes/auditHistoryRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
 const requestLogger = require('./middleware/requestLogger');
 const errorHandler = requestLogger.errorHandler;
 
@@ -97,6 +98,7 @@ app.use('/api/account', accountRoutes);
 app.use('/api', employeeRoutes);
 app.use('/api', lookupRoutes);
 app.use('/api', activityLogRoutes);
+app.use('/api', notificationRoutes);
 
 // Final safety net: records any exception that escaped without a response.
 app.use(errorHandler);
