@@ -698,66 +698,257 @@ select.contract-profile-input {
 }
 
 
-/* Keeps the contract-specific table hook; shared presentation comes from
-   ServiceRecordTable.css via the service-table class. */
+/* =========================================================
+   CONTRACT HISTORY — panel, table and status badges
+========================================================= */
+
+/* Section header: the same light-blue band and 2px accent rule as the
+   Personal Information card, with a small history icon beside the title. */
+
+.contract-history-card .info-card-header {
+    background: linear-gradient(
+        156deg,
+        rgba(37, 99, 235, 0.12),
+        rgba(37, 99, 235, 0.03)
+    );
+
+    border-bottom: 2px solid var(--primary-color);
+}
+
+.contract-history-card .info-card-header h3 {
+    color: var(--primary-color);
+}
+
+.contract-history-card .info-card-body {
+    padding: 16px 18px 18px;
+}
+
+.contract-history-title {
+    display: inline-flex;
+    align-items: center;
+
+    gap: 8px;
+}
+
+.contract-history-title svg {
+    flex-shrink: 0;
+
+    color: var(--primary-color);
+}
+
+/* Full-bleed: the table spans the card edge to edge, so no width is lost
+   to inner padding or a second border. */
+
+.contract-history-wrapper {
+    width: 100%;
+
+    overflow-x: auto;
+
+    margin: 0 -18px -18px;
+
+    background: var(--bg-secondary);
+}
 
 .contract-history-table {
     width: 100%;
     min-width: 0;
+
+    border-collapse: collapse;
+    table-layout: fixed;
+
+    background: var(--bg-secondary);
+    color: var(--text-primary);
 }
 
-.service-table.contract-history-table .contract-history-number-column {
-    width: 72px;
-    min-width: 72px;
+/* Header band — subtle light blue with primary blue labels and one rule. */
+
+.contract-history-table thead th {
+    padding: 12px 16px;
+
+    background: var(--primary-light);
+    color: var(--primary-color);
+
+    font-family: var(--font-family-base);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-bold);
+    letter-spacing: 0.05em;
+    line-height: 1.35;
+    text-transform: uppercase;
+    text-align: center;
+
+    border-bottom: 1px solid var(--border-color);
 }
 
-.service-table.contract-history-table td {
-    font-size: 13px;
+.contract-history-table thead th.contract-history-col-remarks {
+    text-align: left;
 }
 
-.service-table.contract-history-table thead th {
-    font-size: 13px;
+/* Column widths live on the header cells; the fixed layout makes long
+   remarks wrap inside their column instead of widening the table. */
+
+.contract-history-table .contract-history-col-number {
+    width: 64px;
 }
 
-/* Contract Actions (Contract History tab) — the event chip and empty state. */
-.contract-history-empty {
-    margin: 0;
+.contract-history-table .contract-history-col-date {
+    width: 20%;
+}
 
-    padding: 16px 4px;
+.contract-history-table .contract-history-col-end {
+    width: 26%;
+}
+
+.contract-history-table .contract-history-col-remarks {
+    width: auto;
+}
+
+/* Rows: white, one horizontal separator between records, no verticals. */
+
+.contract-history-table tbody td {
+    padding: 14px 16px;
+
+    color: var(--text-primary);
+
+    font-size: var(--font-size-table);
+    line-height: 1.5;
+    text-align: center;
+    vertical-align: middle;
+
+    overflow-wrap: anywhere;
+
+    border-bottom: 1px solid var(--border-color);
+}
+
+.contract-history-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.contract-history-table tbody tr {
+    transition: background 0.2s ease;
+}
+
+.contract-history-table tbody tr:hover td {
+    background: var(--bg-tertiary);
+}
+
+/* Current contract: a light-blue tint plus a slim left accent, so it reads
+   as current without competing with the header band. */
+
+.contract-history-table tbody tr.contract-history-row-current td {
+    background: color-mix(in srgb, var(--primary-color) 6%, var(--bg-secondary));
+}
+
+.contract-history-table tbody tr.contract-history-row-current td:first-child {
+    box-shadow: inset 3px 0 0 var(--primary-color);
+}
+
+.contract-history-table tbody tr.contract-history-row-current:hover td {
+    background: color-mix(in srgb, var(--primary-color) 10%, var(--bg-secondary));
+}
+
+.contract-history-index {
+    display: inline-block;
 
     color: var(--text-muted);
 
-    font-size: 13px;
-    line-height: 1.5;
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-semibold);
 }
 
-.contract-history-event {
+.contract-history-table td.contract-history-col-remarks {
+    text-align: left;
+}
+
+/* Status badges: Renewed green, Current Contract blue, anything else
+   neutral. A missing remark keeps its em dash and stays plain text. */
+
+.contract-history-badge {
     display: inline-flex;
     align-items: center;
 
-    padding: 3px 9px;
+    padding: 3px 10px;
 
+    border: 1px solid transparent;
     border-radius: 999px;
 
-    font-size: 11px;
-    font-weight: 700;
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.6;
 
     white-space: nowrap;
 }
 
-.contract-history-event.renewed {
+.contract-history-badge-renewed {
+    border-color: color-mix(in srgb, var(--success-color) 25%, transparent);
+
     background: var(--success-bg);
     color: var(--success-color);
 }
 
-.contract-history-event.ended {
-    background: var(--danger-bg);
-    color: var(--danger-color);
+.contract-history-badge-current {
+    border-color: color-mix(in srgb, var(--primary-color) 22%, transparent);
+
+    background: var(--primary-light);
+    color: var(--primary-color);
 }
 
-.contract-history-event.updated {
+.contract-history-badge-neutral {
+    border-color: var(--border-color);
+
     background: var(--bg-tertiary);
     color: var(--text-secondary);
+}
+
+.contract-history-remark-empty {
+    color: var(--text-muted);
+}
+
+.contract-history-empty {
+    margin: 0;
+
+    padding: 18px 16px;
+
+    color: var(--text-muted);
+
+    font-size: var(--font-size-table);
+    line-height: 1.5;
+    text-align: center;
+}
+
+/* Small screens: trim the gutters and let badges wrap instead of forcing
+   the table wider than the card. */
+
+@media (max-width: 640px) {
+    .contract-history-card .info-card-body {
+        padding: 12px 12px 14px;
+    }
+
+    .contract-history-wrapper {
+        margin: 0 -12px -12px;
+    }
+
+    .contract-history-table thead th,
+    .contract-history-table tbody td {
+        padding: 10px;
+
+        font-size: var(--font-size-small);
+    }
+
+    .contract-history-table .contract-history-col-number {
+        width: 44px;
+    }
+
+    .contract-history-table .contract-history-col-date {
+        width: 22%;
+    }
+
+    .contract-history-table .contract-history-col-end {
+        width: 27%;
+    }
+
+    .contract-history-badge {
+        white-space: normal;
+    }
 }
 
 
