@@ -68,6 +68,48 @@ import "../styles/components/EmployeeCheckbox.css";
 import "../styles/pages/Employees.css";
 import "../styles/pages/Dashboard.css";
 
+function inTimeBucket(dateStr, bucket) {
+  if (!dateStr) return false;
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return false;
+  const now = new Date();
+  const startOfWeek = (date) => {
+    const x = new Date(date);
+    const day = x.getDay();
+    const diff = (day + 6) % 7; // Monday
+    x.setDate(x.getDate() - diff);
+    x.setHours(0, 0, 0, 0);
+    return x;
+  };
+
+  switch (bucket) {
+    case "this_week": {
+      const start = startOfWeek(now);
+      const end = new Date(start);
+      end.setDate(end.getDate() + 7);
+      return d >= start && d < end;
+    }
+    case "last_week": {
+      const thisStart = startOfWeek(now);
+      const lastStart = new Date(thisStart);
+      lastStart.setDate(lastStart.getDate() - 7);
+      return d >= lastStart && d < thisStart;
+    }
+    case "this_month":
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    case "last_month": {
+      const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      return d.getFullYear() === lm.getFullYear() && d.getMonth() === lm.getMonth();
+    }
+    case "this_year":
+      return d.getFullYear() === now.getFullYear();
+    case "last_year":
+      return d.getFullYear() === now.getFullYear() - 1;
+    default:
+      return false;
+  }
+}
+
 function hasCurrentSuspension(employee) {
   const employmentStatus = String(employee.employment_status_name || "").toLowerCase();
 
@@ -110,6 +152,12 @@ export default function EmployeesPage() {
   const [suspension, setSuspension] = useState([]);
 
   const [serviceRecord, setServiceRecord] = useState([]);
+
+  // "Date Added" filter: sort (newest/oldest) and/or time buckets based on
+  // the employee's origin appointment date (the closest thing to an add date).
+  // The DB has no created_at column, so employee_id is also used as a proxy
+  // for insertion order when sorting.
+  const [dateAdded, setDateAdded] = useState([]);
 
   // Column sorting: key of the active column (null = backend default
   // order: surname, then given name) + "asc" | "desc" direction.
@@ -620,6 +668,14 @@ export default function EmployeesPage() {
       serviceRecord.length === 0 ||
       serviceRecord.includes(hasServiceRecord ? "with_service_record" : "no_service_record");
 
+    // "Date Added" time buckets filter by the employee's origin appointment.
+    const timeBuckets = dateAdded.filter((v) =>
+      ["this_week", "last_week", "this_month", "last_month", "this_year", "last_year"].includes(v),
+    );
+    const matchesDateAdded =
+      timeBuckets.length === 0 ||
+      timeBuckets.some((bucket) => inTimeBucket(employee.origin_appointment, bucket));
+
     return (
       matchesSearch &&
       matchesOperatingUnit &&
@@ -627,7 +683,8 @@ export default function EmployeesPage() {
       matchesPlaceOfAssignment &&
       matchesSex &&
       matchesSuspension &&
-      matchesServiceRecord
+      matchesServiceRecord &&
+      matchesDateAdded
     );
   });
 
@@ -659,6 +716,18 @@ export default function EmployeesPage() {
   };
 
   const sortedEmployees = useMemo(() => {
+    // "Date Added" ordering from the Filters panel takes precedence over the
+    // column sort when it is set.
+    if (dateAdded.includes("newest") || dateAdded.includes("oldest")) {
+      const ordered = [...filteredEmployees].sort((a, b) => {
+        const diff = Number(a.employee_id) - Number(b.employee_id);
+        return dateAdded.includes("oldest") && !dateAdded.includes("newest")
+          ? diff
+          : -diff;
+      });
+      return ordered;
+    }
+
     if (!sortConfig.key) {
       return filteredEmployees;
     }
@@ -681,7 +750,7 @@ export default function EmployeesPage() {
         sensitivity: "base",
       }) * factor;
     });
-  }, [filteredEmployees, sortConfig]);
+  }, [filteredEmployees, sortConfig, dateAdded]);
 
   // ==========================================
   // EXPORT (PDF / XLSX)
@@ -708,7 +777,8 @@ export default function EmployeesPage() {
       placeOfAssignment.length ||
       sex.length ||
       suspension.length ||
-      serviceRecord.length,
+      serviceRecord.length ||
+      dateAdded.length,
   );
 
   // What the export will cover: the selected rows, the filtered view, or
@@ -1306,6 +1376,8 @@ export default function EmployeesPage() {
               setSuspension={setSuspension}
               serviceRecord={serviceRecord}
               setServiceRecord={setServiceRecord}
+              dateAdded={dateAdded}
+              setDateAdded={setDateAdded}
               operatingUnitOptions={operatingUnitOptions}
               statusOptions={statusOptions}
               placeOfAssignmentOptions={placeOfAssignmentOptions}

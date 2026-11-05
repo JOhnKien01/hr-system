@@ -54,6 +54,47 @@ import "../styles/pages/ContractofService.css";
 // the Trash Bin and can be restored from there.
 // =========================================================
 
+function inTimeBucket(dateStr, bucket) {
+  if (!dateStr) return false;
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return false;
+  const now = new Date();
+  const startOfWeek = (date) => {
+    const x = new Date(date);
+    const day = x.getDay();
+    const diff = (day + 6) % 7;
+    x.setDate(x.getDate() - diff);
+    x.setHours(0, 0, 0, 0);
+    return x;
+  };
+  switch (bucket) {
+    case "this_week": {
+      const start = startOfWeek(now);
+      const end = new Date(start);
+      end.setDate(end.getDate() + 7);
+      return d >= start && d < end;
+    }
+    case "last_week": {
+      const thisStart = startOfWeek(now);
+      const lastStart = new Date(thisStart);
+      lastStart.setDate(lastStart.getDate() - 7);
+      return d >= lastStart && d < thisStart;
+    }
+    case "this_month":
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    case "last_month": {
+      const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      return d.getFullYear() === lm.getFullYear() && d.getMonth() === lm.getMonth();
+    }
+    case "this_year":
+      return d.getFullYear() === now.getFullYear();
+    case "last_year":
+      return d.getFullYear() === now.getFullYear() - 1;
+    default:
+      return false;
+  }
+}
+
 export default function ContractOfService() {
   // ── DATA ──
   const [contracts, setContracts] = useState([]);
@@ -289,13 +330,15 @@ export default function ContractOfService() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [sex, setSex] = useState("");
-  const [dateHiredFrom, setDateHiredFrom] = useState("");
-  const [dateHiredTo, setDateHiredTo] = useState("");
 
   // "" = all contracts; otherwise one of EXPIRATION_FILTER (expiring today,
   // within 3 days, expired, not expiring soon). Applied together with every
   // other filter below.
   const [expiration, setExpiration] = useState("");
+
+  // "Date Added" filter (same as Plantilla page): sort + time buckets based
+  // on the contract's engagement date.
+  const [dateAdded, setDateAdded] = useState([]);
 
   // Today's Philippine calendar date, kept current while the page is open so
   // the expiration warnings roll over at midnight without a re-fetch.
@@ -364,16 +407,6 @@ export default function ContractOfService() {
       // correctly as strings against the date inputs' values.
       const engagementDate = contract.engagement_date || "";
 
-      const matchesDateFrom =
-        !dateHiredFrom ||
-        (engagementDate &&
-          engagementDate >= dateHiredFrom);
-
-      const matchesDateTo =
-        !dateHiredTo ||
-        (engagementDate &&
-          engagementDate <= dateHiredTo);
-
       // The contract's own end date (Date of Separation) drives this filter;
       // a record without a valid end date never matches an expiring filter.
       const matchesExpiration = matchesExpirationFilter(
@@ -381,13 +414,19 @@ export default function ContractOfService() {
         expiration,
       );
 
+       const timeBuckets = dateAdded.filter((v) =>
+         ["this_week", "last_week", "this_month", "last_month", "this_year", "last_year"].includes(v),
+       );
+       const matchesDateAdded =
+         timeBuckets.length === 0 ||
+         timeBuckets.some((bucket) => inTimeBucket(engagementDate, bucket));
+
       return (
         matchesSearch &&
         matchesStatus &&
         matchesSex &&
-        matchesDateFrom &&
-        matchesDateTo &&
-        matchesExpiration
+        matchesExpiration &&
+        matchesDateAdded
       );
     });
   }, [
@@ -397,14 +436,20 @@ export default function ContractOfService() {
     sex,
     expiration,
     today,
-    dateHiredFrom,
-    dateHiredTo,
+    dateAdded,
   ]);
 
-  const sortedContracts = useMemo(
-    () => sortRecords(filteredContracts, sortConfig),
-    [filteredContracts, sortConfig],
-  );
+  const sortedContracts = useMemo(() => {
+    if (dateAdded.includes("newest") || dateAdded.includes("oldest")) {
+      return [...filteredContracts].sort((a, b) => {
+        const diff = Number(a.employee_id) - Number(b.employee_id);
+        return dateAdded.includes("oldest") && !dateAdded.includes("newest")
+          ? diff
+          : -diff;
+      });
+    }
+    return sortRecords(filteredContracts, sortConfig);
+  }, [filteredContracts, sortConfig, dateAdded]);
 
   // =======================================================
   // SEX OPTIONS
@@ -746,14 +791,10 @@ export default function ContractOfService() {
           expiration={expiration}
           setExpiration={setExpiration}
 
-          dateHiredFrom={dateHiredFrom}
-          setDateHiredFrom={setDateHiredFrom}
-
-          dateHiredTo={dateHiredTo}
-          setDateHiredTo={setDateHiredTo}
-
           statusOptions={statusOptions}
           sexOptions={sexOptions}
+          dateAdded={dateAdded}
+          setDateAdded={setDateAdded}
           />
 
 {/* ==================================
@@ -801,7 +842,7 @@ export default function ContractOfService() {
             loading={loading}
             loadingMessage="Loading Contract of Service records..."
             emptyMessage={
-              search || status || sex || expiration || dateHiredFrom || dateHiredTo
+              search || status || sex || expiration || dateAdded.length
                 ? "No Contract of Service records match your filters."
                 : "No Contract of Service records found."
             }
