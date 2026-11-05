@@ -966,6 +966,7 @@ export default function ContractServiceProfile() {
         <ContractServiceProfileHeader
           fullName={fullName}
           firstName={employee?.first_name}
+          middleName={employee?.middle_name}
           lastName={employee?.last_name}
           statusText={employee.employment_status_name}
           hiredText={
@@ -1088,51 +1089,15 @@ export default function ContractServiceProfile() {
                   handlers and renders children (the DatePicker or the value)
                   for this row. InfoRow ignored both, so the date always fell
                   back to the missing-value placeholder. */}
-              <EditableRow
+              <InfoRow
                 label="Date Hired"
-                active={isFieldActive("engagement_date")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("engagement_date", dateInputValue(employee.engagement_date))
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("engagement_date") ? (
-                  <DatePicker
-                    name="engagement_date"
-                    value={fieldDraft}
-                    onChange={handleDateDraftChange}
-                    allowClear
-                  />
-                ) : (
-                  displayContractDate(contractEngagementDate)
-                )}
-              </EditableRow>
+                value={displayContractDate(contractEngagementDate)}
+              />
 
-              <EditableRow
+              <InfoRow
                 label="End of Contract"
-                active={isFieldActive("separation_date")}
-                saving={savingField}
-                onActivate={() =>
-                  handleFieldActivate("separation_date", dateInputValue(employee.separation_date))
-                }
-                onConfirm={handleFieldSave}
-                onCancel={cancelFieldEdit}
-                onEditorKeyDown={handleFieldEditorKeyDown}
-              >
-                {isFieldActive("separation_date") ? (
-                  <DatePicker
-                    name="separation_date"
-                    value={fieldDraft}
-                    onChange={handleDateDraftChange}
-                    allowClear
-                  />
-                ) : (
-                  displayContractDate(contractSeparationDate)
-                )}
-              </EditableRow>
+                value={displayContractDate(contractSeparationDate)}
+              />
 
               <InfoRow
                 label="Status"

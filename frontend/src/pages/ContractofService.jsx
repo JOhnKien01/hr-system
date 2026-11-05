@@ -35,6 +35,7 @@ import {
 } from "../utils/contractExpiration";
 import usePhilippineToday from "../hooks/usePhilippineToday";
 import { showError, showSuccess, showWarning } from "../utils/toast";
+import { useRegisterRefresh } from "../contexts/RefreshContext";
 import {
   nextSortConfig,
   sortDirectionConfig,
@@ -142,6 +143,8 @@ export default function ContractOfService() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadContracts();
   }, [loadContracts]);
+
+  useRegisterRefresh("contracts", loadContracts);
 
   // ── SELECTION HANDLERS ──
   const toggleSelect = (employeeId) => {
