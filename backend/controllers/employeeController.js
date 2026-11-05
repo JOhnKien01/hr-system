@@ -587,7 +587,8 @@ async function lockCurrentContract(connection, personnelId) {
       `INSERT INTO contract_service_record
          (contract_employment_id, date_from, date_to, separation_cause, contract_employment_type_id)
        SELECT ce.contract_employment_id, cinf.date_hired, cinf.date_of_separation,
-              cinf.separation_cause, ce.contract_employment_type_id
+               COALESCE(NULLIF(TRIM(cinf.separation_cause), ''), 'Original Contract') AS separation_cause,
+               ce.contract_employment_type_id
        FROM contract_employment ce
        JOIN contract_information cinf ON cinf.contract_information_id = ce.contract_information_id
        WHERE ce.contract_employment_id = ?`,
@@ -759,9 +760,9 @@ exports.updateContractEmployee = async (req, res) => {
 // One endpoint for both decisions so the profile's Manage Contract modal never
 // has to stitch two writes together:
 //
-//   renew        → the current (latest) contract_service_record is CLOSED with
-//                  separation_cause = 'Renewed' — its own dates are kept as the
-//                  historical period — and a NEW contract_service_record row is
+//   renew        → the current (latest) contract_service_record is closed —
+//                  the first row stays Original Contract, later rows become
+//                  Renewed — and a NEW contract_service_record row is
 //                  inserted for the renewed term (+ optional Job Order /
 //                  Contract of Service type). The parent contract_information
 //                  row is never rewritten.
@@ -935,13 +936,24 @@ exports.updateContractDecision = async (req, res) => {
         newTypeId = typeRow.contract_employment_type_id;
       }
 
-      // 1) Close the current period at its own contract end date. A reason
-      //    already on file is never overwritten; otherwise mark it Renewed.
+      // 1) Close current period. First row stays permanently original.
+      // Keep first row permanently original. Every later superseded period is
+      // explicitly renewed, regardless of its prior separation reason.
       await connection.query(
-        `UPDATE contract_service_record
-         SET separation_cause = COALESCE(NULLIF(TRIM(separation_cause), ''), 'Renewed')
-         WHERE contract_service_record_id = ?`,
-        [current.contract_service_record_id]
+        `UPDATE contract_service_record csr
+         SET separation_cause = CASE
+           WHEN csr.contract_service_record_id = (
+             SELECT first_record.contract_service_record_id
+             FROM (
+               SELECT MIN(contract_service_record_id) AS contract_service_record_id
+               FROM contract_service_record
+               WHERE contract_employment_id = ?
+             ) first_record
+           ) THEN 'Original Contract'
+           ELSE 'Renewed'
+         END
+         WHERE csr.contract_service_record_id = ?`,
+        [bridge.contract_employment_id, current.contract_service_record_id]
       );
 
       // 2) Insert the renewed term as a NEW period for the same personnel
@@ -1138,16 +1150,42 @@ exports.getContractServiceRecords = async (req, res) => {
     const [rows] = await pool.query(
       `SELECT csr.contract_service_record_id AS record_id,
               csr.date_from,
-              csr.date_to,
-              csr.separation_cause,
+               csr.date_to,
+               csr.separation_cause,
+               CASE
+                 WHEN csr.contract_service_record_id = first_record.first_id THEN 'Original Contract'
+                 WHEN NULLIF(TRIM(csr.separation_cause), '') IS NOT NULL
+                   AND LOWER(TRIM(csr.separation_cause)) NOT IN ('original contract', 'renewed')
+                   THEN csr.separation_cause
+                 WHEN csr.contract_service_record_id = latest_record.latest_id
+                   AND p.archived_at IS NULL
+                   AND p.trashed_at IS NULL
+                   AND p.deleted_at IS NULL
+                   AND NULLIF(TRIM(csr.separation_cause), '') IS NULL
+                   THEN 'Current Contract'
+                 WHEN LOWER(TRIM(csr.separation_cause)) = 'renewed' THEN 'Renewed'
+                 ELSE NULL
+               END AS remark,
               cet.type_name AS contract_type,
               (csr.contract_service_record_id = (
                 SELECT MAX(x.contract_service_record_id)
                 FROM contract_service_record x
                 WHERE x.contract_employment_id = csr.contract_employment_id
               )) AS is_current
-       FROM contract_service_record csr
-       JOIN contract_employment ce ON ce.contract_employment_id = csr.contract_employment_id
+        FROM contract_service_record csr
+         JOIN contract_employment ce ON ce.contract_employment_id = csr.contract_employment_id
+         JOIN personnel p ON p.personnel_id = ce.personnel_id
+        JOIN (
+          SELECT contract_employment_id, MIN(contract_service_record_id) AS first_id,
+                 MAX(contract_service_record_id) AS latest_id
+          FROM contract_service_record
+          GROUP BY contract_employment_id
+        ) first_record ON first_record.contract_employment_id = csr.contract_employment_id
+        JOIN (
+          SELECT contract_employment_id, MAX(contract_service_record_id) AS latest_id
+          FROM contract_service_record
+          GROUP BY contract_employment_id
+        ) latest_record ON latest_record.contract_employment_id = csr.contract_employment_id
        LEFT JOIN contract_employment_types cet
          ON cet.contract_employment_type_id = csr.contract_employment_type_id
        WHERE ce.personnel_id = ?
@@ -1163,6 +1201,71 @@ exports.getContractServiceRecords = async (req, res) => {
       error: formatError(err),
     });
     res.status(500).json({ error: err.message });
+  }
+};
+
+// DELETE /employees/contract/:id/service-records/:recordId — remove one
+// contract period without touching the parent contract or other periods.
+exports.deleteContractServiceRecord = async (req, res) => {
+  const connection = await pool.getConnection();
+  let transactionStarted = false;
+  try {
+    if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
+
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [[target]] = await connection.query(
+      `SELECT csr.contract_service_record_id
+       FROM contract_service_record csr
+       JOIN contract_employment ce ON ce.contract_employment_id = csr.contract_employment_id
+       WHERE csr.contract_service_record_id = ? AND ce.personnel_id = ?
+       FOR UPDATE`,
+      [req.params.recordId, req.params.id]
+    );
+    if (!target) {
+      await connection.rollback();
+      transactionStarted = false;
+      log.warn('delete_contract_service_record_not_found', {
+        employeeId: req.params.id,
+        recordId: req.params.recordId,
+      });
+      return res.status(404).json({ error: 'Contract history record not found' });
+    }
+
+    const [result] = await connection.query(
+      `DELETE csr FROM contract_service_record csr
+       JOIN contract_employment ce ON ce.contract_employment_id = csr.contract_employment_id
+       WHERE csr.contract_service_record_id = ? AND ce.personnel_id = ?`,
+      [req.params.recordId, req.params.id]
+    );
+    if (!result.affectedRows) {
+      await connection.rollback();
+      transactionStarted = false;
+      log.warn('delete_contract_service_record_not_found', {
+        employeeId: req.params.id,
+        recordId: req.params.recordId,
+      });
+      return res.status(404).json({ error: 'Contract history record not found' });
+    }
+
+    await connection.commit();
+    transactionStarted = false;
+    log.info('delete_contract_service_record_ok', {
+      employeeId: req.params.id,
+      recordId: req.params.recordId,
+    });
+    return res.json({ message: 'Contract history record deleted successfully' });
+  } catch (err) {
+    if (transactionStarted) await connection.rollback();
+    log.error('delete_contract_service_record_failed', {
+      employeeId: req.params.id,
+      recordId: req.params.recordId,
+      error: formatError(err),
+    });
+    return res.status(err.status || 500).json({ error: err.message });
+  } finally {
+    connection.release();
   }
 };
 
@@ -1236,6 +1339,10 @@ async function createOneEmployee(connection, b) {
     const engagementDate = b.engagementDate || b.dateHired || b.contract_start || b.contractStart || null;
     const separationDate = b.separationDate || b.contract_end || b.contractEnd || null;
     const separationCause = b.separationCause || null;
+    // The first (and, until a renewal, only) contract period is the original
+    // contract: mark it so renewals can keep that designation on the first row
+    // while every later closed period is marked "Renewed".
+    const initialSeparationCause = 'Original Contract';
     const statusName = b.statusName || null;
 
     let contractEmploymentTypeId = b.contractEmploymentTypeId || null;
@@ -1261,7 +1368,7 @@ async function createOneEmployee(connection, b) {
       `INSERT INTO contract_service_record
          (contract_employment_id, date_from, date_to, separation_cause, contract_employment_type_id)
        VALUES (?, ?, ?, ?, ?)`,
-      [bridge.insertId, nullableDate(engagementDate), nullableDate(separationDate), separationCause, contractEmploymentTypeId]
+      [bridge.insertId, nullableDate(engagementDate), nullableDate(separationDate), initialSeparationCause, contractEmploymentTypeId]
     );
   } else {
     if (!b.plantillaId) {
