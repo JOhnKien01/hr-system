@@ -75,6 +75,7 @@ router.post('/employees/contract/:id/decision', employeeIdParams, handleValidati
 router.get('/employees/contract/:id/history', employeeIdParams, handleValidationErrors, employeeController.getContractHistory);
 // Contract History tab — EVERY contract period held by this personnel.
 router.get('/employees/contract/:id/service-records', employeeIdParams, handleValidationErrors, employeeController.getContractServiceRecords);
+router.put('/employees/contract/:id/service-records/:recordId', contractServiceRecordParams, handleValidationErrors, employeeController.updateContractServiceRecord);
 router.delete('/employees/contract/:id/service-records/:recordId', contractServiceRecordParams, handleValidationErrors, employeeController.deleteContractServiceRecord);
 router.get('/employees', employeeController.getAllEmployees);
 router.post('/employees', createEmployeeRules, handleValidationErrors, employeeController.createEmployee);
