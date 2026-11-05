@@ -14,10 +14,10 @@ export default function PositionLevelBreakdown({ summary }) {
             <tr>
               <th scope="col">Code</th>
               <th scope="col">Position Level</th>
-              <th scope="col">Loaded</th>
-              <th scope="col">Occupied Loaded</th>
-              <th scope="col">Vacant Loaded</th>
-              <th scope="col">Loaded Occupancy Rate</th>
+              <th scope="col">Total</th>
+              <th scope="col">Occupied</th>
+              <th scope="col">Vacant</th>
+              <th scope="col">Occupancy Rate</th>
             </tr>
           </thead>
 
