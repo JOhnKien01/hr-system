@@ -10,20 +10,14 @@ export default function OrganizationalUnitStats({ summary }) {
       Icon: Layers,
     },
     {
-      key: "loaded",
-      label: "Loaded Records",
-      value: summary.loadedRecordCount,
-      Icon: FileText,
-    },
-    {
       key: "occupied",
-      label: "Occupied (loaded)",
+      label: "Occupied",
       value: summary.occupied,
       Icon: UserCheck,
     },
     {
       key: "vacant",
-      label: "Vacant (loaded)",
+      label: "Vacant",
       value: summary.vacant,
       Icon: UserX,
     },
