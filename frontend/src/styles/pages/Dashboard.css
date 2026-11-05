@@ -165,15 +165,16 @@
 .stats-grid {
     display: grid;
 
+    /* All five cards on one row at desktop widths. */
     grid-template-columns:
         repeat(
-            auto-fit,
-            minmax(240px, 1fr)
+            5,
+            minmax(0, 1fr)
         );
 
-    gap: 22px;
+    gap: 14px;
 
-    margin-bottom: 30px;
+    margin-bottom: 12px;
 }
 
 
@@ -182,7 +183,7 @@
 
     align-items: center;
 
-    gap: 20px;
+    gap: 10px;
 
     width: 100%;
     text-align: left;
@@ -192,9 +193,9 @@
 
     background: var(--bg-secondary);
 
-    border-radius: 18px;
+    border-radius: 14px;
 
-    padding: 22px;
+    padding: 13px 14px;
 
     border:
         1px solid
@@ -225,17 +226,18 @@
 .stat-card span {
     color: var(--text-muted);
 
-    font-size: 15px;
+    font-size: 12px;
+    line-height: 1.25;
 }
 
 
 .stat-card .stat-card-copy {
     display: grid;
-    gap: 6px;
+    gap: 4px;
 }
 
 .stat-card .stat-value {
-    font-size: 2rem;
+    font-size: 1.6rem;
     color: var(--text-primary);
     line-height: 1.1;
 }
@@ -246,11 +248,11 @@
 ========================================== */
 
 .stat-icon {
-    width: 65px;
+    width: 38px;
 
-    height: 65px;
+    height: 38px;
 
-    border-radius: 16px;
+    border-radius: 10px;
 
     display: flex;
 
@@ -265,6 +267,9 @@
 .stat-icon svg {
     /* theme-independent: white icon on the fixed brand gradient tiles */
     color: #ffffff;
+
+    width: 20px;
+    height: 20px;
 }
 
 
@@ -818,24 +823,30 @@
 
 
     .stats-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
     }
 
 
     .stat-card {
-        padding: 18px;
+        padding: 12px 13px;
     }
 
 
     .stat-card .stat-value {
-        font-size: 1.7rem;
+        font-size: 1.45rem;
     }
 
 
     .stat-icon {
-        width: 58px;
+        width: 34px;
 
-        height: 58px;
+        height: 34px;
+    }
+
+    .stat-icon svg {
+        width: 18px;
+        height: 18px;
     }
 
 
@@ -1682,5 +1693,520 @@ button {
 
     .cos-jo-summary-item {
         flex: 1 1 140px;
+    }
+}
+
+/* ==========================================
+   TABBED DASHBOARD SHELL
+
+   The header, statistics grid and tab bar stay fixed at the top; the
+   selected tab owns whatever height is left. .layout-content is a
+   definite-height grid cell, so height: 100% resolves to the visible
+   content area — no hardcoded viewport maths and no page scrolling.
+========================================== */
+
+.dashboard--tabbed {
+    display: flex;
+    flex-direction: column;
+
+    height: 100%;
+    min-height: 0;
+    padding: 8px 14px;
+    overflow: hidden;
+}
+
+.dashboard--tabbed .dashboard-header {
+    flex: 0 0 auto;
+    margin-bottom: 8px;
+}
+
+.dashboard--tabbed .dashboard-header h1 {
+    margin: 0;
+    font-size: 21px;
+    line-height: 1.2;
+}
+
+.dashboard--tabbed .dashboard-export-button {
+    padding: 8px 14px;
+    font-size: 13px;
+}
+
+.dashboard--tabbed .stats-grid {
+    flex: 0 0 auto;
+    margin-bottom: 12px;
+}
+
+
+/* ==========================================
+   TAB BAR
+========================================== */
+
+.dashboard-tabs {
+    flex: 0 0 auto;
+
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+    margin-bottom: 10px;
+    padding: 3px;
+
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+}
+
+.dashboard-tabs::-webkit-scrollbar {
+    height: 0;
+}
+
+.dashboard-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+
+    padding: 6px 13px;
+
+    color: var(--text-secondary);
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+
+    font-family: var(--font-family-base);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+
+    transition:
+        background 0.18s ease,
+        color 0.18s ease;
+}
+
+.dashboard-tab:hover:not(.dashboard-tab--active) {
+    color: var(--text-primary);
+    background: var(--hover-bg);
+}
+
+.dashboard-tab:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.dashboard-tab--active,
+.dashboard-tab--active:hover {
+    color: #ffffff;
+    background: var(--primary-color);
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+}
+
+
+/* ==========================================
+   TAB BODY
+========================================== */
+
+.dashboard-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+
+    display: flex;
+}
+
+.dashboard-tabpanel {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+
+    display: flex;
+    flex-direction: column;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.dashboard-grid--tab {
+    width: 100%;
+    margin-bottom: 0;
+}
+
+
+/* ==========================================
+   ORGANIZATIONAL OVERVIEW TAB
+
+   The unit module fills the tab: its sidebar list and plantilla table
+   scroll inside the card instead of stretching the dashboard page.
+========================================== */
+
+.dashboard-tabpanel--fit {
+    overflow: hidden;
+}
+
+/* Cards fill the tab's height instead of sizing to their own content, so
+   the leftover space goes to the chart or list inside them. */
+.dashboard-tabpanel--fit > .dashboard-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 16px;
+    align-items: stretch;
+
+    /* One bounded row: both cards take the tab's height and shrink below
+       their content instead of pushing past the viewport. */
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.dashboard-tabpanel--fit > .dashboard-grid > .dashboard-card,
+.dashboard-tabpanel--fit > .dashboard-card {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+
+    min-height: 0;
+    overflow: hidden;
+    padding: 16px;
+}
+
+.dashboard-tabpanel--fit .card-header {
+    flex: 0 0 auto;
+    margin-bottom: 12px;
+}
+
+.dashboard-tabpanel--fit .chart-container {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 140px;
+}
+
+.dashboard-tabpanel--fit .chart-details {
+    flex: 0 0 auto;
+    margin-top: 10px;
+    padding-top: 10px;
+}
+
+.dashboard-tabpanel--fit .list-group {
+    flex: 1 1 auto;
+    max-height: none;
+    min-height: 0;
+}
+
+/* Empty results centre in the leftover height instead of hugging the top. */
+.dashboard-tabpanel--fit .list-group > .empty-state,
+.dashboard-tabpanel--fit > .dashboard-card > .empty-state {
+    margin: auto;
+}
+
+.dashboard-tabpanel--fit .ou-module {
+    flex: 1 1 auto;
+    min-height: 0;
+
+    display: flex;
+    margin-bottom: 0;
+}
+
+.dashboard-tabpanel--fit .ou-module-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+
+    /* A single bounded row so both columns take the card's height instead
+       of growing to fit the plantilla table. */
+    grid-template-rows: minmax(0, 1fr);
+}
+
+/* Organizational Overview: one scrollbar on the right-hand column covers
+   the unit header, statistics, analysis, and every plantilla row. The
+   sidebar beside it keeps its own independent scroll area. */
+.dashboard-tabpanel--fit .ou-main {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.dashboard-tabpanel--fit .ou-table-panel {
+    flex: 0 0 auto;
+}
+
+/* The table grows to its full record count; the column scrolls it into
+   view instead of the table scrolling on its own. Horizontal overflow
+   stays available for narrower widths (the table has a 660px minimum). */
+.dashboard-tabpanel--fit .ou-table-scroll {
+    max-height: none;
+}
+
+.dashboard-tabpanel--fit .ou-unit-list {
+    max-height: none;
+}
+
+/* Compact spacing so the module keeps a usable table inside the tab. */
+.dashboard-tabpanel--fit .ou-header {
+    padding: 10px 16px;
+}
+
+.dashboard-tabpanel--fit .ou-stats {
+    gap: 8px;
+    padding: 10px 16px 0;
+}
+
+.dashboard-tabpanel--fit .ou-stat {
+    padding: 8px 10px;
+}
+
+.dashboard-tabpanel--fit .ou-analysis {
+    gap: 10px;
+    padding: 10px 16px 0;
+}
+
+.dashboard-tabpanel--fit .ou-breakdown th {
+    padding: 5px 8px;
+}
+
+.dashboard-tabpanel--fit .ou-breakdown td {
+    padding: 4px 8px;
+}
+
+.dashboard-tabpanel--fit .ou-donut-wrap {
+    max-width: 130px;
+}
+
+.dashboard-tabpanel--fit .ou-table-toolbar {
+    padding: 8px 16px;
+}
+
+
+/* ---------- Birthdays ---------- */
+
+.dashboard-tabpanel--fit .birthday-card {
+    /* Fallback for very short windows: scroll the card, never clip it. */
+    overflow-y: auto;
+}
+
+.dashboard-tabpanel--fit .birthday-calendar {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.dashboard-tabpanel--fit .bday-main {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.dashboard-tabpanel--fit .bday-side {
+    max-height: none;
+}
+
+/* Day cells follow the window height so the whole month stays visible. */
+.dashboard-tabpanel--fit .bday-cell {
+    max-height: 7vh;
+}
+
+
+/* ---------- Population analytics ---------- */
+
+.dashboard-tabpanel--fit .cos-jo-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-items: stretch;
+}
+
+.dashboard-tabpanel--fit .cos-jo-donut {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.dashboard-tabpanel--fit .cos-jo-donut .gender-chart-container {
+    flex: 1 1 auto;
+    min-height: 120px;
+    padding: 0 8px 4px;
+}
+
+.dashboard-tabpanel--fit .cos-jo-legend {
+    flex: 0 0 auto;
+    margin-top: 6px;
+}
+
+.dashboard-tabpanel--fit .cos-jo-summary {
+    align-self: center;
+}
+
+
+/* ---------- Retirement monitoring ---------- */
+
+.dashboard-tabpanel--fit .retirement-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+}
+
+.dashboard-tabpanel--fit .retirement-card > .empty-state {
+    margin: auto;
+}
+
+
+/* ==========================================
+   TABLET / MOBILE
+
+   Below the two-column breakpoint the module, calendar and charts stack,
+   so the page itself scrolls again (the tab bar stays horizontally
+   scrollable instead of wrapping).
+========================================== */
+
+/* Below 1280px the cards get too narrow to hold their legends beside a
+   viewport-tall chart, so the tab body scrolls its own content (the
+   header, statistics and tabs stay put). Nothing is clipped. */
+@media (max-width: 1279px) {
+    .dashboard-tabpanel--fit {
+        overflow-y: auto;
+    }
+
+    .dashboard-tabpanel--fit > .dashboard-grid {
+        flex: 0 0 auto;
+        grid-template-rows: none;
+    }
+
+    .dashboard-tabpanel--fit > .dashboard-grid > .dashboard-card,
+    .dashboard-tabpanel--fit > .dashboard-card {
+        flex: 0 0 auto;
+        overflow: visible;
+        padding: 18px;
+    }
+
+    .dashboard-tabpanel--fit .chart-container {
+        flex: 0 0 auto;
+        height: 300px;
+        min-height: 0;
+    }
+
+    .dashboard-tabpanel--fit .cos-jo-donut .gender-chart-container {
+        height: 280px;
+    }
+
+    .dashboard-tabpanel--fit .list-group {
+        max-height: 32rem;
+    }
+
+    .dashboard-tabpanel--fit .retirement-list {
+        max-height: 320px;
+    }
+
+    .dashboard-tabpanel--fit .bday-cell {
+        max-height: none;
+    }
+}
+
+@media (max-width: 900px) {
+    .dashboard--tabbed {
+        height: auto;
+        min-height: 100%;
+        overflow: visible;
+    }
+
+    .dashboard-tabpanel,
+    .dashboard-tabpanel--fit {
+        overflow: visible;
+    }
+
+    .dashboard-tabpanel--fit .ou-module {
+        display: block;
+    }
+
+    .dashboard-tabpanel--fit .ou-main {
+        overflow: visible;
+    }
+
+    .dashboard-tabpanel--fit .ou-table-panel {
+        display: block;
+    }
+
+    .dashboard-tabpanel--fit .ou-table-scroll {
+        max-height: 320px;
+    }
+
+    .dashboard-tabpanel--fit .ou-unit-list {
+        max-height: 230px;
+    }
+}
+
+@media (max-width: 768px) {
+    .dashboard--tabbed .stats-grid {
+        margin-bottom: 14px;
+    }
+
+    .dashboard-tabs {
+        margin-bottom: 14px;
+    }
+
+    .dashboard-tab {
+        padding: 6px 12px;
+        font-size: 12.5px;
+    }
+}
+
+@media (max-width: 480px) {
+    .dashboard-tab {
+        gap: 5px;
+        padding: 6px 10px;
+        font-size: 12px;
+    }
+
+    .stats-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Statistics fold into fewer columns before the cards get too narrow. */
+@media (max-width: 1279px) {
+    .stats-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 1023px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .stats-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Shorter desktop windows (e.g. a 768px-tall display with browser chrome):
+   trim the module chrome a little more before any list has to scroll. */
+@media (min-width: 901px) and (max-height: 780px) {
+    .dashboard-tabpanel--fit .bday-cell {
+        min-height: 34px;
+        max-height: 6vh;
+    }
+
+    .dashboard-tabpanel--fit .bday-day-number {
+        font-size: 13px;
+    }
+
+    .dashboard-tabpanel--fit .ou-header {
+        padding: 8px 16px;
+    }
+
+    .dashboard-tabpanel--fit .ou-stats {
+        padding-top: 8px;
+    }
+
+    .dashboard-tabpanel--fit .ou-stat {
+        padding: 6px 9px;
+    }
+
+    .dashboard-tabpanel--fit .ou-analysis {
+        padding-top: 8px;
+    }
+
+    .dashboard-tabpanel--fit .ou-table-toolbar {
+        padding: 6px 16px;
     }
 }
