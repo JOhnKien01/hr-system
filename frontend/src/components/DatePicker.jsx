@@ -128,7 +128,7 @@ function parseDate(value) {
      * August 27, 2026
      * Aug 27, 2026
      */
-    if (!parsed) {
+    if (!parsed && /\b\d{4}\b/.test(trimmed)) {
         const candidate = new Date(trimmed);
 
         if (!Number.isNaN(candidate.getTime())) {
@@ -194,7 +194,7 @@ export default function DatePicker({
     const [popupSurfaceClass, setPopupSurfaceClass] = useState("");
 
     const [selectedDate, setSelectedDate] = useState(
-        initialDate || defaultDate
+        initialDate || (allowClear ? null : defaultDate)
     );
 
     const [inputValue, setInputValue] = useState(
@@ -202,9 +202,12 @@ export default function DatePicker({
     );
 
 const handleSelectDefault = () => {
-    setInputValue(formatDate(selectedDate));
-    setHeaderDateValue(formatDate(selectedDate));
-    emitChange(selectedDate);
+    const date = selectedDate ?? defaultDate;
+    userClearedDateRef.current = false;
+    setSelectedDate(date);
+    setInputValue(formatDate(date));
+    setHeaderDateValue(formatDate(date));
+    emitChange(date);
 };
 
     /*
@@ -215,12 +218,20 @@ const handleSelectDefault = () => {
      * without the input being immediately reformatted.
      */
     const [headerDateValue, setHeaderDateValue] = useState(
-        initialDate ? formatDate(initialDate) : formatDate(defaultDate)
+        initialDate
+            ? formatDate(initialDate)
+            : allowClear
+                ? ""
+                : formatDate(defaultDate)
     );
 
     const pickerRef = useRef(null);
     const inputWrapperRef = useRef(null);
     const headerDateInputRef = useRef(null);
+    const userClearedDateRef = useRef(false);
+    const pickerStartDateRef = useRef(
+        initialDate || (allowClear ? null : defaultDate)
+    );
     const [popupPosition, setPopupPosition] = useState({
         top: 0,
         left: 0,
@@ -234,6 +245,9 @@ const handleSelectDefault = () => {
             return false;
         }
 
+        pickerStartDateRef.current =
+            parseDate(value) ||
+            (allowClear || userClearedDateRef.current ? null : defaultDate);
         activeDatePickerId = inputId;
         setPopupSurfaceClass(lightSurfaceClass(inputWrapperRef.current));
         setIsOpen(true);
@@ -294,9 +308,10 @@ useEffect(() => {
     const lastDayWheel = useRef(0);
     const lastYearWheel = useRef(0);
 
-    const selectedMonth = selectedDate.getMonth();
-    const selectedDay = selectedDate.getDate();
-    const selectedYear = selectedDate.getFullYear();
+    const displayDate = selectedDate ?? defaultDate;
+    const selectedMonth = displayDate.getMonth();
+    const selectedDay = displayDate.getDate();
+    const selectedYear = displayDate.getFullYear();
 
     const maxDay = useMemo(
         () => daysInMonth(selectedYear, selectedMonth),
@@ -312,14 +327,22 @@ useEffect(() => {
         const newDate = parseDate(value);
 
         if (newDate) {
+            userClearedDateRef.current = false;
             setSelectedDate(newDate);
             setInputValue(formatDate(newDate));
             setHeaderDateValue(formatDate(newDate));
         } else {
-            setSelectedDate(defaultDate);
+            setSelectedDate(
+                allowClear || userClearedDateRef.current ? null : defaultDate
+            );
             setInputValue("");
+            setHeaderDateValue(
+                allowClear || userClearedDateRef.current
+                    ? ""
+                    : formatDate(defaultDate)
+            );
         }
-    }, [value]);
+    }, [value, allowClear]);
 
 
 
@@ -347,6 +370,14 @@ useEffect(() => {
        MAIN INPUT CHANGE
     ========================================================= */
 
+    const clearDate = () => {
+        userClearedDateRef.current = true;
+        setSelectedDate(null);
+        setInputValue("");
+        setHeaderDateValue("");
+        emitChange(null);
+    };
+
     const handleInputChange = (event) => {
         const value = event.target.value;
 
@@ -355,18 +386,21 @@ useEffect(() => {
         // Clearing the text emits an empty payload so the parent really
         // stores a blank value (instead of silently keeping the old date).
         if (allowClear && !value.trim()) {
-            setSelectedDate(defaultDate);
-            emitChange(null);
+            clearDate();
             return;
         }
 
         const parsed = parseDate(value);
 
         if (parsed) {
+            userClearedDateRef.current = false;
             setSelectedDate(parsed);
             setHeaderDateValue(formatDate(parsed));
 
             emitChange(parsed);
+        } else {
+            setSelectedDate(null);
+            setHeaderDateValue("");
         }
     };
 
@@ -388,11 +422,17 @@ useEffect(() => {
         const parsed = parseDate(headerDateValue);
 
         if (!parsed) {
+            if (allowClear && !headerDateValue.trim()) {
+                clearDate();
+                return;
+            }
+
             // Restore the previous valid date
-            setHeaderDateValue(formatDate(selectedDate));
+            setHeaderDateValue(formatDate(selectedDate ?? defaultDate));
             return;
         }
 
+        userClearedDateRef.current = false;
         setSelectedDate(parsed);
 
         setInputValue(formatDate(parsed));
@@ -419,7 +459,13 @@ useEffect(() => {
         if (event.key === "Escape") {
             event.preventDefault();
 
-            setHeaderDateValue(formatDate(selectedDate));
+            setHeaderDateValue(
+                selectedDate
+                    ? formatDate(selectedDate)
+                    : allowClear
+                        ? ""
+                        : formatDate(defaultDate)
+            );
 
             event.currentTarget.blur();
         }
@@ -440,7 +486,7 @@ useEffect(() => {
     ========================================================= */
 
     const moveMonth = (direction) => {
-        const newDate = new Date(selectedDate);
+        const newDate = new Date(displayDate);
 
         newDate.setMonth(
             newDate.getMonth() + direction
@@ -475,6 +521,7 @@ useEffect(() => {
             safeDay
         );
 
+        userClearedDateRef.current = false;
         setSelectedDate(finalDate);
         setInputValue(formatDate(finalDate));
         setHeaderDateValue(formatDate(finalDate));
@@ -487,7 +534,7 @@ useEffect(() => {
     ========================================================= */
 
     const moveDay = (direction) => {
-        const newDate = new Date(selectedDate);
+        const newDate = new Date(displayDate);
 
         /*
          * Using setDate() allows the day roller to naturally
@@ -521,6 +568,7 @@ useEffect(() => {
             return;
         }
 
+        userClearedDateRef.current = false;
         setSelectedDate(newDate);
         setInputValue(formatDate(newDate));
         setHeaderDateValue(formatDate(newDate));
@@ -559,6 +607,7 @@ useEffect(() => {
             safeDay
         );
 
+        userClearedDateRef.current = false;
         setSelectedDate(newDate);
         setInputValue(formatDate(newDate));
         setHeaderDateValue(formatDate(newDate));
@@ -573,6 +622,7 @@ useEffect(() => {
     const handleToday = () => {
         const today = new Date();
 
+        userClearedDateRef.current = false;
         setSelectedDate(today);
 
         setInputValue(formatDate(today));
@@ -583,10 +633,25 @@ useEffect(() => {
     };
 
     const handleDone = () => {
-        setInputValue(formatDate(selectedDate));
-        setHeaderDateValue(formatDate(selectedDate));
+        const formattedDate = selectedDate ? formatDate(selectedDate) : "";
+        userClearedDateRef.current = !selectedDate;
+        setInputValue(formattedDate);
+        setHeaderDateValue(formattedDate);
         emitChange(selectedDate);
-        setIsOpen(false);
+        closePicker();
+    };
+
+    const handleCancel = () => {
+        const restoredDate = pickerStartDateRef.current;
+        const formattedDate = restoredDate ? formatDate(restoredDate) : "";
+        userClearedDateRef.current = !restoredDate;
+        setSelectedDate(restoredDate);
+        setInputValue(formattedDate);
+        setHeaderDateValue(
+            formattedDate || (allowClear ? "" : formatDate(defaultDate))
+        );
+        emitChange(restoredDate);
+        closePicker();
     };
 
     /*
@@ -820,7 +885,12 @@ useEffect(() => {
                             closePicker();
                         } else {
                             const opened = openPicker();
-                            if (opened && !inputValue && !allowClear) {
+                            if (
+                                opened &&
+                                !inputValue &&
+                                !allowClear &&
+                                !userClearedDateRef.current
+                            ) {
                                 handleSelectDefault();
                             }
                         }
@@ -835,12 +905,7 @@ useEffect(() => {
                         type="button"
                         className="date-picker-clear"
                         onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => {
-                            setSelectedDate(defaultDate);
-                            setInputValue("");
-                            setHeaderDateValue(formatDate(defaultDate));
-                            emitChange(null);
-                        }}
+                        onClick={clearDate}
                         aria-label="Clear date"
                         title="Clear date"
                     >
@@ -946,7 +1011,7 @@ useEffect(() => {
                                             type="button"
                                             key={`month-${index}`}
                                             className={
-                                                index === 1
+                                                selectedDate && index === 1
                                                     ? "selected"
                                                     : undefined
                                             }
@@ -1007,7 +1072,7 @@ useEffect(() => {
                                             type="button"
                                             key={`day-${index}`}
                                             className={
-                                                index === 1
+                                                selectedDate && index === 1
                                                     ? "selected"
                                                     : undefined
                                             }
@@ -1071,7 +1136,7 @@ useEffect(() => {
                                             type="button"
                                             key={`year-${index}`}
                                             className={
-                                                index === 1
+                                                selectedDate && index === 1
                                                     ? "selected"
                                                     : undefined
                                             }
@@ -1113,7 +1178,7 @@ useEffect(() => {
                         <button
                             type="button"
                             className="date-picker-cancel"
-                            onClick={closePicker}
+                            onClick={handleCancel}
                         >
                             Cancel
                         </button>
@@ -1122,7 +1187,7 @@ useEffect(() => {
                         <button
                             type="button"
                             className="date-picker-done"
-                            onClick={closePicker}
+                            onClick={handleDone}
                         >
                             Done
                         </button>

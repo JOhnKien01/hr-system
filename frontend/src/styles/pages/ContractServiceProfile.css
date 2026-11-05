@@ -741,53 +741,20 @@ select.contract-profile-input {
 
 .contract-history-wrapper {
     width: 100%;
+    flex: none;
+    min-height: 0;
 
     overflow-x: auto;
+    overflow-y: auto;
 
     margin: 0 -18px -18px;
-
-    background: var(--bg-secondary);
-}
-
-.contract-history-table {
-    width: 100%;
-    min-width: 0;
-
-    border-collapse: collapse;
-    table-layout: fixed;
-
-    background: var(--bg-secondary);
-    color: var(--text-primary);
-}
-
-/* Header band — subtle light blue with primary blue labels and one rule. */
-
-.contract-history-table thead th {
-    padding: 12px 16px;
-
-    background: var(--primary-light);
-    color: var(--primary-color);
-
-    font-family: var(--font-family-base);
-    font-size: var(--font-size-caption);
-    font-weight: var(--font-weight-bold);
-    letter-spacing: 0.05em;
-    line-height: 1.35;
-    text-transform: uppercase;
-    text-align: center;
-
-    border-bottom: 1px solid var(--border-color);
-}
-
-.contract-history-table thead th.contract-history-col-remarks {
-    text-align: left;
 }
 
 /* Column widths live on the header cells; the fixed layout makes long
    remarks wrap inside their column instead of widening the table. */
 
 .contract-history-table .contract-history-col-number {
-    width: 64px;
+    width: 55px;
 }
 
 .contract-history-table .contract-history-col-date {
@@ -802,43 +769,13 @@ select.contract-profile-input {
     width: auto;
 }
 
-/* Rows: white, one horizontal separator between records, no verticals. */
-
-.contract-history-table tbody td {
-    padding: 14px 16px;
-
-    color: var(--text-primary);
-
-    font-size: var(--font-size-table);
-    line-height: 1.5;
-    text-align: center;
-    vertical-align: middle;
-
-    overflow-wrap: anywhere;
-
-    border-bottom: 1px solid var(--border-color);
-}
-
-.contract-history-table tbody tr:last-child td {
-    border-bottom: none;
-}
-
-.contract-history-table tbody tr {
-    transition: background 0.2s ease;
-}
-
-.contract-history-table tbody tr:hover td {
-    background: var(--bg-tertiary);
-}
-
-/* Current contract: a light-blue tint plus a slim left accent, so it reads
-   as current without competing with the header band. */
+/* Current contract keeps its existing emphasis with the Plantilla row treatment. */
 
 .contract-history-table tbody tr.contract-history-row-current td {
     background: color-mix(in srgb, var(--primary-color) 6%, var(--bg-secondary));
 }
 
-.contract-history-table tbody tr.contract-history-row-current td:first-child {
+.contract-history-table tbody tr.contract-history-row-current td:nth-child(2) {
     box-shadow: inset 3px 0 0 var(--primary-color);
 }
 
@@ -846,21 +783,19 @@ select.contract-profile-input {
     background: color-mix(in srgb, var(--primary-color) 10%, var(--bg-secondary));
 }
 
-.contract-history-index {
-    display: inline-block;
-
-    color: var(--text-muted);
-
-    font-size: var(--font-size-small);
-    font-weight: var(--font-weight-semibold);
+.contract-history-table tbody tr.contract-history-row-selected td {
+    background: color-mix(in srgb, var(--primary-color) 9%, var(--bg-secondary));
 }
 
-.contract-history-table td.contract-history-col-remarks {
-    text-align: left;
+.contract-history-table tbody tr.contract-history-row-selected td:nth-child(2) {
+    box-shadow: inset 3px 0 0 var(--primary-color);
 }
 
-/* Status badges: Renewed green, Current Contract blue, anything else
-   neutral. A missing remark keeps its em dash and stays plain text. */
+.contract-history-table tbody tr.contract-history-row-selected:hover td {
+    background: color-mix(in srgb, var(--primary-color) 12%, var(--bg-secondary));
+}
+
+/* Status badges: original neutral, renewed green, current blue. */
 
 .contract-history-badge {
     display: inline-flex;
@@ -906,13 +841,15 @@ select.contract-profile-input {
 .contract-history-empty {
     margin: 0;
 
-    padding: 18px 16px;
+    padding: 35px 20px;
 
     color: var(--text-muted);
 
     font-size: var(--font-size-table);
     line-height: 1.5;
     text-align: center;
+
+    background: transparent;
 }
 
 /* Small screens: trim the gutters and let badges wrap instead of forcing
@@ -927,15 +864,8 @@ select.contract-profile-input {
         margin: 0 -12px -12px;
     }
 
-    .contract-history-table thead th,
-    .contract-history-table tbody td {
-        padding: 10px;
-
-        font-size: var(--font-size-small);
-    }
-
     .contract-history-table .contract-history-col-number {
-        width: 44px;
+        width: 55px;
     }
 
     .contract-history-table .contract-history-col-date {
@@ -1232,4 +1162,11 @@ select.contract-profile-input {
 
         font-size: 12px;
     }
+}
+
+.contract-history-badge-original {
+    border-color: var(--border-color);
+
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
 }

@@ -75,6 +75,17 @@ export async function getContractServiceRecords(employeeId) {
   return response.json();
 }
 
+// DELETE /employees/contract/:id/service-records/:recordId — remove one
+// contract period from this employee's history.
+export async function deleteContractServiceRecord(employeeId, recordId) {
+  const response = await apiFetch(
+    `${API_URL}/employees/contract/${employeeId}/service-records/${recordId}`,
+    { method: "DELETE", credentials: "include" },
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 // ── ARCHIVE / TRASH LISTS ────────────────────────────────────────────────────
 
 // GET /employees/state/contracts/archived — archived contracts (Archive tab).

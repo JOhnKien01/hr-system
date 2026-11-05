@@ -8,7 +8,9 @@ const read = (relative) =>
 
 const profile = read("../src/pages/ContractServiceProfile.jsx");
 const profileStyles = read("../src/styles/pages/ContractServiceProfile.css");
+const serviceTableStyles = read("../src/styles/components/ServiceRecordTable.css");
 const contractApi = read("../src/api/contractApi.js");
+const employeeController = read("../../backend/controllers/employeeController.js");
 
 const historyMarkup =
   profile.match(/activeTab === "history"[\s\S]*?<\/InfoCard>/)?.[0] ?? "";
@@ -21,28 +23,19 @@ const styleRule = (selector) => {
   return profileStyles.match(pattern)?.[1] ?? "";
 };
 
-// The contract-history CSS block, from its banner comment up to SAVE CONTAINER.
-const historyStyles = profileStyles.slice(
-  profileStyles.indexOf("CONTRACT HISTORY — panel, table and status badges"),
-  profileStyles.indexOf("SAVE CONTAINER"),
-);
-
-test("contract history renders its own table panel instead of the shared service table", () => {
+test("contract history renders its titled panel with the shared service table", () => {
   assert.ok(historyMarkup, "contract history card markup exists");
   assert.match(historyMarkup, /className="contract-history-card"/);
   assert.match(historyMarkup, /className="contract-history-title"/);
   assert.match(historyMarkup, /<History size=\{15\}/);
-  assert.match(historyMarkup, /className="contract-history-wrapper"/);
-  assert.match(historyMarkup, /className="contract-history-table"/);
-  assert.doesNotMatch(
-    historyMarkup,
-    /service-table/,
-    "the shared service table classes are gone",
-  );
+  assert.match(historyMarkup, /<History size=\{15\}[^>]*\/>\s*Contract Records/);
+  assert.match(profile, /\{ key: "history", label: "Contract Records", icon: History \}/);
+  assert.match(historyMarkup, /className="service-table-wrapper contract-history-wrapper"/);
+  assert.match(historyMarkup, /className="service-table contract-history-table"/);
 });
 
-test("contract history keeps its four columns in order", () => {
-  const headers = [...historyMarkup.matchAll(/<th scope="col"[^>]*>([\s\S]*?)<\/th>/g)].map(
+test("contract history keeps its four data columns in order", () => {
+  const headers = [...historyMarkup.matchAll(/data-history-column>([\s\S]*?)<\/th>/g)].map(
     (match) => match[1].replace(/\s+/g, " ").trim(),
   );
 
@@ -66,7 +59,7 @@ test("contract history renders EVERY service record in the order the API returns
   assert.match(historyMarkup, /record\.record_id/);
   assert.match(historyMarkup, /displayContractDate\(record\.date_from\)/);
   assert.match(historyMarkup, /displayContractDate\(record\.date_to\)/);
-  assert.match(historyMarkup, /record\.separation_cause/);
+  assert.match(historyMarkup, /record\.remark/);
   assert.match(historyMarkup, /"Present"/);
 });
 
@@ -77,7 +70,16 @@ test("contract history marks the current contract with a row state and a blue ba
   assert.match(historyMarkup, /contract-history-badge-/);
   assert.match(historyMarkup, /"renewed"/);
   assert.match(historyMarkup, /remarkTone/);
-  assert.match(historyMarkup, /record\.separation_cause\?\.trim/);
+  assert.match(historyMarkup, /record\.remark/);
+});
+
+test("contract history renders backend-owned original and renewal remarks", () => {
+  assert.match(historyMarkup, /record\.remark/);
+  assert.match(employeeController, /'Original Contract'/);
+  assert.match(employeeController, /'Current Contract'/);
+  assert.match(employeeController, /'Renewed'/);
+  assert.match(profile, /"original"/);
+  assert.match(profileStyles, /\.contract-history-badge-original/);
 });
 
 test("contract history shows loading and error states", () => {
@@ -86,51 +88,34 @@ test("contract history shows loading and error states", () => {
   assert.match(historyMarkup, /LoadStateMessage/);
 });
 
-test("contract history header uses a light-blue band with primary blue labels", () => {
-  const cardHeader = styleRule(".contract-history-card .info-card-header");
-  const headerCells = styleRule(".contract-history-table thead th");
-
-  assert.match(cardHeader, /linear-gradient\(/);
-  assert.match(cardHeader, /border-bottom:\s*2px solid var\(--primary-color\)/);
-  assert.match(headerCells, /background:\s*var\(--primary-light\)/);
-  assert.match(headerCells, /color:\s*var\(--primary-color\)/);
-  assert.match(headerCells, /text-align:\s*center/);
+test("contract history reuses the Plantilla service-table layout and styling", () => {
+  assert.match(historyMarkup, /className="service-table-wrapper contract-history-wrapper"/);
+  assert.match(historyMarkup, /className="service-table contract-history-table"/);
+  assert.match(historyMarkup, /className="service-col-select"/);
+  assert.match(serviceTableStyles, /\.service-table\s*\{/);
+  assert.match(serviceTableStyles, /\.service-table th,\s*\.service-table td\s*\{/);
+  assert.match(serviceTableStyles, /\.service-table thead tr:nth-child\(2\) th\s*\{[\s\S]*?background:\s*linear-gradient\(/);
+  assert.match(serviceTableStyles, /\.service-table thead tr:first-child th\s*\{[\s\S]*?border-top:\s*2px solid var\(--primary-color\)/);
+  assert.match(serviceTableStyles, /\.service-table tbody tr:hover\s*\{[\s\S]*?background:\s*var\(--hover-bg\)/);
 });
 
-test("contract history rows are white with horizontal separators only", () => {
-  const bodyCells = styleRule(".contract-history-table tbody td");
-
-  assert.match(bodyCells, /border-bottom:\s*1px solid var\(--border-color\)/);
-  assert.match(bodyCells, /text-align:\s*center/);
-  assert.match(bodyCells, /font-size:\s*var\(--font-size-table\)/);
-  assert.match(
-    styleRule(".contract-history-table"),
-    /background:\s*var\(--bg-secondary\)/,
-  );
-  assert.doesNotMatch(
-    historyStyles,
-    /border-(left|right)/,
-    "no vertical column borders",
-  );
-  assert.match(
-    styleRule(".contract-history-table tbody tr:last-child td"),
-    /border-bottom:\s*none/,
-  );
+test("contract history supports Plantilla-style row selection and bulk deletion", () => {
+  assert.match(historyMarkup, /className="service-select-cell"/);
+  assert.match(historyMarkup, /className="service-row-checkbox"/);
+  assert.match(historyMarkup, /className="service-row-number"/);
+  assert.match(historyMarkup, /selectedHistoryIds\.includes\(record\.record_id\)/);
+  assert.match(historyMarkup, /toggleHistorySelection\(record\.record_id\)/);
+  assert.match(historyMarkup, /toggleAllHistoryRecords/);
+  assert.match(profile, /<ArchiveConfirmDialog/);
+  assert.match(contractApi, /export async function deleteContractServiceRecord/);
+  assert.match(profileStyles, /\.contract-history-row-selected td:nth-child\(2\)\s*\{[^}]*box-shadow:\s*inset 3px 0 0 var\(--primary-color\)/);
 });
 
-test("contract history centres numbers and dates and left-aligns remarks", () => {
-  assert.match(
-    styleRule(".contract-history-table .contract-history-col-number"),
-    /width:\s*64px/,
-  );
-  assert.match(
-    styleRule(".contract-history-table td.contract-history-col-remarks"),
-    /text-align:\s*left/,
-  );
-  assert.match(
-    styleRule(".contract-history-index"),
-    /font-weight:\s*var\(--font-weight-semibold\)/,
-  );
+test("contract history column widths and current row are scoped layout adaptations", () => {
+  assert.match(styleRule(".contract-history-table .contract-history-col-number"), /width:\s*55px/);
+  assert.match(styleRule(".contract-history-table tbody tr.contract-history-row-current td"), /background:\s*color-mix\(/);
+  assert.match(styleRule(".contract-history-table tbody tr.contract-history-row-current td:nth-child(2)"), /box-shadow:\s*inset 3px 0 0 var\(--primary-color\)/);
+  assert.doesNotMatch(profileStyles, /\.contract-history-table (?:thead th|tbody td)\s*\{/);
 });
 
 test("contract history distinguishes the current contract and its status badges", () => {
@@ -140,18 +125,19 @@ test("contract history distinguishes the current contract and its status badges"
   );
   assert.match(
     styleRule(
-      ".contract-history-table tbody tr.contract-history-row-current td:first-child",
+      ".contract-history-table tbody tr.contract-history-row-current td:nth-child(2)",
     ),
     /box-shadow:\s*inset 3px 0 0 var\(--primary-color\)/,
   );
   assert.match(styleRule(".contract-history-badge-renewed"), /var\(--success-bg\)/);
   assert.match(styleRule(".contract-history-badge-current"), /var\(--primary-light\)/);
+  assert.match(styleRule(".contract-history-badge-original"), /var\(--bg-tertiary\)/);
   assert.match(styleRule(".contract-history-badge-neutral"), /var\(--bg-tertiary\)/);
 });
 
 test("contract history table fills the card and adapts on small screens", () => {
   assert.match(styleRule(".contract-history-wrapper"), /overflow-x:\s*auto/);
-  assert.match(styleRule(".contract-history-table"), /table-layout:\s*fixed/);
+  assert.match(styleRule(".contract-history-wrapper"), /overflow-y:\s*auto/);
   assert.match(
     profileStyles,
     /@media \(max-width: 640px\)[\s\S]*?\.contract-history-table/,
