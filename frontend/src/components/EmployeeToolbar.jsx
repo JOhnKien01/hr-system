@@ -67,6 +67,8 @@ export default function EmployeeToolbar({
   setSuspension,
   serviceRecord,
   setServiceRecord,
+  dateAdded = [],
+  setDateAdded = () => {},
   operatingUnitOptions = [],
   statusOptions = [],
   placeOfAssignmentOptions = [],
@@ -119,6 +121,11 @@ export default function EmployeeToolbar({
       label: `Service Record: ${v === "with_service_record" ? "With Service Record" : "No Service Record Yet"}`,
       clear: () => setServiceRecord((prev) => (Array.isArray(prev) ? prev : (prev ? [prev] : [])).filter((x) => x !== v)),
     })),
+    dateAdded.length > 0 && {
+      key: "dateAdded",
+      label: `Date Added: ${dateAdded.map((v) => (v === "newest" ? "Newest" : v === "oldest" ? "Oldest" : v.replace(/_/g, " "))).join(", ")}`,
+      clear: () => setDateAdded([]),
+    },
   ].filter(Boolean);
 
   const hasActiveFilters = activeFilters.length > 0;
@@ -132,6 +139,7 @@ export default function EmployeeToolbar({
     setSex([]);
     setSuspension([]);
     setServiceRecord([]);
+    setDateAdded([]);
   }
 
   function openAdvanced() {
@@ -268,6 +276,18 @@ export default function EmployeeToolbar({
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
   }, [advancedOpen]);
+
+  // Auto-apply the advanced filters as they change, the same way the
+  // "Date Added" checkboxes do — no "Apply" step needed.
+  useEffect(() => {
+    if (!advancedOpen) return;
+    setOperatingUnit(enabledFilters.has("operatingUnit") ? [...draft.operatingUnit] : []);
+    setPlaceOfAssignment(enabledFilters.has("placeOfAssignment") ? [...draft.placeOfAssignment] : []);
+    setStatus(enabledFilters.has("status") ? [...draft.status] : []);
+    setSex(enabledFilters.has("sex") ? [...draft.sex] : []);
+    setSuspension(enabledFilters.has("suspension") ? [...draft.suspension] : []);
+    setServiceRecord(enabledFilters.has("serviceRecord") ? [...draft.serviceRecord] : []);
+  }, [advancedOpen, enabledFilters, draft]);
 
   const term = advancedSearch.trim().toLowerCase();
   const matches = (label) => !term || label.toLowerCase().includes(term);
@@ -412,6 +432,37 @@ export default function EmployeeToolbar({
           </div>
 
           <div className="employees-advanced-body">
+
+            <div className="employees-advanced-group">
+              <div className="employees-advanced-group-title">Date Added</div>
+              <div className="employees-advanced-options">
+                {[
+                  { value: "newest", label: "Newest" },
+                  { value: "oldest", label: "Oldest" },
+                  { value: "this_week", label: "This week" },
+                  { value: "last_week", label: "Last week" },
+                  { value: "this_month", label: "This month" },
+                  { value: "last_month", label: "Last month" },
+                  { value: "this_year", label: "This year" },
+                  { value: "last_year", label: "Last year" },
+                ].map((opt) => (
+                  <label key={opt.value} className="employees-advanced-option">
+                    <input
+                      type="checkbox"
+                      checked={dateAdded.includes(opt.value)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setDateAdded((prev) => [...prev, opt.value]);
+                        } else {
+                          setDateAdded((prev) => prev.filter((v) => v !== opt.value));
+                        }
+                      }}
+                    />
+                    <span>{opt.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
             {filteredGroups.map((group) => (
               <div className="employees-advanced-group" key={group.title}>
                 <div className="employees-advanced-group-title">{group.title}</div>
