@@ -16,6 +16,7 @@ import {
 export default function ContractServiceProfileHeader({
   fullName,
   firstName,
+  middleName,
   lastName,
   statusText,
   hiredText,
@@ -59,7 +60,45 @@ export default function ContractServiceProfileHeader({
           </div>
 
           <div className="profile-details">
-            <h1>{fullName}</h1>
+            <div className="profile-name-grid">
+              {firstName && (
+                <span className="profile-name-part profile-name-part--green-underline">
+                  {firstName}
+                </span>
+              )}
+              {middleName && (
+                <span className="profile-name-part profile-name-part--purple-underline">
+                  {middleName}
+                </span>
+              )}
+              {lastName && (
+                <span className="profile-name-part profile-name-part--green-underline">
+                  {lastName}
+                </span>
+              )}
+              {!firstName && !middleName && !lastName && (
+                <span className="profile-name-part">{fullName}</span>
+              )}
+
+              {firstName && (
+                <span className="profile-name-badge profile-name-badge--green">
+                  <span className="profile-name-dot profile-name-dot--green" />
+                  First Name
+                </span>
+              )}
+              {middleName && (
+                <span className="profile-name-badge profile-name-badge--purple">
+                  <span className="profile-name-dot profile-name-dot--purple" />
+                  Middle Name
+                </span>
+              )}
+              {lastName && (
+                <span className="profile-name-badge profile-name-badge--green">
+                  <span className="profile-name-dot profile-name-dot--green" />
+                  Last Name
+                </span>
+              )}
+            </div>
             <p className="profile-position">{statusText}</p>
 
             {hiredText && (

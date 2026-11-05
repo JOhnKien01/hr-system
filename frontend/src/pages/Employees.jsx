@@ -7,6 +7,7 @@ import PageLoader from "../components/PageLoader";
 import SortDropdown from "../components/SortDropdown";
 import LoadStateMessage from "../components/LoadStateMessage";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
+import { useRegisterRefresh } from "../contexts/RefreshContext";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import ConfirmDialog from "../components/ConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
@@ -298,6 +299,18 @@ export default function EmployeesPage() {
 
   // Auto-refresh in the background (30s) without flashing the loader or
   // replacing live data on a failed poll.
+  const fetchEmployeesRef = useRef(fetchEmployees);
+  useEffect(() => {
+    fetchEmployeesRef.current = fetchEmployees;
+  });
+
+  useRegisterRefresh(
+    "employees",
+    useCallback(async ({ silent = false } = {}) => {
+      await fetchEmployeesRef.current(() => false, { silent });
+    }, []),
+  );
+
   const isRefreshing = useAutoRefresh(() =>
     fetchEmployees(() => false, { silent: true }),
   );
@@ -520,6 +533,13 @@ export default function EmployeesPage() {
 
   const columns = [
     {
+      key: "full_name",
+      label: "Employee Name",
+      sortable: true,
+      render: (employee) => formatEmployeeName(employee),
+    },
+
+    {
       key: "plantilla_item_no",
       label: "Plantilla Item Number",
       sortable: true,
@@ -529,13 +549,6 @@ export default function EmployeesPage() {
       key: "position_title",
       label: "Position Title",
       sortable: true,
-    },
-
-    {
-      key: "full_name",
-      label: "Employee Name",
-      sortable: true,
-      render: (employee) => formatEmployeeName(employee),
     },
 
     {

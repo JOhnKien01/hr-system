@@ -192,7 +192,46 @@ export default function ProfileHeader({
           </div>
 
           <div className="profile-details">
-            <h1>{employee?.fullName}</h1>
+            <div className="profile-name-grid">
+              {employee?.firstName && (
+                <span className="profile-name-part profile-name-part--green-underline">
+                  {employee.firstName}
+                </span>
+              )}
+              {employee?.middleName && (
+                <span className="profile-name-part profile-name-part--purple-underline">
+                  {employee.middleName}
+                </span>
+              )}
+              {employee?.lastName && (
+                <span className="profile-name-part profile-name-part--green-underline">
+                  {employee.lastName}
+                </span>
+              )}
+              {!employee?.firstName && !employee?.middleName && !employee?.lastName && (
+                <span className="profile-name-part">{employee?.fullName}</span>
+              )}
+
+              {employee?.firstName && (
+                <span className="profile-name-badge profile-name-badge--green">
+                  <span className="profile-name-dot profile-name-dot--green" />
+                  First Name
+                </span>
+              )}
+              {employee?.middleName && (
+                <span className="profile-name-badge profile-name-badge--purple">
+                  <span className="profile-name-dot profile-name-dot--purple" />
+                  Middle Name
+                </span>
+              )}
+              {employee?.lastName && (
+                <span className="profile-name-badge profile-name-badge--green">
+                  <span className="profile-name-dot profile-name-dot--green" />
+                  Last Name
+                </span>
+              )}
+            </div>
+
             <p className="profile-position">{employee?.position}</p>
 
             <div className="profile-meta">
