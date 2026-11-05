@@ -477,6 +477,7 @@ const today = formatToday();
                 value={formData.dateOfBirth}
                 onChange={handleChange}
                 error={fieldErrors.dateOfBirth}
+                allowClear
                 defaultDate={new Date("1990, 1, 1")}
               />
               <Field

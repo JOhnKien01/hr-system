@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { ArrowLeft, Award, History, Pencil, User } from "lucide-react";
+import { ArrowLeft, Award, History, Pencil, Trash2, User } from "lucide-react";
 
 import ContractServiceProfileHeader from "../components/ContractServiceProfileHeader";
 import COSCertificateModal from "../components/COSCertificateModal";
@@ -15,6 +15,8 @@ import NotSpecified from "../components/NotSpecified";
 import LoadStateMessage from "../components/LoadStateMessage";
 import ConfirmDialog from "../components/ConfirmDialog";
 import HistoricalRecordBanner from "../components/HistoricalRecordBanner";
+import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
+import CheckboxCheckIcon from "../components/CheckboxCheckIcon";
 
 import DatePicker from "../components/DatePicker";
 import PersonalInfoForm from "../components/PersonalInfoForm";
@@ -33,6 +35,7 @@ import {
 import {
   getContractEmployeeById,
   getContractServiceRecords,
+  deleteContractServiceRecord,
   updateContractEmployee,
 } from "../api/contractApi";
 import { deleteEmployee } from "../api/employeeApi";
@@ -45,7 +48,7 @@ import "../styles/components/ServiceRecordTable.css";
 // The contract profile's own tabs.
 const CONTRACT_PROFILE_TABS = [
   { key: "personal", label: "Personal Information", icon: User },
-  { key: "history", label: "Contract History", icon: History },
+  { key: "history", label: "Contract Records", icon: History },
   { key: "certificates", label: "Certificate History", icon: Award },
 ];
 
@@ -128,6 +131,9 @@ export default function ContractServiceProfile() {
   // tab renders all of them, never just the latest.
   const [historyRecords, setHistoryRecords] = useState(null);
   const [historyError, setHistoryError] = useState(null);
+  const [selectedHistoryIds, setSelectedHistoryIds] = useState([]);
+  const [historyDeleteOpen, setHistoryDeleteOpen] = useState(false);
+  const [deletingHistory, setDeletingHistory] = useState(false);
 
   // "personal" | "history" | "certificates" — only the selected tab's
   // section is rendered; the fetched record itself is never touched.
@@ -136,6 +142,8 @@ export default function ContractServiceProfile() {
   const loadContractEmployee = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setSelectedHistoryIds([]);
+    setHistoryDeleteOpen(false);
 
     try {
       const data = await getContractEmployeeById(employeeId);
@@ -179,7 +187,7 @@ export default function ContractServiceProfile() {
         if (!cancelled) setHistoryRecords(Array.isArray(rows) ? rows : []);
       })
       .catch((err) => {
-        if (!cancelled) setHistoryError(err.message || "Could not load contract history.");
+        if (!cancelled) setHistoryError(err.message || "Could not load contract records.");
       });
 
     return () => {
@@ -203,6 +211,84 @@ export default function ContractServiceProfile() {
     },
     [loadContractEmployee, navigate],
   );
+
+  const toggleHistorySelection = (recordId) => {
+    setSelectedHistoryIds((previous) =>
+      previous.includes(recordId)
+        ? previous.filter((id) => id !== recordId)
+        : [...previous, recordId],
+    );
+  };
+
+  const toggleAllHistoryRecords = () => {
+    if (!historyRecords?.length) return;
+    const allSelected = historyRecords.every((record) =>
+      selectedHistoryIds.includes(record.record_id),
+    );
+    setSelectedHistoryIds(
+      allSelected ? [] : historyRecords.map((record) => record.record_id),
+    );
+  };
+
+  const confirmDeleteHistory = async () => {
+    if (selectedHistoryIds.length === 0 || deletingHistory) return;
+
+    const idsToDelete = [...selectedHistoryIds];
+    setDeletingHistory(true);
+    let lastError = null;
+    let refreshError = null;
+    const deletedIds = [];
+
+    try {
+      for (const recordId of idsToDelete) {
+        try {
+          await deleteContractServiceRecord(employeeId, recordId);
+          deletedIds.push(recordId);
+        } catch (err) {
+          lastError = err;
+        }
+      }
+
+      if (deletedIds.length > 0) {
+        try {
+          const refreshedRecords = await getContractServiceRecords(employeeId);
+          setHistoryRecords(Array.isArray(refreshedRecords) ? refreshedRecords : []);
+          setHistoryError(null);
+        } catch (err) {
+          refreshError = err;
+          setHistoryRecords(null);
+          setHistoryError(
+            err.message || "Contract periods were deleted, but history could not be refreshed.",
+          );
+        }
+        setSelectedHistoryIds((previous) =>
+          previous.filter((recordId) => !deletedIds.includes(recordId)),
+        );
+      }
+
+      setHistoryDeleteOpen(false);
+      if ((lastError || refreshError) && deletedIds.length > 0) {
+        const partialDeleteMessage = lastError
+          ? `${deletedIds.length} of ${idsToDelete.length} contract records deleted; ${idsToDelete.length - deletedIds.length} could not be deleted.`
+          : "Contract records were deleted.";
+        showWarning(
+          `${partialDeleteMessage}${refreshError ? " Contract Records could not be refreshed." : ""}`,
+          { key: "contract-history" },
+        );
+      } else if (lastError) {
+        showError("Could not delete the selected contract records. Please try again.", {
+          key: "contract-history",
+        });
+      } else if (deletedIds.length > 0) {
+        showSuccess(
+          `${deletedIds.length} ${deletedIds.length === 1 ? "contract record" : "contract records"} deleted successfully.`,
+          { key: "contract-history" },
+        );
+      }
+    } finally {
+      setDeletingHistory(false);
+    }
+  };
   // Which field is being edited right now — or null when no
   // editor is open.
   const [activeField, setActiveField] = useState(null);
@@ -1207,33 +1293,89 @@ export default function ContractServiceProfile() {
               title={
                 <span className="contract-history-title">
                   <History size={15} strokeWidth={2.2} aria-hidden="true" />
-                  Contract History
+                  Contract Records
                 </span>
               }
             >
               {historyError ? (
                 <LoadStateMessage
                   variant="error"
-                  title="Couldn't load contract history"
+                  title="Couldn't load contract records"
                   detail={historyError}
                 />
               ) : historyRecords === null ? (
-                <LoadStateMessage variant="loading" title="Loading contract history..." />
+                <LoadStateMessage variant="loading" title="Loading contract records..." />
               ) : (
-                <div className="contract-history-wrapper">
-                  <table className="contract-history-table">
+                <div className="service-table-wrapper contract-history-wrapper">
+                  {!isHistorical && selectedHistoryIds.length > 0 && (
+                    <div className="service-bulk-bar">
+                      <span className="service-bulk-count">
+                        {selectedHistoryIds.length} selected
+                      </span>
+                      <div className="service-bulk-actions">
+                        <button
+                          type="button"
+                          className="service-bulk-clear"
+                          onClick={() => setSelectedHistoryIds([])}
+                          disabled={deletingHistory}
+                        >
+                          Clear selection
+                        </button>
+                        <button
+                          type="button"
+                          className="service-bulk-delete"
+                          onClick={() => setHistoryDeleteOpen(true)}
+                          disabled={deletingHistory}
+                        >
+                          <Trash2 size={15} />
+                          Delete Selected
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  <table className="service-table contract-history-table">
+                    <colgroup>
+                      <col className="service-col-select" />
+                      <col className="contract-history-col-number" />
+                      <col className="contract-history-col-date" />
+                      <col className="contract-history-col-end" />
+                      <col className="contract-history-col-remarks" />
+                    </colgroup>
                     <thead>
                       <tr>
-                        <th scope="col" className="contract-history-col-number">
+                        <th rowSpan="2" className="service-col-select">
+                          <span className="service-checkbox-wrap">
+                            <input
+                              type="checkbox"
+                              className="service-row-checkbox"
+                              checked={
+                                historyRecords.length > 0 &&
+                                historyRecords.every((record) =>
+                                  selectedHistoryIds.includes(record.record_id),
+                                )
+                              }
+                              onChange={toggleAllHistoryRecords}
+                              disabled={isHistorical || deletingHistory || historyRecords.length === 0}
+                              aria-label="Select all contract records"
+                            />
+                            {historyRecords.length > 0 &&
+                              historyRecords.every((record) =>
+                                selectedHistoryIds.includes(record.record_id),
+                              ) && <CheckboxCheckIcon />}
+                          </span>
+                        </th>
+                      </tr>
+                      <tr>
+                        <th scope="col" className="contract-history-col-number" data-history-column>
                           No.
                         </th>
-                        <th scope="col" className="contract-history-col-date">
+                        <th scope="col" className="contract-history-col-date" data-history-column>
                           Date Hired
                         </th>
-                        <th scope="col" className="contract-history-col-end">
+                        <th scope="col" className="contract-history-col-end" data-history-column>
                           Date of Separation / End of Contract
                         </th>
-                        <th scope="col" className="contract-history-col-remarks">
+                        <th scope="col" className="contract-history-col-remarks" data-history-column>
                           Reason / Remarks
                         </th>
                       </tr>
@@ -1241,7 +1383,7 @@ export default function ContractServiceProfile() {
                     <tbody>
                       {historyRecords.length === 0 ? (
                         <tr>
-                          <td colSpan={4} className="contract-history-empty">
+                          <td colSpan={5} className="contract-history-empty">
                             No contract records yet.
                           </td>
                         </tr>
@@ -1250,14 +1392,14 @@ export default function ContractServiceProfile() {
                           // Same values the table always showed, with the current
                           // term labelled rather than left implicit.
                           const isCurrent = Boolean(Number(record.is_current));
-                          const remark =
-                            record.separation_cause?.trim() ||
-                            (isCurrent ? "Current Contract" : "—");
+                          const remark = record.remark || (isCurrent ? "Current Contract" : "—");
                           const remarkTone =
-                            !record.separation_cause && isCurrent
+                            /^current contract$/i.test(remark)
                               ? "current"
                               : /^renewed$/i.test(remark)
                                 ? "renewed"
+                              : /^original contract$/i.test(remark)
+                                ? "original"
                                 : remark === "—"
                                   ? "empty"
                                   : "neutral";
@@ -1265,16 +1407,30 @@ export default function ContractServiceProfile() {
                           return (
                             <tr
                               key={record.record_id}
-                              className={
-                                isCurrent
-                                  ? "contract-history-row contract-history-row-current"
-                                  : "contract-history-row"
-                              }
+                              className={[
+                                "contract-history-row",
+                                isCurrent && "contract-history-row-current",
+                                selectedHistoryIds.includes(record.record_id) &&
+                                  "contract-history-row-selected",
+                              ].filter(Boolean).join(" ")}
                             >
-                              <td className="contract-history-col-number">
-                                <span className="contract-history-index">
-                                  {index + 1}
+                              <td className="service-select-cell">
+                                <span className="service-checkbox-wrap">
+                                  <input
+                                    type="checkbox"
+                                    className="service-row-checkbox"
+                                    checked={selectedHistoryIds.includes(record.record_id)}
+                                    onChange={() => toggleHistorySelection(record.record_id)}
+                                    disabled={isHistorical || deletingHistory}
+                                    aria-label={`Select contract record ${index + 1}`}
+                                  />
+                                  {selectedHistoryIds.includes(record.record_id) && (
+                                    <CheckboxCheckIcon />
+                                  )}
                                 </span>
+                              </td>
+                              <td className="contract-history-col-number">
+                                <span className="service-row-number">{index + 1}</span>
                               </td>
                               <td className="contract-history-col-date">
                                 {displayContractDate(record.date_from)}
@@ -1377,6 +1533,26 @@ export default function ContractServiceProfile() {
         busy={deletingRecord}
         onConfirm={confirmArchive}
         onCancel={() => setShowArchiveConfirm(false)}
+      />
+
+      <ArchiveConfirmDialog
+        open={historyDeleteOpen}
+        count={selectedHistoryIds.length}
+        itemLabel="contract record"
+        itemLabelPlural="contract records"
+        title={`Delete ${selectedHistoryIds.length} contract record${selectedHistoryIds.length === 1 ? "" : "s"}?`}
+        bodyText="This permanently removes the selected contract periods from this employee's history. Deleting the current period makes the newest remaining period current. This cannot be undone."
+        confirmWord="delete"
+        confirmLabel="Delete Selected"
+        badgeLabel="Delete"
+        busyLabel="Deleting…"
+        actionType="delete"
+        icon={Trash2}
+        busy={deletingHistory}
+        onConfirm={confirmDeleteHistory}
+        onCancel={() => {
+          if (!deletingHistory) setHistoryDeleteOpen(false);
+        }}
       />
 
       {/* =====================================================
