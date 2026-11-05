@@ -1202,7 +1202,15 @@ export default function ContractServiceProfile() {
 
         {activeTab === "history" && (
           <div className="personal-info-content">
-            <InfoCard title="Contract History">
+            <InfoCard
+              className="contract-history-card"
+              title={
+                <span className="contract-history-title">
+                  <History size={15} strokeWidth={2.2} aria-hidden="true" />
+                  Contract History
+                </span>
+              }
+            >
               {historyError ? (
                 <LoadStateMessage
                   variant="error"
@@ -1212,16 +1220,22 @@ export default function ContractServiceProfile() {
               ) : historyRecords === null ? (
                 <LoadStateMessage variant="loading" title="Loading contract history..." />
               ) : (
-                <div className="service-table-wrapper contract-history-table-wrapper">
-                  <table className="service-table contract-history-table">
+                <div className="contract-history-wrapper">
+                  <table className="contract-history-table">
                     <thead>
                       <tr>
-                        <th scope="col" className="contract-history-number-column">
+                        <th scope="col" className="contract-history-col-number">
                           No.
                         </th>
-                        <th scope="col">Date Hired</th>
-                        <th scope="col">Date of Separation / End of Contract</th>
-                        <th scope="col">Reason / Remarks</th>
+                        <th scope="col" className="contract-history-col-date">
+                          Date Hired
+                        </th>
+                        <th scope="col" className="contract-history-col-end">
+                          Date of Separation / End of Contract
+                        </th>
+                        <th scope="col" className="contract-history-col-remarks">
+                          Reason / Remarks
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1232,23 +1246,63 @@ export default function ContractServiceProfile() {
                           </td>
                         </tr>
                       ) : (
-                        historyRecords.map((record, index) => (
-                          <tr key={record.record_id}>
-                            <td className="service-select-cell contract-history-number-column">
-                              <span className="service-row-number">{index + 1}</span>
-                            </td>
-                            <td>{displayContractDate(record.date_from)}</td>
-                            <td>
-                              {record.date_to
-                                ? displayContractDate(record.date_to)
-                                : "Present"}
-                            </td>
-                            <td>
-                              {record.separation_cause ||
-                                (Number(record.is_current) ? "Current contract" : "—")}
-                            </td>
-                          </tr>
-                        ))
+                        historyRecords.map((record, index) => {
+                          // Same values the table always showed, with the current
+                          // term labelled rather than left implicit.
+                          const isCurrent = Boolean(Number(record.is_current));
+                          const remark =
+                            record.separation_cause?.trim() ||
+                            (isCurrent ? "Current Contract" : "—");
+                          const remarkTone =
+                            !record.separation_cause && isCurrent
+                              ? "current"
+                              : /^renewed$/i.test(remark)
+                                ? "renewed"
+                                : remark === "—"
+                                  ? "empty"
+                                  : "neutral";
+
+                          return (
+                            <tr
+                              key={record.record_id}
+                              className={
+                                isCurrent
+                                  ? "contract-history-row contract-history-row-current"
+                                  : "contract-history-row"
+                              }
+                            >
+                              <td className="contract-history-col-number">
+                                <span className="contract-history-index">
+                                  {index + 1}
+                                </span>
+                              </td>
+                              <td className="contract-history-col-date">
+                                {displayContractDate(record.date_from)}
+                              </td>
+                              <td className="contract-history-col-date">
+                                {record.date_to
+                                  ? displayContractDate(record.date_to)
+                                  : "Present"}
+                              </td>
+                              <td className="contract-history-col-remarks">
+                                {remarkTone === "empty" ? (
+                                  <span className="contract-history-remark-empty">
+                                    {remark}
+                                  </span>
+                                ) : (
+                                  <span
+                                    className={
+                                      "contract-history-badge contract-history-badge-" +
+                                      remarkTone
+                                    }
+                                  >
+                                    {remark}
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
