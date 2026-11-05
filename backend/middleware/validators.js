@@ -203,6 +203,11 @@ const serviceRecordParams = [
   param('srId').isInt().withMessage('Invalid service record id'),
 ];
 
+const contractServiceRecordParams = [
+  param('id').isInt().withMessage('Invalid employee id'),
+  param('recordId').isInt().withMessage('Invalid contract history record id'),
+];
+
 const suspensionParams = [
   param('id').isInt().withMessage('Invalid employee id'),
   param('suspensionId').isInt().withMessage('Invalid suspension id'),
@@ -544,6 +549,7 @@ exports.removeSuspensionRules = [
 // DELETE /employees/:id and GET /employees/:id & /:id/service-record
 exports.employeeIdParams = employeeIdParams;
 exports.serviceRecordParams = serviceRecordParams;
+exports.contractServiceRecordParams = contractServiceRecordParams;
 exports.suspensionParams = suspensionParams;
 
 // ── Lookup endpoints (field sets are key-dependent) ──────────────────────────

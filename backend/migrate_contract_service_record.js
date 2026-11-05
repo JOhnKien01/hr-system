@@ -43,8 +43,8 @@ async function migrate() {
     const [result] = await conn.query(
       `INSERT INTO contract_service_record
          (contract_employment_id, date_from, date_to, separation_cause, contract_employment_type_id)
-       SELECT ce.contract_employment_id, cinf.date_hired, cinf.date_of_separation,
-              cinf.separation_cause, ce.contract_employment_type_id
+        SELECT ce.contract_employment_id, cinf.date_hired, cinf.date_of_separation,
+               'Original Contract', ce.contract_employment_type_id
        FROM contract_employment ce
        JOIN contract_information cinf ON cinf.contract_information_id = ce.contract_information_id
        WHERE NOT EXISTS (
@@ -53,6 +53,17 @@ async function migrate() {
        )`
     );
     console.log(`Backfilled ${result.affectedRows} contract service record(s).`);
+
+    await conn.query(
+      `UPDATE contract_service_record first_record
+       JOIN (
+         SELECT contract_employment_id, MIN(contract_service_record_id) AS first_id
+         FROM contract_service_record
+         GROUP BY contract_employment_id
+       ) first_ids ON first_ids.first_id = first_record.contract_service_record_id
+       SET first_record.separation_cause = 'Original Contract'
+       WHERE first_record.separation_cause IS NULL OR TRIM(first_record.separation_cause) = ''`
+    );
     console.log('Migration successful.');
   } catch (err) {
     console.error('Migration failed:', err.message);
