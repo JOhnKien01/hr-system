@@ -20,9 +20,11 @@ const originalLoad = Module._load;
 let calls = [];
 let periods = [];
 let nextPeriodId = 100;
+let serviceRecordQuery = '';
 
 function resetScenario() {
   calls = [];
+  serviceRecordQuery = '';
   nextPeriodId = 100;
   periods = [
     {
@@ -83,7 +85,7 @@ const connection = {
         [],
       ];
     }
-    if (text.includes('FROM contract_service_record')) {
+    if (text.startsWith('SELECT') && text.includes('FROM contract_service_record')) {
       const latest = [...periods].sort(
         (a, b) => b.contract_service_record_id - a.contract_service_record_id,
       )[0];
@@ -96,9 +98,13 @@ const connection = {
       const id = values[values.length - 1];
       const row = periods.find((period) => period.contract_service_record_id === id);
       if (!row) return [{ affectedRows: 0 }, []];
-      if (text.includes('separation_cause = COALESCE')) {
-        // Renewal close: keep an existing reason, otherwise mark Renewed.
-        if (!String(row.separation_cause ?? '').trim()) row.separation_cause = 'Renewed';
+      if (text.includes('separation_cause = COALESCE') || text.includes('CASE')) {
+        // Renewal close: preserve first row as Original Contract.
+        if (row.contract_service_record_id === Math.min(...periods.map((period) => period.contract_service_record_id))) {
+          row.separation_cause = 'Original Contract';
+        } else {
+          row.separation_cause = 'Renewed';
+        }
       } else if (text.includes('SET separation_cause = ?, date_to = ?')) {
         row.separation_cause = values[0];
         row.date_to = values[1];
@@ -137,6 +143,8 @@ const pool = {
     return connection;
   },
   async query() {
+    const sql = String(arguments[0] || '').replace(/\s+/g, ' ').trim();
+    serviceRecordQuery = sql;
     return [[], []];
   },
 };
@@ -168,7 +176,7 @@ Module._load = function loadWithRenewalStubs(request, parent, isMain) {
   return originalLoad.call(this, request, parent, isMain);
 };
 
-const { updateContractDecision } = require('../controllers/employeeController');
+const { updateContractDecision, getContractServiceRecords } = require('../controllers/employeeController');
 Module._load = originalLoad;
 
 function mockRes() {
@@ -212,7 +220,7 @@ test('renewal closes the current period and inserts a NEW period', async () => {
   const [closed, renewed] = periods;
   assert.equal(closed.date_from, '2028-11-11', 'original start date is preserved');
   assert.equal(closed.date_to, '2029-11-30', 'original end date is preserved');
-  assert.equal(closed.separation_cause, 'Renewed', 'closed period is marked Renewed');
+   assert.equal(closed.separation_cause, 'Original Contract', 'first period stays permanently original');
 
   assert.equal(renewed.date_from, '2029-12-01');
   assert.equal(renewed.date_to, '2030-11-30');
@@ -247,7 +255,7 @@ test('a repeated renewal appends another period instead of replacing one', async
   assert.deepEqual(
     periods.map((p) => [p.date_from, p.date_to, p.separation_cause]),
     [
-      ['2028-11-11', '2029-11-30', 'Renewed'],
+       ['2028-11-11', '2029-11-30', 'Original Contract'],
       ['2029-12-01', '2030-11-30', 'Renewed'],
       ['2030-12-01', '2031-11-30', null],
     ],
@@ -284,4 +292,15 @@ test('do_not_renew closes the current period and creates NO new period', async (
   assert.equal(executed('INSERT INTO contract_service_record').length, 0);
   assert.equal(executed('UPDATE contract_information').length, 0);
   assert.equal(executed('UPDATE personnel').length, 1, 'the record is archived immediately');
+});
+
+test('contract records preserve saved separation reasons and do not mark separated rows current', async () => {
+  resetScenario();
+  const res = mockRes();
+  await getContractServiceRecords({ params: { id: '5' } }, res);
+
+  assert.match(serviceRecordQuery, /csr\.separation_cause/);
+  assert.match(serviceRecordQuery, /p\.archived_at/);
+  assert.match(serviceRecordQuery, /Current Contract/);
+  assert.match(serviceRecordQuery, /Original Contract/);
 });
