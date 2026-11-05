@@ -86,7 +86,21 @@ export async function deleteContractServiceRecord(employeeId, recordId) {
   return response.json();
 }
 
-// ── ARCHIVE / TRASH LISTS ────────────────────────────────────────────────────
+// PUT /employees/contract/:id/service-records/:recordId — correct an existing
+// contract period (historical edit), without creating a new record.
+export async function updateContractServiceRecord(employeeId, recordId, data) {
+  const response = await apiFetch(
+    `${API_URL}/employees/contract/${employeeId}/service-records/${recordId}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+      credentials: "include",
+    },
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
 
 // GET /employees/state/contracts/archived — archived contracts (Archive tab).
 export async function getArchivedContracts() {
