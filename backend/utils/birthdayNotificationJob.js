@@ -84,27 +84,6 @@ async function processBirthdayReminders({ db = pool, logger = log, now = new Dat
   }
 
   try {
-    // Prevent duplicate birthday reminders for the same day
-    if (await hasBirthdayNotificationToday(db, now)) {
-      summary.skipped = 1;
-      try {
-        await recordMaintenanceExecution({
-          executionId,
-          jobType: 'birthday_reminders',
-          status: 'completed',
-          affectedCount: 0,
-          successCount: 0,
-          failedCount: 0,
-          summary: { ...summary, note: 'duplicate_prevented' },
-          triggeredBy: AUTOMATIC_ACTOR,
-          db,
-        });
-      } catch (execErr) {
-        logger.error('record_birthday_execution_end_failed', { error: formatError(execErr) });
-      }
-      return summary;
-    }
-
     const birthdays = await getTodaysBirthdays(db, now);
     summary.scanned = birthdays.length;
 
@@ -144,34 +123,33 @@ async function processBirthdayReminders({ db = pool, logger = log, now = new Dat
       }
     }
 
-    try {
-      const preview = birthdays.slice(0, 3).map(p => p.full_name).filter(Boolean).join(', ');
-      const more = birthdays.length > 3 ? ` and ${birthdays.length - 3} more` : '';
-      const names = `${preview}${more}`.trim();
-      const description = birthdays.length === 1
-        ? `${birthdays[0].full_name} is celebrating their birthday today.`
-        : `${names} are celebrating their birthdays today.`;
-      await createNotification({
-        type: NOTIFICATION_TYPES.BIRTHDAY,
-        category: 'reminder',
-        title: "Today's Birthdays",
-        description: description,
-        message: JSON.stringify({
-          count: birthdays.length,
-          personnel: birthdays.map(p => ({ personnel_id: p.personnel_id, full_name: p.full_name }))
-        }),
-        icon: 'Cake',
-        relatedRecordType: 'maintenance',
-        relatedRecordId: executionId,
-        reason: 'Daily birthday check',
-        dedupKey: `${NOTIFICATION_TYPES.BIRTHDAY}:${today}`,
-        db,
-      });
-      summary.notified = birthdays.length;
-    } catch (notifErr) {
-      logger.error('create_birthday_notification_failed', { error: formatError(notifErr) });
-      summary.failed = 1;
+    let notified = 0;
+    for (const person of birthdays) {
+      try {
+        await createNotification({
+          type: NOTIFICATION_TYPES.BIRTHDAY,
+          category: 'reminder',
+          title: "Today's Birthday",
+          description: `${person.full_name} is celebrating their birthday today.`,
+          message: JSON.stringify({
+            count: 1,
+            personnel: [{ personnel_id: person.personnel_id, full_name: person.full_name }]
+          }),
+          icon: 'Cake',
+          relatedPersonnelId: person.personnel_id,
+          relatedRecordType: 'personnel',
+          relatedRecordId: String(person.personnel_id),
+          reason: 'Daily birthday check',
+          dedupKey: `${NOTIFICATION_TYPES.BIRTHDAY}:${today}:${person.personnel_id}`,
+          db,
+        });
+        notified += 1;
+      } catch (notifErr) {
+        logger.error('create_birthday_notification_failed', { error: formatError(notifErr) });
+        summary.failed += 1;
+      }
     }
+    summary.notified = notified;
 
     try {
       await recordMaintenanceExecution({

@@ -1247,6 +1247,8 @@ const [promoting, setPromoting] = useState(false);
 
     firstName: personalData.first_name,
 
+    middleName: personalData.middle_name,
+
     lastName: personalData.last_name,
 
     initials: `${(personalData.first_name || "").trim()[0] || ""}${(personalData.last_name || "").trim()[0] || ""}`.toUpperCase(),

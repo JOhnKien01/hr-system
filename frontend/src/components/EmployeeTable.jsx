@@ -393,15 +393,18 @@ export default function EmployeeTable({
 
             <colgroup>
               {(showSelection || !isArchive) && <col className="col-select" />}
-              <col className="col-plantilla" />
-              <col className="col-position" />
-              <col className="col-name" />
-              <col className="col-opunit" />
-              <col className="col-place" />
-              {columns.some((column) => column.key === "plantilla_status") && (
-                <col className="col-assignment" />
-              )}
-              {!isArchive && !isTrash && <col className="col-sex" />}
+              {columns.map((column) => {
+                const key = column.key;
+                if (key === "plantilla_item_no") return <col key={key} className="col-plantilla" />;
+                if (key === "position_title") return <col key={key} className="col-position" />;
+                if (key === "full_name") return <col key={key} className="col-name" />;
+                if (key === "operating_unit_name") return <col key={key} className="col-opunit" />;
+                if (key === "place_name") return <col key={key} className="col-place" />;
+                if (key === "sex") return <col key={key} className="col-sex" />;
+                if (key === "plantilla_status") return <col key={key} className="col-assignment" />;
+                if (key === "employment_status_name") return <col key={key} className="col-status" />;
+                return <col key={key} />;
+              })}
               {!isArchive && !isTrash && <col className="col-date" />}
               {(isArchive || isTrash) && showStateDate && <col className="col-archived" />}
               <col className="col-action" />
