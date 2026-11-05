@@ -16,6 +16,7 @@ async function getTodaysBirthdays(db = pool, now = new Date()) {
     SELECT 
       p.personnel_id,
       CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+      p.sex,
       p.date_of_birth,
       p.employment_type
     FROM personnel p
@@ -126,11 +127,16 @@ async function processBirthdayReminders({ db = pool, logger = log, now = new Dat
     let notified = 0;
     for (const person of birthdays) {
       try {
+        const possessivePronoun = person.sex === 'Male'
+          ? 'his'
+          : person.sex === 'Female'
+            ? 'her'
+            : 'their';
         await createNotification({
           type: NOTIFICATION_TYPES.BIRTHDAY,
           category: 'reminder',
           title: "Today's Birthday",
-          description: `${person.full_name} is celebrating their birthday today.`,
+          description: `${person.full_name} is celebrating ${possessivePronoun} birthday today.`,
           message: JSON.stringify({
             count: 1,
             personnel: [{ personnel_id: person.personnel_id, full_name: person.full_name }]
