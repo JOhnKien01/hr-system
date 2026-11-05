@@ -5,11 +5,24 @@ import { Helmet } from "react-helmet-async";
 import DashboardLoader from "../components/DashboardLoader";
 import BirthdayCalendar from "../components/BirthdayCalendar";
 import RetirementMonitoringCard from "../components/RetirementMonitoringCard";
+import OrganizationalUnitDashboard from "../components/organizational-unit/OrganizationalUnitDashboard";
 import LoadStateMessage from "../components/LoadStateMessage";
 import EmptyState from "../components/EmptyState";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 
-import { Users, UserCheck, Briefcase, Search, TrendingUp, X, FileDown } from "lucide-react";
+import {
+  Briefcase,
+  Building2,
+  CalendarDays,
+  ChartPie,
+  Clock,
+  FileDown,
+  Search,
+  TrendingUp,
+  UserCheck,
+  Users,
+  X,
+} from "lucide-react";
 
 // Builds display initials from first + last name ("Juan Dela Cruz" -> "JD").
 // Falls back to the full name (first + last token) when the split fields are
@@ -57,6 +70,16 @@ import "../styles/pages/Dashboard.css";
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
+];
+
+// The dashboard's sections. The header and the statistics grid stay fixed
+// above these; only the selected section is mounted below the tab bar.
+const DASHBOARD_TABS = [
+  { key: "organizational", label: "Organizational Overview", icon: Building2 },
+  { key: "employees", label: "Employee Overview", icon: Users },
+  { key: "birthdays", label: "Birthdays", icon: CalendarDays },
+  { key: "population", label: "Population Analytics", icon: ChartPie },
+  { key: "retirement", label: "Retirement Monitoring", icon: Clock },
 ];
 
 // Parses a personnel DOB ("YYYY-MM-DD...") into a birthday card
@@ -157,6 +180,12 @@ const recentBirthdaysFrom = (people) => {
 export default function Dashboard() {
   const navigate = useNavigate();
   const recentPromotionsRef = useRef(null);
+  // Which dashboard section is on screen. Organizational Overview is the
+  // landing tab; the header, statistics and tab bar never change with it.
+  const [activeTab, setActiveTab] = useState("organizational");
+  // Set when the Promotions stat card is clicked from another tab; the
+  // effect below brings the card into view once it has mounted.
+  const pendingPromotionsFocus = useRef(false);
   const [activeDialog, setActiveDialog] = useState(null);
   const [vacantPositions, setVacantPositions] = useState([]);
   const [vacantPositionsLoading, setVacantPositionsLoading] = useState(false);
@@ -227,6 +256,34 @@ export default function Dashboard() {
   const [exportDetailsStatus, setExportDetailsStatus] = useState("idle");
 
   const handleRetirementView = useCallback((view) => setRetirementView(view), []);
+
+  const selectTab = useCallback((key) => {
+    setActiveTab(key);
+    // The retirement card owns the export's retirement snapshot. Leaving its
+    // tab unmounts the card, so drop the snapshot instead of exporting a
+    // stale category/search/filter view.
+    if (key !== "retirement") setRetirementView(null);
+  }, []);
+
+  // "Promotions This Year" lives on the Employee Overview tab: switch to it,
+  // then scroll to and focus the promotions card once it has rendered.
+  const focusRecentPromotions = () => {
+    const node = recentPromotionsRef.current;
+    if (!node) {
+      pendingPromotionsFocus.current = true;
+      selectTab("employees");
+      return;
+    }
+    node.scrollIntoView({ behavior: "smooth", block: "center" });
+    node.focus({ preventScroll: true });
+  };
+
+  useEffect(() => {
+    if (activeTab !== "employees" || !pendingPromotionsFocus.current) return;
+    pendingPromotionsFocus.current = false;
+    recentPromotionsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    recentPromotionsRef.current?.focus({ preventScroll: true });
+  }, [activeTab]);
 
   const loadVacantPositions = useCallback(async () => {
     setVacantPositionsLoading(true);
@@ -662,7 +719,7 @@ export default function Dashboard() {
         <title>Overview | DOTr Human Resource Information System</title>
       </Helmet>
 
-      <div className="dashboard">
+      <div className="dashboard dashboard--tabbed">
         <div className="dashboard-header">
           <div>
             <h1>
@@ -769,13 +826,7 @@ export default function Dashboard() {
                 type="button"
                 className="stat-card"
                 aria-label={`Promotions This Year: ${statistics.promotions}. Go to recent promotions.`}
-                onClick={() => {
-                  recentPromotionsRef.current?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "center",
-                  });
-                  recentPromotionsRef.current?.focus({ preventScroll: true });
-                }}
+                onClick={focusRecentPromotions}
               >
                 <span className="stat-icon purple">
                   <TrendingUp size={30} />
@@ -787,7 +838,48 @@ export default function Dashboard() {
               </button>
             </div>
 
-            <div className="dashboard-grid">
+            <div
+              className="dashboard-tabs"
+              role="tablist"
+              aria-label="Dashboard sections"
+            >
+              {DASHBOARD_TABS.map(({ key, label, icon: Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  id={`dashboard-tab-${key}`}
+                  aria-selected={activeTab === key}
+                  aria-controls={`dashboard-panel-${key}`}
+                  className={`dashboard-tab${activeTab === key ? " dashboard-tab--active" : ""}`}
+                  onClick={() => selectTab(key)}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="dashboard-body">
+              {activeTab === "organizational" && (
+                <section
+                  className="dashboard-tabpanel dashboard-tabpanel--fit"
+                  id="dashboard-panel-organizational"
+                  role="tabpanel"
+                  aria-labelledby="dashboard-tab-organizational"
+                >
+                  <OrganizationalUnitDashboard />
+                </section>
+              )}
+
+              {activeTab === "employees" && (
+                <section
+                  className="dashboard-tabpanel dashboard-tabpanel--fit"
+                  id="dashboard-panel-employees"
+                  role="tabpanel"
+                  aria-labelledby="dashboard-tab-employees"
+                >
+                  <div className="dashboard-grid dashboard-grid--tab">
               <div className="dashboard-card">
                 <div className="card-header">
                   <h3>Official Employee Status</h3>
@@ -898,6 +990,17 @@ export default function Dashboard() {
                 </div>
               </div>
 
+                  </div>
+                </section>
+              )}
+
+              {activeTab === "birthdays" && (
+                <section
+                  className="dashboard-tabpanel dashboard-tabpanel--fit"
+                  id="dashboard-panel-birthdays"
+                  role="tabpanel"
+                  aria-labelledby="dashboard-tab-birthdays"
+                >
               <div className="dashboard-card birthday-card">
                 <div className="card-header">
                   <h3>Upcoming Birthdays</h3>
@@ -914,7 +1017,17 @@ export default function Dashboard() {
                   <BirthdayCalendar birthdays={upcomingBirthdays} />
                 )}
               </div>
+                </section>
+              )}
 
+              {activeTab === "population" && (
+                <section
+                  className="dashboard-tabpanel dashboard-tabpanel--fit"
+                  id="dashboard-panel-population"
+                  role="tabpanel"
+                  aria-labelledby="dashboard-tab-population"
+                >
+                  <div className="dashboard-grid dashboard-grid--tab">
               <div className="dashboard-card">
                 <div className="card-header">
                   <h3>Plantilla Employee Population</h3>
@@ -1020,10 +1133,23 @@ export default function Dashboard() {
                 </div>
               </div>
 
-              <RetirementMonitoringCard
-                employees={retirementMonitoring}
-                onViewChange={handleRetirementView}
-              />
+                  </div>
+                </section>
+              )}
+
+              {activeTab === "retirement" && (
+                <section
+                  className="dashboard-tabpanel dashboard-tabpanel--fit"
+                  id="dashboard-panel-retirement"
+                  role="tabpanel"
+                  aria-labelledby="dashboard-tab-retirement"
+                >
+                  <RetirementMonitoringCard
+                    employees={retirementMonitoring}
+                    onViewChange={handleRetirementView}
+                  />
+                </section>
+              )}
             </div>
           </>
         )}
