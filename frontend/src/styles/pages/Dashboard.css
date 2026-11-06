@@ -1978,6 +1978,36 @@ button {
 }
 
 
+/* ---------- Employee Analytics ---------- */
+
+/* The merged Employee Overview + Population Analytics tab: two rows of
+   analytics cards (official status + promotions, then plantilla + COS/JO
+   population). The tab itself scrolls while the header, statistics and tab
+   bar stay fixed above it. */
+.dashboard-tabpanel--analytics > .dashboard-grid {
+    /* Cards keep their own content height; the tab, not the row, scrolls. */
+    flex: 0 0 auto;
+    gap: 16px;
+    align-items: stretch;
+}
+
+/* Both cards in a row share its height; the shorter one puts the extra
+   space in the middle instead of leaving a blank strip at the bottom. */
+.dashboard-tabpanel--analytics > .dashboard-grid > .dashboard-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.dashboard-tabpanel--analytics > .dashboard-grid > .dashboard-card > .chart-details {
+    margin-top: auto;
+}
+
+.dashboard-tabpanel--analytics .cos-jo-body {
+    flex: 1 1 auto;
+}
+
+
 /* ---------- Birthdays ---------- */
 
 .dashboard-tabpanel--fit .birthday-card {

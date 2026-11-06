@@ -7,8 +7,10 @@ const dashboardPath = fileURLToPath(
   new URL("../src/pages/Dashboard.jsx", import.meta.url),
 );
 const dashboardSource = readFileSync(dashboardPath, "utf8");
+// The birthday card is now the only card in its own tab, so the block ends at
+// the tab's closing </section> rather than at the next dashboard card.
 const birthdayCard = dashboardSource.match(
-  /<div className="dashboard-card birthday-card">([\s\S]*?)(?=\n\s*<div className="dashboard-card")/,
+  /<div className="dashboard-card birthday-card">([\s\S]*?)(?=\n\s*<\/section>)/,
 );
 
 test("Upcoming Birthdays card has no period filter", () => {

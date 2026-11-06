@@ -72,6 +72,16 @@ test("a renewal must be complete and forward-moving", () => {
   });
   assert.equal(backwardsStart.isValid, false);
   assert.match(backwardsStart.fields.contractStart, /current contract start date/);
+
+  // Starting inside the current term would overlap it.
+  const overlapping = validateRenewal({
+    contractStart: "2026-10-15",
+    contractEnd: "2027-10-31",
+    currentStart: CURRENT_START,
+    currentEnd: CURRENT_END,
+  });
+  assert.equal(overlapping.isValid, false);
+  assert.match(overlapping.fields.contractStart, /after the current contract end date/);
 });
 
 test("a renewal cannot repeat or shorten the current contract", () => {

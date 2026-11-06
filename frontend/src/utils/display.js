@@ -33,6 +33,72 @@ export function formatEmployeeName(employee) {
 }
 
 /**
+ * Structured name parts for display and sorting. Names are never split on
+ * spaces: first_name, middle_name and last_name are separate fields, so
+ * multi-word names and any suffix stored with the surname (e.g. "JR.") stay
+ * intact.
+ */
+function structuredNameParts(employee) {
+  return {
+    given: (employee?.first_name || "").trim(),
+    middle: (employee?.middle_name || "").trim(),
+    surname: (employee?.last_name || "").trim(),
+  };
+}
+
+/**
+ * Last-name-first display used while sorting by last name:
+ * "SURNAME, GIVEN MIDDLE" (e.g. "ASUNCION, JOHN PAUL N"). Falls back to the
+ * regular display when no surname is stored, so snapshot rows stay readable.
+ */
+export function formatEmployeeNameByLastName(employee) {
+  if (!employee) return "";
+
+  const { given, middle, surname } = structuredNameParts(employee);
+  if (!surname) return formatEmployeeName(employee);
+
+  const rest = [given, middle].filter(Boolean).join(" ");
+  return rest ? `${surname}, ${rest}` : surname;
+}
+
+/**
+ * Collation key for the first-name and last-name sort modes. "first_name"
+ * orders by given name, then surname, then middle name; "last_name" orders by
+ * surname, then given name, then middle name. Missing structured fields fall
+ * back to the composed full_name so imported/snapshot rows still sort.
+ */
+export function employeeNameSortValue(employee, mode) {
+  const { given, middle, surname } = structuredNameParts(employee);
+  const fallback = (employee?.full_name || "").trim();
+
+  if (mode === "first_name") {
+    if (!given && !middle && !surname) return fallback;
+    return [given, surname, middle].filter(Boolean).join(" ");
+  }
+
+  if (!surname && !given && !middle) return fallback;
+  return [surname, given, middle].filter(Boolean).join(" ");
+}
+
+/**
+ * Case-insensitive, locale-aware comparison shared by both name sort modes.
+ * Equal names keep their existing relative order (Array#sort is stable), so
+ * turning a sort off restores the backend default order.
+ */
+export function compareEmployeeNames(a, b, mode, direction = "asc") {
+  const factor = direction === "desc" ? -1 : 1;
+
+  const comparison = employeeNameSortValue(a, mode).localeCompare(
+    employeeNameSortValue(b, mode),
+    undefined,
+    { numeric: true, sensitivity: "base" },
+  );
+
+  // Equal names yield 0 regardless of direction (never -0).
+  return comparison === 0 ? 0 : comparison * factor;
+}
+
+/**
  * Collation key for surname-aware sorting: compares by surname first,
  * then given name, then middle name — so "Dela Cruz, Ana" sorts next to
  * "Dela Cruz, Bea" regardless of their middle names.

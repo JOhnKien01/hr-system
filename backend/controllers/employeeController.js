@@ -899,6 +899,11 @@ exports.updateContractDecision = async (req, res) => {
       if (start && current.date_from && start < currentStart) {
         fields.engagement_date = 'The new start date cannot be earlier than the current contract start date.';
       }
+      // The renewed term is a NEW period: it must start after the current one
+      // ends, so two contract periods can never overlap.
+      if (start && current.date_to && start <= currentEnd) {
+        fields.engagement_date = 'The new start date must be after the current contract end date.';
+      }
       // Duplicate-renewal guard: a renewal must actually extend the contract.
       // Re-submitting the stored dates (or a shorter term) is rejected.
       if (end && current.date_to && end <= currentEnd) {
