@@ -269,6 +269,51 @@
     background: var(--ou-blue-bg);
 }
 
+/* ---------- All Data (all units combined) ---------- */
+
+/* A tinted gradient instead of the flat selected-unit fill, so the
+   consolidated view reads as a different kind of selection. */
+.ou-unit-item--all {
+    background: linear-gradient(
+        135deg,
+        rgba(37, 99, 235, 0.05),
+        rgba(124, 58, 237, 0.07)
+    );
+    border-color: var(--border-color);
+}
+
+.ou-unit-item--all:hover {
+    background: linear-gradient(
+        135deg,
+        rgba(37, 99, 235, 0.09),
+        rgba(124, 58, 237, 0.11)
+    );
+}
+
+.ou-unit-item--all.ou-unit-item--active,
+.ou-unit-item--all.ou-unit-item--active:hover {
+    background: linear-gradient(
+        135deg,
+        rgba(37, 99, 235, 0.16),
+        rgba(124, 58, 237, 0.16)
+    );
+    border-color: rgba(124, 58, 237, 0.3);
+}
+
+.ou-unit-item--all.ou-unit-item--active::before {
+    background: linear-gradient(180deg, var(--primary-color), #7c3aed);
+}
+
+.ou-unit-item--all .ou-unit-icon {
+    color: var(--ou-purple);
+    background: rgba(124, 58, 237, 0.08);
+}
+
+.ou-unit-item--all.ou-unit-item--active .ou-unit-badge {
+    color: var(--ou-purple);
+    background: rgba(124, 58, 237, 0.1);
+}
+
 
 /* ==========================================
    RIGHT — OVERVIEW
@@ -497,9 +542,24 @@
 }
 
 .ou-panel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+
     padding: 9px 12px;
     background: var(--bg-primary);
     border-bottom: 1px solid var(--border-light);
+}
+
+/* Distinguishes the supplied total from the records actually loaded. */
+.ou-panel-note {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.3;
+    white-space: nowrap;
 }
 
 .ou-panel-head h4 {
@@ -853,6 +913,11 @@
     font-size: 13px;
     font-weight: var(--font-weight-bold);
     white-space: nowrap;
+}
+
+/* The combined heading is longer, so it may wrap instead of overflowing. */
+.ou-table-heading--all h4 {
+    white-space: normal;
 }
 
 .ou-table-count {

@@ -195,10 +195,13 @@ export default function PositionLevelDistribution({ summary }) {
       <section
         className="ou-panel"
         ref={panelRef}
-        aria-label="Loaded record distribution by position level"
+        aria-label="Plantilla distribution by position level"
       >
         <div className="ou-panel-head">
-          <h4>Loaded Record Distribution by Position Level</h4>
+          <h4>Plantilla Distribution by Position Level</h4>
+          {summary.loadedNote && (
+            <span className="ou-panel-note">{summary.loadedNote}</span>
+          )}
         </div>
 
         <div className="ou-distribution-body">
@@ -209,8 +212,8 @@ export default function PositionLevelDistribution({ summary }) {
               plugins={[percentageLabels]}
             />
             <div className="ou-donut-center" aria-hidden="true">
-              <strong>{summary.loadedRecordCount}</strong>
-              <span>Loaded</span>
+              <strong>{summary.donutTotal}</strong>
+              <span>{summary.donutLabel}</span>
             </div>
           </div>
 
