@@ -35,6 +35,7 @@ async function readError(response, fallback) {
   const data = await response.json().catch(() => ({}));
   const err = new Error(data.error || data.message || fallback);
   err.code = data.code || null;
+  err.status = response.status;
   return err;
 }
 
