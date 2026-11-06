@@ -5,7 +5,7 @@ export default function PositionLevelBreakdown({ summary }) {
   return (
     <section className="ou-panel" aria-label="Loaded record breakdown by position level">
       <div className="ou-panel-head">
-        <h4>Loaded Record Breakdown by Position Level</h4>
+        <h4>Position Level Breakdown</h4>
       </div>
 
       <div className="ou-breakdown-scroll">

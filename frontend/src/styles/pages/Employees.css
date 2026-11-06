@@ -460,6 +460,11 @@
     box-shadow 0.3s ease;
 }
 
+.employees-table-container:not(.archive-employees-container):not(.trash-employees-container)
+  .employees-table-wrapper {
+  overflow-x: auto;
+}
+
 /* ==========================================
    TABLE
 ========================================== */
@@ -519,6 +524,78 @@
 .employees-table colgroup .col-action {
   width: 5%;
  
+}
+
+/* Active-table widths are tuned to its 900px responsive minimum. */
+.employees-table.employee-list-table colgroup .col-select {
+  width: 60px;
+}
+
+.employees-table.employee-list-table colgroup .col-name {
+  width: 140px;
+}
+
+.employees-table.employee-list-table colgroup .col-plantilla {
+  width: 122px;
+}
+
+.employees-table.employee-list-table colgroup .col-position {
+  width: 157px;
+}
+
+.employees-table.employee-list-table colgroup .col-opunit {
+  width: 118px;
+}
+
+.employees-table.employee-list-table colgroup .col-place {
+  width: 130px;
+}
+
+.employees-table.employee-list-table colgroup .col-sex {
+  width: 50px;
+}
+
+.employees-table.employee-list-table colgroup .col-status {
+  width: 60px;
+}
+
+.employees-table.employee-list-table colgroup .col-action {
+  width: 50px;
+}
+
+.employees-table.employee-list-table th,
+.employees-table.employee-list-table td {
+  vertical-align: middle;
+}
+
+.employees-table.employee-list-table td {
+  overflow-wrap: anywhere;
+}
+
+.employees-table.employee-list-table .employee-name-link {
+  display: block;
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.employees-table.employee-list-table .employee-select-header,
+.employees-table.employee-list-table .employee-select-cell {
+  width: 60px;
+  min-width: 60px;
+  max-width: 60px;
+}
+
+.employees-table.employee-list-table .employee-action-header {
+  width: 72px;
+}
+
+.employees-table.employee-list-table .employee-action-cell {
+  width: 72px;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+  text-align: center;
+  vertical-align: middle;
 }
 
 /* ==========================================
@@ -1170,6 +1247,10 @@
 ========================================== */
 
 @media (max-width: 900px) {
+  .employees-table.employee-list-table {
+    min-width: 900px;
+  }
+
   .employees-page {
     padding: 18px;
   }

@@ -17,7 +17,12 @@ import {
   isEmptyStateText,
   NO_SERVICE_RECORD,
 } from "../utils/serviceRecord";
-import { cleanDisplayLabel, formatEmployeeName, employeeNameSortKey } from "../utils/display";
+import {
+  cleanDisplayLabel,
+  compareEmployeeNames,
+  formatEmployeeName,
+  formatEmployeeNameByLastName,
+} from "../utils/display";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import { buildExportCategories } from "../utils/exportCategories";
 import { previewSignature } from "../utils/employeeSelection";
@@ -535,8 +540,14 @@ export default function EmployeesPage() {
     {
       key: "full_name",
       label: "Employee Name",
-      sortable: true,
-      render: (employee) => formatEmployeeName(employee),
+      // The name column is shown but not sortable: names are ordered through
+      // the First Name / Last Name options, so there is no full-name sort.
+      // Display follows the active name sort: sorting by last name puts the
+      // surname first, every other mode keeps "First Middle Last".
+      render: (employee) =>
+        sortConfig.key === "last_name"
+          ? formatEmployeeNameByLastName(employee)
+          : formatEmployeeName(employee),
     },
 
     {
@@ -636,14 +647,27 @@ export default function EmployeesPage() {
   // same column definitions so the menu can never drift from the table.
   // Sex/Status stay filter + table-header-sort only; they appear in the
   // menu while active so the control never lies about the current sort.
-  const sortOptions = columns
-    .filter(
-      (column) =>
-        column.sortable &&
-        ((column.key !== "sex" && column.key !== "employment_status_name") ||
-          column.key === sortConfig.key),
-    )
-    .map((column) => ({ value: column.key, label: column.label }));
+  // Name sorting uses the structured first/last name fields. The direction
+  // control supplies A–Z / Z–A, so these two entries plus the existing
+  // toggle cover all four name orderings without a second sort control.
+  // The Employee Name column itself is not sortable, so no full-name sort
+  // appears in this menu or on its header.
+  const NAME_SORT_OPTIONS = [
+    { value: "first_name", label: "First Name" },
+    { value: "last_name", label: "Last Name" },
+  ];
+
+  const sortOptions = [
+    ...NAME_SORT_OPTIONS,
+    ...columns
+      .filter(
+        (column) =>
+          column.sortable &&
+          ((column.key !== "sex" && column.key !== "employment_status_name") ||
+            column.key === sortConfig.key),
+      )
+      .map((column) => ({ value: column.key, label: column.label })),
+  ];
 
   // ==========================================
   // FILTER EMPLOYEES
@@ -725,7 +749,9 @@ export default function EmployeesPage() {
   };
 
   const handleSortDirToggle = () => {
-    setSortConfig((previous) => sortDirectionConfig(previous, "full_name"));
+    // With no active sort, start on the first remaining sortable column —
+    // never on the (now unsortable) Employee Name column.
+    setSortConfig((previous) => sortDirectionConfig(previous, "plantilla_item_no"));
   };
 
   const sortedEmployees = useMemo(() => {
@@ -749,14 +775,14 @@ export default function EmployeesPage() {
     const factor = direction === "asc" ? 1 : -1;
 
     return [...filteredEmployees].sort((a, b) => {
-      // The name column sorts by surname → given → middle so
-      // the displayed order matches the rendered name format.
-      const aValue = key === "full_name"
-        ? employeeNameSortKey(a)
-        : String(a[key] ?? "").trim().toLowerCase();
-      const bValue = key === "full_name"
-        ? employeeNameSortKey(b)
-        : String(b[key] ?? "").trim().toLowerCase();
+      // First/Last Name modes compare the structured name fields; the name
+      // column keeps its surname → given → middle ordering.
+      if (key === "first_name" || key === "last_name") {
+        return compareEmployeeNames(a, b, key, direction);
+      }
+
+      const aValue = String(a[key] ?? "").trim().toLowerCase();
+      const bValue = String(b[key] ?? "").trim().toLowerCase();
 
       return aValue.localeCompare(bValue, undefined, {
         numeric: true,

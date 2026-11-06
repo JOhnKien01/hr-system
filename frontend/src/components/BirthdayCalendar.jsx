@@ -1,26 +1,18 @@
 import { useMemo, useState } from "react";
-import { CalendarX2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Cake, CalendarX2, ChevronLeft, ChevronRight } from "lucide-react";
 
 import EmptyState from "./EmptyState";
+import {
+  BIRTHDAY_MONTHS as MONTHS,
+  isBirthdayOnDate,
+  parseBirthdayDate,
+} from "../utils/birthdayDates";
 
 import "../styles/components/BirthdayCalendar.css";
-
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
 
 const WEEKDAYS = [
   "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
 ];
-
-// Parses the existing API date string (e.g. "October 15") into { month, day }.
-const parseBirthday = (value) => {
-  const match = /^([A-Za-z]+)\s+(\d{1,2})$/.exec((value || "").trim());
-  if (!match) return null;
-  const month = MONTHS.indexOf(match[1]);
-  return month === -1 ? null : { month, day: Number(match[2]) };
-};
 
 const todayAt = () => {
   const now = new Date();
@@ -35,7 +27,7 @@ export default function BirthdayCalendar({ birthdays = [] }) {
   // All upcoming birthdays from the existing API data.
   const upcoming = useMemo(() => {
     return birthdays
-      .map((employee) => ({ employee, bd: parseBirthday(employee.date) }))
+      .map((employee) => ({ employee, bd: parseBirthdayDate(employee.date) }))
       .filter((entry) => entry.bd);
   }, [birthdays]);
 
@@ -45,6 +37,17 @@ export default function BirthdayCalendar({ birthdays = [] }) {
       .filter((entry) => entry.bd.month === view.month)
       .sort((a, b) => a.bd.day - b.bd.day);
   }, [upcoming, view.month]);
+
+  // Birthdays falling on the current local date. Only month + day are
+  // compared, so the birth year is irrelevant. Derived from the existing
+  // birthday data on every render, so a date change is picked up by the
+  // dashboard's refresh without a reload.
+  const { month: todayMonth, day: todayDay } = today;
+  const todayItems = upcoming
+    .filter(({ bd }) => isBirthdayOnDate(bd, { month: todayMonth, day: todayDay }))
+    .sort((a, b) =>
+      String(a.employee.name).localeCompare(String(b.employee.name)),
+    );
 
   const selectedItems =
     selectedDay === null
@@ -70,6 +73,8 @@ export default function BirthdayCalendar({ birthdays = [] }) {
     const dayItems = monthItems.filter((entry) => entry.bd.day === day);
     const isToday =
       view.year === today.year && view.month === today.month && day === today.day;
+    // Today's birthdays get a stronger marker than ordinary birthday dates.
+    const isBirthdayToday = isToday && dayItems.length > 0;
     const isSelected = selectedDay === day;
     const names = dayItems.map((entry) => entry.employee.name).join("\n");
 
@@ -81,6 +86,7 @@ export default function BirthdayCalendar({ birthdays = [] }) {
           "bday-cell",
           dayItems.length > 0 ? "has-birthday" : "",
           isToday ? "is-today" : "",
+          isBirthdayToday ? "has-birthday-today" : "",
           isSelected ? "is-selected" : "",
         ]
           .filter(Boolean)
@@ -96,8 +102,14 @@ export default function BirthdayCalendar({ birthdays = [] }) {
 
   const monthName = `${MONTHS[view.month]} ${view.year}`;
   const showDayList = selectedItems !== null && selectedItems.length > 0;
+  // The default list is upcoming-only: today's celebrants are already in the
+  // highlighted block above, so they are not listed twice. A specific day
+  // selection still shows everyone on that date, today included.
+  const upcomingItems = monthItems.filter(
+    ({ bd }) => !isBirthdayOnDate(bd, today),
+  );
   // The list only reflects the month currently shown on the calendar.
-  const sideItems = showDayList ? selectedItems : selectedItems === null ? monthItems : [];
+  const sideItems = showDayList ? selectedItems : selectedItems === null ? upcomingItems : [];
   const sideHeading = showDayList
     ? `🎂 Birthdays on ${MONTHS[view.month]} ${selectedDay}`
     : "Upcoming Birthdays";
@@ -130,6 +142,31 @@ export default function BirthdayCalendar({ birthdays = [] }) {
         </div>
 
         <aside className="bday-side">
+          {/* Today's birthdays live above the scrollable list, so they are
+              visible without scrolling the panel. */}
+          <section className="bday-today" aria-label="Birthdays today">
+            <div className="bday-today-head">
+              <span className="bday-today-icon" aria-hidden="true">
+                <Cake size={15} />
+              </span>
+              <strong className="bday-today-title">Birthday Today!</strong>
+              <span className="bday-today-badge">TODAY</span>
+            </div>
+
+            {todayItems.length > 0 ? (
+              <div className="bday-today-list">
+                {todayItems.map(({ employee, bd }) => (
+                  <div className="bday-today-person" key={employee.id}>
+                    <strong>{employee.name}</strong>
+                    <span>{`${MONTHS[bd.month]} ${bd.day}`}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="bday-today-empty">No birthdays today.</p>
+            )}
+          </section>
+
           <h5>{sideHeading}</h5>
           {sideItems.length > 0 ? (
             <ul>

@@ -280,6 +280,23 @@ test('re-submitting the stored dates is rejected and writes nothing', async () =
   assert.ok(calls.some(([kind]) => kind === 'rollback'));
 });
 
+test('a renewal cannot overlap the current contract period', async () => {
+  resetScenario();
+
+  const res = await decide({
+    action: 'renew',
+    engagement_date: '2029-11-01',
+    separation_date: '2030-11-30',
+    employment_status_name: 'Job Order',
+  });
+
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.fields.engagement_date, /after the current contract end date/);
+  assert.equal(periods.length, 1, 'no new period is inserted');
+  assert.equal(executed('INSERT INTO contract_service_record').length, 0);
+  assert.ok(calls.some(([kind]) => kind === 'rollback'));
+});
+
 test('do_not_renew closes the current period and creates NO new period', async () => {
   resetScenario();
 

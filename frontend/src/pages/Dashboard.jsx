@@ -14,7 +14,7 @@ import {
   Briefcase,
   Building2,
   CalendarDays,
-  ChartPie,
+  ChartNoAxesCombined,
   Clock,
   FileDown,
   Search,
@@ -76,9 +76,11 @@ const MONTH_NAMES = [
 // above these; only the selected section is mounted below the tab bar.
 const DASHBOARD_TABS = [
   { key: "organizational", label: "Organizational Overview", icon: Building2 },
-  { key: "employees", label: "Employee Overview", icon: Users },
+  // Employee Analytics is the merged Employee Overview + Population
+  // Analytics tab: official status and promotions, then plantilla and
+  // COS/JO populations.
+  { key: "analytics", label: "Employee Analytics", icon: ChartNoAxesCombined },
   { key: "birthdays", label: "Birthdays", icon: CalendarDays },
-  { key: "population", label: "Population Analytics", icon: ChartPie },
   { key: "retirement", label: "Retirement Monitoring", icon: Clock },
 ];
 
@@ -265,13 +267,13 @@ export default function Dashboard() {
     if (key !== "retirement") setRetirementView(null);
   }, []);
 
-  // "Promotions This Year" lives on the Employee Overview tab: switch to it,
+  // "Promotions This Year" lives on the Employee Analytics tab: switch to it,
   // then scroll to and focus the promotions card once it has rendered.
   const focusRecentPromotions = () => {
     const node = recentPromotionsRef.current;
     if (!node) {
       pendingPromotionsFocus.current = true;
-      selectTab("employees");
+      selectTab("analytics");
       return;
     }
     node.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -279,7 +281,7 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
-    if (activeTab !== "employees" || !pendingPromotionsFocus.current) return;
+    if (activeTab !== "analytics" || !pendingPromotionsFocus.current) return;
     pendingPromotionsFocus.current = false;
     recentPromotionsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     recentPromotionsRef.current?.focus({ preventScroll: true });
@@ -872,12 +874,12 @@ export default function Dashboard() {
                 </section>
               )}
 
-              {activeTab === "employees" && (
+              {activeTab === "analytics" && (
                 <section
-                  className="dashboard-tabpanel dashboard-tabpanel--fit"
-                  id="dashboard-panel-employees"
+                  className="dashboard-tabpanel dashboard-tabpanel--analytics"
+                  id="dashboard-panel-analytics"
                   role="tabpanel"
-                  aria-labelledby="dashboard-tab-employees"
+                  aria-labelledby="dashboard-tab-analytics"
                 >
                   <div className="dashboard-grid dashboard-grid--tab">
               <div className="dashboard-card">
@@ -990,44 +992,6 @@ export default function Dashboard() {
                 </div>
               </div>
 
-                  </div>
-                </section>
-              )}
-
-              {activeTab === "birthdays" && (
-                <section
-                  className="dashboard-tabpanel dashboard-tabpanel--fit"
-                  id="dashboard-panel-birthdays"
-                  role="tabpanel"
-                  aria-labelledby="dashboard-tab-birthdays"
-                >
-              <div className="dashboard-card birthday-card">
-                <div className="card-header">
-                  <h3>Upcoming Birthdays</h3>
-                </div>
-                {birthdaysLoading ? (
-                  <LoadStateMessage variant="loading" title="Loading birthdays..." />
-                ) : birthdaysError ? (
-                  <LoadStateMessage
-                    variant="error"
-                    title="Couldn't load birthdays"
-                    detail={birthdaysError}
-                  />
-                ) : (
-                  <BirthdayCalendar birthdays={upcomingBirthdays} />
-                )}
-              </div>
-                </section>
-              )}
-
-              {activeTab === "population" && (
-                <section
-                  className="dashboard-tabpanel dashboard-tabpanel--fit"
-                  id="dashboard-panel-population"
-                  role="tabpanel"
-                  aria-labelledby="dashboard-tab-population"
-                >
-                  <div className="dashboard-grid dashboard-grid--tab">
               <div className="dashboard-card">
                 <div className="card-header">
                   <h3>Plantilla Employee Population</h3>
@@ -1134,6 +1098,32 @@ export default function Dashboard() {
               </div>
 
                   </div>
+                </section>
+              )}
+
+              {activeTab === "birthdays" && (
+                <section
+                  className="dashboard-tabpanel dashboard-tabpanel--fit"
+                  id="dashboard-panel-birthdays"
+                  role="tabpanel"
+                  aria-labelledby="dashboard-tab-birthdays"
+                >
+              <div className="dashboard-card birthday-card">
+                <div className="card-header">
+                  <h3>Upcoming Birthdays</h3>
+                </div>
+                {birthdaysLoading ? (
+                  <LoadStateMessage variant="loading" title="Loading birthdays..." />
+                ) : birthdaysError ? (
+                  <LoadStateMessage
+                    variant="error"
+                    title="Couldn't load birthdays"
+                    detail={birthdaysError}
+                  />
+                ) : (
+                  <BirthdayCalendar birthdays={upcomingBirthdays} />
+                )}
+              </div>
                 </section>
               )}
 

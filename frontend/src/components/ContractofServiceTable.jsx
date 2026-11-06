@@ -4,6 +4,10 @@ import { useNavigate } from "react-router-dom";
 import NotSpecified from "./NotSpecified";
 import { formatDisplayDate, formatInstantDate } from "../utils/date";
 import {
+    formatEmployeeName,
+    formatEmployeeNameByLastName,
+} from "../utils/display";
+import {
   getContractExpiration,
   philippineToday,
 } from "../utils/contractExpiration";
@@ -60,6 +64,13 @@ export default function ContractServiceTable({
         isArchive || isTrash
             ? { status: "none", days: null, label: "" }
             : getContractExpiration(employee.separation_date, today);
+
+    // The shown name follows the active name sort, exactly like the Plantilla
+    // Employees table: sorting by last name puts the surname first.
+    const displayName = (employee) =>
+        sortConfig?.key === "last_name"
+            ? formatEmployeeNameByLastName(employee)
+            : formatEmployeeName(employee);
 
     const renderHeader = (label, key, extraClassName = "") => {
         const isSorted = sortConfig?.key === key;
@@ -239,7 +250,9 @@ export default function ContractServiceTable({
                                 </th>
                             )}
 
-                            {renderHeader("Full Name", "full_name")}
+                            {/* Sorted through the name modes (no separate
+                                full-name sort). */}
+                            {renderHeader("Full Name", "last_name")}
 
                             {!isArchive && !isTrash && (
                                 renderHeader("Sex", "sex")
@@ -350,7 +363,7 @@ export default function ContractServiceTable({
                         className="contract-service-name-button"
                         onClick={(event) => handleProfileClick(event, employee)}
                     >
-                        {employee.full_name ? employee.full_name : <NotSpecified />}
+                        {displayName(employee) || <NotSpecified />}
                     </button>
                 </td>
 
