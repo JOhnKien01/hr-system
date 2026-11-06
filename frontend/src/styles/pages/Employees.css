@@ -569,14 +569,19 @@
 }
 
 .employees-table.employee-list-table td {
-  overflow-wrap: anywhere;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
 }
 
 .employees-table.employee-list-table .employee-name-link {
   display: block;
   width: 100%;
   white-space: normal;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
 }
 
 .employees-table.employee-list-table .employee-select-header,
