@@ -91,6 +91,42 @@ router.post('/update-profile', requireSession, async (req, res, next) => {
   }
 });
 
+// Preferences (theme etc.) — stored in users.preferences JSON.
+router.get('/preferences', requireSession, async (req, res, next) => {
+  try {
+    const [rows] = await pool.execute('SELECT preferences FROM users WHERE id = ?', [req.user.id]);
+    const prefs = rows[0]?.preferences;
+    let parsed = null;
+    if (prefs) {
+      try {
+        parsed = typeof prefs === 'string' ? JSON.parse(prefs) : prefs;
+      } catch {
+        parsed = null;
+      }
+    }
+    return res.json({ preferences: parsed });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.put('/preferences', requireSession, async (req, res, next) => {
+  try {
+    const prefs = req.body?.preferences;
+    if (prefs !== null && (typeof prefs !== 'object' || Array.isArray(prefs))) {
+      return res.status(400).json({ error: 'preferences must be an object or null.' });
+    }
+    await pool.execute(
+      'UPDATE users SET preferences = ?, updated_at = NOW() WHERE id = ?',
+      [prefs === null ? null : JSON.stringify(prefs), req.user.id]
+    );
+    log.info('preferences_updated', { id: req.user.id });
+    return res.json({ message: 'Preferences saved.', preferences: prefs });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.post('/change-password', requireSession, async (req, res, next) => {
   try {
     const newPassword = String(req.body?.newPassword || '');

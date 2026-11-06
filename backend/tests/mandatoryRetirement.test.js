@@ -213,7 +213,7 @@ function fakeDb(initialEmployees, initialServiceRecords = [], { failIds = [] } =
     async query(sql) {
       const text = String(sql).replace(/\s+/g, ' ').trim();
 
-      if (text.includes('mandatory_retirement_effective_date <= CURDATE()')) {
+      if (text.includes('mandatory_retirement_effective_date <= ?')) {
         const due = [...rows.values()].filter(
           (row) =>
             row.employment_type === 'Official' &&

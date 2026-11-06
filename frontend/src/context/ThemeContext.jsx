@@ -6,6 +6,8 @@ import {
   useState,
 } from "react";
 
+import { getPreferences, updatePreferences } from "../api/accountApi";
+
 const ThemeContext = createContext();
 
 // Single source of truth for the whole application. Themes are applied by
@@ -76,6 +78,41 @@ export function ThemeProvider({ children }) {
 
   const [theme, setTheme] = useState(initialTheme);
   const [themeMemory, setThemeMemory] = useState(initialThemeMemory);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+
+  // Load preferences from the user database on mount (overrides localStorage
+  // cache when the server has a saved value).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const prefs = await getPreferences();
+        if (cancelled || !prefs) return;
+        if (prefs.theme && themes.includes(prefs.theme)) {
+          setTheme(prefs.theme);
+        }
+        if (prefs.themeMemory && typeof prefs.themeMemory === "object") {
+          setThemeMemory((prev) => ({ ...prev, ...prefs.themeMemory }));
+        }
+      } catch {
+        /* fall through to localStorage cache */
+      } finally {
+        if (!cancelled) setPrefsLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Persist preferences to the user database whenever they change (after the
+  // initial load completes, so we don't overwrite with stale defaults).
+  useEffect(() => {
+    if (!prefsLoaded) return;
+    updatePreferences({ theme, themeMemory }).catch(() => {
+      /* best-effort; localStorage cache still holds the value */
+    });
+  }, [theme, themeMemory, prefsLoaded]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);

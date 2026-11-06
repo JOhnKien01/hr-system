@@ -22,6 +22,7 @@ const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('./logger');
 const { MODULES } = require('./auditLogger');
 const { archivePersonnelRecord } = require('./personnelArchive');
+const { loadRetirementSettings } = require('./retirementSettings');
 const { philippineToday, philippineStamp } = require('./contractSeparationJob');
 const { createNotification, NOTIFICATION_TYPES, recordMaintenanceExecution, recordMaintenanceExecutionDetail } = require('./notificationService');
 const crypto = require('crypto');
@@ -62,11 +63,12 @@ function dateOnlyString(value) {
   return timestamp === null ? null : new Date(timestamp).toISOString().slice(0, 10);
 }
 
-function isDueForMandatoryRetirement(effectiveDate, today = philippineToday()) {
+function isDueForMandatoryRetirement(effectiveDate, today = philippineToday(), graceDays = 0) {
   const effective = dateOnlyToUtcMs(effectiveDate);
   const current = dateOnlyToUtcMs(today);
-
-  return effective !== null && current !== null && effective <= current;
+  if (effective === null || current === null) return false;
+  const graceMs = (Number(graceDays) || 0) * MS_PER_DAY;
+  return effective + graceMs <= current;
 }
 
 function lastDayOfService(effectiveDate) {
@@ -96,7 +98,7 @@ const DUE_MANDATORY_RETIREMENTS_SQL = `
      AND p.trashed_at IS NULL
      AND p.deleted_at IS NULL
      AND p.mandatory_retirement_effective_date IS NOT NULL
-     AND p.mandatory_retirement_effective_date <= CURDATE()
+     AND p.mandatory_retirement_effective_date <= ?
    ORDER BY p.mandatory_retirement_effective_date, p.personnel_id`;
 
 function retirementDetail({ effectiveDate, lastDay, processedAt }) {
@@ -251,19 +253,40 @@ async function retireOne(db, employee, { today, processedAt }) {
 }
 
 async function processMandatoryRetirements({ db = pool, now = new Date(), logger = log } = {}) {
+  const settings = await loadRetirementSettings(db);
   const today = philippineToday(now);
-  const processedAt = philippineStamp(now);
-  const executionId = `retire_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+
+  // Honor the configured execution time: only run once the Philippine clock
+  // has reached it (the hourly scheduler may tick earlier).
+  const stamp = philippineStamp(now);
+  const currentTime = stamp.slice(11, 16); // "HH:MM"
+  const executionTime = String(settings.execution_time || '00:00').slice(0, 5);
+
   const summary = {
     today,
-    processedAt,
+    processedAt: stamp,
     scanned: 0,
     retired: 0,
     skipped: 0,
     failed: 0,
     employees: [],
-    executionId,
+    executionId: `retire_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`,
+    settings: { ...settings },
+    disabled: !settings.enabled,
+    notYetScheduled: settings.enabled && currentTime < executionTime,
   };
+
+  if (!settings.enabled) {
+    logger.info('mandatory_retirement_disabled', { today });
+    return summary;
+  }
+  if (currentTime < executionTime) {
+    logger.debug('mandatory_retirement_not_yet_scheduled', { currentTime, executionTime });
+    return summary;
+  }
+
+  const processedAt = stamp;
+  const executionId = summary.executionId;
 
   try {
     await recordMaintenanceExecution({
@@ -277,11 +300,16 @@ async function processMandatoryRetirements({ db = pool, now = new Date(), logger
     logger.error('record_retirement_execution_start_failed', { error: formatError(err) });
   }
 
-  const [rows] = await db.query(DUE_MANDATORY_RETIREMENTS_SQL);
+  // Grace period: archive only once effective_date + grace_days <= today.
+  const graceDays = Number(settings.grace_period_days) || 0;
+  const cutoffMs = dateOnlyToUtcMs(today) - graceDays * MS_PER_DAY;
+  const cutoffDate = new Date(cutoffMs).toISOString().slice(0, 10);
+
+  const [rows] = await db.query(DUE_MANDATORY_RETIREMENTS_SQL, [cutoffDate]);
   summary.scanned = rows.length;
 
   for (const employee of rows) {
-    if (!isDueForMandatoryRetirement(employee.retirement_effective_date, today)) {
+    if (!isDueForMandatoryRetirement(employee.retirement_effective_date, today, graceDays)) {
       summary.skipped += 1;
       continue;
     }
@@ -366,26 +394,24 @@ async function processMandatoryRetirements({ db = pool, now = new Date(), logger
     }
   }
 
-  const retiredToday = summary.employees.filter(
-    (person) => person.retirement_effective_date === today
-  );
+  const retiredThisRun = summary.employees;
 
-  if (retiredToday.length > 0) {
+  if (retiredThisRun.length > 0) {
     try {
-      const preview = retiredToday.slice(0, 3).map(p => p.full_name).filter(Boolean).join(', ');
-      const more = retiredToday.length > 3 ? ` and ${retiredToday.length - 3} more` : '';
+      const preview = retiredThisRun.slice(0, 3).map(p => p.full_name).filter(Boolean).join(', ');
+      const more = retiredThisRun.length > 3 ? ` and ${retiredThisRun.length - 3} more` : '';
       const names = `${preview}${more}`.trim();
-      const description = retiredToday.length === 1
-        ? `${retiredToday[0].full_name} was automatically archived due to mandatory retirement today.`
-        : `${names} were automatically archived due to mandatory retirement today.`;
+      const description = retiredThisRun.length === 1
+        ? `${retiredThisRun[0].full_name} was automatically archived due to mandatory retirement.`
+        : `${names} were automatically archived due to mandatory retirement.`;
       await createNotification({
         type: NOTIFICATION_TYPES.ARCHIVE,
         category: 'automatic_hr',
         title: 'Automatic Personnel Archiving',
         description: description,
         message: JSON.stringify({
-          count: retiredToday.length,
-          personnel: retiredToday.map(p => ({ personnel_id: p.employee_id, full_name: p.full_name }))
+          count: retiredThisRun.length,
+          personnel: retiredThisRun.map(p => ({ personnel_id: p.employee_id, full_name: p.full_name }))
         }),
         icon: 'Archive',
         relatedRecordType: 'maintenance',
