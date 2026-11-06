@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import { Plus, Trash2, Archive } from "lucide-react";
+import { Plus, Trash2, Archive, FileClock } from "lucide-react";
 
 import ContractofServiceToolbar from "../components/ContractofServiceToolbar";
 import ContractofServiceTable from "../components/ContractofServiceTable";
@@ -8,6 +8,7 @@ import ContractServiceAddForm from "../components/ContractServiceAddForm";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import ConfirmDialog from "../components/ConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
+import BulkContractRenewalModal from "../components/BulkContractRenewalModal";
 import LoadStateMessage from "../components/LoadStateMessage";
 import SortDropdown from "../components/SortDropdown";
 import ExportMenu from "../components/ExportMenu";
@@ -29,6 +30,7 @@ import {
   recordListFileName,
 } from "../utils/recordListExport";
 import { matchesTin } from "../utils/tin";
+import { compareEmployeeNames } from "../utils/display";
 import {
   getContractExpiration,
   matchesExpirationFilter,
@@ -117,6 +119,10 @@ export default function ContractOfService() {
   const [bulkArchiveOpen, setBulkArchiveOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
 
+  // Bulk renewal opens the existing single-renewal flow once per selected
+  // contract. Nothing is written until the renewal modal is confirmed.
+  const [bulkRenewalOpen, setBulkRenewalOpen] = useState(false);
+
   // Load contract employees from the database.
   //
   // `silent` refreshes the records WITHOUT swapping the table for the initial
@@ -164,6 +170,43 @@ export default function ContractOfService() {
   };
 
   const clearSelection = () => setSelectedIds(new Set());
+
+  // Called by the bulk renewal modal after a run finishes. Successful records
+  // are already renewed on the server, so they leave the selection and the
+  // active list is re-read; failed records stay selected for a retry.
+  const handleBulkRenewalProcessed = useCallback(
+    ({ successfulIds = [], successCount = 0, failedCount = 0 }) => {
+      if (successfulIds.length) {
+        setSelectedIds((previous) => {
+          const next = new Set(previous);
+          successfulIds.forEach((employeeId) => next.delete(employeeId));
+          return next;
+        });
+      }
+
+      // Silent refresh: the new dates, types and page counts come from the
+      // server, while search and filters (component state) stay as they are.
+      loadContracts({ silent: true });
+
+      if (successCount > 0 && failedCount === 0) {
+        showSuccess(
+          `${successCount} ${successCount === 1 ? "contract" : "contracts"} renewed successfully.`,
+          { key: "contract-renew" },
+        );
+      } else if (successCount > 0) {
+        showWarning(
+          `${successCount} renewed; ${failedCount} could not be renewed. Review the results for details.`,
+          { key: "contract-renew" },
+        );
+      } else if (failedCount > 0) {
+        showError(
+          "No contracts were renewed. Review the results and retry the failed records.",
+          { key: "contract-renew" },
+        );
+      }
+    },
+    [loadContracts],
+  );
 
   // ── BULK ARCHIVE ──
   const handleBulkArchive = async () => {
@@ -352,8 +395,11 @@ export default function ContractOfService() {
     direction: "asc",
   });
 
+  // Name sorting mirrors the Plantilla Employees page: the structured first
+  // or last name is compared, and the direction button supplies A–Z / Z–A.
   const sortOptions = [
-    { value: "full_name", label: "Full Name" },
+    { value: "first_name", label: "First Name" },
+    { value: "last_name", label: "Last Name" },
     { value: "sex", label: "Sex" },
     { value: "civil_status", label: "Civil Status" },
     { value: "engagement_date", label: "Date Hired" },
@@ -374,7 +420,8 @@ export default function ContractOfService() {
 
   const handleSortDirToggle = () => {
     setSortConfig((previous) =>
-      sortDirectionConfig(previous, "full_name"),
+      // Default to surname order, matching the list's backend ordering.
+      sortDirectionConfig(previous, "last_name"),
     );
   };
 
@@ -451,6 +498,14 @@ export default function ContractOfService() {
           : -diff;
       });
     }
+    // First/Last Name modes compare the structured name fields; every other
+    // option keeps the shared record sort.
+    if (sortConfig.key === "first_name" || sortConfig.key === "last_name") {
+      return [...filteredContracts].sort((a, b) =>
+        compareEmployeeNames(a, b, sortConfig.key, sortConfig.direction),
+      );
+    }
+
     return sortRecords(filteredContracts, sortConfig);
   }, [filteredContracts, sortConfig, dateAdded]);
 
@@ -813,6 +868,11 @@ export default function ContractOfService() {
   busy={bulkBusy}
   actions={[
     {
+      icon: FileClock,
+      label: "Renew Contracts",
+      onClick: () => setBulkRenewalOpen(true),
+    },
+    {
       icon: Archive,
       label: "Archive",
       className: "bulk-bar-archive-btn",
@@ -987,6 +1047,22 @@ export default function ContractOfService() {
         }}
         onCancel={() => setBulkDeleteOpen(false)}
       />
+
+      {/* =====================================================
+          BULK CONTRACT RENEWAL — review + validate each selected
+          contract, then renew them one at a time through the
+          existing single-renewal endpoint.
+      ===================================================== */}
+
+      {bulkRenewalOpen && (
+        <BulkContractRenewalModal
+          contracts={contracts.filter((contract) =>
+            selectedIds.has(contract.employee_id),
+          )}
+          onClose={() => setBulkRenewalOpen(false)}
+          onProcessed={handleBulkRenewalProcessed}
+        />
+      )}
 
       {/* =====================================================
           ADD CONTRACT FORM

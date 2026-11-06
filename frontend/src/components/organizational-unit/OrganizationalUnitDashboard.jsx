@@ -7,7 +7,8 @@ import PositionLevelBreakdown from "./PositionLevelBreakdown";
 import PositionLevelDistribution from "./PositionLevelDistribution";
 import PlantillaItemsTable from "./PlantillaItemsTable";
 import {
-  ORGANIZATIONAL_UNITS,
+  ALL_DATA_CODE,
+  UNIT_SELECTIONS,
   findOrganizationalUnit,
   summarizePlantillaItems,
 } from "../../data/organizationalUnitMockData";
@@ -18,8 +19,10 @@ import "../../styles/components/OrganizationalUnitDashboard.css";
 // navigation on the left, the selected unit's overview on the
 // right. Supplied totals and currently loaded records are reported
 // separately; record-based summaries use only the loaded items.
+// "All Data" is the first selection, the default view and combines every
+// unit; the individual units keep their own data untouched.
 export default function OrganizationalUnitDashboard() {
-  const [selectedCode, setSelectedCode] = useState(ORGANIZATIONAL_UNITS[0].code);
+  const [selectedCode, setSelectedCode] = useState(ALL_DATA_CODE);
   const [unitSearch, setUnitSearch] = useState("");
 
   const selectedUnit = useMemo(
@@ -28,7 +31,12 @@ export default function OrganizationalUnitDashboard() {
   );
 
   const summary = useMemo(
-    () => summarizePlantillaItems(selectedUnit),
+    () =>
+      summarizePlantillaItems(selectedUnit, {
+        // The combined view lists every position level, including those
+        // whose records are not loaded yet, with zero counts.
+        includeEmptyLevels: Boolean(selectedUnit.isAll),
+      }),
     [selectedUnit],
   );
 
@@ -39,7 +47,7 @@ export default function OrganizationalUnitDashboard() {
     >
       <div className="ou-module-card">
         <OrganizationalUnitSidebar
-          units={ORGANIZATIONAL_UNITS}
+          units={UNIT_SELECTIONS}
           selectedCode={selectedUnit.code}
           onSelect={setSelectedCode}
           search={unitSearch}

@@ -133,6 +133,17 @@ export function validateRenewal(values = {}) {
       "The new start date cannot be earlier than the current contract start date.";
   }
 
+  // The renewed term is a NEW contract period: it must begin after the current
+  // one ends, otherwise the two periods would overlap.
+  if (
+    !fields.contractStart &&
+    isValidIsoDate(currentEnd) &&
+    contractStart <= currentEnd
+  ) {
+    fields.contractStart =
+      "The new start date must be after the current contract end date.";
+  }
+
   if (!fields.contractEnd && isValidIsoDate(currentEnd) && contractEnd <= currentEnd) {
     fields.contractEnd =
       "The new end date must be later than the current contract end date.";
