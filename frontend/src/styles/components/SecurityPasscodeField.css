@@ -1,12 +1,13 @@
-/* PasswordConfirmField — shared by the Trash Bin dialogs.
-   Mirrors the Account Settings (My Profile) password field: 44px wrapper,
-   1.5px border, lock icon, visibility toggle. Focus ring and error state use
-   the destructive red of the Trash Bin. */
+/* SecurityPasscodeField — shared by the permanent-delete confirmation dialogs.
+   Mirrors the Account Settings password field: 44px wrapper, 1.5px border,
+   lock icon, visibility toggle. Focus ring and error state use the
+   destructive red of the Trash Bin. This is a display control only; it does
+   not authenticate the passcode itself. */
 
 /* Spacing belongs to the parent dialog: the label sits 8px above the input
    and the field contributes no margin of its own, so each modal controls the
    gap to its footer consistently. */
-.password-confirm {
+.security-passcode-confirm {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -14,7 +15,7 @@
   margin: 0;
 }
 
-.password-confirm > label {
+.security-passcode-confirm > label {
   margin: 0;
 
   color: var(--text-secondary, #6b7280);
@@ -27,7 +28,7 @@
   text-transform: uppercase;
 }
 
-.password-confirm-field {
+.security-passcode-confirm-field {
   position: relative;
 
   display: flex;
@@ -51,23 +52,23 @@
     background 0.18s ease;
 }
 
-.password-confirm-field:focus-within {
+.security-passcode-confirm-field:focus-within {
   border-color: var(--danger-color);
   background: var(--bg-secondary);
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
 }
 
-.password-confirm-field.is-invalid {
+.security-passcode-confirm-field.is-invalid {
   border-color: var(--danger-color);
 }
 
-.password-confirm-icon {
+.security-passcode-confirm-icon {
   flex-shrink: 0;
 
   color: var(--text-muted);
 }
 
-.password-confirm-field input {
+.security-passcode-confirm-field input {
   flex: 1;
   min-width: 0;
   height: 100%;
@@ -82,16 +83,16 @@
   font-size: var(--font-size-control);
 }
 
-.password-confirm-field input::placeholder {
+.security-passcode-confirm-field input::placeholder {
   color: var(--input-placeholder);
   opacity: 1;
 }
 
-.password-confirm-field input:disabled {
+.security-passcode-confirm-field input:disabled {
   cursor: not-allowed;
 }
 
-.password-confirm-toggle {
+.security-passcode-confirm-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -111,17 +112,17 @@
   transition: color 0.15s ease, background 0.15s ease;
 }
 
-.password-confirm-toggle:hover:not(:disabled) {
+.security-passcode-confirm-toggle:hover:not(:disabled) {
   background: var(--hover-bg);
   color: var(--text-primary);
 }
 
-.password-confirm-toggle:disabled {
+.security-passcode-confirm-toggle:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.password-confirm-error {
+.security-passcode-confirm-error {
   margin: 0;
 
   color: var(--danger-color);

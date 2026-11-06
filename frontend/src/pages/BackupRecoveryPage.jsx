@@ -121,7 +121,7 @@ export default function BackupRecoveryPage() {
   return (
     <>
       <Helmet>
-        <title>Backup & Recovery | DOTr Human Resource Information System</title>
+        <title>Backup & Restore | DOTr Human Resource Information System</title>
       </Helmet>
 
       <div className="page-shell">
@@ -129,7 +129,7 @@ export default function BackupRecoveryPage() {
         <div className="backup-page-header">
 
           <div>
-            <h2 className="page-title">Backup &amp; Recovery</h2>
+            <h2 className="page-title">Backup &amp; Restore</h2>
             <p className="page-description">
               Create, restore and manage system backups.
             </p>

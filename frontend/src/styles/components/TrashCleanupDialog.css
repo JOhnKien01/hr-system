@@ -429,8 +429,8 @@
   margin-top: 1px;
 }
 
-/* The password field itself lives in PasswordConfirmField, shared by the
-   Clean up, individual-delete, and bulk-delete dialogs. */
+/* The Security Passcode field itself lives in SecurityPasscodeField, shared
+   by the Clean up, individual-delete, and bulk-delete dialogs. */
 
 /* ── ACTIONS ───────────────────────────────────────────── */
 
@@ -441,7 +441,7 @@
   justify-content: flex-end;
   gap: 8px;
 
-  /* Balanced gap after the password input (or its error message). */
+  /* Balanced gap after the Security Passcode input (or its error message). */
   margin-top: 20px;
 }
 

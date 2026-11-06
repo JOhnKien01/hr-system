@@ -1,19 +1,18 @@
 import { useRef, useState } from "react";
 import { Eye, EyeOff, Lock } from "lucide-react";
 
-import "../styles/components/PasswordConfirmField.css";
+import "../styles/components/SecurityPasscodeField.css";
 
 /**
- * Account-password confirmation field — the same 44px lock-icon input with a
- * visibility toggle that Account Settings (My Profile) uses.
+ * Security Passcode confirmation field — shared by the permanent-delete
+ * confirmation dialogs.
  *
- * Controlled: the parent owns the password value and the error text. The
- * password never leaves the component tree — it is not stored, logged, or
- * compared here; the server verifies it.
+ * Controlled: the parent owns the value and the error text. The field never
+ * stores, logs, or compares a value on its own.
  */
-export default function PasswordConfirmField({
-  id = "passwordConfirm",
-  label = "Confirm Your Password",
+export default function SecurityPasscodeField({
+  id = "securityPasscodeConfirm",
+  label = "Security Passcode",
   value,
   onChange,
   error = "",
@@ -27,11 +26,11 @@ export default function PasswordConfirmField({
   const errorId = `${id}Error`;
 
   return (
-    <div className="password-confirm">
+    <div className="security-passcode-confirm">
       <label htmlFor={id}>{label}</label>
 
-      <div className={`password-confirm-field${error ? " is-invalid" : ""}`}>
-        <Lock size={16} className="password-confirm-icon" aria-hidden="true" />
+      <div className={`security-passcode-confirm-field${error ? " is-invalid" : ""}`}>
+        <Lock size={16} className="security-passcode-confirm-icon" aria-hidden="true" />
 
         <input
           ref={ref}
@@ -39,8 +38,8 @@ export default function PasswordConfirmField({
           name={id}
           type={visible ? "text" : "password"}
           value={value}
-          placeholder="Enter your account password"
-          autoComplete="current-password"
+          placeholder="Enter your Security Passcode"
+          autoComplete="off"
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
@@ -55,9 +54,9 @@ export default function PasswordConfirmField({
 
         <button
           type="button"
-          className="password-confirm-toggle"
+          className="security-passcode-confirm-toggle"
           onClick={() => setVisible((current) => !current)}
-          aria-label={visible ? "Hide password" : "Show password"}
+          aria-label={visible ? "Hide Security Passcode" : "Show Security Passcode"}
           aria-pressed={visible}
           disabled={disabled}
         >
@@ -66,7 +65,7 @@ export default function PasswordConfirmField({
       </div>
 
       {error && (
-        <p id={errorId} className="password-confirm-error" role="alert">
+        <p id={errorId} className="security-passcode-confirm-error" role="alert">
           {error}
         </p>
       )}

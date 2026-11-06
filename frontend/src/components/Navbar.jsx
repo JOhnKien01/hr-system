@@ -13,6 +13,7 @@ import {
   Archive,
   Cake,
   FileClock,
+  Lock,
   UserRound,
   Settings,
   CheckCircle,
@@ -29,6 +30,7 @@ import { showDelete, showError } from "../utils/toast";
 
 import "../styles/components/Navbar.css";
 import { useTheme } from "../context/ThemeContext.jsx";
+import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 
 const BIRTHDAY_NOTIFICATION_STATE_KEY = "hrms-birthday-notification-state";
 const MONTHS = [
@@ -133,6 +135,7 @@ function persistBirthdayNotificationStates(states) {
 
 export default function Navbar() {
   const { isDarkMode, toggleTheme } = useTheme();
+  const { lock: lockSystem } = useSecurityPasscode();
 
   const navigate = useNavigate();
   const {
@@ -764,6 +767,28 @@ export default function Navbar() {
 
                   </span>
 
+                </button>
+
+                {/* =================================================
+                    LOCK SYSTEM
+                ================================================= */}
+
+                <button
+                  type="button"
+                  className="profile-menu-item"
+                  onClick={() => {
+                    setIsProfileOpen(false);
+                    lockSystem();
+                  }}
+                >
+                  <span className="profile-menu-left">
+                    <span className="profile-menu-icon">
+                      <Lock size={17} />
+                    </span>
+                    <span>
+                      Lock System
+                    </span>
+                  </span>
                 </button>
 
                 <div className="profile-divider" />
