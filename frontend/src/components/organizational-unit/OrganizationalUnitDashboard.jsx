@@ -21,7 +21,7 @@ import "../../styles/components/OrganizationalUnitDashboard.css";
 export default function OrganizationalUnitDashboard() {
   const [units, setUnits] = useState(null);
   const [error, setError] = useState(null);
-  const [selectedCode, setSelectedCode] = useState("");
+  const [selectedCode, setSelectedCode] = useState("ALL");
   const [unitSearch, setUnitSearch] = useState("");
 
   useEffect(() => {
@@ -32,7 +32,34 @@ export default function OrganizationalUnitDashboard() {
 
     getOrganizationalUnitsOverview()
       .then((data) => {
-        if (!cancelled) setUnits(Array.isArray(data?.units) ? data.units : []);
+        if (cancelled) return;
+        const sourceUnits = Array.isArray(data?.units) ? data.units : [];
+        // "All Data" is a frontend aggregation of every returned unit, so
+        // the combined view stays database-derived without a second endpoint.
+        const individualUnits = sourceUnits.filter(
+          (unit) => unit?.code !== "ALL" && !unit?.isAll,
+        );
+        if (individualUnits.length === 0) {
+          setUnits([]);
+          return;
+        }
+        const allUnit = {
+          code: "ALL",
+          name: "All Organizational Units",
+          headerLabel: "ORGANIZATIONAL UNITS",
+          sidebarLabel: "All Data",
+          sidebarSubtitle: "All Organizational Units Combined",
+          isAll: true,
+          totalPlantillaItems: individualUnits.reduce(
+            (sum, unit) =>
+              sum + (Array.isArray(unit?.plantillaItems) ? unit.plantillaItems.length : 0),
+            0,
+          ),
+          plantillaItems: individualUnits.flatMap((unit) =>
+            Array.isArray(unit?.plantillaItems) ? unit.plantillaItems : [],
+          ),
+        };
+        setUnits([allUnit, ...individualUnits]);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -74,6 +101,7 @@ export default function OrganizationalUnitDashboard() {
           <LoadStateMessage
             variant="loading"
             title="Loading organizational units..."
+            className="organizational-overview-loading"
           />
         ) : units.length === 0 ? (
           <EmptyState
@@ -93,8 +121,10 @@ export default function OrganizationalUnitDashboard() {
             />
 
             <div className="ou-main">
-              <OrganizationalUnitHeader unit={selectedUnit} />
-              <OrganizationalUnitStats summary={summary} />
+              <div className="organizational-overview-header">
+                <OrganizationalUnitHeader unit={selectedUnit} />
+                <OrganizationalUnitStats summary={summary} />
+              </div>
 
               <div className="ou-analysis">
                 <PositionLevelBreakdown summary={summary} />
