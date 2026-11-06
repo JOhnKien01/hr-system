@@ -102,14 +102,22 @@ export default function BirthdayCalendar({ birthdays = [] }) {
 
   const monthName = `${MONTHS[view.month]} ${view.year}`;
   const showDayList = selectedItems !== null && selectedItems.length > 0;
-  // The default list is upcoming-only: today's celebrants are already in the
-  // highlighted block above, so they are not listed twice. A specific day
-  // selection still shows everyone on that date, today included.
-  const upcomingItems = monthItems.filter(
-    ({ bd }) => !isBirthdayOnDate(bd, today),
-  );
-  // The list only reflects the month currently shown on the calendar.
-  const sideItems = showDayList ? selectedItems : selectedItems === null ? upcomingItems : [];
+  const isCurrentMonth =
+    view.year === today.year && view.month === today.month;
+
+  // Default list groups the viewed month: today's and later birthdays come
+  // first, nearest first; birthdays that already passed drop below, sorted
+  // oldest to most recently passed. Other months stay in calendar order.
+  // Day + month only — the birth year is never compared.
+  const upcomingSection = isCurrentMonth
+    ? monthItems.filter(({ bd }) => bd.day >= today.day)
+    : monthItems;
+  const celebratedSection = isCurrentMonth
+    ? monthItems.filter(({ bd }) => bd.day < today.day)
+    : [];
+
+  // A specific day selection still shows everyone on that date, today
+  // included, under a single heading.
   const sideHeading = showDayList
     ? `🎂 Birthdays on ${MONTHS[view.month]} ${selectedDay}`
     : "Upcoming Birthdays";
@@ -167,32 +175,78 @@ export default function BirthdayCalendar({ birthdays = [] }) {
             )}
           </section>
 
-          <h5>{sideHeading}</h5>
-          {sideItems.length > 0 ? (
-            <ul>
-              {sideItems.map(({ employee, bd }) => (
-                <li key={employee.id}>
-                  <span className="bday-cake" aria-hidden="true">🎂</span>
-                  <div className="bday-li-info">
-                    <strong>{employee.name}</strong>
-                    <span>
-                      {showDayList ? employee.position : `${MONTHS[bd.month]} ${bd.day}`}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState
-              icon={CalendarX2}
-              title={
-                selectedItems === null
-                  ? "No upcoming birthdays."
-                  : "No birthdays on this date."
-              }
-              compact
-            />
-          )}
+          <div className="bday-side-scroll">
+            {selectedDay === null ? (
+              <>
+                <h5 className="bday-side-h5 bday-side-h5--upcoming">
+                  <span>Upcoming Birthdays</span>
+                  <span className="bday-count">{upcomingSection.length}</span>
+                </h5>
+                {upcomingSection.length > 0 ? (
+                  <ul>
+                    {upcomingSection.map(({ employee, bd }) => (
+                      <li key={employee.id}>
+                        <span className="bday-cake" aria-hidden="true">🎂</span>
+                        <div className="bday-li-info">
+                          <strong>{employee.name}</strong>
+                          <span>{`${MONTHS[bd.month]} ${bd.day}`}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState
+                    icon={CalendarX2}
+                    title="No upcoming birthdays."
+                    compact
+                  />
+                )}
+
+                {celebratedSection.length > 0 && (
+                  <>
+                    <h5 className="bday-side-h5 bday-side-h5--passed">
+                      <span>Already Celebrated Birthdays</span>
+                      <span className="bday-count">{celebratedSection.length}</span>
+                    </h5>
+                    <ul>
+                      {celebratedSection.map(({ employee, bd }) => (
+                        <li key={employee.id}>
+                          <span className="bday-cake" aria-hidden="true">🎂</span>
+                          <div className="bday-li-info">
+                            <strong>{employee.name}</strong>
+                            <span>{`${MONTHS[bd.month]} ${bd.day}`}</span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <h5 className="bday-side-h5">{sideHeading}</h5>
+                {showDayList ? (
+                  <ul>
+                    {selectedItems.map(({ employee, bd }) => (
+                      <li key={employee.id}>
+                        <span className="bday-cake" aria-hidden="true">🎂</span>
+                        <div className="bday-li-info">
+                          <strong>{employee.name}</strong>
+                          <span>{employee.position}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState
+                    icon={CalendarX2}
+                    title="No birthdays on this date."
+                    compact
+                  />
+                )}
+              </>
+            )}
+          </div>
         </aside>
       </div>
     </div>
