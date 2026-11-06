@@ -1,4 +1,4 @@
-import { formatRate } from "../../utils/organizationalUnits";
+
 
 // Position-level table: all figures describe the unit's plantilla items.
 export default function PositionLevelBreakdown({ summary }) {
@@ -17,7 +17,6 @@ export default function PositionLevelBreakdown({ summary }) {
               <th scope="col">Total</th>
               <th scope="col">Occupied</th>
               <th scope="col">Vacant</th>
-              <th scope="col">Occupancy Rate</th>
             </tr>
           </thead>
 
@@ -33,7 +32,6 @@ export default function PositionLevelBreakdown({ summary }) {
                 <td>{level.total}</td>
                 <td>{level.occupied}</td>
                 <td>{level.vacant}</td>
-                <td>{formatRate(level.occupancyRate)}</td>
               </tr>
             ))}
 
@@ -43,7 +41,6 @@ export default function PositionLevelBreakdown({ summary }) {
               <td>{summary.recordCount}</td>
               <td>{summary.occupied}</td>
               <td>{summary.vacant}</td>
-              <td>{formatRate(summary.occupancyRate)}</td>
             </tr>
           </tbody>
         </table>

@@ -58,7 +58,11 @@ export default function PlantillaItemsTable({ unit }) {
     <section className="ou-table-panel" aria-label={`Plantilla items for ${unit.code}`}>
       <div className="ou-table-toolbar">
         <div className="ou-table-heading">
-          <h4>Plantilla Items ({unit.code})</h4>
+          <h4>
+              {unit?.isAll
+                ? "Plantilla Items (All Organizational Units)"
+                : `Plantilla Items (${unit.code})`}
+            </h4>
           <span
             className="ou-table-count"
             aria-label={`${visibleItems.length} of ${unit.plantillaItems.length} plantilla items shown`}
@@ -123,13 +127,13 @@ export default function PlantillaItemsTable({ unit }) {
               <th scope="col" className="ou-col-index">
                 #
               </th>
+              <th scope="col" className="ou-col-personnel">
+                Personnel Name
+              </th>
               <th scope="col" className="ou-col-number">
                 Plantilla Item Number
               </th>
               <th scope="col">Position Title</th>
-              <th scope="col" className="ou-col-personnel">
-                Personnel Name
-              </th>
               <th scope="col" className="ou-col-level">
                 Position Level
               </th>
@@ -155,8 +159,6 @@ export default function PlantillaItemsTable({ unit }) {
               visibleItems.map((item, index) => (
                 <tr key={item.id}>
                   <td className="ou-col-index">{index + 1}</td>
-                  <td className="ou-item-number">{item.itemNumber}</td>
-                  <td className="ou-position-title">{item.positionTitle}</td>
                   <td
                     className={
                       item.personnelName
@@ -166,8 +168,14 @@ export default function PlantillaItemsTable({ unit }) {
                     title={item.personnelName || undefined}
                   >
                     {item.personnelName ||
-                      (item.status === "Vacant" ? "Vacant" : "—")}
+                      (item.status === "Vacant" ? (
+                        <span className="ou-status ou-status--vacant">Vacant</span>
+                      ) : (
+                        "—"
+                      ))}
                   </td>
+                  <td className="ou-item-number">{item.itemNumber}</td>
+                  <td className="ou-position-title">{item.positionTitle}</td>
                   <td>
                     <span className="ou-level-pill" data-level={item.levelCode}>
                       {levelName(item.levelCode)}

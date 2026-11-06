@@ -803,7 +803,7 @@ export default function Dashboard() {
                   <Briefcase size={30} />
                 </span>
                 <span className="stat-card-copy">
-                  <span>Contract od Service/Job Order Employees</span>
+                  <span>Contract of Service/Job Order Employees</span>
                   <span className="stat-value">{statistics.contractCount}</span>
                 </span>
               </button>
