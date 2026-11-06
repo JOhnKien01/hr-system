@@ -272,6 +272,52 @@
     font-weight: 700;
     color: var(--text-primary);
 }
+/* Two labelled groups: upcoming first (green accent), already celebrated
+   below (muted accent). Counts sit beside the headings. */
+.bday-side-h5 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-left: 8px;
+    border-left: 3px solid transparent;
+}
+.bday-side-h5--upcoming {
+    color: var(--success-color, #16a34a);
+    border-left-color: var(--success-color, #16a34a);
+}
+.bday-side-h5--passed {
+    color: var(--text-muted);
+    border-left-color: var(--border-color);
+}
+.bday-count {
+    min-width: 22px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+}
+/* One scroll container holds both groups, so the side panel keeps a single
+   scrollbar whatever the two lists add up to. */
+.bday-side-scroll {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    overflow-y: auto;
+    flex: 1 1 auto;
+}
+.bday-side-scroll ul {
+    flex: 0 0 auto;
+    overflow-y: visible;
+}
+.bday-side-scroll .empty-state {
+    flex: 0 0 auto;
+}
 .bday-side ul {
     list-style: none;
     margin: 0;
@@ -279,10 +325,11 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    /* Scroll only when entries exceed the height left by the visible h5. */
+    /* No per-section scrollbar: both lists flow inside .bday-side-scroll,
+       which owns the panel's single scrollbar. */
     min-height: 0;
-    overflow-y: auto;
-    flex: 1 1 auto;
+    overflow-y: visible;
+    flex: 0 0 auto;
 }
 .bday-side li {
     display: flex;
@@ -331,8 +378,8 @@
     .bday-side {
         max-height: 15rem;
     }
-    .bday-side ul {
-        flex: 1 1 auto;
+    .bday-side-scroll ul {
+        flex: 0 0 auto;
         max-height: none;
     }
 }

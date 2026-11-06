@@ -175,22 +175,31 @@ export default function RetirementMonitoringCard({ employees, onViewChange }) {
         />
       ) : (
         <div className="retirement-list">
+          <div className="retirement-head" role="row">
+            <span className="retirement-head-name">Employee Name</span>
+            <span className="retirement-head-center">Age</span>
+            <span className="retirement-head-left">Date of Birth</span>
+            <div className="retirement-head-center retirement-head-class">
+              Retirement Classification
+            </div>
+            <div className="retirement-head-right retirement-head-details">
+              Retirement Details
+            </div>
+          </div>
           {visibleRows.map((row) => (
             <div className="retirement-row" key={row.employeeId}>
-              <div>
-                <h4 className="retirement-name">{row.fullName}</h4>
-                <p className="retirement-meta">
-                  Age: {row.age}  ;  Born: {row.dobLabel}
-                </p>
-              </div>
-
-              <div className="retirement-row-side">
+              <span className="retirement-name">{row.fullName}</span>
+              <span className="retirement-age">{row.age}</span>
+              <span className="retirement-dob">{row.dobLabel}</span>
+              <div className="retirement-classification">
                 <span
                   className="retirement-badge"
                   style={{ "--badge-color": CATEGORY_COLORS[row.category] }}
                 >
                   {row.category === "Optional" ? "Optional (60–64)" : "Mandatory (65)"}
                 </span>
+              </div>
+              <div className="retirement-details">
                 <span className="retirement-milestone">
                   {row.milestoneReached
                     ? `Reached 65 on ${formatLongDate(row.milestone)}`

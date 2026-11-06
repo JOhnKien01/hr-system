@@ -1560,46 +1560,113 @@ button {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
     max-height: 320px;
     overflow-y: auto;
+    overflow-x: hidden;
     padding-right: 4px;
 }
 
+/* Rows never exceed the card: five bounded columns, each free to shrink. */
+.retirement-card {
+    overflow-x: hidden;
+}
+
+/* Shared five-column template: employee name | age | date of birth |
+   classification | retirement details. Grid columns absorb free space, so
+   long names wrap inside the card instead of pushing columns wide. */
+.retirement-head,
 .retirement-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 0.8fr) minmax(0, 1.7fr) minmax(0, 2fr) minmax(0, 3fr);
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
-    flex-wrap: wrap;
-    padding: 12px 14px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.retirement-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 8px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--bg-tertiary);
+    font-size: var(--font-size-small);
+    font-weight: var(--font-weight-bold);
+    color: var(--text-muted);
+}
+
+.retirement-head-name,
+.retirement-head-left {
+    text-align: left;
+}
+
+.retirement-head-center {
+    text-align: center;
+}
+
+.retirement-head-right {
+    text-align: right;
+}
+
+.retirement-row {
+    padding: 10px 14px;
     border: 1px solid var(--border-color);
     border-radius: 12px;
     background: var(--bg-secondary);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.retirement-row:hover {
+    border-color: var(--primary-color);
+    box-shadow: 0 2px 8px var(--card-shadow);
 }
 
 .retirement-name {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: var(--font-weight-semibold);
+    display: block;
+    font-size: 0.95rem;
+    font-weight: var(--font-weight-bold);
     color: var(--text-primary);
+    overflow-wrap: anywhere;
 }
 
-.retirement-meta {
-    margin: 4px 0 0;
+.retirement-age {
+    display: block;
+    font-size: var(--font-size-body);
+    font-weight: var(--font-weight-bold);
+    color: var(--text-primary);
+    text-align: center;
+}
+
+.retirement-dob {
+    display: block;
     font-size: var(--font-size-body);
     color: var(--text-muted);
 }
 
-.retirement-row-side {
+/* The classification sits in the centre of the row, evenly aligned whatever
+   the employee's name width. */
+.retirement-classification {
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+}
+
+.retirement-details {
+    min-width: 0;
+    text-align: right;
 }
 
 .retirement-badge {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     padding: 3px 10px;
     border-radius: 999px;
     font-size: var(--font-size-small);
@@ -1608,11 +1675,24 @@ button {
     color: var(--badge-color, #6b7280);
     border: 1px solid var(--badge-color, #6b7280);
     background: transparent;
+    white-space: nowrap;
 }
 
 .retirement-milestone {
     font-size: var(--font-size-body);
-    color: var(--text-secondary);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+    .retirement-head,
+    .retirement-row {
+        gap: 8px;
+    }
+
+    .retirement-row {
+        padding: 12px;
+    }
 }
 
 @media (max-width: 640px) {
@@ -1629,9 +1709,21 @@ button {
         min-width: 0;
     }
 
-    .retirement-row-side {
-        align-items: flex-start;
-        width: 100%;
+    .retirement-head {
+        display: none;
+    }
+
+    .retirement-row {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+
+    .retirement-classification {
+        justify-content: flex-start;
+    }
+
+    .retirement-details {
+        text-align: left;
     }
 }
 
