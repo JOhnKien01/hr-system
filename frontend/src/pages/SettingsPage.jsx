@@ -14,12 +14,12 @@ import {
 import "../styles/pages/Settings.css";
 
 const CATEGORIES = [
-  { key: "backup-recovery", label: "Backup & Recovery", Icon: Database, available: true },
-  { key: "display", label: "Display & Preferences", Icon: Palette, available: true },
-  { key: "security", label: "Security", Icon: ShieldCheck, available: false },
+  { key: "backup-recovery", label: "Backup & Restore", Icon: Database, available: true },
+  { key: "display", label: "Appearance & Preferences", Icon: Palette, available: true },
+  { key: "security", label: "Security", Icon: ShieldCheck, available: true },
   { key: "privacy", label: "Privacy", Icon: Lock, available: false },
-  { key: "system", label: "System Configuration", Icon: SlidersHorizontal, available: false },
-  { key: "retirement", label: "Retirement Auto-Archive", Icon: CalendarClock, available: true },
+  { key: "system", label: "System Settings", Icon: SlidersHorizontal, available: false },
+  { key: "retirement", label: "Retirement Auto-Archiving", Icon: CalendarClock, available: true },
   { key: "notifications", label: "Notifications", Icon: Bell, available: false },
   { key: "about", label: "About", Icon: Info, available: true },
 ];
