@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -10,9 +11,14 @@ import { getPreferences, updatePreferences } from "../api/accountApi";
 
 const ThemeContext = createContext();
 
-// Single source of truth for the whole application. Themes are applied by
-// setting data-theme on <html>; every colour lives in global.css as a token.
-const THEME_STORAGE_KEY = "dotr-theme";
+// Theme preferences are intentionally NOT stored in localStorage. They belong
+// to the signed-in user, so seeds for the next user must always come from the
+// user record — never from the browser's previous session.
+const LEGACY_STORAGE_KEYS = [
+  "dotr-theme",
+  "dotr-theme-light",
+  "dotr-theme-dark",
+];
 
 const themes = ["light", "dark", "blue", "midnight", "forest", "royal"];
 
@@ -26,13 +32,6 @@ const DEFAULT_THEME = "light";
 // Midnight instead of forcing "dark".
 const DARK_THEMES = ["dark", "midnight"];
 
-const LIGHT_THEMES = themes.filter((name) => !DARK_THEMES.includes(name));
-
-const THEME_MEMORY_KEYS = {
-  light: "dotr-theme-light",
-  dark: "dotr-theme-dark",
-};
-
 const DEFAULT_BY_SIDE = {
   light: "light",
   dark: "dark",
@@ -42,46 +41,28 @@ const isDarkTheme = (name) => DARK_THEMES.includes(name);
 
 const sideOfTheme = (name) => (isDarkTheme(name) ? "dark" : "light");
 
-function readStoredTheme(key, fallback, allowed) {
-  try {
-    const saved = localStorage.getItem(key);
-
-    return allowed.includes(saved) ? saved : fallback;
-  } catch {
-    // Storage unavailable (private mode). Fall back to the default.
-    return fallback;
-  }
-}
-
-// Applied before React mounts so the first paint already has the right theme.
-const initialTheme = readStoredTheme(THEME_STORAGE_KEY, DEFAULT_THEME, themes);
-
-// The theme each side of the switch remembers. Seeded from the saved theme, so
-// someone who left the app on Forest still gets Forest back when they turn
-// dark mode off again.
-const initialThemeMemory = {
-  light: readStoredTheme(
-    THEME_MEMORY_KEYS.light,
-    sideOfTheme(initialTheme) === "light" ? initialTheme : DEFAULT_BY_SIDE.light,
-    LIGHT_THEMES,
-  ),
-  dark: readStoredTheme(
-    THEME_MEMORY_KEYS.dark,
-    sideOfTheme(initialTheme) === "dark" ? initialTheme : DEFAULT_BY_SIDE.dark,
-    DARK_THEMES,
-  ),
-};
-
-document.documentElement.setAttribute("data-theme", initialTheme);
-
 export function ThemeProvider({ children }) {
 
-  const [theme, setTheme] = useState(initialTheme);
-  const [themeMemory, setThemeMemory] = useState(initialThemeMemory);
+  const [theme, setTheme] = useState(DEFAULT_THEME);
+  const [themeMemory, setThemeMemory] = useState(() => ({ ...DEFAULT_BY_SIDE }));
   const [prefsLoaded, setPrefsLoaded] = useState(false);
+  // True right after preferences are loaded from the user record, so the
+  // persist effect below does not immediately write those same values back.
+  const skipNextPersistRef = useRef(false);
 
-  // Load preferences from the user database on mount (overrides localStorage
-  // cache when the server has a saved value).
+  // Remove the old global theme cache once. It caused a sign-in to inherit
+  // whatever theme a previous user on this browser happened to pick.
+  useEffect(() => {
+    for (const key of LEGACY_STORAGE_KEYS) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        /* Storage unavailable; nothing to clean up. */
+      }
+    }
+  }, []);
+
+  // Load preferences from the user database on mount.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -95,9 +76,12 @@ export function ThemeProvider({ children }) {
           setThemeMemory((prev) => ({ ...prev, ...prefs.themeMemory }));
         }
       } catch {
-        /* fall through to localStorage cache */
+        /* use the safe default until the profile is loaded */
       } finally {
-        if (!cancelled) setPrefsLoaded(true);
+        if (!cancelled) {
+          skipNextPersistRef.current = true;
+          setPrefsLoaded(true);
+        }
       }
     })();
     return () => {
@@ -109,29 +93,20 @@ export function ThemeProvider({ children }) {
   // initial load completes, so we don't overwrite with stale defaults).
   useEffect(() => {
     if (!prefsLoaded) return;
+    // The values just loaded from the user record were applied, not chosen —
+    // don't write them back.
+    if (skipNextPersistRef.current) {
+      skipNextPersistRef.current = false;
+      return;
+    }
     updatePreferences({ theme, themeMemory }).catch(() => {
-      /* best-effort; localStorage cache still holds the value */
+      /* best-effort; theme changes still apply for this session */
     });
   }, [theme, themeMemory, prefsLoaded]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, theme);
-    } catch {
-      // Persistence is a nicety; the theme still applies for this session.
-    }
   }, [theme]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(THEME_MEMORY_KEYS.light, themeMemory.light);
-      localStorage.setItem(THEME_MEMORY_KEYS.dark, themeMemory.dark);
-    } catch {
-      // Same as above — the in-memory pair still drives the switch.
-    }
-  }, [themeMemory]);
 
   // Picking a theme in Display -> Theme applies it and records it as that
   // side's preference for the navbar switch.
