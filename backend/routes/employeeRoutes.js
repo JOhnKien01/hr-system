@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const employeeController = require('../controllers/employeeController');
+const organizationalUnitController = require('../controllers/organizationalUnitController');
 const handleValidationErrors = require('../middleware/validate');
 const {
   createEmployeeRules,
@@ -41,6 +42,13 @@ async function requireCleanupPassword(req, res, next) {
 router.get('/employees/dropdowns', employeeController.getDropdownOptions);
 router.get('/employees/dashboard-stats', employeeController.getDashboardStats);
 router.get('/employees/dashboard/recent-promotions', employeeController.getRecentPromotions);
+
+// Dashboard — Organizational Overview: units + their plantilla items, read
+// from organizational_units / plantilla_information.
+router.get(
+  '/employees/organizational-units',
+  organizationalUnitController.getOrganizationalUnitsOverview
+);
 
 // Record-state endpoints (Archive / Trash Bin). Registered BEFORE the
 // parameterized routes so /employees/state/... is not captured by /:id.

@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+const source = (relative) =>
+  readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8");
+
+const component = source(
+  "../src/components/organizational-unit/PlantillaItemsTable.jsx",
+);
+const styles = source(
+  "../src/styles/components/OrganizationalUnitDashboard.css",
+);
+
+test("plantilla table puts Personnel Name between Position Title and Position Level", () => {
+  const headers = [
+    ...component.matchAll(/<th scope="col"[^>]*>([\s\S]*?)<\/th>/g),
+  ].map((match) => match[1].replace(/\s+/g, " ").trim());
+
+  assert.deepEqual(headers, [
+    "#",
+    "Plantilla Item Number",
+    "Position Title",
+    "Personnel Name",
+    "Position Level",
+    "Status",
+  ]);
+  assert.match(component, /colSpan=\{6\}/);
+});
+
+test("occupied rows show the stored name and vacant rows the word Vacant", () => {
+  assert.match(component, /item\.status === "Vacant" \? "Vacant" : "—"/);
+  assert.match(component, /title=\{item\.personnelName \|\| undefined\}/);
+  assert.match(component, /ou-employee-vacant/);
+});
+
+test("search still covers item number and title, and also personnel name", () => {
+  assert.match(component, /item\.itemNumber\.toLowerCase\(\)\.includes\(query\)/);
+  assert.match(component, /item\.positionTitle\.toLowerCase\(\)\.includes\(query\)/);
+  assert.match(component, /item\.personnelName\?\.toLowerCase\(\)\.includes\(query\)/);
+  assert.match(component, /Search plantilla item or position title\.\.\./);
+  assert.match(component, /resetFilters/);
+});
+
+test("the extra column keeps its width, wraps names and scrolls horizontally", () => {
+  assert.match(styles, /\.ou-table \{[^}]*min-width:\s*900px/);
+  assert.match(styles, /\.ou-table \.ou-col-personnel \{\s*width:\s*200px/);
+  assert.match(styles, /\.ou-table td\.ou-employee-name \{[^}]*min-width:\s*200px/);
+  assert.match(styles, /\.ou-table td\.ou-employee-name \{[^}]*overflow-wrap:\s*break-word/);
+  assert.match(styles, /\.ou-table-scroll \{[^}]*overflow:\s*auto/);
+});

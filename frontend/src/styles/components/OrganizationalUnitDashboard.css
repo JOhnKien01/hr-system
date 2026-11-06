@@ -487,6 +487,7 @@
     padding: 12px 20px 0;
 }
 
+
 .ou-panel {
     min-width: 0;
     overflow: hidden;
@@ -578,7 +579,7 @@
 
     color: var(--text-primary);
     font-size: 12px;
-    text-align: right;
+    text-align: center;
     vertical-align: middle;
     white-space: nowrap;
 
@@ -587,7 +588,7 @@
 
 .ou-breakdown td:nth-child(1),
 .ou-breakdown td:nth-child(2) {
-    text-align: left;
+    text-align: center;
 }
 
 .ou-breakdown td:nth-child(2) .ou-level-pill {
@@ -612,6 +613,7 @@
     font-weight: var(--font-weight-bold);
     border-top: 1px solid var(--ou-blue-border);
 }
+
 
 
 /* ---------- Distribution ---------- */
@@ -987,7 +989,7 @@
 
 .ou-table {
     width: 100%;
-    min-width: 660px;
+    min-width: 900px;
     border-collapse: collapse;
     font-size: 12px;
 }
@@ -1055,6 +1057,10 @@
     width: 200px;
 }
 
+.ou-table .ou-col-personnel {
+    width: 200px;
+}
+
 .ou-table .ou-col-level {
     width: 170px;
 }
@@ -1072,6 +1078,22 @@
 .ou-position-title {
     font-size: 12px;
     font-weight: var(--font-weight-medium);
+}
+
+/* Holder names: the column keeps room for a full name and wraps to a second
+   line instead of squeezing or clipping it. */
+.ou-table td.ou-employee-name {
+    min-width: 200px;
+
+    font-size: 12px;
+    font-weight: var(--font-weight-medium);
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+.ou-table td.ou-employee-vacant {
+    color: var(--text-muted);
 }
 
 .ou-status {

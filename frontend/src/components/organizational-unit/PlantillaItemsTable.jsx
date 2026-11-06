@@ -3,7 +3,7 @@ import { Search, SearchX, X } from "lucide-react";
 
 import EmptyState from "../EmptyState";
 import FilterDropdown from "../FilterDropdown";
-import { POSITION_LEVELS } from "../../data/organizationalUnitMockData";
+import { POSITION_LEVELS } from "../../utils/organizationalUnits";
 
 const LEVEL_OPTIONS = POSITION_LEVELS.map((level) => ({
   value: level.code,
@@ -19,8 +19,12 @@ const levelName = (code) =>
   POSITION_LEVELS.find((level) => level.code === code)?.name ?? code;
 
 // The selected unit's plantilla items. Search matches the item
-// number or position title; the level and status dropdowns combine
-// with it without resetting each other.
+// number, position title or holder's name; the level and status
+// dropdowns combine with it without resetting each other.
+//
+// `personnelName` is the holder the API resolved through
+// official_employment for that exact plantilla item. Vacant items render
+// the word "Vacant" there rather than a bare dash.
 export default function PlantillaItemsTable({ unit }) {
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState("");
@@ -36,7 +40,8 @@ export default function PlantillaItemsTable({ unit }) {
 
       return (
         item.itemNumber.toLowerCase().includes(query) ||
-        item.positionTitle.toLowerCase().includes(query)
+        item.positionTitle.toLowerCase().includes(query) ||
+        Boolean(item.personnelName?.toLowerCase().includes(query))
       );
     });
   }, [unit, search, level, status]);
@@ -56,10 +61,9 @@ export default function PlantillaItemsTable({ unit }) {
           <h4>Plantilla Items ({unit.code})</h4>
           <span
             className="ou-table-count"
-            aria-label={`${visibleItems.length} of ${unit.plantillaItems.length} loaded records; ${unit.totalPlantillaItems} total plantilla items`}
+            aria-label={`${visibleItems.length} of ${unit.plantillaItems.length} plantilla items shown`}
           >
-            {visibleItems.length} of {unit.plantillaItems.length} loaded /{" "}
-            {unit.totalPlantillaItems} total
+            {visibleItems.length} of {unit.plantillaItems.length} plantilla items
           </span>
         </div>
 
@@ -123,6 +127,9 @@ export default function PlantillaItemsTable({ unit }) {
                 Plantilla Item Number
               </th>
               <th scope="col">Position Title</th>
+              <th scope="col" className="ou-col-personnel">
+                Personnel Name
+              </th>
               <th scope="col" className="ou-col-level">
                 Position Level
               </th>
@@ -135,7 +142,7 @@ export default function PlantillaItemsTable({ unit }) {
           <tbody>
             {visibleItems.length === 0 ? (
               <tr>
-                <td colSpan={5} className="ou-table-empty">
+                <td colSpan={6} className="ou-table-empty">
                   <EmptyState
                     icon={SearchX}
                     title="No plantilla items match the selected filters."
@@ -150,6 +157,17 @@ export default function PlantillaItemsTable({ unit }) {
                   <td className="ou-col-index">{index + 1}</td>
                   <td className="ou-item-number">{item.itemNumber}</td>
                   <td className="ou-position-title">{item.positionTitle}</td>
+                  <td
+                    className={
+                      item.personnelName
+                        ? "ou-employee-name"
+                        : "ou-employee-name ou-employee-vacant"
+                    }
+                    title={item.personnelName || undefined}
+                  >
+                    {item.personnelName ||
+                      (item.status === "Vacant" ? "Vacant" : "—")}
+                  </td>
                   <td>
                     <span className="ou-level-pill" data-level={item.levelCode}>
                       {levelName(item.levelCode)}
