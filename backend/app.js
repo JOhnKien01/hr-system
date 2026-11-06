@@ -15,6 +15,7 @@ const employeeRoutes = require('./routes/employeeRoutes');
 const lookupRoutes = require('./routes/lookupRoutes');
 const activityLogRoutes = require('./routes/activityLogRoutes');
 const accountRoutes = require('./routes/accountRoutes');
+const securityPasscodeRoutes = require('./routes/securityPasscodeRoutes');
 const auditHistoryRoutes = require('./routes/auditHistoryRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const requestLogger = require('./middleware/requestLogger');
@@ -95,6 +96,8 @@ app.use(express.json());
 app.use('/api/auth', authRoutes);
 // Account Settings (profile, password, login-email change)
 app.use('/api/account', accountRoutes);
+// Per-user Security Passcode (application unlock + lock settings)
+app.use('/api/account', securityPasscodeRoutes);
 app.use('/api', employeeRoutes);
 app.use('/api', lookupRoutes);
 app.use('/api', activityLogRoutes);

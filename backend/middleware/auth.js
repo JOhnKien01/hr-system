@@ -748,6 +748,6 @@ module.exports.createToken = createToken;
 module.exports.sanitizeUser = sanitizeUser;
 // Session guard, reused by the /api routes that serve employee data.
 module.exports.requireSession = requireSession;
-// Password re-check, reused by Account Settings and the Trash Bin purge.
+// Password re-check, reused by Account Settings.
 module.exports.verifyAccountPassword = verifyAccountPassword;
 

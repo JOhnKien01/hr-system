@@ -1,4 +1,4 @@
-/* PasswordConfirmDialog — reuses the Clean up Trash Bin modal shell
+/* SecurityPasscodeConfirmDialog — reuses the Clean up Trash Bin modal shell
    (TrashCleanupDialog.css) so every permanent-deletion dialog in the Trash Bin
    looks the same. Only the body bits unique to a selected-record purge live
    here. */

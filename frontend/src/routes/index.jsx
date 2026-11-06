@@ -10,6 +10,7 @@ import ResetPassword from "../pages/ResetPassword";
 import ProfileSetting from "../pages/ProfileSetting";
 import SettingsPage from "../pages/SettingsPage";
 import SettingsComingSoon from "../pages/SettingsComingSoon";
+import SettingsSecurity from "../pages/SettingsSecurity";
 import SettingsAbout from "../pages/SettingsAbout";
 import SettingsRetirement from "../pages/SettingsRetirement";
 import DisplaySettings from "../components/DisplaySettings";
@@ -145,19 +146,13 @@ export const router = createBrowserRouter([
               },
               {
                 path: "security",
-                element: (
-                  <SettingsComingSoon
-                    title="Security Settings"
-                    description="Security-related configuration and access protection settings will be available here in a future update."
-                    items={["Password Policy", "Session Management", "Login Security", "Access Control"]}
-                  />
-                ),
+                element: <SettingsSecurity />,
               },
               {
                 path: "privacy",
                 element: (
                   <SettingsComingSoon
-                    title="Privacy Settings"
+                    title="Privacy"
                     description="Privacy controls and personal information protection settings will be available here in a future update."
                     items={["Personal Data Protection", "Data Retention", "Privacy Controls", "Data Access Information"]}
                   />
@@ -167,7 +162,7 @@ export const router = createBrowserRouter([
                 path: "system",
                 element: (
                   <SettingsComingSoon
-                    title="System Configuration"
+                    title="System Settings"
                     description="General system configuration and administrative options will be available here in a future update."
                     items={["General System Settings", "Regional and Date Settings", "Application Configuration", "Maintenance Options"]}
                   />
@@ -181,7 +176,7 @@ export const router = createBrowserRouter([
                 path: "notifications",
                 element: (
                   <SettingsComingSoon
-                    title="Notification Settings"
+                    title="Notifications"
                     description="Notification preferences and automated notification configuration will be available here in a future update."
                     items={["Notification Preferences", "Automated Notifications", "Reminder Configuration", "Notification Delivery Settings"]}
                   />

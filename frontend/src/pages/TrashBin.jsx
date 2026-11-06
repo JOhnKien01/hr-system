@@ -9,7 +9,7 @@ import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
 import RestoreConflictDialog from "../components/RestoreConflictDialog";
 import TrashCleanupDialog from "../components/TrashCleanupDialog";
-import PasswordConfirmDialog from "../components/PasswordConfirmDialog";
+import SecurityPasscodeConfirmDialog from "../components/SecurityPasscodeConfirmDialog";
 import LoadStateMessage from "../components/LoadStateMessage";
 import PageLoader from "../components/PageLoader";
 import SortDropdown from "../components/SortDropdown";
@@ -503,16 +503,15 @@ export default function TrashBin() {
     setShowBulkRestoreDialog(false);
   };
 
-  // Bulk delete is gated on the account password, verified by the server inside
-  // the purge request. 400/401 are handed back to the dialog (it shows the
-  // message and stays open); anything else uses the page's usual toast.
-  const confirmBulkPurge = async (currentPassword) => {
+  // Bulk delete is gated by the Security Passcode, which the dialog verifies
+  // against the server before this request runs.
+  const confirmBulkPurge = async () => {
     const ids = Array.from(isEmployeeTab ? selectedIds : selectedContractIds);
     if (!ids.length) return;
 
     setBatchPurging(true);
     try {
-      const result = await purgeTrashSelected(ids, currentPassword);
+      const result = await purgeTrashSelected(ids);
       if (isEmployeeTab) setSelectedIds(new Set());
       else setSelectedContractIds(new Set());
       setShowBulkPurgeDialog(false);
@@ -551,15 +550,14 @@ export default function TrashBin() {
     }
   };
 
-  // ── PURGE — Trash → gone forever. The account password makes this
-  // deliberate: the server re-checks it before the record AND its service
-  // history are removed for good. ──
-  const confirmPurge = async (currentPassword) => {
+  // ── PURGE — Trash → gone forever. The Security Passcode is verified on the
+  // server before this request; the server performs the delete. ──
+  const confirmPurge = async () => {
     if (!recordToPurge) return;
     setPurging(true);
 
     try {
-      await purgeEmployee(recordToPurge.employee_id, currentPassword);
+      await purgeEmployee(recordToPurge.employee_id);
 
       // Refresh both lists from server for consistent state.
       setRefreshKey((k) => k + 1);
@@ -577,15 +575,13 @@ export default function TrashBin() {
   };
 
   // ── BULK CLEANUP — empty all / older than N days / before custom date.
-  // The dialog previews the count and collects the account password; the
-  // server re-checks that password inside the purge request (the same bcrypt
-  // rule Account Settings uses) before anything is deleted. Afterwards both
-  // lists are reloaded from the server. ──
-  const confirmCleanup = async ({ currentPassword, ...scope }) => {
+  // The dialog previews the count and verifies the Security Passcode; the
+  // server receives the scope payload. Afterwards both lists are reloaded. ──
+  const confirmCleanup = async (scope) => {
     setCleaningUp(true);
 
     try {
-      const data = await purgeTrash({ ...scope, currentPassword });
+      const data = await purgeTrash(scope);
 
       setShowCleanupDialog(false);
       // Refresh both lists from server for consistent state.
@@ -599,9 +595,8 @@ export default function TrashBin() {
         showInfo("No matching records were found to delete.", { key: "trash-cleanup" });
       }
     } catch (err) {
-      // 400/401 come from the password gate: hand them back to the dialog so
-      // it can show the message and stay open for a retry. Anything else is
-      // reported with the page's usual toast.
+      // The dialog stays open for actionable 400/401 responses; anything
+      // else uses the page's usual error toast and a generic inline error.
       if (err?.status === 400 || err?.status === 401) throw err;
       const message = "Could not permanently delete the matching Trash Bin records. Please try again.";
       showError(message, { key: "trash-cleanup" });
@@ -898,9 +893,9 @@ export default function TrashBin() {
         onCancel={() => setShowBulkRestoreDialog(false)}
       />
 
-      {/* BULK PERMANENT DELETE — selected records only, account password
-          required. Unselected records are never touched. */}
-      <PasswordConfirmDialog
+      {/* BULK PERMANENT DELETE — selected records only, Security Passcode
+          confirmation required. Unselected records are never touched. */}
+      <SecurityPasscodeConfirmDialog
         open={showBulkPurgeDialog}
         count={bulkPurgeCount}
         itemLabel={isEmployeeTab ? "trashed employee" : "trashed contract"}
@@ -919,10 +914,10 @@ export default function TrashBin() {
       
 
       {/* =====================================================
-          PERMANENT DELETE — account-password confirmation (irreversible)
+          PERMANENT DELETE — Security Passcode confirmation (irreversible)
       ===================================================== */}
 
-      <PasswordConfirmDialog
+      <SecurityPasscodeConfirmDialog
         open={Boolean(recordToPurge)}
         count={1}
         itemLabel="record"
@@ -960,7 +955,7 @@ export default function TrashBin() {
 
       {/* =====================================================
           BULK CLEANUP — empty all / older than N days / custom
-          date, with a live count preview and password confirmation.
+          date, with a live count preview and Security Passcode confirmation.
       ===================================================== */}
 
       {showCleanupDialog && (

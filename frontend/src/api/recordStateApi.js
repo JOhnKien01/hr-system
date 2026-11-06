@@ -116,14 +116,11 @@ export async function trashEmployee(employeeId) {
 }
 
 // DELETE /employees/:id/permanent — Trash → gone. IRREVERSIBLE.
-// The body carries currentPassword: the server re-checks it with the same
-// bcrypt rule Account Settings uses, so a missing or wrong password deletes
-// nothing.
-export async function purgeEmployee(employeeId, currentPassword) {
+// The authenticated session is the only server-side gate on this prototype
+// flow; no password is sent or required.
+export async function purgeEmployee(employeeId) {
   const response = await apiFetch(`${API_URL}/employees/${employeeId}/permanent`, {
     method: "DELETE",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ currentPassword }),
   });
   if (!response.ok) throw await extractError(response);
   return response.json();
@@ -157,13 +154,12 @@ export async function restoreTrashBulk(ids) {
 
 // POST /employees/state/trash/purge-selected — permanently delete selected
 // trashed records and their related data in one transaction. IRREVERSIBLE.
-// currentPassword is verified server-side (same bcrypt rule as Account
-// Settings) before any row is removed.
-export async function purgeTrashSelected(ids, currentPassword) {
+// This prototype flow requires no account password on the server.
+export async function purgeTrashSelected(ids) {
   const response = await apiFetch(`${API_URL}/employees/state/trash/purge-selected`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids, currentPassword }),
+    body: JSON.stringify({ ids }),
   });
   if (!response.ok) throw await extractError(response);
   return response.json();
@@ -204,11 +200,11 @@ export async function restoreArchivedBulk(ids) {
 
 // POST /employees/state/trash/purge — permanently delete every trashed
 // record matching the scope. IRREVERSIBLE.
-//   scope = { currentPassword, scope: "all" }
-//         | { currentPassword, scope: "older_than", days: 30 }
-//         | { currentPassword, scope: "before", before: "2026-08-01" }
-// The server re-checks currentPassword with the same bcrypt rule Account
-// Settings uses; a missing or wrong password deletes nothing.
+//   scope = { scope: "all" }
+//         | { scope: "older_than", days: 30 }
+//         | { scope: "before", before: "2026-08-01" }
+// The authenticated session is the only server-side gate on this prototype
+// flow; no password is required.
 export async function purgeTrash(scope) {
   const response = await apiFetch(`${API_URL}/employees/state/trash/purge`, {
     method: "POST",

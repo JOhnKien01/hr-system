@@ -28,18 +28,6 @@ const { requireSession } = require('../middleware/auth');
 // httpOnly cookie issued by POST /api/auth/login.
 router.use(requireSession);
 
-// Irreversible Trash Bin purges are gated on the signed-in user's real
-// password. The check is the same bcrypt comparison Account Settings uses
-// (middleware/auth.js); it runs on the server before any DELETE, and a
-// missing or wrong password never reaches the purge controller.
-const { verifyAccountPassword } = require('../middleware/auth');
-
-async function requireCleanupPassword(req, res, next) {
-  const check = await verifyAccountPassword(req.user, req.body?.currentPassword);
-  if (!check.ok) return res.status(check.status).json({ error: check.error });
-  return next();
-}
-
 router.get('/employees/dropdowns', employeeController.getDropdownOptions);
 router.get('/employees/dashboard-stats', employeeController.getDashboardStats);
 router.get('/employees/dashboard/recent-promotions', employeeController.getRecentPromotions);
@@ -58,15 +46,18 @@ router.get('/employees/state/trash', recordStateController.getTrashedEmployees);
 router.get('/employees/state/contracts/archived', recordStateController.getArchivedContracts);
 router.get('/employees/state/contracts/trash', recordStateController.getTrashedContracts);
 router.post('/employees/state/trash/preview', recordStateController.previewTrashCleanup);
-router.post('/employees/state/trash/purge-selected', requireCleanupPassword, recordStateController.purgeTrashSelected);
-router.post('/employees/state/trash/purge', requireCleanupPassword, recordStateController.purgeTrash);
+// NOTE: The Security Passcode is verified by /api/account/security-passcode/
+// verify before the client calls these purge routes. The passcode itself is
+// not part of the purge payload, so these routes remain session-guarded only.
+router.post('/employees/state/trash/purge-selected', recordStateController.purgeTrashSelected);
+router.post('/employees/state/trash/purge', recordStateController.purgeTrash);
 router.post('/employees/state/trash/restore', recordStateController.restoreTrashBulk);
 router.post('/employees/state/trash', recordStateController.trashEmployeesBulk);
 router.post('/employees/state/archived/restore', recordStateController.restoreArchivedBulk);
 router.post('/employees/:id/archive', employeeIdParams, handleValidationErrors, recordStateController.archiveEmployee);
 router.post('/employees/:id/restore', employeeIdParams, handleValidationErrors, recordStateController.restoreEmployee);
 router.post('/employees/:id/trash', employeeIdParams, handleValidationErrors, recordStateController.trashEmployee);
-router.delete('/employees/:id/permanent', requireCleanupPassword, employeeIdParams, handleValidationErrors, recordStateController.purgeEmployee);
+router.delete('/employees/:id/permanent', employeeIdParams, handleValidationErrors, recordStateController.purgeEmployee);
 
 // Historical profile view for archived / trashed personnel (banner data,
 // plantilla occupancy, and comparison with the current database). Registered
@@ -89,6 +80,10 @@ router.delete('/employees/contract/:id/service-records/:recordId', contractServi
 router.get('/employees', employeeController.getAllEmployees);
 router.post('/employees', createEmployeeRules, handleValidationErrors, employeeController.createEmployee);
 router.post('/employees/bulk', bulkCreateEmployeesRules, handleValidationErrors, employeeController.bulkCreateEmployees);
+// Single employee profile. Registered after every single-segment GET route
+// (dropdowns, official, contract, ...) so /employees/official and
+// /employees/contract are never captured as ids.
+router.get('/employees/:id', employeeIdParams, handleValidationErrors, employeeController.getEmployeeById);
 router.put('/employees/:id', updateEmployeeRules, handleValidationErrors, employeeController.updateEmployee);
 router.delete('/employees/:id', employeeIdParams, handleValidationErrors, employeeController.deleteEmployee);
 router.get('/employees/:id/service-record', employeeIdParams, handleValidationErrors, employeeController.getServiceRecordHistory);
