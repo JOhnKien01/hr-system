@@ -4,6 +4,7 @@ import {
   updateRetirementSettings,
 } from "../api/retirementSettingsApi";
 import { showSuccess, showError } from "../utils/toast";
+import SaveButton from "../components/SaveButton";
 
 import "../styles/pages/Settings.css";
 
@@ -112,7 +113,7 @@ export default function SettingsRetirement() {
   return (
     <div className="settings-content-card">
       <div className="settings-content-header">
-        <h2 className="settings-content-title">Retirement Auto-Archive</h2>
+        <h2 className="settings-content-title">Retirement Auto-Archiving</h2>
         <p className="settings-content-description">
           Configure when personnel who reach mandatory retirement age are automatically archived.
         </p>
@@ -218,23 +219,24 @@ export default function SettingsRetirement() {
         </section>
       </div>
 
-      <div style={{ marginTop: 16, display: "flex", justifyContent: "flex-end" }}>
-        <button
-          type="button"
-          className="backup-create-btn"
+      <div className="settings-retirement-save-row">
+        <div>
+          <div className="settings-preview-label">Confirmation</div>
+          <div className="settings-preview-hint">
+            Changes apply only after you save them.
+          </div>
+        </div>
+        <SaveButton
           onClick={handleSave}
           disabled={saving || !isDirty}
-          style={!isDirty ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
+          busy={saving}
+          busyLabel="Saving…"
+          hintId="save-retirement-hint"
+          showHint
         >
-          {saving ? "Saving…" : "Save Changes"}
-        </button>
+          Save Changes
+        </SaveButton>
       </div>
-
-      {!isDirty && !saving && (
-        <p className="settings-preview-hint" style={{ textAlign: "right", marginTop: 6 }}>
-          No changes to save.
-        </p>
-      )}
 
       {updatedAt && (
         <p className="settings-preview-hint" style={{ marginTop: 12 }}>

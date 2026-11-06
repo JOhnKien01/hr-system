@@ -3,9 +3,10 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, Calendar, Clock, Loader, Trash2, X } from "lucide-react";
 
 import { previewTrashCleanup } from "../api/recordStateApi";
+import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 import { createSubmitLock } from "../utils/submitLock";
 import DatePicker from "./DatePicker";
-import PasswordConfirmField from "./PasswordConfirmField";
+import SecurityPasscodeField from "./SecurityPasscodeField";
 
 import "../styles/components/TrashCleanupDialog.css";
 
@@ -19,9 +20,8 @@ import "../styles/components/TrashCleanupDialog.css";
 //
 // The affected-record count is PREVIEWED live from the server whenever the
 // scope changes, and the confirm button stays disabled until the user enters
-// their account password. The password is verified on the server, inside the
-// purge request, with the same bcrypt rule Account Settings uses — the action
-// permanently deletes records and must never fire by accident.
+// their Security Passcode. The passcode is verified against the user's stored
+// hash by the server before the purge is requested.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const DEFAULT_DAYS = 30;
@@ -34,6 +34,7 @@ const RETENTION_PRESETS = [30, 60, 90, 180, 365];
 // The parent mounts this dialog only while it should be visible, so every
 // open starts from a fresh state — no reset-on-open effect is needed.
 export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
+  const { verifyPasscode } = useSecurityPasscode();
   const [scope, setScope] = useState("older_than"); // safest sensible default
   // A number while the field holds a usable value, or "" while it is empty —
   // clearing the field must not silently become "0 days" (which would delete
@@ -45,10 +46,10 @@ export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
   const [previewing, setPreviewing] = useState(false);
   const [previewError, setPreviewError] = useState(null);
 
-  // Password confirmation. Held in component state only — never persisted,
-  // never logged, and never compared here: the server does the comparison.
-  const [password, setPassword] = useState("");
-  const [passwordError, setPasswordError] = useState("");
+  // Security Passcode confirmation. Held in component state only — never
+  // persisted or logged; it is sent to the verification endpoint on submit.
+  const [passcode, setPasscode] = useState("");
+  const [passcodeError, setPasscodeError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const inputRef = useRef(null);
   // React state updates a tick later, so a synchronous lock is what actually
@@ -251,8 +252,8 @@ const scopeOptions = (
     </>
   );
 
-  // The scope half of the purge payload. The password travels beside it and
-  // is checked by the server before a single row is removed.
+  // The scope half of the purge payload. The passcode is verified on its own
+  // endpoint before this call; it is not part of the purge payload.
   const scopePayload = () =>
     scope === "older_than"
       ? { scope, days }
@@ -261,25 +262,42 @@ const scopeOptions = (
         : { scope: "all" };
 
   const handleDelete = async () => {
-    if (!password.trim()) {
-      setPasswordError("Enter your account password.");
+    if (!passcode.trim()) {
+      setPasscodeError("Enter your Security Passcode.");
       inputRef.current?.focus();
       return;
     }
+
     if (!preview || preview.count === 0) return;
     if (!submitLock.start()) return;
 
     setSubmitting(true);
-    setPasswordError("");
+    setPasscodeError("");
+
+    let verified;
+    try {
+      verified = await verifyPasscode(passcode);
+    } catch (err) {
+      setSubmitting(false);
+      submitLock.finish();
+      setPasscodeError(err?.message || "Could not verify the Security Passcode.");
+      inputRef.current?.focus();
+      return;
+    }
+    if (!verified) {
+      setSubmitting(false);
+      submitLock.finish();
+      setPasscodeError("Incorrect Security Passcode.");
+      setPasscode("");
+      inputRef.current?.focus();
+      return;
+    }
 
     try {
-      // The parent performs the purge; its response only arrives once the
-      // server has accepted the password and finished deleting. Anything the
-      // gate rejects is shown here, with the dialog still open for a retry.
-      await onConfirm({ ...scopePayload(), currentPassword: password });
+      // The passcode was verified on the server; the parent performs the purge.
+      await onConfirm(scopePayload());
     } catch (err) {
-      setPasswordError(err?.message || "Incorrect password.");
-      setPassword("");
+      setPasscodeError(err?.message || "Could not permanently delete the matching records.");
       inputRef.current?.focus();
     } finally {
       setSubmitting(false);
@@ -361,15 +379,15 @@ const scopeOptions = (
           </div>
         )}
 
-        {/* ── PASSWORD CONFIRMATION — shared field, same as Account Settings ── */}
-        <PasswordConfirmField
-          id="trashCleanupPassword"
-          value={password}
+        {/* ── SECURITY PASSCODE — server-verified before the purge request ── */}
+        <SecurityPasscodeField
+          id="trashCleanupPasscode"
+          value={passcode}
           onChange={(nextValue) => {
-            setPassword(nextValue);
-            setPasswordError("");
+            setPasscode(nextValue);
+            setPasscodeError("");
           }}
-          error={passwordError}
+          error={passcodeError}
           disabled={busy || submitting || !preview || preview.count === 0}
           inputRef={inputRef}
           onEnter={handleDelete}
@@ -387,13 +405,13 @@ const scopeOptions = (
           <button
             type="button"
             className="trash-cleanup-btn trash-cleanup-btn-danger"
-            disabled={!password.trim() || busy || submitting || previewing || count === 0}
+            disabled={!passcode.trim() || busy || submitting || previewing || count === 0}
             onClick={handleDelete}
           >
             {busy || submitting ? (
               <>
                 <Loader size={14} className="spin" />
-                {busy ? "Deleting…" : "Verifying…"}
+                {"Deleting…"}
               </>
             ) : (
               <>

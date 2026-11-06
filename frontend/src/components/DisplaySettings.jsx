@@ -84,7 +84,7 @@ export default function DisplaySettings() {
     <div className="display-settings-page">
 
       <div className="display-header">
-        <h1>Display</h1>
+        <h1>Appearance &amp; Preferences</h1>
         <p>Customize the look and feel of the system.</p>
       </div>
 

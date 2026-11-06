@@ -2,21 +2,21 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Loader, Trash2, X } from "lucide-react";
 
-import PasswordConfirmField from "./PasswordConfirmField";
+import SecurityPasscodeField from "./SecurityPasscodeField";
+import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 import { createSubmitLock } from "../utils/submitLock";
 
 import "../styles/components/TrashCleanupDialog.css";
-import "../styles/components/PasswordConfirmDialog.css";
+import "../styles/components/SecurityPasscodeConfirmDialog.css";
 
-// Permanent-delete confirmation for the Trash Bin. The typed confirm word is
-// gone: the user re-enters their account password, which the server verifies
-// with the same bcrypt rule Account Settings uses, inside the purge request.
-// A wrong password shows here and nothing is deleted.
+// Permanent-delete confirmation for the Trash Bin. The user re-enters the
+// Security Passcode, which is verified against the stored hash by the server
+// before the delete is requested.
 //
 // Reuses the Clean up Trash Bin modal shell so all three permanent-deletion
 // flows share one look, one field, and one message.
 
-export default function PasswordConfirmDialog({
+export default function SecurityPasscodeConfirmDialog({
   open,
   count = 0,
   itemLabel = "record",
@@ -31,7 +31,8 @@ export default function PasswordConfirmDialog({
   onConfirm,
   onCancel,
 }) {
-  const [password, setPassword] = useState("");
+  const { verifyPasscode } = useSecurityPasscode();
+  const [passcode, setPasscode] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const inputRef = useRef(null);
@@ -42,13 +43,13 @@ export default function PasswordConfirmDialog({
 
   const label = count === 1 ? itemLabel : itemLabelPlural;
 
-  // Fresh password + untouched error each time the dialog opens.
+  // Fresh passcode + untouched error each time the dialog opens.
   useEffect(() => {
     const wasOpen = prevOpenRef.current;
     prevOpenRef.current = open;
 
     if (open && !wasOpen) {
-      setPassword("");
+      setPasscode("");
       setError("");
 
       const timer = setTimeout(() => inputRef.current?.focus(), 0);
@@ -72,8 +73,8 @@ export default function PasswordConfirmDialog({
   if (!open) return null;
 
   const handleConfirm = async () => {
-    if (!password.trim()) {
-      setError("Enter your account password.");
+    if (!passcode.trim()) {
+      setError("Enter your Security Passcode.");
       inputRef.current?.focus();
       return;
     }
@@ -82,13 +83,31 @@ export default function PasswordConfirmDialog({
     setSubmitting(true);
     setError("");
 
+    let verified;
     try {
-      // The server verifies the password as part of the deletion; anything it
-      // rejects (400/401) is shown here with the dialog still open.
-      await onConfirm(password);
+      verified = await verifyPasscode(passcode);
     } catch (err) {
-      setError(err?.message || "Incorrect password.");
-      setPassword("");
+      setSubmitting(false);
+      submitLock.finish();
+      setError(err?.message || "Could not verify the Security Passcode.");
+      inputRef.current?.focus();
+      return;
+    }
+    if (!verified) {
+      setSubmitting(false);
+      submitLock.finish();
+      setError("Incorrect Security Passcode.");
+      setPasscode("");
+      inputRef.current?.focus();
+      return;
+    }
+
+    try {
+      // The passcode was verified on the server; the server performs the
+      // deletion and may still report an unexpected failure.
+      await onConfirm();
+    } catch (err) {
+      setError(err?.message || "Could not permanently delete the selected records.");
       inputRef.current?.focus();
     } finally {
       setSubmitting(false);
@@ -158,11 +177,11 @@ export default function PasswordConfirmDialog({
           <strong>WARNING: This is a destructive operation. Data cannot be recovered.</strong>
         </div>
 
-        <PasswordConfirmField
-          id="trashPurgePassword"
-          value={password}
+        <SecurityPasscodeField
+          id="trashPurgePasscode"
+          value={passcode}
           onChange={(nextValue) => {
-            setPassword(nextValue);
+            setPasscode(nextValue);
             setError("");
           }}
           error={error}
@@ -183,13 +202,13 @@ export default function PasswordConfirmDialog({
           <button
             type="button"
             className="trash-cleanup-btn trash-cleanup-btn-danger"
-            disabled={!password.trim() || busy || submitting || count === 0}
+            disabled={!passcode.trim() || busy || submitting || count === 0}
             onClick={handleConfirm}
           >
             {busy || submitting ? (
               <>
                 <Loader size={14} className="spin" />
-                {busy ? busyLabel : "Verifying…"}
+                {busyLabel}
               </>
             ) : (
               <>
