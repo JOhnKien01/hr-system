@@ -4,8 +4,6 @@ import { HelmetProvider } from "react-helmet-async";
 
 import App from "./App.jsx";
 
-import { ThemeProvider } from "./context/ThemeContext";
-
 import "./styles/global.css";
 
 
@@ -16,13 +14,7 @@ createRoot(
   <StrictMode>
 
     <HelmetProvider>
-
-      <ThemeProvider>
-
-        <App />
-
-      </ThemeProvider>
-
+      <App />
     </HelmetProvider>
 
   </StrictMode>
