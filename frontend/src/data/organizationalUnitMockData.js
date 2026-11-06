@@ -116,8 +116,47 @@ export const ORGANIZATIONAL_UNITS = UNIT_SPECS.map((spec) => ({
   })),
 }));
 
+// The "All Data" selection. Its total is the sum of the supplied unit totals;
+// its records are the union of whatever each unit currently has loaded, one
+// row per record id, so nothing is counted twice or invented for the items
+// that are not loaded yet.
+export const ALL_DATA_CODE = "ALL";
+
+const combinePlantillaItems = () => {
+  const seen = new Set();
+
+  return ORGANIZATIONAL_UNITS.flatMap((unit) => unit.plantillaItems).filter(
+    (item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    },
+  );
+};
+
+export const ALL_ORGANIZATIONAL_UNITS = {
+  code: ALL_DATA_CODE,
+  name: "All Organizational Units",
+  // Sidebar uses the shorter label and the explanatory subtitle.
+  sidebarLabel: "All Data",
+  sidebarSubtitle: "All Organizational Units Combined",
+  headerLabel: "Organizational Units",
+  unitCount: ORGANIZATIONAL_UNITS.length,
+  totalPlantillaItems: ORGANIZATIONAL_UNITS.reduce(
+    (total, unit) => total + unit.totalPlantillaItems,
+    0,
+  ),
+  plantillaItems: combinePlantillaItems(),
+  isAll: true,
+};
+
+export const UNIT_SELECTIONS = [ALL_ORGANIZATIONAL_UNITS, ...ORGANIZATIONAL_UNITS];
+
 export const findOrganizationalUnit = (code) =>
-  ORGANIZATIONAL_UNITS.find((unit) => unit.code === code) ?? ORGANIZATIONAL_UNITS[0];
+  code === ALL_DATA_CODE
+    ? ALL_ORGANIZATIONAL_UNITS
+    : ORGANIZATIONAL_UNITS.find((unit) => unit.code === code) ??
+      ORGANIZATIONAL_UNITS[0];
 
 // One decimal place, with a bare integer when the rate lands on
 // a whole number (100% / 80% / 77.3%).
@@ -131,7 +170,12 @@ export const formatDistributionPercent = (value, total) =>
   `${(total > 0 ? (value / total) * 100 : 0).toFixed(1)}%`;
 
 // Occupancy and level breakdowns describe only the records currently loaded.
-export const summarizePlantillaItems = (unit) => {
+// includeEmptyLevels keeps all four position levels on screen (used by the
+// combined "All Data" view, whose records may not cover every level).
+export const summarizePlantillaItems = (
+  unit,
+  { includeEmptyLevels = false } = {},
+) => {
   const plantillaItems = unit.plantillaItems;
   const loadedRecordCount = plantillaItems.length;
   const occupied = plantillaItems.filter(
@@ -155,7 +199,9 @@ export const summarizePlantillaItems = (unit) => {
       vacant: levelTotal - levelOccupied,
       occupancyRate: levelTotal > 0 ? (levelOccupied / levelTotal) * 100 : 0,
     };
-  }).filter((level) => level.total > 0);
+  });
+
+  const isAll = Boolean(unit.isAll);
 
   return {
     totalPlantillaItems: unit.totalPlantillaItems,
@@ -164,6 +210,16 @@ export const summarizePlantillaItems = (unit) => {
     vacant,
     occupancyRate:
       loadedRecordCount > 0 ? (occupied / loadedRecordCount) * 100 : 0,
-    levels,
+    levels: includeEmptyLevels
+      ? levels
+      : levels.filter((level) => level.total > 0),
+    // The donut's centre. A single unit reports the records it can show; the
+    // combined view reports the supplied total and states how many of those
+    // records are actually loaded, so 150 is never passed off as loaded data.
+    donutTotal: isAll ? unit.totalPlantillaItems : loadedRecordCount,
+    donutLabel: isAll ? "Total Items" : "Total",
+    loadedNote: isAll
+      ? `${loadedRecordCount} of ${unit.totalPlantillaItems} records loaded`
+      : null,
   };
 };

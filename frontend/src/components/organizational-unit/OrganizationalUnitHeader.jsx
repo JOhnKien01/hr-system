@@ -10,7 +10,9 @@ export default function OrganizationalUnitHeader({ unit }) {
       </span>
 
       <div className="ou-header-copy">
-        <span className="ou-header-label">Organizational Unit</span>
+        <span className="ou-header-label">
+          {unit.headerLabel ?? "Organizational Unit"}
+        </span>
 
         <div className="ou-header-id">
           <span className="ou-header-code">{unit.code}</span>

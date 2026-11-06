@@ -389,7 +389,7 @@ export default function EmployeeTable({
 
         <div className="employees-table-wrapper">
 
-          <table className="employees-table">
+          <table className={isArchive || isTrash ? "employees-table" : "employees-table employee-list-table"}>
 
             <colgroup>
               {(showSelection || !isArchive) && <col className="col-select" />}
@@ -405,7 +405,6 @@ export default function EmployeeTable({
                 if (key === "employment_status_name") return <col key={key} className="col-status" />;
                 return <col key={key} />;
               })}
-              {!isArchive && !isTrash && <col className="col-date" />}
               {(isArchive || isTrash) && showStateDate && <col className="col-archived" />}
               <col className="col-action" />
             </colgroup>

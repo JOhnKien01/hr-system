@@ -20,8 +20,10 @@ const levelName = (code) =>
 
 // The selected unit's plantilla items. Search matches the item
 // number or position title; the level and status dropdowns combine
-// with it without resetting each other.
+// with it without resetting each other. "All Data" passes the
+// combined unit, so its search, filters and list span every unit.
 export default function PlantillaItemsTable({ unit }) {
+  const isAll = Boolean(unit.isAll);
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState("");
   const [status, setStatus] = useState("");
@@ -50,10 +52,19 @@ export default function PlantillaItemsTable({ unit }) {
   };
 
   return (
-    <section className="ou-table-panel" aria-label={`Plantilla items for ${unit.code}`}>
+    <section
+      className="ou-table-panel"
+      aria-label={
+        isAll ? "Plantilla items for all organizational units" : `Plantilla items for ${unit.code}`
+      }
+    >
       <div className="ou-table-toolbar">
-        <div className="ou-table-heading">
-          <h4>Plantilla Items ({unit.code})</h4>
+        <div className={`ou-table-heading${isAll ? " ou-table-heading--all" : ""}`}>
+          <h4>
+            {isAll
+              ? "Plantilla Items (All Organizational Units)"
+              : `Plantilla Items (${unit.code})`}
+          </h4>
           <span
             className="ou-table-count"
             aria-label={`${visibleItems.length} of ${unit.plantillaItems.length} loaded records; ${unit.totalPlantillaItems} total plantilla items`}
