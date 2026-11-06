@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Building2 } from "lucide-react";
 
 import OrganizationalUnitSidebar from "./OrganizationalUnitSidebar";
 import OrganizationalUnitHeader from "./OrganizationalUnitHeader";
@@ -6,29 +7,54 @@ import OrganizationalUnitStats from "./OrganizationalUnitStats";
 import PositionLevelBreakdown from "./PositionLevelBreakdown";
 import PositionLevelDistribution from "./PositionLevelDistribution";
 import PlantillaItemsTable from "./PlantillaItemsTable";
-import {
-  ORGANIZATIONAL_UNITS,
-  findOrganizationalUnit,
-  summarizePlantillaItems,
-} from "../../data/organizationalUnitMockData";
+import LoadStateMessage from "../LoadStateMessage";
+import EmptyState from "../EmptyState";
+import { getOrganizationalUnitsOverview } from "../../api/employeeApi";
+import { summarizePlantillaItems } from "../../utils/organizationalUnits";
 
 import "../../styles/components/OrganizationalUnitDashboard.css";
 
 // The whole module lives inside one card: organizational unit
 // navigation on the left, the selected unit's overview on the
-// right. Supplied totals and currently loaded records are reported
-// separately; record-based summaries use only the loaded items.
+// right. Units, their plantilla items and occupancy come from
+// GET /employees/organizational-units.
 export default function OrganizationalUnitDashboard() {
-  const [selectedCode, setSelectedCode] = useState(ORGANIZATIONAL_UNITS[0].code);
+  const [units, setUnits] = useState(null);
+  const [error, setError] = useState(null);
+  const [selectedCode, setSelectedCode] = useState("");
   const [unitSearch, setUnitSearch] = useState("");
 
-  const selectedUnit = useMemo(
-    () => findOrganizationalUnit(selectedCode),
-    [selectedCode],
-  );
+  useEffect(() => {
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setUnits(null);
+    setError(null);
+
+    getOrganizationalUnitsOverview()
+      .then((data) => {
+        if (!cancelled) setUnits(Array.isArray(data?.units) ? data.units : []);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err.message || "Could not load organizational units.");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // The selection falls back to the first unit the API returned, so a
+  // code that disappears (or an empty initial selection) never leaves the
+  // overview blank.
+  const selectedUnit = useMemo(() => {
+    if (!units?.length) return null;
+    return units.find((unit) => unit.code === selectedCode) ?? units[0];
+  }, [units, selectedCode]);
 
   const summary = useMemo(
-    () => summarizePlantillaItems(selectedUnit),
+    () => (selectedUnit ? summarizePlantillaItems(selectedUnit) : null),
     [selectedUnit],
   );
 
@@ -38,25 +64,47 @@ export default function OrganizationalUnitDashboard() {
       aria-label="Organizational unit and plantilla overview"
     >
       <div className="ou-module-card">
-        <OrganizationalUnitSidebar
-          units={ORGANIZATIONAL_UNITS}
-          selectedCode={selectedUnit.code}
-          onSelect={setSelectedCode}
-          search={unitSearch}
-          onSearchChange={setUnitSearch}
-        />
+        {error ? (
+          <LoadStateMessage
+            variant="error"
+            title="Couldn't load organizational units"
+            detail={error}
+          />
+        ) : units === null ? (
+          <LoadStateMessage
+            variant="loading"
+            title="Loading organizational units..."
+          />
+        ) : units.length === 0 ? (
+          <EmptyState
+            icon={Building2}
+            title="No organizational units yet."
+            description="Import the plantilla groupings to populate this overview."
+            compact
+          />
+        ) : (
+          <>
+            <OrganizationalUnitSidebar
+              units={units}
+              selectedCode={selectedUnit.code}
+              onSelect={setSelectedCode}
+              search={unitSearch}
+              onSearchChange={setUnitSearch}
+            />
 
-        <div className="ou-main">
-          <OrganizationalUnitHeader unit={selectedUnit} />
-          <OrganizationalUnitStats summary={summary} />
+            <div className="ou-main">
+              <OrganizationalUnitHeader unit={selectedUnit} />
+              <OrganizationalUnitStats summary={summary} />
 
-          <div className="ou-analysis">
-            <PositionLevelBreakdown summary={summary} />
-            <PositionLevelDistribution summary={summary} />
-          </div>
+              <div className="ou-analysis">
+                <PositionLevelBreakdown summary={summary} />
+                <PositionLevelDistribution summary={summary} />
+              </div>
 
-          <PlantillaItemsTable unit={selectedUnit} />
-        </div>
+              <PlantillaItemsTable unit={selectedUnit} />
+            </div>
+          </>
+        )}
       </div>
     </section>
   );
