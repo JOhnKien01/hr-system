@@ -122,9 +122,11 @@
 
     white-space: normal;
 
-    overflow-wrap: break-word;
+    word-break: normal;
 
-    word-break: break-word;
+    overflow-wrap: normal;
+
+    hyphens: none;
 
     transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
