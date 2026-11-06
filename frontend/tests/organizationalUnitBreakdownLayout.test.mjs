@@ -26,10 +26,10 @@ test("breakdown table keeps six columns and fits the card at full width", () => 
   assert.deepEqual(headers, [
     "Code",
     "Position Level",
-    "Loaded",
-    "Occupied Loaded",
-    "Vacant Loaded",
-    "Loaded Occupancy Rate",
+    "Total",
+    "Occupied",
+    "Vacant",
+    "Occupancy Rate",
   ]);
   assert.match(styleRule(".ou-breakdown"), /width:\s*100%/);
   assert.match(styleRule(".ou-breakdown"), /table-layout:\s*fixed/);
