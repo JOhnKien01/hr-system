@@ -1,11 +1,11 @@
-import { formatRate } from "../../data/organizationalUnitMockData";
+import { formatRate } from "../../utils/organizationalUnits";
 
-// Position-level table: all figures describe currently loaded records.
+// Position-level table: all figures describe the unit's plantilla items.
 export default function PositionLevelBreakdown({ summary }) {
   return (
-    <section className="ou-panel" aria-label="Loaded record breakdown by position level">
+    <section className="ou-panel" aria-label="Breakdown of plantilla items by position level">
       <div className="ou-panel-head">
-        <h4>Position Level Breakdown</h4>
+        <h4>Breakdown by Position Level</h4>
       </div>
 
       <div className="ou-breakdown-scroll">
@@ -40,7 +40,7 @@ export default function PositionLevelBreakdown({ summary }) {
             <tr className="ou-total">
               <td aria-hidden="true" />
               <td>TOTAL</td>
-              <td>{summary.loadedRecordCount}</td>
+              <td>{summary.recordCount}</td>
               <td>{summary.occupied}</td>
               <td>{summary.vacant}</td>
               <td>{formatRate(summary.occupancyRate)}</td>

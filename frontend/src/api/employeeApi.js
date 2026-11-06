@@ -115,6 +115,20 @@ export async function getDashboardStats() {
   return response.json();
 }
 
+// GET /employees/organizational-units — matches
+// organizationalUnitController.getOrganizationalUnitsOverview. Feeds the
+// dashboard's Organizational Overview with the database's units and their
+// plantilla items (explicit column lists, not the mock module).
+// Response: { units: [{ code, name, totalPlantillaItems, plantillaItems: [
+//   { id, itemNumber, positionTitle, levelCode, levelName, status }]}] }
+export async function getOrganizationalUnitsOverview() {
+  const response = await apiFetch(`${API_URL}/employees/organizational-units`, {
+    credentials: "include",
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 // GET /employees/dashboard/recent-promotions?period=month|year|all — matches
 // employeeController.getRecentPromotions. Genuine promotions only (the
 // designation-change rule server-side), date-windowed for month/year.

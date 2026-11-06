@@ -1,4 +1,4 @@
-import { FileText, Layers, UserCheck, UserX } from "lucide-react";
+import { Layers, UserCheck, UserX } from "lucide-react";
 
 // The supplied unit total is distinct from counts derived from loaded records.
 export default function OrganizationalUnitStats({ summary }) {

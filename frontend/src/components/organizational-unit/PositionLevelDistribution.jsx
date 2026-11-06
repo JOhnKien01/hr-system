@@ -3,9 +3,7 @@ import { createPortal } from "react-dom";
 import { Doughnut } from "react-chartjs-2";
 
 import "../../utils/chartSetup";
-import {
-  formatDistributionPercent,
-} from "../../data/organizationalUnitMockData";
+import { formatDistributionPercent } from "../../utils/organizationalUnits";
 
 // Percentages drawn on each slice, matching the tinted scale used
 // by the level pills. Slices too thin for a label keep only the
@@ -134,8 +132,8 @@ export default function PositionLevelDistribution({ summary }) {
       );
 
       const percentage =
-        summary.loadedRecordCount > 0
-          ? (Number(point.raw) / summary.loadedRecordCount) * 100
+        summary.recordCount > 0
+          ? (Number(point.raw) / summary.recordCount) * 100
           : 0;
       const nextTooltip = {
         label: level.name,
@@ -195,13 +193,10 @@ export default function PositionLevelDistribution({ summary }) {
       <section
         className="ou-panel"
         ref={panelRef}
-        aria-label="Plantilla distribution by position level"
+        aria-label="Distribution of plantilla items by position level"
       >
         <div className="ou-panel-head">
-          <h4>Plantilla Distribution by Position Level</h4>
-          {summary.loadedNote && (
-            <span className="ou-panel-note">{summary.loadedNote}</span>
-          )}
+          <h4>Distribution by Position Level</h4>
         </div>
 
         <div className="ou-distribution-body">
@@ -212,8 +207,8 @@ export default function PositionLevelDistribution({ summary }) {
               plugins={[percentageLabels]}
             />
             <div className="ou-donut-center" aria-hidden="true">
-              <strong>{summary.donutTotal}</strong>
-              <span>{summary.donutLabel}</span>
+              <strong>{summary.recordCount}</strong>
+              <span>Total</span>
             </div>
           </div>
 
@@ -228,10 +223,7 @@ export default function PositionLevelDistribution({ summary }) {
                 <span className="ou-legend-label">{level.name}</span>
                 <span className="ou-legend-value">{level.total}</span>
                 <span className="ou-legend-pct">
-                  {formatDistributionPercent(
-                    level.total,
-                    summary.loadedRecordCount,
-                  )}
+                  {formatDistributionPercent(level.total, summary.recordCount)}
                 </span>
               </li>
             ))}
