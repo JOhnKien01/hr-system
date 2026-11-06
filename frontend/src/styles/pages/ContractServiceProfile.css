@@ -753,6 +753,12 @@ select.contract-profile-input {
 /* Column widths live on the header cells; the fixed layout makes long
    remarks wrap inside their column instead of widening the table. */
 
+/* Full width: the table spans its wrapper (the card, edge to edge). */
+.contract-history-wrapper .contract-history-table {
+    width: 100%;
+    min-width: 0;
+}
+
 .contract-history-table .contract-history-col-number {
     width: 55px;
     white-space: nowrap;
@@ -769,7 +775,9 @@ select.contract-profile-input {
 }
 
 .contract-history-table .contract-history-col-remarks {
-    min-width: 180px;
+    /* No reserved width: the remarks column absorbs the leftover space so
+       the fixed columns keep their size and the borderless action column
+       sits flush with the right edge of the table. */
     white-space: normal;
 }
 

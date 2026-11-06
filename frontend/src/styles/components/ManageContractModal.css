@@ -280,6 +280,16 @@
     grid-column: 1 / -1;
 }
 
+/* Non-editable display of a contract field in remarks-only edit mode. */
+.manage-contract-readonly {
+    margin: 0;
+    padding: 5px 0 3px;
+
+    color: var(--text-primary);
+    font-size: var(--font-size-body);
+    font-weight: var(--font-weight-semibold);
+}
+
 /* Contract Action sits alone above the fields it reveals. */
 .manage-contract-action {
     margin-bottom: 10px;

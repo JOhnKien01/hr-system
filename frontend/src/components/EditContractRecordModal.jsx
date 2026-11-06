@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, CalendarDays } from "lucide-react";
+import { X } from "lucide-react";
 import { showError, showSuccess } from "../utils/toast";
 import { updateContractServiceRecord } from "../api/contractApi";
 import { formatDisplayDate } from "../utils/date";
 
+// Contract record editor — Remarks-only: Date Hired, End of Contract and
+// the record identity are read-only display values and can never change
+// through this modal. Contract dates change through the Renew Contract
+// workflow only.
 export default function EditContractRecordModal({ record, employeeId, onClose, onSaved }) {
-  const [dateFrom, setDateFrom] = useState((record?.date_from || "").slice(0, 10));
-  const [dateTo, setDateTo] = useState((record?.date_to || "").slice(0, 10));
   const [reason, setReason] = useState(record?.separation_cause || "");
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
@@ -22,8 +24,10 @@ export default function EditContractRecordModal({ record, employeeId, onClose, o
 
   const validate = () => {
     const next = {};
-    if (!dateFrom) next.dateFrom = "Date Hired is required.";
-    if (dateTo && dateFrom && dateTo < dateFrom) next.dateTo = "End of Contract must not precede Date Hired.";
+    const trimmed = reason.trim();
+    if (trimmed.length > 255) {
+      next.reason = "Reason / Remarks must be 255 characters or fewer.";
+    }
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -37,9 +41,7 @@ export default function EditContractRecordModal({ record, employeeId, onClose, o
     setBusy(true);
     try {
       await updateContractServiceRecord(employeeId, record.record_id, {
-        date_from: dateFrom,
-        date_to: dateTo || null,
-        separation_cause: reason || null,
+        separation_cause: reason.trim() || null,
       });
       showSuccess("Contract record updated successfully.", { key: "edit-contract" });
       onSaved?.();
@@ -63,24 +65,17 @@ export default function EditContractRecordModal({ record, employeeId, onClose, o
         <div className="manage-contract-modal-body">
           <div className="manage-contract-grid">
             <div className="manage-contract-field">
-              <label>Date Hired <em className="required-mark">*</em></label>
-              <div className="manage-contract-date-wrap">
-                <input type="date" value={dateFrom} onChange={(e) => { setDateFrom(e.target.value); setErrors((p) => ({ ...p, dateFrom: "" })); }} className={errors.dateFrom ? "invalid" : undefined} />
-                <CalendarDays size={14} className="manage-contract-date-icon" />
-              </div>
-              {errors.dateFrom && <p className="manage-contract-error">{errors.dateFrom}</p>}
+              <label>Date Hired</label>
+              <p className="manage-contract-readonly">{(record?.date_from ?? "").slice(0, 10) ? formatDisplayDate(record.date_from) : "Not set"}</p>
             </div>
             <div className="manage-contract-field">
               <label>Date of Separation / End of Contract</label>
-              <div className="manage-contract-date-wrap">
-                <input type="date" value={dateTo} onChange={(e) => { setDateTo(e.target.value); setErrors((p) => ({ ...p, dateTo: "" })); }} className={errors.dateTo ? "invalid" : undefined} />
-                <CalendarDays size={14} className="manage-contract-date-icon" />
-              </div>
-              {errors.dateTo && <p className="manage-contract-error">{errors.dateTo}</p>}
+              <p className="manage-contract-readonly">{(record?.date_to ?? "").slice(0, 10) ? formatDisplayDate(record.date_to) : "Present"}</p>
             </div>
             <div className="manage-contract-field manage-contract-full">
               <label>Reason / Remarks</label>
-              <textarea className="manage-contract-textarea" value={reason} onChange={(e) => setReason(e.target.value)} />
+              <textarea className="manage-contract-textarea" value={reason} onChange={(e) => { setReason(e.target.value); setErrors((p) => ({ ...p, reason: "" })); }} />
+              {errors.reason && <p className="manage-contract-error">{errors.reason}</p>}
             </div>
           </div>
         </div>
