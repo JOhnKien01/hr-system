@@ -24,6 +24,11 @@ export default function EmployeeLogin() {
   const [pending, setPending] = useState(""); // "email_unverified" banner state
   const [busy, setBusy] = useState(false);
   const [forgotError, setForgotError] = useState("");
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+
+  const cooldownSeconds = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
+  const cooldownActive = cooldownSeconds > 0;
 
   // Remember me: keep the session cookie persistent (7 days) so a restart of
   // the browser or the machine doesn't ask for credentials again. The last
@@ -62,6 +67,12 @@ export default function EmployeeLogin() {
     ? "Can't reach the server. Check your connection and that the backend is running, then reload this page."
     : error;
 
+  useEffect(() => {
+    if (!cooldownUntil || cooldownUntil <= Date.now()) return undefined;
+    const id = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(id);
+  }, [cooldownUntil]);
+
   // The URL code is also a signal that no session exists — clean the audit
   // actor (an external system) accordingly.
   useEffect(() => {
@@ -71,7 +82,7 @@ export default function EmployeeLogin() {
   }, [backendDown]);
 
   const handleLogin = async () => {
-    if (busy) return;
+    if (busy || cooldownActive) return;
     if (!email.trim() || !password.trim()) {
       setError("Enter your email address and password to continue.");
       return;
@@ -107,6 +118,10 @@ export default function EmployeeLogin() {
           message: err.message,
         });
       } else {
+        const seconds = err.status === 429 ? 15 * 60 : 5;
+        const cooldown = Date.now() + seconds * 1000;
+        setCooldownUntil(cooldown);
+        setNow(Date.now());
         setError(err.message);
       }
     } finally {
@@ -302,9 +317,22 @@ export default function EmployeeLogin() {
           )}
 
           {/* Login button */}
-          <div className="login-button" onClick={handleLogin}>
-              <p>{busy ? "Signing in..." : "Sign In"}</p>
-          </div>
+          <button
+            type="button"
+            className="login-button"
+            onClick={handleLogin}
+            disabled={busy || cooldownActive}
+            aria-busy={busy}
+            aria-disabled={busy || cooldownActive}
+          >
+            <p>
+              {busy
+                ? "Signing in..."
+                : cooldownActive
+                  ? `Please wait ${cooldownSeconds}s`
+                  : "Sign In"}
+            </p>
+          </button>
 
           <div className="login-register-row">
               <span>Don't have an account?</span>
