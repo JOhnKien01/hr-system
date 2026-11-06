@@ -1157,7 +1157,7 @@ exports.updateContractServiceRecord = async (req, res) => {
     transactionStarted = true;
 
     const [[target]] = await connection.query(
-      `SELECT csr.contract_service_record_id
+      `SELECT csr.contract_service_record_id, csr.date_from, csr.date_to
        FROM contract_service_record csr
        JOIN contract_employment ce ON ce.contract_employment_id = csr.contract_employment_id
        WHERE csr.contract_service_record_id = ? AND ce.personnel_id = ?
@@ -1170,6 +1170,9 @@ exports.updateContractServiceRecord = async (req, res) => {
       return res.status(404).json({ error: 'Contract history record not found' });
     }
 
+    // Remarks-only callers send just `separation_cause`; keep the stored
+    // dates untouched instead of nulling them out. Date updates remain
+    // possible for callers that send explicit values.
     const [result] = await connection.query(
       `UPDATE contract_service_record csr
        JOIN contract_employment ce ON ce.contract_employment_id = csr.contract_employment_id
@@ -1177,7 +1180,13 @@ exports.updateContractServiceRecord = async (req, res) => {
            csr.date_to = ?,
            csr.separation_cause = ?
        WHERE csr.contract_service_record_id = ? AND ce.personnel_id = ?`,
-      [b.date_from || null, b.date_to || null, b.separation_cause ?? null, req.params.recordId, req.params.id]
+      [
+        typeof b.date_from === 'undefined' ? target.date_from : b.date_from || null,
+        typeof b.date_to === 'undefined' ? target.date_to : b.date_to || null,
+        b.separation_cause ?? null,
+        req.params.recordId,
+        req.params.id,
+      ]
     );
     if (!result.affectedRows) {
       await connection.rollback();
