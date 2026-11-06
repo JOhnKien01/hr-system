@@ -18,11 +18,9 @@ import HistoricalRecordBanner from "../components/HistoricalRecordBanner";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import CheckboxCheckIcon from "../components/CheckboxCheckIcon";
 
-import DatePicker from "../components/DatePicker";
 import PersonalInfoForm from "../components/PersonalInfoForm";
 import ExportPreviewModal from "../components/ExportPreviewModal";
 import { formatDisplayDate } from "../utils/date";
-import { dateInputValue } from "../utils/dateInput";
 import { formatTinDisplay, normalizeTin } from "../utils/tin";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
@@ -262,9 +260,10 @@ export default function ContractServiceProfile() {
     setHistoryMenu({ record, x: event.clientX, y: event.clientY });
   };
 
-  // Inline edit — a contract period is corrected in place, exactly like a row
-  // of the Service Record table: the dates stay in their columns, Reason /
-  // Remarks in its own, and the action column becomes Save / Cancel.
+  // Inline edit — a contract period is corrected in place through its
+  // Reason / Remarks only: the dates stay read-only display values, and the
+  // action column becomes Save / Cancel for the remark. Date changes happen
+  // in the Renew Contract workflow, never through this action.
   const updateHistoryField = (field, value) => {
     setHistoryEditValues((previous) => ({ ...previous, [field]: value }));
   };
@@ -273,8 +272,6 @@ export default function ContractServiceProfile() {
     if (isHistorical) return;
     setEditingHistoryId(record.record_id);
     setHistoryEditValues({
-      date_from: dateInputValue(record.date_from),
-      date_to: dateInputValue(record.date_to),
       separation_cause: record.separation_cause || "",
     });
   };
@@ -287,17 +284,11 @@ export default function ContractServiceProfile() {
   const saveHistoryEdit = async () => {
     if (!editingHistoryId || !historyEditValues || savingHistory) return;
 
-    // Same rules the record was created under: a start date is required and
-    // the contract cannot end before it starts.
-    if (!historyEditValues.date_from) {
-      showError("Date Hired is required.", { key: "contract-history" });
-      return;
-    }
-    if (
-      historyEditValues.date_to &&
-      historyEditValues.date_to < historyEditValues.date_from
-    ) {
-      showError("End of Contract must not precede Date Hired.", {
+    // Remarks-only editing: the dates are preserved untouched — only the
+    // remark is sent, and the backend leaves the other columns alone.
+    const remarks = (historyEditValues.separation_cause || "").trim();
+    if (remarks.length > 255) {
+      showError("Reason / Remarks is too long. Maximum 255 characters.", {
         key: "contract-history",
       });
       return;
@@ -306,9 +297,7 @@ export default function ContractServiceProfile() {
     setSavingHistory(true);
     try {
       await updateContractServiceRecord(employeeId, editingHistoryId, {
-        date_from: historyEditValues.date_from || null,
-        date_to: historyEditValues.date_to || null,
-        separation_cause: historyEditValues.separation_cause || null,
+        separation_cause: remarks || null,
       });
       cancelHistoryEdit();
 
@@ -1569,36 +1558,12 @@ export default function ContractServiceProfile() {
                                 <span className="service-row-number">{index + 1}</span>
                               </td>
                               <td className="contract-history-col-date">
-                                {isEditing ? (
-                                  <DatePicker
-                                    type="date"
-                                    value={historyEditValues?.date_from ?? ""}
-                                    onChange={(event) =>
-                                      updateHistoryField("date_from", event.target.value)
-                                    }
-                                    placeholder="Date Hired"
-                                    serviceRecordDate
-                                  />
-                                ) : (
-                                  displayContractDate(record.date_from)
-                                )}
+                                {displayContractDate(record.date_from)}
                               </td>
                               <td className="contract-history-col-date">
-                                {isEditing ? (
-                                  <DatePicker
-                                    type="date"
-                                    value={historyEditValues?.date_to ?? ""}
-                                    onChange={(event) =>
-                                      updateHistoryField("date_to", event.target.value)
-                                    }
-                                    placeholder="End of Contract"
-                                    serviceRecordDate
-                                  />
-                                ) : record.date_to ? (
-                                  displayContractDate(record.date_to)
-                                ) : (
-                                  "Present"
-                                )}
+                                {record.date_to
+                                  ? displayContractDate(record.date_to)
+                                  : "Present"}
                               </td>
                               <td className="contract-history-col-remarks">
                                 {isEditing ? (
