@@ -88,6 +88,39 @@ function withActorEmail(account) {
 
 // Session-verified account. The httpOnly cookie is the credential — no token
 // header needed or trusted.
+// Preferences (theme etc.) - persisted per-user in the database.
+export async function getPreferences() {
+  if (!API_URL) return null;
+  try {
+    const response = await apiFetch(`${API_URL}/account/preferences`, { credentials: "include" });
+    if (response.ok) {
+      const data = await response.json();
+      return data.preferences ?? null;
+    }
+  } catch {
+    /* fall through */
+  }
+  return null;
+}
+
+export async function updatePreferences(preferences) {
+  if (!API_URL) return null;
+  try {
+    const response = await apiFetch(`${API_URL}/account/preferences`, {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ preferences }),
+    });
+    if (response.ok) {
+      const data = await response.json();
+      return data.preferences ?? preferences;
+    }
+  } catch {
+    /* fall through */
+  }
+  return null;
+}
 export async function getAccount() {
   if (API_URL) {
     try {

@@ -8,8 +8,6 @@ import {
   Sun,
   Moon,
   User,
-  Palette,
-  DatabaseBackup,
   LogOut,
   ChevronDown,
   Archive,
@@ -37,6 +35,19 @@ const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
+
+function formatNotificationDate(date) {
+  if (!date) return "";
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 function formatTimeAgo(date) {
   if (!date) return '';
@@ -219,6 +230,7 @@ export default function Navbar() {
     message: notif.message || notif.description,
     description: notif.description || notif.message,
     time: notif.time || formatTimeAgo(notif.created_at),
+    createdAt: notif.created_at || null,
     type: notif.type || notif.category,
     read: notif.read || notif.is_read,
     is_read: notif.is_read,
@@ -726,7 +738,7 @@ export default function Navbar() {
                 </button>
 
                 {/* =================================================
-                    BACKUP & RECOVERY
+                    SETTINGS
                 ================================================= */}
 
                 <button
@@ -735,7 +747,7 @@ export default function Navbar() {
                   onClick={() => {
                     setIsProfileOpen(false);
                     navigate(
-                      "/settings/backup-recovery"
+                      "/settings"
                     );
                   }}
                 >
@@ -743,11 +755,11 @@ export default function Navbar() {
                   <span className="profile-menu-left">
 
                     <span className="profile-menu-icon">
-                      <DatabaseBackup size={17} />
+                      <Settings size={17} />
                     </span>
 
                     <span>
-                      Backup & Recovery
+                      Settings
                     </span>
 
                   </span>
@@ -812,35 +824,6 @@ export default function Navbar() {
                   </button>
 
                 </div>
-
-                {/* =================================================
-                    DISPLAY & PREFERENCES
-                ================================================= */}
-
-                <button
-                  type="button"
-                  className="profile-menu-item"
-                  onClick={() => {
-                    setIsProfileOpen(false);
-                    navigate(
-                      "/settings/display"
-                    );
-                  }}
-                >
-
-                  <span className="profile-menu-left">
-
-                    <span className="profile-menu-icon">
-                      <Palette size={17} />
-                    </span>
-
-                    <span>
-                      Display & Preferences
-                    </span>
-
-                  </span>
-
-                </button>
 
                 <div className="profile-divider" />
 
@@ -1092,6 +1075,11 @@ export default function Navbar() {
                       <span className="notification-time">
                         {notification.time}
                       </span>
+                      {notification.createdAt && (
+                        <span className="notification-time notification-time-absolute">
+                          {formatNotificationDate(notification.createdAt)}
+                        </span>
+                      )}
                     </div>
 
                   </div>
