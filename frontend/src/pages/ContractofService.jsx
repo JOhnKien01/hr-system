@@ -401,9 +401,6 @@ export default function ContractOfService() {
     { value: "first_name", label: "First Name" },
     { value: "last_name", label: "Last Name" },
     { value: "sex", label: "Sex" },
-    { value: "civil_status", label: "Civil Status" },
-    { value: "engagement_date", label: "Date Hired" },
-    { value: "separation_date", label: "End of Contract" },
     { value: "employment_status_name", label: "Employment Status" },
   ];
 
