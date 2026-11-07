@@ -1,4 +1,4 @@
-const { pool } = require('./config/db');
+const { pool } = require('../config/db');
 
 // Migration: Security Passcode + application lock settings on users table.
 //

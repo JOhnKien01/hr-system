@@ -1,5 +1,5 @@
 const XLSX = require('xlsx');
-const wb = XLSX.readFile('groupings.xlsx');
+const wb = XLSX.readFile(require('path').join(__dirname, 'groupings.xlsx'));
 console.log('Sheets:', wb.SheetNames);
 wb.SheetNames.forEach(name => {
   const ws = wb.Sheets[name];

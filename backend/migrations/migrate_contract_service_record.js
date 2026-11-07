@@ -1,4 +1,4 @@
-const { pool } = require('./config/db');
+const { pool } = require('../config/db');
 
 // Migration: contract_service_record — one row per contract period.
 //

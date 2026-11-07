@@ -659,6 +659,7 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
         <form
           className="previous-service-form"
           onSubmit={handleSubmit}
+          autoComplete="off"
         >
           {optionsError ? (
             <LoadStateMessage
