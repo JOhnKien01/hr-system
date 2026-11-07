@@ -1,0 +1,17 @@
+
+{
+  "name": "hr-system-1",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DOTr Human Resource Information System Desktop Application",
+  "main": "desktop/main.js",
+  "scripts": {
+    "dev": "concurrently -k \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\" \"wait-on http://localhost:5173 && electron .\"",
+    "desktop": "electron ."
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "electron": "^45.2.3",
+    "wait-on": "^8.0.3"
+  }
+}
