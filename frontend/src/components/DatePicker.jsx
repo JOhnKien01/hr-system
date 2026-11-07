@@ -850,6 +850,7 @@ useEffect(() => {
                     id={inputId}
                     name={name}
                     type="text"
+                    autoComplete="off"
                     value={inputValue}
                     placeholder={placeholder}
                     onChange={handleInputChange}

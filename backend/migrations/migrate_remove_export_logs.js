@@ -1,4 +1,4 @@
-const { pool } = require('./config/db');
+const { pool } = require('../config/db');
 
 // Migration: drop the Export Data Logs tables.
 //

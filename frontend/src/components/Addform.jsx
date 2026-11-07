@@ -57,7 +57,7 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
         <input
           type="tel"
           inputMode="numeric"
-          autoComplete="tel-national"
+          autoComplete="off"
           value={formatDisplay(digits)}
           onChange={handleInput}
           placeholder="912 345 6789"
@@ -369,7 +369,7 @@ const today = formatToday();
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="modal-body">
+        <form onSubmit={handleSubmit} noValidate className="modal-body" autoComplete="off">
           {draft.hasRestore && (
             <div className="draft-restore-bar" role="alert">
               <div className="draft-restore-bar__text">
@@ -402,7 +402,7 @@ const today = formatToday();
                 name="lastName"
                 value={formData.lastName}
                 onChange={handleChange}
-                autoComplete="family-name"
+                autoComplete="off"
                 maxLength={255}
                 error={fieldErrors.lastName}
               />
@@ -411,7 +411,7 @@ const today = formatToday();
                 name="firstName"
                 value={formData.firstName}
                 onChange={handleChange}
-                autoComplete="given-name"
+                autoComplete="off"
                 maxLength={255}
                 error={fieldErrors.firstName}
               />
@@ -498,7 +498,7 @@ const today = formatToday();
                 name="emailAddress"
                 value={formData.emailAddress}
                 onChange={handleChange}
-                autoComplete="email"
+                autoComplete="off"
                 maxLength={254}
                 error={fieldErrors.emailAddress}
               />
@@ -516,7 +516,7 @@ const today = formatToday();
                 name="residentialAddress"
                 value={formData.residentialAddress}
                 onChange={handleChange}
-                autoComplete="street-address"
+                autoComplete="off"
                 maxLength={255}
                 error={fieldErrors.residentialAddress}
               />

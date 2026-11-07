@@ -51,7 +51,7 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
         <input
           type="tel"
           inputMode="numeric"
-          autoComplete="tel-national"
+          autoComplete="off"
           value={formatDisplay(digits)}
           onChange={handleInput}
           placeholder="912 345 6789"
@@ -432,6 +432,7 @@ export default function ContractServiceAddForm({
         <form
           onSubmit={handleSubmit}
           className="contract-service-modal-body"
+          autoComplete="off"
         >
           {draft.hasRestore && (
             <div className="draft-restore-bar" role="alert">
@@ -475,7 +476,7 @@ export default function ContractServiceAddForm({
                   name="last_name"
                   value={formData.last_name}
                   onChange={handleChange}
-                  autoComplete="family-name"
+                  autoComplete="off"
                   maxLength={255}
                   placeholder=" "
                 />
@@ -499,7 +500,7 @@ export default function ContractServiceAddForm({
                   name="first_name"
                   value={formData.first_name}
                   onChange={handleChange}
-                  autoComplete="given-name"
+                  autoComplete="off"
                   maxLength={255}
                   placeholder=" "
                 />
@@ -686,7 +687,7 @@ export default function ContractServiceAddForm({
                   name="email"
                   value={formData.email}
                   onChange={handleChange}
-                  autoComplete="email"
+                  autoComplete="off"
                   maxLength={254}
                   placeholder=" "
                 />

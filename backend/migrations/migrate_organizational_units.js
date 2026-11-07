@@ -1,4 +1,4 @@
-const { pool } = require('./config/db');
+const { pool } = require('../config/db');
 
 async function columnExists(conn, table, column) {
   const [rows] = await conn.query(
