@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
 import { Filter, X } from "lucide-react";
 import FilterDropdown from "./FilterDropdown";
 import "../styles/components/EmployeeToolbar.css";
@@ -84,7 +84,7 @@ export default function EmployeeToolbar({
   const [advancedSearch, setAdvancedSearch] = useState("");
   const [draft, setDraft] = useState({ ...EMPTY_DRAFT });
   const [enabledFilters, setEnabledFilters] = useState(new Set());
-  const [panelStyle, setPanelStyle] = useState({});
+  const [panelStyle, setPanelStyle] = useState(null);
 
   const panelRef = useRef(null);
   const filtersBtnRef = useRef(null);
@@ -239,8 +239,10 @@ export default function EmployeeToolbar({
     });
   }, []);
 
-  useEffect(() => {
-    if (!advancedOpen) return;
+  useLayoutEffect(() => {
+    if (!advancedOpen) {
+      return;
+    }
     positionPanel();
     const onResize = () => positionPanel();
     const onScroll = () => positionPanel();
@@ -401,7 +403,7 @@ export default function EmployeeToolbar({
       )}
 
       {/* FLOATING ADVANCED FILTERS POPOVER */}
-      {advancedOpen && (
+      {advancedOpen && panelStyle && (
         <div
           className="employees-advanced-panel"
           ref={panelRef}

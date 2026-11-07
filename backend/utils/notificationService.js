@@ -18,6 +18,17 @@ const NOTIFICATION_TYPES = {
   ERROR: 'error',
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Per-recipient state model (Notification Center redesign)
+//
+// `notifications` stays the shared event store: one row per generated event,
+// addressed to no one. Every recipient owns a row in `user_notifications`
+// holding THEIR read_at / archived_at. Read/archive operations always run
+// WHERE notification_id = ? AND user_id = ?, so one user's action can never
+// touch another recipient's state. The legacy notifications.is_read/read_at
+// columns are kept but no longer read or written.
+// ─────────────────────────────────────────────────────────────────────────────
+
 async function createNotification({
   type = NOTIFICATION_TYPES.SUCCESS,
   category = 'system',
@@ -57,6 +68,27 @@ async function createNotification({
         dedupKey,
       ]
     );
+
+    // Fan-out: one recipient row per active account, so every user gets their
+    // own read/archive state for this event. INSERT IGNORE + the unique
+    // (notification_id, user_id) pair make it duplicate-safe and idempotent.
+    // Best-effort (logged, never thrown): a fan-out failure must not break the
+    // caller's job; the event row itself still exists and can be backfilled.
+    if (result.insertId) {
+      try {
+        await db.query(
+          `INSERT IGNORE INTO user_notifications (notification_id, user_id)
+            SELECT ?, id FROM users WHERE status = 'active'`,
+          [result.insertId]
+        );
+      } catch (fanoutErr) {
+        log.error('notification_fanout_failed', {
+          error: formatError(fanoutErr),
+          notificationId: result.insertId,
+        });
+      }
+    }
+
     return { notification_id: result.insertId };
   } catch (err) {
     // Safety: a unique dedup_key guarantees a notification fires only once
@@ -86,13 +118,82 @@ async function createBulkNotifications(notifications = [], db = pool) {
   return results;
 }
 
-async function getNotifications({ limit = 50, offset = 0, unreadOnly = false, db = pool } = {}) {
-  try {
-    let query = `SELECT * FROM notifications ORDER BY created_at DESC LIMIT ? OFFSET ?`;
-    const params = [Number(limit), Number(offset)];
-    if (unreadOnly) {
-      query = `SELECT * FROM notifications WHERE is_read = 0 ORDER BY created_at DESC LIMIT ? OFFSET ?`;
+// ─────────────────────────────────────────────────────────────────────────────
+// Date filtering helper (Notification Center). All filtering is on the
+// notification's original created_at timestamp in the session timezone
+// (Asia/Manila, set in config/db.js). Returns { sql, params } to append to
+// a WHERE clause. 'all' (default) applies no filter.
+// ─────────────────────────────────────────────────────────────────────────────
+const VALID_DATE_FILTERS = new Set([
+  'all', 'today', 'yesterday', 'this_week', 'last_week', 'this_month', 'last_month', 'custom',
+]);
+
+function normalizeDateFilter(value) {
+  const v = String(value || 'all').toLowerCase();
+  return VALID_DATE_FILTERS.has(v) ? v : 'all';
+}
+
+function dateFilterCondition(filter, from, to) {
+  const f = normalizeDateFilter(filter);
+  switch (f) {
+    case 'today':
+      return { sql: 'AND DATE(n.created_at) = CURDATE()', params: [] };
+    case 'yesterday':
+      return { sql: 'AND DATE(n.created_at) = CURDATE() - INTERVAL 1 DAY', params: [] };
+    case 'this_week':
+      return {
+        sql: 'AND n.created_at >= (CURDATE() - INTERVAL WEEKDAY(CURDATE()) DAY) ' +
+             'AND n.created_at < (CURDATE() - INTERVAL WEEKDAY(CURDATE()) DAY + INTERVAL 7 DAY)',
+        params: [],
+      };
+    case 'last_week':
+      return {
+        sql: 'AND n.created_at >= (CURDATE() - INTERVAL (WEEKDAY(CURDATE()) + 7) DAY) ' +
+             'AND n.created_at < (CURDATE() - INTERVAL WEEKDAY(CURDATE()) DAY)',
+        params: [],
+      };
+    case 'this_month':
+      return {
+        sql: 'AND YEAR(n.created_at) = YEAR(CURDATE()) AND MONTH(n.created_at) = MONTH(CURDATE())',
+        params: [],
+      };
+    case 'last_month':
+      return {
+        sql: 'AND YEAR(n.created_at) = YEAR(CURDATE() - INTERVAL 1 MONTH) ' +
+             'AND MONTH(n.created_at) = MONTH(CURDATE() - INTERVAL 1 MONTH)',
+        params: [],
+      };
+    case 'custom': {
+      // Validate YYYY-MM-DD; fall back to "all" on bad input.
+      const okFrom = /^\d{4}-\d{2}-\d{2}$/.test(String(from || ''));
+      const okTo = /^\d{4}-\d{2}-\d{2}$/.test(String(to || ''));
+      if (!okFrom || !okTo) return { sql: '', params: [] };
+      return {
+        sql: 'AND DATE(n.created_at) >= ? AND DATE(n.created_at) <= ?',
+        params: [from, to],
+      };
     }
+    default:
+      return { sql: '', params: [] };
+  }
+}
+
+// Active (non-archived) inbox for ONE user, newest event first.
+async function getNotifications({ userId, limit = 50, offset = 0, unreadOnly = false, dateFilter, dateFrom, dateTo, db = pool } = {}) {
+  try {
+    const { sql: dateSql, params: dateParams } = dateFilterCondition(dateFilter, dateFrom, dateTo);
+    const unreadClause = unreadOnly ? 'AND un.read_at IS NULL' : '';
+    const query = `
+      SELECT n.*, un.read_at, un.archived_at
+        FROM user_notifications un
+        JOIN notifications n ON n.notification_id = un.notification_id
+       WHERE un.user_id = ?
+         AND un.archived_at IS NULL
+         ${unreadClause}
+         ${dateSql}
+       ORDER BY n.created_at DESC
+       LIMIT ? OFFSET ?`;
+    const params = [userId, ...dateParams, Number(limit), Number(offset)];
     const [rows] = await db.query(query, params);
     return rows;
   } catch (err) {
@@ -101,29 +202,89 @@ async function getNotifications({ limit = 50, offset = 0, unreadOnly = false, db
   }
 }
 
-async function getUnreadCount(db = pool) {
+// Archived inbox for ONE user, most recently archived first.
+async function getArchivedNotifications({ userId, limit = 50, offset = 0, dateFilter, dateFrom, dateTo, db = pool } = {}) {
   try {
-    const [[{ count }]] = await db.query('SELECT COUNT(*) as count FROM notifications WHERE is_read = 0');
-    return count;
+    const { sql: dateSql, params: dateParams } = dateFilterCondition(dateFilter, dateFrom, dateTo);
+    const [rows] = await db.query(
+      `
+      SELECT n.*, un.read_at, un.archived_at
+        FROM user_notifications un
+        JOIN notifications n ON n.notification_id = un.notification_id
+       WHERE un.user_id = ?
+         AND un.archived_at IS NOT NULL
+         ${dateSql}
+       ORDER BY un.archived_at DESC
+       LIMIT ? OFFSET ?`,
+      [userId, ...dateParams, Number(limit), Number(offset)]
+    );
+    return rows;
   } catch (err) {
-    log.error('get_unread_count_failed', { error: formatError(err) });
-    return 0;
-  }
-}
-
-async function deleteNotification(notificationId, db = pool) {
-  try {
-    await db.query('DELETE FROM notifications WHERE notification_id = ?', [notificationId]);
-    return true;
-  } catch (err) {
-    log.error('delete_notification_failed', { error: formatError(err) });
+    log.error('get_archived_notifications_failed', { error: formatError(err) });
     throw err;
   }
 }
 
-async function markAsRead(notificationId, db = pool) {
+// Counts (all/unread/archived) for ONE user, optionally date-filtered on created_at.
+async function getNotificationCounts(userId, opts = {}, db = pool) {
+  // Backwards-compatible: getNotificationCounts(userId, db) still works.
+  if (opts && typeof opts.query === 'function') {
+    db = opts;
+    opts = {};
+  }
+  const { dateFilter, dateFrom, dateTo } = opts || {};
+  const { sql: dateSql, params: dateParams } = dateFilterCondition(dateFilter, dateFrom, dateTo);
   try {
-    await db.query('UPDATE notifications SET is_read = 1, read_at = NOW() WHERE notification_id = ?', [notificationId]);
+    const [rows] = await db.query(
+      `SELECT
+         COALESCE(SUM(un.archived_at IS NULL), 0) AS all_count,
+         COALESCE(SUM(un.archived_at IS NULL AND un.read_at IS NULL), 0) AS unread,
+         COALESCE(SUM(un.archived_at IS NOT NULL), 0) AS archived
+       FROM user_notifications un
+       JOIN notifications n ON n.notification_id = un.notification_id
+       WHERE un.user_id = ?
+         ${dateSql.replace(/n\.created_at/g, 'n.created_at')}`,
+      [userId, ...dateParams]
+    );
+    return {
+      all: Number(rows[0].all_count) || 0,
+      unread: Number(rows[0].unread) || 0,
+      archived: Number(rows[0].archived) || 0,
+    };
+  } catch (err) {
+    log.error('get_notification_counts_failed', { error: formatError(err) });
+    return { all: 0, unread: 0, archived: 0 };
+  }
+}
+
+// Total counts endpoint's per-user equivalent of the old getUnreadCount.
+async function getUnreadCount(userId, db = pool) {
+  const counts = await getNotificationCounts(userId, db);
+  return counts.unread;
+}
+
+// TRUE when this user holds a state row for the notification — used to
+// distinguish "not yours / doesn't exist" (404) from a no-op transition.
+async function ensureUserNotification(notificationId, userId, db = pool) {
+  try {
+    const [rows] = await db.query(
+      'SELECT 1 FROM user_notifications WHERE notification_id = ? AND user_id = ? LIMIT 1',
+      [notificationId, userId]
+    );
+    return rows.length > 0;
+  } catch (err) {
+    log.error('ensure_user_notification_failed', { error: formatError(err) });
+    throw err;
+  }
+}
+
+// COALESCE keeps the FIRST read_at on a repeat click instead of moving it.
+async function markAsRead(notificationId, userId, db = pool) {
+  try {
+    await db.query(
+      'UPDATE user_notifications SET read_at = COALESCE(read_at, NOW()) WHERE notification_id = ? AND user_id = ?',
+      [notificationId, userId]
+    );
     return true;
   } catch (err) {
     log.error('mark_read_failed', { error: formatError(err) });
@@ -131,9 +292,57 @@ async function markAsRead(notificationId, db = pool) {
   }
 }
 
-async function markAllAsRead(db = pool) {
+async function markAsUnread(notificationId, userId, db = pool) {
   try {
-    await db.query('UPDATE notifications SET is_read = 1, read_at = NOW() WHERE is_read = 0');
+    await db.query(
+      'UPDATE user_notifications SET read_at = NULL WHERE notification_id = ? AND user_id = ?',
+      [notificationId, userId]
+    );
+    return true;
+  } catch (err) {
+    log.error('mark_unread_failed', { error: formatError(err) });
+    throw err;
+  }
+}
+
+// Archiving never touches read_at: the read/unread state is preserved and
+// reappears when the notification is restored.
+async function archiveNotification(notificationId, userId, db = pool) {
+  try {
+    await db.query(
+      'UPDATE user_notifications SET archived_at = NOW() WHERE notification_id = ? AND user_id = ?',
+      [notificationId, userId]
+    );
+    return true;
+  } catch (err) {
+    log.error('archive_notification_failed', { error: formatError(err) });
+    throw err;
+  }
+}
+
+async function restoreNotification(notificationId, userId, db = pool) {
+  try {
+    await db.query(
+      'UPDATE user_notifications SET archived_at = NULL WHERE notification_id = ? AND user_id = ?',
+      [notificationId, userId]
+    );
+    return true;
+  } catch (err) {
+    log.error('restore_notification_failed', { error: formatError(err) });
+    throw err;
+  }
+}
+
+// Applicable = this user's ACTIVE (non-archived) unread rows only. Archived row
+// state and every other user's rows are untouched.
+async function markAllAsRead(userId, db = pool) {
+  try {
+    await db.query(
+      `UPDATE user_notifications
+          SET read_at = COALESCE(read_at, NOW())
+        WHERE user_id = ? AND archived_at IS NULL AND read_at IS NULL`,
+      [userId]
+    );
     return true;
   } catch (err) {
     log.error('mark_all_read_failed', { error: formatError(err) });
@@ -230,10 +439,15 @@ module.exports = {
   createNotification,
   createBulkNotifications,
   getNotifications,
+  getArchivedNotifications,
+  getNotificationCounts,
   getUnreadCount,
+  ensureUserNotification,
   markAsRead,
+  markAsUnread,
+  archiveNotification,
+  restoreNotification,
   markAllAsRead,
-  deleteNotification,
   recordMaintenanceExecution,
   recordMaintenanceExecutionDetail,
   hasRecentExecution,

@@ -7,7 +7,6 @@ import {
   Lock,
   SlidersHorizontal,
   CalendarClock,
-  Bell,
   Info,
 } from "lucide-react";
 
@@ -20,7 +19,6 @@ const CATEGORIES = [
   { key: "privacy", label: "Privacy", Icon: Lock, available: false },
   { key: "system", label: "System Settings", Icon: SlidersHorizontal, available: false },
   { key: "retirement", label: "Retirement Auto-Archiving", Icon: CalendarClock, available: true },
-  { key: "notifications", label: "Notifications", Icon: Bell, available: false },
   { key: "about", label: "About", Icon: Info, available: true },
 ];
 

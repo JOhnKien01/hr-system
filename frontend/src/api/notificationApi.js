@@ -8,65 +8,71 @@ async function readError(response, fallback) {
   return err;
 }
 
+async function request(path, options, fallback) {
+  const response = await fetchWithTimeout(`${API_URL}${path}`, {
+    credentials: "include",
+    ...options,
+  });
+  if (!response.ok) throw await readError(response, fallback);
+  return response.json();
+}
+
+function appendDateParams(query, params = {}) {
+  if (params.dateFilter && params.dateFilter !== "all") query.append("dateFilter", params.dateFilter);
+  if (params.dateFrom) query.append("from", params.dateFrom);
+  if (params.dateTo) query.append("to", params.dateTo);
+}
+
 export async function getNotifications(params = {}) {
   const query = new URLSearchParams();
   if (params.limit) query.append("limit", params.limit);
   if (params.offset) query.append("offset", params.offset);
   if (params.unreadOnly) query.append("unreadOnly", "true");
   if (params.filter) query.append("filter", params.filter);
-  
+  appendDateParams(query, params);
+
   const queryString = query.toString();
-  const endpoint = queryString ? `${API_URL}/notifications?${queryString}` : `${API_URL}/notifications`;
-  
-  const response = await fetchWithTimeout(endpoint, {
-    method: "GET",
-    credentials: "include",
-  });
-  if (!response.ok) throw await readError(response, "Failed to fetch notifications");
-  return response.json();
+  return request(queryString ? `/notifications?${queryString}` : "/notifications", {}, "Failed to fetch notifications");
+}
+
+export async function getArchivedNotifications(params = {}) {
+  const query = new URLSearchParams();
+  if (params.limit) query.append("limit", params.limit);
+  if (params.offset) query.append("offset", params.offset);
+  appendDateParams(query, params);
+
+  const queryString = query.toString();
+  return request(
+    queryString ? `/notifications/archived?${queryString}` : "/notifications/archived",
+    {},
+    "Failed to fetch archived notifications"
+  );
 }
 
 export async function getUnreadNotificationCount() {
-  const response = await fetchWithTimeout(`${API_URL}/notifications/unread-count`, {
-    method: "GET",
-    credentials: "include",
-  });
-  if (!response.ok) throw await readError(response, "Failed to fetch unread count");
-  return response.json();
+  return request("/notifications/unread-count", {}, "Failed to fetch unread count");
 }
 
 export async function markNotificationAsRead(id) {
-  const response = await fetchWithTimeout(`${API_URL}/notifications/${id}/read`, {
-    method: "PUT",
-    credentials: "include",
-  });
-  if (!response.ok) throw await readError(response, "Failed to mark notification as read");
-  return response.json();
+  return request(`/notifications/${id}/read`, { method: "PUT" }, "Failed to mark notification as read");
+}
+
+export async function markNotificationAsUnread(id) {
+  return request(`/notifications/${id}/unread`, { method: "PUT" }, "Failed to mark notification as unread");
+}
+
+export async function archiveNotification(id) {
+  return request(`/notifications/${id}/archive`, { method: "PUT" }, "Failed to archive notification");
+}
+
+export async function restoreNotification(id) {
+  return request(`/notifications/${id}/restore`, { method: "PUT" }, "Failed to restore notification");
 }
 
 export async function markAllNotificationsAsRead() {
-  const response = await fetchWithTimeout(`${API_URL}/notifications/mark-all-read`, {
-    method: "PUT",
-    credentials: "include",
-  });
-  if (!response.ok) throw await readError(response, "Failed to mark all notifications as read");
-  return response.json();
-}
-
-export async function deleteNotification(id) {
-  const response = await fetchWithTimeout(`${API_URL}/notifications/${id}`, {
-    method: "DELETE",
-    credentials: "include",
-  });
-  if (!response.ok) throw await readError(response, "Failed to delete notification");
-  return response.json();
+  return request("/notifications/mark-all-read", { method: "PUT" }, "Failed to mark all notifications as read");
 }
 
 export async function triggerHRMaintenance() {
-  const response = await fetchWithTimeout(`${API_URL}/notifications/maintenance/trigger`, {
-    method: "POST",
-    credentials: "include",
-  });
-  if (!response.ok) throw await readError(response, "Failed to trigger maintenance");
-  return response.json();
+  return request("/notifications/maintenance/trigger", { method: "POST" }, "Failed to trigger maintenance");
 }
