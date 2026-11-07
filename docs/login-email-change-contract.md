@@ -1,8 +1,6 @@
 # Login Email Change — Frontend/Backend Contract
 
-Status: **proposed, not yet implemented on the backend.** Until the endpoint
-below exists, the Change Login Email action reports *"Changing your login email
-is not yet supported."* No part of the frontend fakes a successful change.
+Status: **implemented on the backend** (`accountRoutes.js`: `POST /api/account/request-email-change`, `GET /api/account/confirm-email-change`; endpoints behind `requireSession` + an `emailChangeLimiter`). The contract below documents the original design and remains the reference for the flow.
 
 ## Why this is separate from the profile API
 

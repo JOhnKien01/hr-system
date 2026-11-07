@@ -1,0 +1,71 @@
+# Frontend Guide
+
+> Verified against the code (2026-11-07). Vite 8 + React 19, ESM, react-router-dom 7. See also the [AI Guidebook](AI_GUIDEBOOK.md).
+
+## Application structure
+
+- Bootstrap: `src/main.jsx` → `App.jsx` (`RefreshProvider` + router + `ToastHost`, 5-min expired-draft purge) → `src/routes/index.jsx` (`createBrowserRouter`).
+- Layout: `src/layout/mainlayout.jsx` mounts `ThemeProvider > AccountProvider > SecurityPasscodeProvider > SecurityPasscodeGate` plus Navbar/Sidebar and `<Outlet/>`.
+
+## Routing
+
+| Path | Page | Access |
+| --- | --- | --- |
+| `/`, `/register`, `/reset-password`, `/verify`, `/contact-it-support`, `/not-found` | LoginPage, Register, ResetPassword, VerifyEmail, ContactItSupport, NotFound | public |
+| `/dashboard`, `/employees`, `/employee/:id`, `/contract-of-service(+ /profile/:employeeId)`, `/archive`, `/trash-bin`, `/history`, `/notifications`, `/settings`(nested: backup-recovery, display, security, privacy, system, retirement, about), `/settings/profile-settings`, `/under-maintenance` | corresponding pages in `src/pages/` | protected |
+| `*` | NotFound (inside MainLayout when logged in) | protected |
+
+Guards: `routes/protectedroute.jsx` and `publicroute.jsx` call `getMe()` (`GET /api/auth/me`, 10 s cache). Statuses: `checking` → nothing; `guest`/`ok` redirects per guard; `offline` (transport failure) renders `OfflineSessionGuard` instead of deauthing. Protected routes establish the audit actor (`setActor(email)`).
+
+## State management
+
+Plain React contexts — no state library. Both `src/context/` (mounted in MainLayout) and `src/contexts/RefreshContext.jsx` (mounted in App) exist:
+
+- `context/AccountContext.jsx` — profile via `getAccount()` with localStorage fallback; `reload()` after saves.
+- `context/ThemeContext.jsx` — 6 themes on `<html data-theme>`; persisted **server-side** (`/api/account/preferences`), not localStorage.
+- `context/SecurityPasscodeContext.jsx` — passcode app-lock state, inactivity auto-lock timer (default 5 min, 1–120 clamp), `locked` intentionally not persisted (refresh starts locked).
+- `contexts/RefreshContext.jsx` — refresh bus: pages `useRegisterRefresh(key, fn)`; 60 s poll (overridable via `VITE_REFRESH_INTERVAL_MS`), paused on hidden tab.
+
+## API communication
+
+- All HTTP through `src/api/*` (12 modules, one per backend area); each builds `API_URL` from `VITE_API_URL` (default `/api`).
+- Underneath: `utils/logger.js` `apiFetch` (credentials include, `X-Request-Id`, `X-Actor` on mutations, redacted logging) + `utils/fetchWithTimeout.js` (20 s abort, `code:'TIMEOUT'`). **Never call raw `fetch`.**
+- Vite dev proxy: `/api` → `VITE_API_PROXY_TARGET` (default `http://localhost:5000`), `host: true`, strict port 5173.
+
+## Component organization
+
+`src/components/` (~84 files) reuses existing primitives — check these before writing new UI:
+
+- Tables/rows/toolbars: `EmployeeTable`, `EmployeeRow`, `ContractofServiceTable`, `ServiceRecordTable`, `EditableRow`, `BulkActionBar`.
+- Modals: `ConfirmDialog` (+ `useConfirmCountdown` 3 s gate), `ArchiveConfirmDialog`, `HistoryCleanupDialog`, `TrashCleanupDialog`, `ManageContractModal`, `CertificateModal`, `COSCertificateModal`, `ExportPreviewModal`.
+- Form fields: `FormFields.jsx` (`Field`, `ComboField`), `DatePicker` (custom), `SexRadio`, `SecurityPasscodeField`.
+- Selects: `SelectDropdown`, `FilterDropdown`, `SortDropdown`, `DropdownCard`.
+- Feedback: `ToastHost` (global, via `utils/toast.js`), `EmptyState`, `LoadStateMessage`, `PageLoader`, `AutoRefreshIndicator`, `DraftStatusIndicator`.
+- Security/layout: `SecurityPasscode*`, `OfflineSessionGuard`, `Navbar`, `Sidebar`, `ProfileHeader/ProfileTabs`.
+- Notifications: `components/NotificationCenter.jsx`-adjacent shared UI — `hooks/useNotifications.js` (state + per-user lifecycle + cross-consumer sync), `components/NotificationItem.jsx` (row + three-dot menu), `pages/NotificationCenterPage.jsx` (settings subpage at `/settings/notifications`), `utils/notificationCenter.js` (tab filter + click-through routing), `utils/notificationIcons.js`. No permanent delete; archived rows live in the Archived tab.
+
+## State, forms and validation
+
+- Forms: `FormFields.jsx` + `utils/validation.js` — `validateForm(formData, context)` → `{fields, isValid}`, `buildPayload()` (trim/normalize TIN), `mapServerFieldErrors()` (snake_case → camelCase), `focusFirstError()`. Required set per context lives in `validation.js`.
+- Draft autosave: `hooks/useDraft.js` (per user/ form, localStorage, 800 ms debounce, purge on submit/logout). Destructive confirmations get `ConfirmDialog` + countdown.
+- Philippine "today": `hooks/usePhilippineToday.js` (no date-fns dependency — the project has no date library).
+
+## Styling
+
+Plain CSS (no Tailwind): `styles/global.css` imports 47 `styles/components/*.css`, 18 `styles/pages/*.css`, 1 layout css; theming via `[data-theme]` (6 themes; support in `utils/lightSurface.js`). Follow the one-CSS-file-per-component convention; avoid inline styles except tiny overrides.
+
+## Export and document generation (frontend-only)
+
+- PDF from DOTr letterhead templates in `public/templates/` via pdf-lib (`generateCOE`, `generateCOS`, `exportTemplatePDF`, `serviceRecordForm`, `mergePDF`), jsPDF for non-template docs, SheetJS `xlsx` + `jszip` for spreadsheets. Components: `ExportMenu`, `ExportPreviewModal`, `RecordListExportButton`.
+- Adding a backend export endpoint would be a new feature decision, not a like-for-like refactor.
+
+## Reusable utilities and hooks
+
+`src/utils/` (50 files) — highlights: `date.js`/`dateInput.js`, `tableSort.js`, `employeeSelection.js`, `securityPasscode.js`, `recoveryEmail.js`, `dashboardReport.js`, `xlsxPreview.js`, `submitLock.js`, `drafts.js`. `src/hooks/`: `useDraft`, `useConfirmCountdown`, `usePhilippineToday`. Search these before writing parallel logic.
+
+## Testing
+
+- `npm test` → `node --test "tests/**/*.test.mjs"` (48 files, plain ESM importing `../src/...`, framework-less `node:test` + `node:assert/strict`).
+- Typical assertions: pure utils (dates, filters, exports/import serialization), computed certificate/PDF geometry, and even CSS-sensitive layout via source-string checks.
+- **Known pre-existing failure:** `tests/tinValidation.test.mjs` (TIN message drift vs `utils/validation.js`/`tin.js`). Fixing it is a normal code task, but report it as pre-existing if you didn't touch it.
+- Scratch files: `frontend/tests/tmp_*` and `src/App.jsx.bak` exist in the worktree; don't copy them as patterns.
