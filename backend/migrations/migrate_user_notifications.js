@@ -13,7 +13,7 @@
 //
 // Run: node migrate_user_notifications.js
 
-const { pool } = require('./config/db');
+const { pool } = require('../config/db');
 
 async function tableExists(conn, table) {
   const [rows] = await conn.query(

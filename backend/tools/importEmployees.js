@@ -26,7 +26,7 @@ const fs = require('fs');
 const path = require('path');
 
 const XLSX = require('xlsx');
-const { pool } = require('./config/db');
+const { pool } = require('../config/db');
 
 const FILE = path.join(__dirname, 'Plantilla_data.xlsx');
 const DRY_RUN = process.argv.includes('--dry-run');

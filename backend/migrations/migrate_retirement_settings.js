@@ -1,4 +1,4 @@
-const { pool } = require('./config/db');
+const { pool } = require('../config/db');
 
 // Migration: retirement_settings — single-row configuration for the mandatory
 // retirement auto-archive job. The job reads these values at the start of every

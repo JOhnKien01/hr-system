@@ -1380,6 +1380,7 @@ export default function PromoteForm({
           <form
             className="promote-form"
             onSubmit={handleSubmit}
+            autoComplete="off"
           >
 
             {/* =================================================

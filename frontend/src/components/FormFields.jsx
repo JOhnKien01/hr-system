@@ -6,13 +6,13 @@ import "../styles/components/Addform.css";
 // Reusable labeled input — accepts an optional `error` message and `wrapperStyle`
 // to control this field's width/flex within a form-row. Pass `required` to
 // mark the field with a red asterisk in the floating label.
-export function Field({ label, error, wrapperStyle, required, ...props }) {
+export function Field({ label, error, wrapperStyle, required, autoComplete = "off", ...props }) {
   return (
     <label
       className={`field${error ? " field-invalid" : ""}`}
       style={wrapperStyle}
     >
-      <input {...props} placeholder=" " />
+      <input {...props} autoComplete={autoComplete} placeholder=" " />
       <span className="field-label">
         {label}
         {required && <span className="required-mark"> *</span>}

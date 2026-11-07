@@ -11,7 +11,7 @@
 
 ## Migration and rollback procedures
 
-- **Mechanism:** each `backend/migrate_*.js` is a standalone, self-terminating Node script run manually (`node migrate_X.js`). **There is no runner and no tracking table** — idempotency is achieved by pre-checking `information_schema` (tables/columns/statistics) or `CREATE TABLE IF NOT EXISTS`, then `ALTER TABLE ... ADD COLUMN` guarded by the same checks. Follow exactly that pattern for any schema change; keep historical migrations untouched.
+- **Mechanism:** each `backend/migrations/migrate_*.js` is a standalone, self-terminating Node script run manually (`node migrations/migrate_X.js` from the `backend/` directory). **There is no runner and no tracking table** — idempotency is achieved by pre-checking `information_schema` (tables/columns/statistics) or `CREATE TABLE IF NOT EXISTS`, then `ALTER TABLE ... ADD COLUMN` guarded by the same checks. Follow exactly that pattern for any schema change; keep historical migrations untouched.
 - **Rollback:** none automated. A rollback = a new migration script reverting the change; destructive reverts need explicit user authorization.
 
 ## Schema overview
