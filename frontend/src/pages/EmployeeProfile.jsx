@@ -1675,6 +1675,7 @@ const [promoting, setPromoting] = useState(false);
                       <span className="editable-name-label">First Name</span>
                       <input
                         name="first_name"
+                        autoComplete="off"
                         value={personalDraft.first_name}
                         onChange={(e) =>
                           setPersonalDraft((p) => ({ ...p, first_name: e.target.value }))
@@ -1686,6 +1687,7 @@ const [promoting, setPromoting] = useState(false);
                       <span className="editable-name-label">Middle Name</span>
                       <input
                         name="middle_name"
+                        autoComplete="off"
                         value={personalDraft.middle_name}
                         onChange={(e) =>
                           setPersonalDraft((p) => ({ ...p, middle_name: e.target.value }))
@@ -1697,6 +1699,7 @@ const [promoting, setPromoting] = useState(false);
                       <span className="editable-name-label">Last Name</span>
                       <input
                         name="last_name"
+                        autoComplete="off"
                         value={personalDraft.last_name}
                         onChange={(e) =>
                           setPersonalDraft((p) => ({ ...p, last_name: e.target.value }))

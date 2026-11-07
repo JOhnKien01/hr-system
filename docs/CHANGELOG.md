@@ -2,6 +2,20 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-11-07 — Browser autofill suppression in HRIS forms
+
+- **Module:** frontend only — `components/Addform.jsx`, `components/ContractServiceAddForm.jsx`, `components/AddServiceRecordForm.jsx`, `components/Promote.jsx`, `components/FormFields.jsx`, `components/DatePicker.jsx`, `pages/EmployeeProfile.jsx`.
+- **Summary:** Added `autocomplete="off"` to personnel/modal form inputs where browser autofill suggestions are unwanted (personal names, email, contact number, residential address, date of birth). Auth/login/password forms untouched. Reused the shared `Field` component's new `autoComplete` prop (default `"off"`) so all combo fields inherit it; the `DatePicker` text input got `autoComplete="off"`. No styling, validation, layout, or behavior changes.
+- **Files:** frontend form components listed above.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-07 — Backend root folder organization
+
+- **Module:** backend only. No application/runtime behavior changed.
+- **Summary:** Moved the 10 `migrate_*.js` scripts into `backend/migrations/` (updated their `./config/db` require to `../config/db`) and the one-off import/inspect scripts plus their xlsx data files into `backend/tools/` (updated relative requires/paths). Removed scratch/temp files (`schema_tmp.js`, `tmp_notif_sample.js`) and the stray `server.log` (moved to `logs/` / dropped). `backend/` root now contains only app entry points, config, and standard module folders.
+- **Files:** `backend/migrations/*`, `backend/tools/*`, `docs/DATABASE_GUIDE.md` (run command updated to `node migrations/migrate_X.js`).
+- **Database changes:** none. **Breaking changes:** migration scripts are now invoked as `node migrations/migrate_X.js` instead of `node migrate_X.js`.
+
 ## 2026-11-07 — Employee advanced filter panel: eliminate position flicker
 
 - **Module:** frontend only — `components/EmployeeToolbar.jsx`.
