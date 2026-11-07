@@ -131,6 +131,16 @@ export default function EmployeeProfile() {
 
   const navigate = useNavigate();
   const location = useLocation();
+  // Preserve the Employees list URL (with filters) when returning from a profile.
+  // Prefer router state, then the URL, then sessionStorage fallback.
+  let listReturnTo = location.state?.returnTo;
+  if (!listReturnTo) {
+    try {
+      listReturnTo = sessionStorage.getItem("employees:listUrl") || "/employees";
+    } catch {
+      listReturnTo = "/employees";
+    }
+  }
 
   // =========================================================
   // TAB STATE
@@ -946,7 +956,7 @@ const [promoting, setPromoting] = useState(false);
       setShowDeleteConfirm(false);
 
       showSuccess("Employee moved to the Trash Bin.", { key: "employee-delete" });
-      navigate("/employees");
+      navigate(listReturnTo);
     } catch {
       showError("Could not move the employee to the Trash Bin. Please try again.", {
         key: "employee-delete",
@@ -979,7 +989,7 @@ const [promoting, setPromoting] = useState(false);
       showSuccess("Employee moved to the Archive.", {
         key: "employee-archive",
       });
-      navigate("/employees");
+      navigate(listReturnTo);
     } catch (err) {
       // Display the failure inside the confirm dialog (no browser-native
       // popups) and keep it open so the user can retry. No browser-native
@@ -1134,7 +1144,7 @@ const [promoting, setPromoting] = useState(false);
     // The employee doesn't exist (or was deleted) — render the
     // app's 404 page instead of a bare error message.
     if (error?.status === 404) {
-      return <NotFound backTo="/employees" backLabel="Back to Employees" />;
+      return <NotFound backTo={listReturnTo} backLabel="Back to Employees" />;
     }
 
     return (
@@ -1513,7 +1523,7 @@ const [promoting, setPromoting] = useState(false);
       : null;
   const isHistorical = Boolean(historicalState);
   const historicalBackTo =
-    historicalState === "trashed" ? "/trash-bin" : historicalState === "archived" ? "/archive" : "/employees";
+    historicalState === "trashed" ? "/trash-bin" : historicalState === "archived" ? "/archive" : listReturnTo;
   const historicalBackLabel =
     historicalState === "trashed"
       ? "Back to Trash Bin"

@@ -10,6 +10,7 @@ import ResetPassword from "../pages/ResetPassword";
 import ProfileSetting from "../pages/ProfileSetting";
 import SettingsPage from "../pages/SettingsPage";
 import SettingsComingSoon from "../pages/SettingsComingSoon";
+import NotificationCenterPage from "../pages/NotificationCenterPage";
 import SettingsSecurity from "../pages/SettingsSecurity";
 import SettingsAbout from "../pages/SettingsAbout";
 import SettingsRetirement from "../pages/SettingsRetirement";
@@ -125,6 +126,12 @@ export const router = createBrowserRouter([
             element: <History />,
           },
 
+          // NOTIFICATION CENTER (dedicated page, not a Settings category)
+          {
+            path: "/notifications",
+            element: <NotificationCenterPage />,
+          },
+
           // SETTINGS — centralized settings page with a left-side category
           // navigation and a right-side content area. Nested routes keep
           // browser refresh and back/forward working for every category.
@@ -171,16 +178,6 @@ export const router = createBrowserRouter([
               {
                 path: "retirement",
                 element: <SettingsRetirement />,
-              },
-              {
-                path: "notifications",
-                element: (
-                  <SettingsComingSoon
-                    title="Notifications"
-                    description="Notification preferences and automated notification configuration will be available here in a future update."
-                    items={["Notification Preferences", "Automated Notifications", "Reminder Configuration", "Notification Delivery Settings"]}
-                  />
-                ),
               },
               {
                 path: "about",

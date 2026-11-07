@@ -1,214 +1,86 @@
 # Human Resource Information System (HRIS)
 
-### Department of Transportation (DOTr)
+Web-based employee information management for the **Department of Transportation (DOTr)** — official and contract personnel records, service history, contract lifecycle, certificates, retirement monitoring, and audit trail. Deployed on an office LAN, developed by the DOTr OJT team.
 
-![Node.js](https://img.shields.io/badge/Node.js-20.x-green)
-![React](https://img.shields.io/badge/React-19.x-61DAFB)
-![MySQL](https://img.shields.io/badge/MySQL-8.x-blue)
-![License](https://img.shields.io/badge/License-Educational-lightgrey)
+Backend: Node.js + Express 5 · Frontend: React 19 + Vite · Database: MySQL 8
 
----
+## Features
 
-# Overview
+- **Employee management** — CRUD for official (plantilla-based) and Contract of Service (COS/JO) personnel, bulk creation, search/filter/sort.
+- **Service records** — append-only history: appointments, promotions, step increments, suspensions (earliest-record protection enforced).
+- **Record lifecycle** — archive → trash → purge, with bulk operations and historical profile views.
+- **Contracts** — profile, renewal/non-renewal decisions, append-only contract periods, server-side separation automation.
+- **Certificates** — COE/COS generation from DOTr letterhead PDF templates, stored history with authenticated downloads.
+- **Retirement monitoring** — mandatory-retirement automation + optional-retirement heads-ups; configurable settings page.
+- **Notifications & maintenance** — birthday, suspension-end, contract-end notifications; centralized maintenance service with execution records.
+- **Account security** — email verification by PIN, password reset, login-email change, per-user security passcode app-lock, MySQL-backed sessions.
+- **Audit trail** — History page merging personnel audit logs and system logs, with scoped purge.
+- **Exports** — PDF/XLSX/CSV generated client-side from DOTr letterhead templates.
+- 6 UI themes, dashboard with charts and organizational-unit overview.
 
-The **Human Resource Information System (HRIS)** is a web-based application developed for the **Department of Transportation (DOTr)** to simplify and modernize employee information management.
+## Technology stack
 
-The system provides a centralized platform for managing employee records through complete **Create, Read, Update, and Delete (CRUD)** operations. It aims to replace manual record-keeping with a secure, organized, and efficient digital solution that improves data accessibility, accuracy, and administrative productivity.
+| Layer | Technology |
+| --- | --- |
+| Frontend | React 19, react-router-dom 7, Vite 8, lucide-react, chart.js, pdf-lib/jsPDF/SheetJS (client-side exports), plain CSS (6 themes) |
+| Backend | Node.js 20+, Express 5, express-session + passport (MySQL session store), bcryptjs, express-validator, express-rate-limit, nodemailer, mysql2 |
+| Database | MySQL 8 (local office server or Aiven remote) |
 
-This project is developed using a modern full-stack architecture consisting of **React** for the frontend, **Node.js** for the backend, and **MySQL** as the relational database management system.
-
----
-
-# Project Objectives
-
-The primary objectives of this project are:
-
-* Develop a centralized employee information management system.
-* Digitize employee records for easier access and maintenance.
-* Improve the efficiency of HR administrative processes.
-* Minimize data redundancy and human errors.
-* Provide secure storage for employee information.
-* Create a scalable foundation for future HR modules.
-
----
-
-# Features
-
-### Employee Management
-
-* Add new employee records
-* View employee information
-* Update employee details
-* Delete employee records
-* Search employees
-* Employee profile management
-
-### Data Management
-
-* Centralized MySQL database
-* Organized employee information
-* Fast data retrieval
-* Data validation
-* Secure database transactions
-
-### User Interface
-
-* Responsive web application
-* Modern React interface
-* User-friendly navigation
-* Easy-to-use forms
-* Dynamic data tables
-
----
-
-# Technology Stack
-
-## Frontend
-
-* React.js
-* JavaScript (ES6+)
-* HTML5
-* CSS3
-
-## Backend
-
-* Node.js
-* Express.js
-
-## Database
-
-* MySQL 8.x
-
----
-
-# System Architecture
+## Project structure
 
 ```
-                 Client
-                   │
-             React Frontend
-                   │
-          REST API (Express.js)
-                   │
-             Node.js Backend
-                   │
-              MySQL Database
+hr-system-1/
+├── backend/                 Express API (CommonJS)
+│   ├── server.js            Entry point: env, DB check, hourly schedulers
+│   ├── app.js               Express assembly (CORS, session, routes, error handler)
+│   ├── config/db.js         mysql2 pool (timezone-pinned, instrumented)
+│   ├── middleware/          auth (router + guards), validators, validate, requestLogger
+│   ├── routes/              employee, lookup, activity log, account, passcode, certificates, notifications
+│   ├── controllers/         Business logic and SQL
+│   ├── services/            hrMaintenanceService (central sweep)
+│   ├── utils/               Jobs, mailer, logging, archiving, session store, guards
+│   ├── migrate_*.js         Standalone idempotent migration scripts (run with node)
+│   ├── scripts/             Operational scripts (resetData ⚠️ destructive, batchSeed, helpers)
+│   └── tests/               Standalone Node test scripts (~26 files)
+├── frontend/                React SPA (ESM)
+│   ├── src/routes/          Route map + protected/public guards
+│   ├── src/pages/           23 page components
+│   ├── src/components/      ~84 reusable components (incl. organizational-unit/)
+│   ├── src/api/             12 API modules over apiFetch
+│   ├── src/context(s)/      Account, Theme, SecurityPasscode, Refresh contexts
+│   ├── src/utils/           50 shared utilities (validation, dates, exports, doc generation)
+│   ├── src/hooks/           useDraft, useConfirmCountdown, usePhilippineToday
+│   ├── src/styles/          Plain CSS per component/page
+│   └── tests/               48 node:test ESM test files
+└── docs/                    Architecture, guides, and audit documents (see below)
 ```
 
----
+## Installation
 
-# Project Structure
-
-```
-hr_system/
-│
-├── backend/
-│   ├── public/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── services/
-│   │   ├── hooks/
-│   │   └── App.js
-│   │
-│   └── package.json
-│
-├── frontend/
-│   ├── components/
-│   ├── pages/
-│   ├── routes/
-│   ├── middleware/
-│   ├── config/
-│   ├── database/
-│   ├── app.js
-│   └── package.json
-│
-├── README.md
-└── .gitignore
-```
-
----
-
-# Database
-
-The system uses **MySQL** as its primary database for storing employee information.
-
-Example employee fields include:
-
-* Employee ID
-* First Name
-* Last Name
-* Middle Name
-* Job Position
-* Department
-* Employment Status
-* Email Address
-* Contact Number
-* Date of Appointment
-* Qualification
-* TIN Number
-
-[Open Interactive Database Diagram](./docs/hrism_diagram.svg)
-
----
-
-# CRUD Operations
-
-The application supports full employee management:
-
-| Operation | Description                  |
-| --------- | ---------------------------- |
-| Create    | Add new employee information |
-| Read      | View employee records        |
-| Update    | Modify employee details      |
-| Delete    | Remove employee records      |
-
----
-
-# Installation
-
-## Prerequisites
-
-Make sure the following software is installed:
-
-* Node.js
-* MySQL 8.x
-* npm
-
----
-
-## Clone the Repository
+Prerequisites: Node.js 20+, npm, MySQL 8.
 
 ```bash
-git clone https://github.com/yourusername/hris.git
-cd hris
-```
+git clone <repository-url>
+cd hr-system-1
 
----
+# Backend dependencies
+cd backend
+npm install
 
-## Install Backend Dependencies
-
-```bash
-cd server
+# Frontend dependencies
+cd ../frontend
 npm install
 ```
 
----
+## Environment configuration
 
-## Install Frontend Dependencies
+Copy the template and fill it in — real env files are **never** committed:
 
 ```bash
-cd ../client
-npm install
+cp backend/.env.example backend/.env.local
 ```
 
----
-
-## Configure Environment Variables
-
-Copy `backend/.env.example` to `backend/.env.local` and fill in the values for
-your machine and network. `.env.local` holds real credentials and stays out of
-version control.
+`backend/.env.local` (loaded relative to `backend/`:)
 
 ```env
 PORT=5000
@@ -219,165 +91,105 @@ DB_NAME=hris
 DB_USER=root
 DB_PASSWORD=yourpassword
 
+# Mandatory — the server refuses to start without it
 SESSION_SECRET=<openssl rand -hex 32>
 
-# The FRONTEND origin password-reset links point at
-APP_BASE_URL=http://localhost:5173
-APP_ALLOWED_ORIGINS=http://localhost:5173
-
+APP_FRONTEND_PORT=5173          # optional APP_* overrides: see README notes below
 EMAIL_HOST=smtp.gmail.com
 EMAIL_PORT=465
 EMAIL_USER=your.address@gmail.com
-EMAIL_APP_PASSWORD=<16-char Gmail App Password>
+EMAIL_APP_PASSWORD=<16-char Gmail app password>
 ```
 
-### The application address on a local network
+- **LAN reset links:** nothing to configure for a plain LAN setup — the backend auto-detects the host address (`utils/lanAddress.js`, `utils/appUrl.js`). Overrides: `APP_LAN_ADDRESS`, `APP_BASE_URL`, `APP_ALLOWED_ORIGINS`, `APP_RESET_PATH`.
+- **Remote MySQL (Aiven):** set `DB_SSL_CA` to the CA certificate path or use `backend/.env.aiven` via `ENV_FILE`.
+- **Frontend → backend:** `frontend/.env` `VITE_API_PROXY_TARGET=http://<backend-host>:5000` (default `http://localhost:5000`).
+- Optional logging/network knobs: `LOG_LEVEL`, `LOG_FORMAT`, `LOG_FILE`, `CORS_ORIGINS`, `SESSION_COOKIE_SECURE`, `FORCE_PUBLIC_DNS`, per-job `*_INTERVAL_MS`.
+- Full variable list actually consumed by the code: [docs/BACKEND_GUIDE.md](docs/BACKEND_GUIDE.md), [docs/SECURITY_RULES.md](docs/SECURITY_RULES.md).
 
-The HR system runs on a local network, and a password-reset link has to point
-at an address the recipient's browser can actually open. **Nothing has to be
-configured for a normal LAN setup**: the backend detects the address other
-devices use to reach the machine it runs on (the interface its own traffic
-routes through — not a loopback, virtual or link-local adapter) and builds the
-link from it, so moving the app to another computer or another network needs
-no change at all.
+## Database setup and migrations
 
-These settings override that detection when needed:
-
-| Setting | What it is |
-| --- | --- |
-| `APP_LAN_ADDRESS` | The LAN host (IP or hostname) that serves the frontend — pins the address. |
-| `APP_BASE_URL` | A full frontend origin, e.g. `http://hris-office.local:5173` or `https://hris.example.gov` — use for a hostname or a hosted deployment. |
-| `APP_FRONTEND_PORT` | The port the frontend is served on (default `5173`). |
-| `APP_RESET_PATH` | The frontend route the reset link opens (default `/reset-password`). |
-| `APP_ALLOWED_ORIGINS` | Optional, comma-separated: other frontend origins the **same** application is reachable under. |
-
-**Moving the server to another network:** nothing to do — the link follows the
-new address. To pin an address anyway, set `APP_LAN_ADDRESS` (or
-`APP_BASE_URL`) in `backend/.env.local` and restart the backend.
-
-**Opening the app from another device:** the frontend may suggest the origin
-it is running on when a reset is requested, so a colleague working from their
-own machine receives a link that opens on *their* device. The suggestion is
-only used when it is on the allow-list (the detected LAN origins, the
-configured base URL, or `APP_ALLOWED_ORIGINS`); anything else falls back to
-the detected address, so a reset link can never be pointed at an address the
-deployment does not serve. Loopback is never trusted — a `localhost` link
-would not open on another device.
-
-**Which side of the app each URL points at**
-
-* The reset link points at the **frontend** (`/reset-password?token=…`), never
-  at the API origin — the reset page is served by the frontend, and the token
-  is validated by the API that the frontend calls.
-* The **frontend → backend** direction is configured separately, in
-  `frontend/.env`: `VITE_API_PROXY_TARGET` tells the Vite dev server where the
-  backend lives (default `http://localhost:5000`). A colleague running their
-  own frontend sets it to the backend host's LAN address.
-
-**LAN access and firewall**
-
-* The Vite dev server already listens on all interfaces (`host: true` in
-  `frontend/vite.config.js`) and the Express server on `0.0.0.0`, so both are
-  reachable on the LAN.
-* Allow the frontend port (5173 by default) and the API port (5000) in the
-  host's firewall for the local network profile only.
-* A private LAN address is **not** reachable from the public internet — that
-  is a router/NAT concern, and nothing in the application changes that. A
-  recipient outside the network needs a VPN, or a publicly hosted reset page.
-
----
-
-## Run the Backend
+1. Create the database from your `DB_NAME` (e.g. `hris`). The `users`, `audit_log`, `system_log`, plantilla and lookup tables predate this repository — an existing office database is expected. [Unverified: no in-repo script bootstraps them.]
+2. Apply the in-repo migrations (each is standalone and idempotent — safe to re-run):
 
 ```bash
 cd backend
-npm start
+node migrate_user_preferences.js
+node migrate_security_passcode.js
+node migrate_organizational_units.js
+node migrate_notifications.js
+node migrate_retirement_settings.js
+node migrate_mandatory_retirement.js
+node migrate_contract_service_record.js
+node migrate_audit_history.js
 ```
 
-or
+(`hris_sessions` is created automatically by the session store on first run; note that no in-repo migration creates `pending_email_changes` used by the login-email change flow.)
 
-```bash
-npm run dev
-```
+3. Optional helpers: `npm run seed` (additive synthetic employees via the real API; `seed:dry` to preview) — writes to the real database.
 
----
+## Development and execution commands
 
-## Run the Frontend
+| Command | What it does |
+| --- | --- |
+| `cd backend && npm run dev` | Backend with nodemon (http://localhost:5000) |
+| `cd backend && npm start` | Backend without reload |
+| `cd frontend && npm run dev` | Vite dev server (http://localhost:5173, LAN-accessible) |
+| `cd frontend && npm run build` | Production build (`vite build`) |
+| `cd frontend && npm run lint` | ESLint |
+| `cd frontend && npm test` | Frontend node:test suite |
+| `node tests/<file>.test.js` (in `backend/`) | Run one backend test file |
+| `npm run seed` / `seed:dry` | Additive synthetic employee data |
+| `npm run reset` / `reset:all` / `reset:dry` | ⚠️ **Deletes all personnel data** — confirm each run |
 
-```bash
-cd frontend
-npm run dev
-```
+Application address: frontend at `http://localhost:5173` (matches API origins via the Vite `/api` proxy to `:5000`). LAN portrait: see the reset-link section above.
 
-The application will typically be available at:
+## Testing
 
-```
-http://localhost:5173
-```
+- **Frontend:** `npm test` — 48 `node:test` ESM files in `frontend/tests/`, importing `src/` modules directly. Known pre-existing failure: `tinValidation.test.mjs` (TIN rule drift vs `src/utils/validation.js`).
+- **Backend:** ~26 standalone scripts in `backend/tests/` run individually (`node tests/<file>.test.js`); integration files need a configured database; `auth.e2e.js` exercises the full register→PIN→verify→login flow including an in-file SMTP sink.
+- New code ships with a focused test in the matching style.
 
----
+## Important development considerations
 
-# Future Enhancements
+- **Philippine time everywhere** — the DB session is pinned to `+08:00`; DATE columns arrive as strings. Don't introduce JS `Date`-based conversions of business dates.
+- **Soft deletes** — archive/trash before purge; history records are append-only (close and append, never overwrite).
+- **Server-side validation is the trust boundary** — frontend validation is convenience.
+- No role-based authorization exists; permission enforcement is structural (`requireSession` + rate limiters + passcode/password rechecks).
+- Database schema changes go through an idempotent `backend/migrate_*.js` script.
 
-The HRIS is designed to support future improvements, including:
+## Documentation
 
-* User authentication and authorization
-* Role-based access control
-* Employee attendance management
-* Leave management
-* Performance evaluation
-* File and document management
-* Dashboard analytics
-* Audit logs
-* Email notifications
-* Report generation
-* Employee self-service portal
+| Document | Content |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) | Operating rules for AI coding agents (entry point) |
+| [docs/AI_GUIDEBOOK.md](docs/AI_GUIDEBOOK.md) | Central operating manual for AI agents |
+| [docs/CODING_CONVENTIONS.md](docs/CODING_CONVENTIONS.md) | Naming, file organization, reusable patterns |
+| [docs/decisions/README.md](docs/decisions/README.md) | Architecture Decision Records |
+| [docs/PROJECT_KNOWLEDGE.md](docs/PROJECT_KNOWLEDGE.md) | Knowledge log (findings, known bugs, workarounds) |
+| [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) | Current status snapshot |
+| [docs/TASK_TRACKER.md](docs/TASK_TRACKER.md) | Task statuses |
+| [docs/CHANGELOG.md](docs/CHANGELOG.md) | Implementation history |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture, modules, data flow |
+| [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md) | Schema, migrations, integrity, destructive operations |
+| [docs/BACKEND_GUIDE.md](docs/BACKEND_GUIDE.md) | API routes, validation, error conventions |
+| [docs/FRONTEND_GUIDE.md](docs/FRONTEND_GUIDE.md) | Routing, state, API layer, forms, testing |
+| [docs/SECURITY_RULES.md](docs/SECURITY_RULES.md) | Auth, secrets, database safety |
+| [docs/WORKFLOW.md](docs/WORKFLOW.md) | Required task workflow for AI agents |
+| [docs/superpowers/specs/](docs/superpowers/specs/) | Design specs (e.g. certificate history delete) |
 
----
+*(The former `docs/hrism_diagram.svg` database diagram was removed from the working tree; it remains recoverable from git history.)*
+| [docs/login-email-change-contract.md](docs/login-email-change-contract.md) | Login-email change frontend/backend contract |
+| [AUDIT_REPORT.md](AUDIT_REPORT.md) | End-to-end functional audit (2026-10-08; several findings may predate current fixes — treat as historical) |
+| [docs/superpowers/specs/](docs/superpowers/specs/) | Design specs (e.g. certificate history delete) |
 
-# Security
+## Development team
 
-The application follows standard security practices, including:
+Developed for the Department of Transportation (DOTr) OJT program.
 
-* Input validation
-* Server-side validation
-* SQL injection prevention
-* Password encryption (for future authentication)
-* Environment variable protection
-* Secure API communication
-
----
-
-# Development Team
-
-This project was developed as part of **Department of Transportation (DOTr)** requirement for OJT.
-
-**Developers**
-
-* John Kien Pilar (Frontend Developer)
-* Jeric Cris Omilig (Backend Developer)
-
----
-
-# License
-
-This project is intended for educational and institutional purposes. Unauthorized commercial use is prohibited unless permitted by the project owners.
+- John Kien Pilar (Frontend)
+- Jerick Chris Omilig (Backend)
 
 ---
 
-# Acknowledgements
-
-Special thanks to:
-
-* Department of Transportation (DOTr)
-* Faculty advisers
-* Open-source community
-* Node.js Community
-* React Community
-* MySQL Community
-
----
-
-## Project Summary
-
-The **Human Resource Information System (HRIS)** is a full-stack web application developed to streamline employee information management within the Department of Transportation (DOTr). By leveraging **React**, **Node.js**, **Express.js**, and **MySQL**, the system delivers a reliable, scalable, and user-friendly platform for maintaining employee records through efficient CRUD operations. The project establishes a strong foundation for future expansion into a comprehensive HR management solution, supporting the organization's ongoing digital transformation initiatives.
+Intended for educational and institutional purposes; unauthorized commercial use is prohibited without project-owner permission.

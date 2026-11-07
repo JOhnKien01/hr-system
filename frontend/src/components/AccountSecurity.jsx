@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   Mail,
-  MailCheck,
   Lock,
   KeyRound,
   Check,
@@ -15,12 +14,9 @@ import {
 } from "lucide-react";
 
 import { changePassword } from "../api/accountApi";
-import { requestLoginEmailChange } from "../api/loginEmailApi";
 import { useAccount } from "../context/account";
 
 import "../styles/pages/Settings.css";
-
-const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const PASSWORD_RULES = [
   { key: "length", label: "8 Chars", test: (value) => value.length >= 8 },
@@ -57,13 +53,6 @@ export default function AccountSecurity() {
   const [changePasswordErrors, setChangePasswordErrors] = useState({});
   const [changePasswordProcessing, setChangePasswordProcessing] = useState(false);
   const [changePasswordSaved, setChangePasswordSaved] = useState(false);
-
-  const [changeEmailOpen, setChangeEmailOpen] = useState(false);
-  const [changeEmailNew, setChangeEmailNew] = useState("");
-  const [changeEmailConfirm, setChangeEmailConfirm] = useState("");
-  const [changeEmailErrors, setChangeEmailErrors] = useState({});
-  const [changeEmailProcessing, setChangeEmailProcessing] = useState(false);
-  const [changeEmailPending, setChangeEmailPending] = useState("");
 
   const passwordChecks = checkPassword(changePasswordNew);
   const passwordScore = passwordChecks.filter((rule) => rule.met).length;
@@ -155,84 +144,6 @@ export default function AccountSecurity() {
     }
   };
 
-  const openChangeEmail = () => {
-    setChangeEmailErrors({});
-    setChangeEmailProcessing(false);
-    setChangeEmailPending("");
-    setChangeEmailNew("");
-    setChangeEmailConfirm("");
-    setChangeEmailOpen(true);
-  };
-
-  const resetChangeEmailFields = () => {
-    setChangeEmailNew("");
-    setChangeEmailConfirm("");
-  };
-
-  const closeChangeEmail = () => {
-    if (changeEmailProcessing) return;
-    setChangeEmailOpen(false);
-    setChangeEmailErrors({});
-    resetChangeEmailFields();
-  };
-
-  const handleChangeEmailField = (field) => (event) => {
-    const { value } = event.target;
-    if (field === "newEmail") setChangeEmailNew(value);
-    if (field === "confirm") setChangeEmailConfirm(value);
-    setChangeEmailErrors((previous) => ({ ...previous, [field]: undefined, general: undefined }));
-  };
-
-  const handleChangeEmailSubmit = async (event) => {
-    event.preventDefault();
-    if (changeEmailProcessing) return;
-
-    const next = changeEmailNew.trim();
-    const current = currentEmail.trim();
-    const errors = {};
-    if (!next) {
-      errors.newEmail = "Enter the new email address.";
-    } else if (!EMAIL_FORMAT.test(next)) {
-      errors.newEmail = "Enter a valid email address.";
-    } else if (next.toLowerCase() === current.toLowerCase()) {
-      errors.newEmail = "That is already your login email.";
-    }
-    if (!changeEmailConfirm.trim()) {
-      errors.confirm = "Confirm the new email address.";
-    } else if (next && changeEmailConfirm.trim().toLowerCase() !== next.toLowerCase()) {
-      errors.confirm = "The email addresses do not match.";
-    }
-    setChangeEmailErrors(errors);
-    if (Object.keys(errors).length > 0) return;
-
-    setChangeEmailProcessing(true);
-    try {
-      const result = await requestLoginEmailChange({ newEmail: next });
-      setChangeEmailProcessing(false);
-      setChangeEmailOpen(false);
-      resetChangeEmailFields();
-      setChangeEmailPending(result.pendingEmail || next);
-      setTimeout(() => setChangeEmailPending(""), 9000);
-    } catch (err) {
-      setChangeEmailProcessing(false);
-      if (err.code === "missing_endpoint") {
-        setChangeEmailErrors({
-          general: "Changing your login email is not yet supported.",
-        });
-      } else if (err.code === "auth_error") {
-        setChangeEmailErrors({
-          general: err.message || "Your session has expired. Please sign in again.",
-        });
-      } else if (err.code === "conflict") {
-        setChangeEmailErrors({ newEmail: err.message || "That email address is already in use." });
-      } else {
-        setChangeEmailErrors({
-          general: err.message || "Couldn't request the email change. Please try again.",
-        });
-      }
-    }
-  };
-
   return (
     <>
       <section className="settings-security-section">
@@ -248,22 +159,17 @@ export default function AccountSecurity() {
             </span>
             <div className="settings-security-row-text">
               <h4>Login Email</h4>
-              <p>{currentEmail || "No email on file"}</p>
-              <div className="settings-security-badge-row">
+              <div className="settings-security-email-line">
+                <span className="settings-security-email-address">
+                  {currentEmail || "No email on file"}
+                </span>
                 <span className="settings-security-badge">
-                  <CheckCircle size={12} />
-                  Verified sign-in address
+                  <CheckCircle size={12} aria-hidden="true" />
+                  Verified
                 </span>
               </div>
+              <p>Your verified email address is used for account identification and HRIS sign-in.</p>
             </div>
-            <button
-              type="button"
-              className="settings-security-outline-btn"
-              onClick={openChangeEmail}
-            >
-              <Mail size={14} />
-              Change Login Email
-            </button>
           </div>
 
           <div className="settings-security-row">
@@ -289,13 +195,6 @@ export default function AccountSecurity() {
           <span className="settings-security-inline-success" role="status">
             <CheckCircle size={14} />
             Password updated
-          </span>
-        )}
-
-        {changeEmailPending && (
-          <span className="settings-security-pending" role="status">
-            <MailCheck size={14} />
-            Verification requested for {changeEmailPending}. Your login email stays unchanged until you confirm it.
           </span>
         )}
       </section>
@@ -471,119 +370,6 @@ export default function AccountSecurity() {
                     <>
                       <CheckCircle size={16} />
                       Update Password
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
-
-      {changeEmailOpen && (
-        <div className="profile-modal-backdrop" onMouseDown={closeChangeEmail}>
-          <section
-            className="profile-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="change-email-title"
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <div className="profile-modal-header">
-              <div className="profile-modal-title-row">
-                <span className="profile-modal-icon">
-                  <Mail size={18} />
-                </span>
-                <h2 id="change-email-title">Change Login Email</h2>
-              </div>
-              <button
-                type="button"
-                className="profile-modal-close"
-                aria-label="Close dialog"
-                onClick={closeChangeEmail}
-                disabled={changeEmailProcessing}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <p className="profile-modal-description">
-              Your login email is the address you sign in with. We will send a verification link to the new address before it replaces{" "}
-              <strong>{currentEmail || "your current email"}</strong>.
-            </p>
-
-            <form onSubmit={handleChangeEmailSubmit} noValidate>
-              <div className="profile-modal-body">
-                <div className="profile-form-group">
-                  <label htmlFor="changeNewEmail">New Email Address</label>
-                  <div className={`profile-input-wrapper${changeEmailErrors.newEmail ? " is-invalid" : ""}`}>
-                    <Mail size={16} className="profile-input-icon" />
-                    <input
-                      id="changeNewEmail"
-                      type="email"
-                      value={changeEmailNew}
-                      onChange={handleChangeEmailField("newEmail")}
-                      placeholder="Enter the new email address"
-                      autoComplete="email"
-                      autoFocus
-                      disabled={changeEmailProcessing}
-                    />
-                  </div>
-                  {changeEmailErrors.newEmail && (
-                    <span className="profile-field-error">{changeEmailErrors.newEmail}</span>
-                  )}
-                </div>
-
-                <div className="profile-form-group">
-                  <label htmlFor="changeConfirmEmail">Confirm New Email Address</label>
-                  <div className={`profile-input-wrapper${changeEmailErrors.confirm ? " is-invalid" : ""}`}>
-                    <Mail size={16} className="profile-input-icon" />
-                    <input
-                      id="changeConfirmEmail"
-                      type="email"
-                      value={changeEmailConfirm}
-                      onChange={handleChangeEmailField("confirm")}
-                      placeholder="Re-enter the new email address"
-                      autoComplete="email"
-                      disabled={changeEmailProcessing}
-                    />
-                  </div>
-                  {changeEmailErrors.confirm && (
-                    <span className="profile-field-error">{changeEmailErrors.confirm}</span>
-                  )}
-                </div>
-              </div>
-
-              {changeEmailErrors.general && (
-                <div className="profile-modal-error" role="alert">
-                  <AlertCircle size={15} />
-                  {changeEmailErrors.general}
-                </div>
-              )}
-
-              <p className="profile-modal-notice">
-                Your login email does not change until the new address is verified and you confirm the change.
-              </p>
-
-              <div className="profile-modal-actions">
-                <button
-                  type="button"
-                  className="profile-cancel-btn"
-                  onClick={closeChangeEmail}
-                  disabled={changeEmailProcessing}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="profile-save-btn" disabled={changeEmailProcessing}>
-                  {changeEmailProcessing ? (
-                    <>
-                      <Loader2 size={16} className="profile-spin" />
-                      Requesting…
-                    </>
-                  ) : (
-                    <>
-                      <MailCheck size={16} />
-                      Request Email Change
                     </>
                   )}
                 </button>

@@ -83,7 +83,6 @@ export default function SettingsSecurity() {
   const [formError, setFormError] = useState("");
   const [fieldError, setFieldError] = useState("");
   const [success, setSuccess] = useState("");
-  const [recoveryOpen, setRecoveryOpen] = useState(false);
   // A null draft means "follow the saved settings". The page is mounted before
   // the passcode provider finishes loading, so drafts initialized once from the
   // defaults would stay stale and overwrite the real saved values. Deriving
@@ -91,7 +90,7 @@ export default function SettingsSecurity() {
   // while a non-null draft preserves unsaved edits.
   const [lockDraft, setLockDraft] = useState(null);
   const [customMinutesDraft, setCustomMinutesDraft] = useState(null);
-  const [lockSaveMessage, setLockSaveMessage] = useState("");
+  const [lockSaveFailed, setLockSaveFailed] = useState(false);
   const [lockSaving, setLockSaving] = useState(false);
   const [passcodeSaving, setPasscodeSaving] = useState(false);
   const lockEnabledDraft = lockDraft?.enabled ?? automaticLockEnabled;
@@ -149,18 +148,18 @@ export default function SettingsSecurity() {
   const handleQuickChoice = (minutes) => {
     setLockDraft({ enabled: lockEnabledDraft, minutes });
     setCustomMinutesDraft(null);
-    setLockSaveMessage("");
+    setLockSaveFailed(false);
   };
 
   const handleAutomaticLockToggle = () => {
     setLockDraft({ enabled: !lockEnabledDraft, minutes: lockMinutesDraft });
-    setLockSaveMessage("");
+    setLockSaveFailed(false);
   };
 
   const handleCustomMinutesChange = (event) => {
     const raw = event.target.value;
     setCustomMinutesDraft(raw);
-    setLockSaveMessage("");
+    setLockSaveFailed(false);
 
     const parsed = Number(raw);
     if (raw.trim() && Number.isFinite(parsed) && parsed >= 1 && parsed <= MAX_AUTO_LOCK_MINUTES) {
@@ -179,7 +178,7 @@ export default function SettingsSecurity() {
   const handleSaveAutomaticLockSettings = async () => {
     if (!isAutomaticLockDirty || lockSaving) return;
 
-    setLockSaveMessage("");
+    setLockSaveFailed(false);
     setLockSaving(true);
     const saved = await saveAutomaticLockSettings({
       enabled: lockEnabledDraft,
@@ -192,13 +191,9 @@ export default function SettingsSecurity() {
       // reflects exactly what was stored (including server-side rounding).
       setLockDraft(null);
       setCustomMinutesDraft(null);
+    } else {
+      setLockSaveFailed(true);
     }
-
-    setLockSaveMessage(
-      saved
-        ? "Application Lock Settings saved."
-        : "Could not save the Application Lock Settings. Please try again.",
-    );
   };
 
   const requirementChecks = securityPasscodeChecks(next);
@@ -265,20 +260,7 @@ export default function SettingsSecurity() {
               <LockKeyhole size={16} aria-hidden="true" />
               Change Security Passcode
             </button>
-            <button
-              type="button"
-              className="settings-security-secondary-btn"
-              onClick={() => setRecoveryOpen((open) => !open)}
-            >
-              Forgot Security Passcode?
-            </button>
           </div>
-
-          {recoveryOpen && (
-            <div className="settings-security-inline-note" role="status">
-              Secure Security Passcode recovery will be available in a future implementation. The current prototype cannot recover or verify a forgotten passcode.
-            </div>
-          )}
         </section>
       </div>
 
@@ -369,34 +351,23 @@ export default function SettingsSecurity() {
           </div>
         </fieldset>
 
-        {lockSaveMessage && (
-          <p
-            className={
-              lockSaveMessage === "Application Lock Settings saved."
-                ? "settings-security-inline-success"
-                : "settings-security-inline-error"
-            }
-            role="status"
-          >
-            {lockSaveMessage}
-          </p>
-        )}
-
         <div className="settings-security-save-row">
           <div>
-            <div className="settings-preview-label">Confirmation</div>
+            <div className="settings-preview-label">Settings</div>
             <div className="settings-preview-hint">
-              Changes apply only after you save them.
+              Your changes will apply after saving.
             </div>
           </div>
           <SaveButton
             onClick={handleSaveAutomaticLockSettings}
             disabled={!isAutomaticLockDirty}
+            dirty={isAutomaticLockDirty}
             busy={lockSaving}
+            failed={lockSaveFailed}
             hintId="save-automatic-lock-hint"
-            showHint
+            showStatus
           >
-            Save Settings
+            Save Changes
           </SaveButton>
         </div>
       </section>
