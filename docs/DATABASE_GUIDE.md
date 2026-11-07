@@ -1,0 +1,91 @@
+# Database Guide
+
+> Verified against migration scripts, `config/db.js`, and controller SQL (2026-11-07). Read **before** any database-related change.
+
+- **Technology:** MySQL 8 (local office server by default; Aiven remote supported via `DB_SSL_CA`). Connection: `mysql2/promise` pool in `backend/config/db.js`.
+- **Naming/casing:** backend speaks snake_case column names; lookups reference integer IDs (FK columns `*_id`).
+
+## Timezone rules (Critical)
+
+- Every pool connection runs `SET time_zone = '+08:00'` on creation (`config/db.js`), and the pool pins `timezone: '+08:00'` so the wire always carries Philippine wall-clock values. `DATE` columns are returned as plain `YYYY-MM-DD` strings (`dateStrings: ['DATE']`) — no JS `Date` objects cross a query boundary. The app assumes Asia/Manila (UTC+8, no DST). **Never** bind a JS `Date` as a query parameter or convert business dates through local time. `testConnection()` loudly errors if the pin did not take.
+
+## Migration and rollback procedures
+
+- **Mechanism:** each `backend/migrate_*.js` is a standalone, self-terminating Node script run manually (`node migrate_X.js`). **There is no runner and no tracking table** — idempotency is achieved by pre-checking `information_schema` (tables/columns/statistics) or `CREATE TABLE IF NOT EXISTS`, then `ALTER TABLE ... ADD COLUMN` guarded by the same checks. Follow exactly that pattern for any schema change; keep historical migrations untouched.
+- **Rollback:** none automated. A rollback = a new migration script reverting the change; destructive reverts need explicit user authorization.
+
+## Schema overview
+
+Legend: FK = `FOREIGN KEY`; U = `UNIQUE`. The `users`, `audit_log`, `system_log`, lookup and plantilla tables predate the repo (they have **no in-repo creation migration**) — verify live columns before relying on one.
+
+### Personnel domain
+
+| Table | Responsibility | Notable structure |
+| --- | --- | --- |
+| `personnel` | One row per employee (official + contract) | Name, DOB, sex, citizenship, civil status, TIN, contact; `archived_at`, `trashed_at` soft-state; `mandatory_retirement_effective_date` (indexed) |
+| `official_employment` | Plantilla employment data for official staff | FK → personnel; references plantilla |
+| `contract_employment` | Contract employment (COS/JO) per employee | FK → personnel; type FK → `contract_employment_types` |
+| `contract_information` | Legacy/current contract period details | FK → contract employment |
+| `contract_service_record` | **Append-only** contract periods (created by `migrate_contract_service_record.js`, backfilled from `contract_information`) | FK → contract_employment **ON DELETE CASCADE**; FK → contract_employment_types |
+| `service_record` | Append-only service history (appointments, promotions, step-ups, mirrored suspension rows) | `separation_cause` closes a row; earliest row protected from delete |
+| `contact_information` | Per-personnel contact rows | FK → personnel |
+| `personnel_eligibility` | Civil-service eligibility entries | FK → personnel |
+| `personnel_suspension` | Suspensions (with mirrored service-record rows) | FK → personnel |
+| `plantilla_information` | Position items (SG, step budget) | FK `fk_plantilla_org_unit` → `organizational_units(id)` **ON DELETE SET NULL**; one active occupant per item enforced in code (`plantillaGuard`, FOR UPDATE lock + 409) |
+| `organizational_units` | Unit overview for dashboard | `unit_code` UNIQUE |
+| Lookup tables | `positions`, `operating_unit`, `place_assignment`, `area_types`, `position_level`, `ppa_attribution`, `employment_statuses`, `eligibility` | Managed generically by `POST/PUT/DELETE /api/lookups/:key` (`LOOKUP_CONFIG`) |
+
+### Platform domain
+
+| Table | Responsibility | Notable structure |
+| --- | --- | --- |
+| `users` | Accounts | email UNIQUE-ish, bcrypt `password_hash`, `role` (always `'user'`; **no RBAC enforcement anywhere**), status active; `preferences` JSON; passcode columns (`security_passcode_hash`, `automatic_lock_enabled`, `automatic_lock_minutes`); `email_verified` |
+| `hris_sessions` | express-session store (auto-created at runtime by `utils/sessionStore.js`) | `session_id` PK, `data` MEDIUMTEXT, `expires` DATETIME + index; 15-min sweeper |
+| `pending_email_changes` | One-time email-change tokens (**no migration in repo** — assumed pre-existing) | user_id, new_email, token_hash, expires_at, ON DUPLICATE KEY UPDATE |
+| `audit_log` | Personnel change history (native app-writes via `utils/auditLogger.js`) | personnel FK, module/action/severity helpers exported for the History page |
+| `system_log` | Client/system events (`POST /api/system-logs`, actor from session or `X-Actor`) | append-only |
+| `certificate_history` | Generated certificates: metadata + stored-file reference | FK → personnel **ON DELETE SET NULL** + `employee_name` snapshot; `reference_number` UNIQUE; `request_key` UNIQUE (idempotency key) |
+| `notifications` | Notification feed (shared event store) | `related_personnel_id` FK **SET NULL**, `dedup_key` UNIQUE, legacy `is_read`/`read_at` (unused since 2026-11; kept), indexes (created_at, is_read, type, related) |
+| `user_notifications` | Per-recipient notification state (Notification Center) | PK `user_notification_id`; UNIQUE `(notification_id, user_id)`; `read_at` (NULL = unread), `archived_at` (NULL = active); FKs `notification_id` → `notifications` ON DELETE CASCADE, `user_id` → `users` ON DELETE CASCADE; indexes `(user_id, archived_at, read_at)`, `(notification_id)`; backfilled one row per active user per notification by `migrate_user_notifications.js` |
+| `hr_maintenance_executions` / `hr_maintenance_execution_details` | Maintenance-run bookkeeping | `execution_id` VARCHAR PK; details FK CASCADE to executions, personnel FK SET NULL |
+| `retirement_settings` | Single-row config (enforced via `id TINYINT` + seed `ON DUPLICATE KEY UPDATE id=id`) | enabled, grace_period_days 0–30, execution_time, timezone, updated_by |
+
+## Entity relationships (verified FKs)
+
+```
+personnel ─┬─< official_employment
+           ├─< contract_employment ─< contract_information ─< contract_service_record
+           ├─< contact_information
+           ├─< personnel_eligibility
+           ├─< personnel_suspension
+           ├─< service_record
+           └─< certificate_history (SET NULL, name snapshot kept)
+plantilla_information >── organizational_units (SET NULL)
+notifications >── personnel (SET NULL)
+user_notifications >── notifications (CASCADE), users (CASCADE)
+hr_maintenance_execution_details >── hr_maintenance_executions (CASCADE), personnel (SET NULL)
+```
+
+## Constraints, indexes, triggers
+
+- FK behaviors in use: `CASCADE` (contract service records + maintenance details), `SET NULL` (unattributed references), default `RESTRICT` elsewhere. **No triggers or stored procedures are defined in the repo.** [Unverified whether the live DB carries any historically.]
+- Indexes added by migrations: `notifications` (created_at, is_read, type, related_personnel_id), `user_notifications` (uq (notification_id, user_id), (user_id, archived_at, read_at), (notification_id)), `hr_maintenance_execution_details` (3), `certificate_history` (personnel_id, generated_at), personnel mandatory-retirement date, 2 keys on `contract_service_record` (per employment; FK column), `hris_sessions.expires`, home-grown UNIQUEs listed above.
+
+## Historical record handling (Critical)
+
+- Service records, contract periods, audit/system logs and certificate history are **append-only**: promotions/step-ups/suspensions *close* the previous record (set `separation_cause` + `date_to`) and append a new row. Never UPDATE the identity/period history of a closed business record, and never hard-DELETE closed history.
+- Delete semantics are layered: `archived_at` → `trashed_at` → hard purge (`recordStateController`). Purge is a real DELETE (FK-safe child-first); only users with explicit confirmation reach it, and certificate deletes additionally re-verify the account password (`verifySessionPassword`).
+- Notifications are never deleted by users: archiving sets `user_notifications.archived_at` for that recipient only; the shared `notifications` row and every other recipient's state are untouched. `notifications.is_read`/`read_at` are legacy (unused) — read state now lives in `user_notifications.read_at`.
+
+## Data integrity rules
+
+- `plantillaGuard.js`: one active official per plantilla item, enforced with a `SELECT ... FOR UPDATE` inside the caller's transaction + 409 `PlantillaConflictError`. Archived/trashed/deleted personnel never occupy an item.
+- Duplicate protection relies on DB UNIQUEs + code checks: duplicate TIN → 409 `DuplicateTinError`; email uniqueness; `dedup_key` prevents re-notifications; `request_key` makes certificate generation idempotent; email-verification PIN attempts capped (`email_attempts` ≥ 5 → 429).
+- Mirroring: suspension create/update/remove writes a matching service-record mirror row (cause contains "suspen" method); `scripts/reconcileSuspensionMirrors.js` repairs drift.
+- Query reads: parameterized statements everywhere; transactions for any multi-write operation with rollback on error.
+
+## Destructive operations (Critical — require explicit authorization)
+
+- `backend/scripts/resetData.js` / `npm run reset[|:all|:dry]` — deletes all rows child-first in one transaction (`service_record`, `official_employment`, `contract_service_record`, `contract_employment`, `contract_information`, `contact_information`, `personnel_eligibility`, `personnel_suspension`, `personnel`, `audit_log`), preserving reference/config tables; does **not** touch users, notifications, certificates, sessions. **Never run without explicit user approval.**
+- `migrate_remove_export_logs.js` — destructive by design (drops removed `export_log*` tables). Do not add similar drop-scripts without approval.
+- `batchSeed.js` is additive-only (posts through the real bulk API with `--dry-run` support); seed data still writes to the **real** database — use `seed:dry` or explicit authorization first.

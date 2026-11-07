@@ -1,71 +1,34 @@
 /* ==========================================
-   BACKUP & RECOVERY
-========================================== */
-.page-shell {
-    width: 100%;
-    padding: 20px 24px;
-    box-sizing: border-box;
-}
+   BACKUP & RESTORE (settings → backup-recovery)
 
-/* ==========================================
-   PAGE HEADER
+   Renders inside the SettingsPage shell
+   (.page-shell.settings-page → .settings-content), as one
+   .settings-content-card like the other settings subpages.
+   Everything below uses the global theme tokens.
 ========================================== */
+
+/* ── Page header ───────────────────────────
+   Title/description left, primary action right.
+   The CTA reuses .settings-save-btn (Settings.css). */
 
 .backup-page-header {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 16px;
+    gap: 16px;
+    margin-bottom: 18px;
 }
 
-.backup-page-header .page-title {
-    margin-bottom: 4px;
+.backup-page-header .settings-content-title {
+    margin-bottom: 2px;
 }
 
-.backup-page-header .page-description {
-    margin: 0;
+.backup-page-header .settings-content-description {
+    font-size: 13px;
 }
-
-/* ==========================================
-   CREATE BUTTON
-========================================== */
 
 .backup-create-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-
-    padding: 10px 20px;
-
-    border: 1px solid var(--primary-color);
-    border-radius: 20px;
-
-    background: var(--primary-color);
-    color: var(--on-accent);
-
-    font-family: var(--font-family-base);
-    font-size: 14px;
-    font-weight: 500;
-    white-space: nowrap;
-    cursor: pointer;
-
-    transition:
-        background 0.2s ease,
-        border-color 0.2s ease,
-        box-shadow 0.2s ease,
-        transform 0.2s ease,
-        opacity 0.2s ease;
-}
-
-.backup-create-btn:hover:not(:disabled) {
-    background: var(--primary-hover);
-    border-color: var(--primary-hover);
-    box-shadow: 0 5px 12px rgba(24, 95, 165, 0.25);
-}
-
-.backup-create-btn:active:not(:disabled) {
-    transform: scale(0.97);
+    flex-shrink: 0;
 }
 
 .backup-create-btn:disabled {
@@ -73,141 +36,128 @@
     cursor: not-allowed;
 }
 
-/* ==========================================
-   STATS ROW
-========================================== */
+/* ── Backup overview ───────────────────────
+   One cohesive strip instead of floating pills.
+   Quiet tertiary background; values carry the weight. */
 
-.backup-stats-row {
+.backup-overview {
     display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 16px;
-}
-
-.backup-stat-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-
-    padding: 7px 14px;
+    align-items: stretch;
 
     border: 1px solid var(--border-color);
-    border-radius: 999px;
+    border-radius: 10px;
     background: var(--bg-secondary);
 
-    font-family: var(--font-family-base);
-    font-size: 12px;
+    margin-bottom: 16px;
+
+    overflow: hidden;
 }
 
-.backup-stat-label {
-    color: var(--text-muted);
-    font-weight: 600;
-}
-
-.backup-stat-value {
-    color: var(--text-primary);
-    font-weight: 800;
-}
-
-/* ==========================================
-   CARD GRID
-========================================== */
-
-.backup-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
-    gap: 20px;
-    width: 100%;
-}
-
-/* ==========================================
-   CARD
-========================================== */
-
-.backup-card {
-    display: flex;
-    flex-direction: column;
+.backup-overview-item {
+    flex: 1;
     min-width: 0;
 
-    background: var(--bg-secondary);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+
+    padding: 12px 18px;
+}
+
+/* Dividers between items; the first has none. */
+.backup-overview-item + .backup-overview-item {
+    border-left: 1px solid var(--border-light);
+}
+
+.backup-overview-label {
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.backup-overview-value {
+    color: var(--text-primary);
+    font-size: 16px;
+    font-weight: var(--font-weight-bold, 700);
+    line-height: 1.25;
+}
+
+/* ── Sections ──────────────────────────────
+   Backup management is the primary section (full bordered
+   panel). Restore logs are the secondary section (lighter
+   treatment, no heavy border). Both sit in one column. */
+
+.backup-section {
     border: 1px solid var(--border-color);
-    border-radius: 14px;
+    border-radius: 12px;
+    background: var(--bg-secondary);
 
     overflow: hidden;
 
     transition:
         background 0.3s ease,
-        border-color 0.3s ease,
-        box-shadow 0.3s ease;
+        border-color 0.3s ease;
 }
 
-.backup-card:hover {
-    box-shadow: var(--card-shadow);
+.backup-section + .backup-section {
+    margin-top: 16px;
 }
 
-/* ==========================================
-   CARD HEADER (icon + title + action)
-========================================== */
+.backup-section-secondary {
+    border-color: var(--border-light);
+    background: transparent;
+}
 
-.backup-card-header {
+.backup-section-header {
     display: flex;
     align-items: center;
-    gap: 14px;
+    justify-content: space-between;
+    gap: 12px;
 
-    padding: 18px 20px;
+    padding: 14px 18px;
 
     border-bottom: 1px solid var(--border-color);
 }
 
-.backup-card-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-
-    background: var(--primary-light);
-    color: var(--primary-color);
-
-    flex-shrink: 0;
+.backup-section-secondary .backup-section-header {
+    border-bottom-color: var(--border-light);
+    padding-bottom: 12px;
 }
 
-.backup-card-heading {
-    flex: 1;
-    min-width: 0;
-}
-
-.backup-card-heading h3 {
+.backup-section-heading h3 {
     margin: 0 0 2px 0;
     color: var(--text-primary);
-    font-size: var(--font-size-card-title);
-    font-weight: var(--font-weight-semibold);
+    font-size: 15px;
+    font-weight: var(--font-weight-semibold, 600);
     line-height: 1.3;
 }
 
-.backup-card-heading p {
+.backup-section-heading p {
     margin: 0;
     color: var(--text-muted);
     font-size: 12px;
 }
 
-/* ==========================================
-   ICON BUTTON (refresh)
-========================================== */
+/* Secondary section header gets slightly smaller type. */
+.backup-section-secondary .backup-section-heading h3 {
+    font-size: 14px;
+}
+
+/* ── Refresh icon button ─────────────────── */
 
 .backup-icon-btn {
     display: flex;
     align-items: center;
     justify-content: center;
 
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     padding: 0;
 
     border: none;
-    border-radius: 9px;
+    border-radius: 8px;
     background: transparent;
 
     color: var(--text-secondary);
@@ -234,13 +184,9 @@
     to   { transform: rotate(360deg); }
 }
 
-/* ==========================================
-   TABLE
-========================================== */
+/* ── Tables ──────────────────────────────── */
 
 .backup-table-wrapper {
-    flex: 1;
-    min-height: 0;
     width: 100%;
     overflow-x: auto;
 }
@@ -252,7 +198,7 @@
 }
 
 .backup-table th {
-    padding: 12px 16px;
+    padding: 10px 16px;
 
     background: var(--bg-tertiary);
     color: var(--text-secondary);
@@ -268,7 +214,7 @@
 }
 
 .backup-table td {
-    padding: 13px 16px;
+    padding: 11px 16px;
 
     color: var(--text-primary);
     font-size: 13px;
@@ -277,6 +223,12 @@
     white-space: nowrap;
 
     border-top: 1px solid var(--border-light);
+}
+
+.backup-section-secondary .backup-table td {
+    font-size: 12.5px;
+    padding-top: 9px;
+    padding-bottom: 9px;
 }
 
 .backup-table tbody tr:first-child td {
@@ -296,9 +248,17 @@
     color: var(--text-primary) !important;
 }
 
-/* ==========================================
-   STATUS PILLS
-========================================== */
+/* Numeric column and the trailing action column align right. */
+.backup-col-num {
+    text-align: right !important;
+}
+
+.backup-col-actions {
+    text-align: right;
+    width: 84px;
+}
+
+/* ── Status pills ────────────────────────── */
 
 .status-pill {
     display: inline-flex;
@@ -318,13 +278,12 @@
     color: var(--success-color);
 }
 
-/* ==========================================
-   ROW ACTIONS
-========================================== */
+/* ── Row actions ─────────────────────────── */
 
 .backup-actions {
     display: inline-flex;
-    gap: 6px;
+    justify-content: flex-end;
+    gap: 4px;
 }
 
 .backup-action-btn {
@@ -341,16 +300,18 @@
     background: transparent;
     cursor: pointer;
 
-    opacity: 0;
+    /* Resting visibility keeps actions discoverable on touch and
+       keyboard; hover raises them to full strength. */
+    opacity: 0.7;
 
     transition:
         opacity 0.15s ease,
         background 0.15s ease,
-        color 0.15s ease,
-        transform 0.15s ease;
+        color 0.15s ease;
 }
 
 .backup-table tbody tr:hover .backup-action-btn,
+.backup-action-btn:hover,
 .backup-action-btn:focus-visible {
     opacity: 1;
 }
@@ -362,7 +323,6 @@
 .backup-action-btn.restore:hover {
     background: var(--primary-light);
     color: var(--primary-hover);
-    transform: translateY(-1px);
 }
 
 .backup-action-btn.delete {
@@ -371,17 +331,10 @@
 
 .backup-action-btn.delete:hover {
     background: var(--danger-bg);
-    color: var(--danger-color);
-    transform: translateY(-1px);
+    color: var(--danger-hover);
 }
 
-.backup-action-btn:active {
-    transform: scale(0.92);
-}
-
-/* ==========================================
-   EMPTY STATE
-========================================== */
+/* ── Empty states ────────────────────────── */
 
 /* The <td> must stay display:table-cell, so the centered empty
    state lives on the child component (EmptyState). */
@@ -390,19 +343,19 @@
     white-space: normal !important;
 }
 
-/* ==========================================
-   RESPONSIVE
-========================================== */
-
-@media (max-width: 900px) {
-
-    .backup-grid {
-        grid-template-columns: 1fr;
-    }
-
+/* Compact, balanced empty block for the secondary section —
+   no oversized container. */
+.backup-restore-empty {
+    padding: 18px 18px 22px;
 }
 
-@media (max-width: 600px) {
+.backup-restore-empty .empty-state {
+    padding: 6px 0;
+}
+
+/* ── Responsive ──────────────────────────── */
+
+@media (max-width: 700px) {
 
     .backup-page-header {
         flex-direction: column;
@@ -411,14 +364,24 @@
 
     .backup-create-btn {
         justify-content: center;
+        width: 100%;
     }
 
-    .backup-grid {
-        gap: 16px;
+    .backup-overview {
+        flex-direction: column;
     }
 
-    .backup-card-header {
-        padding: 14px 16px;
+    .backup-overview-item {
+        padding: 10px 16px;
+    }
+
+    .backup-overview-item + .backup-overview-item {
+        border-left: none;
+        border-top: 1px solid var(--border-light);
+    }
+
+    .backup-section-header {
+        padding: 12px 14px;
     }
 
     .backup-table th,

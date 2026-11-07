@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
@@ -147,29 +148,51 @@ export default function EmployeesPage() {
   // STATE
   // ==========================================
 
+  const [, setSearchParams] = useSearchParams();
+
+  // Read initial filter state from the URL so it survives navigation to a
+  // record's profile and back (browser Back restores the query string).
+  // Fall back to sessionStorage for cases where the query string is dropped
+  // during client-side navigation.
+  let initialSearch = "";
+  try {
+    if (typeof window !== "undefined" && !window.location.search) {
+      const stored = sessionStorage.getItem("employees:listUrl");
+      if (stored && stored.includes("?")) {
+        initialSearch = stored.split("?")[1];
+      }
+    } else if (typeof window !== "undefined") {
+      initialSearch = window.location.search.replace(/^\?/, "");
+    }
+  } catch {
+    /* ignore */
+  }
+  const initialParams = new URLSearchParams(initialSearch);
+
+  const readList = (key) => {
+    const v = initialParams.get(key);
+    return v ? v.split(",").filter(Boolean) : [];
+  };
+
   const [isOpen, setIsOpen] = useState(false);
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialParams.get("q") || "");
 
-  const [operatingUnit, setOperatingUnit] = useState([]);
-  const [status, setStatus] = useState([]);
-  const [placeOfAssignment, setPlaceOfAssignment] = useState([]);
-  const [sex, setSex] = useState([]);
-  const [suspension, setSuspension] = useState([]);
+  const [operatingUnit, setOperatingUnit] = useState(() => readList("operatingUnit"));
+  const [status, setStatus] = useState(() => readList("status"));
+  const [placeOfAssignment, setPlaceOfAssignment] = useState(() => readList("placeOfAssignment"));
+  const [sex, setSex] = useState(() => readList("sex"));
+  const [suspension, setSuspension] = useState(() => readList("suspension"));
 
-  const [serviceRecord, setServiceRecord] = useState([]);
+  const [serviceRecord, setServiceRecord] = useState(() => readList("serviceRecord"));
 
-  // "Date Added" filter: sort (newest/oldest) and/or time buckets based on
-  // the employee's origin appointment date (the closest thing to an add date).
-  // The DB has no created_at column, so employee_id is also used as a proxy
-  // for insertion order when sorting.
-  const [dateAdded, setDateAdded] = useState([]);
+  const [dateAdded, setDateAdded] = useState(() => readList("dateAdded"));
 
-  // Column sorting: key of the active column (null = backend default
-  // order: surname, then given name) + "asc" | "desc" direction.
-  const [sortConfig, setSortConfig] = useState({
-    key: null,
-    direction: "asc",
+  const [sortConfig, setSortConfig] = useState(() => {
+    const s = initialParams.get("sort");
+    if (!s) return { key: null, direction: "asc" };
+    const [key, direction] = s.split(":");
+    return { key: key || null, direction: direction === "desc" ? "desc" : "asc" };
   });
 
   const [employees, setEmployees] = useState([]);
@@ -177,6 +200,31 @@ export default function EmployeesPage() {
   const [loading, setLoading] = useState(true);
 
   const [error, setError] = useState(null);
+
+  // Sync filter state -> URL so it survives navigation to a profile and back.
+  // Uses replace to avoid polluting browser history on every keystroke.
+  // Also stash the full list URL in sessionStorage as a fallback for cases
+  // where the query string is dropped during client-side navigation.
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (search) params.set("q", search);
+    if (operatingUnit.length) params.set("operatingUnit", operatingUnit.join(","));
+    if (status.length) params.set("status", status.join(","));
+    if (placeOfAssignment.length) params.set("placeOfAssignment", placeOfAssignment.join(","));
+    if (sex.length) params.set("sex", sex.join(","));
+    if (suspension.length) params.set("suspension", suspension.join(","));
+    if (serviceRecord.length) params.set("serviceRecord", serviceRecord.join(","));
+    if (dateAdded.length) params.set("dateAdded", dateAdded.join(","));
+    if (sortConfig.key) params.set("sort", `${sortConfig.key}:${sortConfig.direction}`);
+    const searchStr = params.toString();
+    const url = searchStr ? `/employees?${searchStr}` : "/employees";
+    setSearchParams(params, { replace: true });
+    try {
+      sessionStorage.setItem("employees:listUrl", url);
+    } catch {
+      /* ignore */
+    }
+  }, [search, operatingUnit, status, placeOfAssignment, sex, suspension, serviceRecord, dateAdded, sortConfig, setSearchParams]);
 
   // Employee IDs currently being archived — lets the table/row disable or
   // gray itself out mid-request instead of the click feeling like a no-op.

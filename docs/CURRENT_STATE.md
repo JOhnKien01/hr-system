@@ -1,0 +1,45 @@
+# Current State
+
+> Status snapshot **replaced** (not appended) whenever project state materially changes. See the process rules: [AGENTS.md](../AGENTS.md) · [WORKFLOW.md](WORKFLOW.md). Findings ledger: [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md) · history: [CHANGELOG.md](CHANGELOG.md) · task statuses: [TASK_TRACKER.md](TASK_TRACKER.md).
+
+**As of: 2026-11-07**
+
+## Project status
+
+- Application: complete and functional core (personnel CRUD, contract lifecycle, service records, certificates, retirement automation, notifications, audit history, auth + passcode). LAN-deployed; two-app dev setup (Vite :5173 ⇄ Express :5000 ⇄ MySQL 8).
+- Documentation/AI governance: established (AGENTS.md + 8 guides under `docs/`, ADRs in `docs/decisions/`, `.opencode/` project config, docs-consistency checker at `docs/check-docs.mjs`).
+- No Electron/desktop packaging exists — the app is browser-served on a LAN. **[Verified: no electron/tauri in any package manifest.]**
+
+## Recently completed
+
+- 2026-11-07: **Notification Center redesign** (backend + frontend): per-recipient `user_notifications` table + idempotent migration (30 backfilled rows), per-user read/archive lifecycle endpoints (no permanent delete), redesigned bell dropdown + `/settings/notifications` center with All/Unread/Archived tabs. See [CHANGELOG.md](CHANGELOG.md).
+- 2026-11-07: **Backup & Restore page redesigned** (UX task): settings-shell pattern, overview strip, primary/secondary section hierarchy, restore confirm hardened, toast feedback. Mock-data placeholder preserved (real backend tracked as B-009). See [CHANGELOG.md](CHANGELOG.md).
+- 2026-11-07 (session 2): added `CURRENT_STATE.md`, `TASK_TRACKER.md`, `CODING_CONVENTIONS.md`, ADR system, docs-check automation, and mandatory governance rules (Git safety, dependency impact analysis, UI/UX consistency, no-assumptions, QA). See [CHANGELOG.md](CHANGELOG.md).
+- 2026-11-07 (session 1): full audit, README rewrite, AGENTS.md, guide set, `.opencode/` config (permissions, reviewer subagents, commands).
+
+## Known blockers
+
+- None reported. Backend integration tests and e2e auth tests need a configured `backend/.env.local` database + running server.
+
+## Outstanding issues (tracked as tasks in [TASK_TRACKER.md](TASK_TRACKER.md))
+
+- 🔴 `pending_email_changes` used by the login-email-change flow has **no in-repo migration** — breaks on a fresh environment.
+- 🟠 `notificationController` / `activityLogController` leak `err.message` in 500 bodies (inconsistent with the sanitized global handler).
+- 🟠 Backend `npm test` is an error stub; tests run manually (`node tests/<file>.test.js`).
+- 🟡 Frontend `npm test`: 20 pre-existing failing tests in 9 export/org-unit/TIN files (tracker B-010) — none in areas touched 2026-11-07 by agents.
+- 🟡 Dead code: `backend/controllers/authsController.js`, unrouted `deleteSuspension` export; scratch files (`frontend/tests/tmp_*`, `src/App.jsx.bak`, `backend/schema_tmp.js`, `server.log`, root `lint-out.txt`).
+
+## Known blockers
+
+- None reported. Backend integration tests and e2e auth tests need a configured `backend/.env.local` database + running server.
+
+## Relevant files for next work
+
+- Schema additions → new idempotent `backend/migrate_*.js` in the established pattern.
+- New endpoints → matching `backend/routes/*.js` + controller; the mapping caveat in [BACKEND_GUIDE.md](BACKEND_GUIDE.md) §Field casing.
+- AI config changes → `.opencode/` (committed) not root `opencode.json` (machine-local).
+
+## Important warnings
+
+- **Do not discard uncommitted user changes.** As of 2026-11-07 the working tree carries user edits in `frontend/src` (`AccountSecurity.jsx`, `Navbar.jsx`, `SaveButton.jsx`, `SettingsRetirement.jsx`, `SettingsSecurity.jsx`, `SecurityPasscode.css`, `Settings.css`) and deletions of `docs/*.svg/xlsx/csv` that predate the governance sessions — untouched by agents; confirm intent with the user before acting on them.
+- Destructive scripts exist: `backend/scripts/resetData.js` (`npm run reset*`) wipes personnel data — permission-gated to `ask`.

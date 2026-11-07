@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { Archive, Trash2, UserX, FileSignature, CheckSquare } from "lucide-react";
 
@@ -49,6 +49,7 @@ export default function EmployeeTable({
   const emptyIcon = isTrash ? Trash2 : isArchive ? Archive : UserX;
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Shared profile route: tag the list the context-menu "Open" comes from so
   // the sidebar keeps Archive / Trash Bin highlighted.
@@ -231,10 +232,19 @@ export default function EmployeeTable({
     setContextMenu(null);
 
 
+    let returnTo = `/employees${location.search || ""}`;
+    if (!location.search) {
+      try {
+        returnTo = sessionStorage.getItem("employees:listUrl") || "/employees";
+      } catch {
+        /* ignore */
+      }
+    }
     navigate(
       `/employee/${employeeId}${
         originSection ? `?from=${originSection}` : ""
-      }`
+      }`,
+      { state: { returnTo } },
     );
 
 };

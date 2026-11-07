@@ -1,0 +1,145 @@
+/* ==========================================
+   NOTIFICATION CENTER PAGE
+   Dedicated page at /notifications (not a
+   Settings category). Uses the app page shell.
+========================================== */
+
+.notification-center-page-shell {
+    width: 100%;
+    padding: 20px 24px;
+    box-sizing: border-box;
+}
+
+.notification-center-page {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.notification-center-page-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.notification-center-page-heading .page-title {
+    margin-bottom: 2px;
+}
+
+.notification-center-page-heading .page-description {
+    font-size: 13px;
+    margin: 0;
+}
+
+.notification-center-unread-count {
+    margin: 6px 0 0;
+    color: var(--primary-color);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.notification-center-page-actions {
+    flex-shrink: 0;
+}
+
+/* compact date filter row below the tabs */
+.notification-date-filter {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 0 0 14px;
+    border-bottom: 1px solid var(--border-color);
+    margin-bottom: 12px;
+}
+
+/* SelectDropdown renders a .coe-field; keep it compact and inline here. */
+.notification-date-filter .coe-field {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 120px;
+    position: relative;
+}
+
+.notification-date-filter .coe-field > label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin: 0;
+}
+
+.notification-date-filter .coe-select-panel {
+    max-width: 200px;
+    min-width: 120px;
+}
+
+.notification-date-filter-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.notification-date-filter-input {
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--input-border, var(--border-color));
+    border-radius: 8px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-family: var(--font-family, inherit);
+    outline: none;
+    box-sizing: border-box;
+}
+
+.notification-date-filter-input:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px var(--primary-light);
+}
+
+.notification-date-filter-sep {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.notification-date-filter-reset {
+    border: none;
+    background: transparent;
+    color: var(--primary-color);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+}
+
+.notification-date-filter-reset:hover {
+    background: var(--hover-bg);
+}
+
+.notification-list-page {
+    min-height: 240px;
+    max-height: 68vh;
+    padding: 12px 0 0;
+}
+
+@media (max-width: 700px) {
+    .notification-center-page-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .notification-center-page-actions {
+        display: flex;
+        justify-content: flex-end;
+    }
+    .notification-date-filter .coe-field {
+        min-width: 100%;
+    }
+    .notification-date-filter .coe-select-trigger {
+        min-width: 100%;
+    }
+}

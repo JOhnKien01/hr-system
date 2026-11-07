@@ -21,6 +21,7 @@ export default function SettingsRetirement() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [success, setSuccess] = useState("");
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const [enabled, setEnabled] = useState(true);
   const [grace, setGrace] = useState(0);
@@ -71,6 +72,7 @@ export default function SettingsRetirement() {
 
   const handleSave = async () => {
     setSaving(true);
+    setSaveFailed(false);
     setError("");
     setSuccess("");
     try {
@@ -95,6 +97,7 @@ export default function SettingsRetirement() {
       setSuccess("Retirement settings saved.");
       showSuccess("Retirement settings saved.");
     } catch (err) {
+      setSaveFailed(true);
       setError(err.message || "Could not save retirement settings.");
       showError(err.message || "Could not save retirement settings.");
     } finally {
@@ -153,7 +156,10 @@ export default function SettingsRetirement() {
               type="button"
               className={`settings-toggle ${enabled ? "settings-toggle-on" : "settings-toggle-off"}`}
               aria-pressed={enabled}
-              onClick={() => setEnabled((v) => !v)}
+              onClick={() => {
+                setSaveFailed(false);
+                setEnabled((v) => !v);
+              }}
             >
               <span className="settings-toggle-track">
                 <span className="settings-toggle-thumb" />
@@ -176,7 +182,10 @@ export default function SettingsRetirement() {
                 min={0}
                 max={365}
                 value={grace}
-                onChange={(e) => setGrace(Number(e.target.value))}
+                onChange={(e) => {
+                  setSaveFailed(false);
+                  setGrace(Number(e.target.value));
+                }}
                 className="settings-preview-input"
               />
               <span className="settings-preview-unit">Days</span>
@@ -198,7 +207,10 @@ export default function SettingsRetirement() {
             <input
               type="time"
               value={executionTime}
-              onChange={(e) => setExecutionTime(e.target.value)}
+              onChange={(e) => {
+                setSaveFailed(false);
+                setExecutionTime(e.target.value);
+              }}
               className="settings-preview-input"
             />
           </div>
@@ -206,7 +218,10 @@ export default function SettingsRetirement() {
             <label className="settings-preview-label">Time Zone</label>
             <select
               value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
+              onChange={(e) => {
+                setSaveFailed(false);
+                setTimezone(e.target.value);
+              }}
               className="settings-preview-input"
             >
               <option value="Asia/Manila">Asia/Manila (Philippine Time)</option>
@@ -221,18 +236,19 @@ export default function SettingsRetirement() {
 
       <div className="settings-retirement-save-row">
         <div>
-          <div className="settings-preview-label">Confirmation</div>
+          <div className="settings-preview-label">Settings</div>
           <div className="settings-preview-hint">
-            Changes apply only after you save them.
+            Your changes will apply after saving.
           </div>
         </div>
         <SaveButton
           onClick={handleSave}
           disabled={saving || !isDirty}
+          dirty={isDirty}
           busy={saving}
-          busyLabel="Saving…"
+          failed={saveFailed}
           hintId="save-retirement-hint"
-          showHint
+          showStatus
         >
           Save Changes
         </SaveButton>

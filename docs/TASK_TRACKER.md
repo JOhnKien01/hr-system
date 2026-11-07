@@ -1,0 +1,20 @@
+# Task Tracker
+
+> Meaningful development tasks and their statuses. New tasks enter the table with the owning agent/session; statuses are updated as work progresses (the `Phase 7` rule — update status in the same task that changes it). Do not list trivial edits.
+
+| Status | Task (id) | Area | Notes / links |
+| --- | --- | --- | --- |
+| Done | D-001 Documentation & AI governance system | infra | AGENTS.md + guides + `.opencode/` config + README rewrite (2026-11-07, session 1) |
+| Done | D-002 Governance extension: CURRENT_STATE/TASK_TRACKER/CODING_CONVENTIONS + ADRs + docs checker + new mandatory rules | infra | session 2, same date |
+| Open | B-001 Migration for `pending_email_changes` | database | 🔴 Login-email change breaks on fresh environments; write idempotent `backend/migrate_*.js` following the pattern (see [DATABASE_GUIDE.md](DATABASE_GUIDE.md)) |
+| Open | B-002 500-body `err.message` leaks | backend | `notificationController.js`, `activityLogController.js` → standardize on `{error: 'Internal server error'}` or shaped errors |
+| Open | B-003 Backend test runner | testing | Add real `test` script to `backend/package.json` (e.g. `node --test`); unit-style tests first, DB-dependent ones opt-in |
+| Open | B-009 Wire real backup/restore backend | backend/backend+frontend | The Backup & Restore page is a mock-driven placeholder (see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md) §1): needs API design, storage strategy, and restore procedures before any real data flows. Frontend was redesigned 2026-11-07 to accept such integration |
+| Open | B-010 Pre-existing frontend test failures (20) | frontend/tests | Files unrelated to current work: contractExport, dashboardReport, employeeListExport, exportPreview, fullDataPdf, fullDetailsServiceRecord, organizationalUnit* ×2, profileXLSX, tinValidation ×5. Likely drift from in-progress user edits (sort/name changes); fix per-file, never weaken assertions |
+| Open | B-004 TIN validation test drift | frontend | (part of B-010) `tests/tinValidation.test.mjs` vs `src/utils/validation.js`/`tin.js` — decide the rule (12 digits), fix whichever is stale |
+| Open | B-005 Dead-code cleanup | backend | Remove/resolve `controllers/authsController.js`, unrouted `deleteSuspension` export (needs owner approval — they are "existing features" until confirmed removable) |
+| Open | B-006 Workspace hygiene | repo | Scratch files: `frontend/tests/tmp_*`, `src/App.jsx.bak`, `backend/schema_tmp.js`, `backend/server.log`, root `lint-out.txt` |
+| Open | B-007 Verify step-8 ceiling & contract trash routes | backend | `[Unverified]` audit findings FAIL-001/F-005 from 2026-10-08; confirm against current code before fixing |
+| Open | B-008 Database diagram: reference removed from README after `docs/hrism_diagram.svg` was deleted in the working tree; decide whether to re-add the SVG from git history or confirm the deletion | docs | Deleted by user action, recoverable from git history |
+
+**Statuses:** `Open` · `In progress` · `Review` · `Blocked` · `Done`.

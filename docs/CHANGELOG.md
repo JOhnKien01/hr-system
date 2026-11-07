@@ -1,0 +1,51 @@
+# Implementation History (Changelog)
+
+> Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
+
+## 2026-11-07 — Employee advanced filter panel: eliminate position flicker
+
+- **Module:** frontend only — `components/EmployeeToolbar.jsx`.
+- **Summary:** The advanced filter panel was positioned in a `useEffect` that ran after paint, so it briefly appeared at its default position before jumping to the correct spot beside/below the Filter button. Switched the positioning effect to `useLayoutEffect` (runs synchronously before paint) and gated the panel render on `panelStyle` being computed, so it only appears once its final position is ready. No arbitrary timeouts or delayed rendering. Preserves existing alignment, dimensions, styling, and interaction.
+- **Files:** `frontend/src/components/EmployeeToolbar.jsx`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-07 — Employee list filter-state preservation (URL query params)
+
+- **Module:** frontend only — `pages/Employees.jsx`.
+- **Summary:** Synced the Employees list filters (search, operating unit, status, place of assignment, sex, suspension, service record, date added, sort) to URL query parameters via `useSearchParams`, so they survive navigation to `/employee/:id` and browser Back, and the list re-fetches fresh data on return. Uses `replace: true` to avoid history spam. Also passed the preserved list URL (`/employees?...`) through router state from `EmployeeTable` so the profile page's Back / post-delete / post-archive navigation returns to the exact filtered list. Pagination is not used on this page, so no page-size/page handling was added.
+- **Files:** `frontend/src/pages/Employees.jsx`.
+- **Database changes:** none. **Breaking changes:** none (URLs gain optional query params).
+
+## 2026-11-07 — Notification Center (per-recipient lifecycle)
+
+- **Module:** backend + frontend. Backend: `migrate_user_notifications.js`, `utils/notificationService.js`, `controllers/notificationController.js`, `routes/notificationRoutes.js`. Frontend: `api/notificationApi.js`, `hooks/useNotifications.js`, `components/NotificationItem.jsx` + `styles/components/NotificationItem.css`, `pages/NotificationCenterPage.jsx` + `styles/pages/NotificationCenter.css`, `Navbar.jsx` + `styles/components/Navbar.css`, `utils/notificationCenter.js`, `utils/notificationIcons.jsx`, `routes/index.jsx`, `pages/SettingsPage.jsx`.
+- **Summary:** Replaced the shared-feed, permanent-delete notification model with a per-recipient lifecycle. Added `user_notifications` (notification_id, user_id UNIQUE pair, read_at, archived_at, FKs ON DELETE CASCADE, indexes; backfilled 30 rows = 6 notifications × 5 active users) via idempotent `migrate_user_notifications.js`, which resolves `users.id`'s exact type from `information_schema` at runtime. `notifications` stays the shared event store; `is_read`/`read_at` are legacy/unused. `createNotification` keeps its INSERT column order (values[3] = description) and fans out recipient rows after a non-duplicate insert. New endpoints: GET `/notifications`, `/notifications/archived`, `/notifications/unread-count` (returns unread + archived), PUT `:id/read`, `:id/unread`, `:id/archive`, `:id/restore`, `PUT /mark-all-read` (active only). Removed `DELETE /notifications/:id` (permanently deleted a shared event for all users). All state ops are keyed on `req.user.id` from `requireSession`, with inline positive-int validation and 400/404 handling. UI: redesigned bell dropdown (title, description, time, read/unread distinction, category icon, three-dot action menu, link to full center) + dedicated Notification Center page at `/notifications` with All/Unread/Archived tabs and counts, per-item mark read/unread/archive/restore, mark-all-read, empty states. Archive preserves the read/unread state and never deletes the shared record. One user's archive never affects another recipient. Notifications are not a Settings category. Date filtering (All Time/Today/Yesterday/This Week/Last Week/This Month/Last Month/Custom range) is applied on the backend against `notifications.created_at` in Asia/Manila time, works with all three tabs, and returns filtered counts; the unread badge stays global.
+- **Database changes:** new `user_notifications` table + backfill. **Breaking changes:** `DELETE /api/notifications/:id` removed; `getNotifications`/`getUnreadCount` now per-user (frontend updated). Frontend `deleteNotification` removed from `notificationApi.js`.
+- **Tests:** `backend/tests/notificationLifecycle.test.js` (9, all pass); `frontend/tests/notificationCenter.test.mjs` (5, all pass). Existing `birthdayNotificationPronoun` and `mandatoryRetirement` tests still pass (INSERT shape preserved). Frontend suite: 324 tests, 304 pass, 20 pre-existing failures unchanged (tracker B-010).
+
+## 2026-11-07 — Backup & Restore settings page redesign
+
+- **Module:** frontend only — `pages/BackupRecoveryPage.jsx`, `styles/pages/BackupRecovery.css`.
+- **Summary:** layout redesign (UI/UX only). Page now follows the settings subpage pattern: single `.settings-content-card` inside the SettingsPage shell (removed the incorrectly nested `.page-shell`, which double-padded), header with title/description + `settings-save-btn` Create Backup action, a cohesive three-stat overview strip replacing floating pills, Backup management as the primary full-width section (tighter table typography, right-aligned numeric/actions columns, hover-raised action buttons), and Restore Logs as a visually secondary section with a compact empty state instead of equal-weight grid partner. Restore/Delete confirmations use ConfirmDialog with `subject` and destructive messaging (restore is now `danger`), and create/delete/restore toast via `utils/toast.js` (`showCreate/showDelete/showSuccess`, keyed so one action can't stack two toasts). All existing mock-data behavior preserved — the page has no real backup/restore API. Responsive: header, overview and sections stack under 700px; tables scroll within their wrappers if needed.
+- **Files:** `frontend/src/pages/BackupRecoveryPage.jsx`, `frontend/src/styles/pages/BackupRecovery.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-07 — Governance extension (session 2)
+
+- **Module:** project infrastructure / AI tooling; no application code or database changes.
+- **Summary:** added `docs/CURRENT_STATE.md` (replaces the knowledge-log Handoff as the living status snapshot), `docs/TASK_TRACKER.md`, `docs/CODING_CONVENTIONS.md`, and a retrospective ADR set under `docs/decisions/` (README index + 4 ADRs: MySQL-backed sessions, Philippine timezone pinning, append-only history + soft-delete lifecycle, session-presence authorization). Added `docs/check-docs.mjs` (verifies required docs + relative links; run manually or from agents). Encoded new mandatory rules in AGENTS.md/AI_GUIDEBOOK/WORKFLOW: Git safety (never discard uncommitted user changes, no destructive Git commands), dependency & impact analysis, UI/UX consistency, no-assumptions policy. Removed the README's dead link to the user-deleted `docs/hrism_diagram.svg` and noted the deletion.
+- **Files:** `AGENTS.md`, `README.md`, `docs/{CURRENT_STATE,TASK_TRACKER,CODING_CONVENTIONS,CHANGELOG}.md`, `docs/check-docs.mjs`, `docs/decisions/*`, `docs/PROJECT_KNOWLEDGE.md`, `docs/AI_GUIDEBOOK.md`, `docs/WORKFLOW.md`.
+- **Database changes:** none.
+- **Breaking changes:** none.
+
+## 2026-11-07 — Documentation & AI-agent governance system (session 1)
+
+- **Module:** project infrastructure / AI tooling; no application code or database changes.
+- **Summary:** project audit; rewrote root `README.md` with verified stack/setup/commands; created `AGENTS.md` (AI entry point), `docs/AI_GUIDEBOOK.md` and six technical guides (`ARCHITECTURE`, `DATABASE_GUIDE`, `BACKEND_GUIDE`, `FRONTEND_GUIDE`, `SECURITY_RULES`, `WORKFLOW`), plus `PROJECT_KNOWLEDGE.md` and this changelog; corrected `docs/login-email-change-contract.md` status (backend implemented).
+- **Files:** `README.md`, `AGENTS.md`, `.gitignore` (scoped `opencode.json` → `/opencode.json`), all files under `docs/`, all files under `.opencode/` (project `opencode.json` with risk-gated permissions, `code-reviewer`/`db-reviewer` subagents, 6 slash commands).
+- **Database changes:** none.
+- **Breaking changes:** none.
+
+## History before this file
+
+Existing work is tracked in the Git history (`git log --oneline`); the 2026-10-08 functional audit findings are preserved in [AUDIT_REPORT.md](../AUDIT_REPORT.md).
