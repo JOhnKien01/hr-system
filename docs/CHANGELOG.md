@@ -2,6 +2,13 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-11-08 — DOTr diagonal stripe accent on global header
+
+- **Module:** frontend only — `components/Navbar.jsx`, `styles/components/Navbar.css`.
+- **Summary:** Replicated the provided DOTr accent as an inline SVG (63x40, navy/white/red diagonal) in the shared global header, ~10px before the title. No external asset; appears on every route and Electron.
+- **Files:** `frontend/src/components/Navbar.jsx`, `frontend/src/styles/components/Navbar.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
 ## 2026-11-07 — Browser autofill suppression in HRIS forms
 
 - **Module:** frontend only — `components/Addform.jsx`, `components/ContractServiceAddForm.jsx`, `components/AddServiceRecordForm.jsx`, `components/Promote.jsx`, `components/FormFields.jsx`, `components/DatePicker.jsx`, `pages/EmployeeProfile.jsx`.
