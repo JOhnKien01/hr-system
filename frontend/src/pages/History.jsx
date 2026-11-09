@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import {
   DatabaseBackup,
@@ -15,13 +15,18 @@ import {
   ChevronUp,
   Filter,
   X,
-  ChevronLeft,
-  ChevronRight,
   Briefcase,
   FileSignature,
   Trash2,
   ScrollText,
   ArrowDown,
+  Info,
+  CheckCircle2,
+  AlertTriangle,
+  CalendarDays,
+  Clock,
+  UsersRound,
+  ArrowUp,
 } from "lucide-react";
 
 import HistoryTabs from "../components/HistoryTabs";
@@ -136,6 +141,18 @@ const LOG_ICONS = {
   Server,
 };
 
+// Icon colour follows the activity type: red for deletions, purple for
+// contract/record-edit operations, green for successes, orange for
+// warnings, blue for everything else (general updates and actions).
+function getLogIconTone(log) {
+  if (log.method === "DELETE") return "danger";
+  if (log.employeeCategory === "contract" && log.method) return "purple";
+  if (log.method) return "blue";
+  if (log.severity === "success") return "green";
+  if (log.severity === "warning" || log.severity === "error") return "orange";
+  return "blue";
+}
+
 function formatMethodLabel(method, action) {
   if (!method) return "";
 
@@ -190,6 +207,15 @@ function formatEventDateTime(date) {
   return `${EVENT_DATE_FORMAT.format(date)} · ${EVENT_TIME_FORMAT.format(date)}`;
 }
 
+// Separate date / time parts for the entry row's calendar + clock lines.
+function formatEventDatePart(date) {
+  return date ? EVENT_DATE_FORMAT.format(date) : "Date unavailable";
+}
+
+function formatEventTimePart(date) {
+  return date ? EVENT_TIME_FORMAT.format(date) : "";
+}
+
 // The on-screen timestamp, from the raw stored value. The PDF uses this
 // so a row reads the same in the table and the PDF. Unknown
 // timestamps render "Date unavailable" — never a fabricated "now".
@@ -211,11 +237,78 @@ function sortNewestFirst(logs) {
   });
 }
 
-function groupByDate(logs, now) {
+// ── Date search ────────────────────────────────────────────────────────────
+// A typed date is parsed into a "YYYY-MM-DD" day key and compared against the
+// entry's own Manila calendar day — never by matching display text.
+// Recognised formats: "November 7, 2026", "Nov 7, 2026", "2026-11-07",
+// "07/11/2026" (day/month, as used in the Philippines), plus "7 November 2026".
+const SEARCH_MONTHS = {
+  january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3,
+  april: 4, apr: 4, may: 5, june: 6, jun: 6, july: 7, jul: 7,
+  august: 8, aug: 8, september: 9, sep: 9, sept: 9, october: 10,
+  oct: 10, november: 11, nov: 11, december: 12, dec: 12,
+};
+
+// Validates a calendar date and returns its "YYYY-MM-DD" day key (or null).
+function makeSearchDay(year, month, day) {
+  if (month < 1 || month > 12 || day < 1) return null;
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return null;
+  }
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+const SEARCH_DATE_PATTERNS = [
+  { re: /(\d{4})-(\d{1,2})-(\d{1,2})/, make: (m) => makeSearchDay(+m[1], +m[2], +m[3]) },
+  { re: /(\d{1,2})\/(\d{1,2})\/(\d{4})/, make: (m) => makeSearchDay(+m[3], +m[2], +m[1]) },
+  {
+    re: /([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/,
+    make: (m) => {
+      const month = SEARCH_MONTHS[m[1].toLowerCase()];
+      return month ? makeSearchDay(+m[3], month, +m[2]) : null;
+    },
+  },
+  {
+    re: /(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\.?,?\s+(\d{4})/,
+    make: (m) => {
+      const month = SEARCH_MONTHS[m[2].toLowerCase()];
+      return month ? makeSearchDay(+m[3], month, +m[1]) : null;
+    },
+  },
+];
+
+// Extracts the first date from a search term. Returns { day, rest } where
+// `day` is the "YYYY-MM-DD" key and `rest` is the remaining keyword text
+// ("" when the term is only a date). { day: null, rest: <lowercased term> }
+// when no date is present.
+function extractSearchDate(term) {
+  const text = String(term).trim();
+  for (const { re, make } of SEARCH_DATE_PATTERNS) {
+    const match = text.match(re);
+    if (!match) continue;
+    const day = make(match);
+    if (!day) continue;
+    const rest = text
+      .replace(match[0], "")
+      .replace(/[\s,]+/g, " ")
+      .trim()
+      .toLowerCase();
+    return { day, rest };
+  }
+  return { day: null, rest: text.toLowerCase() };
+}
+
+function groupByDate(logs, now, sortOrder = "newest") {
+  const ordered =
+    sortOrder === "newest"
+      ? sortNewestFirst(logs)
+      : sortNewestFirst(logs).reverse();
+
   const groups = [];
   let currentLabel = null;
 
-  sortNewestFirst(logs).forEach((log) => {
+  ordered.forEach((log) => {
     const label = formatGroupLabel(parseTimestamp(log.timestamp), now);
     if (label !== currentLabel) {
       groups.push({ label, items: [log] });
@@ -235,6 +328,15 @@ const HISTORY_LOG_COLUMNS = buildHistoryLogColumns({
   formatMethod: formatMethodLabel,
   severityLabels: SEVERITY_LABELS,
 });
+
+// Same static-map pattern as LOG_ICONS: module-scope component references
+// only, so no components are created during render.
+const METRIC_ICONS = {
+  neutral: ScrollText,
+  info: Info,
+  success: CheckCircle2,
+  warning: AlertTriangle,
+};
 
 function MetricStrip({ logs }) {
   const metrics = [
@@ -264,15 +366,24 @@ function MetricStrip({ logs }) {
 
   return (
     <div className="history-metrics">
-      {metrics.map((metric) => (
-        <div
-          key={metric.label}
-          className={`history-metric history-metric-${metric.tone}`}
-        >
-          <span className="history-metric-label">{metric.label}</span>
-          <span className="history-metric-value">{metric.value}</span>
-        </div>
-      ))}
+      {metrics.map((metric) => {
+        const MetricIcon = METRIC_ICONS[metric.tone];
+
+        return (
+          <div
+            key={metric.label}
+            className={`history-metric history-metric-${metric.tone}`}
+          >
+            <span className="history-metric-icon">
+              <MetricIcon size={19} strokeWidth={2} />
+            </span>
+            <span className="history-metric-copy">
+              <span className="history-metric-label">{metric.label}</span>
+              <span className="history-metric-value">{metric.value}</span>
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -285,6 +396,10 @@ function MetricStrip({ logs }) {
 function LogEntry({ log }) {
   const [expanded, setExpanded] = useState(false);
   const Icon = LOG_ICONS[getLogIconKey(log)] || Server;
+  // Activity source for the outlined right-side badge.
+  const isSystem = log.type !== "employee";
+  const WhenBadgeIcon = isSystem ? Server : UsersRound;
+  const sourceLabel = isSystem ? "System" : "Employee";
   const detailsId = `history-record-details-${log.id}`;
   const fields = log.details?.fields ?? [];
   // The event's own timestamp, validated once. null → "Date unavailable".
@@ -301,8 +416,8 @@ function LogEntry({ log }) {
         aria-expanded={expanded}
         aria-controls={detailsId}
       >
-        <span className="history-record-icon">
-          <Icon size={15} />
+        <span className={`history-record-icon history-icon-${getLogIconTone(log)}`}>
+          <Icon size={18} />
         </span>
 
         <span className="history-record-narrative">
@@ -345,9 +460,22 @@ function LogEntry({ log }) {
         </span>
 
         <span className="history-record-when">
-          <time className="history-record-clock" dateTime={toMachineDate(eventDate)}>
-            {formatLogTimestamp(log.timestamp)}
+          <span className="history-when-badge">
+            <WhenBadgeIcon size={12} />
+            {sourceLabel}
+          </span>
+
+          <time className="history-when-day" dateTime={toMachineDate(eventDate)}>
+            <CalendarDays size={13} />
+            {formatEventDatePart(eventDate)}
           </time>
+
+          {eventDate && (
+            <span className="history-when-time">
+              <Clock size={13} />
+              {formatEventTimePart(eventDate)}
+            </span>
+          )}
         </span>
 
         <span className="history-record-disclosure">
@@ -455,8 +583,8 @@ function LogEntry({ log }) {
   );
 }
 
-function LogFeed({ logs, emptyText, now }) {
-  const groups = groupByDate(logs, now);
+function LogFeed({ logs, emptyText, now, sortOrder = "newest" }) {
+  const groups = groupByDate(logs, now, sortOrder);
 
   if (groups.length === 0) {
     return (
@@ -475,6 +603,7 @@ function LogFeed({ logs, emptyText, now }) {
       {groups.map((group) => (
         <section key={group.label} className="history-group">
           <div className="history-group-header">
+            <CalendarDays size={15} strokeWidth={1.8} />
             <h2 className="history-group-label">{group.label}</h2>
             <span className="history-group-rule" />
             <span className="history-group-count">
@@ -504,10 +633,13 @@ export default function History() {
   const [cleaningUp, setCleaningUp] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
+  const [suggestOpen, setSuggestOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("all");
   const [activeSubTab, setActiveSubTab] = useState("official");
   const [severityFilter, setSeverityFilter] = useState("all");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [sortOrder, setSortOrder] = useState("newest");
+  // Infinite scroll: how many of the matching entries are currently shown.
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   // Page clock for the relative labels ("8h ago"). Ticks once a minute so
   // those labels stay honest while the page stays open; event timestamps
@@ -569,11 +701,35 @@ export default function History() {
     }
   };
 
+  // Distinct calendar days present in the loaded logs (Manila), newest
+  // first — the pool the date autocomplete suggests from.
+  const dateSuggestions = useMemo(() => {
+    const seen = new Map();
+    for (const log of logs) {
+      const date = parseTimestamp(log.timestamp);
+      if (!date) continue;
+      const day = DAY_KEY_FORMAT.format(date);
+      if (!seen.has(day)) seen.set(day, EVENT_DATE_FORMAT.format(date));
+    }
+    return [...seen.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  }, [logs]);
+
   const matchesSearch = useCallback(
     (log) => {
       if (!searchTerm) return true;
+
       const haystack =
-        `${log.title} ${log.description} ${log.actor} ${log.employee || ""} ${log.details?.module || ""} ${log.employeeCategory || ""}`.toLowerCase();
+        `${log.title} ${log.description} ${log.actor} ${log.employee || ""} ${log.details?.module || ""} ${log.employeeCategory || ""} ${formatLogTimestamp(log.timestamp)}`.toLowerCase();
+
+      // A date anywhere in the term matches the entry's own calendar day
+      // (Manila), and any remaining keywords must also match the record.
+      const { day, rest } = extractSearchDate(searchTerm);
+      if (day) {
+        const date = parseTimestamp(log.timestamp);
+        if (!date || DAY_KEY_FORMAT.format(date) !== day) return false;
+        return rest ? haystack.includes(rest) : true;
+      }
+
       return haystack.includes(searchTerm.toLowerCase());
     },
     [searchTerm],
@@ -597,10 +753,10 @@ export default function History() {
 
     result = result.filter(matchesSearch);
 
-    // Newest first by the parsed event instant, across every category —
-    // never by formatted date strings, never crashing on unknown times.
-    return sortNewestFirst(result);
-  }, [logs, activeTab, activeSubTab, severityFilter, matchesSearch]);
+    // Sorted by the parsed event instant across every category — never by
+    // formatted date strings, never crashing on unknown times.
+    return sortOrder === "newest" ? sortNewestFirst(result) : sortNewestFirst(result).reverse();
+  }, [logs, activeTab, activeSubTab, severityFilter, sortOrder, matchesSearch]);
 
   // =======================================================
   // PDF EXPORT
@@ -630,52 +786,99 @@ export default function History() {
       stem: "history-logs",
     });
 
-  const totalPages = Math.max(1, Math.ceil(filteredLogs.length / PAGE_SIZE));
+  const visibleLogs = filteredLogs.slice(0, visibleCount);
+  const hasMore = filteredLogs.length > visibleCount;
+  const shownCount = Math.min(visibleCount, filteredLogs.length);
 
-  const paginatedLogs = filteredLogs.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  );
+  // Infinite scroll: a sentinel below the list loads the next page as the
+  // user scrolls to it. The effect re-runs on every page so a sentinel
+  // still on screen after appending keeps loading until everything shows.
+  const sentinelRef = useRef(null);
 
-  const firstResultIndex =
-    filteredLogs.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
-  const lastResultIndex = Math.min(
-    currentPage * PAGE_SIZE,
-    filteredLogs.length,
-  );
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!hasMore || !sentinel) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          setVisibleCount((count) => count + PAGE_SIZE);
+        }
+      },
+      { rootMargin: "400px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, visibleCount]);
+
+  // Date autocomplete: when the typed term looks like a date fragment and
+  // isn't already a complete parseable date, suggest real dates from the
+  // logs that contain it (long, short, ISO and day/month variants).
+  const trimmedSearch = searchTerm.trim();
+  const { day: parsedDay } = extractSearchDate(trimmedSearch);
+  const suggestions =
+    suggestOpen && trimmedSearch.length >= 2 && !parsedDay
+      ? dateSuggestions
+          .filter(([day, label]) => {
+            const [y, mo, d] = day.split("-");
+            const variants = [
+              label.toLowerCase(),
+              `${+mo}/${+d}/${y}`,
+              day,
+            ];
+            const term = trimmedSearch.toLowerCase();
+            return variants.some((v) => v.includes(term));
+          })
+          .slice(0, 8)
+      : [];
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
-    setCurrentPage(1);
+    setVisibleCount(PAGE_SIZE);
   };
 
   const handleSubTabChange = (sub) => {
     setActiveSubTab(sub);
-    setCurrentPage(1);
+    setVisibleCount(PAGE_SIZE);
   };
 
   const handleSeverityChange = (sev) => {
     setSeverityFilter(sev);
-    setCurrentPage(1);
+    setVisibleCount(PAGE_SIZE);
   };
 
   const handleSearchChange = (e) => {
     setSearchTerm(e.target.value);
-    setCurrentPage(1);
+    setSuggestOpen(true);
+    setVisibleCount(PAGE_SIZE);
+  };
+
+  const selectSuggestion = (label) => {
+    setSearchTerm(label);
+    setSuggestOpen(false);
+    setVisibleCount(PAGE_SIZE);
+  };
+
+  const toggleSort = () => {
+    setSortOrder((order) => (order === "newest" ? "oldest" : "newest"));
+    setVisibleCount(PAGE_SIZE);
   };
 
   const hasActiveFilters =
     searchTerm ||
     severityFilter !== "all" ||
+    sortOrder !== "newest" ||
     activeTab !== "all" ||
     (activeTab === "employee" && activeSubTab !== "official");
 
   const clearFilters = () => {
     setSearchTerm("");
+    setSuggestOpen(false);
     setSeverityFilter("all");
+    setSortOrder("newest");
     setActiveTab("all");
     setActiveSubTab("official");
-    setCurrentPage(1);
+    setVisibleCount(PAGE_SIZE);
   };
 
   const emptyText =
@@ -698,6 +901,10 @@ export default function History() {
           <div className="history-heading">
             <p className="history-kicker">Audit &amp; Monitoring Register</p>
             <h1 className="history-page-title">History Logs</h1>
+            <p className="history-page-subtitle">
+              A record of system activities, changes, and user actions in the
+              HRIS.
+            </p>
           </div>
 
           <div className="history-page-actions">
@@ -764,41 +971,81 @@ export default function History() {
           />
 
           <div className="history-tools">
-            <label className="history-search">
-              <Search size={14} />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={handleSearchChange}
-                placeholder="Search entries by title, actor or record"
-                aria-label="Search history entries"
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  className="history-search-clear"
-                  onClick={() => setSearchTerm("")}
-                  aria-label="Clear search"
-                >
-                  <X size={13} />
-                </button>
-              )}
-            </label>
+            <div
+              className="history-search-wrap"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  setSuggestOpen(false);
+                }
+              }}
+            >
+              <label className="history-search">
+                <Search size={14} />
+                <input
+                  id="history-search-input"
+                  type="text"
+                  role="combobox"
+                  aria-expanded={suggestions.length > 0}
+                  aria-controls="history-suggest-list"
+                  autoComplete="off"
+                  value={searchTerm}
+                  onChange={handleSearchChange}
+                  onFocus={() => setSuggestOpen(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setSuggestOpen(false);
+                  }}
+                  placeholder="Search by title, actor, record or date"
+                  aria-label="Search history entries"
+                />
+                {searchTerm && (
+                  <button
+                    type="button"
+                    className="history-search-clear"
+                    onClick={() => setSearchTerm("")}
+                    aria-label="Clear search"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </label>
 
-            <div className="history-tool-group">
-              <Filter size={13} />
-              <FilterDropdown
-                label="Severity"
-                value={severityFilter === "all" ? "" : severityFilter}
-                onChange={(val) => handleSeverityChange(val || "all")}
-                options={[
-                  { value: "all", label: "All" },
-                  { value: "info", label: "Notice" },
-                  { value: "success", label: "Warning" },
-                  { value: "warning", label: "Critical" },
-                ]}
-              />
+              {suggestions.length > 0 && (
+                <ul className="history-suggest" id="history-suggest-list" role="listbox">
+                  {suggestions.map(([day, label]) => (
+                    <li key={day}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        className="history-suggest-item"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          selectSuggestion(label);
+                        }}
+                      >
+                        <CalendarDays size={13} />
+                        {label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
+
+            <span className="history-filter-btn" title="Filter">
+              <Filter size={15} />
+            </span>
+            <FilterDropdown
+              label="Severity"
+              value={severityFilter === "all" ? "" : severityFilter}
+              onChange={(val) => handleSeverityChange(val || "all")}
+              options={[
+                { value: "all", label: "All" },
+                { value: "info", label: "Notice" },
+                { value: "success", label: "Warning" },
+                { value: "warning", label: "Critical" },
+              ]}
+            />
 
             {hasActiveFilters && (
               <button
@@ -819,15 +1066,21 @@ export default function History() {
               ? "Loading entries…"
               : filteredLogs.length === 0
                 ? "No entries"
-                : `Showing ${firstResultIndex}–${lastResultIndex} of ${
-                    filteredLogs.length
-                  } ${filteredLogs.length === 1 ? "entry" : "entries"}`}
+                : `Showing ${shownCount} of ${filteredLogs.length} ${
+                    filteredLogs.length === 1 ? "entry" : "entries"
+                  }`}
           </span>
 
-          <span className="history-results-sort">
-            <ArrowDown size={12} />
-            Newest first
-          </span>
+          <button
+            type="button"
+            className="history-sort-toggle"
+            onClick={toggleSort}
+            aria-label={`Sort order: ${sortOrder === "newest" ? "Newest First" : "Oldest First"}. Click to switch.`}
+            title="Toggle sort order"
+          >
+            {sortOrder === "newest" ? <ArrowDown size={13} /> : <ArrowUp size={13} />}
+            {sortOrder === "newest" ? "Newest First" : "Oldest First"}
+          </button>
         </div>
 
         {loading ? (
@@ -839,53 +1092,17 @@ export default function History() {
             detail={error}
           />
         ) : (
-          <LogFeed logs={paginatedLogs} emptyText={emptyText} now={now} />
+          <LogFeed logs={visibleLogs} emptyText={emptyText} now={now} sortOrder={sortOrder} />
         )}
 
-        {!loading && !error && totalPages > 1 && (
-          <nav className="history-pagination" aria-label="History pages">
-            <span className="history-pagination-status">
-              Page {currentPage} of {totalPages}
-            </span>
-
-            <div className="history-pagination-controls">
-              <button
-                type="button"
-                className="history-page-btn"
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage((p) => p - 1)}
-                aria-label="Previous page"
-              >
-                <ChevronLeft size={15} />
-              </button>
-
-              <div className="history-page-numbers">
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                  (page) => (
-                    <button
-                      key={page}
-                      type="button"
-                      className={`history-page-num${page === currentPage ? " active" : ""}`}
-                      onClick={() => setCurrentPage(page)}
-                      aria-current={page === currentPage ? "page" : undefined}
-                    >
-                      {page}
-                    </button>
-                  ),
-                )}
-              </div>
-
-              <button
-                type="button"
-                className="history-page-btn"
-                disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage((p) => p + 1)}
-                aria-label="Next page"
-              >
-                <ChevronRight size={15} />
-              </button>
-            </div>
-          </nav>
+        {!loading && !error && filteredLogs.length > 0 && (
+          <div className="history-more">
+            <p className="history-more-count">
+              Showing {shownCount} of {filteredLogs.length}{" "}
+              {filteredLogs.length === 1 ? "entry" : "entries"}
+            </p>
+            {hasMore && <div ref={sentinelRef} className="history-scroll-sentinel" />}
+          </div>
         )}
       </div>
 

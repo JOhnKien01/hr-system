@@ -2,6 +2,27 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-11-09 — History Logs page redesign (audit dashboard UI)
+
+- **Module:** frontend only — `pages/History.jsx`, `styles/pages/History.css`.
+- **Summary:** Restyled the audit register from the ruled document look to the light dashboard style: fixed light palette (`#F4F6FA` page / white 16px-radius container with `--hp-*` scoped tokens), header subtitle, 44px action buttons (red-tinted Clean Up), tinted stat cards with icon containers, styled activity tabs, standalone filter icon button + 140px severity dropdown, date search by typing (no date pickers: `extractSearchDate` parses "November 7, 2026", "Nov 7, 2026", "2026-11-07", "07/11/2026" (day/month), "7 November 2026" into a Manila day key compared against each entry's parsed timestamp, with any remaining keywords still required to match), date autocomplete dropdown (suggests distinct log days as you type a date fragment, matched against long/short/ISO/day-month variants; selecting fills the search), date/time text search, date/time text search (formatted timestamp added to the search haystack), working Newest/Oldest sort toggle (results-bar button; groups and entries both reverse), "Showing X of Y entries" bar, date-group headers with calendar icon + count badge inside one rounded container, per-entry activity-type icon tones (blue/green/red/purple/orange) via a new `getLogIconTone` helper, right-side System/Employee outlined badge with calendar/clock date-time lines, and replaced numbered pagination with infinite scroll (IntersectionObserver sentinel, 400px prefetch, 10 entries per append; filters reset the count). All handlers (export PDF, refresh, cleanup dialog, tabs, search, severity, expand details, PDF "prints everything filtered") unchanged. Note: the page now uses a fixed light palette regardless of theme.
+- **Files:** listed above.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-09 — Electron shell: zoom keys fixed and remembered
+
+- **Module:** desktop only — `desktop/main.js`.
+- **Summary:** Added a `before-input-event` handler fixing Ctrl+= (non-shifted Plus) not zooming in — Electron's default menu accelerator only matches the "+" glyph. Ctrl+=/+ zoom in, Ctrl+-/_ out, Ctrl+0 resets to 100%; factor persisted to `%APPDATA%/hr-system-1/zoom.json` and re-applied on launch (clamped 0.5–2). An auto-fit-by-screen-size variant proved too small and was removed; first launch is 100%.
+- **Files:** `desktop/main.js`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-09 — Add-button labels and pairing
+
+- **Module:** frontend only.
+- **Summary:** Contract page add button relabeled "+ Add Contract Personnel" (was "Add Contract of Service / Job Order"); Plantilla add button relabeled "+ Add Plantilla Personnel" and switched from a text "+" to the same lucide `Plus` icon + flex layout as the Contract button so both render identically. Contract add-form submit button relabeled "Submit"/"Saving…" to match the Plantilla form (styling was already identical).
+- **Files:** `pages/ContractofService.jsx`, `pages/Employees.jsx`, `styles/pages/Employees.css`, `components/ContractServiceAddForm.jsx`.
+- **Database changes:** none. **Breaking changes:** none.
+
 ## 2026-11-08 — Leave Records tab (frontend mockup)
 
 - **Module:** frontend only — `pages/EmployeeProfile.jsx`, `components/ProfileTabs.jsx`, `components/LeaveRecordsTab.jsx`, `components/LeaveSummaryCards.jsx`, `components/LeaveLedgerTable.jsx`, `components/LeaveYearSection.jsx`, `components/LeaveEntryModal.jsx`, `components/LeaveRecordDetails.jsx`, `components/LeaveChangeHistory.jsx`, `utils/leaveRecordsService.js`, `styles/components/LeaveRecords.css`.
