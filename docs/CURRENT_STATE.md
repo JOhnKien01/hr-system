@@ -2,7 +2,7 @@
 
 > Status snapshot **replaced** (not appended) whenever project state materially changes. See the process rules: [AGENTS.md](../AGENTS.md) · [WORKFLOW.md](WORKFLOW.md). Findings ledger: [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md) · history: [CHANGELOG.md](CHANGELOG.md) · task statuses: [TASK_TRACKER.md](TASK_TRACKER.md).
 
-**As of: 2026-11-07**
+**As of: 2026-11-09**
 
 ## Project status
 
@@ -12,6 +12,18 @@
 
 ## Recently completed
 
+- 2026-11-09: **Medium audit batch closed (#13–#24)** — history purge requires the passcode and is transactional; employee update is transactional with a plantilla occupancy check; 500 bodies no longer leak `err.message`; notification pagination clamped; maintenance trigger token-gated and correctly attributed; access logs mask secret query values; app lock documented as UI-only; purge dialogs show lockout countdowns; shared `apiBase.js` with `/api` fallback; migration paths corrected; soft delete clears `archived_at`. Tests: `tests/updateEmployeeTransaction.test.js` (5/5), `tests/historyPurgeGuard.test.js` (6/6), `tests/passcodeLockout.test.js`; frontend build passes. See [CHANGELOG.md](CHANGELOG.md).
+- 2026-11-09: **Certificate integrity fixed** — DB rows commit before files are unlinked, clear-history removes files only after commit, idempotency lookups are scoped by employee (cross-employee key → 409), and stored names are hashed so distinct keys cannot collide (finding #12), test `tests/certificateIntegrity.test.js`.
+- 2026-11-09: **Docs corrected for account enumeration** — `SECURITY_RULES.md`/`BACKEND_GUIDE.md` now state that registration reveals unknown vs pending vs active addresses (409), a deliberate UX trade-off; no code changed (finding #11 closed).
+- 2026-11-09: **Audit attribution is session-only** — all controllers use `utils/auditActor.js`; `X-Actor` is ignored, and `POST /api/system-logs` only accepts `user logged in` (finding #10), test `tests/auditAttribution.test.js`.
+- 2026-11-09: **Email-PIN verification hardened** — `verify-email` gained a 30/15-minute limiter and an atomic 5-attempt per-code cap (finding #8), tests `tests/emailPinAttemptCap.test.js` + `tests/emailPinRateLimit.test.js`.
+- 2026-11-09: **Verify lockout counter made atomic** — `/security-passcode/verify` records failures via `recordFailedAttempt` (single UPDATE), so concurrent guesses can no longer lose increments and evade the 20-attempt lockout (finding #7), test `tests/passcodeVerifyConcurrency.test.js`.
+- 2026-11-09: **Change-passcode honours the lockout** — `PUT /api/account/security-passcode` now shares verify's DB lockout and atomic attempt counter (finding #6), test `tests/passcodeChangeLockout.test.js`.
+- 2026-11-09: **Clear-certificate-history requires the password** — the bulk delete no longer accepts only the typed `DELETE` word; it re-verifies the account password like single-record deletion (finding #4), test `tests/clearCertificateHistoryGuard.test.js`.
+- 2026-11-09: **Password change/reset now revokes sessions** — `destroyUserSessions` deletes the account's `hris_sessions` rows (all on reset; all but the caller on change), closing finding #5 without a schema change; test `tests/sessionRevocation.test.js`.
+- 2026-11-09: **Certificate deletion restored** — the two certificate DELETE routes now parse their own 100 KB JSON bodies (`routes/auditHistoryRoutes.js`), so the password / `DELETE` confirmation reach the handlers instead of unconditional 400s (finding #3); regression test `tests/certificateDeleteBody.test.js`.
+- 2026-11-09: **Pending-registration takeover closed (primary path)** — re-registering an unverified address now replaces `password_hash` along with the new PIN, so the account no longer activates with the first registrant's password (`middleware/auth.js`, `tests/pendingRegistrationPassword.test.js`); the attacker-registers-last ordering caveat is logged in [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md) and finding #2 of [BUG_AUDIT.md](../BUG_AUDIT.md).
+- 2026-11-09: **Trash Bin purge hardened** — the three permanent-deletion endpoints now re-verify the user's Security Passcode server-side (`utils/passcodeGuard.js`, shared lockout, per-user limiter) instead of relying on the confirmation dialog; see [CHANGELOG.md](CHANGELOG.md) and finding #1 in [BUG_AUDIT.md](../BUG_AUDIT.md).
 - 2026-11-07: **Notification Center redesign** (backend + frontend): per-recipient `user_notifications` table + idempotent migration (30 backfilled rows), per-user read/archive lifecycle endpoints (no permanent delete), redesigned bell dropdown + `/settings/notifications` center with All/Unread/Archived tabs. See [CHANGELOG.md](CHANGELOG.md).
 - 2026-11-07: **Backup & Restore page redesigned** (UX task): settings-shell pattern, overview strip, primary/secondary section hierarchy, restore confirm hardened, toast feedback. Mock-data placeholder preserved (real backend tracked as B-009). See [CHANGELOG.md](CHANGELOG.md).
 - 2026-11-07 (session 2): added `CURRENT_STATE.md`, `TASK_TRACKER.md`, `CODING_CONVENTIONS.md`, ADR system, docs-check automation, and mandatory governance rules (Git safety, dependency impact analysis, UI/UX consistency, no-assumptions, QA). See [CHANGELOG.md](CHANGELOG.md).
@@ -24,7 +36,8 @@
 ## Outstanding issues (tracked as tasks in [TASK_TRACKER.md](TASK_TRACKER.md))
 
 - 🔴 `pending_email_changes` used by the login-email-change flow has **no in-repo migration** — breaks on a fresh environment.
-- 🟠 `notificationController` / `activityLogController` leak `err.message` in 500 bodies (inconsistent with the sanitized global handler).
+- 🟡 `POST /api/notifications/maintenance/trigger` is disabled (404) unless `MAINTENANCE_TRIGGER_TOKEN` is configured; the sweep still runs on startup and per-job schedulers run hourly.
+- 🟡 `#17`, `#18` and `#19` now have focused tests: `tests/notificationPagination.test.js`, `tests/maintenanceTriggerGate.test.js`, `tests/requestLogRedaction.test.js` (all passing).
 - 🟠 Backend `npm test` is an error stub; tests run manually (`node tests/<file>.test.js`).
 - 🟡 Frontend `npm test`: 20 pre-existing failing tests in 9 export/org-unit/TIN files (tracker B-010) — none in areas touched 2026-11-07 by agents.
 - 🟡 Dead code: `backend/controllers/authsController.js`, unrouted `deleteSuspension` export; scratch files (`frontend/tests/tmp_*`, `src/App.jsx.bak`, `backend/schema_tmp.js`, `server.log`, root `lint-out.txt`).
