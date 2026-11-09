@@ -3,6 +3,7 @@ import "../styles/pages/ContractOfService.css";
 import "../styles/components/ContractServiceToolbar.css";
 import "../styles/components/EmployeeToolbar.css";
 import FilterDropdown from "./FilterDropdown";
+import useDropdown from "../hooks/useDropdown";
 import { EXPIRATION_FILTER_OPTIONS, EXPIRATION_FILTER } from "../utils/contractExpiration";
 
 export default function ContractofServiceToolbar({
@@ -19,7 +20,7 @@ export default function ContractofServiceToolbar({
   dateAdded = [],
   setDateAdded = () => {},
 }) {
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useDropdown();
   const [panelStyle, setPanelStyle] = useState({});
   const filtersBtnRef = useRef(null);
   const panelRef = useRef(null);
@@ -81,7 +82,7 @@ export default function ContractofServiceToolbar({
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [advancedOpen]);
+  }, [advancedOpen, setAdvancedOpen]);
 
   const activeFilters = [
     search && { key: "search", label: search, clear: () => setSearch("") },

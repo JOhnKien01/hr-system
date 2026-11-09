@@ -7,6 +7,11 @@ const { resolveAuditActor } = require('../utils/auditActor');
 
 const log = createLogger('employee');
 
+// In-process idempotency ledger for intentional suspension creations. The
+// key is supplied by the Add Suspension form per submission; repeats with the
+// same key return the original successful response instead of inserting again.
+const suspensionIdempotencyCache = new Map();
+
 // =========================================================================
 // HELPERS
 // =========================================================================
@@ -3396,6 +3401,13 @@ exports.removeSuspension = async (req, res) => {
 exports.createSuspension = async (req, res) => {
   const connection = await pool.getConnection();
   try {
+    const idempotencyKey = req.body && req.body.idempotencyKey ? String(req.body.idempotencyKey) : null;
+    const idempotencyId = idempotencyKey ? `${req.params.id}:${idempotencyKey}` : null;
+    const idempotencyEntry = idempotencyId ? suspensionIdempotencyCache.get(idempotencyId) : null;
+    if (idempotencyEntry) {
+      return res.status(201).json(idempotencyEntry.response);
+    }
+
     const employee = await requireActiveEmployee(connection, req.params.id);
     const b = req.body;
     await connection.beginTransaction();
@@ -3415,8 +3427,12 @@ exports.createSuspension = async (req, res) => {
     await connection.commit();
     const [rows] = await connection.query(suspensionRowSelect, [result.insertId]);
     const created = rows[0] || null;
+    const response = { message: 'Suspension added successfully', suspension: created };
+    if (idempotencyId) suspensionIdempotencyCache.set(idempotencyId, { response });
     log.info('create_suspension_ok', { employeeId: req.params.id, suspensionId: result.insertId });
-    res.status(201).json({ message: 'Suspension added successfully', suspension: created });
+    res.status(201).json(response);
+    // Fire-and-forget: the audit insert must not delay the response. It
+    // resolves (never rejects) on its own via logEmployeeEvent's internal catch.
     logEmployeeEvent({
       personnelId: req.params.id,
       employeeName: suspensionEmployeeName(employee),

@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import useDropdown from "../hooks/useDropdown";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 
@@ -64,7 +66,7 @@ export default function SelectDropdown({
   triggerClassName,
   panelClassName = "export-menu-panel coe-select-panel",
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useDropdown();
 
   // A fixed panel is portalled to <body>, so it cannot inherit the Light Mode
   // scope of the Add form or export dialog that opened it by ancestry. The
@@ -87,7 +89,7 @@ export default function SelectDropdown({
 
     document.addEventListener("mousedown", handleOutside);
     return () => document.removeEventListener("mousedown", handleOutside);
-  }, []);
+  }, [setOpen]);
 
   // Fixed positioning for panels rendered in a scroll container: compute the
   // trigger's viewport rect so the popup is never clipped by the modal, a card
