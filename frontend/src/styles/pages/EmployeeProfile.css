@@ -415,15 +415,15 @@
 }
 
 .profile-btn.delete-btn:hover {
-    background: var(--danger-color);
+    background: #B91C1C;
 
-    border-color: var(--danger-color);
+    border-color: #B91C1C;
 
     color: var(--on-accent);
 
     box-shadow:
         0 4px 10px
-        rgba(220, 38, 38, 0.20);
+        rgba(185, 28, 28, 0.25);
 
     transform: translateY(-1px);
 }
@@ -723,6 +723,71 @@
 .profile-actions-grid .profile-readonly-badge {
     grid-column: 2;
     grid-row: 1;
+}
+
+/* Suspension header action — grid placement (colors via global .suspension-action-btn). */
+.profile-actions-grid .profile-suspension-btn {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+/* Active suspension header styling */
+.profile-header-card--suspended {
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.profile-suspension-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #991b1b;
+    background: #fee2e2;
+    border: 1px solid #fecaca;
+    margin-bottom: 6px;
+}
+
+.profile-suspension-dates {
+    font-size: 12px;
+    color: #991b1b;
+    margin-top: 4px;
+}
+
+/* Remove suspension button - solid crimson red */
+.profile-btn.profile-remove-suspension-btn {
+    border: 1px solid #DC2626;
+
+    background: #DC2626;
+
+    color: #FFFFFF;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.15s ease;
+}
+
+.profile-btn.profile-remove-suspension-btn:hover:not(:disabled) {
+    background: #B91C1C;
+
+    border-color: #B91C1C;
+
+    color: #FFFFFF;
+
+    box-shadow: 0 4px 10px rgba(185, 28, 28, 0.25);
+
+    transform: translateY(-1px);
+}
+
+.profile-actions-grid .profile-remove-suspension-btn {
+    grid-column: 1;
+    grid-row: 2;
 }
 
 
@@ -1218,7 +1283,9 @@
 .profile-certificate-btn:disabled,
 .profile-export-btn:disabled,
 .profile-stepincrement-btn:disabled,
-.profile-promote-btn:disabled {
+.profile-promote-btn:disabled,
+.profile-btn.profile-suspension-btn:disabled,
+.profile-btn.profile-remove-suspension-btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
     pointer-events: none;

@@ -533,6 +533,38 @@
 }
 
 
+/* Multiline remarks keep the same system look as the single-line
+   fields (border, background, radius, focus) instead of browser default. */
+.promote-field textarea {
+    width: 100%;
+    min-width: 0;
+
+    min-height: 76px;
+    padding: 8px 9px;
+    box-sizing: border-box;
+
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+
+    background: var(--input-bg);
+    color: var(--text-primary);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+
+    outline: none;
+
+    resize: vertical;
+}
+
+.promote-field textarea:focus {
+    border-color: var(--primary-color);
+
+    box-shadow:
+        0 0 0 3px rgba(37, 99, 235, 0.10);
+}
+
+
 /* =========================================================
    READ ONLY
 ========================================================= */
