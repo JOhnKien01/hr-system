@@ -20,6 +20,7 @@ import { logout } from "../api/authApi";
 import { useAccountDisplay } from "../context/account";
 import useNotifications from "../hooks/useNotifications";
 import NotificationItem from "../components/NotificationItem";
+import useDropdown from "../hooks/useDropdown";
 import { getNotificationTarget } from "../utils/notificationCenter";
 
 import "../styles/components/Navbar.css";
@@ -49,7 +50,7 @@ export default function Navbar() {
   // PROFILE DROPDOWN
   // =========================================================
 
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useDropdown();
 
   const profileRef = useRef(null);
 
@@ -57,7 +58,7 @@ export default function Navbar() {
   // NOTIFICATION STATE (hook-owned; dropdown chrome only here)
   // =========================================================
 
-  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const [isNotificationOpen, setIsNotificationOpen] = useDropdown();
   const notificationRef = useRef(null);
   const notificationBellRef = useRef(null);
 
@@ -101,7 +102,7 @@ export default function Navbar() {
       document.removeEventListener("mousedown", onOutside);
       document.removeEventListener("keydown", onKey);
     };
-  }, [isNotificationOpen]);
+  }, [isNotificationOpen, setIsNotificationOpen]);
 
 
   // =========================================================
@@ -151,7 +152,7 @@ export default function Navbar() {
     return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
     };
-  }, []);
+  }, [setIsProfileOpen]);
 
   // =========================================================
   // SIGN OUT

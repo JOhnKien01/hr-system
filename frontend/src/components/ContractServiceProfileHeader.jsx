@@ -129,6 +129,7 @@ export default function ContractServiceProfileHeader({
                 type="button"
                 className="profile-export-trigger"
                 onClick={onOpenExport}
+                disabled={actionsDisabled}
               >
                 <Download size={15} />
                 <span>Export Contract Information</span>

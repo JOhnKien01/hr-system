@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import { cleanDisplayLabel } from "../utils/display";
+import useDropdown from "../hooks/useDropdown";
 
 import "../styles/components/Sorting.css";
 
@@ -14,7 +15,7 @@ export default function FilterDropdown({
   allLabel,
   portal = false,
 }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useDropdown();
   const wrapperRef = useRef(null);
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
@@ -30,7 +31,7 @@ export default function FilterDropdown({
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [setIsOpen]);
 
   useEffect(() => {
     if (!isOpen || !scrollOnOpen) return;
