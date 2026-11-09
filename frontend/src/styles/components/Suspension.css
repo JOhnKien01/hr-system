@@ -120,6 +120,48 @@
 
 
 /* =========================
+   DELETE BUTTON
+   ========================= */
+
+.suspension-history-delete-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--danger-color);
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.85);
+    transition:
+        opacity 0.15s ease,
+        visibility 0.15s ease,
+        transform 0.15s ease,
+        background 0.15s ease,
+        color 0.15s ease;
+}
+
+.suspension-history-table tbody tr:hover .suspension-history-delete-btn {
+    opacity: 1;
+    visibility: visible;
+    transform: scale(1);
+}
+
+.suspension-history-delete-btn:hover {
+    background: var(--danger-bg);
+    color: var(--danger-color);
+}
+
+.suspension-history-delete-btn:active {
+    transform: scale(0.92);
+}
+
+/* =========================
    DATE CARDS
    ========================= */
 
@@ -473,7 +515,15 @@
 }
 
 
-/* SCHEDULED (start date in the future) */
+/* UPCOMING (start date in the future) */
+
+.suspension-status-upcoming {
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+}
+
+
+/* SCHEDULED (legacy alias) */
 
 .suspension-status-scheduled {
     background: var(--info-bg);

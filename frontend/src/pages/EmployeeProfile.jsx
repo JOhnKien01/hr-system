@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
   getEmployeeById,
@@ -23,12 +23,16 @@ import InfoRow from "../components/InfoRow";
 import EditableRow from "../components/EditableRow";
 import AutoGrowTextarea from "../components/AutoGrowTextarea";
 import ServiceRecord from "./ServiceRecord";
+import { philippineToday } from "../utils/contractExpiration";
 import LeaveRecordsTab from "../components/LeaveRecordsTab";
 import Promote from "../components/Promote";
+import SuspensionForm from "../components/SuspensionForm";
+import RemoveSuspensionForm from "../components/RemoveSuspensionForm";
 import NotSpecified from "../components/NotSpecified";
 import EmptyStateLabel from "../components/EmptyStateLabel";
 import NotFound from "../pages/NotFound";
 import LoadStateMessage from "../components/LoadStateMessage";
+import PageLoader from "../components/PageLoader";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
@@ -179,6 +183,8 @@ export default function EmployeeProfile() {
   // =========================================================
 
   const [showPromoteForm, setShowPromoteForm] = useState(false);
+  const [showSuspensionForm, setShowSuspensionForm] = useState(false);
+  const [showRemoveSuspensionForm, setShowRemoveSuspensionForm] = useState(false);
   // Which promotion flow was launched: "new-position" (Promote
   // button) or "same-position" (dedicated Step Increment button).
   const [promotionMode, setPromotionMode] = useState("new-position");
@@ -275,12 +281,6 @@ const [promoting, setPromoting] = useState(false);
   // EDITABLE SUSPENSION INFORMATION
   // =========================================================
 
-  const [suspensionData, setSuspensionData] = useState({
-    start_date: "",
-    end_date: "",
-    remarks: "",
-  });
-
   const [showSuspensionDeleteConfirm, setShowSuspensionDeleteConfirm] =
     useState(false);
 
@@ -290,8 +290,6 @@ const [promoting, setPromoting] = useState(false);
 
   // Suspension tab editing: the latest record is added/updated through the
   // DB endpoints; the history table always shows the full stored ledger.
-  const [editingSuspension, setEditingSuspension] = useState(false);
-  const [savingSuspension, setSavingSuspension] = useState(false);
 
   const normalizeSuspensionHistory = (value) => {
     if (Array.isArray(value)) {
@@ -323,12 +321,27 @@ const [promoting, setPromoting] = useState(false);
   // LOAD EMPLOYEE
   // =========================================================
 
+  // Monotonic token so a slow response from a previous employee (or a
+  // duplicate in-flight request) can never overwrite the current one.
+  const requestIdRef = useRef(0);
+
   const loadEmployeeData = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+    const isStale = () => requestId !== requestIdRef.current;
+
+    // Drop any leftover state from the previous employee immediately so a
+    // stale profile can never flash while the new one is being fetched.
     setLoading(true);
     setError(null);
+    setEmployeeData(null);
+    setServiceRecords(null);
+    setSuspensionHistory([]);
+    setHistoricalInfo(null);
+    setHistoricalLoaded(false);
 
     try {
       const data = await getEmployeeById(id);
+      if (isStale()) return;
 
       // The API attaches the latest ACTIVE suspension (as an array) to the
       // employee row; the full history (including soft-removed records)
@@ -342,13 +355,15 @@ const [promoting, setPromoting] = useState(false);
         setHistoricalLoaded(false);
         try {
           const historical = await getEmployeeHistoricalRecord(id);
+          if (isStale()) return;
           setHistoricalInfo(historical);
         } catch {
+          if (isStale()) return;
           // The profile still opens; the banner and comparison degrade to
           // "unavailable" rather than inventing values.
           setHistoricalInfo(null);
         } finally {
-          setHistoricalLoaded(true);
+          if (!isStale()) setHistoricalLoaded(true);
         }
       } else {
         setHistoricalInfo(null);
@@ -363,10 +378,14 @@ const [promoting, setPromoting] = useState(false);
 
       let historyRows = [];
       try {
-        historyRows = normalizeSuspensionHistory(await getSuspensions(id));
+        const rows = await getSuspensions(id);
+        if (isStale()) return;
+        historyRows = normalizeSuspensionHistory(rows);
       } catch {
+        if (isStale()) return;
         historyRows = normalizeSuspensionHistory(data.suspension);
       }
+      if (isStale()) return;
       setSuspensionHistory(historyRows);
 
         // -----------------------------------------
@@ -428,20 +447,12 @@ const [promoting, setPromoting] = useState(false);
         // from the fresh rows — suspensionHistory state is stale in this
         // closure (and the effect must not depend on it).
 
-        const suspensionRows = normalizeSuspensionHistory(data.suspension).filter(
-          (row) => !row.removed_at,
-        );
-        const latestSuspension = suspensionRows.length > 0 ? suspensionRows[0] : null;
-
-        setSuspensionData({
-          start_date: latestSuspension?.start_date || "",
-          end_date: latestSuspension?.end_date || "",
-          remarks: latestSuspension?.remarks || "",
-        });
+        // Suspension state is managed by applySuspensionState during refreshes.
       } catch (err) {
+        if (isStale()) return;
         setError(err);
       } finally {
-        setLoading(false);
+        if (!isStale()) setLoading(false);
       }
   },
   [id]
@@ -511,16 +522,9 @@ const [promoting, setPromoting] = useState(false);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- deliberate cross-route reset keyed by employee id
     setCertificateValues(null);
     // Suspension tab reset...
-    setEditingSuspension(false);
-    setSavingSuspension(false);
     setShowSuspensionDeleteConfirm(false);
     setSuspensionRemovalReason("");
-    setSuspensionData({ start_date: "", end_date: "", remarks: "" });
   }, [id]);
-
-  const handleRemoveSuspension = () => {
-    setShowSuspensionDeleteConfirm(true);
-  };
 
   // Applies a suspension history (latest-first rows from the API) to the
   // profile's state. The history keeps every row (including soft-removed and
@@ -533,11 +537,6 @@ const [promoting, setPromoting] = useState(false);
     setEmployeeData((previous) =>
       previous ? { ...previous, suspension: latestActive ? [latestActive] : [] } : previous,
     );
-    setSuspensionData({
-      start_date: latestActive?.start_date || "",
-      end_date: latestActive?.end_date || "",
-      remarks: latestActive?.remarks || "",
-    });
   };
 
   const refreshSuspensions = async () => {
@@ -599,87 +598,77 @@ const [promoting, setPromoting] = useState(false);
   // the backend validators; the server response re-syncs the history.
   // =========================================================
 
-  const isValidSuspensionDraft = () => {
-    if (!suspensionData.start_date) return "Start date is required.";
-    if (
-      suspensionData.end_date &&
-      suspensionData.end_date < suspensionData.start_date
-    )
-      return "End date cannot be earlier than the start date.";
-    if ((suspensionData.remarks || "").length > 255)
-      return "Remarks must be 255 characters or fewer.";
-    return "";
-  };
+  const suspensionSubmitInFlightRef = useRef(false);
 
-  const handleSuspensionSave = async () => {
-    if (savingSuspension) return;
-
-    const validationMessage = isValidSuspensionDraft();
-    if (validationMessage) {
-      showError(validationMessage, { key: "suspension" });
-      return;
-    }
-
-    setSavingSuspension(true);
-
-    let saved = false;
+  const handleSuspensionFormSubmit = async (data) => {
+    if (suspensionSubmitInFlightRef.current) return;
+    suspensionSubmitInFlightRef.current = true;
     try {
-      // Only genuinely editable rows (real suspension records) update in
-      // place; service-history-derived rows are not editable, so a save
-      // when none exists creates a new record.
       const latestActive = suspensionHistory.find(
         (row) => !row.removed_at && row.suspension_id,
       );
+
       const payload = {
-        suspension_start: suspensionData.start_date,
-        suspension_end: suspensionData.end_date || null,
-        remarks: suspensionData.remarks || null,
+        suspension_start: data.start_date,
+        suspension_end: data.end_date || null,
+        remarks: data.remarks || null,
       };
 
-      if (latestActive?.suspension_id) {
-        await updateSuspension(id, latestActive.suspension_id, payload);
-      } else {
-        await createSuspension(id, payload);
-      }
-      saved = true;
+      const response = latestActive?.suspension_id
+        ? await updateSuspension(id, latestActive.suspension_id, payload)
+        : await createSuspension(id, payload);
+      const saved = response?.suspension || null;
 
-      const hadRecord = Boolean(latestActive?.suspension_id);
-      await refreshSuspensions();
-      // Bump so the Service Record tab re-fetches the synchronized entry
-      // (dates, W/O Pay, cause) and the profile summaries stay current.
-      setRefreshKey((k) => k + 1);
-      setEditingSuspension(false);
-      showSuccess(hadRecord ? "Suspension record updated successfully." : "Suspension record added successfully.", {
-        key: "suspension",
-      });
-    } catch {
+      // Update local history from the saved record instead of refetching
+      // the whole suspension ledger after every save.
       if (saved) {
-        showWarning("Suspension record was saved, but the profile could not be refreshed.", {
-          key: "suspension",
-        });
-      } else {
-        showError("Could not save the suspension record. Please try again.", {
-          key: "suspension",
-        });
+        const savedRow = {
+          suspension_id: saved.suspension_id ?? null,
+          personnel_id: Number(id),
+          start_date: saved.start_date || null,
+          end_date: saved.end_date || null,
+          remarks: saved.remarks || null,
+          removed_at: saved.removed_at || null,
+          created_at: saved.created_at || null,
+          service_record_id: saved.service_record_id ?? null,
+          mirror_created: saved.mirror_created ?? 0,
+        };
+        let nextHistory = [...suspensionHistory];
+        if (savedRow.suspension_id) {
+          const existingIndex = latestActive?.suspension_id
+            ? nextHistory.findIndex((row) => row.suspension_id === latestActive.suspension_id)
+            : -1;
+          if (existingIndex >= 0) {
+            nextHistory[existingIndex] = savedRow;
+          } else {
+            nextHistory.unshift(savedRow);
+          }
+        }
+        applySuspensionState(nextHistory);
       }
+
+      setRefreshKey((k) => k + 1);
+      showSuccess(
+        latestActive?.suspension_id
+          ? "Suspension record updated successfully."
+          : "Suspension record added successfully.",
+        { key: "suspension" },
+      );
     } finally {
-      setSavingSuspension(false);
+      suspensionSubmitInFlightRef.current = false;
     }
   };
 
-  const handleSuspensionEditToggle = () => {
-    if (editingSuspension) {
-      // Cancel: restore the draft from the latest editable active record.
-      const latestActive = suspensionHistory.find(
-        (row) => !row.removed_at && row.suspension_id,
-      );
-      setSuspensionData({
-        start_date: latestActive?.start_date || "",
-        end_date: latestActive?.end_date || "",
-        remarks: latestActive?.remarks || "",
-      });
+  const handleRemoveSuspensionFormSubmit = async (data) => {
+    const targetId = data.suspensionId || activeSuspension?.suspension_id;
+    if (!targetId) {
+      throw new Error("No active suspension to remove.");
     }
-    setEditingSuspension((open) => !open);
+    await removeSuspension(id, targetId, data.reason || data.remarks || "");
+    const rows = await getSuspensions(id);
+    applySuspensionState(normalizeSuspensionHistory(rows));
+    setRefreshKey((k) => k + 1);
+    showSuccess("Suspension removed successfully.", { key: "suspension" });
   };
 
   // =========================================================
@@ -1124,15 +1113,38 @@ const [promoting, setPromoting] = useState(false);
   // =========================================================
 
   if (loading) {
+    const loadingEmployee = {
+      firstName: "",
+      middleName: "",
+      lastName: "",
+      fullName: "",
+      position: "",
+      plantillaNo: "",
+    };
+
     return (
       <div className="employee-profile">
-        <p
-          style={{
-            padding: 24,
-          }}
+        <ProfileHeader
+          backToEmployees={() => navigate(listReturnTo || "/employees")}
+          backLabel="Back to Employees"
+          historical={false}
+          employee={loadingEmployee}
+          onGenerateCertificate={() => {}}
+          onPromote={() => {}}
+          onStepIncrement={() => {}}
+          onDelete={() => {}}
+          onArchive={() => {}}
+          onOpenExport={() => {}}
+          actionsDisabled
+          promoteDisabled
+        />
+        <ProfileTabs activeTab={activeTab} setActiveTab={setActiveTab} />
+        <div
+          className="personal-info-content profile-loading-content"
+          style={{ minHeight: 320, display: "flex", alignItems: "center", justifyContent: "center" }}
         >
-          Loading employee…
-        </p>
+          <PageLoader message="Loading employee profile..." />
+        </div>
       </div>
     );
   }
@@ -1152,7 +1164,7 @@ const [promoting, setPromoting] = useState(false);
       <div className="employee-profile profile-error-state">
         <button
           type="button"
-          onClick={() => navigate("/employees")}
+          onClick={() => navigate(listReturnTo || "/employees")}
           className="profile-back-tab profile-error-back-tab"
         >
           <ArrowLeft size={14} />
@@ -1161,11 +1173,18 @@ const [promoting, setPromoting] = useState(false);
 
         <div style={{ padding: 24 }}>
           {error ? (
-            <LoadStateMessage
-              variant="error"
-              title="Couldn't load employee profile"
-              detail={error}
-            />
+            <>
+              <LoadStateMessage
+                variant="error"
+                title="Couldn't load employee profile"
+                detail={error}
+              />
+              <div style={{ display: "flex", justifyContent: "center", marginTop: 12 }}>
+                <button type="button" onClick={() => loadEmployeeData()}>
+                  Retry
+                </button>
+              </div>
+            </>
           ) : (
             <p
               style={{
@@ -1214,12 +1233,6 @@ const [promoting, setPromoting] = useState(false);
     if (!value) return <NotSpecified />;
     return formatTinDisplay(value);
   };
-
-  const suspension =
-    (Array.isArray(employeeData.suspension) &&
-    employeeData.suspension.length > 0
-      ? employeeData.suspension[0]
-      : employeeData.suspension) || {};
 
   // =========================================================
   // EMPLOYEE OBJECT
@@ -1522,6 +1535,17 @@ const [promoting, setPromoting] = useState(false);
     : employeeData.trashed_at || employeeData.deleted_at
       ? "trashed"
       : null;
+  const todayKey = philippineToday();
+  const activeSuspension = (suspensionHistory || []).find((row) => {
+    if (row.removed_at) return false;
+    const start = row.start_date || row.startDate;
+    const end = row.end_date || row.endDate;
+    if (!start) return false;
+    if (start > todayKey) return false;
+    if (end && end < todayKey) return false;
+    return true;
+  }) || null;
+
   const isHistorical = Boolean(historicalState);
   const historicalBackTo =
     historicalState === "trashed" ? "/trash-bin" : historicalState === "archived" ? "/archive" : listReturnTo;
@@ -1578,6 +1602,10 @@ const [promoting, setPromoting] = useState(false);
             setPromotionMode("new-position");
             setShowPromoteForm(true);
           }}
+          onSuspension={() => setShowSuspensionForm(true)}
+          hasActiveSuspension={Boolean(activeSuspension)}
+          onRemoveSuspension={() => setShowRemoveSuspensionForm(true)}
+          underSuspension={Boolean(activeSuspension)}
           onStepIncrement={() => {
             setPromotionMode("same-position");
             setShowPromoteForm(true);
@@ -1938,26 +1966,9 @@ const [promoting, setPromoting] = useState(false);
 
         {activeTab === "suspension" && (
           <Suspension
-            suspension={suspension}
-            suspensionData={suspensionData}
-            editing={isHistorical ? false : editingSuspension}
-            saving={savingSuspension}
-            onChange={(name, value) =>
-              setSuspensionData((previous) => ({ ...previous, [name]: value }))
-            }
             formatDateValue={formatDateValue}
-            onEditToggle={isHistorical ? undefined : handleSuspensionEditToggle}
-            onConfirm={handleSuspensionSave}
-            // Same definition the details panel uses (Suspension.jsx):
-            // a current suspension is a real, not-removed record —
-            // service-history-derived rows have no suspension_id and
-            // must not flip the panel into Update/Remove mode.
-            hasSuspension={suspensionHistory.some(
-              (row) => !row.removed_at && row.suspension_id,
-            )}
             suspensionHistory={suspensionHistory}
-            onRemove={isHistorical ? undefined : handleRemoveSuspension}
-            readOnly={isHistorical}
+            onDelete={refreshSuspensions}
           />
         )}
 
@@ -2085,6 +2096,25 @@ const [promoting, setPromoting] = useState(false);
           minPromotionDate={minPromotionDate}
         />
       )}
+      {showSuspensionForm && (
+        <SuspensionForm
+          employee={employee}
+          saving={false}
+          onClose={() => setShowSuspensionForm(false)}
+          onSubmit={handleSuspensionFormSubmit}
+        />
+      )}
+
+      {showRemoveSuspensionForm && (
+        <RemoveSuspensionForm
+          employee={employee}
+          suspensionId={activeSuspension?.suspension_id}
+          saving={false}
+          onClose={() => setShowRemoveSuspensionForm(false)}
+          onSubmit={handleRemoveSuspensionFormSubmit}
+        />
+      )}
+
 
       {certificateValues && (
         <CertificateModal

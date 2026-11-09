@@ -2,6 +2,69 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-11-09 — Remove Suspension button solid red
+
+- **Module:** frontend — `styles/pages/EmployeeProfile.css`.
+- **Summary:** Restyled `.profile-btn.profile-remove-suspension-btn` to be permanently solid crimson (`#DC2626` background/border, white text/icon) by default, with `#B91C1C` hover background/border and white text/icon, plus a smooth transition. Disabled state (opacity 0.45) preserved via the existing disabled selector.
+- **Files:** `frontend/src/styles/pages/EmployeeProfile.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-09 — Suspension & Delete button hover effects
+
+- **Module:** frontend — `styles/global.css`, `styles/pages/EmployeeProfile.css`.
+- **Summary:** Suspension button hover now fills solid crimson (`#DC2626`) with white text/icon and a smooth transition. Delete button hover background changed to darker red (`#B91C1C`) with white text/icon and matching border. Default appearances unchanged.
+- **Files:** `frontend/src/styles/global.css`, `frontend/src/styles/pages/EmployeeProfile.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-09 — Export button disabled during profile loading
+
+- **Module:** frontend — `components/ProfileHeader.jsx`.
+- **Summary:** Added `disabled={actionsDisabled}` to the Export trigger button so it fades (existing `.profile-export-trigger:disabled` style) and cannot be opened while the profile is busy, matching the other action buttons.
+- **Files:** `frontend/src/components/ProfileHeader.jsx`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-09 — Suspension button disabled/loading appearance
+
+- **Module:** frontend — `styles/pages/EmployeeProfile.css`.
+- **Summary:** Added `.profile-btn.profile-suspension-btn:disabled` and `.profile-btn.profile-remove-suspension-btn:disabled` to the existing disabled-state selector group (opacity 0.45, not-allowed cursor, pointer-events none, no transform), so the crimson Suspension button fades consistently with Generate/Promote/Step Increment/Archive/Delete while the profile is busy.
+- **Files:** `frontend/src/styles/pages/EmployeeProfile.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-09 — Crimson red Suspension action button
+
+- **Module:** frontend — `components/ProfileHeader.jsx`, `styles/global.css`, `styles/pages/EmployeeProfile.css`.
+- **Summary:** Restyled the Employee Profile header "Suspension" action button with a reusable `.suspension-action-btn` class (global.css): crimson red (`#DC2626`) border/text, white default background, `#FEF2F2` hover background, `#B91C1C` hover border. Removed the old blue color rules from `EmployeeProfile.css`; grid placement retained.
+- **Files:** `frontend/src/components/ProfileHeader.jsx`, `frontend/src/styles/global.css`, `frontend/src/styles/pages/EmployeeProfile.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-09 — Restore Suspension History CSS import
+
+- **Module:** frontend — `components/Suspension.jsx`.
+- **Summary:** Restored the missing `import "../styles/components/Suspension.css"` in the Suspension component; the stylesheet had been dropped during the refactor, leaving the history table unstyled. No markup or logic changes.
+- **Files:** `frontend/src/components/Suspension.jsx`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-09 — Suspension history UI restore + profile header cleanup
+
+- **Module:** frontend — `components/Suspension.jsx`, `components/ProfileHeader.jsx`, `styles/components/Suspension.css`.
+- **Summary:** Restored the Suspension History card/table styling (gradient header, status badges ONGOING/COMPLETED/REMOVED/UPCOMING) and added an `UPCOMING` status badge. Profile header no longer renders the duplicate `UNDER SUSPENSION` badge or repeated `Start/Expected end` dates; the light-red suspended background remains. Status label renamed from `Scheduled` to `Upcoming` to match the spec.
+- **Files:** `frontend/src/components/Suspension.jsx`, `frontend/src/components/ProfileHeader.jsx`, `frontend/src/styles/components/Suspension.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-09 — Suspension status inclusive end date + timezone fix
+
+- **Module:** frontend — `components/Suspension.jsx` (`getSuspensionStatus`), `pages/EmployeeProfile.jsx` (`activeSuspension`).
+- **Summary:** Suspension status now treats the End Date as inclusive: `ONGOING` while `today <= endDate`, `COMPLETED` only when `today > endDate`. Before-start dates report `Scheduled`. Both call sites now derive "today" via `philippineToday()` (Asia/Manila) instead of browser-local `toLocaleDateString`, so the date cannot shift across timezones.
+- **Files:** `frontend/src/components/Suspension.jsx`, `frontend/src/pages/EmployeeProfile.jsx`, `frontend/src/utils/contractExpiration.js` (reused).
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-09 — Add Suspension performance pass (save path)
+
+- **Module:** frontend + backend — `frontend/src/pages/EmployeeProfile.jsx` (`handleSuspensionFormSubmit`), `frontend/src/components/SuspensionForm.jsx`, `backend/controllers/employeeController.js` (`createSuspension`).
+- **Summary:** Optimized the Add Suspension save workflow without changing its behavior contract. Frontend now updates local suspension history from the saved record returned by the create/update response instead of refetching the whole suspension ledger after every save; the `refreshKey` bump remains for service-record mirror freshness. Backend `createSuspension` no longer awaits the audit-log insert before sending the response (fire-and-forget, internally error-safe). Add Suspension submit button now shows the shared `.spinner` + "Saving..." label while `isSubmitting` is active; duplicate-submit guard (ref + state), disabled button, modal-close guard, and backend idempotency cache were preserved.
+- **Files:** `frontend/src/pages/EmployeeProfile.jsx`, `frontend/src/components/SuspensionForm.jsx`, `backend/controllers/employeeController.js`.
+- **Database changes:** none. **Breaking changes:** none.
+
 ## 2026-11-08 — Leave Records tab (frontend mockup)
 
 - **Module:** frontend only — `pages/EmployeeProfile.jsx`, `components/ProfileTabs.jsx`, `components/LeaveRecordsTab.jsx`, `components/LeaveSummaryCards.jsx`, `components/LeaveLedgerTable.jsx`, `components/LeaveYearSection.jsx`, `components/LeaveEntryModal.jsx`, `components/LeaveRecordDetails.jsx`, `components/LeaveChangeHistory.jsx`, `utils/leaveRecordsService.js`, `styles/components/LeaveRecords.css`.
