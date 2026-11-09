@@ -1,23 +1,20 @@
-import { ShieldOff } from "lucide-react";
+import { useRef, useState } from "react";
+import { ShieldOff, Trash2 } from "lucide-react";
 
-import DatePicker from "./DatePicker";
 import EmptyState from "./EmptyState";
+import ConfirmDialog from "./ConfirmDialog";
+import SecurityPasscodeField from "./SecurityPasscodeField";
+import { removeSuspension } from "../api/employeeApi";
+import { showSuccess } from "../utils/toast";
+import { philippineToday } from "../utils/contractExpiration";
 import "../styles/components/Suspension.css";
+import "../styles/components/ConfirmDialog.css";
+import "../styles/components/SecurityPasscodeField.css";
 
 export default function Suspension({
-  suspension,
-  suspensionData,
-  editing,
-  saving = false,
-  onChange,
-  formatDateValue,
-  onEditToggle,
-  onConfirm,
-  hasSuspension,
   suspensionHistory = [],
-  onRemove,
-  // Archived/trashed profiles display the stored suspension ledger only.
-  readOnly = false,
+  formatDateValue,
+  onDelete,
 }) {
   /*
    * ----------------------------------------------------
@@ -57,27 +54,57 @@ export default function Suspension({
    * ----------------------------------------------------
    */
 
+  const [suspensionToDelete, setSuspensionToDelete] = useState(null);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const deleteInFlightRef = useRef(false);
+
+  const openDeleteConfirmation = (item) => {
+    setSuspensionToDelete(item);
+    setDeletePassword("");
+    setDeleteError("");
+  };
+
+  const closeDeleteConfirmation = () => {
+    if (deleting) return;
+    setSuspensionToDelete(null);
+    setDeletePassword("");
+    setDeleteError("");
+  };
+
+  const handleDelete = async () => {
+    if (!suspensionToDelete || deleteInFlightRef.current) return;
+    if (!deletePassword) {
+      setDeleteError("Enter your current password to continue.");
+      return;
+    }
+
+    deleteInFlightRef.current = true;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await removeSuspension(suspensionToDelete.personnel_id, suspensionToDelete.suspension_id, deletePassword);
+      if (onDelete) await onDelete(suspensionToDelete);
+      setSuspensionToDelete(null);
+      setDeletePassword("");
+      setDeleteError("");
+      showSuccess("Suspension history record deleted.", { key: "suspension" });
+    } catch (err) {
+      setDeleteError(err?.message || "Could not delete this suspension record. Please try again.");
+      if (err?.status === 401) setDeletePassword("");
+    } finally {
+      deleteInFlightRef.current = false;
+      setDeleting(false);
+    }
+  };
+
   const sortedHistory = [...suspensionHistory].sort((a, b) => {
     const dateA = new Date(getStartDate(a) || 0);
     const dateB = new Date(getStartDate(b) || 0);
 
     return dateB - dateA;
   });
-
-  // Latest ACTIVE *edit* record drives the details panel — soft-removed and
-  // service-history-derived rows are history-only (they have no suspension_id,
-  // so they cannot be edited or removed from this module). When nothing is
-  // editable, the panel shows the empty state.
-  const activeHistory = sortedHistory.filter(
-    (item) => !isRemoved(item) && item.suspension_id,
-  );
-
-  const latestSuspension =
-    activeHistory.length > 0 ? activeHistory[0] : suspension || {};
-
-  const startDate = getStartDate(latestSuspension);
-  const endDate = getEndDate(latestSuspension);
-  const remarks = getRemarks(latestSuspension);
 
   /*
    * ----------------------------------------------------
@@ -99,18 +126,13 @@ export default function Suspension({
       return "Ongoing";
     }
 
-    // Local today as YYYY-MM-DD; backend dates are also plain YYYY-MM-DD
-    // strings, so a lexicographic comparison is exact (no timezone drift).
-    const todayKey = new Date().toLocaleDateString("en-CA");
+    const todayKey = philippineToday();
 
     if (start > todayKey) {
-      return "Scheduled";
+      return "Upcoming";
     }
 
-    const today = new Date();
-    const endDateValue = new Date(end);
-
-    if (endDateValue >= today) {
+    if (todayKey <= end) {
       return "Ongoing";
     }
 
@@ -126,166 +148,6 @@ export default function Suspension({
 
       {/* The suspension entry form is a fixed Light Mode surface, like the
           other Add forms; the history ledger below stays on the page theme. */}
-      <div
-        className={
-          "suspension-records-panel" +
-          (editing ? " force-light-theme" : "")
-        }
-      >
-
-        {/* HEADER */}
-        <div className="suspension-record-header">
-          <div>
-            <h3>Disciplinary Action Details</h3>
-          </div>
-
-          <div className="suspension-record-actions">
-            {readOnly && (
-              <span className="suspension-readonly-note">
-                Read-only historical record
-              </span>
-            )}
-            {!readOnly && hasSuspension && onRemove && !editing && (
-              <button
-                type="button"
-                className="suspension-remove-button"
-                onClick={onRemove}
-              >
-                Remove Suspension
-              </button>
-            )}
-            {!readOnly && (editing && onConfirm ? (
-              <>
-                <button
-                  type="button"
-                  className="suspension-action-button"
-                  onClick={onConfirm}
-                  disabled={saving}
-                >
-                  {saving ? "Saving…" : "Save Changes"}
-                </button>
-                <button
-                  type="button"
-                  className="suspension-cancel-button"
-                  onClick={onEditToggle}
-                  disabled={saving}
-                >
-                  Cancel
-                </button>
-              </>
-            ) : (
-              onEditToggle && (
-                <button
-                  type="button"
-                  className="suspension-action-button"
-                  onClick={onEditToggle}
-                >
-                  {hasSuspension ? "Update Suspension" : "Add Suspension"}
-                </button>
-              )
-            ))}
-          </div>
-        </div>
-
-        {/* ==================================================
-            START DATE + END DATE
-            ================================================== */}
-
-        <div className="suspension-record-grid">
-
-          {/* START DATE */}
-          <div className="suspension-field-card">
-
-            <span className="suspension-field-label">
-              Start Date
-            </span>
-
-            {editing ? (
-              <DatePicker
-                type="date"
-                value={suspensionData?.start_date || ""}
-                onChange={(event) =>
-                  onChange(
-                    "start_date",
-                    event.target.value
-                  )
-                }
-              />
-            ) : (
-              <strong>
-                {formatDateValue(startDate)}
-              </strong>
-            )}
-
-          </div>
-
-          {/* END DATE */}
-          <div className="suspension-field-card">
-
-            <span className="suspension-field-label">
-              End Date
-            </span>
-
-            {editing ? (
-              <DatePicker
-                type="date"
-                value={suspensionData?.end_date || ""}
-                onChange={(event) =>
-                  onChange(
-                    "end_date",
-                    event.target.value
-                  )
-                }
-              />
-            ) : (
-              <strong>
-                {formatDateValue(endDate)}
-              </strong>
-            )}
-
-          </div>
-
-        </div>
-
-        {/* ==================================================
-            REMARKS
-            ================================================== */}
-
-        <div className="suspension-remarks-card">
-
-          <span className="suspension-field-label">
-            Remarks
-          </span>
-
-          {editing ? (
-            <textarea
-              className="suspension-remarks-input"
-              value={suspensionData?.remarks || ""}
-              onChange={(event) =>
-                onChange(
-                  "remarks",
-                  event.target.value
-                )
-              }
-              rows={4}
-              maxLength={255}
-              placeholder="Enter remarks..."
-            />
-          ) : (
-            <p>
-              {remarks || "No suspension on record."}
-            </p>
-          )}
-
-        </div>
-
-      </div>
-
-
-      {/* ==================================================
-          SUSPENSION HISTORY
-          ================================================== */}
-
       <div className="suspension-history-panel">
 
         <div className="suspension-history-header">
@@ -303,7 +165,6 @@ export default function Suspension({
               : "Records"}
           </span>
         </div>
-
 
         {/* ==================================================
             NO HISTORY
@@ -332,6 +193,7 @@ export default function Suspension({
                   <th>End Date</th>
                   <th>Remarks</th>
                   <th>Status</th>
+                  <th>Action</th>
                 </tr>
               </thead>
 
@@ -396,6 +258,19 @@ export default function Suspension({
                         </span>
                       </td>
 
+                      <td>
+                        <button
+                          type="button"
+                          className="suspension-history-delete-btn"
+                          onClick={() => openDeleteConfirmation(item)}
+                          disabled={deleting}
+                          title="Delete Suspension Record"
+                          aria-label={`Delete suspension record for ${item.start_date || ""}`}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </td>
+
                     </tr>
                   );
                 })}
@@ -409,6 +284,36 @@ export default function Suspension({
         )}
 
       </div>
+
+      {suspensionToDelete && (
+        <ConfirmDialog
+          open
+          title="Delete suspension record?"
+          message={`This will permanently remove the suspension history record for ${suspensionToDelete.employee_name || "this employee"} starting ${suspensionToDelete.start_date || ""}${suspensionToDelete.end_date ? ` ending ${suspensionToDelete.end_date}` : ""}. This cannot be undone.`}
+          subject={`Suspension ${suspensionToDelete.start_date || ""}`}
+          confirmLabel="Delete Permanently"
+          cancelLabel="Cancel"
+          danger
+          busy={deleting}
+          onConfirm={handleDelete}
+          onCancel={closeDeleteConfirmation}
+        >
+          <div className="confirm-field suspension-delete-field">
+            <SecurityPasscodeField
+              id="suspension-delete-password"
+              label="Security Passcode"
+              value={deletePassword}
+              onChange={(value) => {
+                setDeletePassword(value);
+                setDeleteError("");
+              }}
+              error={deleteError}
+              disabled={deleting}
+              onEnter={handleDelete}
+            />
+          </div>
+        </ConfirmDialog>
+      )}
 
     </div>
   );
