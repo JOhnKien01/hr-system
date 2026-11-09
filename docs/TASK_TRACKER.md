@@ -6,6 +6,7 @@
 | --- | --- | --- | --- |
 | Done | D-001 Documentation & AI governance system | infra | AGENTS.md + guides + `.opencode/` config + README rewrite (2026-11-07, session 1) |
 | Done | D-002 Governance extension: CURRENT_STATE/TASK_TRACKER/CODING_CONVENTIONS + ADRs + docs checker + new mandatory rules | infra | session 2, same date |
+| Done | F-001 Position Title History page (frontend only) | frontend | `/position-history` with holder timeline, vacant periods, and service-history recommendations; existing APIs only (2026-11-09) |
 | Open | B-001 Migration for `pending_email_changes` | database | 🔴 Login-email change breaks on fresh environments; write an idempotent `backend/migrations/migrate_*.js` following the pattern (see [DATABASE_GUIDE.md](DATABASE_GUIDE.md)) |
 | Done | B-002 500-body `err.message` leaks | backend | Fixed 2026-11-09 (BUG_AUDIT #16): all controllers return fixed messages and log `formatError`; only explicit-status/tagged errors surface their own message. See [CHANGELOG.md](CHANGELOG.md) |
 | Done | B-011 BUG_AUDIT medium batch (#13–#24) | backend + frontend | Fixed 2026-11-09: purge guard/transaction, transactional employee update + plantilla check, sanitized 500s, pagination clamp, maintenance token gate, log redaction, purge-dialog lockout UI, shared API base URL, migration docs, soft-delete state. Tests: `updateEmployeeTransaction` 5/5, `historyPurgeGuard` 6/6, `notificationPagination` 8/8, `maintenanceTriggerGate` 7/7, `requestLogRedaction` 2/2. See [CHANGELOG.md](CHANGELOG.md) and [BUG_AUDIT.md](../BUG_AUDIT.md) |

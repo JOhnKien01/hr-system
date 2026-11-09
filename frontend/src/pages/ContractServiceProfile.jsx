@@ -13,6 +13,7 @@ import InfoRow from "../components/InfoRow";
 import EditableRow from "../components/EditableRow";
 import NotSpecified from "../components/NotSpecified";
 import LoadStateMessage from "../components/LoadStateMessage";
+import PageLoader from "../components/PageLoader";
 import ConfirmDialog from "../components/ConfirmDialog";
 import HistoricalRecordBanner from "../components/HistoricalRecordBanner";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
@@ -1127,10 +1128,43 @@ export default function ContractServiceProfile() {
   };
 
   // ── LOADING / ERROR / NOT FOUND ──
+  // Same treatment as the Plantilla employee profile: the real header and tab
+  // bar render immediately with blank values (actions disabled) so the page
+  // never jumps once the record arrives, and the shared PageLoader card holds
+  // the space the tab content will occupy. Only the page's own header, tabs and
+  // message differ — the layout comes from the employee profile styles.
   if (loading) {
     return (
       <div className="employee-profile">
-        <LoadStateMessage variant="loading" title="Loading contract record..." />
+        <ContractServiceProfileHeader
+          fullName=""
+          firstName=""
+          middleName=""
+          lastName=""
+          statusText=""
+          hiredText=""
+          actionsDisabled
+          historical={false}
+          onGenerateCertificate={() => {}}
+          onOpenExport={() => {}}
+          onManageContract={() => {}}
+          onArchive={() => {}}
+          onDelete={() => {}}
+          onBack={() => navigate("/contract-of-service")}
+        />
+
+        <ProfileTabs
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          tabs={CONTRACT_PROFILE_TABS}
+        />
+
+        <div
+          className="personal-info-content profile-loading-content"
+          style={{ minHeight: 320, display: "flex", alignItems: "center", justifyContent: "center" }}
+        >
+          <PageLoader message="Loading contract record..." />
+        </div>
       </div>
     );
   }

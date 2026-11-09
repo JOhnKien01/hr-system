@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   Users,
+  BriefcaseBusiness,
   FileUser,
   Archive,
   Trash2,
@@ -18,6 +19,12 @@ import "../styles/components/Sidebar.css";
 const NAV_ITEMS = [
   { id: "overview", to: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
   { id: "employees", to: "/employees", label: "Plantilla Employee", Icon: Users },
+  {
+    id: "position-history",
+    to: "/position-history",
+    label: "Position History",
+    Icon: BriefcaseBusiness,
+  },
   {
     id: "contract-of-service",
     to: "/contract-of-service",
@@ -38,6 +45,7 @@ const NAV_ITEMS = [
 const SIDEBAR_ROUTE_MAP = [
   { id: "overview", bases: ["/dashboard"] },
   { id: "employees", bases: ["/employees", "/employee"] },
+  { id: "position-history", bases: ["/position-history"] },
   { id: "contract-of-service", bases: ["/contract-of-service"] },
   { id: "archive", bases: ["/archive"] },
   { id: "trash-bin", bases: ["/trash-bin"] },

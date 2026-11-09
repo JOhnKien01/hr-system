@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import "../styles/components/AddServiceRecordForm.css";
 import { cleanDisplayLabel } from "../utils/display";
+import useDropdown from "../hooks/useDropdown";
 import { lightSurfaceClass } from "../utils/lightSurface";
 
 export default function ServiceComboField({ value, options, onSelect, ariaLabel, disabled, placeholder = "Select", allowFreeText = false, invalid = false, title }) {
@@ -12,7 +13,7 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
     // Free-text mode keeps custom values that are not in the option list.
     return allowFreeText && value ? String(value) : "";
   });
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useDropdown();
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [dropdownPosition, setDropdownPosition] = useState(null);
   const wrapperRef = useRef(null);
@@ -63,13 +64,15 @@ export default function ServiceComboField({ value, options, onSelect, ariaLabel,
 
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
+      // The list is portalled to <body>, so it is not inside the wrapper:
+      // clicking or scrollbar-dragging inside it must not dismiss the menu.
+      if (!wrapperRef.current?.contains(event.target) && !dropdownRef.current?.contains(event.target)) {
         setIsOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [setIsOpen]);
 
   useEffect(() => {
     if (!isOpen) return undefined;

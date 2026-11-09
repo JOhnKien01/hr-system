@@ -8,11 +8,14 @@ import {
   ArrowLeft,
   FolderOpen,
   Award,
+  ShieldAlert,
+  Ban,
   ChevronDown,
   Info,
   Plus,
 } from "lucide-react";
 import { PROFILE_EXPORT_OPTIONS } from "../utils/employeeExport";
+import useDropdown from "../hooks/useDropdown";
 
 // Personal and Contact information are edited field-by-field with an inline
 // pencil icon in each row (see EditableRow). While an inline editor is open
@@ -88,6 +91,10 @@ export default function ProfileHeader({
   onOpenExport,
   onGenerateCertificate,
   onArchive,
+  onSuspension,
+  onRemoveSuspension,
+  hasActiveSuspension = false,
+  underSuspension = false,
   onAddServiceRecord,
   actionsDisabled = false,
   // True when the employee has no service record yet. Promote / Step Increment
@@ -106,7 +113,7 @@ export default function ProfileHeader({
 }) {
   // The Export control opens a list of the documents that can be exported:
   // all data first, then each section of the profile.
-  const [exportOpen, setExportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useDropdown();
   const exportMenuRef = useRef(null);
 
   // Only one of the two disabled-action popovers may be open at a time.
@@ -155,7 +162,7 @@ export default function ProfileHeader({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [exportOpen]);
+  }, [exportOpen, setExportOpen]);
 
   const handleExportPick = (target) => {
     setExportOpen(false);
@@ -170,7 +177,7 @@ export default function ProfileHeader({
   };
 
   return (
-    <div className="profile-header-card">
+    <div className={`profile-header-card${underSuspension ? " profile-header-card--suspended" : ""}`}>
       {backToEmployees && (
         <button
           type="button"
@@ -288,6 +295,7 @@ export default function ProfileHeader({
                 aria-haspopup="menu"
                 aria-expanded={exportOpen}
                 onClick={() => setExportOpen((open) => !open)}
+                disabled={actionsDisabled}
               >
                 <Download size={15} />
                 <span>Export</span>
@@ -331,6 +339,28 @@ export default function ProfileHeader({
                 <span>Historical record · Read-only</span>
               </span>
             )}
+
+             {!historical && hasActiveSuspension ? (
+              <button
+                type="button"
+                className="profile-btn profile-remove-suspension-btn"
+                onClick={onRemoveSuspension}
+                disabled={actionsDisabled}
+              >
+                <Ban size={17} />
+                <span>Remove Suspension</span>
+              </button>
+            ) : (!historical && (
+              <button
+                type="button"
+                className="profile-btn profile-suspension-btn suspension-action-btn"
+                onClick={onSuspension}
+                disabled={actionsDisabled}
+              >
+                <ShieldAlert size={17} />
+                <span>Suspension</span>
+              </button>
+            ))}
 
             {!historical && (
               <DisabledActionWithPopover
