@@ -707,7 +707,7 @@ export default function ContractOfService() {
               />
 
               <span>
-                Add Contract of Service / Job Order
+                Add Contract Personnel
               </span>
             </button>
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Plus } from "lucide-react";
 
 import AddForm from "../components/Addform";
 import EmployeeTable from "../components/EmployeeTable";
@@ -1359,7 +1360,8 @@ export default function EmployeesPage() {
                 className="add-employee-btn"
                 onClick={() => setIsOpen(true)}
               >
-                + Add Employee
+                <Plus size={17} strokeWidth={2.5} />
+                <span>Add Plantilla Personnel</span>
               </button>
             </div>
           )}

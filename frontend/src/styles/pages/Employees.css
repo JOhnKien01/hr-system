@@ -360,6 +360,11 @@
 ========================================== */
 
 .add-employee-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+
   padding: 10px 20px;
 
   border: 1px solid var(--primary-color);
