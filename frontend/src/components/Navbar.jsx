@@ -189,8 +189,24 @@ export default function Navbar() {
 
         <div className="navbar-left">
 
-      
+          {/* DOTr header accent (global) */}
+          <svg
+            className="navbar-header-accent"
+            xmlns="http://www.w3.org/2000/svg"
+            width="63"
+            height="40"
+            viewBox="0 0 63 40"
+            aria-hidden="true"
+          >
+            <title>DOTr diagonal header accent</title>
+            <rect width="63" height="40" fill="#FFFFFF" />
+            <polygon points="0,0 39,0 10,40 0,40" fill="#0047BA" />
+            <polygon points="39,0 47,0 18,40 10,40" fill="#FFFFFF" />
+            <polygon points="47,0 63,0 34,40 18,40" fill="#ED1C24" />
+          </svg>
 
+       
+ 
           <h2 className="navbar-title">
             DOTr-Human Resource Information System
           </h2>

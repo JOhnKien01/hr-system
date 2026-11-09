@@ -23,6 +23,7 @@ import InfoRow from "../components/InfoRow";
 import EditableRow from "../components/EditableRow";
 import AutoGrowTextarea from "../components/AutoGrowTextarea";
 import ServiceRecord from "./ServiceRecord";
+import LeaveRecordsTab from "../components/LeaveRecordsTab";
 import Promote from "../components/Promote";
 import NotSpecified from "../components/NotSpecified";
 import EmptyStateLabel from "../components/EmptyStateLabel";
@@ -1970,6 +1971,10 @@ const [promoting, setPromoting] = useState(false);
             openAdd={openAddServiceRecord}
             onAddOpened={() => setOpenAddServiceRecord(false)}
           />
+        )}
+
+        {activeTab === "leave" && (
+          <LeaveRecordsTab employeeId={id} readOnly={isHistorical} />
         )}
 
         {activeTab === "certificates" && (
