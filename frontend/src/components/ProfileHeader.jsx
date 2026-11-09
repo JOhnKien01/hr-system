@@ -8,6 +8,8 @@ import {
   ArrowLeft,
   FolderOpen,
   Award,
+  ShieldAlert,
+  Ban,
   ChevronDown,
   Info,
   Plus,
@@ -88,6 +90,10 @@ export default function ProfileHeader({
   onOpenExport,
   onGenerateCertificate,
   onArchive,
+  onSuspension,
+  onRemoveSuspension,
+  hasActiveSuspension = false,
+  underSuspension = false,
   onAddServiceRecord,
   actionsDisabled = false,
   // True when the employee has no service record yet. Promote / Step Increment
@@ -170,7 +176,7 @@ export default function ProfileHeader({
   };
 
   return (
-    <div className="profile-header-card">
+    <div className={`profile-header-card${underSuspension ? " profile-header-card--suspended" : ""}`}>
       {backToEmployees && (
         <button
           type="button"
@@ -288,6 +294,7 @@ export default function ProfileHeader({
                 aria-haspopup="menu"
                 aria-expanded={exportOpen}
                 onClick={() => setExportOpen((open) => !open)}
+                disabled={actionsDisabled}
               >
                 <Download size={15} />
                 <span>Export</span>
@@ -331,6 +338,28 @@ export default function ProfileHeader({
                 <span>Historical record · Read-only</span>
               </span>
             )}
+
+             {!historical && hasActiveSuspension ? (
+              <button
+                type="button"
+                className="profile-btn profile-remove-suspension-btn"
+                onClick={onRemoveSuspension}
+                disabled={actionsDisabled}
+              >
+                <Ban size={17} />
+                <span>Remove Suspension</span>
+              </button>
+            ) : (!historical && (
+              <button
+                type="button"
+                className="profile-btn profile-suspension-btn suspension-action-btn"
+                onClick={onSuspension}
+                disabled={actionsDisabled}
+              >
+                <ShieldAlert size={17} />
+                <span>Suspension</span>
+              </button>
+            ))}
 
             {!historical && (
               <DisabledActionWithPopover

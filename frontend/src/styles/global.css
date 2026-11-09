@@ -1444,3 +1444,34 @@ button:disabled {
     transform: none !important;
 
 }
+
+/* =========================================================
+   REUSABLE SUSPENSION ACTION BUTTON (crimson red accent)
+   Used by the Employee Profile header "Suspension" action.
+   ========================================================= */
+.suspension-action-btn {
+    border: 1px solid #DC2626;
+
+    background: #FFFFFF;
+
+    color: #DC2626;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.15s ease;
+}
+
+.suspension-action-btn:hover:not(:disabled) {
+    background: #DC2626;
+
+    border-color: #DC2626;
+
+    color: #FFFFFF;
+
+    box-shadow: 0 4px 10px rgba(220, 38, 38, 0.25);
+
+    transform: translateY(-1px);
+}

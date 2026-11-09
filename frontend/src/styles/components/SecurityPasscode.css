@@ -62,25 +62,29 @@
 }
 
 .security-passcode-input-group {
-    position: relative;
+    position: relative !important;
+    width: 100%;
+    height: 54px;
     display: flex;
     align-items: center;
 }
 
 .security-passcode-input-icon {
     position: absolute;
-    left: 12px;
+    left: 16px;
     top: 50%;
     transform: translateY(-50%);
     color: var(--text-muted, #5d6b7e);
     pointer-events: none;
-    z-index: 1;
+    z-index: 2;
 }
 
 .security-passcode-input {
     width: 100%;
-    min-height: 42px;
-    padding: 9px 44px 9px 38px;
+    height: 100%;
+    box-sizing: border-box;
+    padding-left: 48px;
+    padding-right: 52px;
     border: 1px solid var(--border-color, #d8dee8);
     border-radius: 10px;
     background: var(--bg-secondary, #fff);
@@ -88,6 +92,7 @@
     font-size: 15px;
     letter-spacing: 0.02em;
     outline: none;
+    line-height: 1.2;
 }
 
 .security-passcode-input:focus {
@@ -101,20 +106,27 @@
 }
 
 .security-passcode-toggle {
-    position: absolute;
-    right: 8px;
-    top: 50%;
-    transform: translateY(-50%);
-    display: inline-flex;
+    position: absolute !important;
+    right: 12px;
+    top: 50% !important;
+    bottom: auto !important;
+    transform: translateY(-50%) !important;
+
+    width: 36px;
+    height: 36px;
+    display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+
+    padding: 0;
+    margin: 0;
+    line-height: 1;
     border: none;
-    border-radius: 8px;
     background: transparent;
     color: var(--text-muted, #5d6b7e);
+    z-index: 3;
     cursor: pointer;
+    border-radius: 8px;
 }
 
 .security-passcode-toggle:hover:not(:disabled) {
