@@ -1,6 +1,5 @@
 import { apiFetch } from "../utils/logger";
-
-const API_URL = import.meta.env.VITE_API_URL?.trim();
+import API_URL from "./apiBase.js";
 
 // Shared error shape identical to employeeApi's extractError.
 async function extractError(response) {
@@ -116,11 +115,13 @@ export async function trashEmployee(employeeId) {
 }
 
 // DELETE /employees/:id/permanent — Trash → gone. IRREVERSIBLE.
-// The authenticated session is the only server-side gate on this prototype
-// flow; no password is sent or required.
-export async function purgeEmployee(employeeId) {
+// The server re-verifies the Security Passcode before deleting anything, so the
+// confirmed passcode travels with the request.
+export async function purgeEmployee(employeeId, passcode) {
   const response = await apiFetch(`${API_URL}/employees/${employeeId}/permanent`, {
     method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ passcode }),
   });
   if (!response.ok) throw await extractError(response);
   return response.json();
@@ -154,12 +155,12 @@ export async function restoreTrashBulk(ids) {
 
 // POST /employees/state/trash/purge-selected — permanently delete selected
 // trashed records and their related data in one transaction. IRREVERSIBLE.
-// This prototype flow requires no account password on the server.
-export async function purgeTrashSelected(ids) {
+// The server re-verifies the Security Passcode before deleting anything.
+export async function purgeTrashSelected(ids, passcode) {
   const response = await apiFetch(`${API_URL}/employees/state/trash/purge-selected`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, passcode }),
   });
   if (!response.ok) throw await extractError(response);
   return response.json();
@@ -203,13 +204,12 @@ export async function restoreArchivedBulk(ids) {
 //   scope = { scope: "all" }
 //         | { scope: "older_than", days: 30 }
 //         | { scope: "before", before: "2026-08-01" }
-// The authenticated session is the only server-side gate on this prototype
-// flow; no password is required.
-export async function purgeTrash(scope) {
+// The server re-verifies the Security Passcode before deleting anything.
+export async function purgeTrash(scope, passcode) {
   const response = await apiFetch(`${API_URL}/employees/state/trash/purge`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(scope),
+    body: JSON.stringify({ ...scope, passcode }),
   });
   if (!response.ok) throw await extractError(response);
   return response.json();

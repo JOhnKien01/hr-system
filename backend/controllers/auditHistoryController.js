@@ -188,11 +188,15 @@ function mapCertificate(row) {
   };
 }
 
-async function certificateByRequestKey(requestKey) {
+// Idempotency is scoped to the employee: a key replayed against a different
+// employee must never return that employee's certificate (name + metadata).
+// The DB's UNIQUE(request_key) stays global, so a cross-employee replay is
+// answered as a conflict instead.
+async function certificateByRequestKey(requestKey, personnelId) {
   if (!requestKey) return null;
   const [rows] = await pool.query(
-    'SELECT * FROM certificate_history WHERE request_key = ? LIMIT 1',
-    [requestKey]
+    'SELECT * FROM certificate_history WHERE request_key = ? AND personnel_id = ? LIMIT 1',
+    [requestKey, personnelId]
   );
   return rows[0] || null;
 }
@@ -279,7 +283,7 @@ exports.createCertificate = async (req, res) => {
   let recordCreated = false;
 
   try {
-    const existing = await certificateByRequestKey(requestKey);
+    const existing = await certificateByRequestKey(requestKey, employeeId);
     if (existing) {
       return res.json({ certificate: mapCertificate(existing), duplicate: true });
     }
@@ -306,7 +310,9 @@ exports.createCertificate = async (req, res) => {
     storedFile = await saveStoredFile('certificates', {
       bytes,
       extension: extensionFor(fileFormat),
-      requestKey: requestKey || reference,
+      // Namespace the filename by employee so a key reused for another
+      // employee can never overwrite this employee's stored document.
+      requestKey: `${employeeId}:${requestKey || reference}`,
     });
 
     let result;
@@ -336,10 +342,13 @@ exports.createCertificate = async (req, res) => {
       // Two identical requests racing: the unique request key means the first
       // one already stored the record (and the same file). Return it.
       if (insertError && insertError.code === 'ER_DUP_ENTRY' && requestKey) {
-        const duplicate = await certificateByRequestKey(requestKey);
+        const duplicate = await certificateByRequestKey(requestKey, employeeId);
         if (duplicate) {
           return res.json({ certificate: mapCertificate(duplicate), duplicate: true });
         }
+        // The key exists for a DIFFERENT employee. Never fall back to that
+        // row: answer a conflict and let the outer catch clean up this file.
+        throw httpError(409, 'This request key is already in use. Try again.', 'REQUEST_KEY_CONFLICT');
       }
       throw insertError;
     }
@@ -425,12 +434,10 @@ exports.deleteCertificate = async (req, res) => {
     if (!storedFile) {
       throw httpError(500, 'Could not resolve the stored certificate file.', 'FILE_UNRESOLVABLE');
     }
-    // An already-missing file is treated as already removed; anything else
-    // fails the delete before the database changes.
-    if (await storedFileExists(storedFile)) {
-      await removeStoredFileStrict(storedFile);
-    }
-
+    // Delete the ROW first, then the file. The old order unlinked the PDF
+    // before the transaction, so a failed delete/commit left the history row
+    // pointing at a document that no longer existed. This way the worst case
+    // is an unreachable orphan file, never a lost document.
     const actor = String(req.user?.email || actorOf(req)).slice(0, 150);
     const connection = await pool.getConnection();
     try {
@@ -451,6 +458,13 @@ exports.deleteCertificate = async (req, res) => {
       connection.release();
     }
 
+    // The row is gone; an unlink failure only leaves an unreachable orphan.
+    try {
+      await removeStoredFileStrict(storedFile);
+    } catch (fileErr) {
+      log.warn('certificate_file_cleanup_failed', { certificateId, error: formatError(fileErr) });
+    }
+
     log.info('certificate_deleted', { certificateId, actor });
     return res.json({ message: 'Certificate history record deleted.' });
   } catch (err) {
@@ -463,7 +477,9 @@ exports.deleteCertificate = async (req, res) => {
 };
 
 // DELETE /employees/:id/certificates — permanently clears every certificate
-// history row for one employee. The caller confirms with the typed word.
+// history row for one employee. The typed word confirms intent; the current
+// password proves it is the account holder (same rule as deleting one row),
+// so a stolen session cookie cannot wipe the employee's entire ledger.
 exports.clearEmployeeCertificates = async (req, res) => {
   const employeeId = positiveInt(req.params.id);
   if (!employeeId) return res.status(400).json({ error: 'Invalid employee id.' });
@@ -474,21 +490,24 @@ exports.clearEmployeeCertificates = async (req, res) => {
   }
 
   try {
+    await verifySessionPassword(req);
+
     const [rows] = await pool.query(
       `SELECT certificate_id, stored_name FROM certificate_history
        WHERE personnel_id = ?`,
       [employeeId]
     );
 
+    // Resolve the files now; remove them only AFTER the rows commit. Deleting
+    // files inside the transaction meant a rollback restored the rows while
+    // their documents were already gone.
+    const storedFiles = rows
+      .map((row) => resolveStoredFile('certificates', row.stored_name))
+      .filter(Boolean);
+
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
-      for (const row of rows) {
-        const storedFile = resolveStoredFile('certificates', row.stored_name);
-        if (storedFile && (await storedFileExists(storedFile))) {
-          await removeStoredFileStrict(storedFile);
-        }
-      }
       await connection.query(
         'DELETE FROM certificate_history WHERE personnel_id = ?',
         [employeeId]
@@ -505,7 +524,22 @@ exports.clearEmployeeCertificates = async (req, res) => {
       connection.release();
     }
 
-    log.info('clear_certificate_history', { employeeId, cleared: rows.length });
+    let fileCleanupFailures = 0;
+    for (const storedFile of storedFiles) {
+      try {
+        await removeStoredFileStrict(storedFile);
+      } catch (fileErr) {
+        fileCleanupFailures += 1;
+        log.warn('certificate_file_cleanup_failed', { employeeId, error: formatError(fileErr) });
+      }
+    }
+
+    log.info('clear_certificate_history', {
+      employeeId,
+      cleared: rows.length,
+      filesRemoved: storedFiles.length - fileCleanupFailures,
+      fileCleanupFailures,
+    });
     return res.json({ message: 'Certificate history cleared.', cleared: rows.length });
   } catch (err) {
     log.error('clear_certificate_history_failed', { employeeId, error: formatError(err) });

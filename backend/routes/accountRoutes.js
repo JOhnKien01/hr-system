@@ -20,6 +20,7 @@ const { createLogger } = require('../utils/logger');
 const { logSystemEvent } = require('../utils/auditLogger');
 const { lanHost, refreshLanAddress } = require('../utils/appUrl');
 const { sendEmailChangeVerification } = require('../utils/mailer');
+const { destroyUserSessions } = require('../utils/sessionStore');
 const {
   validEmail,
   invalidPasswordReason,
@@ -143,8 +144,13 @@ router.post('/change-password', requireSession, async (req, res, next) => {
       [hash, req.user.id]
     );
 
-    log.info('password_changed', { id: req.user.id });
-    return res.json({ message: 'Password updated.' });
+    // A new password invalidates every session established with the old one.
+    // The caller's own browser stays signed in; every other device must sign
+    // in again (otherwise a stolen session survives the password change).
+    const revoked = await destroyUserSessions(req.user.id, { exceptSessionId: req.sessionID });
+
+    log.info('password_changed', { id: req.user.id, sessionsRevoked: revoked });
+    return res.json({ message: 'Password updated. Other devices have been signed out.' });
   } catch (err) {
     return next(err);
   }

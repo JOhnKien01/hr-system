@@ -108,6 +108,6 @@ exports.getOrganizationalUnitsOverview = async (req, res) => {
     res.json({ units });
   } catch (err) {
     log.error('list_organizational_units_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not load organizational units. Please try again.' });
   }
 };

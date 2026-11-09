@@ -176,6 +176,42 @@
    STATUS
 ========================================================= */
 
+.employee-badge {
+    display: inline-flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    padding: 5px 12px;
+
+    border-radius: 999px;
+
+    font-size: var(--font-size-small);
+
+    font-weight: var(--font-weight-bold);
+
+    line-height: 1.2;
+
+    white-space: nowrap;
+}
+
+/* Sex pills mirror the Plantilla Employees table (same classes, same tokens). */
+
+.employee-badge-male {
+    background: var(--primary-light);
+
+    color: var(--primary-color);
+}
+
+.employee-badge-female {
+    /* theme-independent: pink gender coding has no token */
+    background: #fdeaf3;
+
+    /* theme-independent: pink gender coding has no token */
+    color: #be185d;
+}
+
 .contract-service-status {
     display: inline-flex;
 

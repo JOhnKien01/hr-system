@@ -1,11 +1,7 @@
 import { setActor, recordSystemLog, getActorEmail } from "./historyApi.js";
 import { fetchWithTimeout } from "../utils/fetchWithTimeout.js";
 import { purgeUserDrafts } from "../utils/drafts.js";
-
-// The optional chaining keeps this module importable outside Vite (the test
-// runner), where import.meta.env does not exist. "/api" is the Vite proxy
-// path - the same-origin route the browser uses.
-const API_URL = import.meta.env?.VITE_API_URL?.trim() || "/api";
+import API_URL from "./apiBase.js";
 
 // ── Real authentication — the httpOnly session cookie issued by the backend
 // IS the login state. Nothing else (no mock tokens) is stored or checked.
