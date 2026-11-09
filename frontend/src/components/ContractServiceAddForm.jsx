@@ -864,7 +864,7 @@ export default function ContractServiceAddForm({
               className="contract-service-submit-btn"
               disabled={submitting}
             >
-              {submitting ? "Adding…" : "Add Contract"}
+              {submitting ? "Saving…" : "Submit"}
             </button>
 
           </div>
