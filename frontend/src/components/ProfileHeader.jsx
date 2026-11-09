@@ -15,6 +15,7 @@ import {
   Plus,
 } from "lucide-react";
 import { PROFILE_EXPORT_OPTIONS } from "../utils/employeeExport";
+import useDropdown from "../hooks/useDropdown";
 
 // Personal and Contact information are edited field-by-field with an inline
 // pencil icon in each row (see EditableRow). While an inline editor is open
@@ -112,7 +113,7 @@ export default function ProfileHeader({
 }) {
   // The Export control opens a list of the documents that can be exported:
   // all data first, then each section of the profile.
-  const [exportOpen, setExportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useDropdown();
   const exportMenuRef = useRef(null);
 
   // Only one of the two disabled-action popovers may be open at a time.
@@ -161,7 +162,7 @@ export default function ProfileHeader({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [exportOpen]);
+  }, [exportOpen, setExportOpen]);
 
   const handleExportPick = (target) => {
     setExportOpen(false);

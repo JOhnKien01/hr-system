@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+
+import useDropdown from "../hooks/useDropdown";
 import { ChevronDown, Download } from "lucide-react";
 
 import "../styles/components/ExportMenu.css";
@@ -18,7 +20,7 @@ export default function ExportMenu({
   categories = [],
   scope = null,
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useDropdown();
   const wrapperRef = useRef(null);
 
   useEffect(() => {
@@ -40,7 +42,7 @@ export default function ExportMenu({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [setOpen]);
 
   const handleCategory = (category) => {
     setOpen(false);

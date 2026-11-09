@@ -12,7 +12,7 @@
 | Path | Page | Access |
 | --- | --- | --- |
 | `/`, `/register`, `/reset-password`, `/verify`, `/contact-it-support`, `/not-found` | LoginPage, Register, ResetPassword, VerifyEmail, ContactItSupport, NotFound | public |
-| `/dashboard`, `/employees`, `/employee/:id`, `/contract-of-service(+ /profile/:employeeId)`, `/archive`, `/trash-bin`, `/history`, `/notifications`, `/settings`(nested: backup-recovery, display, security, privacy, system, retirement, about), `/settings/profile-settings`, `/under-maintenance` | corresponding pages in `src/pages/` | protected |
+| `/dashboard`, `/employees`, `/position-history`, `/employee/:id`, `/contract-of-service(+ /profile/:employeeId)`, `/archive`, `/trash-bin`, `/history`, `/notifications`, `/settings`(nested: backup-recovery, display, security, privacy, system, retirement, about), `/settings/profile-settings`, `/under-maintenance` | corresponding pages in `src/pages/` | protected |
 | `*` | NotFound (inside MainLayout when logged in) | protected |
 
 Guards: `routes/protectedroute.jsx` and `publicroute.jsx` call `getMe()` (`GET /api/auth/me`, 10 s cache). Statuses: `checking` → nothing; `guest`/`ok` redirects per guard; `offline` (transport failure) renders `OfflineSessionGuard` instead of deauthing. Protected routes establish the audit actor (`setActor(email)`).
@@ -40,6 +40,7 @@ Plain React contexts — no state library. Both `src/context/` (mounted in MainL
 - Modals: `ConfirmDialog` (+ `useConfirmCountdown` 3 s gate), `ArchiveConfirmDialog`, `HistoryCleanupDialog`, `TrashCleanupDialog`, `ManageContractModal`, `CertificateModal`, `COSCertificateModal`, `ExportPreviewModal`.
 - Form fields: `FormFields.jsx` (`Field`, `ComboField`), `DatePicker` (custom), `SexRadio`, `SecurityPasscodeField`.
 - Selects: `SelectDropdown`, `FilterDropdown`, `SortDropdown`, `DropdownCard`.
+- Dropdown open/close state: `hooks/useDropdown.js` backed by `utils/dropdownManager.js` — one app-wide registry, so opening any custom dropdown closes the previously open one; returns the usual `[isOpen, setIsOpen]` pair. New dropdowns adopt this hook instead of their own `useState(false)` (outside-click handling stays per component). `DatePicker` is deliberately outside the registry.
 - Feedback: `ToastHost` (global, via `utils/toast.js`), `EmptyState`, `LoadStateMessage`, `PageLoader`, `AutoRefreshIndicator`, `DraftStatusIndicator`.
 - Security/layout: `SecurityPasscode*`, `OfflineSessionGuard`, `Navbar`, `Sidebar`, `ProfileHeader/ProfileTabs`.
 - Notifications: `components/NotificationCenter.jsx`-adjacent shared UI — `hooks/useNotifications.js` (state + per-user lifecycle + cross-consumer sync), `components/NotificationItem.jsx` (row + three-dot menu), `pages/NotificationCenterPage.jsx` (settings subpage at `/settings/notifications`), `utils/notificationCenter.js` (tab filter + click-through routing), `utils/notificationIcons.js`. No permanent delete; archived rows live in the Archived tab.
@@ -61,11 +62,11 @@ Plain CSS (no Tailwind): `styles/global.css` imports 47 `styles/components/*.css
 
 ## Reusable utilities and hooks
 
-`src/utils/` (50 files) — highlights: `date.js`/`dateInput.js`, `tableSort.js`, `employeeSelection.js`, `securityPasscode.js`, `recoveryEmail.js`, `dashboardReport.js`, `xlsxPreview.js`, `submitLock.js`, `drafts.js`. `src/hooks/`: `useDraft`, `useConfirmCountdown`, `usePhilippineToday`. Search these before writing parallel logic.
+`src/utils/` (51 files) — highlights: `date.js`/`dateInput.js`, `tableSort.js`, `positionHistory.js` (Position Title History derivation), `employeeSelection.js`, `securityPasscode.js`, `recoveryEmail.js`, `dashboardReport.js`, `xlsxPreview.js`, `submitLock.js`, `drafts.js`. `src/hooks/`: `useDraft`, `useConfirmCountdown`, `usePhilippineToday`. Search these before writing parallel logic.
 
 ## Testing
 
-- `npm test` → `node --test "tests/**/*.test.mjs"` (48 files, plain ESM importing `../src/...`, framework-less `node:test` + `node:assert/strict`).
+- `npm test` → `node --test "tests/**/*.test.mjs"` (49 files, plain ESM importing `../src/...`, framework-less `node:test` + `node:assert/strict`).
 - Typical assertions: pure utils (dates, filters, exports/import serialization), computed certificate/PDF geometry, and even CSS-sensitive layout via source-string checks.
 - **Known pre-existing failure:** `tests/tinValidation.test.mjs` (TIN message drift vs `utils/validation.js`/`tin.js`). Fixing it is a normal code task, but report it as pre-existing if you didn't touch it.
 - Scratch files: `frontend/tests/tmp_*` and `src/App.jsx.bak` exist in the worktree; don't copy them as patterns.

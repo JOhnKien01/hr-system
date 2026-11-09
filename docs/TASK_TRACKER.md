@@ -6,6 +6,7 @@
 | --- | --- | --- | --- |
 | Done | D-001 Documentation & AI governance system | infra | AGENTS.md + guides + `.opencode/` config + README rewrite (2026-11-07, session 1) |
 | Done | D-002 Governance extension: CURRENT_STATE/TASK_TRACKER/CODING_CONVENTIONS + ADRs + docs checker + new mandatory rules | infra | session 2, same date |
+| Done | F-001 Position Title History page (frontend only) | frontend | `/position-history` with holder timeline, vacant periods, and service-history recommendations; existing APIs only (2026-11-09) |
 | Open | B-001 Migration for `pending_email_changes` | database | 🔴 Login-email change breaks on fresh environments; write idempotent `backend/migrate_*.js` following the pattern (see [DATABASE_GUIDE.md](DATABASE_GUIDE.md)) |
 | Open | B-002 500-body `err.message` leaks | backend | `notificationController.js`, `activityLogController.js` → standardize on `{error: 'Internal server error'}` or shaped errors |
 | Open | B-003 Backend test runner | testing | Add real `test` script to `backend/package.json` (e.g. `node --test`); unit-style tests first, DB-dependent ones opt-in |
