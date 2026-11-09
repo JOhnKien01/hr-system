@@ -42,7 +42,7 @@ At the start of every task, read this file plus the specific guide for the area 
 - Inspect the real schema (see [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md), or query `information_schema` against the configured DB) before modifying database-related code.
 - Preserve existing relationships, foreign keys, constraints, indexes, and triggers.
 - Never overwrite historical records — service records, contract service records, audit/system logs, and certificate history are append-only by design. Closure of a record (e.g. `separation_cause`, `date_to`) replaces editing its identity fields.
-- Structural changes go through the idempotent `backend/migrate_*.js` script pattern — never ad-hoc `ALTER TABLE` in feature code.
+- Structural changes go through the idempotent `backend/migrations/migrate_*.js` script pattern — never ad-hoc `ALTER TABLE` in feature code.
 - Never run destructive database operations without explicit user authorization. In particular, `backend/scripts/resetData.js` (`npm run reset*`) wipes application data.
 - A change that works with sample data is not proven safe for production data.
 

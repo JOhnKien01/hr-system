@@ -39,12 +39,12 @@ Legend: FK = `FOREIGN KEY`; U = `UNIQUE`. The `users`, `audit_log`, `system_log`
 
 | Table | Responsibility | Notable structure |
 | --- | --- | --- |
-| `users` | Accounts | email UNIQUE-ish, bcrypt `password_hash`, `role` (always `'user'`; **no RBAC enforcement anywhere**), status active; `preferences` JSON; passcode columns (`security_passcode_hash`, `automatic_lock_enabled`, `automatic_lock_minutes`); `email_verified` |
+| `users` | Accounts | email UNIQUE-ish, bcrypt `password_hash`, `role` (always `'user'`; **no RBAC enforcement anywhere**), status active; `preferences` JSON; passcode columns (`security_passcode_hash`, `automatic_lock_enabled`, `automatic_lock_minutes`, plus lockout `security_passcode_failed_attempts`/`security_passcode_locked_until` — see migrate_passcode_lockout.js); `email_verified` |
 | `hris_sessions` | express-session store (auto-created at runtime by `utils/sessionStore.js`) | `session_id` PK, `data` MEDIUMTEXT, `expires` DATETIME + index; 15-min sweeper |
 | `pending_email_changes` | One-time email-change tokens (**no migration in repo** — assumed pre-existing) | user_id, new_email, token_hash, expires_at, ON DUPLICATE KEY UPDATE |
 | `audit_log` | Personnel change history (native app-writes via `utils/auditLogger.js`) | personnel FK, module/action/severity helpers exported for the History page |
-| `system_log` | Client/system events (`POST /api/system-logs`, actor from session or `X-Actor`) | append-only |
-| `certificate_history` | Generated certificates: metadata + stored-file reference | FK → personnel **ON DELETE SET NULL** + `employee_name` snapshot; `reference_number` UNIQUE; `request_key` UNIQUE (idempotency key) |
+| `system_log` | Client/system events (`POST /api/system-logs`, actor from the session only, allow-listed actions) | append-only |
+| `certificate_history` | Generated certificates: metadata + stored-file reference | FK → personnel **ON DELETE SET NULL** + `employee_name` snapshot; `reference_number` UNIQUE; `request_key` UNIQUE globally (idempotency key — the controller looks it up **scoped by `personnel_id`**, and a key owned by another employee returns 409 `REQUEST_KEY_CONFLICT`); `stored_name` is a sha256-derived name (`[0-9a-f]{40}.<ext>`) so distinct keys cannot collide |
 | `notifications` | Notification feed (shared event store) | `related_personnel_id` FK **SET NULL**, `dedup_key` UNIQUE, legacy `is_read`/`read_at` (unused since 2026-11; kept), indexes (created_at, is_read, type, related) |
 | `user_notifications` | Per-recipient notification state (Notification Center) | PK `user_notification_id`; UNIQUE `(notification_id, user_id)`; `read_at` (NULL = unread), `archived_at` (NULL = active); FKs `notification_id` → `notifications` ON DELETE CASCADE, `user_id` → `users` ON DELETE CASCADE; indexes `(user_id, archived_at, read_at)`, `(notification_id)`; backfilled one row per active user per notification by `migrate_user_notifications.js` |
 | `hr_maintenance_executions` / `hr_maintenance_execution_details` | Maintenance-run bookkeeping | `execution_id` VARCHAR PK; details FK CASCADE to executions, personnel FK SET NULL |
@@ -74,13 +74,13 @@ hr_maintenance_execution_details >── hr_maintenance_executions (CASCADE), pe
 ## Historical record handling (Critical)
 
 - Service records, contract periods, audit/system logs and certificate history are **append-only**: promotions/step-ups/suspensions *close* the previous record (set `separation_cause` + `date_to`) and append a new row. Never UPDATE the identity/period history of a closed business record, and never hard-DELETE closed history.
-- Delete semantics are layered: `archived_at` → `trashed_at` → hard purge (`recordStateController`). Purge is a real DELETE (FK-safe child-first); only users with explicit confirmation reach it, and certificate deletes additionally re-verify the account password (`verifySessionPassword`).
+- Delete semantics are layered: `archived_at` → `trashed_at` → hard purge (`recordStateController`). The direct soft delete (`DELETE /employees/:id`) sets `deleted_at` and clears `archived_at`, so an archived record still appears in the Trash list (`archived_at IS NULL`) instead of matching neither list. Purge is a real DELETE (FK-safe child-first); only users with explicit confirmation reach it, and certificate deletes additionally re-verify the account password (`verifySessionPassword`).
 - Notifications are never deleted by users: archiving sets `user_notifications.archived_at` for that recipient only; the shared `notifications` row and every other recipient's state are untouched. `notifications.is_read`/`read_at` are legacy (unused) — read state now lives in `user_notifications.read_at`.
 
 ## Data integrity rules
 
 - `plantillaGuard.js`: one active official per plantilla item, enforced with a `SELECT ... FOR UPDATE` inside the caller's transaction + 409 `PlantillaConflictError`. Archived/trashed/deleted personnel never occupy an item.
-- Duplicate protection relies on DB UNIQUEs + code checks: duplicate TIN → 409 `DuplicateTinError`; email uniqueness; `dedup_key` prevents re-notifications; `request_key` makes certificate generation idempotent; email-verification PIN attempts capped (`email_attempts` ≥ 5 → 429).
+- Duplicate protection relies on DB UNIQUEs + code checks: duplicate TIN → 409 `DuplicateTinError`; email uniqueness; `dedup_key` prevents re-notifications; `request_key` makes certificate generation idempotent (scoped to the employee in code); email-verification PIN attempts capped (`email_attempts` ≥ 5 → 429).
 - Mirroring: suspension create/update/remove writes a matching service-record mirror row (cause contains "suspen" method); `scripts/reconcileSuspensionMirrors.js` repairs drift.
 - Query reads: parameterized statements everywhere; transactions for any multi-write operation with rollback on error.
 

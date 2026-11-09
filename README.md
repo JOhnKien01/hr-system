@@ -39,7 +39,7 @@ hr-system-1/
 │   ├── controllers/         Business logic and SQL
 │   ├── services/            hrMaintenanceService (central sweep)
 │   ├── utils/               Jobs, mailer, logging, archiving, session store, guards
-│   ├── migrate_*.js         Standalone idempotent migration scripts (run with node)
+│   ├── migrations/          Standalone idempotent migration scripts (run with node)
 │   ├── scripts/             Operational scripts (resetData ⚠️ destructive, batchSeed, helpers)
 │   └── tests/               Standalone Node test scripts (~26 files)
 ├── frontend/                React SPA (ESM)
@@ -110,21 +110,23 @@ EMAIL_APP_PASSWORD=<16-char Gmail app password>
 ## Database setup and migrations
 
 1. Create the database from your `DB_NAME` (e.g. `hris`). The `users`, `audit_log`, `system_log`, plantilla and lookup tables predate this repository — an existing office database is expected. [Unverified: no in-repo script bootstraps them.]
-2. Apply the in-repo migrations (each is standalone and idempotent — safe to re-run):
+2. Apply the in-repo migrations (each is standalone and idempotent — safe to re-run). Run them from `backend/`; the scripts live in `backend/migrations/`:
 
 ```bash
 cd backend
-node migrate_user_preferences.js
-node migrate_security_passcode.js
-node migrate_organizational_units.js
-node migrate_notifications.js
-node migrate_retirement_settings.js
-node migrate_mandatory_retirement.js
-node migrate_contract_service_record.js
-node migrate_audit_history.js
+node migrations/migrate_user_preferences.js
+node migrations/migrate_security_passcode.js
+node migrations/migrate_passcode_lockout.js   # required: passcode verify fails without these columns
+node migrations/migrate_organizational_units.js
+node migrations/migrate_notifications.js
+node migrations/migrate_user_notifications.js
+node migrations/migrate_retirement_settings.js
+node migrations/migrate_mandatory_retirement.js
+node migrations/migrate_contract_service_record.js
+node migrations/migrate_audit_history.js
 ```
 
-(`hris_sessions` is created automatically by the session store on first run; note that no in-repo migration creates `pending_email_changes` used by the login-email change flow.)
+(`migrate_remove_export_logs.js` is destructive by design — see [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md); do not run it as part of setup. `hris_sessions` is created automatically by the session store on first run; note that no in-repo migration creates `pending_email_changes` used by the login-email change flow.)
 
 3. Optional helpers: `npm run seed` (additive synthetic employees via the real API; `seed:dry` to preview) — writes to the real database.
 
@@ -156,7 +158,7 @@ Application address: frontend at `http://localhost:5173` (matches API origins vi
 - **Soft deletes** — archive/trash before purge; history records are append-only (close and append, never overwrite).
 - **Server-side validation is the trust boundary** — frontend validation is convenience.
 - No role-based authorization exists; permission enforcement is structural (`requireSession` + rate limiters + passcode/password rechecks).
-- Database schema changes go through an idempotent `backend/migrate_*.js` script.
+- Database schema changes go through an idempotent `backend/migrations/migrate_*.js` script.
 
 ## Documentation
 
