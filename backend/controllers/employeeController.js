@@ -3,6 +3,7 @@ const { createLogger, formatError } = require('../utils/logger');
 const { MODULES, actionMethod, actionSeverity, shortName, logEmployeeEvent, logSystemEvent } = require('../utils/auditLogger');
 const { PlantillaConflictError, findPlantillaOccupant, plantillaConflictMessage } = require('../utils/plantillaGuard');
 const { LATEST_CSR_JOIN } = require('../utils/contractServiceRecord');
+const { resolveAuditActor } = require('../utils/auditActor');
 
 const log = createLogger('employee');
 
@@ -33,6 +34,15 @@ function nullableDate(value) {
 function selectPromotionBaseline(records) {
   if (!Array.isArray(records) || records.length === 0) return null;
   return records.find((record) => record.date_to == null) || records[0];
+}
+
+// Bulk import reports a message per failed row. Only our own, deliberately
+// worded errors are safe to echo; a raw driver/SQL error would leak schema
+// details into the response.
+function safeBulkRowMessage(err) {
+  if (err instanceof DuplicateTinError || err instanceof PlantillaConflictError) return err.message;
+  if (err && err.expose === true) return err.message;
+  return 'Could not save this row. Check the values and try again.';
 }
 
 // Normalizes a TIN to its canonical stored form: digits only
@@ -410,7 +420,7 @@ exports.getAllEmployees = async (req, res) => {
     })));
   } catch (err) {
     log.error('list_employees_failed', { scope: 'official-page', error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };
 
@@ -431,7 +441,7 @@ exports.getAllOfficialEmployees = async (req, res) => {
     })));
   } catch (err) {
     log.error('list_employees_failed', { scope: 'official', error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };
 
@@ -489,7 +499,7 @@ exports.getAllContractEmployees = async (req, res) => {
     res.json(rows);
   } catch (err) {
     log.error('list_contract_employees_failed', { scope: 'contract', error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };
 
@@ -511,7 +521,7 @@ exports.getContractEmployeeById = async (req, res) => {
     res.json(rows[0]);
   } catch (err) {
     log.error('get_contract_employee_failed', { employeeId: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };
 
@@ -743,7 +753,7 @@ exports.updateContractEmployee = async (req, res) => {
       employeeName,
       action: 'updated contract of service record',
       category: MODULES.contract,
-      actor: req.headers['x-actor'] || 'System',
+      actor: resolveAuditActor(req.user),
     });
   } catch (err) {
     await connection.rollback();
@@ -828,7 +838,7 @@ function contractActorOf(req) {
       req.user.email;
     if (sessionName) return String(sessionName).slice(0, 150);
   }
-  return req.headers['x-actor'] || 'System';
+  return resolveAuditActor(req.user);
 }
 
 // One history entry per decision, written inside the decision's transaction so
@@ -1142,7 +1152,7 @@ exports.getContractHistory = async (req, res) => {
       employeeId: req.params.id,
       error: formatError(err),
     });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };
 
@@ -1201,7 +1211,7 @@ exports.updateContractServiceRecord = async (req, res) => {
   } catch (err) {
     if (transactionStarted) await connection.rollback();
     log.error('update_contract_service_record_failed', { employeeId: req.params.id, recordId: req.params.recordId, error: formatError(err) });
-    return res.status(err.status || 500).json({ error: err.message });
+    return res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not complete the employee request. Please try again.' });
   } finally {
     connection.release();
   }
@@ -1266,7 +1276,7 @@ exports.getContractServiceRecords = async (req, res) => {
       employeeId: req.params.id,
       error: formatError(err),
     });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };
 
@@ -1329,7 +1339,7 @@ exports.deleteContractServiceRecord = async (req, res) => {
       recordId: req.params.recordId,
       error: formatError(err),
     });
-    return res.status(err.status || 500).json({ error: err.message });
+    return res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not complete the employee request. Please try again.' });
   } finally {
     connection.release();
   }
@@ -1361,7 +1371,7 @@ exports.getEmployeeById = async (req, res) => {
     });
   } catch (err) {
     log.error('get_employee_failed', { employeeId: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };
 
@@ -1498,7 +1508,7 @@ exports.createEmployee = async (req, res) => {
 
     // Audit trail (fire-and-forget): recorded AFTER the response is sent so
     // a slow/failed audit insert never delays or breaks the create itself.
-    const actor = req.headers['x-actor'] || 'System';
+    const actor = resolveAuditActor(req.user);
     const employeeName = [b.firstName, b.lastName].filter(Boolean).join(' ');
     logEmployeeEvent({
       personnelId,
@@ -1524,7 +1534,7 @@ exports.createEmployee = async (req, res) => {
       });
     }
     log.error('create_employee_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
   finally { connection.release(); }
 };
@@ -1560,7 +1570,7 @@ exports.bulkCreateEmployees = async (req, res) => {
             const personnelId = await createOneEmployee(connection, b);
             created.push(personnelId);
           } catch (err) {
-            errors[globalIndex] = err.message;
+            errors[globalIndex] = safeBulkRowMessage(err);
           }
         }
         await connection.commit();
@@ -1569,7 +1579,7 @@ exports.bulkCreateEmployees = async (req, res) => {
         // Record errors for this entire chunk
         for (let i = 0; i < chunk.length; i += 1) {
           if (!(chunkStart + i in errors)) {
-            errors[chunkStart + i] = err.message;
+            errors[chunkStart + i] = safeBulkRowMessage(err);
           }
         }
         log.warn('bulk_create_chunk_failed', {
@@ -1581,7 +1591,7 @@ exports.bulkCreateEmployees = async (req, res) => {
     }
 
     // One summary audit entry for the whole batch (avoids 200 single rows).
-    const bulkActor = req.headers['x-actor'] || 'System';
+    const bulkActor = resolveAuditActor(req.user);
     await logSystemEvent({
       action: 'bulk import employees',
       description: `Imported ${created.length} of ${employees.length} employee(s)`,
@@ -1602,7 +1612,7 @@ exports.bulkCreateEmployees = async (req, res) => {
     });
   } catch (err) {
     log.error('bulk_create_employees_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   } finally {
     connection.release();
   }
@@ -1678,7 +1688,7 @@ exports.getDropdownOptions = async (req, res) => {
     });
   } catch (err) {
     log.error('list_dropdowns_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };
 
@@ -1689,9 +1699,11 @@ exports.getDropdownOptions = async (req, res) => {
 exports.deleteEmployee = async (req, res) => {
   try {
     // Soft delete — sets deleted_at; related rows stay intact so the
-    // employee's history can be restored later.
+    // employee's history can be restored later. archived_at is cleared so an
+    // archived record lands in the Trash list (which requires
+    // archived_at IS NULL); otherwise it would match neither list.
     const [result] = await pool.query(
-      'UPDATE personnel SET deleted_at = NOW() WHERE personnel_id = ? AND deleted_at IS NULL',
+      'UPDATE personnel SET deleted_at = NOW(), archived_at = NULL WHERE personnel_id = ? AND deleted_at IS NULL',
       [req.params.id]
     );
     if (!result.affectedRows) {
@@ -1711,11 +1723,11 @@ exports.deleteEmployee = async (req, res) => {
       action: 'removed employee record',
       category: MODULES.employee,
       oldValue: row ? `${row.first_name} ${row.last_name}` : `Employee #${req.params.id}`,
-      actor: req.headers['x-actor'] || 'System',
+      actor: resolveAuditActor(req.user),
     });
   } catch (err) {
     log.error('delete_employee_failed', { employeeId: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };
 
@@ -1724,42 +1736,54 @@ exports.deleteEmployee = async (req, res) => {
 // =========================================================================
 
 exports.updateEmployee = async (req, res) => {
+  const connection = await pool.getConnection();
   try {
-    if (await rejectHistoricalWrite(res, req.params.id)) return;
+    // One transaction for the whole profile save: previously the personnel
+    // UPDATE committed immediately, so a later plantilla/eligibility failure
+    // answered 400/404 with the profile already half-saved.
+    await connection.beginTransaction();
+
+    if (await rejectHistoricalWrite(res, req.params.id, connection)) {
+      await connection.rollback();
+      return;
+    }
     const b = req.body;
     // Classification guard: contract personnel are edited through
     // PUT /employees/contract/:id, never through the official endpoint.
-    const [[personnelRow]] = await pool.query(
+    const [[personnelRow]] = await connection.query(
       'SELECT employment_type FROM personnel WHERE personnel_id = ?',
       [req.params.id]
     );
     if (!personnelRow) {
+      await connection.rollback();
       return res.status(404).json({ error: 'Employee not found' });
     }
     if (personnelRow.employment_type === 'Contract') {
+      await connection.rollback();
       return res.status(400).json({
         error: 'This person is a Contract of Service employee — use the Contract of Service page to edit them.',
       });
     }
     // 0) Uniqueness pre-check: reject the change if another active employee
     //    already holds this TIN (the employee's own row is excluded).
-    const duplicateTin = await findDuplicateTin(pool, b.tin || b.tin_number, req.params.id);
+    const duplicateTin = await findDuplicateTin(connection, b.tin || b.tin_number, req.params.id);
     if (duplicateTin) {
       const message = duplicateTinError(duplicateTin);
       log.warn('update_employee_duplicate_tin', { employeeId: req.params.id });
+      await connection.rollback();
       return res.status(409).json({ error: message, fields: { tin: message } });
     }
 
     // Snapshot the employee's name + current values BEFORE the update so the
     // audit entry can show who was changed and which fields moved.
-    const [beforeRows] = await pool.query(
+    const [beforeRows] = await connection.query(
       'SELECT first_name, middle_name, last_name, sex, date_of_birth, civil_status, citizenship, tin_number FROM personnel WHERE personnel_id = ?',
       [req.params.id]
     );
     const before = beforeRows[0];
 
     // 1) Update basic personnel fields.
-    const [result] = await pool.query(`UPDATE personnel SET
+    const [result] = await connection.query(`UPDATE personnel SET
         first_name = ?, middle_name = ?, last_name = ?, sex = ?, date_of_birth = ?,
         civil_status = ?, citizenship = ?, tin_number = ?
        WHERE personnel_id = ?`,
@@ -1767,26 +1791,45 @@ exports.updateEmployee = async (req, res) => {
        b.civil_status_code || null, b.citizenship_code || null, normalizeTin(b.tin) || null, req.params.id]);
     if (!result.affectedRows) {
       log.warn('update_employee_not_found', { employeeId: req.params.id });
+      await connection.rollback();
       return res.status(404).json({ error: 'Employee not found' });
     }
 
     // 2) If a new plantilla item was chosen, re-point the official employment.
     if (b.plantillaId) {
-      const [[plantilla]] = await pool.query(
+      const [[plantilla]] = await connection.query(
         'SELECT plantilla_id FROM plantilla_information WHERE plantilla_id = ?',
         [b.plantillaId]
       );
       if (!plantilla) {
         log.warn('update_employee_bad_plantilla', { employeeId: req.params.id, plantillaId: b.plantillaId });
+        await connection.rollback();
         return res.status(400).json({ error: 'Selected Plantilla Item not found' });
       }
 
-      const [employmentResult] = await pool.query(
+      // One active official per item: this path used to check only that the
+      // item exists, so the API could put two active employees on the same
+      // plantilla item. The guard locks the item row for the transaction.
+      const occupant = await findPlantillaOccupant(connection, b.plantillaId, req.params.id);
+      if (occupant) {
+        log.warn('update_employee_plantilla_conflict', {
+          employeeId: req.params.id,
+          plantillaId: b.plantillaId,
+          occupantId: occupant.personnel_id,
+        });
+        await connection.rollback();
+        return res.status(409).json({
+          error: plantillaConflictMessage(occupant, occupant.full_name, 'updated'),
+        });
+      }
+
+      const [employmentResult] = await connection.query(
         'UPDATE official_employment SET plantilla_id = ? WHERE personnel_id = ?',
         [b.plantillaId, req.params.id]
       );
       if (!employmentResult.affectedRows) {
         log.warn('update_employee_no_employment', { employeeId: req.params.id });
+        await connection.rollback();
         return res.status(400).json({ error: 'Employee has no official employment record' });
       }
       log.info('update_employee_repointed_plantilla', {
@@ -1798,8 +1841,10 @@ exports.updateEmployee = async (req, res) => {
     // doesn't manage eligibility (partial update) leaves it untouched. An
     // empty string clears the link.
     if (Object.prototype.hasOwnProperty.call(b, 'eligibility')) {
-      await setEligibility(pool, req.params.id, b.eligibility);
+      await setEligibility(connection, req.params.id, b.eligibility);
     }
+
+    await connection.commit();
 
     log.info('update_employee_ok', { employeeId: req.params.id, plantillaReassigned: Boolean(b.plantillaId) });
     res.json({ message: 'Employee updated successfully' });
@@ -1839,10 +1884,11 @@ exports.updateEmployee = async (req, res) => {
         newValue: changedFields.length
           ? changedFields.map((key) => FIELD_LABELS[key]).join(', ')
           : 'No field changes',
-        actor: req.headers['x-actor'] || 'System',
+        actor: resolveAuditActor(req.user),
       });
     }
   } catch (err) {
+    await connection.rollback().catch(() => { /* no transaction left to roll back */ });
     // Safety net for the race window between the pre-check and the UPDATE —
     // also covers a DB-level UNIQUE constraint on tin_number if one exists.
     if (err.code === 'ER_DUP_ENTRY') {
@@ -1851,7 +1897,9 @@ exports.updateEmployee = async (req, res) => {
       return res.status(409).json({ error: message, fields: { tin: message } });
     }
     log.error('update_employee_failed', { employeeId: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not save this employee. Please try again.' });
+  } finally {
+    connection.release();
   }
 };
 
@@ -1886,7 +1934,7 @@ exports.getServiceRecordHistory = async (req, res) => {
     res.json(rows);
   } catch (err) {
     log.error('list_service_records_failed', { employeeId: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };
 
@@ -2182,7 +2230,7 @@ exports.appendServiceRecord = async (req, res) => {
       action: b.plantillaId ? 'promotion approved' : 'service record updated',
       category: MODULES.serviceRecord,
       newValue: `${designation || 'Position unchanged'} — effective ${dateFrom}`,
-      actor: req.headers['x-actor'] || 'System',
+      actor: resolveAuditActor(req.user),
     });
   } catch (err) {
     await connection.rollback().catch(() => {});
@@ -2191,7 +2239,7 @@ exports.appendServiceRecord = async (req, res) => {
       error: formatError(err),
     });
     if (!res.headersSent) {
-      res.status(500).json({ error: err.message });
+      res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
     }
   } finally {
     connection.release();
@@ -2335,7 +2383,7 @@ exports.addPreviousServiceRecord = async (req, res) => {
       employeeId: req.params.id,
       error: formatError(err),
     });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   } finally {
     connection.release();
   }
@@ -2439,7 +2487,7 @@ exports.updateServiceRecord = async (req, res) => {
       serviceRecordId: req.params.srId,
       error: formatError(err),
     });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   } finally {
     connection.release();
   }
@@ -2580,7 +2628,7 @@ exports.deleteServiceRecord = async (req, res) => {
       serviceRecordId: req.params.srId,
       error: formatError(err),
     });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   } finally {
     connection.release();
   }
@@ -2806,7 +2854,7 @@ exports.getDashboardStats = async (req, res) => {
     });
   } catch (err) {
     log.error('dashboard_stats_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };
 
@@ -2873,7 +2921,7 @@ exports.getRecentPromotions = async (req, res) => {
     log.info('recent_promotions_ok', { period, count: promotions.length });
   } catch (err) {
     log.error('recent_promotions_failed', { period, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };
 
@@ -3228,7 +3276,7 @@ exports.getSuspensions = async (req, res) => {
       return res.status(err.status).json({ error: err.message, code: err.code });
     }
     log.error('list_suspensions_failed', { employeeId: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };
 
@@ -3326,7 +3374,7 @@ exports.removeSuspension = async (req, res) => {
       category: MODULES.employee,
       oldValue: `${removed.start_date} → ${removed.end_date || 'ongoing'}${removed.remarks ? ` (${removed.remarks})` : ''}${mirrorNote}`,
       newValue: reason ? `Removal reason: ${reason}` : null,
-      actor: req.headers['x-actor'] || 'System',
+      actor: resolveAuditActor(req.user),
     });
   } catch (err) {
     await connection.rollback();
@@ -3334,7 +3382,7 @@ exports.removeSuspension = async (req, res) => {
       return res.status(err.status).json({ error: err.message, code: err.code });
     }
     log.error('remove_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
-    if (!res.headersSent) res.status(500).json({ error: err.message });
+    if (!res.headersSent) res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   } finally {
     connection.release();
   }
@@ -3375,7 +3423,7 @@ exports.createSuspension = async (req, res) => {
       action: 'added suspension record',
       category: MODULES.employee,
       newValue: created ? `${created.start_date} → ${created.end_date || 'ongoing'}` : null,
-      actor: req.headers['x-actor'] || 'System',
+      actor: resolveAuditActor(req.user),
     });
   } catch (err) {
     await connection.rollback();
@@ -3383,7 +3431,7 @@ exports.createSuspension = async (req, res) => {
       return res.status(err.status).json({ error: err.message, code: err.code });
     }
     log.error('create_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
-    if (!res.headersSent) res.status(500).json({ error: err.message });
+    if (!res.headersSent) res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   } finally {
     connection.release();
   }
@@ -3440,7 +3488,7 @@ exports.updateSuspension = async (req, res) => {
       // Original values preserved so the audit history shows what changed.
       oldValue: `${before.start_date} → ${before.end_date || 'ongoing'}${before.remarks ? ` (${before.remarks})` : ''}`,
       newValue: updated ? `${updated.start_date} → ${updated.end_date || 'ongoing'}${updated.remarks ? ` (${updated.remarks})` : ''}` : null,
-      actor: req.headers['x-actor'] || 'System',
+      actor: resolveAuditActor(req.user),
     });
   } catch (err) {
     await connection.rollback();
@@ -3448,7 +3496,7 @@ exports.updateSuspension = async (req, res) => {
       return res.status(err.status).json({ error: err.message, code: err.code });
     }
     log.error('update_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
-    if (!res.headersSent) res.status(500).json({ error: err.message });
+    if (!res.headersSent) res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   } finally {
     connection.release();
   }
@@ -3497,7 +3545,7 @@ exports.deleteSuspension = async (req, res) => {
       action: 'removed suspension record',
       category: MODULES.employee,
       oldValue: `${removed.start_date} → ${removed.end_date || 'ongoing'}`,
-      actor: req.headers['x-actor'] || 'System',
+      actor: resolveAuditActor(req.user),
     });
   } catch (err) {
     await connection.rollback();
@@ -3505,7 +3553,7 @@ exports.deleteSuspension = async (req, res) => {
       return res.status(err.status).json({ error: err.message, code: err.code });
     }
     log.error('delete_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
-    if (!res.headersSent) res.status(500).json({ error: err.message });
+    if (!res.headersSent) res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   } finally {
     connection.release();
   }

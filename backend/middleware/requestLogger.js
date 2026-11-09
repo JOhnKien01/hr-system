@@ -17,6 +17,16 @@ const { createLogger, runWithRequestId, formatError } = require('../utils/logger
 
 const log = createLogger('http');
 
+// Secrets routinely travel in the query string (e.g. the emailed
+// confirm-email-change token). Mask the value of any sensitive parameter
+// before a URL reaches the log; the parameter name stays visible so the
+// request is still diagnosable.
+const SENSITIVE_QUERY_PARAM = /([?&](?:token|key|secret|password|passcode|code)=)[^&#]*/gi;
+
+function redactUrl(url) {
+  return String(url || '').replace(SENSITIVE_QUERY_PARAM, `$1[redacted]`);
+}
+
 // Truncate/sanitize a query string for the log (query params are echoed in
 // the log but bounded to 500 chars to avoid flooding the console).
 function safeQuery(url) {
@@ -37,7 +47,7 @@ function requestLogger(req, res, next) {
 
   const startedAt = process.hrtime.bigint();
   const method = req.method;
-  const path = req.originalUrl || req.url;
+  const path = redactUrl(req.originalUrl || req.url);
 
   res.on('finish', () => {
     const durationMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
@@ -78,7 +88,7 @@ function errorHandler(err, req, res, next) {
   log.error('unhandled_error', {
     id: req.requestId || null,
     method: req.method,
-    path: req.originalUrl || req.url,
+    path: redactUrl(req.originalUrl || req.url),
     error: formatError(err),
   });
 

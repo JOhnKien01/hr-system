@@ -28,19 +28,18 @@ function kindDir(kind) {
   return path.join(STORAGE_ROOT, kind);
 }
 
-function safeStem(value) {
-  const stem = String(value || '')
-    .replace(/[^A-Za-z0-9_-]/g, '')
-    .slice(0, 80);
-  return stem || crypto.randomBytes(8).toString('hex');
-}
-
-// The only place a stored filename is built. `extension` is checked against
-// the allow-list, so the file always has one of the extensions the app writes.
+// The only place a stored filename is built. The stem HASHES the idempotency
+// key instead of sanitising it: stripping punctuation made distinct keys such
+// as "coe-ab-12" and "coeab12" collide, so one certificate overwrote another.
+// Hashing keeps retries deterministic (same key -> same file) while every
+// distinct key gets a distinct name. `extension` is checked against the
+// allow-list, so the file always has one of the extensions the app writes.
 function storedNameFor({ requestKey, sha256, extension }) {
   const ext = String(extension || '').toLowerCase();
   if (!EXTENSIONS.has(ext)) throw new Error('Unsupported file extension.');
-  return `${safeStem(requestKey || sha256?.slice(0, 32))}${ext}`;
+  const source = String(requestKey || sha256 || crypto.randomBytes(16).toString('hex'));
+  const stem = crypto.createHash('sha256').update(source).digest('hex').slice(0, 40);
+  return `${stem}${ext}`;
 }
 
 async function saveStoredFile(kind, { bytes, extension, requestKey }) {
@@ -120,6 +119,7 @@ async function removeStoredFileStrict(absolutePath) {
 module.exports = {
   STORAGE_ROOT,
   MAX_FILE_BYTES,
+  storedNameFor,
   saveStoredFile,
   resolveStoredFile,
   storedFileExists,

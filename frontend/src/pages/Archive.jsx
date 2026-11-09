@@ -429,9 +429,16 @@ export default function ArchivePage() {
   // Same columns as the Employees page (which feeds
   // EmployeeTable), minus the select column — the
   // archive table is read-only except for Restore.
+  // Same order as the active list: name first.
   // ==============================================
 
   const employeeColumns = [
+    {
+      key: "full_name",
+      label: "Employee Name",
+      sortable: true,
+    },
+
     {
       key: "plantilla_item_no",
       label: "Plantilla Item Number",
@@ -441,12 +448,6 @@ export default function ArchivePage() {
     {
       key: "position_title",
       label: "Position Title",
-      sortable: true,
-    },
-
-    {
-      key: "full_name",
-      label: "Full Name",
       sortable: true,
     },
 

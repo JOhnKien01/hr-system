@@ -113,7 +113,7 @@ exports.bulkCreateLookup = async (req, res) => {
     });
   } catch (err) {
     log.error('lookup_bulk_failed', { lookupType: req.params.key, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the lookup request. Please try again.' });
   }
 };
 
@@ -149,7 +149,7 @@ exports.createLookup = async (req, res) => {
       return res.status(409).json({ error: 'This entry already exists' });
     }
     log.error('lookup_create_failed', { lookupType: req.params.key, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the lookup request. Please try again.' });
   }
 };
 
@@ -195,7 +195,7 @@ exports.updateLookup = async (req, res) => {
       return res.status(409).json({ error: 'This name/value is already in use' });
     }
     log.error('lookup_update_failed', { lookupType: req.params.key, id: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the lookup request. Please try again.' });
   }
 };
 
@@ -227,6 +227,6 @@ exports.deleteLookup = async (req, res) => {
       });
     }
     log.error('lookup_delete_failed', { lookupType: req.params.key, id: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the lookup request. Please try again.' });
   }
 };

@@ -1,10 +1,5 @@
 import { apiFetch } from "../utils/logger";
-
-const API_URL = import.meta.env.VITE_API_URL?.trim();
-
-if (!API_URL) {
-  throw new Error("VITE_API_URL is not set. Check your .env file.");
-}
+import API_URL from "./apiBase.js";
 
 // Shared error shape identical to employeeApi's extractError. `code` carries
 // the backend's machine-readable reason (FILE_UNAVAILABLE, FILE_NOT_RETAINED,
