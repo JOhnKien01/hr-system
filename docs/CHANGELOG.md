@@ -2,6 +2,13 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-11-08 — Leave Records tab (frontend mockup)
+
+- **Module:** frontend only — `pages/EmployeeProfile.jsx`, `components/ProfileTabs.jsx`, `components/LeaveRecordsTab.jsx`, `components/LeaveSummaryCards.jsx`, `components/LeaveLedgerTable.jsx`, `components/LeaveYearSection.jsx`, `components/LeaveEntryModal.jsx`, `components/LeaveRecordDetails.jsx`, `components/LeaveChangeHistory.jsx`, `utils/leaveRecordsService.js`, `styles/components/LeaveRecords.css`.
+- **Summary:** Added a "Leave Records" tab to the employee profile with VL/SL summary cards, a government-style leave ledger (grouped VL/SL headers, 12-month view, collapsible prior years), three-dot row menu (View/Edit/History), Add Leave Ledger Entry modal with Leave Usage / Credit Adjustment / Balance Correction types, review-before-save step, and mock service with accrual + running balances. No backend changes.
+- **Files:** listed above.
+- **Database changes:** none. **Breaking changes:** none.
+
 ## 2026-11-08 — DOTr diagonal stripe accent on global header
 
 - **Module:** frontend only — `components/Navbar.jsx`, `styles/components/Navbar.css`.

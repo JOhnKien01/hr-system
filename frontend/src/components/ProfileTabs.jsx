@@ -4,6 +4,7 @@ import {
   BookAlert,
   Award,
   Scale,
+  CalendarDays,
 } from "lucide-react";
 
 // The Employee Profile's own tabs. Pages that need a different set (e.g. the
@@ -12,6 +13,7 @@ import {
 const EMPLOYEE_TABS = [
   { key: "personal", label: "Personal Information", icon: User },
   { key: "history", label: "Service Records", icon: History },
+  { key: "leave", label: "Leave Records", icon: CalendarDays },
   { key: "suspension", label: "Suspension Records", icon: BookAlert },
   { key: "certificates", label: "Certificate History", icon: Award },
 ];
