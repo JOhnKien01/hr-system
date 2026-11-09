@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
 import { Filter, X } from "lucide-react";
 import FilterDropdown from "./FilterDropdown";
+import useDropdown from "../hooks/useDropdown";
 import "../styles/components/EmployeeToolbar.css";
 
 const FILTER_GROUPS = [
@@ -80,7 +81,7 @@ export default function EmployeeToolbar({
   const suspArr = toArray(suspension);
   const srArr = toArray(serviceRecord);
 
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useDropdown();
   const [advancedSearch, setAdvancedSearch] = useState("");
   const [draft, setDraft] = useState({ ...EMPTY_DRAFT });
   const [enabledFilters, setEnabledFilters] = useState(new Set());
@@ -268,7 +269,7 @@ export default function EmployeeToolbar({
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [advancedOpen]);
+  }, [advancedOpen, setAdvancedOpen]);
 
   useEffect(() => {
     if (!advancedOpen) return;
@@ -277,7 +278,7 @@ export default function EmployeeToolbar({
     }
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
-  }, [advancedOpen]);
+  }, [advancedOpen, setAdvancedOpen]);
 
   // Auto-apply the advanced filters as they change, the same way the
   // "Date Added" checkboxes do — no "Apply" step needed.

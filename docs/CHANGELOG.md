@@ -2,6 +2,34 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-11-09 — Contract of Service profile loading state matches the employee profile
+
+- **Module:** frontend — Contract of Service profile.
+- **Summary:** The page used to swap the whole screen for a bare spinner while the record loaded, so the header and tabs jumped in afterwards. It now renders the same loading shell as the Plantilla employee profile: `ContractServiceProfileHeader` with blank values and disabled actions, the page's own `CONTRACT_PROFILE_TABS` tab bar, and the shared `PageLoader` card in the content slot. No new CSS or components — the employee profile styles are reused. The Export Contract Information trigger now honors `actionsDisabled` like the other header actions, so it lightens exactly like Generate Certificate while the record loads.
+- **Files:** `frontend/src/pages/ContractServiceProfile.jsx`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-09 — One dropdown open at a time across the HRIS
+
+- **Module:** frontend — `utils/dropdownManager.js` (new), `hooks/useDropdown.js` (new), all custom dropdown components and menus.
+- **Summary:** Added an app-wide dropdown registry so only one custom dropdown can be open anywhere in the app: opening a combo field, listbox, filter/sort menu, export/profile menu, notification action menu or toolbar filter panel automatically closes the previously open one. `useDropdown()` keeps the existing `[isOpen, setIsOpen]` API, so option lists, search, selection, keyboard navigation and styling are unchanged. Unmounting a field (closing its modal/form) clears the open state. Two gap fixes came with it: `ContractServiceAddForm`'s select now dismisses on outside click/Escape, and `ServiceComboField` no longer closes when its portalled list is clicked or scrollbar-scrolled.
+- **Files:** `frontend/src/utils/dropdownManager.js`, `frontend/src/hooks/useDropdown.js`, `components/{FormFields,PlantillaComboField,ServiceComboField,SelectDropdown,FilterDropdown,ExportMenu,ProfileHeader,Navbar,EmployeeToolbar,ContractofServiceToolbar,NotificationItem,ContractServiceAddForm,Promote}.jsx`; tests in `frontend/tests/dropdownManager.test.mjs`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-09 — Position Title History drawer made fully opaque
+
+- **Module:** frontend — `styles/pages/PositionHistory.css`.
+- **Summary:** The View History side panel is now a solid `#FFFFFF` surface in every theme (it carries its own fixed light tokens so dark-theme text cannot land on white). Removed the overlay's `backdrop-filter: blur(2px)` and the panel's opacity fade; the slide-in animation, width, spacing, radius, shadow and `z-index: 1200` overlay hierarchy are unchanged. The overlay stays slightly dimmed (`rgba(15, 23, 42, 0.32)`).
+- **Files:** `frontend/src/styles/pages/PositionHistory.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-09 — Position Title History page (frontend only)
+
+- **Module:** frontend — `pages/PositionHistory.jsx` (new), `utils/positionHistory.js` (new), `styles/pages/PositionHistory.css` (new), `routes/index.jsx`, `components/Sidebar.jsx`.
+- **Summary:** Added a `/position-history` page that lists plantilla positions from `GET /employees/organizational-units` (including vacant items), attaches current holders from `GET /employees`, and builds previous-holder timelines from per-employee service records for active + archived employees. Supports title/item/employee searches, operating-unit, employment-status and occupancy filters, summary counts, sortable listing, a holder drawer with current/previous holders, inferred-end labels, vacant periods, incomplete-history notes, and experience-based recommendations (exact → equivalent → related). Employee names link to the existing profile and Service Records tab. No backend, endpoint, schema, or query changes.
+- **Files:** listed above; tests in `frontend/tests/positionHistory.test.mjs`.
+- **Database changes:** none. **Breaking changes:** none.
+
 ## 2026-11-09 — Remove Suspension button solid red
 
 - **Module:** frontend — `styles/pages/EmployeeProfile.css`.

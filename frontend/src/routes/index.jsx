@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 import LoginPage from "../pages/LoginPage";
 import Dashboard from "../pages/Dashboard";
 import Employees from "../pages/Employees";
+import PositionHistory from "../pages/PositionHistory";
 import EmployeeProfile from "../pages/EmployeeProfile";
 import History from "../pages/History";
 import UnderMaintenance from "../pages/UnderMaintenance";
@@ -87,6 +88,12 @@ export const router = createBrowserRouter([
           {
             path: "/employees",
             element: <Employees />,
+          },
+
+          // POSITION TITLE HISTORY
+          {
+            path: "/position-history",
+            element: <PositionHistory />,
           },
 
           // EMPLOYEE PROFILE

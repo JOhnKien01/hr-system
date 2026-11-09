@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { X, AlertCircle } from "lucide-react";
 import "../styles/components/Addform.css";
 import { cleanDisplayLabel } from "../utils/display";
+import useDropdown from "../hooks/useDropdown";
 
 export default function PlantillaComboField({
   label,
@@ -17,7 +18,7 @@ export default function PlantillaComboField({
     const found = options.find((option) => String(option.value) === String(value));
     return found ? cleanDisplayLabel(found.label) : "";
   });
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useDropdown();
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const wrapperRef = useRef(null);
 
@@ -40,7 +41,7 @@ export default function PlantillaComboField({
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [setIsOpen]);
 
   const selectOption = (option) => {
     setQuery(cleanDisplayLabel(option.label));

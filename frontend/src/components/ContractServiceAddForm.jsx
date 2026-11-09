@@ -8,6 +8,7 @@ import Logo from "../assets/Dotr_logo.png";
 import SexRadio from "../components/SexRadio";
 import { formatToday } from "../utils/date";
 import { cleanDisplayLabel } from "../utils/display";
+import useDropdown from "../hooks/useDropdown";
 import {
   validateContractField,
   validateContractForm,
@@ -70,7 +71,32 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
 
 
 function ContractServiceSelect({ label, name, value, options, onChange, error }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useDropdown();
+  const wrapperRef = useRef(null);
+
+  // Close on outside click / Escape — this menu had no dismissal path other
+  // than picking an option, so it could sit open over the rest of the form.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    function handleOutside(event) {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    }
+
+    function handleEscape(event) {
+      if (event.key === "Escape") setIsOpen(false);
+    }
+
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isOpen, setIsOpen]);
 
   const selectedOption = options.find(
     (option) => option.value === value
@@ -88,7 +114,9 @@ function ContractServiceSelect({ label, name, value, options, onChange, error })
   };
 
   return (
-    <div className={`contract-service-field contract-service-combo-field${
+    <div
+      ref={wrapperRef}
+      className={`contract-service-field contract-service-combo-field${
       error ? " field-invalid" : ""
     }`}>
       <button
