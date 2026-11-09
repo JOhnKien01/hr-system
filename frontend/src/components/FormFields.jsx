@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X, AlertCircle, ChevronDown } from "lucide-react";
 import { cleanDisplayLabel } from "../utils/display";
+import useDropdown from "../hooks/useDropdown";
 import "../styles/components/Addform.css";
 
 // Reusable labeled input — accepts an optional `error` message and `wrapperStyle`
@@ -61,7 +62,7 @@ export function ComboField({
     return found ? cleanDisplayLabel(found.label) : "";
   });
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useDropdown();
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const wrapperRef = useRef(null);
   const dropdownRef = useRef(null);
@@ -90,7 +91,7 @@ export function ComboField({
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [setIsOpen]);
 
   // Bring the just-opened list fully into view ("nearest" scrolls the
   // least amount needed — no jump when it is already visible).
@@ -110,6 +111,14 @@ export function ComboField({
     setHighlightedIndex(-1);
   };
 
+
+  // Click-only fields reopen on focus; clicking the already-focused field
+  // again closes the menu. Searchable fields keep it open so typing works.
+  const handleTriggerMouseDown = (event) => {
+    if (readOnly && isOpen && document.activeElement === event.currentTarget) {
+      setIsOpen(false);
+    }
+  };
 
   const handleClear = (e) => {
     e.preventDefault();
@@ -165,6 +174,7 @@ export function ComboField({
         name={name}
         value={query}
         onChange={readOnly ? undefined : handleInputChange}
+        onMouseDown={readOnly ? handleTriggerMouseDown : undefined}
         onFocus={() => setIsOpen(true)}
         onKeyDown={readOnly ? undefined : handleKeyDown}
         autoComplete="off"

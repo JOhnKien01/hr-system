@@ -2,7 +2,7 @@
 
 > Status snapshot **replaced** (not appended) whenever project state materially changes. See the process rules: [AGENTS.md](../AGENTS.md) · [WORKFLOW.md](WORKFLOW.md). Findings ledger: [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md) · history: [CHANGELOG.md](CHANGELOG.md) · task statuses: [TASK_TRACKER.md](TASK_TRACKER.md).
 
-**As of: 2026-11-07**
+**As of: 2026-11-09**
 
 ## Project status
 
@@ -12,6 +12,7 @@
 
 ## Recently completed
 
+- 2026-11-09: **Position Title History page** (frontend only): `/position-history` lists plantilla positions, current/previous holders from service records, vacant periods, incomplete-history notes, and experience-based recommendations; links reuse the existing employee profile and Service Records tab. No backend/schema changes. See [CHANGELOG.md](CHANGELOG.md).
 - 2026-11-07: **Notification Center redesign** (backend + frontend): per-recipient `user_notifications` table + idempotent migration (30 backfilled rows), per-user read/archive lifecycle endpoints (no permanent delete), redesigned bell dropdown + `/settings/notifications` center with All/Unread/Archived tabs. See [CHANGELOG.md](CHANGELOG.md).
 - 2026-11-07: **Backup & Restore page redesigned** (UX task): settings-shell pattern, overview strip, primary/secondary section hierarchy, restore confirm hardened, toast feedback. Mock-data placeholder preserved (real backend tracked as B-009). See [CHANGELOG.md](CHANGELOG.md).
 - 2026-11-07 (session 2): added `CURRENT_STATE.md`, `TASK_TRACKER.md`, `CODING_CONVENTIONS.md`, ADR system, docs-check automation, and mandatory governance rules (Git safety, dependency impact analysis, UI/UX consistency, no-assumptions, QA). See [CHANGELOG.md](CHANGELOG.md).

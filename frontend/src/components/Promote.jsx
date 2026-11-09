@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import useDropdown from "../hooks/useDropdown";
 import { X, UserRound, ArrowUp, ChevronDown } from "lucide-react";
 import { cleanDisplayLabel } from "../utils/display";
 import { formatDisplayDate } from "../utils/date";
@@ -82,7 +84,7 @@ function PlantillaSearchField({
     const found = options.find((o) => String(o.value) === String(value));
     return found ? cleanDisplayLabel(found.label) : "";
   });
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useDropdown();
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const wrapperRef = useRef(null);
 
@@ -112,7 +114,7 @@ function PlantillaSearchField({
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [setIsOpen]);
 
   const selectOption = (opt) => {
     setQuery(cleanDisplayLabel(opt.label));

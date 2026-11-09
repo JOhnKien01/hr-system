@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+
+import useDropdown from "../hooks/useDropdown";
 
 import {
   Archive,
@@ -26,7 +28,7 @@ import { getNotificationIcon, formatNotificationDate } from "../utils/notificati
 // =========================================================
 
 function ActionMenu({ notification, actions, pending }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useDropdown();
   const menuRef = useRef(null);
 
   useEffect(() => {
@@ -43,7 +45,7 @@ function ActionMenu({ notification, actions, pending }) {
       document.removeEventListener("mousedown", onOutside);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, setOpen]);
 
   const id = notification.id || notification.notification_id;
   const isPending = pending.has(id);
