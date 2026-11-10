@@ -40,9 +40,9 @@
 | 23 | 🟡 | ~~Migration instructions wrong; required migration undocumented~~ **✅ Fixed 2026-11-09** | `README.md`, `AGENTS.md` |
 | 24 | 🟡 | ~~Soft delete can orphan an archived record~~ **✅ Fixed 2026-11-09** | `controllers/employeeController.js` |
 | 25 | 🟡 | ~~"Append-only" service history is editable/deletable~~ **✅ Fixed 2026-11-09 — audited corrections + voiding** | `controllers/employeeController.js`, `migrations/migrate_service_record_corrections.js` |
-| 26 | 🟡 | Lookup writes have no authorization/validation/audit | `controllers/lookupController.js` |
-| 27 | 🟡 | Contract update validation gaps | `middleware/validators.js`, `employeeController.js` |
-| 28 | 🟡 | Unbounded list endpoints | `employeeController.js`, `recordStateController.js` |
+| 26 | 🟡 | ~~Lookup writes have no authorization/validation/audit~~ **✅ Closed 2026-11-10 — dead write API removed** | `routes/lookupRoutes.js`, `controllers/lookupController.js` (deleted) |
+| 27 | 🟡 | ~~Contract update validation gaps~~ **✅ Fixed 2026-11-10 — full field rules + period ordering** | `middleware/validators.js`, `employeeController.js` |
+| 28 | 🟡 | Unbounded list endpoints — **dead duplicate removed 2026-11-10; pagination/exports open** | `employeeController.js`, `recordStateController.js` |
 | 29 | 🟡 | 20 failing frontend tests hide drift | `frontend/tests/` |
 | 30–37 | 🟢 | Hardening and hygiene items | see §Low |
 
@@ -168,7 +168,7 @@ passcode_lockout_bypass_enabled {"email":"<a real gmail address>","note":"DEV ON
 
 ### 10. Audit trail can be forged or polluted
 
-**Status: ✅ Fixed 2026-11-09.** All audit attribution now goes through `resolveAuditActor(req.user)` (`utils/auditActor.js`): every `X-Actor` read in `employeeController`, `recordStateController` (the helper already preferred the session but still fell back to the header), `retirementSettingsController`, `activityLogController` and `purgeHistory` is gone, and `auditHistoryController` already followed the same rule. `resolveAuditActor` uses session name → first/last name → email → `'System'`, truncated to 150 chars. `POST /api/system-logs` now accepts only `CLIENT_REPORTED_ACTIONS` (currently `user logged in`) and always attributes the row to the signed-in user: unknown actions get 400 with no insert. Regression test: `backend/tests/auditAttribution.test.js` (4/4), including a spoofed `X-Actor` header that does not reach the INSERT.
+**Status: ✅ Fixed 2026-11-09.** All audit attribution now goes through `resolveAuditActor(req.user)` (`utils/auditActor.js`): every `X-Actor` read in `employeeController`, `recordStateController` (the helper already preferred the session but still fell back to the header), `retirementSettingsController`, `activityLogController` and `purgeHistory` is gone, and `auditHistoryController` already followed the same rule. `resolveAuditActor` uses session name → first/last name → email → `'System'`, truncated to 150 chars. `POST /api/system-logs` was narrowed to the allow-listed `user logged in` action and always attributed the row to the signed-in user. **Follow-up 2026-11-10 (#31):** that endpoint is now gone — `POST /auth/login` writes the login row itself. Regression test: `backend/tests/auditAttribution.test.js` (3/3), including a spoofed `X-Actor` header that does not reach the INSERT and a failed login that writes nothing.
 
 `req.headers['x-actor']` is used as the audit actor in `controllers/employeeController.js:746, 831, 1501, 1584, 1714, 1842, 2185, 3329, 3378, 3443, 3500`, `controllers/recordStateController.js:77`, `controllers/activityLogController.js:288`. `apiFetch` fills it from `localStorage` (`frontend/src/utils/logger.js`), so it is trivially spoofable. `POST /api/system-logs` (`activityLogController.js:160`) lets any session insert arbitrary `system_log` rows.
 `actorOf()` in `recordStateController` / `auditHistoryController` shows the correct pattern (session first, header never trusted).
@@ -225,7 +225,7 @@ Same function: the personnel row UPDATE commits, then the plantilla/eligibility 
 | `employeeController.js` | 32 |
 | `recordStateController.js` | 15 |
 | `notificationController.js` | 6 |
-| `lookupController.js` | 4 |
+| ~~`lookupController.js`~~ (file removed 2026-11-10) | 4 |
 | `auditHistoryController.js` | 4 |
 | `activityLogController.js` | 4 |
 | `organizationalUnitController.js` | 1 |
@@ -292,13 +292,33 @@ Docs (`docs/DATABASE_GUIDE.md`, `docs/SECURITY_RULES.md`, `AGENTS.md`) call `ser
 
 `controllers/lookupController.js` (`POST/PUT/DELETE /api/lookups/:key[/:id]`, `/bulk`): any session can rename or delete shared reference rows (positions, operating units, employment statuses) with no `audit_log` entry; FK failures are echoed raw; `/bulk` has no cap on `values`.
 
+**Closed (2026-11-10) — the write API was dead code and has been removed.** Its only consumer was `frontend/src/pages/DropdownOptionPage.jsx` (`/dropdown-options`), deleted on 2026-08-07 in `34a292d`; the API client (`lookupApi.js`), `DropdownCard.jsx`, the backend router/controller and the lookup validators were left behind, but nothing in the current frontend calls them. Lookup tables are read-only reference data served through `GET /api/employees/dropdowns`, so hardening an unused mutation surface made less sense than deleting it:
+- Removed `backend/routes/lookupRoutes.js`, `backend/controllers/lookupController.js`, the lookup rules in `backend/middleware/validators.js`, and the router mount in `backend/app.js`; `POST/PUT/DELETE /api/lookups/*` now answer 404.
+- Removed the orphaned frontend `api/lookupApi.js` and `components/DropdownCard.jsx`, plus the uncommitted `migrate_lookup_audit.js` / `lookup_audit` audit table that only those writes used.
+- The service-record importer previously said "Please add them via Settings first" for unknown statuses, although that Settings screen no longer exists; it now asks the user to change those rows to an existing status and import again.
+- The original "FK failures are echoed raw" claim no longer applied: `deleteLookup` already mapped FK errors to a 409, and generic 500 bodies landed in `e108bf4`.
+
 ### 27. Contract update validation gaps
 
 `updateContractEmployeeRules` (`middleware/validators.js`) validates only `civil_status`, `tin_id` and `position`. `email` / `contact_number` are written unchecked (`employeeController.js:655–672`) → invalid/overlong values become 500s or silent truncation; `contractEmploymentTypeId` is accepted on other paths without an allow-list check.
 
+**Closed (2026-11-10) — every writable contract field is now validated.** The endpoint writes names, `sex`, `date_of_birth`, `citizenship`, `email`, `contact_number`, contract dates, `separation_cause` and `eligibility`, but only three keys had rules. Added to `updateContractEmployeeRules`: first/last name required when carried, optional middle name, sex/citizenship allowlists, date of birth (real calendar date, 1900+, not future), email format/length (254), PH mobile format, ISO dates, separation-cause length (255), eligibility length (150) — all conditional so a single-field edit never re-validates an untouched legacy value. The controller now also rejects an inverted period (`date_to < date_from`) using the effective dates, so editing only one side is checked against the stored side.
+
+The `contractEmploymentTypeId` clause was left as-is by decision: contract records are created through the renewal decision path, not the create/bulk employee endpoints. One live contract contact still carries a legacy 9-character mobile number; the strict mobile rule now surfaces it when that contact box is saved (fix the number with a single-field edit). Covered by `tests/tinCivilStatusValidation.test.js` (29 cases) and `tests/contractProfileSave.test.js` (12 cases).
+
 ### 28. Unbounded list endpoints
 
-`GET /employees`, `/employees/official`, `/employees/contract` and the archive/trash lists return **every** row with correlated subqueries and no pagination (`employeeController.js:394+`, `recordStateController.js:26+`). History/notifications cap at 500 client-side. Fine at today's volume; a LAN-wide latency and memory problem as data grows.
+`GET /employees`, `GET /employees/contract` and the archive/trash lists return **every** row with correlated subqueries and no pagination (`employeeController.js:397+`, `recordStateController.js:26+`). History/notifications cap at 500 client-side. Fine at today's volume; a LAN-wide latency and memory problem as data grows.
+
+**Partially fixed (2026-11-10) — dead duplicate list endpoint removed.** `GET /employees/official` had no caller in the frontend or scripts and was byte-for-byte identical to `GET /employees`; the route and `getAllOfficialEmployees` were deleted, leaving one official-list query.
+
+**Still open (to be fixed):**
+- **Pagination/filtering:** neither list endpoint accepts filters, sort or `page`/`pageSize`. The Employees and Contract pages search, filter, sort and "select all filtered" in memory, and exports read the same array — a bare `LIMIT` would silently break all three.
+- **Exports:** PDF/XLSX generation runs in the browser over the full list; it needs dedicated server-side endpoints that stream every matching row.
+- **Aggregate consumers:** `Dashboard` downloads both full lists just to count/group, and `PositionHistory` downloads the full archived list for name lookups.
+- **Archive/trash lists:** `recordStateController.js` lists are also unbounded and add per-row plantilla-occupant subqueries on top of the latest-record joins.
+- **Index gap:** `personnel.deleted_at` has no index, and the Trash filter ORs `trashed_at` with `deleted_at`, so it cannot use the existing state indexes cleanly.
+- **Measured 2026-11-10 (local DB):** `GET /employees` 135 rows, ~144 ms, 166 KB; `GET /employees/contract` 1 active row, ~8 ms. Per-row payload is ~1.2 KB and cost grows roughly linearly.
 
 ### 29. Failing tests hide drift in real UI/assets
 
@@ -314,7 +334,7 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 ## 🟢 Low / latent
 
 30. **CORS** accepts any `localhost/127.0.0.1/10/8/172.16–31/192.168/16` origin with `credentials: true` (`backend/app.js:24–41`). Contained today by `SameSite=Lax`, but CORS is not authorization — prefer the explicit `CORS_ORIGINS` allow-list.
-31. `POST /api/system-logs` accepts arbitrary `action` / `description` from any user (audit pollution; see #10).
+31. ~~`POST /api/system-logs` accepts arbitrary `action` / `description` from any user (audit pollution; see #10).~~ **✅ Closed 2026-11-10 — endpoint removed.** After #10 the endpoint accepted only `user logged in`, but the `description` was still client text (self-attributed graffiti), there was no rate limit (any session could flood `system_log` and push real events out of the History page's 500-row window), and storing the client's casing broke the History classifier (`User Logged In` → method `PUT`, module `System`). The sole consumer was the browser reporting its own login, so the writer moved to `POST /auth/login` (`logSystemEvent` + `resolveAuditActor(user)` after `establishSession`), and the route, `createSystemLog`, `CLIENT_REPORTED_ACTIONS` and `frontend historyApi.recordSystemLog` were deleted. Covered by `tests/auditAttribution.test.js` (3/3).
 32. `GET /certificates/:id/file` has no employee/ownership scoping — any session can fetch any certificate. Consistent with the session-wide model, but it is PII exposure if a session leaks.
 33. `POST /account/security-passcode` (first registration) has no rate limiter; `/security-settings` has none either.
 34. `sendResetEmail` can send an email with an **empty** link when `appUrl` detection fails (`buildResetUrl` returns `""`), producing an unusable reset.
@@ -361,7 +381,7 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 24. ~~**#24** — clear `archived_at` on soft delete.~~ **✅ Done 2026-11-09.**
 25. ~~**#25** — auditable service-record corrections + voiding (no physical delete).~~ **✅ Done 2026-11-09.**
 
-## Fix verification (#13–#24)
+## Fix verification (#13–#26)
 
 Every entry below was checked after the change; "static" means code inspection plus syntax/build verification, not an automated behavioral test.
 
@@ -380,4 +400,5 @@ Every entry below was checked after the change; "static" means code inspection p
 | 23 | ✅ Fixed | `node docs/check-docs.mjs` OK; README/AGENTS paths checked against `ls backend/migrations` |
 | 24 | ✅ Fixed | **Static** — SQL inspected (`deleted_at = NOW(), archived_at = NULL`); no automated state-machine test exists |
 | 25 | ✅ Fixed | `node tests/serviceRecordCorrections.test.js` — 6/6 (reason required, audit old/new/actor/reason, voided rejected, overlap rejected, void writes no DELETE). Migration/route/controller also `node --check` clean; frontend build passes. The DB-backed `tests/suspensionSync.test.js` edit path was updated for the required reason but was not run (needs a disposable DB). |
+| 26 | ✅ Closed | No runtime lookup-write test applies (routes/controller deleted). Verified: `grep -rn "lookups/" backend frontend/src` returns no hits; `node tests/sessionGuard.test.js` 13/13 after swapping the removed route in its guard list; frontend build passes. The draft `lookup_audit` table was dropped with the approved one-time `migrations/migrate_remove_lookup_audit.js` (it refuses to drop a non-empty table). |
 

@@ -20,7 +20,7 @@
 
 ## Role/permission enforcement
 
-Permission checks are structural: guard presence in `routes/*.js`, per-user passcode + rate limiters, and audit logging. Any new sensitive endpoint must inherit all three. Legacy roles (`'admin'`) appear only in test fixtures.
+Permission checks are structural: guard presence in `routes/*.js`, per-user passcode + rate limiters, and audit logging. Any new sensitive endpoint must inherit all three. There is still **no role system** — `users.role` stays `'user'` and no `requireAdmin` exists.
 
 ## Sensitive data handling
 
@@ -28,7 +28,7 @@ Permission checks are structural: guard presence in `routes/*.js`, per-user pass
 - Paraeters are never logged with values: `config/db.js` logs SQL + parameter **count** only; `utils/logger.js` redacts secret-shaped keys; auth logs bodies as consumed-token summaries.
 - Certificate binaries live outside the web root (`backend/storage/certificates/`, gitignored) and download through an authenticated endpoint after sha256 + magic-signature checks.
 - PII in exports/PDFs is generated client-side; don't add endpoints that dump raw PII without the existing guards.
-- Timezone/correlation fields (`X-Request-Id`, `X-Actor`) are convenience headers — never trust them for authorization **or audit attribution**. Audit `performed_by` comes from `resolveAuditActor(req.user)` (`utils/auditActor.js`); `POST /api/system-logs` only accepts the allow-listed `user logged in` action, so arbitrary history rows cannot be injected.
+- Timezone/correlation fields (`X-Request-Id`, `X-Actor`) are convenience headers — never trust them for authorization **or audit attribution**. Audit `performed_by` comes from `resolveAuditActor(req.user)` (`utils/auditActor.js`). History logins are written by the server in `POST /auth/login`; there is no client-facing system-log write endpoint, so arbitrary history rows cannot be injected.
 
 ## Environment variables
 

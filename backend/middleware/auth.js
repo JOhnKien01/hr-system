@@ -7,6 +7,8 @@ const { pool } = require('../config/db');
 const { createLogger } = require('../utils/logger');
 const { sendVerificationPin, sendResetEmail } = require('../utils/mailer');
 const { destroyUserSessions } = require('../utils/sessionStore');
+const { logSystemEvent } = require('../utils/auditLogger');
+const { resolveAuditActor } = require('../utils/auditActor');
 
 const router = express.Router();
 const log = createLogger('auth');
@@ -611,6 +613,15 @@ router.post('/login', loginLimiter, async (req, res, next) => {
     if (req.body?.rememberMe !== true) {
       req.session.cookie.maxAge = null;
     }
+
+    // The History page's login entries are written here, not by the browser:
+    // the server is the only party that knows a session was actually created.
+    // Attribution is the account that just signed in.
+    await logSystemEvent({
+      action: 'user logged in',
+      description: 'Signed in from this device.',
+      actor: resolveAuditActor(user),
+    });
 
     log.info('login_ok', { id: user.id, rememberMe: req.body?.rememberMe === true });
 

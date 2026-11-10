@@ -1,5 +1,4 @@
 const { body, param } = require('express-validator');
-const { LOOKUP_CONFIG } = require('../controllers/lookupController');
 
 // =========================================================================
 // Reusable backend validation rules
@@ -109,12 +108,17 @@ const isoDateRule = (field, label) =>
     .withMessage(`Enter a valid ${label}.`);
 
 // Required person-name: non-empty, sane length, letters/space/hyphen/apostrophe.
-const nameRule = (field, label) =>
-  body(field)
+// `when` is optional: pass a condition to validate only when the request
+// carries the field at all (the contract PUT is a partial update).
+const nameRule = (field, label, when) => {
+  const chain = body(field);
+  if (when) chain.if(when);
+  return chain
     .trim()
     .notEmpty().withMessage(`${label} is required`).bail()
     .isLength({ min: 2, max: NAME_MAX }).withMessage(`${label} must be between 2 and ${NAME_MAX} characters`).bail()
     .matches(NAME_PATTERN).withMessage(`${label} can only contain letters, spaces, hyphens, and apostrophes`);
+};
 
 // Optional variant of nameRule (middle name).
 const optionalNameRule = (field, label) =>
@@ -138,21 +142,32 @@ const optionalOptionRule = (field, label, options) =>
     .trim()
     .isIn(options).withMessage(`Please choose a valid ${label.toLowerCase()}.`);
 
-// Required YYYY-MM-DD date of birth: real date, not in the future, >= 1900.
+// Real calendar date, at least 1900, not in the future.
+function isPlausibleBirthDate(value) {
+  if (!isValidDateString(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(year, month - 1, day);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (year < 1900) return false;
+  return parsed <= today;
+}
+
+// Required YYYY-MM-DD date of birth.
 const dateOfBirthRule = (field, label = 'Date of birth') =>
   body(field)
     .trim()
     .notEmpty().withMessage(`${label} is required`).bail()
     .custom(isValidDateString).withMessage('Enter a valid date of birth.').bail()
-    .custom((value) => {
-      const [year, month, day] = value.split('-').map(Number);
-      const parsed = new Date(year, month - 1, day);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      if (year < 1900) return false;
-      if (parsed > today) return false;
-      return true;
-    }).withMessage('Date of birth looks invalid or is in the future.');
+    .custom(isPlausibleBirthDate).withMessage('Date of birth looks invalid or is in the future.');
+
+// Optional variant for partial updates: an empty/omitted value is left alone.
+const optionalDateOfBirthRule = (field, label = 'Date of birth') =>
+  body(field)
+    .optional({ values: 'falsy' })
+    .trim()
+    .custom(isValidDateString).withMessage(`Enter a valid ${label.toLowerCase()}.`).bail()
+    .custom(isPlausibleBirthDate).withMessage('Date of birth looks invalid or is in the future.');
 
 // Optional TIN: exactly TIN_MAX digits once separators are removed. Dashes,
 // spaces and commas are accepted as display formatting (the forms show the
@@ -349,20 +364,43 @@ exports.updateEmployeeRules = [
   stepRule('step'),
 ];
 
+// True when the partial-update body carries this key at all. An omitted key
+// means "leave the stored value untouched"; a present-but-empty key is an
+// intentional clear and is still validated.
+const bodyHas = (field) =>
+  (value, { req }) => Object.prototype.hasOwnProperty.call(req.body || {}, field);
+
 // PUT /employees/contract/:id — the contract profile sends the whole record
-// with the edited field overridden. Only the fields this app can get wrong
-// are checked here (the rest are written as given).
+// with the edited field overridden (single-field edits send just that field).
+// Every writable column is checked here so invalid formats or oversized values
+// return a field-level 422/400 instead of a MySQL 500.
 exports.updateContractEmployeeRules = [
   ...employeeIdParams,
+  // Personnel basics. First/last name are required when carried; an omitted
+  // key leaves the stored value untouched (legacy records stay editable).
+  nameRule('first_name', 'First name', bodyHas('first_name')),
+  optionalNameRule('middle_name', 'Middle name'),
+  nameRule('last_name', 'Last name', bodyHas('last_name')),
+  optionalOptionRule('sex', 'Sex', SEX_OPTIONS),
+  optionalDateOfBirthRule('date_of_birth'),
   // Civil status is optional (the personnel column is nullable).
   optionalOptionRule('civil_status', 'Civil status', CIVIL_STATUS_OPTIONS),
+  optionalOptionRule('citizenship', 'Citizenship', CITIZENSHIP_OPTIONS),
   tinRule('tin_id'),
+  // contact_information: email_address varchar(254), mobile_number varchar(20).
+  emailRule('email'),
+  mobileRule('contact_number'),
+  // Current contract period (contract_service_record DATE columns). The
+  // start/end ordering is checked in the controller, where the stored side of
+  // a partial update is available.
+  isoDateRule('engagement_date', 'contract start date'),
+  isoDateRule('separation_date', 'contract end date'),
+  optionalTextRule('separation_cause', 'Separation cause', 255),
+  eligibilityRule('eligibility'),
   // Position Title is required whenever this request carries it; a partial
   // update of an unrelated field leaves the stored position untouched.
   body('position')
-    .if((value, { req }) =>
-      Object.prototype.hasOwnProperty.call(req.body || {}, 'position')
-    )
+    .if(bodyHas('position'))
     .trim()
     .notEmpty().withMessage('Position Title is required').bail()
     .isLength({ max: NAME_MAX })
@@ -568,49 +606,3 @@ exports.voidServiceRecordRules = [
 exports.serviceRecordParams = serviceRecordParams;
 exports.contractServiceRecordParams = contractServiceRecordParams;
 exports.suspensionParams = suspensionParams;
-
-// ── Lookup endpoints (field sets are key-dependent) ──────────────────────────
-//
-// The lookup field/table config lives in lookupController (LOOKUP_CONFIG);
-// these middlewares reuse it so the "what is required" knowledge is shared
-// with the controller instead of being duplicated in two places.
-
-// POST /lookups/:key — every configured field must be present.
-function validateLookupCreate(req, res, next) {
-  const config = LOOKUP_CONFIG[req.params.key];
-  if (!config) return next(); // unknown key is handled by the controller
-
-  const fieldErrors = {};
-  for (const field of config.fields) {
-    const value = req.body[field];
-    if (value === undefined || value === null || value === '') {
-      fieldErrors[field] = `${field} is required`;
-    }
-  }
-
-  if (Object.keys(fieldErrors).length > 0) {
-    return res.status(400).json({
-      error: `All fields are required: ${config.fields.join(', ')}`,
-      fields: fieldErrors,
-    });
-  }
-  next();
-}
-
-// PUT /lookups/:key/:id — at least one editable field must be provided.
-function validateLookupUpdate(req, res, next) {
-  const config = LOOKUP_CONFIG[req.params.key];
-  if (!config) return next(); // unknown key is handled by the controller
-
-  const { fields, idColumn, autoIncrement } = config;
-  const editableFields = autoIncrement ? fields : fields.filter((f) => f !== idColumn);
-  const provided = editableFields.some((f) => req.body[f] !== undefined);
-
-  if (!provided) {
-    return res.status(400).json({ error: 'No editable fields provided' });
-  }
-  next();
-}
-
-exports.validateLookupCreate = validateLookupCreate;
-exports.validateLookupUpdate = validateLookupUpdate;

@@ -1,4 +1,4 @@
-import { setActor, recordSystemLog, getActorEmail } from "./historyApi.js";
+import { setActor, getActorEmail } from "./historyApi.js";
 import { fetchWithTimeout } from "../utils/fetchWithTimeout.js";
 import { purgeUserDrafts } from "../utils/drafts.js";
 import API_URL from "./apiBase.js";
@@ -59,10 +59,10 @@ export async function login({ email, password, rememberMe = false }) {
     throw await readError(response, "Incorrect email address or password.");
   }
   const data = await response.json();
-  // Audit trail: remember who is signed in and record the login event so it
-  // shows up on the History page. Fire-and-forget — never blocks navigation.
+  // Remember who is signed in for UI attribution. The login event itself is
+  // recorded by the server (POST /auth/login), which is the only side that
+  // knows the session was created.
   setActor(data.user?.email || email.trim().toLowerCase());
-  recordSystemLog("user logged in", "Signed in from this device.");
   return data.user;
 }
 

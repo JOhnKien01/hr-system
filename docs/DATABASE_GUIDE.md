@@ -34,7 +34,7 @@ Legend: FK = `FOREIGN KEY`; U = `UNIQUE`. The `users`, `audit_log`, `system_log`
 | `personnel_suspension` | Suspensions (with mirrored service-record rows) | FK → personnel |
 | `plantilla_information` | Position items (SG, step budget) | FK `fk_plantilla_org_unit` → `organizational_units(id)` **ON DELETE SET NULL**; one active occupant per item enforced in code (`plantillaGuard`, FOR UPDATE lock + 409) |
 | `organizational_units` | Unit overview for dashboard | `unit_code` UNIQUE |
-| Lookup tables | `positions`, `operating_unit`, `place_assignment`, `area_types`, `position_level`, `ppa_attribution`, `employment_statuses`, `eligibility` | Managed generically by `POST/PUT/DELETE /api/lookups/:key` (`LOOKUP_CONFIG`) |
+| Lookup tables | `positions`, `operating_unit`, `place_assignment`, `area_types`, `position_level`, `ppa_attribution`, `employment_statuses`, `eligibility` | Read-only at runtime; served to the UI by `GET /api/employees/dropdowns` (no lookup write API) |
 
 ### Platform domain
 
@@ -44,7 +44,7 @@ Legend: FK = `FOREIGN KEY`; U = `UNIQUE`. The `users`, `audit_log`, `system_log`
 | `hris_sessions` | express-session store (auto-created at runtime by `utils/sessionStore.js`) | `session_id` PK, `data` MEDIUMTEXT, `expires` DATETIME + index; 15-min sweeper |
 | `pending_email_changes` | One-time email-change tokens (**no migration in repo** — assumed pre-existing) | user_id, new_email, token_hash, expires_at, ON DUPLICATE KEY UPDATE |
 | `audit_log` | Personnel change history (native app-writes via `utils/auditLogger.js`) | personnel FK, module/action/severity helpers exported for the History page |
-| `system_log` | Client/system events (`POST /api/system-logs`, actor from the session only, allow-listed actions) | append-only |
+| `system_log` | System events written by server code via `utils/auditLogger.js` (e.g. the login row from `POST /auth/login`, email-change events, maintenance runs); no client-facing write endpoint | append-only |
 | `certificate_history` | Generated certificates: metadata + stored-file reference | FK → personnel **ON DELETE SET NULL** + `employee_name` snapshot; `reference_number` UNIQUE; `request_key` UNIQUE globally (idempotency key — the controller looks it up **scoped by `personnel_id`**, and a key owned by another employee returns 409 `REQUEST_KEY_CONFLICT`); `stored_name` is a sha256-derived name (`[0-9a-f]{40}.<ext>`) so distinct keys cannot collide |
 | `notifications` | Notification feed (shared event store) | `related_personnel_id` FK **SET NULL**, `dedup_key` UNIQUE, legacy `is_read`/`read_at` (unused since 2026-11; kept), indexes (created_at, is_read, type, related) |
 | `user_notifications` | Per-recipient notification state (Notification Center) | PK `user_notification_id`; UNIQUE `(notification_id, user_id)`; `read_at` (NULL = unread), `archived_at` (NULL = active); FKs `notification_id` → `notifications` ON DELETE CASCADE, `user_id` → `users` ON DELETE CASCADE; indexes `(user_id, archived_at, read_at)`, `(notification_id)`; backfilled one row per active user per notification by `migrate_user_notifications.js` |
@@ -89,4 +89,5 @@ hr_maintenance_execution_details >── hr_maintenance_executions (CASCADE), pe
 
 - `backend/scripts/resetData.js` / `npm run reset[|:all|:dry]` — deletes all rows child-first in one transaction (`service_record`, `official_employment`, `contract_service_record`, `contract_employment`, `contract_information`, `contact_information`, `personnel_eligibility`, `personnel_suspension`, `personnel`, `audit_log`), preserving reference/config tables; does **not** touch users, notifications, certificates, sessions. **Never run without explicit user approval.**
 - `migrate_remove_export_logs.js` — destructive by design (drops removed `export_log*` tables). Do not add similar drop-scripts without approval.
+- `migrate_remove_lookup_audit.js` — one-time approved cleanup after the unused lookup write API was removed: drops `lookup_audit`, refuses to run if the table holds any rows (audit data is never dropped silently), and is a no-op when the table is absent.
 - `batchSeed.js` is additive-only (posts through the real bulk API with `--dry-run` support); seed data still writes to the **real** database — use `seed:dry` or explicit authorization first.
