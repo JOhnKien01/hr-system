@@ -33,6 +33,57 @@
   color: var(--sidebar-text);
 }
 
+/* Expanded sidebar: decorative background image (collapsed rail keeps its
+   solid surface). Image covers the whole panel; the bottom wave stays
+   anchored because the panel is more portrait than the artwork. */
+.sb-panel[data-collapsed="false"],
+.sb-panel:not([data-collapsed="true"]) {
+  background-image: url("/sidebar-design.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Keep navigation items from covering the decorative bottom wave. */
+.sb-panel[data-collapsed="false"] .sb-body {
+  padding-bottom: 110px;
+}
+
+/* Expanded mode: dark navy labels/icons, DOTr blue for active items. */
+.sb-panel[data-collapsed="false"] .sb-item {
+  color: #1e3a5f;
+}
+.sb-panel[data-collapsed="false"] .sb-item__icon {
+  color: #1e3a5f;
+}
+.sb-panel[data-collapsed="false"] .sb-item:hover,
+.sb-panel[data-collapsed="false"] .sb-item:focus-visible {
+  color: var(--primary-color);
+}
+.sb-panel[data-collapsed="false"] .sb-item:hover .sb-item__icon,
+.sb-panel[data-collapsed="false"] .sb-item:focus-visible .sb-item__icon {
+  color: var(--on-accent, #ffffff);
+}
+.sb-panel[data-collapsed="false"] .sb-item--active {
+  color: var(--primary-color);
+  background: rgba(255, 255, 255, 0.45);
+  border-radius: 10px;
+}
+
+/* Expanded mode: keep the icon white on hover/active (never black). */
+.sb-panel[data-collapsed="false"] .sb-item:hover .sb-item__icon,
+.sb-panel[data-collapsed="false"] .sb-item:focus-visible .sb-item__icon,
+.sb-panel[data-collapsed="false"] .sb-item--active .sb-item__icon {
+  color: #ffffff;
+}
+
+/* Collapsed rail: keep the icon white on hover/active (never black). */
+.sb-panel[data-collapsed="true"] .sb-item[data-hover-active="true"] .sb-item__icon,
+.sb-panel[data-collapsed="true"] .sb-item:focus-visible .sb-item__icon,
+.sb-panel[data-collapsed="true"] .sb-item--active .sb-item__icon {
+  color: #ffffff;
+}
+
 /* Labels leave fast and arrive a beat after the card has opened. */
 .sb-fade {
   transition: opacity 240ms var(--ease-out) 90ms;
