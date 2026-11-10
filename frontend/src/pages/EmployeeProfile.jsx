@@ -1975,6 +1975,7 @@ const [promoting, setPromoting] = useState(false);
         {activeTab === "history" && (
           <ServiceRecord
             employeeId={id}
+            employeeName={employee.fullName}
             refreshKey={refreshKey}
             onUpdated={() => setRefreshKey((k) => k + 1)}
             onGoToSuspensions={() => setActiveTab("suspension")}

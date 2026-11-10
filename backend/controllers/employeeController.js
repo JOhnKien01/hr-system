@@ -1964,7 +1964,7 @@ exports.appendServiceRecord = async (req, res) => {
 
     // Load the employee's official employment row for the plantilla/step links.
     const [[employment]] = await connection.query(
-      'SELECT official_employment_id, step FROM official_employment WHERE personnel_id = ?',
+      'SELECT official_employment_id, plantilla_id, step FROM official_employment WHERE personnel_id = ?',
       [req.params.id]
     );
     if (!employment) {
@@ -2196,14 +2196,19 @@ exports.appendServiceRecord = async (req, res) => {
       );
     }
 
-    // Insert the new (open) service record row.
+    // Insert the new (open) service record row. The plantilla item is stored on
+    // the record itself so Position Title History can link this appointment to
+    // the exact item later (historical rows written before this column existed
+    // stay NULL — they are matched by title/station instead).
+    const recordPlantillaId = b.plantillaId || employment.plantilla_id || null;
     const [newRecord] = await connection.query(
       `INSERT INTO service_record
        (official_employment_id, date_from, date_to, designation, employment_status_id,
-        salary, station_name, leave_without_pay, separation_date, separation_cause)
-       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
+        salary, station_name, leave_without_pay, separation_date, separation_cause, plantilla_id)
+       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [employment.official_employment_id, dateFrom, designation, employmentStatusId, salary,
-       stationName, b.leaveWithoutPay || 'None', b.separationDate || null, b.separationCause || null]
+       stationName, b.leaveWithoutPay || 'None', b.separationDate || null, b.separationCause || null,
+       recordPlantillaId]
     );
 
     // The Original Appointment is an explicit flag: when the new record is

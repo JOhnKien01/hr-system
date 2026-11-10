@@ -11,10 +11,100 @@ import "../styles/components/AddServiceRecordForm.css";
 let nextServiceRecordRowId = 1;
 
 function isValidDateInput(value) {
-  if (!value) return true;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00`);
-  return !Number.isNaN(date.getTime());
+  // Empty is valid here: blank dates are legitimate for open/legacy records.
+  // Validation must not mutate the caller's value; only a trimmed copy is used
+  // for the checks below.
+  if (value === null || value === undefined) return true;
+  const trimmed = String(value).trim();
+  if (!trimmed) return true;
+
+  // "Present" (and a few common synonyms) marks an open-ended service record.
+  if (/^(present|current|now)$/i.test(trimmed)) return true;
+
+  const normalizeTwoDigitYear = (year) => {
+    year = Number(year);
+    if (year >= 100) return year;
+    return year < 50 ? 2000 + year : 1900 + year;
+  };
+  const daysInMonth = (year, month) =>
+    new Date(normalizeTwoDigitYear(year), month, 0).getDate();
+  const isRealDate = (year, month, day) => {
+    year = normalizeTwoDigitYear(year);
+    month = Number(month);
+    day = Number(day);
+    return (
+      month >= 1 &&
+      month <= 12 &&
+      day >= 1 &&
+      day <= daysInMonth(year, month) &&
+      !Number.isNaN(new Date(year, month - 1, day).getTime())
+    );
+  };
+
+  const MONTHS = [
+    "january", "february", "march", "april", "may", "june",
+    "july", "august", "september", "october", "november", "december",
+  ];
+  const monthIndex = (token) => {
+    const lower = String(token || "").toLowerCase().replace(/\.$/, "");
+    const idx = MONTHS.findIndex((name) => name.startsWith(lower));
+    return idx === -1 ? null : idx + 1;
+  };
+
+  // ISO: YYYY-MM-DD (optionally with a time component, which is ignored for
+  // the calendar check so the day is never shifted by timezone conversion).
+  let match = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s].*)?$/);
+  if (match) {
+    return isRealDate(Number(match[1]), Number(match[2]), Number(match[3]));
+  }
+
+  // Numeric: MM-DD-YYYY / MM-DD-YY (and slash variants) � PH standard.
+  match = trimmed.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
+  if (match) {
+    const month = Number(match[1]);
+    const day = Number(match[2]);
+    const year = Number(match[3]);
+    return isRealDate(year, month, day);
+  }
+
+  // Numeric: YYYY-MM-DD / YYYY/MM/DD / YYYY.MM.DD.
+  match = trimmed.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (match) {
+    return isRealDate(Number(match[1]), Number(match[2]), Number(match[3]));
+  }
+
+  // Named month: "July 2, 1995" / "Jul 2 1995" / "July 2 1995".
+  match = trimmed.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{2,4})$/);
+  if (match) {
+    const month = monthIndex(match[1]);
+    if (!month) return false;
+    return isRealDate(Number(match[3]), month, Number(match[2]));
+  }
+
+  // Incomplete input while the user is still typing should not be flagged as
+  // invalid yet.
+  const isMonthPrefix = (token) =>
+    MONTHS.some((name) => name.startsWith(String(token || "").toLowerCase()));
+  const incompletePatterns = [
+    /^\d{1,4}$/,
+    /^\d{4}-\d{0,2}$/,
+    /^\d{4}-\d{2}-\d{0,2}$/,
+    /^\d{1,2}$/,
+    /^\d{1,2}[-/]\d{0,2}$/,
+    /^\d{1,2}[-/]\d{1,2}[-/]\d{0,4}$/,
+    /^[A-Za-z]{1,9}$/,
+    /^[A-Za-z]{3,9}\.?\s*\d{0,2}$/,
+    /^[A-Za-z]{3,9}\.?\s+\d{1,2},?\s*\d{0,4}$/,
+  ];
+  if (incompletePatterns.some((pattern) => pattern.test(trimmed))) {
+    // For a bare month-name token it must at least be a real month prefix.
+    if (/^[A-Za-z]{1,9}$/.test(trimmed) && !isMonthPrefix(trimmed)) {
+      return false;
+    }
+    return true;
+  }
+
+  return false;
 }
 
 const createEmptyRow = () => ({
@@ -27,6 +117,7 @@ const createEmptyRow = () => ({
   station: "",
   leaveWithoutPay: "None",
   separation: "",
+  separationBeforeOA: "",
   isOriginalAppointment: false,
 });
 
@@ -69,7 +160,7 @@ function ServiceTextField({ value, onChange, ariaLabel, placeholder, invalid, ti
   );
 }
 
-export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOriginal = false }) {
+export default function PreviousServiceForm({ employeeName, onClose, onSubmit, hasExistingOriginal = false }) {
   const [rows, setRows] = useState([createEmptyRow()]);
   const [dropdowns, setDropdowns] = useState(null);
   const [defaultEmploymentStatusId, setDefaultEmploymentStatusId] = useState("");
@@ -225,25 +316,35 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
     }
 
     setRows((previous) => previous.map((row, index) => {
-      const base = {
-        ...row,
-        isOriginalAppointment: index === rowIndex ? checked : false,
-      };
+      if (index === rowIndex) {
+        if (checked) {
+          return {
+            ...row,
+            isOriginalAppointment: true,
+            separationBeforeOA: row.separation === "Original Appointment"
+              ? row.separationBeforeOA
+              : row.separation,
+            separation: "Original Appointment",
+          };
+        }
 
-      if (index !== rowIndex) return base;
-
-      if (checked) {
         return {
-          ...base,
-          separation: "Original Appointment",
+          ...row,
+          isOriginalAppointment: false,
+          separation: row.separationBeforeOA || (row.separation === "Original Appointment" ? "" : row.separation),
+          separationBeforeOA: "",
         };
       }
 
+      // Clear the flag from every other record, restoring its prior
+      // separation value instead of blanking it.
       return {
-        ...base,
-        separation: row.separation === "Original Appointment"
-          ? ""
+        ...row,
+        isOriginalAppointment: false,
+        separation: row.isOriginalAppointment && row.separation === "Original Appointment"
+          ? (row.separationBeforeOA || "")
           : row.separation,
+        separationBeforeOA: row.isOriginalAppointment ? "" : row.separationBeforeOA,
       };
     }));
 
@@ -643,6 +744,12 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
               Add Service Record
             </h2>
 
+              {employeeName ? (
+                <p className="previous-service-employee-name">
+                  Employee: {employeeName}
+                </p>
+              ) : null}
+
             <p>
               Enter the employee&apos;s existing historical
               service records.
@@ -676,79 +783,7 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
                 <p className="previous-service-error">{error}</p>
               ) : null}
 
-              {validationErrorList.length > 0 ? (
-                <div
-                  className="previous-service-validation-summary"
-                  role="alert"
-                >
-                  <strong>
-                    Please review{" "}
-                    {validationErrorList.length} validation
-                    error
-                    {validationErrorList.length === 1 ? "" : "s"}
-                  </strong>
-                  <p>
-                    Some service record details need your
-                    attention before saving.
-                  </p>
-                  <ul>
-                    {(() => {
-                      const ordered = groupedValidationErrors.flatMap(
-                        ([, entries]) => entries
-                      );
-                      const visible = showAllErrors
-                        ? ordered
-                        : ordered.slice(0, 5);
-                      return visible.map((entry) => (
-                        <li key={entry.key}>
-                          <button
-                            type="button"
-                            className="previous-service-validation-link"
-                            onClick={() => {
-                              const ref =
-                                fieldRefs.current[
-                                  `${entry.rowId}:${entry.field}`
-                                ];
-                              if (ref) {
-                                try {
-                                  ref.scrollIntoView({
-                                    behavior: "smooth",
-                                    block: "center",
-                                  });
-                                } catch {
-                                  // ignore
-                                }
-                                try {
-                                  ref.focus();
-                                } catch {
-                                  // ignore
-                                }
-                              }
-                            }}
-                          >
-                            Record No. {entry.recordNo} –{" "}
-                            {entry.fieldLabel}
-                            <span>{entry.message}</span>
-                          </button>
-                        </li>
-                      ));
-                    })()}
-                  </ul>
-                  {validationErrorList.length > 5 ? (
-                    <button
-                      type="button"
-                      className="previous-service-validation-toggle"
-                      onClick={() =>
-                        setShowAllErrors((value) => !value)
-                      }
-                    >
-                      {showAllErrors
-                        ? "Show less"
-                        : `Show ${validationErrorList.length - 5} more`}
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
+               {null}
             </>
           )}
 
@@ -967,21 +1002,36 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
                     </td>
 
                     <td className="previous-service-combo-cell">
-                      <ServiceComboField
-                        value={row.designation}
-                        options={designationOptions}
-                        onSelect={(value) =>
-                          updateCell(
-                            rowIndex,
-                            "designation",
-                            value
-                          )
-                        }
-                        disabled={loadingOptions}
-                        ariaLabel={`Designation for record ${rowIndex + 1}`}
-                        placeholder="Not Specified"
-                        allowFreeText
-                      />
+                      <span
+                        ref={(el) => {
+                          if (el) fieldRefs.current[`${row.id}:designation`] = el;
+                        }}
+                        tabIndex={-1}
+                        className="previous-service-field-anchor"
+                      >
+                        <ServiceComboField
+                          value={row.designation}
+                          options={designationOptions}
+                          onSelect={(value) =>
+                            updateCell(
+                              rowIndex,
+                              "designation",
+                              value
+                            )
+                          }
+                          disabled={loadingOptions}
+                          ariaLabel={`Designation for record ${rowIndex + 1}`}
+                          placeholder="Not Specified"
+                          allowFreeText
+                          invalid={!!fieldErrors[`${row.id}:designation`]}
+                          title={fieldErrors[`${row.id}:designation`]}
+                        />
+                        {fieldErrors[`${row.id}:designation`] ? (
+                          <span className="previous-service-inline-error">
+                            {fieldErrors[`${row.id}:designation`]}
+                          </span>
+                        ) : null}
+                      </span>
                     </td>
 
                     <td className="previous-service-combo-cell">

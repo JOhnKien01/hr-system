@@ -886,9 +886,15 @@
   transition: color 0.15s ease, text-decoration 0.15s ease;
 }
 
-.employee-name-link:hover {
+.employee-name-link:hover,
+.employee-name-link:focus-visible {
   color: var(--primary-color);
   text-decoration: underline;
+}
+
+.employee-name-link:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
 }
 
 /* Empty-row variant: the centered EmptyState child supplies its
