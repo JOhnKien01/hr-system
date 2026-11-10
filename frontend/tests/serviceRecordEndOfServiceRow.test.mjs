@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const testDirectory = path.dirname(fileURLToPath(import.meta.url));
+const source = (relativePath) =>
+  fs.readFileSync(path.resolve(testDirectory, relativePath), "utf8");
+
+const tableSource = source("../src/components/ServiceRecordTable.jsx");
+const pageSource = source("../src/pages/ServiceRecord.jsx");
+
+// The end-of-service row and its cells.
+const rowStart = tableSource.indexOf('<tr className="service-end-of-service-row">');
+const rowEnd = tableSource.indexOf("</tr>", rowStart);
+const rowSource = tableSource.slice(rowStart, rowEnd);
+
+const columnCount = (() => {
+  const colgroup = tableSource.slice(
+    tableSource.indexOf("<colgroup>"),
+    tableSource.indexOf("</colgroup>"),
+  );
+  return (colgroup.match(/<col /g) || []).length;
+})();
+
+test("the end-of-service information is a row inside the table body", () => {
+  const tbodyStart = tableSource.indexOf("<tbody>");
+  const endOfServiceRow = tableSource.indexOf("service-end-of-service-row");
+  const tbodyEnd = tableSource.indexOf("</tbody>");
+
+  assert.ok(tbodyStart > -1, "the table has a body");
+  assert.ok(endOfServiceRow > tbodyStart, "the row comes after the body starts");
+  assert.ok(endOfServiceRow < tbodyEnd, "the row comes before the body ends");
+});
+
+test("the row's cells cover every column of the table", () => {
+  const colSpan = Number(rowSource.match(/colSpan=\{(\d+)\}/)?.[1] || 0);
+  // selection cell + spanning content cell + action cell
+  const covered = 1 + colSpan + 1;
+
+  assert.ok(colSpan > 0, "the content cell spans several columns");
+  assert.equal(covered, columnCount);
+});
+
+test("the row has its own selection control, independent of the appointment selection", () => {
+  assert.match(rowSource, /service-select-cell/);
+  assert.match(rowSource, /service-row-checkbox/);
+  assert.match(rowSource, /checked=\{separationSelected\}/);
+  assert.doesNotMatch(rowSource, /toggleSelected|selectedIds\.includes/);
+});
+
+test("the row reuses the three-dot action menu of the appointment rows", () => {
+  assert.match(rowSource, /service-record-actions/);
+  assert.match(rowSource, /service-action-menu/);
+  assert.match(rowSource, /<Ellipsis size=\{16\} \/>/);
+  assert.doesNotMatch(rowSource, /service-action-edit|service-action-delete/);
+});
+
+test("the end-of-service menu offers Edit and Delete in the shared popup", () => {
+  assert.match(tableSource, /openSeparationActionMenu/);
+  assert.match(tableSource, /className="employee-context-menu"/);
+
+  const menuStart = tableSource.indexOf("contextMenu.separation ? (");
+  assert.ok(menuStart > -1, "the popup branches for the end-of-service row");
+  const menuSource = tableSource.slice(
+    menuStart,
+    tableSource.indexOf("</div>", menuStart),
+  );
+
+  assert.match(menuSource, /<span>Edit<\/span>/);
+  assert.match(menuSource, /<span>Delete<\/span>/);
+  assert.match(menuSource, /setSeparationDeleteOpen\(true\)/);
+  assert.match(menuSource, /onAdd\?\.\(\)/);
+});
+
+test("removing the details goes through the shared confirmation dialog", () => {
+  assert.match(tableSource, /open=\{separationDeleteOpen\}/);
+  assert.match(tableSource, /confirmRemoveSeparation/);
+  assert.match(tableSource, /removeServiceRecordSeparation\(employeeId\)/);
+});
+
+test("the service record page hands the details to the table instead of rendering a card", () => {
+  assert.match(pageSource, /separationDetails=\{separationDisplay\}/);
+  assert.match(pageSource, /onSeparationChanged=\{\(\) => loadSeparation\(employeeId\)\}/);
+  assert.doesNotMatch(pageSource, /service-record-separation/);
+});

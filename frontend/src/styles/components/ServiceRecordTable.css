@@ -871,6 +871,101 @@
 
 
 /* ==========================================
+   END-OF-SERVICE ROW
+
+   The concluding entry of the Service Record:
+   a table row (not an appointment) carrying
+   the employee's final separation details.
+========================================== */
+
+.service-table tbody tr.service-end-of-service-row {
+    background: color-mix(in srgb, var(--primary-color) 7%, var(--bg-secondary));
+}
+
+.service-table tbody tr.service-end-of-service-row:hover {
+    background: color-mix(in srgb, var(--primary-color) 10%, var(--bg-secondary));
+}
+
+/* The closing rule spans the whole table width. */
+.service-table tbody tr.service-end-of-service-row td {
+    border-top: 2px solid var(--primary-color);
+}
+
+/* The spanning cell carries the padding itself; the selection and action
+   cells keep the table's own spacing. */
+.service-table tbody tr.service-end-of-service-row td.service-end-of-service-cell {
+    padding: 0;
+
+    text-align: left;
+    vertical-align: top;
+}
+
+/* The end-of-service actions use the same three-dots popup as the
+   appointment rows, revealed on row hover like theirs. */
+
+/* ==========================================
+   END-OF-SERVICE CONTENT
+========================================== */
+
+.service-end-of-service {
+    padding: 12px 16px 14px;
+
+    text-align: center;
+}
+
+.service-end-of-service-title {
+    margin-bottom: 10px;
+
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+
+    color: var(--primary-color);
+
+    text-align: center;
+}
+
+.service-end-of-service-fields {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+
+    /* The reason has no label of its own, so its value is aligned with the
+       date value below the "Separation Date" label. */
+    align-items: end;
+
+    gap: 10px 64px;
+}
+
+.service-end-of-service-field {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    gap: 2px;
+
+    min-width: 180px;
+
+    text-align: center;
+}
+
+.service-end-of-service-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+
+    color: var(--text-muted);
+}
+
+.service-end-of-service-value {
+    font-size: 13px;
+
+    color: var(--text-primary);
+}
+
+
+/* ==========================================
    SCROLLBAR
 ========================================== */
 

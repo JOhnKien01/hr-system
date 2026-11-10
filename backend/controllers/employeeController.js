@@ -2364,6 +2364,26 @@ exports.addPreviousServiceRecord = async (req, res) => {
       );
     }
 
+    // End-of-service details live in their own table keyed to the employment
+    // (never merged into an appointment row). Upsert so re-saving the form
+    // edits the stored details instead of duplicating them.
+    const separation = req.body.separation;
+    if (separation && typeof separation === 'object') {
+      const separationDate = (separation.date && String(separation.date).trim()) || null;
+      const separationReason = String(separation.reason ?? '').trim() || null;
+      if (separationDate || separationReason) {
+        await connection.query(
+          `INSERT INTO service_record_separation
+             (official_employment_id, separation_date, separation_reason)
+           VALUES (?, ?, ?)
+           ON DUPLICATE KEY UPDATE
+             separation_date = VALUES(separation_date),
+             separation_reason = VALUES(separation_reason)`,
+          [employment.official_employment_id, separationDate, separationReason]
+        );
+      }
+    }
+
     // Honor an explicit Original Appointment flag within the batch — but only
     // when the employee has no Original Appointment yet. Moving an existing
     // flag is an edit-table action, so it is rejected here.
@@ -2403,6 +2423,63 @@ exports.addPreviousServiceRecord = async (req, res) => {
       employeeId: req.params.id,
       error: formatError(err),
     });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
+  } finally {
+    connection.release();
+  }
+};
+
+// =========================================================================
+// SERVICE RECORD — END-OF-SERVICE (SEPARATION) DETAILS
+// =========================================================================
+
+// GET — the employee's saved end-of-service details (or null when the
+// employee is still actively employed).
+exports.getServiceRecordSeparation = async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT srs.separation_date, srs.separation_reason
+       FROM service_record_separation srs
+       JOIN official_employment oe ON oe.official_employment_id = srs.official_employment_id
+       WHERE oe.personnel_id = ?
+       LIMIT 1`,
+      [req.params.id]
+    );
+    res.json({ separation: rows[0] || null });
+  } catch (err) {
+    log.error('get_service_record_separation_failed', { employeeId: req.params.id, error: formatError(err) });
+    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
+  }
+};
+
+// DELETE — discard saved separation details (documented removal; the row is
+// small structured data and can simply be re-entered, unlike the
+// append-only service history itself).
+exports.removeServiceRecordSeparation = async (req, res) => {
+  const connection = await pool.getConnection();
+  let transactionStarted = false;
+  try {
+    if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [result] = await connection.query(
+      `DELETE srs FROM service_record_separation srs
+       JOIN official_employment oe ON oe.official_employment_id = srs.official_employment_id
+       WHERE oe.personnel_id = ?`,
+      [req.params.id]
+    );
+
+    await connection.commit();
+    transactionStarted = false;
+    log.info('remove_service_record_separation', {
+      employeeId: req.params.id,
+      removed: result.affectedRows,
+    });
+    res.json({ message: 'Separation details removed' });
+  } catch (err) {
+    if (transactionStarted) await connection.rollback();
+    log.error('remove_service_record_separation_failed', { employeeId: req.params.id, error: formatError(err) });
     res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   } finally {
     connection.release();

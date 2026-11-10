@@ -1,10 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Flag, Plus, Trash2, X } from "lucide-react";
+import { ChevronUp, Flag, Pencil, Plus, Trash2, X } from "lucide-react";
 
-import { getDropdownOptions } from "../api/employeeApi";
+import {
+  getDropdownOptions,
+  removeServiceRecordSeparation,
+  getServiceRecordSeparation,
+} from "../api/employeeApi";
 import { parseServiceRecordText } from "../utils/serviceRecordImport";
 import DatePicker from "./DatePicker";
 import ServiceComboField from "./ServiceComboField";
+import ConfirmDialog from "./ConfirmDialog";
 import LoadStateMessage from "./LoadStateMessage";
 import "../styles/components/AddServiceRecordForm.css";
 
@@ -136,6 +141,47 @@ const createEmptyRowWithStatus = (employmentStatusId = "") => ({
 
 const OA_REMARK_TEXT = /^original\s+appointment$/i;
 
+function formatSalaryInput(value) {
+  if (value === null || value === undefined || String(value).trim() === "") return "";
+  const numeric = Number(String(value).replace(/,/g, "").trim());
+  if (!Number.isFinite(numeric)) return String(value);
+  return numeric.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function SalaryField({ value, onChange, ariaLabel, invalid, title }) {
+  const [focused, setFocused] = useState(false);
+  const textareaRef = useRef(null);
+  const rawValue = value === null || value === undefined ? "" : String(value);
+
+  useLayoutEffect(() => {
+    if (!textareaRef.current) return;
+    textareaRef.current.style.height = "34px";
+    textareaRef.current.style.height = `${Math.max(34, textareaRef.current.scrollHeight)}px`;
+  }, [value, focused]);
+
+  return (
+    <div className={`previous-service-salary-field${invalid ? " previous-service-required-field" : ""}`}>
+      <span className="previous-service-salary-symbol">₱</span>
+      <textarea
+        ref={textareaRef}
+        rows={1}
+        value={focused ? rawValue : formatSalaryInput(rawValue)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onChange={(event) => {
+          const cleaned = String(event.target.value || "").replace(/[^0-9.]/g, "");
+          onChange({ target: { value: cleaned } });
+        }}
+        aria-label={ariaLabel}
+        title={title}
+      />
+    </div>
+  );
+}
+
 function ServiceTextField({ value, onChange, ariaLabel, placeholder, invalid, title }) {
   const textareaRef = useRef(null);
 
@@ -160,7 +206,13 @@ function ServiceTextField({ value, onChange, ariaLabel, placeholder, invalid, ti
   );
 }
 
-export default function PreviousServiceForm({ employeeName, onClose, onSubmit, hasExistingOriginal = false }) {
+export default function PreviousServiceForm({
+  employeeId,
+  employeeName,
+  onClose,
+  onSubmit,
+  hasExistingOriginal = false,
+}) {
   const [rows, setRows] = useState([createEmptyRow()]);
   const [dropdowns, setDropdowns] = useState(null);
   const [defaultEmploymentStatusId, setDefaultEmploymentStatusId] = useState("");
@@ -211,6 +263,39 @@ export default function PreviousServiceForm({ employeeName, onClose, onSubmit, h
   const [optionsError, setOptionsError] = useState(null);
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [pasteText, setPasteText] = useState("");
+
+  const EMPTY_SEPARATION = { date: "", reason: "" };
+  const [separationDetails, setSeparationDetails] = useState(EMPTY_SEPARATION);
+  const [showSeparation, setShowSeparation] = useState(false);
+  const [savedSeparation, setSavedSeparation] = useState(null);
+  const [removingSeparation, setRemovingSeparation] = useState(false);
+  const [confirmRemoveSeparation, setConfirmRemoveSeparation] = useState(false);
+
+  // Reopening the form loads any previously saved end-of-service details so
+  // they can be edited. Fetch failure must not block the form itself.
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!employeeId) return undefined;
+
+    getServiceRecordSeparation(employeeId)
+      .then((result) => {
+        const sep = result?.separation;
+        if (cancelled || !sep) return;
+
+        setSavedSeparation(sep);
+        setSeparationDetails({
+          date: sep.separation_date || "",
+          reason: sep.separation_reason || "",
+        });
+        setShowSeparation(true);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [employeeId]);
 
   /*
    * Keeps the paste listener scoped to THIS Add Service Record modal only.
@@ -578,7 +663,21 @@ export default function PreviousServiceForm({ employeeName, onClose, onSubmit, h
       String(row.separation ?? "").trim()
     );
 
-    if (saveableRows.length === 0) {
+    // End-of-service details are sent only when the section is open and the
+    // user entered something; a collapsed/empty section never touches the
+    // previously saved values.
+    const separationInput = showSeparation
+      ? {
+          date: String(separationDetails.date ?? "").trim() || null,
+          reason: String(separationDetails.reason ?? "").trim() || null,
+        }
+      : null;
+    const hasSeparationInput = Boolean(
+      separationInput &&
+        (separationInput.date || separationInput.reason)
+    );
+
+    if (saveableRows.length === 0 && !hasSeparationInput) {
       setError("Please fill in at least one service record.");
       return;
     }
@@ -650,6 +749,19 @@ export default function PreviousServiceForm({ employeeName, onClose, onSubmit, h
       }
     });
 
+    if (separationInput?.date && !isValidDateInput(separationInput.date)) {
+      const message = "Please enter a valid separation date.";
+      nextFieldErrors["separation:date"] = message;
+      collectedErrors.push({
+        rowId: "separation",
+        rowIndex: 0,
+        recordNo: 0,
+        field: "date",
+        fieldLabel: "Separation Date",
+        message,
+      });
+    }
+
     if (collectedErrors.length > 0) {
       setFieldErrors(nextFieldErrors);
       setShowAllErrors(false);
@@ -696,6 +808,7 @@ export default function PreviousServiceForm({ employeeName, onClose, onSubmit, h
           isOriginalAppointment:
             Boolean(row.isOriginalAppointment),
         })),
+        ...(hasSeparationInput ? { separation: separationInput } : {}),
       });
 
       onClose();
@@ -708,6 +821,37 @@ export default function PreviousServiceForm({ employeeName, onClose, onSubmit, h
 
   const statuses =
     dropdowns?.employmentStatuses || [];
+
+  const separationAdded = Boolean(
+    savedSeparation ||
+      separationDetails.date ||
+      separationDetails.reason
+  );
+
+  const handleRemoveSeparationConfirmed = async () => {
+    const saved = savedSeparation;
+    setConfirmRemoveSeparation(false);
+    setSeparationDetails(EMPTY_SEPARATION);
+    setShowSeparation(false);
+
+    if (saved) {
+      setRemovingSeparation(true);
+      try {
+        await removeServiceRecordSeparation(employeeId);
+        setSavedSeparation(null);
+      } catch (err) {
+        setSavedSeparation(saved);
+        setSeparationDetails({
+          date: saved.separation_date || "",
+          reason: saved.separation_reason || "",
+        });
+        setShowSeparation(true);
+        setError(err.message);
+      } finally {
+        setRemovingSeparation(false);
+      }
+    }
+  };
 
   const designationOptions = [
     ...new Set(
@@ -739,22 +883,17 @@ export default function PreviousServiceForm({ employeeName, onClose, onSubmit, h
         aria-labelledby="previous-service-title"
       >
         <div className="previous-service-header">
-          <div>
-            <h2 id="previous-service-title">
-              Add Service Record
-            </h2>
+           <div className="previous-service-header-main">
+             <h2 id="previous-service-title">
+               Add Service Record
+             </h2>
 
-              {employeeName ? (
-                <p className="previous-service-employee-name">
-                  Employee: {employeeName}
-                </p>
-              ) : null}
-
-            <p>
-              Enter the employee&apos;s existing historical
-              service records.
-            </p>
-          </div>
+             {employeeName ? (
+               <p className="previous-service-employee-name">
+                 {employeeName}
+               </p>
+             ) : null}
+           </div>
 
           <button
             type="button"
@@ -808,6 +947,25 @@ export default function PreviousServiceForm({ employeeName, onClose, onSubmit, h
               >
                 <Plus size={16} />
                 Add Record
+              </button>
+
+              <button
+                type="button"
+                className="previous-service-add-separation"
+                onClick={() => setShowSeparation((open) => !open)}
+                disabled={saving}
+                title={
+                  separationAdded
+                    ? "Edit the saved end-of-service details"
+                    : "Add the employee's end-of-service information"
+                }
+              >
+                {separationAdded ? (
+                  <Pencil size={16} />
+                ) : (
+                  <Plus size={16} />
+                )}
+                {separationAdded ? "Edit Separation Details" : "Add Separation Details"}
               </button>
             </div>
           </div>
@@ -1059,7 +1217,7 @@ export default function PreviousServiceForm({ employeeName, onClose, onSubmit, h
                         tabIndex={-1}
                         className="previous-service-field-anchor"
                       >
-                        <ServiceTextField
+                        <SalaryField
                           value={row.salary}
                           onChange={(event) =>
                             updateCell(
@@ -1069,7 +1227,6 @@ export default function PreviousServiceForm({ employeeName, onClose, onSubmit, h
                             )
                           }
                           aria-label={`Salary for record ${rowIndex + 1}`}
-                          placeholder="Not Specified"
                           invalid={!!fieldErrors[`${row.id}:salary`]}
                           title={fieldErrors[`${row.id}:salary`]}
                         />
@@ -1183,6 +1340,73 @@ export default function PreviousServiceForm({ employeeName, onClose, onSubmit, h
             </table>
           </div>
 
+          {showSeparation && (
+            <div className="previous-service-separation">
+              <div className="previous-service-separation-header">
+                <h3>End-of-Service Information</h3>
+
+                <div className="previous-service-separation-header-actions">
+                  {separationAdded && (
+                    <button
+                      type="button"
+                      className="previous-service-separation-remove"
+                      onClick={() => setConfirmRemoveSeparation(true)}
+                      disabled={saving || removingSeparation}
+                    >
+                      <Trash2 size={14} />
+                      Remove
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className="previous-service-separation-collapse"
+                    onClick={() => setShowSeparation(false)}
+                    disabled={saving || removingSeparation}
+                  >
+                    <ChevronUp size={14} />
+                    Collapse
+                  </button>
+                </div>
+              </div>
+
+              <div className="previous-service-separation-grid">
+                <div className="previous-service-separation-field">
+                  <label>Separation Date</label>
+                  <DatePicker
+                    value={separationDetails.date}
+                    name="separationDate"
+                    allowClear
+                    onChange={(event) =>
+                      setSeparationDetails((previous) => ({
+                        ...previous,
+                        date: event.target.value,
+                      }))
+                    }
+                    error={fieldErrors["separation:date"]}
+                    placeholder="MM/DD/YYYY"
+                  />
+                </div>
+
+                <div className="previous-service-separation-field">
+                  <label>Separation Reason</label>
+                  <input
+                    type="text"
+                    value={separationDetails.reason}
+                    onChange={(event) =>
+                      setSeparationDetails((previous) => ({
+                        ...previous,
+                        reason: event.target.value,
+                      }))
+                    }
+                    placeholder="e.g. Optional Retirement"
+                    aria-label="Separation reason"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="previous-service-actions">
             <button
               type="button"
@@ -1213,6 +1437,18 @@ export default function PreviousServiceForm({ employeeName, onClose, onSubmit, h
             </button>
           </div>
         </form>
+
+        <ConfirmDialog
+          open={confirmRemoveSeparation}
+          title="Remove separation details?"
+          message="The end-of-service information will be permanently removed."
+          confirmLabel="Remove"
+          cancelLabel="Cancel"
+          danger
+          busy={removingSeparation}
+          onConfirm={handleRemoveSeparationConfirmed}
+          onCancel={() => setConfirmRemoveSeparation(false)}
+        />
       </div>
     </div>
   );
