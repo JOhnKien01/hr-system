@@ -153,6 +153,7 @@ const currentServiceRecordJoin = `
       SELECT service_record_id
       FROM service_record
       WHERE official_employment_id = oe.official_employment_id
+        AND voided_at IS NULL
       ORDER BY (date_to IS NULL) DESC, date_from DESC, service_record_id DESC
       LIMIT 1
     )`;
@@ -214,6 +215,7 @@ const derivedStepSql = `COALESCE(
         r.service_record_id
       FROM service_record r
       WHERE r.official_employment_id = oe.official_employment_id
+        AND r.voided_at IS NULL
         AND r.separation_cause IS NOT NULL
         AND (r.date_to IS NOT NULL
              OR TRIM(r.separation_cause) REGEXP '^[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+$')
@@ -307,25 +309,30 @@ const employeeQuery = `
         FROM service_record sr_oa
         WHERE sr_oa.official_employment_id = oe.official_employment_id
           AND sr_oa.is_original_appointment = 1
+          AND sr_oa.voided_at IS NULL
         LIMIT 1
       ),
       (
         SELECT DATE_FORMAT(MIN(sr_orig.date_from), '%Y-%m-%d')
         FROM service_record sr_orig
         WHERE sr_orig.official_employment_id = oe.official_employment_id
+          AND sr_orig.voided_at IS NULL
       )
     ) AS origin_appointment,
     (
   SELECT DATE_FORMAT(MAX(sr_hist.date_to), '%Y-%m-%d')
   FROM service_record sr_hist
   WHERE sr_hist.official_employment_id = oe.official_employment_id
+    AND sr_hist.voided_at IS NULL
 ) AS last_promotion,
 (
   SELECT sr_hist.designation
   FROM service_record sr_hist
   WHERE sr_hist.official_employment_id = oe.official_employment_id
+    AND sr_hist.voided_at IS NULL
     AND sr_hist.date_to = (
-      SELECT MAX(date_to) FROM service_record WHERE official_employment_id = oe.official_employment_id
+      SELECT MAX(date_to) FROM service_record
+      WHERE official_employment_id = oe.official_employment_id AND voided_at IS NULL
     )
   LIMIT 1
 ) AS last_promotion_designation,
@@ -1933,7 +1940,7 @@ exports.getServiceRecordHistory = async (req, res) => {
         WHERE service_record_id IS NOT NULL AND removed_at IS NULL
         GROUP BY service_record_id
       ) ps ON ps.service_record_id = sr.service_record_id
-      WHERE oe.personnel_id = ?
+      WHERE oe.personnel_id = ? AND sr.voided_at IS NULL
       ORDER BY sr.date_from, sr.service_record_id`, [req.params.id]);
     log.info('list_service_records', { employeeId: req.params.id, count: rows.length });
     res.json(rows);
@@ -1988,7 +1995,7 @@ exports.appendServiceRecord = async (req, res) => {
               DATE_FORMAT(date_from, '%Y-%m-%d') AS date_from_iso,
               DATE_FORMAT(date_to, '%Y-%m-%d') AS date_to_iso
        FROM service_record
-       WHERE official_employment_id = ?
+       WHERE official_employment_id = ? AND voided_at IS NULL
        ORDER BY date_from DESC, service_record_id DESC
        FOR UPDATE`,
       [employment.official_employment_id]
@@ -2337,9 +2344,11 @@ exports.addPreviousServiceRecord = async (req, res) => {
            SELECT a.service_record_id,
                   (SELECT MIN(b.date_from) FROM service_record b
                    WHERE b.official_employment_id = a.official_employment_id
+                     AND b.voided_at IS NULL
                      AND b.date_from > a.date_from) AS next_from
            FROM service_record a
            WHERE a.official_employment_id = ?
+             AND a.voided_at IS NULL
              AND a.date_to IS NULL
              AND a.date_from IS NOT NULL
          ) open_record ON open_record.service_record_id = sr.service_record_id
@@ -2355,7 +2364,7 @@ exports.addPreviousServiceRecord = async (req, res) => {
     const flaggedIndex = normalizedRecords.findIndex((record) => record.isOriginalAppointment);
     if (flaggedIndex !== -1 && insertedIds[flaggedIndex]) {
       const [[existingFlag]] = await connection.query(
-        'SELECT service_record_id FROM service_record WHERE official_employment_id = ? AND is_original_appointment = 1 LIMIT 1',
+        'SELECT service_record_id FROM service_record WHERE official_employment_id = ? AND is_original_appointment = 1 AND voided_at IS NULL LIMIT 1',
         [employment.official_employment_id]
       );
       if (existingFlag) {
@@ -2395,7 +2404,108 @@ exports.addPreviousServiceRecord = async (req, res) => {
 };
 
 // =========================================================================
-// SERVICE RECORD — UPDATE ONE ENTRY
+// SERVICE RECORD — CORRECTION / VOID SUPPORT
+// =========================================================================
+
+// Fields captured in the before/after JSON of service_record_audit.
+const SERVICE_RECORD_AUDIT_FIELDS = [
+  'date_from', 'date_to', 'designation', 'employment_status_id', 'salary',
+  'station_name', 'leave_without_pay', 'separation_date', 'separation_cause',
+  'is_original_appointment',
+];
+
+function pickServiceRecordValues(row) {
+  const values = {};
+  for (const field of SERVICE_RECORD_AUDIT_FIELDS) values[field] = row?.[field] ?? null;
+  return values;
+}
+
+function normalizeServiceRecordPayload(body) {
+  return {
+    date_from: body.date_from || null,
+    date_to: body.date_to || null,
+    designation: String(body.designation ?? '').trim() || null,
+    employment_status_id: body.employment_status_id || null,
+    salary: nullableSalary(body.salary),
+    station_name: (body.station ?? body.place_name)?.toString().trim() || null,
+    leave_without_pay: body.leave_without_pay || 'None',
+    separation_date: body.separation_date || null,
+    separation_cause: body.separation_cause || null,
+  };
+}
+
+async function writeServiceRecordAudit(connection, {
+  serviceRecordId, personnelId, action, oldValues, newValues, reason, actor,
+}) {
+  await connection.query(
+    `INSERT INTO service_record_audit
+       (service_record_id, personnel_id, action, old_values, new_values, reason, performed_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      serviceRecordId,
+      personnelId,
+      action,
+      JSON.stringify(oldValues ?? null),
+      JSON.stringify(newValues ?? null),
+      reason,
+      actor,
+    ]
+  );
+}
+
+// A correction may not make two active entries cover the same period. Legacy
+// rows are only checked when the dates themselves change, so editing a
+// designation does not fail on pre-existing overlaps.
+async function findOverlappingServiceRecord(connection, officialEmploymentId, serviceRecordId, dateFrom, dateTo) {
+  if (!dateFrom && !dateTo) return null;
+
+  const [rows] = await connection.query(
+    `SELECT service_record_id,
+            DATE_FORMAT(date_from, '%Y-%m-%d') AS date_from,
+            DATE_FORMAT(date_to, '%Y-%m-%d') AS date_to
+     FROM service_record
+     WHERE official_employment_id = ? AND service_record_id <> ? AND voided_at IS NULL`,
+    [officialEmploymentId, serviceRecordId]
+  );
+
+  const asStart = (value) => (value ? String(value).slice(0, 10) : '0000-00-00');
+  const asEnd = (value) => (value ? String(value).slice(0, 10) : '9999-12-31');
+  const newStart = asStart(dateFrom);
+  const newEnd = asEnd(dateTo);
+
+  return rows.find((row) => newStart <= asEnd(row.date_to) && asStart(row.date_from) <= newEnd) || null;
+}
+
+// The ledger should end with an open ("Present") record. After a void, if no
+// active open record remains, promote the latest active record back to Present.
+async function reopenLatestServiceRecord(connection, officialEmploymentId) {
+  const [[openRow]] = await connection.query(
+    `SELECT service_record_id FROM service_record
+     WHERE official_employment_id = ? AND voided_at IS NULL AND date_to IS NULL
+     ORDER BY date_from DESC, service_record_id DESC
+     LIMIT 1`,
+    [officialEmploymentId]
+  );
+  if (openRow) return false;
+
+  const [[latest]] = await connection.query(
+    `SELECT service_record_id FROM service_record
+     WHERE official_employment_id = ? AND voided_at IS NULL
+     ORDER BY date_from DESC, service_record_id DESC
+     LIMIT 1`,
+    [officialEmploymentId]
+  );
+  if (!latest) return false;
+
+  await connection.query(
+    'UPDATE service_record SET date_to = NULL WHERE service_record_id = ?',
+    [latest.service_record_id]
+  );
+  return true;
+}
+
+// =========================================================================
+// SERVICE RECORD — UPDATE ONE ENTRY (correction, audited)
 // =========================================================================
 
 exports.updateServiceRecord = async (req, res) => {
@@ -2403,6 +2513,11 @@ exports.updateServiceRecord = async (req, res) => {
   try {
     if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
     const b = req.body;
+    const reason = String(b.reason ?? '').trim();
+    if (reason.length < 5) {
+      return res.status(400).json({ error: 'A correction reason is required.' });
+    }
+
     await connection.beginTransaction();
 
     // A service-record entry mirrored from a live suspension is managed by
@@ -2420,6 +2535,55 @@ exports.updateServiceRecord = async (req, res) => {
       });
     }
 
+    const [[existing]] = await connection.query(
+      `SELECT sr.*
+       FROM service_record sr
+       JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+       WHERE sr.service_record_id = ? AND oe.personnel_id = ?
+       FOR UPDATE`,
+      [req.params.srId, req.params.id]
+    );
+    if (!existing) {
+      await connection.rollback();
+      log.warn('update_service_record_not_found', {
+        employeeId: req.params.id,
+        serviceRecordId: req.params.srId,
+      });
+      return res.status(404).json({ error: 'Service record entry not found' });
+    }
+    if (existing.voided_at) {
+      await connection.rollback();
+      log.warn('update_service_record_voided', {
+        employeeId: req.params.id,
+        serviceRecordId: req.params.srId,
+      });
+      return res.status(409).json({ error: 'This Service Record entry has been voided and can no longer be edited.' });
+    }
+
+    const values = normalizeServiceRecordPayload(b);
+    const datesChanged = String(existing.date_from ?? '').slice(0, 10) !== String(values.date_from ?? '').slice(0, 10)
+      || String(existing.date_to ?? '').slice(0, 10) !== String(values.date_to ?? '').slice(0, 10);
+    if (datesChanged) {
+      const overlap = await findOverlappingServiceRecord(
+        connection,
+        existing.official_employment_id,
+        req.params.srId,
+        values.date_from,
+        values.date_to
+      );
+      if (overlap) {
+        await connection.rollback();
+        log.warn('update_service_record_overlap', {
+          employeeId: req.params.id,
+          serviceRecordId: req.params.srId,
+          conflictingRecordId: overlap.service_record_id,
+        });
+        return res.status(409).json({
+          error: 'These dates overlap another active service record. Correct the dates or add a new entry instead of rewriting history.',
+        });
+      }
+    }
+
     const [result] = await connection.query(
       `UPDATE service_record sr
        JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
@@ -2432,17 +2596,17 @@ exports.updateServiceRecord = async (req, res) => {
            sr.leave_without_pay = ?,
            sr.separation_date = ?,
            sr.separation_cause = ?
-       WHERE sr.service_record_id = ? AND oe.personnel_id = ?`,
+       WHERE sr.service_record_id = ? AND oe.personnel_id = ? AND sr.voided_at IS NULL`,
       [
-        b.date_from,
-        b.date_to || null,
-        String(b.designation ?? '').trim() || null,
-        b.employment_status_id || null,
-        nullableSalary(b.salary),
-        (b.station ?? b.place_name)?.toString().trim() || null,
-        b.leave_without_pay || 'None',
-        b.separation_date || null,
-        b.separation_cause || null,
+        values.date_from,
+        values.date_to,
+        values.designation,
+        values.employment_status_id,
+        values.salary,
+        values.station_name,
+        values.leave_without_pay,
+        values.separation_date,
+        values.separation_cause,
         req.params.srId,
         req.params.id,
       ]
@@ -2462,29 +2626,36 @@ exports.updateServiceRecord = async (req, res) => {
     // moves by marking a different record instead) so an employee never ends
     // up without an Original Appointment.
     if (b.is_original_appointment) {
-      const [[entry]] = await connection.query(
-        'SELECT official_employment_id FROM service_record WHERE service_record_id = ?',
+      await connection.query(
+        'UPDATE service_record SET is_original_appointment = 0 WHERE official_employment_id = ? AND service_record_id <> ? AND voided_at IS NULL',
+        [existing.official_employment_id, req.params.srId]
+      );
+      await connection.query(
+        'UPDATE service_record SET is_original_appointment = 1 WHERE service_record_id = ?',
         [req.params.srId]
       );
-      if (entry) {
-        await connection.query(
-          'UPDATE service_record SET is_original_appointment = 0 WHERE official_employment_id = ? AND service_record_id <> ?',
-          [entry.official_employment_id, req.params.srId]
-        );
-        await connection.query(
-          'UPDATE service_record SET is_original_appointment = 1 WHERE service_record_id = ?',
-          [req.params.srId]
-        );
-      }
     }
+
+    const oldValues = pickServiceRecordValues(existing);
+    const newValues = { ...values, is_original_appointment: Boolean(b.is_original_appointment) };
+    await writeServiceRecordAudit(connection, {
+      serviceRecordId: req.params.srId,
+      personnelId: req.params.id,
+      action: 'corrected',
+      oldValues,
+      newValues,
+      reason,
+      actor: resolveAuditActor(req.user),
+    });
 
     await connection.commit();
     log.info('update_service_record_ok', {
       employeeId: req.params.id,
       serviceRecordId: req.params.srId,
       originalAppointmentFlag: Boolean(b.is_original_appointment),
+      correction: true,
     });
-    res.json({ message: 'Service record updated successfully' });
+    res.json({ message: 'Service record corrected successfully' });
   } catch (err) {
     await connection.rollback();
     log.error('update_service_record_failed', {
@@ -2499,13 +2670,18 @@ exports.updateServiceRecord = async (req, res) => {
 };
 
 // =========================================================================
-// SERVICE RECORD — DELETE ONE ENTRY
+// SERVICE RECORD — VOID ONE ENTRY (no physical deletion)
 // =========================================================================
 
-exports.deleteServiceRecord = async (req, res) => {
+exports.voidServiceRecord = async (req, res) => {
   const connection = await pool.getConnection();
   try {
     if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
+    const reason = String(req.body?.reason ?? '').trim();
+    if (reason.length < 5) {
+      return res.status(400).json({ error: 'A void reason is required.' });
+    }
+
     await connection.beginTransaction();
 
     // Same rule as the update path: a suspension-mirrored entry may only be
@@ -2513,7 +2689,7 @@ exports.deleteServiceRecord = async (req, res) => {
     const owningSuspensionId = await findOwningSuspension(connection, req.params.srId);
     if (owningSuspensionId) {
       await connection.rollback();
-      log.warn('delete_service_record_suspension_managed', {
+      log.warn('void_service_record_suspension_managed', {
         employeeId: req.params.id,
         serviceRecordId: req.params.srId,
         suspensionId: owningSuspensionId,
@@ -2523,20 +2699,17 @@ exports.deleteServiceRecord = async (req, res) => {
       });
     }
 
-    // The Original Appointment is an explicit flag on the service record.
-    // The flagged row is protected from deletion while other records exist so
-    // the employee never accidentally loses their Original Appointment; if no
-    // row is flagged (legacy data), the earliest record is protected instead.
-    // When it is the LAST remaining record, deletion is allowed so an
-    // employee's history can be fully cleared and re-encoded.
+    // The flagged Original Appointment stays protected while other active
+    // records exist, so an employee never silently loses it. Once it is the
+    // last active entry, voiding is allowed.
     const [[protectedRecord]] = await connection.query(
       `SELECT sr.service_record_id, sr.is_original_appointment,
               (SELECT COUNT(*) FROM service_record sr2
                JOIN official_employment oe2 ON oe2.official_employment_id = sr2.official_employment_id
-               WHERE oe2.personnel_id = ?) AS total_records
+               WHERE oe2.personnel_id = ? AND sr2.voided_at IS NULL) AS total_records
        FROM service_record sr
        JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
-       WHERE oe.personnel_id = ?
+       WHERE oe.personnel_id = ? AND sr.voided_at IS NULL
        ORDER BY sr.is_original_appointment DESC, sr.date_from ASC, sr.service_record_id ASC
        LIMIT 1`,
       [req.params.id, req.params.id]
@@ -2544,7 +2717,7 @@ exports.deleteServiceRecord = async (req, res) => {
     const isLastRecord = protectedRecord && Number(protectedRecord.total_records) <= 1;
     if (protectedRecord && !isLastRecord && String(protectedRecord.service_record_id) === String(req.params.srId)) {
       await connection.rollback();
-      log.warn('delete_service_record_protected', {
+      log.warn('void_service_record_protected', {
         employeeId: req.params.id,
         serviceRecordId: req.params.srId,
         isOriginalAppointment: Boolean(protectedRecord.is_original_appointment),
@@ -2552,83 +2725,92 @@ exports.deleteServiceRecord = async (req, res) => {
       });
       return res.status(400).json({
         error: protectedRecord.is_original_appointment
-          ? "This record is the employee's Original Appointment. Delete the other records first, or mark a different record as the Original Appointment."
-          : "The earliest service record is protected because the employee has no flagged Original Appointment. Delete the other records first.",
+          ? "This record is the employee's Original Appointment. Void the other records first, or mark a different record as the Original Appointment."
+          : "The earliest service record is protected because the employee has no flagged Original Appointment. Void the other records first.",
       });
     }
 
-    // Capture the target before deleting so we know whether it was the open
-    // ("Present") row and which employment it belonged to.
     const [[target]] = await connection.query(
-      `SELECT sr.service_record_id, sr.official_employment_id, sr.date_to
+      `SELECT sr.*
        FROM service_record sr
        JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
-       WHERE sr.service_record_id = ? AND oe.personnel_id = ?`,
+       WHERE sr.service_record_id = ? AND oe.personnel_id = ?
+       FOR UPDATE`,
       [req.params.srId, req.params.id]
     );
     if (!target) {
       await connection.rollback();
-      log.warn('delete_service_record_not_found', {
+      log.warn('void_service_record_not_found', {
         employeeId: req.params.id,
         serviceRecordId: req.params.srId,
       });
       return res.status(404).json({ error: 'Service record entry not found' });
     }
+    if (target.voided_at) {
+      await connection.rollback();
+      log.warn('void_service_record_already_voided', {
+        employeeId: req.params.id,
+        serviceRecordId: req.params.srId,
+      });
+      return res.status(409).json({ error: 'This Service Record entry has already been voided.' });
+    }
 
-    // Delete a single entry, scoped to the given employee.
+    const actor = resolveAuditActor(req.user);
     const [result] = await connection.query(
-      `DELETE sr FROM service_record sr
-       JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
-       WHERE sr.service_record_id = ? AND oe.personnel_id = ?`,
-      [req.params.srId, req.params.id]
+      `UPDATE service_record
+       SET voided_at = NOW(), voided_by = ?, void_reason = ?, is_original_appointment = 0
+       WHERE service_record_id = ? AND voided_at IS NULL`,
+      [actor, reason, req.params.srId]
     );
     if (!result.affectedRows) {
       await connection.rollback();
-      log.warn('delete_service_record_not_found', {
-        employeeId: req.params.id,
-        serviceRecordId: req.params.srId,
-      });
-      return res.status(404).json({ error: 'Service record entry not found' });
+      return res.status(409).json({ error: 'This Service Record entry has already been voided.' });
     }
 
-    // Backlog rule: the ledger should always end with an open ("Present")
-    // record. After a delete, if no open record remains, the latest remaining
-    // record is promoted back to Present by clearing its end date. This covers
-    // deleting the Present row (the previous entry extends to Present) as well
-    // as any other delete that would leave the history without a current entry.
-    const [[openRow]] = await connection.query(
-      `SELECT service_record_id FROM service_record
-       WHERE official_employment_id = ? AND date_to IS NULL
-       ORDER BY date_from DESC, service_record_id DESC
-       LIMIT 1`,
-      [target.official_employment_id]
-    );
-    if (!openRow) {
-      const [[latest]] = await connection.query(
+    // Move the Original Appointment flag to the earliest remaining active row.
+    if (target.is_original_appointment) {
+      const [[nextFlag]] = await connection.query(
         `SELECT service_record_id FROM service_record
-         WHERE official_employment_id = ?
-         ORDER BY date_from DESC, service_record_id DESC
+         WHERE official_employment_id = ? AND voided_at IS NULL
+         ORDER BY date_from ASC, service_record_id ASC
          LIMIT 1`,
         [target.official_employment_id]
       );
-      if (latest) {
+      if (nextFlag) {
         await connection.query(
-          'UPDATE service_record SET date_to = NULL WHERE service_record_id = ?',
-          [latest.service_record_id]
+          'UPDATE service_record SET is_original_appointment = 1 WHERE service_record_id = ?',
+          [nextFlag.service_record_id]
         );
       }
     }
 
+    const reopened = await reopenLatestServiceRecord(connection, target.official_employment_id);
+
+    const newValues = {
+      voided_at: new Date().toISOString(),
+      voided_by: actor,
+      void_reason: reason,
+    };
+    await writeServiceRecordAudit(connection, {
+      serviceRecordId: req.params.srId,
+      personnelId: req.params.id,
+      action: 'voided',
+      oldValues: pickServiceRecordValues(target),
+      newValues,
+      reason,
+      actor,
+    });
+
     await connection.commit();
-    log.info('delete_service_record_ok', {
+    log.info('void_service_record_ok', {
       employeeId: req.params.id,
       serviceRecordId: req.params.srId,
-      revertedToPresent: !openRow,
+      revertedToPresent: reopened,
     });
-    res.json({ message: 'Service record deleted successfully' });
+    res.json({ message: 'Service record voided successfully', revertedToPresent: reopened });
   } catch (err) {
     await connection.rollback();
-    log.error('delete_service_record_failed', {
+    log.error('void_service_record_failed', {
       employeeId: req.params.id,
       serviceRecordId: req.params.srId,
       error: formatError(err),
@@ -2668,6 +2850,7 @@ const promotionSource = `
       ORDER BY sr.date_from, sr.service_record_id
     ) AS rn
   FROM service_record sr
+  WHERE sr.voided_at IS NULL
 `;
 
 exports.getDashboardStats = async (req, res) => {
@@ -3073,7 +3256,7 @@ async function findSuspensionAnchor(connection, officialEmploymentId, startDate)
     `SELECT service_record_id, designation, employment_status_id, salary,
             place_of_assignment_id, station_name
      FROM service_record
-     WHERE official_employment_id = ?
+     WHERE official_employment_id = ? AND voided_at IS NULL
        AND (date_from IS NULL OR date_from <= ?)
        AND (date_to IS NULL OR date_to >= ?)
      ORDER BY date_to IS NULL DESC, date_from DESC, service_record_id DESC
@@ -3085,7 +3268,7 @@ async function findSuspensionAnchor(connection, officialEmploymentId, startDate)
     `SELECT service_record_id, designation, employment_status_id, salary,
             place_of_assignment_id, station_name
      FROM service_record
-     WHERE official_employment_id = ?
+     WHERE official_employment_id = ? AND voided_at IS NULL
      ORDER BY date_to IS NULL DESC, date_from DESC, service_record_id DESC
      LIMIT 1`,
     [officialEmploymentId]
@@ -3150,7 +3333,7 @@ async function syncSuspensionServiceRecord(connection, suspension) {
   // as encoded.
   const [[adoptee]] = await connection.query(
     `SELECT service_record_id FROM service_record
-     WHERE official_employment_id = ? AND date_from = ?
+     WHERE official_employment_id = ? AND date_from = ? AND voided_at IS NULL
        AND (separation_cause LIKE ? OR designation LIKE ?)
      LIMIT 1`,
     [officialEmploymentId, String(suspension.start_date).slice(0, 10), SUSPENSION_CAUSE_LIKE, SUSPENSION_CAUSE_LIKE]
@@ -3243,6 +3426,7 @@ exports.getSuspensions = async (req, res) => {
        FROM service_record sr
        JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
        WHERE oe.personnel_id = ?
+         AND sr.voided_at IS NULL
          AND (sr.separation_cause LIKE ? OR sr.designation LIKE ?)
          AND sr.service_record_id NOT IN (
            SELECT service_record_id FROM personnel_suspension WHERE service_record_id IS NOT NULL
@@ -3322,7 +3506,7 @@ exports.removeSuspension = async (req, res) => {
     // or text. Other service-record rows are untouched. If the deleted row
     // happened to be the ledger's open ("Present") row (possible only for an
     // adopted legacy entry), the latest remaining record is promoted back to
-    // Present, mirroring deleteServiceRecord's backlog rule.
+    // Present, mirroring voidServiceRecord's backlog rule.
     let mirrorRemoved = null;
     if (removed.service_record_id) {
       const [[mirrorRow]] = await connection.query(

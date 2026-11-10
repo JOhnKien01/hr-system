@@ -14,7 +14,7 @@
 | Auth | `/api/auth` | `register`, `verify-email`, `resend-verification`, `login`, `logout`, `me`, `forgot-password`, `reset-password` — implemented inline in `middleware/auth.js` |
 | Account | `/api/account` | `update-profile`, `preferences` GET/PUT, `change-password`, `request-email-change`, `confirm-email-change` |
 | Passcode | `/api/account` | `security-passcode` GET/POST/PUT, `security-passcode/verify`, `security-settings` |
-| Employees | `/api` | CRUD `/employees`, `/employees/bulk`, contract profile + decision + history + service records, service-record CRUD incl. promotions/step-ups (`POST :id/service-record`), suspensions CRUD |
+| Employees | `/api` | CRUD `/employees`, `/employees/bulk`, contract profile + decision + history + service records, service-record append/promotions (`POST :id/service-record`), audited corrections (`PUT :id/service-record/:srId`, required `reason`), voiding (`POST :id/service-record/:srId/void`; DELETE answers 405), suspensions CRUD |
 | Record state | `/api` | `:id/archive|restore|trash|permanent`, `state/archived`, `state/trash*`, purge/restore bulk endpoints, `:id/historical` |
 | Settings | `/api` | `/settings/retirement` GET/PUT |
 | Lookups | `/api` | `POST/PUT/DELETE /lookups/:key(/:id)`, `POST /lookups/:key/bulk` (keys from `LOOKUP_CONFIG`) |

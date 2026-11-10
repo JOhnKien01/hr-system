@@ -2,6 +2,13 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-11-09 — Auditable service-record corrections and voiding (#25)
+
+- **Module:** backend + frontend — `backend/controllers/employeeController.js`, `backend/routes/employeeRoutes.js`, `backend/middleware/validators.js`, `backend/migrations/migrate_service_record_corrections.js` (new), `backend/utils/mandatoryRetirementJob.js`, `frontend/src/api/employeeApi.js`, `frontend/src/components/ServiceRecordTable.jsx`.
+- **Summary:** service records were documented as append-only but editable in place and physically deletable. Corrections now require a reason, lock the row, reject edits to voided entries and overlapping active dates, and write old/new values + reason + actor + timestamp to `service_record_audit` in the same transaction. `DELETE` returns 405; erroneous/duplicate entries are voided (`voided_at`/`voided_by`/`void_reason`) with the Original Appointment flag moved and the latest active row reopened when needed. Every ledger read (current appointment, step derivation, promotion baseline, history, suspensions, dashboard, retirement job) excludes voided rows. The UI asks for a reason on save/void/bulk-void and uses "Void" wording. Employment changes still append through the promotion/renewal endpoints.
+- **Files:** listed above; docs updated: `BUG_AUDIT.md`, `DATABASE_GUIDE.md`, `BACKEND_GUIDE.md`, `SECURITY_RULES.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`, `README.md`, `AGENTS.md`.
+- **Database changes:** idempotent migration adds `service_record.voided_at/voided_by/void_reason` and the `service_record_audit` table. Test: `backend/tests/serviceRecordCorrections.test.js` (6/6). **Breaking changes:** `PUT :id/service-record/:srId` requires `reason`; `DELETE :id/service-record/:srId` now returns 405; clients must call `POST :id/service-record/:srId/void` with a reason.
+
 ## 2026-11-09 — Medium audit batch closed (#13–#24)
 
 - **Module:** backend and frontend audit fixes — `activityLogRoutes.js`/`activityLogController.js`, `employeeController.js`, `notificationController.js`/`notificationRoutes.js`, `requestLogger.js`, `recordStateController.js`, `lookupController.js`, `organizationalUnitController.js`, `frontend/src/api/apiBase.js` (new) + all API modules, `SecurityPasscodeContext.jsx`, the three purge dialogs, `hooks/useLockoutCountdown.js` (new).
