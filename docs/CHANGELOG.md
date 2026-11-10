@@ -3,6 +3,41 @@
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
 <<<<<<< HEAD
+## 2026-11-10 — Vacant Plantilla Positions card uses amber theme
+
+- **Module:** frontend — `pages/Dashboard.jsx`, `styles/pages/Dashboard.css`, `styles/global.css`.
+- **Summary:** Changed the Vacant Plantilla Positions stat card icon/accent from orange to yellow/amber (`--amber-color: #EAB308`); icon stays white. Added reusable `--amber-color` variable. Other cards unchanged.
+- **Files:** `frontend/src/pages/Dashboard.jsx`, `frontend/src/styles/pages/Dashboard.css`, `frontend/src/styles/global.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-10 — Plantilla Information floating labels match Plantilla Item No.
+
+- **Module:** frontend — `styles/components/Addform.css`.
+- **Summary:** Floating labels for read-only Plantilla Information fields now use the same light-blue background as the Plantilla Item No. label; bottom padding on the last form section retained.
+- **Files:** `frontend/src/styles/components/Addform.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-10 — Plantilla Information labels transparent + bottom spacing
+
+- **Module:** frontend — `styles/components/Addform.css`.
+- **Summary:** Made floating labels behind read-only Plantilla Information inputs transparent (no white box) and added bottom padding to the last form section so Place of Assignment fits inside the card.
+- **Files:** `frontend/src/styles/components/Addform.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-10 — COS/JO Add Form dropdowns standardized on Plantilla ComboField
+
+- **Module:** frontend — `components/ContractServiceAddForm.jsx`.
+- **Summary:** Replaced the legacy `ContractServiceSelect` (button + list) with the shared `ComboField` used by the Plantilla Employees Add form for Civil Status, Citizenship, and Employment Status, so COS/JO dropdowns now share the same appearance, floating label, selected-option highlight, search, keyboard navigation, and centralized one-open-at-a-time behavior. Placeholder options removed to match Plantilla's option sets; validation values unchanged.
+- **Files:** `frontend/src/components/ContractServiceAddForm.jsx`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-10 — Sidebar nav order: Contract of Service before Position History
+
+- **Module:** frontend — `components/Sidebar.jsx`.
+- **Summary:** Swapped the order of the "Contract of Service / Job Order" and "Position History" navigation entries so Contract of Service / Job Order now appears directly after Plantilla Employee.
+- **Files:** `frontend/src/components/Sidebar.jsx`.
+- **Database changes:** none. **Breaking changes:** none.
+
 ## 2026-11-10 — Expanded sidebar uses custom background image
 
 - **Module:** frontend — `styles/components/Sidebar.css`.
