@@ -128,12 +128,14 @@ export default function PlantillaItemsTable({ unit }) {
                 #
               </th>
               <th scope="col" className="ou-col-personnel">
-                Personnel Name
+                Plantilla Employee Name
               </th>
               <th scope="col" className="ou-col-number">
                 Plantilla Item Number
               </th>
-              <th scope="col">Position Title</th>
+              <th scope="col" className="ou-col-title">
+                Plantilla Position Title
+              </th>
               <th scope="col" className="ou-col-level">
                 Position Level
               </th>
@@ -175,7 +177,7 @@ export default function PlantillaItemsTable({ unit }) {
                       ))}
                   </td>
                   <td className="ou-item-number">{item.itemNumber}</td>
-                  <td className="ou-position-title">{item.positionTitle}</td>
+                  <td className="ou-position-title ou-col-title">{item.positionTitle}</td>
                   <td>
                     <span className="ou-level-pill" data-level={item.levelCode}>
                       {levelName(item.levelCode)}

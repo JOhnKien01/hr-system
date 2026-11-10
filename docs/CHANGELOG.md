@@ -25,6 +25,55 @@
 - **Database changes:** additive idempotent `backend/migrations/migrate_service_record_plantilla.js` adds nullable `service_record.plantilla_id` (+ index, FK → `plantilla_information` ON DELETE SET NULL) and the appointment writer now stores it; existing rows are not backfilled. **Breaking changes:** none. Checks: `node tests/positionMatching.test.js` 6/6, `node tests/appendServiceRecord.test.js` 9/9, `node tests/serviceRecordCorrections.test.js` 6/6, ESLint on the changed frontend files, `vite build` (pre-existing `Settings.css` brace warning only), frontend `npm test` 316/336 with the 20 pre-existing failures tracked as B-010.
 
 <<<<<<< HEAD
+## 2026-11-10 — Organizational Units plantilla table centered
+
+- **Module:** frontend — `styles/components/OrganizationalUnitDashboard.css`.
+- **Summary:** Centered all th/td text in the Organizational Units Plantilla Items table and kept badge alignment via centered cells.
+- **Files:** `frontend/src/styles/components/OrganizationalUnitDashboard.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-10 — Organizational Units breakdown table centered
+
+- **Module:** frontend — `styles/components/OrganizationalUnitDashboard.css`.
+- **Summary:** Centered the Position Level breakdown table headers and cells (was left-aligned for the first two columns).
+- **Files:** `frontend/src/styles/components/OrganizationalUnitDashboard.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-10 — Contract of Service loading screen content-sized
+
+- **Module:** frontend — `components/ContractofServiceTable.jsx`, `styles/components/ContractServiceTable.css`.
+- **Summary:** Contract of Service loading state now renders in a content-sized table wrapper (`flex: 0 0 auto`) inside the table area, matching the Plantilla Employees page loading card.
+- **Files:** `frontend/src/components/ContractofServiceTable.jsx`, `frontend/src/styles/components/ContractServiceTable.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-10 — Contract of Service page fixed viewport (table-only scroll)
+
+- **Module:** frontend — `pages/ContractofService.jsx` (CSS), `styles/components/ContractServiceTable.css`.
+- **Summary:** Changed page shell to fill available viewport height and made the table wrapper fill/scroll internally, preventing main-page scroll while keeping sticky header.
+- **Files:** `frontend/src/styles/pages/ContractofService.css`, `frontend/src/styles/components/ContractServiceTable.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-10 — Plantilla Employees page fixed viewport (table-only scroll)
+
+- **Module:** frontend — `styles/pages/Employees.css`.
+- **Summary:** Changed `.employees-page-shell` to fill the available viewport height (`height: 100%`) instead of a hardcoded `calc(100vh - 50px)`, preventing main-page scroll while keeping the table container as the only vertical scroll area with a sticky header.
+- **Files:** `frontend/src/styles/pages/Employees.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-10 — Organizational Units plantilla table column spacing refined
+
+- **Module:** frontend — `styles/components/OrganizationalUnitDashboard.css`.
+- **Summary:** Balanced column widths and cell padding for the Plantilla Items table (Personnel Name, Item Number, Position Title, Position Level, Status) without reintroducing horizontal scroll.
+- **Files:** `frontend/src/styles/components/OrganizationalUnitDashboard.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
+## 2026-11-10 — Organizational Units plantilla table fits card (no horizontal scroll)
+
+- **Module:** frontend — `components/organizational-unit/PlantillaItemsTable.jsx`, `styles/components/OrganizationalUnitDashboard.css`.
+- **Summary:** Removed the table's fixed 900px min-width, switched to fixed layout with percentage column widths, disabled horizontal scrolling in the scroll container (vertical remains), and allowed long text to wrap.
+- **Files:** `frontend/src/components/organizational-unit/PlantillaItemsTable.jsx`, `frontend/src/styles/components/OrganizationalUnitDashboard.css`.
+- **Database changes:** none. **Breaking changes:** none.
+
 ## 2026-11-10 — Vacant Plantilla Positions card uses amber theme
 
 - **Module:** frontend — `pages/Dashboard.jsx`, `styles/pages/Dashboard.css`, `styles/global.css`.

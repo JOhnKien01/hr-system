@@ -187,7 +187,7 @@ export default function ContractServiceTable({
 
     if (loading) {
         return (
-            <div className="contract-service-table-wrapper">
+            <div className="contract-service-table-wrapper contract-service-table-loading">
                 <LoadStateMessage
                     variant="loading"
                     title={loadingMessage}
