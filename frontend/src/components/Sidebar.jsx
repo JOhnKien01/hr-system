@@ -20,17 +20,17 @@ const NAV_ITEMS = [
   { id: "overview", to: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
   { id: "employees", to: "/employees", label: "Plantilla Employee", Icon: Users },
   {
-    id: "position-history",
-    to: "/position-history",
-    label: "Position History",
-    Icon: BriefcaseBusiness,
-  },
-  {
     id: "contract-of-service",
     to: "/contract-of-service",
     label: "Contract of Service / Job Order",
     Icon: FileUser,
     twoLine: true,
+  },
+  {
+    id: "position-history",
+    to: "/position-history",
+    label: "Position History",
+    Icon: BriefcaseBusiness,
   },
   { id: "archive", to: "/archive", label: "Archive", Icon: Archive },
   { id: "trash-bin", to: "/trash-bin", label: "Trash Bin", Icon: Trash2 },

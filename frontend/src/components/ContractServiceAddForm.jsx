@@ -6,9 +6,10 @@ import { useDraft } from "../hooks/useDraft";
 import DatePicker from "../components/DatePicker";
 import Logo from "../assets/Dotr_logo.png";
 import SexRadio from "../components/SexRadio";
+import { ComboField } from "./FormFields";
 import { formatToday } from "../utils/date";
-import { cleanDisplayLabel } from "../utils/display";
-import useDropdown from "../hooks/useDropdown";
+
+
 import {
   validateContractField,
   validateContractForm,
@@ -69,109 +70,6 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
   );
 }
 
-
-function ContractServiceSelect({ label, name, value, options, onChange, error }) {
-  const [isOpen, setIsOpen] = useDropdown();
-  const wrapperRef = useRef(null);
-
-  // Close on outside click / Escape — this menu had no dismissal path other
-  // than picking an option, so it could sit open over the rest of the form.
-  useEffect(() => {
-    if (!isOpen) return undefined;
-
-    function handleOutside(event) {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
-        setIsOpen(false);
-      }
-    }
-
-    function handleEscape(event) {
-      if (event.key === "Escape") setIsOpen(false);
-    }
-
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEscape);
-
-    return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [isOpen, setIsOpen]);
-
-  const selectedOption = options.find(
-    (option) => option.value === value
-  );
-
-  const selectOption = (option) => {
-    onChange({
-      target: {
-        name,
-        value: option.value,
-      },
-    });
-
-    setIsOpen(false);
-  };
-
-  return (
-    <div
-      ref={wrapperRef}
-      className={`contract-service-field contract-service-combo-field${
-      error ? " field-invalid" : ""
-    }`}>
-      <button
-        type="button"
-        name={name}
-        className={`contract-service-select-trigger${
-          value ? " contract-service-select-filled" : ""
-        }`}
-        onClick={() => setIsOpen((open) => !open)}
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-      >
-        {value ? cleanDisplayLabel(selectedOption?.label) : ""}
-      </button>
-
-      {error && (
-        <span className="field-error-icon" tabIndex={0}>
-          <AlertCircle size={16} />
-          <span className="field-error-tooltip">{error}</span>
-        </span>
-      )}
-
-      <span
-        className={`contract-service-field-label${
-          isOpen || value
-            ? " contract-service-field-label-floating"
-            : ""
-        }`}
-      >
-        {label}
-      </span>
-
-      {isOpen && (
-        <ul
-          className="contract-service-combo-dropdown"
-          role="listbox"
-        >
-          {options.map((option) => (
-            <li
-              key={option.value}
-              className={`contract-service-combo-option${
-                option.value === value ? " highlighted" : ""
-              }`}
-              onClick={() => selectOption(option)}
-              role="option"
-              aria-selected={option.value === value}
-            >
-              {cleanDisplayLabel(option.label)}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 // Every COS field the draft must preserve. Kept outside the component so a
 // discard can restore the same blank shape the form started with.
@@ -598,63 +496,31 @@ export default function ContractServiceAddForm({
     ]}
   />
 
-  {/* CIVIL STATUS */}              <ContractServiceSelect
+  {/* CIVIL STATUS */}              <ComboField
                 label="Civil Status"
                 name="civil_status"
                 value={formData.civil_status}
-                onChange={handleChange}
+                onSelect={handleComboSelect}
                 error={fieldErrors.civil_status}
                 options={[
-      {
-        value: "",
-        label: "Select Civil Status",
-      },
-      {
-        value: "Single",
-        label: "Single",
-      },
-      {
-        value: "Married",
-        label: "Married",
-      },
-      {
-        value: "Widowed",
-        label: "Widowed",
-      },
-      {
-        value: "Separated",
-        label: "Separated",
-      },
-      {
-        value: "Divorced",
-        label: "Divorced",
-      },
+      { value: "Single", label: "Single" },
+      { value: "Married", label: "Married" },
+      { value: "Widowed", label: "Widowed" },
+      { value: "Separated", label: "Separated" },
+      { value: "Divorced", label: "Divorced" },
     ]}
   />
 
-  {/* CITIZENSHIP */}              <ContractServiceSelect
+  {/* CITIZENSHIP */}              <ComboField
                 label="Citizenship"
                 name="citizenship"
                 value={formData.citizenship}
-                onChange={handleChange}
+                onSelect={handleComboSelect}
                 error={fieldErrors.citizenship}
                 options={[
-      {
-        value: "",
-        label: "Select Citizenship",
-      },
-      {
-        value: "Filipino",
-        label: "Filipino",
-      },
-      {
-        value: "Dual Citizenship",
-        label: "Dual Citizenship",
-      },
-      {
-        value: "Foreign National",
-        label: "Foreign National",
-      },
+      { value: "Filipino", label: "Filipino" },
+      { value: "Dual Citizenship", label: "Dual Citizenship" },
+      { value: "Foreign National", label: "Foreign National" },
     ]}
   />
 
@@ -786,25 +652,15 @@ export default function ContractServiceAddForm({
             {/* EMPLOYMENT STATUS */}
             <div className="contract-service-form-row">
 
-              <ContractServiceSelect
+              <ComboField
                 label="Employment Status"
                 name="employment_status_name"
                 value={formData.employment_status_name}
-                onChange={handleChange}
+                onSelect={handleComboSelect}
                 error={fieldErrors.employment_status_name}
                 options={[
-                  {
-                    value: "",
-                    label: "Select Employment Status",
-                  },
-                  {
-                    value: "Job Order",
-                    label: "Job Order",
-                  },
-                  {
-                    value: "Contract of Service",
-                    label: "Contract of Service",
-                  },
+                  { value: "Job Order", label: "Job Order" },
+                  { value: "Contract of Service", label: "Contract of Service" },
                 ]}
               />
 

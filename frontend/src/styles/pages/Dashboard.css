@@ -315,6 +315,12 @@
     background: #ea580c;
 }
 
+/* Yellow/amber (Vacant Plantilla Positions card) */
+.amber,
+.yellow {
+    background: var(--amber-color, #EAB308);
+}
+
 
 /* ==========================================
    PURPLE
@@ -1022,6 +1028,11 @@ button {
 
 .stat-card:has(.orange)::before {
     background: #ea580c;
+}
+
+.stat-card:has(.amber)::before,
+.stat-card:has(.yellow)::before {
+    background: var(--amber-color, #EAB308);
 }
 
 .stat-card:has(.purple)::before {
