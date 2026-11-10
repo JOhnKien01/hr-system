@@ -679,10 +679,11 @@ export default function History() {
     setLoading(true);
   };
 
-  const confirmCleanup = async (scope) => {
+  const confirmCleanup = async (scope, passcode) => {
     setCleaningUp(true);
     try {
-      const result = await purgeHistory(scope);
+      // The passcode is re-verified by the server before it deletes anything.
+      const result = await purgeHistory(scope, passcode);
       setShowCleanupDialog(false);
       setRefreshKey((key) => key + 1);
       setLoading(true);
@@ -694,8 +695,13 @@ export default function History() {
       } else {
         showInfo("No matching History records were found to delete.", { key: "history-cleanup" });
       }
-    } catch {
-      showError("Could not delete the selected History records. Please try again.", { key: "history-cleanup" });
+    } catch (err) {
+      // Actionable passcode answers stay in the dialog; everything else gets
+      // the page's usual toast plus a generic inline message.
+      if (err?.status === 400 || err?.status === 401 || err?.status === 423) throw err;
+      const message = "Could not delete the selected History records. Please try again.";
+      showError(message, { key: "history-cleanup" });
+      throw new Error(message, { cause: err });
     } finally {
       setCleaningUp(false);
     }

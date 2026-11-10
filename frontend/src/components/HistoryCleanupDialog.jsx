@@ -3,7 +3,11 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, Calendar, Clock, Loader, Trash2, X } from "lucide-react";
 
 import { previewHistoryCleanup } from "../api/historyApi";
+import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
+import useLockoutCountdown from "../hooks/useLockoutCountdown";
+import { createSubmitLock } from "../utils/submitLock";
 import DatePicker from "./DatePicker";
+import SecurityPasscodeField from "./SecurityPasscodeField";
 
 import "../styles/components/HistoryCleanupDialog.css";
 
@@ -32,6 +36,8 @@ const RETENTION_PRESETS = [30, 60, 90, 180, 365];
 // The parent mounts this dialog only while it should be visible, so every
 // open starts from a fresh state — no reset-on-open effect is needed.
 export default function HistoryCleanupDialog({ busy, onConfirm, onCancel }) {
+  const { verifyPasscode, lockoutUntil } = useSecurityPasscode();
+  const lockout = useLockoutCountdown(lockoutUntil);
   const [scope, setScope] = useState("older_than"); // safest sensible default
   // A number while the field holds a usable value, or "" while it is empty —
   // clearing the field must not silently become "0 days" (which would delete
@@ -45,6 +51,17 @@ export default function HistoryCleanupDialog({ busy, onConfirm, onCancel }) {
 
   const [typedValue, setTypedValue] = useState("");
   const inputRef = useRef(null);
+
+  // Security Passcode confirmation. Held in component state only — never
+  // persisted or logged; the parent forwards it so the purge endpoint can
+  // re-verify it server-side before deleting anything.
+  const [passcode, setPasscode] = useState("");
+  const [passcodeError, setPasscodeError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const passcodeRef = useRef(null);
+  // React state lands a tick later, so the synchronous lock is what actually
+  // stops a double-click / held Enter from firing two purge requests.
+  const submitLock = useRef(createSubmitLock()).current;
 
   const isConfirmed =
     typedValue.trim().toLowerCase() === CONFIRM_WORD.toLowerCase() &&
@@ -95,11 +112,11 @@ export default function HistoryCleanupDialog({ busy, onConfirm, onCancel }) {
 
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (event.key === "Escape" && !busy) onCancel?.();
+      if (event.key === "Escape" && !busy && !submitting) onCancel?.();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [busy, onCancel]);
+  }, [busy, submitting, onCancel]);
 
   const count = preview?.count ?? 0;
   const countLabel =
@@ -246,11 +263,66 @@ export default function HistoryCleanupDialog({ busy, onConfirm, onCancel }) {
     </>
   );
 
+  const scopePayload = () =>
+    scope === "older_than"
+      ? { scope, days }
+      : scope === "before"
+        ? { scope, before }
+        : { scope: "all" };
+
+  const handleConfirm = async () => {
+    if (lockout.locked) {
+      setPasscodeError(lockout.message);
+      return;
+    }
+    if (!passcode.trim()) {
+      setPasscodeError("Enter your Security Passcode.");
+      passcodeRef.current?.focus();
+      return;
+    }
+    if (!preview || preview.count === 0) return;
+    if (!submitLock.start()) return;
+
+    setSubmitting(true);
+    setPasscodeError("");
+
+    let verified;
+    try {
+      verified = await verifyPasscode(passcode);
+    } catch (err) {
+      setSubmitting(false);
+      submitLock.finish();
+      setPasscodeError(err?.message || "Could not verify the Security Passcode.");
+      passcodeRef.current?.focus();
+      return;
+    }
+    if (!verified.ok) {
+      setSubmitting(false);
+      submitLock.finish();
+      // A locked account is not an "incorrect" passcode: the dialog shows the
+      // same server-provided countdown as the unlock screen and stays disabled.
+      if (!verified.locked) setPasscodeError("Incorrect Security Passcode.");
+      setPasscode("");
+      passcodeRef.current?.focus();
+      return;
+    }
+
+    try {
+      await onConfirm(scopePayload(), passcode);
+    } catch (err) {
+      setPasscodeError(err?.message || "Could not permanently delete the matching History records.");
+      passcodeRef.current?.focus();
+    } finally {
+      setSubmitting(false);
+      submitLock.finish();
+    }
+  };
+
   return createPortal(
     <div
       className="history-cleanup-overlay"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !busy) onCancel?.();
+        if (event.target === event.currentTarget && !busy && !submitting) onCancel?.();
       }}
     >
       <div
@@ -335,28 +407,34 @@ export default function HistoryCleanupDialog({ busy, onConfirm, onCancel }) {
           />
         </label>
 
+        {/* ── SECURITY PASSCODE — server-verified before the purge request ── */}
+        <SecurityPasscodeField
+          id="historyCleanupPasscode"
+          value={passcode}
+          onChange={(nextValue) => {
+            setPasscode(nextValue);
+            setPasscodeError("");
+          }}
+          error={lockout.locked ? lockout.message : passcodeError}
+          disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
+          inputRef={passcodeRef}
+          onEnter={handleConfirm}
+        />
+
         <div className="history-cleanup-actions">
           <button
             type="button"
             className="history-cleanup-btn history-cleanup-btn-ghost"
             onClick={onCancel}
-            disabled={busy}
+            disabled={busy || submitting}
           >
             Cancel
           </button>
           <button
             type="button"
             className="history-cleanup-btn history-cleanup-btn-danger"
-            disabled={!isConfirmed || busy || previewing || count === 0}
-            onClick={() => {
-              const payload =
-                scope === "older_than"
-                  ? { scope, days }
-                  : scope === "before"
-                    ? { scope, before }
-                    : { scope: "all" };
-              onConfirm(payload);
-            }}
+            disabled={!isConfirmed || busy || submitting || previewing || lockout.locked || count === 0}
+            onClick={handleConfirm}
           >
             <Trash2 size={14} />
             {busy

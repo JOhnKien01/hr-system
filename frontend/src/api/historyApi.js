@@ -1,6 +1,5 @@
 import { apiFetch } from "../utils/logger.js";
-
-const API_URL = import.meta.env?.VITE_API_URL?.trim() || "/api";
+import API_URL from "./apiBase.js";
 
 // ── Actor identity ───────────────────────────────────────────────────────────
 // There is no real session yet (login is mock), so the logged-in email is kept
@@ -53,23 +52,6 @@ export async function getActivityLogs() {
   return data.events || [];
 }
 
-// POST /system-logs — record a client-side event (login, export, etc.).
-// Fire-and-forget by design: history recording must never block the UI.
-export async function recordSystemLog(action, description = "") {
-  try {
-    await apiFetch(`${API_URL}/system-logs`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Actor": getActor(),
-      },
-      body: JSON.stringify({ action, description }),
-    });
-  } catch {
-    /* logging must never break the caller */
-  }
-}
-
 // ── HISTORY CLEANUP ───────────────────────────────────────────────────────
 
 // POST /activity-logs/preview — preview how many history logs a cleanup
@@ -89,14 +71,15 @@ export async function previewHistoryCleanup(scope) {
 
 // POST /activity-logs/purge — permanently delete history logs matching scope.
 // Scope: { scope: "all" } | { scope: "older_than", days: N } | { scope: "before", before: "YYYY-MM-DD" }
-export async function purgeHistory(scope) {
+export async function purgeHistory(scope, passcode) {
   const response = await apiFetch(`${API_URL}/activity-logs/purge`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "X-Actor": getActor(),
     },
-    body: JSON.stringify(scope),
+    // The server re-verifies the Security Passcode before deleting anything.
+    body: JSON.stringify({ ...scope, passcode }),
   });
   if (!response.ok) throw await extractError(response);
   return response.json();

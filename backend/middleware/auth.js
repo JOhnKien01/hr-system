@@ -6,6 +6,9 @@ const { rateLimit } = require('express-rate-limit');
 const { pool } = require('../config/db');
 const { createLogger } = require('../utils/logger');
 const { sendVerificationPin, sendResetEmail } = require('../utils/mailer');
+const { destroyUserSessions } = require('../utils/sessionStore');
+const { logSystemEvent } = require('../utils/auditLogger');
+const { resolveAuditActor } = require('../utils/auditActor');
 
 const router = express.Router();
 const log = createLogger('auth');
@@ -31,6 +34,11 @@ const loginLimiter = makePasswordRouteLimiter();
 const registerLimiter = makePasswordRouteLimiter(20);
 const forgotLimiter = makePasswordRouteLimiter();
 const resendLimiter = makePasswordRouteLimiter(15);
+// Email-PIN entry is a public guessing surface too. The per-code attempt cap
+// (5, enforced atomically in the route) is the primary defence; this bucket
+// bounds request volume from one address without throttling a whole office LAN
+// at the login-sized limit.
+const emailVerifyLimiter = makePasswordRouteLimiter(30);
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Same rules the register page enforces client-side — re-checked here because
@@ -177,8 +185,11 @@ async function registerForAddress({ normalizedEmail, name, password }) {
   // An address that already exists splits into two cases:
   //   - a PENDING registration -> the same person retrying (or a request
   //     that timed out after the account was created). Re-issue a PIN to that
-  //     address (never touching the stored password) so the pending
-  //     registration can be finished. No duplicate account is created.
+  //     address AND replace the stored password hash: nobody has proven
+  //     ownership of the inbox yet, so the hash left by an earlier (possibly
+  //     hostile) registration must not survive verification. Without this,
+  //     whoever registered first chose the password that the mailbox owner
+  //     would unknowingly activate. No duplicate account is created.
   //   - anything else (active / inactive / verified) -> genuinely taken.
   const [existing] = await pool.execute(
     'SELECT id, status, email_verified, verification_resend_count, verification_last_sent_at FROM users WHERE email = ?',
@@ -208,13 +219,17 @@ async function registerForAddress({ normalizedEmail, name, password }) {
       }
     }
 
+    // Ownership of the address is still unproven, so the submitted password
+    // replaces the stored one. The account activates with the password of the
+    // most recent registration attempt, not the first one.
+    const retryPasswordHash = await bcrypt.hash(password, 10);
     const retry = createVerificationPin();
     await pool.execute(
-      "UPDATE users SET verification_code_hash = ?, verification_code_expires_at = DATE_ADD(NOW(), INTERVAL 10 MINUTE), verification_attempts = 0 WHERE id = ?",
-      [retry.hash, pending.id]
+      "UPDATE users SET password_hash = ?, verification_code_hash = ?, verification_code_expires_at = DATE_ADD(NOW(), INTERVAL 10 MINUTE), verification_attempts = 0 WHERE id = ?",
+      [retryPasswordHash, retry.hash, pending.id]
     );
     const retried = await sendVerificationPin({ to: normalizedEmail, code: retry.raw, expiresInMinutes: 10 });
-    log.info('register_retry_pin', { id: pending.id, emailSent: retried.sent });
+    log.info('register_retry_pin', { id: pending.id, emailSent: retried.sent, credentialRefreshed: true });
     // The cooldown / counter track DELIVERED codes only: a failed send put
     // no mail in the inbox, so the user may retry immediately (the route's
     // own rate limiter still bounds the request rate).
@@ -230,8 +245,8 @@ async function registerForAddress({ normalizedEmail, name, password }) {
         status: 503,
         body: {
           message: retried.reason === 'auth_failed'
-            ? 'Your registration is still pending, but the email service could not authenticate. Contact IT support, then try again.'
-            : 'Your registration is still pending and the verification code could not be sent. Use the resend option on the verification screen.',
+            ? 'Your registration is still pending and your password was updated, but the email service could not authenticate. Contact IT support, then try again.'
+            : 'Your registration is still pending and your password was updated, but the verification code could not be sent. Use the resend option on the verification screen.',
           emailSent: false,
           pending: true,
           email: normalizedEmail,
@@ -241,7 +256,7 @@ async function registerForAddress({ normalizedEmail, name, password }) {
     return {
       status: 200,
       body: {
-        message: 'This registration is still pending. We sent a new 6-digit verification code to your email address.',
+        message: 'This registration is still pending. Your password was updated and we sent a new 6-digit verification code to your email address.',
         emailSent: true,
         pending: true,
         email: normalizedEmail,
@@ -369,7 +384,7 @@ router.post('/register', registerLimiter, async (req, res, next) => {
 // Validates a submitted PIN against the PENDING account for that email.
 // The account is activated (email_verified = 1, status = 'active') only when
 // the PIN matches, is unexpired and has not been used before.
-router.post('/verify-email', async (req, res, next) => {
+router.post('/verify-email', emailVerifyLimiter, async (req, res, next) => {
   log.info('verify_attempt', { summary: safeBodySummary(req.body) });
   try {
     const email = String(req.body?.email || '').trim().toLowerCase();
@@ -407,7 +422,17 @@ router.post('/verify-email', async (req, res, next) => {
 
     const codeHash = crypto.createHash('sha256').update(code).digest('hex');
     if (codeHash !== user.verification_code_hash) {
-      await pool.execute('UPDATE users SET verification_attempts = verification_attempts + 1 WHERE id = ?', [user.id]);
+      // The cap is enforced in the UPDATE, not against the earlier snapshot:
+      // parallel guesses that all read attempts = 4 can only advance the count
+      // once past the limit; the losers are answered 429. A read-then-write
+      // would let a burst exceed 5 attempts per code.
+      const [counted] = await pool.execute(
+        'UPDATE users SET verification_attempts = verification_attempts + 1 WHERE id = ? AND verification_attempts < 5',
+        [user.id]
+      );
+      if (!counted || counted.affectedRows === 0) {
+        return res.status(429).json({ error: 'Too many incorrect attempts. Request a new code.' });
+      }
       return res.status(400).json({ error: 'Incorrect code. Please try again.' });
     }
 
@@ -589,6 +614,15 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       req.session.cookie.maxAge = null;
     }
 
+    // The History page's login entries are written here, not by the browser:
+    // the server is the only party that knows a session was actually created.
+    // Attribution is the account that just signed in.
+    await logSystemEvent({
+      action: 'user logged in',
+      description: 'Signed in from this device.',
+      actor: resolveAuditActor(user),
+    });
+
     log.info('login_ok', { id: user.id, rememberMe: req.body?.rememberMe === true });
 
     // The session cookie is host-scoped and SameSite=Lax, so a page served
@@ -713,7 +747,10 @@ router.post('/reset-password', async (req, res, next) => {
       'UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?',
       [passwordHash, rows[0].id]
     );
-    log.info('password_reset', { id: rows[0].id });
+    // The reset proves mailbox ownership, not control of any existing session:
+    // every session of the account is revoked, including one in this browser.
+    const revoked = await destroyUserSessions(rows[0].id);
+    log.info('password_reset', { id: rows[0].id, sessionsRevoked: revoked });
     return res.json({ message: 'Password updated. You can sign in with the new password now.' });
   } catch (err) {
     return next(err);
@@ -750,4 +787,6 @@ module.exports.sanitizeUser = sanitizeUser;
 module.exports.requireSession = requireSession;
 // Password re-check, reused by Account Settings.
 module.exports.verifyAccountPassword = verifyAccountPassword;
+// Pending-registration refresh, exercised by the password-replacement test.
+module.exports.registerForAddress = registerForAddress;
 

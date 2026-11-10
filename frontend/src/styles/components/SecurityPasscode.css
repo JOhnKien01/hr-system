@@ -129,6 +129,15 @@
     border-radius: 8px;
 }
 
+/* Lock the glyph to a fixed 16×16 box so Eye and EyeOff (different
+   viewBox geometry) render in the exact same position on every toggle. */
+.security-passcode-toggle svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    display: block;
+}
+
 .security-passcode-toggle:hover:not(:disabled) {
     background: var(--bg-tertiary, #eef1f5);
     color: var(--text-primary, #0f172a);
@@ -146,15 +155,37 @@
     line-height: 1.4;
 }
 
+/* Reserved slot for the error alert. The alert mounts here only after a
+   failed verification, so without this the card would grow and push the
+   passcode field (and its eye icon) down, then jump back on the next
+   keystroke. Sized for a single line so the form stays compact. */
+.security-passcode-alert-slot {
+    min-height: 44px;
+    box-sizing: border-box;
+    display: flex;
+}
+
+.security-passcode-alert-slot .security-passcode-alert {
+    width: 100%;
+    box-sizing: border-box;
+}
+
 .security-passcode-alert {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin: 0;
-    padding: 10px 12px;
-    border: 1px solid var(--danger, #dc2626);
+    padding: 8px 12px;
+    border: 1px solid #fecaca;
     border-radius: 8px;
     background: #fef2f2;
-    color: #991b1b;
+    color: #b91c1c;
     font-size: 13px;
     line-height: 1.4;
+}
+
+.security-passcode-alert svg {
+    flex-shrink: 0;
 }
 
 .security-passcode-requirements {
@@ -205,7 +236,8 @@
 
 .security-passcode-primary:disabled {
     cursor: not-allowed;
-    opacity: 0.6;
+    opacity: 0.5;
+    filter: saturate(0.55);
 }
 
 .security-passcode-link {

@@ -23,12 +23,16 @@ const deleteCertificateLimiter = rateLimit({
 // certificate is generated. They parse their own, larger JSON bodies; the
 // rest of the API keeps the default 100 KB limit.
 const largeJson = express.json({ limit: '60mb' });
+// The DELETE routes also carry JSON (password / DELETE confirmation) but are
+// mounted BEFORE the global parser in app.js, so without their own parser
+// req.body is undefined and both handlers always answer 400.
+const smallJson = express.json({ limit: '100kb' });
 
 // Certificate history
 router.get('/employees/:id/certificates', requireSession, auditHistoryController.getEmployeeCertificates);
 router.post('/employees/:id/certificates', requireSession, largeJson, auditHistoryController.createCertificate);
 router.get('/certificates/:certificateId/file', requireSession, auditHistoryController.getCertificateFile);
-router.delete('/certificates/:certificateId', requireSession, deleteCertificateLimiter, auditHistoryController.deleteCertificate);
-router.delete('/employees/:id/certificates', requireSession, deleteCertificateLimiter, auditHistoryController.clearEmployeeCertificates);
+router.delete('/certificates/:certificateId', requireSession, deleteCertificateLimiter, smallJson, auditHistoryController.deleteCertificate);
+router.delete('/employees/:id/certificates', requireSession, deleteCertificateLimiter, smallJson, auditHistoryController.clearEmployeeCertificates);
 
 module.exports = router;

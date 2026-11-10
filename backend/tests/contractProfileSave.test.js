@@ -218,6 +218,39 @@ test('clearing the Date of Separation stores NULL', async () => {
   assert.deepEqual(update[2], [null, 55]);
 });
 
+test('a separation date before the stored start date is rejected', async () => {
+  resetScenario();
+
+  const res = await save({ separation_date: '2025-12-31' });
+
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.fields.separation_date, /earlier than the contract start date/i);
+  assert.equal(executed('UPDATE contract_service_record SET').length, 0);
+  assert.ok(calls.some(([kind]) => kind === 'rollback'));
+});
+
+// The stored period is 2026-01-05 → 2026-12-31; moving only the start date
+// past the end must fail against the stored end date too.
+test('a start date after the stored separation date is rejected', async () => {
+  resetScenario();
+
+  const res = await save({ engagement_date: '2027-01-01' });
+
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.fields.engagement_date, /earlier than the contract start date/i);
+  assert.equal(executed('UPDATE contract_service_record SET').length, 0);
+  assert.ok(calls.some(([kind]) => kind === 'rollback'));
+});
+
+test('a separation date equal to the start date is accepted', async () => {
+  resetScenario();
+
+  const res = await save({ engagement_date: '2026-12-31' });
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(executed('UPDATE contract_service_record SET').length, 1);
+});
+
 test('saving eligibility persists through personnel_eligibility', async () => {
   resetScenario();
 

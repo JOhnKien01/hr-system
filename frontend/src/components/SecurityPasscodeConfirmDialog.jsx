@@ -4,6 +4,7 @@ import { AlertTriangle, Loader, Trash2, X } from "lucide-react";
 
 import SecurityPasscodeField from "./SecurityPasscodeField";
 import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
+import useLockoutCountdown from "../hooks/useLockoutCountdown";
 import { createSubmitLock } from "../utils/submitLock";
 
 import "../styles/components/TrashCleanupDialog.css";
@@ -31,7 +32,8 @@ export default function SecurityPasscodeConfirmDialog({
   onConfirm,
   onCancel,
 }) {
-  const { verifyPasscode } = useSecurityPasscode();
+  const { verifyPasscode, lockoutUntil } = useSecurityPasscode();
+  const lockout = useLockoutCountdown(lockoutUntil);
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -73,6 +75,10 @@ export default function SecurityPasscodeConfirmDialog({
   if (!open) return null;
 
   const handleConfirm = async () => {
+    if (lockout.locked) {
+      setError(lockout.message);
+      return;
+    }
     if (!passcode.trim()) {
       setError("Enter your Security Passcode.");
       inputRef.current?.focus();
@@ -93,19 +99,22 @@ export default function SecurityPasscodeConfirmDialog({
       inputRef.current?.focus();
       return;
     }
-    if (!verified) {
+    if (!verified.ok) {
       setSubmitting(false);
       submitLock.finish();
-      setError("Incorrect Security Passcode.");
+      // A locked account is not an "incorrect" passcode: the dialog shows the
+      // same server-provided countdown as the unlock screen and stays disabled.
+      if (!verified.locked) setError("Incorrect Security Passcode.");
       setPasscode("");
       inputRef.current?.focus();
       return;
     }
 
     try {
-      // The passcode was verified on the server; the server performs the
-      // deletion and may still report an unexpected failure.
-      await onConfirm();
+      // The passcode was verified on the server for immediate feedback; it is
+      // handed to the caller too, because the delete endpoint re-verifies it
+      // before touching any record.
+      await onConfirm(passcode);
     } catch (err) {
       setError(err?.message || "Could not permanently delete the selected records.");
       inputRef.current?.focus();
@@ -184,8 +193,8 @@ export default function SecurityPasscodeConfirmDialog({
             setPasscode(nextValue);
             setError("");
           }}
-          error={error}
-          disabled={busy || submitting}
+          error={lockout.locked ? lockout.message : error}
+          disabled={busy || submitting || lockout.locked}
           inputRef={inputRef}
           onEnter={handleConfirm}
         />
@@ -202,7 +211,7 @@ export default function SecurityPasscodeConfirmDialog({
           <button
             type="button"
             className="trash-cleanup-btn trash-cleanup-btn-danger"
-            disabled={!passcode.trim() || busy || submitting || count === 0}
+            disabled={!passcode.trim() || busy || submitting || lockout.locked || count === 0}
             onClick={handleConfirm}
           >
             {busy || submitting ? (
