@@ -435,8 +435,9 @@ exports.appendServiceRecordRules = [
 exports.addPreviousServiceRecordsRules = [
   ...employeeIdParams,
   body('records')
-    .isArray({ min: 1 })
-    .withMessage('At least one previous service record is required'),
+    .optional({ values: 'falsy' })
+    .isArray()
+    .withMessage('Records must be an array'),
   // From/To are optional: old service records sometimes omit them. When
   // present they must still be real calendar dates.
   body('records.*.dateFrom')
@@ -467,8 +468,31 @@ exports.addPreviousServiceRecordsRules = [
     .optional({ values: 'falsy' })
     .isBoolean()
     .withMessage('Original appointment flag must be true or false'),
+  // Optional end-of-service details saved alongside the batch in their own
+  // table; the date is a DatePicker-emitted YYYY-MM-DD string.
+  isoDateRule('separation.date', 'separation date'),
+  optionalTextRule('separation.reason', 'Separation reason', 255),
+  // At least one previous record OR separation details must be provided, so
+  // saved details can be edited on their own without re-adding a record.
+  body('records').custom((value, { req }) => {
+    const hasRecords = Array.isArray(req.body.records) && req.body.records.length > 0;
+    const sep = req.body.separation;
+    const hasSeparation = Boolean(
+      sep && typeof sep === 'object' &&
+      (
+        (sep.date && String(sep.date).trim()) ||
+        (sep.reason && String(sep.reason).trim())
+      )
+    );
+    if (!hasRecords && !hasSeparation) {
+      throw new Error('Provide at least one service record or separation details');
+    }
+    return true;
+  }),
   // Cross-field: dateTo must never precede dateFrom within a record.
   body('records').custom((records) => {
+    // A batch is optional when the request only carries separation details.
+    if (!Array.isArray(records)) return true;
     for (const record of records) {
       const from = record.dateFrom && String(record.dateFrom).trim();
       const to = record.dateTo && String(record.dateTo).trim();

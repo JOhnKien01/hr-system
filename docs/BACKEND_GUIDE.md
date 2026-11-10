@@ -14,7 +14,7 @@
 | Auth | `/api/auth` | `register`, `verify-email`, `resend-verification`, `login`, `logout`, `me`, `forgot-password`, `reset-password` — implemented inline in `middleware/auth.js` |
 | Account | `/api/account` | `update-profile`, `preferences` GET/PUT, `change-password`, `request-email-change`, `confirm-email-change` |
 | Passcode | `/api/account` | `security-passcode` GET/POST/PUT, `security-passcode/verify`, `security-settings` |
-| Employees | `/api` | CRUD `/employees`, `/employees/bulk`, contract profile + decision + history + service records, service-record append/promotions (`POST :id/service-record`), audited corrections (`PUT :id/service-record/:srId`, required `reason`), voiding (`POST :id/service-record/:srId/void`; DELETE answers 405), suspensions CRUD |
+| Employees | `/api` | CRUD `/employees`, `/employees/bulk`, contract profile + decision + history + service records, service-record append/promotions (`POST :id/service-record`), audited corrections (`PUT :id/service-record/:srId`, required `reason`), voiding (`POST :id/service-record/:srId/void`; DELETE answers 405), suspensions CRUD; previous-service batch (`POST :id/service-record/previous`, accepts optional `separation {date, reason}` — may send only `separation` to edit end-of-service details), end-of-service details (`GET/DELETE :id/service-record/separation`) |
 | Record state | `/api` | `:id/archive|restore|trash|permanent`, `state/archived`, `state/trash*`, purge/restore bulk endpoints, `:id/historical` |
 | Settings | `/api` | `/settings/retirement` GET/PUT |
 | History | `/api` | `GET /activity-logs`, `activity-logs/preview|purge` |
