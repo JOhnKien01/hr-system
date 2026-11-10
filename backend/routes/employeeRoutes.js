@@ -97,7 +97,6 @@ router.delete(
 // before GET /employees/:id so the more specific path always wins.
 router.get('/employees/:id/historical', employeeIdParams, handleValidationErrors, recordStateController.getEmployeeHistoricalRecord);
 
-router.get('/employees/official', employeeController.getAllOfficialEmployees);
 router.get('/employees/contract', employeeController.getAllContractEmployees);
 router.get('/employees/contract/:id', employeeController.getContractEmployeeById);
 router.put('/employees/contract/:id', updateContractEmployeeRules, handleValidationErrors, employeeController.updateContractEmployee);
@@ -114,8 +113,7 @@ router.get('/employees', employeeController.getAllEmployees);
 router.post('/employees', createEmployeeRules, handleValidationErrors, employeeController.createEmployee);
 router.post('/employees/bulk', bulkCreateEmployeesRules, handleValidationErrors, employeeController.bulkCreateEmployees);
 // Single employee profile. Registered after every single-segment GET route
-// (dropdowns, official, contract, ...) so /employees/official and
-// /employees/contract are never captured as ids.
+// (dropdowns, contract, ...) so /employees/contract is never captured as an id.
 router.get('/employees/:id', employeeIdParams, handleValidationErrors, employeeController.getEmployeeById);
 router.put('/employees/:id', updateEmployeeRules, handleValidationErrors, employeeController.updateEmployee);
 router.delete('/employees/:id', employeeIdParams, handleValidationErrors, employeeController.deleteEmployee);

@@ -436,27 +436,6 @@ exports.getAllEmployees = async (req, res) => {
   }
 };
 
-exports.getAllOfficialEmployees = async (req, res) => {
-  try {
-    // Relationship-driven: must hold an official_employment row.
-    const [rows] = await pool.query(
-      `${employeeQuery}
-       WHERE oe.official_employment_id IS NOT NULL
-         AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
-       ORDER BY p.last_name, p.first_name`
-    );
-    log.info('list_employees', { count: rows.length, scope: 'official' });
-    res.json(rows.map((row) => ({
-      ...row,
-      suspension: normalizeSuspensionField(row.suspension),
-      plantilla_item_no: plantillaNumber(row),
-    })));
-  } catch (err) {
-    log.error('list_employees_failed', { scope: 'official', error: formatError(err) });
-    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
-  }
-};
-
 // Contract-of-service list SELECT: personnel + contact info joined with the
 // contract tables. Dates and per-period type come from the LATEST
 // contract_service_record row (the current contract period); the parent
@@ -711,6 +690,28 @@ exports.updateContractEmployee = async (req, res) => {
       if (!bridge) {
         await connection.rollback();
         return res.status(400).json({ error: 'This contract record has no contract details to update.' });
+      }
+
+      // A partial update may carry only one side of the period, so compare the
+      // effective dates (edited value, else the stored one) instead of the
+      // request body alone. An inverted period would corrupt the current
+      // contract and the renewal/separation reads downstream.
+      if (
+        current &&
+        (hasBodyField(b, 'engagement_date') || hasBodyField(b, 'separation_date'))
+      ) {
+        const effectiveFrom = hasBodyField(b, 'engagement_date')
+          ? nullableDate(b.engagement_date)
+          : current.date_from;
+        const effectiveTo = hasBodyField(b, 'separation_date')
+          ? nullableDate(b.separation_date)
+          : current.date_to;
+        if (effectiveFrom && effectiveTo && String(effectiveTo) < String(effectiveFrom)) {
+          await connection.rollback();
+          const message = 'Date of separation cannot be earlier than the contract start date.';
+          const field = hasBodyField(b, 'separation_date') ? 'separation_date' : 'engagement_date';
+          return res.status(400).json({ error: message, fields: { [field]: message } });
+        }
       }
 
       if (periodFields.length) {

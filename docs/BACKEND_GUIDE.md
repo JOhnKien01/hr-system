@@ -17,12 +17,13 @@
 | Employees | `/api` | CRUD `/employees`, `/employees/bulk`, contract profile + decision + history + service records, service-record append/promotions (`POST :id/service-record`), audited corrections (`PUT :id/service-record/:srId`, required `reason`), voiding (`POST :id/service-record/:srId/void`; DELETE answers 405), suspensions CRUD |
 | Record state | `/api` | `:id/archive|restore|trash|permanent`, `state/archived`, `state/trash*`, purge/restore bulk endpoints, `:id/historical` |
 | Settings | `/api` | `/settings/retirement` GET/PUT |
-| Lookups | `/api` | `POST/PUT/DELETE /lookups/:key(/:id)`, `POST /lookups/:key/bulk` (keys from `LOOKUP_CONFIG`) |
-| History | `/api` | `GET /activity-logs`, `POST /system-logs`, `activity-logs/preview|purge` |
+| History | `/api` | `GET /activity-logs`, `activity-logs/preview|purge` |
 | Certificates | `/api` | `GET/POST /employees/:id/certificates`, `GET /certificates/:id/file`, `DELETE /certificates/:id`, `DELETE /employees/:id/certificates` |
 | Notifications | `/api` | list, archived, unread-count (unread + archived), mark-read/unread, archive/restore, mark-all-read, `POST /notifications/maintenance/trigger` — per-user state in `user_notifications`; no permanent delete. List pagination is clamped server-side (`limit` 1–200, `offset` ≥ 0); the maintenance trigger is ops-only: disabled (404) unless `MAINTENANCE_TRIGGER_TOKEN` is set, and the caller must send it as `X-Maintenance-Token` (never in the URL/body, so it cannot reach access logs) |
 
 (Certificate POST parses its own `express.json({limit:'60mb'})`; both certificate DELETE routes parse `100kb` — abuse-guarded by rate limiting.)
+
+Lookup/reference tables are **read-only at runtime**: employee forms consume `GET /api/employees/dropdowns`, and there is no `/api/lookups` write API (the unused router/controller were removed 2026-11-10).
 
 ## Handlers, services, utilities
 
@@ -33,7 +34,7 @@
 ## Middleware
 
 - `middleware/auth.js` — `requireSession` (401 unless `req.user`), inline auth handlers, password policy (≥8 chars with upper/lower/digit/special), `verifyAccountPassword`.
-- `middleware/validators.js` — express-validator chains mirroring the schema (names, PH mobile `+639…`, TIN 12 digits, salary bounds, ISO date-range guards, step 1–127, bulk wildcards) + manual `validateLookupCreate/Update`.
+- `middleware/validators.js` — express-validator chains mirroring the schema (names, PH mobile `+639…`, TIN 12 digits, salary bounds, ISO date-range guards, step 1–127, bulk wildcards).
 - `middleware/validate.js` — `handleValidationErrors` → log `validation_failed` → 400 `{error, fields}`.
 - `middleware/requestLogger.js` — correlation id (honors `X-Request-Id`, echoed back), AsyncLocalStorage context, request start/end logging, and the final `errorHandler` (500 `{error:'Internal server error'}`, full details only in logs).
 
@@ -50,6 +51,7 @@ Per-route `express-rate-limit` instances (no global limiter): login 10 / registe
 ## Input validation and error handling conventions
 
 - Chain validators per route then `handleValidationErrors`. Failures → 400 `{error, fields}`; field messages come from the chain rules. Inline validation in auth/account/certificate routes keeps the same response shape.
+- `PUT /employees/contract/:id` is a **partial** update: it writes only the keys in the body, and every writable column now has a rule in `updateContractEmployeeRules` (names, sex/citizenship allowlists, DOB, email, PH mobile, ISO dates, separation cause, eligibility, position). Rules are conditional (`bodyHas(...)`/`optional`) so an omitted key is never re-validated — keep it that way so legacy values in untouched fields cannot block an unrelated save. The start/end date ordering is checked in `updateContractEmployee` against the **effective** dates (body value, else stored), because the request may carry only one side. Contract records are created by the renewal decision path, not by `POST /employees`; the optional `contractEmploymentTypeId` on the create/bulk payloads is therefore not part of this flow.
 - Errors: `{error}` body; tagged errors (`PlantillaConflictError`, `DuplicateTinError`) → 409. Transactions with rollback for multi-write ops. Never throw after headers sent; the global `errorHandler` answers escaped exceptions.
 - 500 responses never echo `err.message` from arbitrary errors: controllers log `formatError(err)` and return a stable, generic `{error}` message. An error's own message is surfaced only when the code set an explicit `status`/known error type (`PlantillaConflictError`, `DuplicateTinError`, tagged HTTP errors). Bulk import reports a per-row message through the same allow-list (`safeBulkRowMessage`). `accountRoutes.js` still returns plain `{message}` 200s and email-change confirm returns inline HTML — new code uses the `{error}` convention.
 
@@ -62,7 +64,7 @@ Backend writes/persists snake_case personnel fields. **[Partially verified]** An
 - Log through `createLogger(name)`; never log parameter values or secrets (logger redacts a fixed key pattern; queries log only the parameter count). `middleware/requestLogger.js` masks the values of `token`, `key`, `secret`, `password`, `passcode` and `code` query parameters in both the start line and the finished-request path, because secrets (e.g. the email-change token) travel in URLs.
 - Certificate files: delete the DB rows **before** unlinking stored files (a failed unlink is a logged orphan; a rollback must never lose a document). Stored names are `sha256(key)`-derived, never sanitised, and `request_key` lookups are scoped by `personnel_id` (cross-employee replay → 409 `REQUEST_KEY_CONFLICT`).
 - Registration is **enumeration-visible by design**: `/api/auth/register` differentiates unknown (201), pending (200/503) and active/verified (409) addresses. `SECURITY_RULES.md` documents this trade-off; do not claim the endpoint hides account existence. Password reset remains uniform.
-- Audit attribution: always `resolveAuditActor(req.user)` from `utils/auditActor.js`; never read `X-Actor` for `audit_log.performed_by` / `system_log.performed_by`. `POST /api/system-logs` is restricted to `CLIENT_REPORTED_ACTIONS` (currently only `user logged in`) — add an entry only when the backend cannot log the event itself.
+- Audit attribution: always `resolveAuditActor(req.user)` from `utils/auditActor.js`; never read `X-Actor` for `audit_log.performed_by` / `system_log.performed_by`. There is **no client-facing system-log write endpoint**: `POST /auth/login` writes the `user logged in` row itself (the server is the only side that knows a session was created), and other `system_log` rows come from server code via `utils/auditLogger.js`. Do not reintroduce a browser-reported audit writer.
 - Password writes revoke sessions: `/api/account/change-password` calls `destroyUserSessions(req.user.id, { exceptSessionId: req.sessionID })` and `/api/auth/reset-password` calls it without an exception. `utils/sessionStore.js` matches `hris_sessions` rows on `session.passport.user` (no `user_id` column exists) and skips malformed JSON. Any future credential rotation must do the same.
 - Mail is opt-in: `utils/mailer.js` returns `{sent:false, reason:'not_configured'}` without credentials; verification PINs/tokens are sha256-hashed, single-use, and TTL-limited (PIN 10 min; reset link 1 h).
 - `/api/auth/register` on an address that is still pending (`pending_verification` / unverified) is a **refresh**, not a no-op: it issues a new PIN and replaces `password_hash` in the same UPDATE (rate limits answer 429 before anything is written). Never restore the old behavior of keeping the stored password — that hash predates proof of inbox ownership. `registerForAddress` is exported for `tests/pendingRegistrationPassword.test.js`.

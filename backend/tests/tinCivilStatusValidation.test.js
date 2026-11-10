@@ -179,6 +179,132 @@ async function test(name, fn) {
     assert.ok(errors.id, 'id should have an error');
   });
 
+  // A complete payload as the contract profile sends it (whole-record save).
+  const validContract = {
+    first_name: 'Maria',
+    middle_name: '',
+    last_name: 'Santos',
+    sex: 'Female',
+    date_of_birth: '1990-05-15',
+    civil_status: 'Married',
+    citizenship: 'Filipino',
+    tin_id: '123456789012',
+    email: 'maria@example.com',
+    contact_number: '+639171234567',
+    engagement_date: '2026-01-05',
+    separation_date: '2026-12-31',
+    separation_cause: 'Did Not Renew Contract',
+    position: 'Administrative Aide',
+    eligibility: 'Career Service Professional',
+  };
+
+  await test('accepts a complete contract payload', async () => {
+    const errors = await runRules(updateContractEmployeeRules, validContract, { id: '1' });
+    assert.deepStrictEqual(errors, {});
+  });
+
+  await test('accepts the blank optional values a whole-record save sends', async () => {
+    const errors = await runRules(updateContractEmployeeRules, {
+      ...validContract,
+      sex: '',
+      date_of_birth: '',
+      civil_status: '',
+      citizenship: '',
+      email: '',
+      contact_number: '',
+      separation_cause: '',
+      eligibility: '',
+    }, { id: '1' });
+    assert.deepStrictEqual(errors, {});
+  });
+
+  await test('accepts a single-field contract edit', async () => {
+    const errors = await runRules(updateContractEmployeeRules, {
+      separation_date: '2027-03-15',
+    }, { id: '1' });
+    assert.deepStrictEqual(errors, {});
+  });
+
+  await test('rejects an invalid contract email', async () => {
+    const errors = await runRules(updateContractEmployeeRules, {
+      ...validContract,
+      email: 'maria.example.com',
+    }, { id: '1' });
+    assert.ok(errors.email, 'email should have an error');
+  });
+
+  await test('rejects an overlong contract email', async () => {
+    const errors = await runRules(updateContractEmployeeRules, {
+      ...validContract,
+      email: `${'a'.repeat(245)}@example.com`,
+    }, { id: '1' });
+    assert.ok(errors.email, 'email should have an error');
+  });
+
+  await test('rejects a malformed contract mobile number', async () => {
+    const errors = await runRules(updateContractEmployeeRules, {
+      ...validContract,
+      contact_number: '09171234567',
+    }, { id: '1' });
+    assert.ok(errors.contact_number, 'contact_number should have an error');
+  });
+
+  await test('rejects a future contract date of birth', async () => {
+    const errors = await runRules(updateContractEmployeeRules, {
+      ...validContract,
+      date_of_birth: '2999-01-01',
+    }, { id: '1' });
+    assert.ok(errors.date_of_birth, 'date_of_birth should have an error');
+  });
+
+  await test('rejects a blank contract first name', async () => {
+    const errors = await runRules(updateContractEmployeeRules, {
+      ...validContract,
+      first_name: '   ',
+    }, { id: '1' });
+    assert.ok(errors.first_name, 'first_name should have an error');
+  });
+
+  await test('rejects an invalid contract sex', async () => {
+    const errors = await runRules(updateContractEmployeeRules, {
+      ...validContract,
+      sex: 'Unknown',
+    }, { id: '1' });
+    assert.ok(errors.sex, 'sex should have an error');
+  });
+
+  await test('rejects an invalid contract citizenship', async () => {
+    const errors = await runRules(updateContractEmployeeRules, {
+      ...validContract,
+      citizenship: 'Martian',
+    }, { id: '1' });
+    assert.ok(errors.citizenship, 'citizenship should have an error');
+  });
+
+  await test('rejects an impossible contract separation date', async () => {
+    const errors = await runRules(updateContractEmployeeRules, {
+      ...validContract,
+      separation_date: '2026-02-30',
+    }, { id: '1' });
+    assert.ok(errors.separation_date, 'separation_date should have an error');
+  });
+
+  await test('rejects an overlong contract eligibility', async () => {
+    const errors = await runRules(updateContractEmployeeRules, {
+      ...validContract,
+      eligibility: 'E'.repeat(151),
+    }, { id: '1' });
+    assert.ok(errors.eligibility, 'eligibility should have an error');
+  });
+
+  await test('rejects an overlong contract separation cause', async () => {
+    const errors = await runRules(updateContractEmployeeRules, {
+      ...validContract,
+      separation_cause: 'C'.repeat(256),
+    }, { id: '1' });
+    assert.ok(errors.separation_cause, 'separation_cause should have an error');
+  });
+
   console.log(`\n${passed} passed`);
 })().catch((err) => {
   console.error(err);

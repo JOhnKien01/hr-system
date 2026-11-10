@@ -2,6 +2,34 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-11-10 — Client-reported system-log endpoint removed; logins logged server-side (#31)
+
+- **Module:** backend + frontend — `backend/middleware/auth.js`, `backend/routes/activityLogRoutes.js`, `backend/controllers/activityLogController.js`, `backend/tests/auditAttribution.test.js`, `frontend/src/api/historyApi.js`, `frontend/src/api/authApi.js`.
+- **Summary:** `POST /api/system-logs` existed only so the browser could report a login. After #10 restricted it to the `user logged in` action, the residue was still a client-controlled `description`, no rate limit (an authenticated loop could flood `system_log` and push real events out of the History page's 500-row window), and a casing bug (the case-insensitive allow-list stored the client's text, so `User Logged In` fell through the History classifier to method `PUT` / module `System`). The server is the only party that knows a session was created, so `POST /auth/login` now writes the row itself after `establishSession` via `logSystemEvent`, attributed with `resolveAuditActor(user)`. The route, controller handler, `CLIENT_REPORTED_ACTIONS`, and the frontend `recordSystemLog` helper (only caller was the login flow) were deleted.
+- **Files:** listed above; docs updated: `BUG_AUDIT.md`, `BACKEND_GUIDE.md`, `SECURITY_RULES.md`, `DATABASE_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
+- **Database changes:** none (`system_log` columns unchanged). **Breaking changes:** `POST /api/system-logs` now returns 404 and the browser no longer posts login events; login history is written server-side, so it records real session creation even when the page is closed immediately, and logs are no longer writable by a session. Tests: `tests/auditAttribution.test.js` 3/3 (login inserts one self-attributed row even with a spoofed `X-Actor`; failed login inserts nothing).
+
+## 2026-11-10 — Dead duplicate employee-list endpoint removed (#28, partial)
+
+- **Module:** backend — `backend/routes/employeeRoutes.js`, `backend/controllers/employeeController.js`.
+- **Summary:** audit finding #28 starts with `GET /employees/official`, which had no caller in the frontend or scripts and was byte-for-byte identical to `GET /employees` (same official-only filter, joins, ordering and row mapping). The route and `getAllOfficialEmployees` were deleted so there is one official-list query; the remaining pagination/export/aggregate work is recorded in `BUG_AUDIT.md` §28 instead of being silently dropped.
+- **Files:** listed above; docs updated: `BUG_AUDIT.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
+- **Database changes:** none. **Breaking changes:** `GET /api/employees/official` is no longer served; the path now falls through to `/employees/:id` (401 without a session, otherwise 400 `Invalid employee id`). It had no consumer. Checks: `node --check` on both files, `docs/check-docs.mjs` OK.
+
+## 2026-11-10 — Contract profile validation completed (#27)
+
+- **Module:** backend — `backend/middleware/validators.js`, `backend/controllers/employeeController.js`, `backend/tests/tinCivilStatusValidation.test.js`, `backend/tests/contractProfileSave.test.js`.
+- **Summary:** `PUT /employees/contract/:id` wrote names, sex, date of birth, citizenship, email, mobile, contract dates, separation cause and eligibility with only civil status, TIN and position validated. Invalid formats were stored silently (email, phone, future DOB) and overlong/enum-invalid values surfaced as generic 500s. The rule set now covers every writable key, conditionally on the key being present so the endpoint stays a partial update and untouched legacy values are never re-validated. The controller additionally rejects a separation date earlier than the engagement date when only one side is sent, comparing against the stored other side. Period edits remain in place on the latest service record, as intended.
+- **Files:** listed above; docs updated: `BUG_AUDIT.md`, `BACKEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`, `TASK_TRACKER.md`.
+- **Database changes:** none. **Breaking changes:** contract profile saves now reject invalid email/mobile formats, future DOBs, invalid sex/citizenship values, blank first/last names when those keys are sent, oversize text, and inverted contract periods. One existing contract contact with a legacy 9-character mobile now fails the mobile rule until corrected. Tests: `tests/tinCivilStatusValidation.test.js` 29/29, `tests/contractProfileSave.test.js` 12/12.
+
+## 2026-11-10 — Dead lookup write API removed (#26)
+
+- **Module:** backend + frontend — deleted `backend/routes/lookupRoutes.js`, `backend/controllers/lookupController.js`, `backend/tests/lookupWrites.test.js`, the lookup rules in `backend/middleware/validators.js`, `frontend/src/api/lookupApi.js`, `frontend/src/components/DropdownCard.jsx`; `backend/app.js` no longer mounts the router; `frontend/src/components/AddServiceRecordForm.jsx` and `frontend/src/utils/serviceRecordImport.js` wording fixed.
+- **Summary:** the lookup CRUD endpoints had no caller — the only consumer, `pages/DropdownOptionPage.jsx` (`/dropdown-options`), was deleted in `34a292d` (2026-08-07), leaving its API client, card component and backend CRUD behind. Lookups are read-only reference data served through `GET /api/employees/dropdowns`, so the unused mutation surface was deleted instead of kept live (audit finding #26). The service-record importer no longer tells users to "add them via Settings first" (that screen no longer exists); it now asks them to change unknown-status rows to an existing status and re-import.
+- **Files:** listed above; docs updated: `BUG_AUDIT.md`, `BACKEND_GUIDE.md`, `SECURITY_RULES.md`, `DATABASE_GUIDE.md`, `ARCHITECTURE.md`, `CODING_CONVENTIONS.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`, `TASK_TRACKER.md`, `README.md`.
+- **Database changes:** the uncommitted `migrate_lookup_audit.js` was removed with the feature, and the empty local `lookup_audit` table was dropped by the approved one-time `migrations/migrate_remove_lookup_audit.js` (the script refuses to drop a non-empty table). **Breaking changes:** `POST/PUT/DELETE /api/lookups/*` now return 404; nothing in the UI or scripts called them.
+
 ## 2026-11-09 — Auditable service-record corrections and voiding (#25)
 
 - **Module:** backend + frontend — `backend/controllers/employeeController.js`, `backend/routes/employeeRoutes.js`, `backend/middleware/validators.js`, `backend/migrations/migrate_service_record_corrections.js` (new), `backend/utils/mandatoryRetirementJob.js`, `frontend/src/api/employeeApi.js`, `frontend/src/components/ServiceRecordTable.jsx`.
