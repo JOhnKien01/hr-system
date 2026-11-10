@@ -50,7 +50,7 @@ test("breakdown headings wrap and numeric headings are centered", () => {
     styles.match(
       /\.ou-breakdown th:nth-child\(1\),\s*\.ou-breakdown th:nth-child\(2\)\s*\{([^}]+)\}/,
     )?.[1] ?? "",
-    /text-align:\s*left/,
+    /text-align:\s*center/,
   );
 });
 
