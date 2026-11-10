@@ -5,9 +5,10 @@ Status: **implemented on the backend** (`accountRoutes.js`: `POST /api/account/r
 ## Why this is separate from the profile API
 
 The login email is an **authentication identity**, not a profile field. It is
-the address a user signs in with, and it is what the audit trail records for
-every change (`X-Actor`, the History page and the export header all read
-`getActorEmail()`).
+the address a user signs in with. Audit attribution is resolved server-side
+from the session (`utils/auditActor.js`); `getActorEmail()` remains the
+frontend's display identity (Account Settings, export header) but the legacy
+`X-Actor` header is no longer trusted by the backend.
 
 Therefore:
 
@@ -21,7 +22,7 @@ Therefore:
 | Concern | Source |
 | --- | --- |
 | Address shown in Account Settings | `getActorEmail()` from `frontend/src/api/historyApi.js` |
-| Audit actor (`X-Actor`, History, export) | the same `getActorEmail()` |
+| Displayed actor (Account Settings, export header) | the same `getActorEmail()` (backend audit rows use the session) |
 | Value written at sign-in | `setActor(email)` in `LoginPage.jsx` |
 
 `getActorEmail()` reads the `hris_actor_email` key. It is written **only** by

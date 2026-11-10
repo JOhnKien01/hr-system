@@ -12,7 +12,6 @@ const session = require('express-session');
 const passport = require('passport');
 const authRoutes = require('./middleware/auth');
 const employeeRoutes = require('./routes/employeeRoutes');
-const lookupRoutes = require('./routes/lookupRoutes');
 const activityLogRoutes = require('./routes/activityLogRoutes');
 const accountRoutes = require('./routes/accountRoutes');
 const securityPasscodeRoutes = require('./routes/securityPasscodeRoutes');
@@ -99,7 +98,6 @@ app.use('/api/account', accountRoutes);
 // Per-user Security Passcode (application unlock + lock settings)
 app.use('/api/account', securityPasscodeRoutes);
 app.use('/api', employeeRoutes);
-app.use('/api', lookupRoutes);
 app.use('/api', activityLogRoutes);
 app.use('/api', notificationRoutes);
 

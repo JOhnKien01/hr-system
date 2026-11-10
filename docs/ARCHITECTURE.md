@@ -22,7 +22,7 @@ Vite dev server (5173, host: true) ──proxy /api──▶ Express 5 API (:500
 
 ## Frontend/backend communication
 
-- Every call uses `apiFetch` (`frontend/src/utils/logger.js`): forces `credentials: 'include'`, adds `X-Request-Id` and, on mutations, `X-Actor` (actor email from localStorage, set at sign-in) for the audit trail. `fetchWithTimeout` adds a 20 s abort.
+- Every call uses `apiFetch` (`frontend/src/utils/logger.js`): forces `credentials: 'include'`, adds `X-Request-Id` and, on mutations, `X-Actor` (actor email from localStorage, set at sign-in). `X-Actor` is legacy transport only — the backend derives audit attribution from the session and ignores the header. `fetchWithTimeout` adds a 20 s abort.
 - Auth state is the httpOnly session cookie; there is no client token. Guards call `GET /api/auth/me` (`getMe()`) with a 10 s positive cache.
 - Origins: Express CORS accepts localhost/LAN-IP origins on any port plus `CORS_ORIGINS`; reset/email links are built with a LAN-address allow-list (`utils/appUrl.js`).
 
@@ -36,7 +36,6 @@ Backend (CommonJS, Express 5):
 | `routes/accountRoutes.js`, `routes/securityPasscodeRoutes.js` | Profile, preferences, password, login-email change; per-user passcode app-lock |
 | `routes/employeeRoutes.js` + `controllers/employeeController.js` | Personnel CRUD, bulk create, service records, promotions/step-ups, suspensions, contract profile/decisions/history |
 | `routes/employeeRoutes.js` + `controllers/recordStateController.js` | Archive/trash/restore/purge lifecycle + historical record view |
-| `routes/lookupRoutes.js` + `controllers/lookupController.js` | Generic lookup-table CRUD for 6 reference tables (`LOOKUP_CONFIG`) |
 | `routes/activityLogRoutes.js` + `controllers/activityLogController.js` | History feed, system log intake, history purge |
 | `routes/auditHistoryRoutes.js` + `controllers/auditHistoryController.js` | Certificate history (metadata + stored file, sha256-verified) |
 | `routes/notificationRoutes.js` + `controllers/notificationController.js` | Notification Center (per-user read/archive state in `user_notifications`; active + archived inboxes; no permanent delete) + manual maintenance trigger |

@@ -10,7 +10,7 @@
  * Normalization handled here:
  *   - salaries like "60,600.00pa" / "177.36pd" → 60600 / 177.36
  *   - statuses like "Perm." / "Temporary" / "Casual" → mapped later against
- *     the employment-status lookup (unknown ones get auto-created)
+ *     the employment-status lookup (unknown ones are reported back to the caller)
  *   - a Date/Cause remark of "Original Appointment" pre-ticks the OA flag
  *     on that row (only the first such row wins; the caller clears the rest)
  */
@@ -363,7 +363,7 @@ export function parseServiceRecordText(text, statusOptions = []) {
     };
 
     // Resolve the status against current options; unknown values are returned
-    // separately so the caller can auto-create them in one bulk call.
+    // separately so the caller can tell the user to correct the import.
     if (row.status && !isDitto(row.status)) {
       const match = matchStatus(row.status);
       if (match) {

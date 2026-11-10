@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  AlertCircle,
   Eye,
   EyeOff,
   Loader,
@@ -13,6 +14,7 @@ import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 import {
   securityPasscodeChecks,
   validateSecurityPasscodeConfirmation,
+  formatLockoutCountdown,
 } from "../utils/securityPasscode";
 
 import dotrLogo from "../assets/Dotr_logo.png";
@@ -137,6 +139,8 @@ export default function SecurityPasscodeScreen() {
     registerPasscode,
     completeRegistration,
     unlock,
+    lockoutUntil,
+    refreshLockout,
   } = useSecurityPasscode();
 
   if (status === "loading") {
@@ -162,7 +166,7 @@ export default function SecurityPasscodeScreen() {
   if (status === "registration") {
     return <SetupScreen registerPasscode={registerPasscode} completeRegistration={completeRegistration} />;
   }
-  return <UnlockScreen unlock={unlock} />;
+  return <UnlockScreen unlock={unlock} lockoutUntil={lockoutUntil} refreshLockout={refreshLockout} />;
 }
 
 function SetupScreen({ registerPasscode, completeRegistration }) {
@@ -235,7 +239,14 @@ function SetupScreen({ registerPasscode, completeRegistration }) {
             description="Create a personal unlock passcode to protect HRIS whenever you leave your computer unattended. It is separate from your account password and required to access your session."
           />
 
-          {error && <p className="security-passcode-alert" role="alert">{error}</p>}
+          <div className="security-passcode-alert-slot">
+            {error && (
+              <p className="security-passcode-alert" role="alert">
+                <AlertCircle size={15} aria-hidden="true" />
+                <span>{error}</span>
+              </p>
+            )}
+          </div>
 
           <PasscodeField
             id="new-security-passcode"
@@ -291,21 +302,45 @@ function SetupScreen({ registerPasscode, completeRegistration }) {
   );
 }
 
-function UnlockScreen({ unlock }) {
+function UnlockScreen({ unlock, lockoutUntil, refreshLockout }) {
   const [value, setValue] = useState("");
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
+  // Local clock for the lockout countdown; the expiration itself always
+  // comes from the server (context), never from this timer.
+  const [now, setNow] = useState(() => Date.now());
   const inputRef = useRef(null);
 
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
 
+  const untilMs = lockoutUntil ? new Date(lockoutUntil).getTime() : 0;
+  const locked = untilMs > now;
+  const remainingSeconds = locked ? Math.max(0, Math.ceil((untilMs - now) / 1000)) : 0;
+
+  // Ticks once a second while locked; at zero, re-checks the server instead
+  // of trusting the local timer to unlock the controls.
+  useEffect(() => {
+    if (!locked) return undefined;
+    const timerId = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timerId);
+  }, [locked]);
+
+  useEffect(() => {
+    if (untilMs && untilMs <= now) {
+      refreshLockout?.();
+    }
+  }, [untilMs, now, refreshLockout]);
+
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (checking) return;
+    // Locked (or already verifying): Enter/click/speed-clicks must never
+    // reach the server — the backend rejects these without counting an
+    // attempt, and the controls stay disabled regardless.
+    if (checking || locked) return;
     if (!value) {
       setError("Enter your Security Passcode.");
       return;
@@ -315,10 +350,14 @@ function UnlockScreen({ unlock }) {
     setError("");
     const result = await unlock(value);
     if (!result.ok) {
-      setError(result.message || "Incorrect Security Passcode. Please try again.");
+      if (!result.locked) {
+        setError(result.message || "Incorrect Security Passcode. Please try again.");
+      }
       setChecking(false);
-      inputRef.current?.focus();
-      inputRef.current?.select();
+      if (!result.locked) {
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }
       return;
     }
     // The gate unmounts this screen and renders the previous page.
@@ -333,8 +372,6 @@ function UnlockScreen({ unlock }) {
             description="Enter your Security Passcode to continue."
           />
 
-          {error && <p className="security-passcode-alert" role="alert">{error}</p>}
-
           <PasscodeField
             id="unlock-security-passcode"
             label="Security Passcode"
@@ -346,12 +383,12 @@ function UnlockScreen({ unlock }) {
             visible={visible}
             onToggleVisible={() => setVisible((current) => !current)}
             autoComplete="current-password"
-            disabled={checking}
+            disabled={checking || locked}
             inputRef={inputRef}
             autoFocus
           />
 
-          <button type="submit" className="security-passcode-primary" disabled={checking || !value}>
+          <button type="submit" className="security-passcode-primary" disabled={checking || !value || locked}>
             {checking ? (
               <>
                 <Loader size={16} className="security-passcode-spin" aria-hidden="true" />
@@ -364,6 +401,22 @@ function UnlockScreen({ unlock }) {
               </>
             )}
           </button>
+
+          <div className="security-passcode-alert-slot">
+            {locked ? (
+              <p className="security-passcode-alert" role="alert">
+                <AlertCircle size={15} aria-hidden="true" />
+                <span>{`Too many incorrect attempts. Try again in ${formatLockoutCountdown(remainingSeconds)}.`}</span>
+              </p>
+            ) : (
+              error && (
+                <p className="security-passcode-alert" role="alert">
+                  <AlertCircle size={15} aria-hidden="true" />
+                  <span>{error}</span>
+                </p>
+              )
+            )}
+          </div>
 
           <button
             type="button"

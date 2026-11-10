@@ -1,6 +1,5 @@
 import { fetchWithTimeout } from "../utils/fetchWithTimeout.js";
-
-const API_URL = import.meta.env?.VITE_API_URL?.trim() || "/api";
+import API_URL from "./apiBase.js";
 
 async function readError(response, fallback) {
   const data = await response.json().catch(() => ({}));
@@ -73,6 +72,6 @@ export async function markAllNotificationsAsRead() {
   return request("/notifications/mark-all-read", { method: "PUT" }, "Failed to mark all notifications as read");
 }
 
-export async function triggerHRMaintenance() {
-  return request("/notifications/maintenance/trigger", { method: "POST" }, "Failed to trigger maintenance");
-}
+// The manual maintenance trigger is now ops-only (server-side
+// MAINTENANCE_TRIGGER_TOKEN); browsers cannot supply it, so there is no
+// client wrapper for that endpoint.

@@ -1,7 +1,6 @@
 import { apiFetch } from "../utils/logger";
 import { getActorEmail } from "./historyApi";
-
-const API_URL = import.meta.env.VITE_API_URL?.trim() || "/api";
+import API_URL from "./apiBase.js";
 
 // Account Settings API — prepared for the future backend endpoints:
 //   GET  /api/auth/me                 -> current account profile
