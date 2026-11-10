@@ -1,51 +1,41 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { ThemeContext } from "./theme-context";
 import { getPreferences, updatePreferences } from "../api/accountApi";
-
-const ThemeContext = createContext();
 
 // Theme preferences are intentionally NOT stored in localStorage. They belong
 // to the signed-in user, so seeds for the next user must always come from the
-// user record — never from the browser's previous session.
+// user record — never from the browser's previous session. The legacy keys are
+// deleted for browsers that still carry a value from an older build.
 const LEGACY_STORAGE_KEYS = [
   "dotr-theme",
   "dotr-theme-light",
   "dotr-theme-dark",
 ];
 
-const themes = ["light", "dark", "blue", "midnight", "forest", "royal"];
+// Only two themes ship: the neutral Light palette (default) and the DOTr Blue
+// palette. Dark, Midnight, Forest and Royal were removed along with their
+// `[data-theme]` blocks in global.css — there is nothing left to render them.
+const THEMES = ["light", "blue"];
 
 const DEFAULT_THEME = "light";
 
-// "Dark Mode" is a shortcut to the dark themes, not separate state. Every
-// theme belongs to one side of the navbar switch, and the switch returns to
-// whichever theme the user last picked on that side in Display -> Theme. So
-// turning dark mode off restores a chosen Blue/Forest/Royal instead of
-// dropping everyone back to "light", and turning it on honours a chosen
-// Midnight instead of forcing "dark".
-const DARK_THEMES = ["dark", "midnight"];
+// Saved preferences are user data and can predate this build, so every read
+// and every set passes through here: a removed or unknown theme resolves to
+// Light instead of leaving <html data-theme> pointing at a palette that no
+// longer exists.
+function normalizeTheme(value) {
+  const name = String(value ?? "").trim().toLowerCase();
 
-const DEFAULT_BY_SIDE = {
-  light: "light",
-  dark: "dark",
-};
-
-const isDarkTheme = (name) => DARK_THEMES.includes(name);
-
-const sideOfTheme = (name) => (isDarkTheme(name) ? "dark" : "light");
+  return THEMES.includes(name) ? name : DEFAULT_THEME;
+}
 
 export function ThemeProvider({ children }) {
 
   const [theme, setTheme] = useState(DEFAULT_THEME);
-  const [themeMemory, setThemeMemory] = useState(() => ({ ...DEFAULT_BY_SIDE }));
+
   const [prefsLoaded, setPrefsLoaded] = useState(false);
+
   // True right after preferences are loaded from the user record, so the
   // persist effect below does not immediately write those same values back.
   const skipNextPersistRef = useRef(false);
@@ -65,15 +55,25 @@ export function ThemeProvider({ children }) {
   // Load preferences from the user database on mount.
   useEffect(() => {
     let cancelled = false;
+
     (async () => {
       try {
         const prefs = await getPreferences();
+
         if (cancelled || !prefs) return;
-        if (prefs.theme && themes.includes(prefs.theme)) {
-          setTheme(prefs.theme);
-        }
-        if (prefs.themeMemory && typeof prefs.themeMemory === "object") {
-          setThemeMemory((prev) => ({ ...prev, ...prefs.themeMemory }));
+
+        const saved = prefs.theme;
+
+        const next = normalizeTheme(saved);
+
+        setTheme(next);
+
+        // A record saved as dark/midnight/forest/royal is migrated in place,
+        // so the removed value does not linger in the preferences JSON.
+        if (saved != null && String(saved).trim().toLowerCase() !== next) {
+          updatePreferences({ theme: next }).catch(() => {
+            /* best-effort; the session already runs on the normalised theme */
+          });
         }
       } catch {
         /* use the safe default until the profile is loaded */
@@ -84,67 +84,39 @@ export function ThemeProvider({ children }) {
         }
       }
     })();
+
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // Persist preferences to the user database whenever they change (after the
+  // Persist the theme to the user database whenever it changes (after the
   // initial load completes, so we don't overwrite with stale defaults).
   useEffect(() => {
     if (!prefsLoaded) return;
-    // The values just loaded from the user record were applied, not chosen —
-    // don't write them back.
+
     if (skipNextPersistRef.current) {
       skipNextPersistRef.current = false;
       return;
     }
-    updatePreferences({ theme, themeMemory }).catch(() => {
+
+    updatePreferences({ theme }).catch(() => {
       /* best-effort; theme changes still apply for this session */
     });
-  }, [theme, themeMemory, prefsLoaded]);
+  }, [theme, prefsLoaded]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
-  // Picking a theme in Display -> Theme applies it and records it as that
-  // side's preference for the navbar switch.
+  // Picking a theme in Appearance & Preferences applies it.
   const setThemeByName = useCallback((name) => {
-    if (!themes.includes(name)) {
-      return;
-    }
-
-    setTheme(name);
-
-    const side = sideOfTheme(name);
-
-    setThemeMemory((previous) =>
-      previous[side] === name ? previous : { ...previous, [side]: name },
-    );
+    setTheme(normalizeTheme(name));
   }, []);
 
-  // Navbar Dark Mode switch: on -> the dark theme the user picked, off -> the
-  // light theme the user picked.
-  const toggleTheme = useCallback(() => {
-    setTheme((previous) => {
-      const otherSide = sideOfTheme(previous) === "dark" ? "light" : "dark";
-
-      return themeMemory[otherSide];
-    });
-  }, [themeMemory]);
-
-  const isDarkMode = isDarkTheme(theme);
-
   return (
-    <ThemeContext.Provider
-      value={{ theme, setTheme: setThemeByName, toggleTheme, isDarkMode }}
-    >
+    <ThemeContext.Provider value={{ theme, setTheme: setThemeByName }}>
       {children}
     </ThemeContext.Provider>
   );
-}
-
-export function useTheme() {
-  return useContext(ThemeContext);
 }

@@ -1192,31 +1192,7 @@
 }
 
 
-/* ==========================================
-   DARK / MIDNIGHT LIGHTENING
-========================================== */
 
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .ou-module-card {
-    --ou-blue: #93c5fd;
-    --ou-blue-bg: rgba(96, 165, 250, 0.14);
-    --ou-blue-border: rgba(96, 165, 250, 0.3);
-
-    --ou-green: #86efac;
-    --ou-green-bg: rgba(74, 222, 128, 0.14);
-
-    --ou-amber: #fcd34d;
-    --ou-amber-bg: rgba(251, 191, 36, 0.14);
-
-    --ou-purple: #c4b5fd;
-    --ou-purple-bg: rgba(167, 139, 250, 0.14);
-
-    --ou-danger: #fca5a5;
-    --ou-danger-bg: rgba(248, 113, 113, 0.14);
-}
-
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .ou-stat-icon {
-    background: rgba(255, 255, 255, 0.06);
-}
 
 
 /* ==========================================

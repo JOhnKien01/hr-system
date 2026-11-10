@@ -3,63 +3,221 @@
 ========================================== */
 
 /* ==========================================
-   DOTr HEADER ACCENT (global header)
-   ========================================== */
-.navbar-header-accent {
-    width: auto;
+   BRANDED IDENTITY FIELD
+   The branding sits directly on Banner.png, which supplies the flag
+   ribbon, the blue field and the red/yellow ribbons. The left padding
+   clears the artwork's flag (its red band ends at ~9% of the banner
+   width, so the same percentage keeps every logo off it at any size).
+========================================== */
+
+.navbar-identity {
+    height: 100%;
+
+    flex: 0 1 auto;
+    min-width: 0;
+
+    display: flex;
+    align-items: center;
+
+    padding-left: 9.4%;
+
+    position: relative;
+}
+
+
+/* ==========================================
+   BRAND BLOCK (DOTr logo + text)
+========================================== */
+
+.navbar-brand {
+    display: flex;
+    align-items: center;
+
+    gap: 11px;
+
+    height: 100%;
+
+    flex: 0 0 auto;
+    min-width: 0;
+
+    position: relative;
+    z-index: 1;
+}
+
+/* Official DOTr logo — never stretched or cropped. */
+.navbar-brand-logo {
+    width: var(--navbar-logo-size);
+    height: var(--navbar-logo-size);
+
+    object-fit: contain;
+
+    display: block;
+    flex-shrink: 0;
+}
+
+/* Thin semi-transparent separator. */
+.navbar-divider {
+    width: 1px;
+    height: 34px;
+
+    flex-shrink: 0;
+
+    background: rgba(255, 255, 255, 0.28);
+}
+
+.navbar-brand-text {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+
+    min-width: 0;
+
+    line-height: 1.15;
+}
+
+.navbar-department {
+    margin: 0;
+
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+
+    color: #ffffff;
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.navbar-subtitle {
+    margin-top: 3px;
+
+    font-size: 11.5px;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+
+    color: rgba(255, 255, 255, 0.82);
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ==========================================
+   BAGONG PILIPINAS (secondary branding)
+========================================== */
+
+.navbar-bagong {
+    display: flex;
+    align-items: center;
+
+    gap: 11px;
+
     height: 100%;
 
     flex-shrink: 0;
-    pointer-events: none;
 
-    object-fit: contain;
+    margin-left: 16px;
+
+    position: relative;
+    z-index: 1;
 }
 
+/* Official Bagong Pilipinas emblem, transparent, directly on the blue
+   field — no card, badge or white container. The artwork carries a
+   small dark-blue wordmark at its foot; the frame trims that caption
+   only (no scaling, no distortion) because the navbar renders the
+   brand name as white type next to it, exactly like the reference. */
+.navbar-bagong-mark {
+    /* Same rendered height as the three seals. The width is 1.19x that
+       because the artwork (250x234) carries a caption at its foot: the
+       frame crops it like before, leaving the emblem itself at exactly
+       --navbar-logo-size tall, never squashed. */
+    width: calc(var(--navbar-logo-size) * 1.19);
+    height: var(--navbar-logo-size);
+
+    overflow: hidden;
+
+    flex-shrink: 0;
+
+    display: block;
+}
+
+.navbar-bagong-logo {
+    width: 100%;
+    height: auto;
+
+    display: block;
+}
+
+.navbar-bagong-name {
+    color: #ffffff;
+
+    font-size: 12.5px;
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: 0.03em;
+
+    white-space: nowrap;
+}
+
+/* ==========================================
+   AGENCY LOGOS (LTO / LTFRB)
+========================================== */
+
+.navbar-agency-logo {
+    width: var(--navbar-logo-size);
+    height: var(--navbar-logo-size);
+
+    object-fit: contain;
+
+    display: block;
+    flex-shrink: 0;
+}
+
+/* Government header: the official Banner.png artwork (flag ribbon at the
+   far left, blue field, red/yellow ribbons sweeping right) is the bar's
+   surface, painted edge to edge. It is stretched to the bar's exact box
+   rather than cropped, so the flag and ribbons keep their positions
+   relative to the bar's left and right edges at every width. Fixed
+   colours in every app theme — the navbar is the DOTr identity, not a
+   themed surface. */
 .navbar {
+    /* Single source of truth for the four logos: the DOTr seal, LTO,
+       LTFRB and the Bagong Pilipinas emblem all render at this height,
+       so no logo reads as more important than the others. */
+    --navbar-logo-size: 44px;
+
     height: 70px;
     width: 100%;
 
-    background: var(--bg-secondary);
+    background-color: #0a2c73;
+    background-image: url("/Banner.png");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 100% 100%;
 
     display: flex;
     align-items: center;
     justify-content: space-between;
 
-    border-bottom: 1px solid var(--border-color);
+    border: 0;
 
-    color: var(--text-primary);
+    color: #ffffff;
 
+    /* No overflow clipping here: the profile dropdown is absolutely
+       positioned inside the header. */
     z-index: 998;
 
     transition:
-        background 0.3s ease,
-        color 0.3s ease,
-        border-color 0.3s ease;
+        background-color 0.3s ease,
+        color 0.3s ease;
 
     box-sizing: border-box;
 
     font-family: var(--font-family-base);
 
     position: relative;
-}
-
-/* ==========================================
-   LEFT SIDE
-========================================== */
-
-.navbar-left {
-    display: flex;
-    align-items: center;
-
-    gap: 12px;
-
-    flex-shrink: 0;
-    min-width: 0;
-    height: 100%;
-
-    /* Accent sits at the far left; title follows with ~10px spacing. */
-    padding-left: 0;
-    gap: 10px;
 }
 
 /* ==========================================
@@ -75,46 +233,20 @@
 
     flex-shrink: 0;
 
-    padding-right: 20px;
+    min-height: 100%;
+
+    padding: 0 20px 0 18px;
+
+    position: relative;
+    z-index: 1;
 }
 
-/* ==========================================
-   LOGO
-========================================== */
+/* The controls now sit on the banner's blue, so their separators use
+   the same translucent white as the rest of the identity field. */
+.navbar-right .navbar-divider {
+    background: rgba(255, 255, 255, 0.3);
 
-.navbar-logo {
-    width: 42px;
-    height: 42px;
-
-    object-fit: contain;
-
-    display: block;
-
-    flex-shrink: 0;
-}
-
-/* ==========================================
-   TITLE
-========================================== */
-
-.navbar-title {
-    margin: 0;
-
-    font-size: clamp(16px, 1.5vw, 22px);
-
-    line-height: 1.2;
-
-    font-weight: 600;
-
-    color: var(--text-primary);
-
-    white-space: nowrap;
-
-    overflow: hidden;
-
-    text-overflow: ellipsis;
-
-    transition: color 0.3s ease;
+    height: 30px;
 }
 
 /* ==========================================
@@ -242,22 +374,6 @@
 }
 
 /* ==========================================
-   RIGHT
-========================================== */
-
-.navbar-right {
-    display: flex;
-
-    align-items: center;
-
-    gap: 14px;
-
-    flex-shrink: 0;
-
-    padding-right: 20px;
-}
-
-/* ==========================================
    ADMIN
 ========================================== */
 
@@ -280,15 +396,15 @@
 .notification-button {
     position: relative;
 
-    width: 40px;
+    width: 38px;
 
-    height: 40px;
+    height: 38px;
 
     border: none;
 
     background: transparent;
 
-    color: var(--text-secondary);
+    color: #ffffff;
 
     display: flex;
 
@@ -307,9 +423,9 @@
 }
 
 .notification-button:hover {
-    background: var(--hover-bg);
+    background: rgba(255, 255, 255, 0.14);
 
-    color: var(--primary-color);
+    color: #ffffff;
 }
 
 .notification-button:active {
@@ -319,9 +435,9 @@
 /* Active notification */
 
 .notification-active {
-    background: var(--hover-bg);
+    background: rgba(255, 255, 255, 0.2);
 
-    color: var(--primary-color);
+    color: #ffffff;
 }
 
 /* ==========================================
@@ -331,21 +447,21 @@
 .notification-badge {
     position: absolute;
 
-    top: 2px;
+    top: 0;
 
-    right: 2px;
+    right: 0;
 
-    min-width: 17px;
+    min-width: 16px;
 
-    height: 17px;
+    height: 16px;
 
     padding: 0 4px;
 
-    background: var(--notification-badge);
+    background: #dc2626;
 
-    color: var(--on-accent);
+    color: #ffffff;
 
-    border: 2px solid var(--bg-secondary);
+    border: 2px solid #ffffff;
 
     border-radius: 999px;
 
@@ -353,10 +469,7 @@
 
     justify-content: center;
 
-    align-items: center;
-
-    font-size: 9px;
-
+    align-items: center;    font-size: 8.5px;
     font-weight: 700;
 
     line-height: 1;
@@ -486,6 +599,7 @@
 }
 
 
+/* ==========================================
    PROFILE WRAPPER
 ========================================== */
 
@@ -516,7 +630,7 @@
 
     background: transparent;
 
-    color: var(--text-primary);
+    color: #ffffff;
 
     cursor: pointer;
 
@@ -528,9 +642,9 @@
 
 .profile-button:hover,
 .profile-button.profile-active {
-    background: var(--hover-bg);
+    background: rgba(255, 255, 255, 0.12);
 
-    border-color: var(--border-color);
+    border-color: rgba(255, 255, 255, 0.25);
 }
 
 /* ==========================================
@@ -538,8 +652,8 @@
 ========================================== */
 
 .profile-av {
-    width: 35px;
-    height: 35px;
+    width: 38px;
+    height: 38px;
 
     display: flex;
     align-items: center;
@@ -607,7 +721,7 @@
 
     font-weight: 600;
 
-    color: var(--text-primary);
+    color: #ffffff;
 }
 
 /* ==========================================
@@ -615,7 +729,7 @@
 ========================================== */
 
 .profile-chevron {
-    color: var(--text-muted);
+    color: rgba(255, 255, 255, 0.75);
 
     transition:
         transform 0.25s ease,
@@ -625,7 +739,7 @@
 .profile-chevron-open {
     transform: rotate(180deg);
 
-    color: var(--primary-color);
+    color: #ffffff;
 }
 
 /* ==========================================
@@ -852,124 +966,34 @@
    THEME MENU ITEM
 ========================================== */
 
-.theme-menu-item {
-    cursor: default;
-}
 
-.theme-menu-item:hover {
-    color: var(--text-primary);
-}
 
-.theme-menu-item:hover .profile-menu-icon {
-    background: var(--bg-tertiary);
-
-    color: var(--text-secondary);
-}
 
 /* ==========================================
    DROPDOWN THEME TOGGLE
 ========================================== */
 
-.dropdown-theme-toggle {
-    width: 43px;
-    height: 24px;
 
-    padding: 2px;
-
-    border: none;
-
-    border-radius: 999px;
-
-    cursor: pointer;
-
-    flex-shrink: 0;
-
-    transition:
-        background 0.25s ease,
-        transform 0.2s ease;
-}
-
-.dropdown-theme-toggle:hover {
-    transform: scale(1.04);
-}
 
 /* ==========================================
    THEME TRACK
 ========================================== */
 
-.dropdown-theme-track {
-    width: 100%;
-    height: 100%;
-
-    display: flex;
-
-    align-items: center;
-
-    border-radius: 999px;
-
-    box-sizing: border-box;
-}
 
 /* ==========================================
    THEME THUMB
 ========================================== */
 
-.dropdown-theme-thumb {
-    width: 20px;
-    height: 20px;
-
-    display: flex;
-
-    align-items: center;
-    justify-content: center;
-
-    border-radius: 50%;
-
-    transition:
-        transform 0.25s ease,
-        background 0.25s ease,
-        color 0.25s ease;
-
-    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18); /* theme-independent: small decorative thumb shadow */
-}
 
 /* ==========================================
    LIGHT MODE
 ========================================== */
 
-/* theme-independent: this switch illustrates the light/dark states, so its
-   colours stay fixed in every app theme. */
-.dropdown-theme-light {
-    background: #e2e8f0;
-}
 
-.dropdown-theme-light .dropdown-theme-track {
-    justify-content: flex-start;
-}
 
-.dropdown-theme-light .dropdown-theme-thumb {
-    background: #ffffff;
 
-    color: #f59e0b;
-}
 
-/* ==========================================
-   DARK MODE
-========================================== */
 
-.dropdown-theme-dark {
-    background: #334155;
-}
-
-.dropdown-theme-dark .dropdown-theme-track {
-    justify-content: flex-end;
-}
-
-.dropdown-theme-dark .dropdown-theme-thumb {
-    background: #0f172a;
-
-    color: #e2e8f0;
-}
 
 /* ==========================================
    SIGN OUT
@@ -1005,14 +1029,17 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
-    color: var(--success-color);
+    width: 32px;
+    height: 32px;
+
+    /* Fixed light tint: the themed green/secondary colours are too dark
+       to read against the banner artwork. */
+    color: rgba(255, 255, 255, 0.85);
     flex-shrink: 0;
 }
 
 .navbar .auto-refresh-indicator.is-active {
-    color: var(--primary-color);
+    color: #ffffff;
 
     animation: navbar-auto-refresh-rotate
         0.9s linear infinite;
@@ -1090,16 +1117,52 @@
 }
 
 /* ==========================================
-   TABLET
+   TABLET / SMALL LAPTOP
+   Width shrinks, branding hierarchy stays.
 ========================================== */
 
-@media (max-width: 900px) {
-    .navbar-title {
-        font-size: 17px;
+@media (max-width: 1440px) {
+    .navbar {
+        --navbar-logo-size: 40px;
     }
 
-    .navbar-center {
-        padding: 0 20px;
+    .navbar-brand {
+        gap: 10px;
+    }
+
+    .navbar-department {
+        font-size: 14px;
+    }
+
+    .navbar-subtitle {
+        font-size: 11px;
+    }
+
+    .navbar-bagong-name {
+        font-size: 12px;
+    }
+
+    .navbar-right {
+        gap: 10px;
+
+        padding: 0 14px;
+    }
+}
+
+/* The agency seals leave first — they are the secondary
+   identities, so the DOTr / Bagong Pilipinas branding keeps its
+   space. */
+@media (max-width: 1080px) {
+    .navbar-agency-logo {
+        display: none;
+    }
+}
+
+/* The secondary brand needs room so it never sits on the ribbon
+   curves or the white strip. */
+@media (max-width: 1150px) {
+    .navbar-bagong {
+        display: none;
     }
 }
 
@@ -1107,11 +1170,33 @@
    MOBILE
 ========================================== */
 
-@media (max-width: 768px) {
-    .navbar {
-        height: 65px;
-    }
+/* On phones the artwork's ribbons reach the controls, so a soft dark
+   scrim sits under them; white icons would otherwise land on the yellow
+   band. It is painted behind the controls only, never over the logos. */
+@media (max-width: 640px) {
+    .navbar-right::before {
+        content: "";
 
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: -56px;
+
+        background: linear-gradient(
+            90deg,
+            rgba(6, 28, 74, 0) 0%,
+            rgba(6, 28, 74, 0.5) 55%,
+            rgba(6, 28, 74, 0.68) 100%
+        );
+
+        pointer-events: none;
+
+        z-index: -1;
+    }
+}
+
+@media (max-width: 768px) {
     .profile-info {
         min-width: 0;
     }
@@ -1123,25 +1208,28 @@
         white-space: nowrap;
     }
 
-    .navbar-left {
-        padding-left: 0;
-        gap: 10px;
+    .navbar {
+        --navbar-logo-size: 34px;
     }
 
-    .navbar-title {
-        display: none;
+    .navbar-brand {
+        gap: 8px;
     }
 
-    .navbar-center {
-        padding: 0 15px;
+    .navbar-divider {
+        height: 24px;
     }
 
-    .search-box {
-        max-width: 280px;
+    .navbar-department {
+        font-size: 12px;
+    }
+
+    .navbar-subtitle {
+        font-size: 9.5px;
     }
 
     .navbar-right {
-        padding-right: 10px;
+        padding: 0 10px;
         gap: 8px;
     }
 
@@ -1154,19 +1242,41 @@
         max-width: 94vw;
     }
 
-    .theme-toggle {
-        width: 52px;
-        height: 30px;
+
+}
+
+/* ==========================================
+   NARROW
+   Keep the logo and controls; the long department
+   name is the first text to go.
+========================================== */
+
+@media (max-width: 560px) {
+    .navbar-brand-text {
+        display: none;
     }
 
-    .theme-toggle-icon {
-        width: 24px;
-        height: 24px;
+    .navbar-brand {
+        gap: 0;
     }
 
-    .navbar-logo {
-        width: 38px;
-        height: 38px;
+    .navbar-brand > .navbar-divider {
+        display: none;
+    }
+}
+
+@media (max-width: 420px) {
+    .navbar {
+        --navbar-logo-size: 28px;
+    }
+
+    .navbar-right {
+        gap: 6px;
+    }
+
+    .notification-button {
+        width: 34px;
+        height: 34px;
     }
 }
 
@@ -1175,11 +1285,6 @@
 ========================================== */
 
 @media (max-width: 480px) {
-    .navbar-left {
-        padding-left: 0;
-        gap: 10px;
-    }
-
     .navbar-center {
         padding: 0 8px;
     }
@@ -1201,11 +1306,6 @@
         left: 12px;
     }
 
-    .navbar-logo {
-        width: 36px;
-        height: 36px;
-    }
-
     .admin-text {
         display: none;
     }
@@ -1215,13 +1315,5 @@
         max-width: 100%;
     }
 
-    .theme-toggle {
-        width: 48px;
-        height: 28px;
-    }
 
-    .theme-toggle-icon {
-        width: 22px;
-        height: 22px;
-    }
 }

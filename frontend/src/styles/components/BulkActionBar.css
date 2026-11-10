@@ -189,20 +189,6 @@
   max-width: calc(100% - 200px);
 }
 
-/* =========================================================
-   DARK MODE
-   ========================================================= */
-
-/* The bar, clear button and accent buttons now inherit the theme tokens.
-   Only the two genuine dark-only surface tones below are kept. */
-
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .bulk-bar {
-  background: var(--bg-tertiary);
-}
-
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .bulk-bar-clear:hover:not(:disabled) {
-  background: var(--bg-primary);
-}
 
 /* =========================================================
    RESPONSIVE
