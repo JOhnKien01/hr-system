@@ -10,6 +10,7 @@ import { addPreviousServiceRecord, getServiceRecordHistory } from "../api/employ
 
 export default function ServiceRecord({
   employeeId,
+  employeeName,
   refreshKey,
   onUpdated,
   onGoToSuspensions,
@@ -119,6 +120,7 @@ export default function ServiceRecord({
 
       {showPreviousServiceForm && !readOnly && (
         <AddServiceRecordForm
+          employeeName={employeeName}
           onClose={() => setShowPreviousServiceForm(false)}
           onSubmit={handlePreviousServiceSubmit}
           hasExistingOriginal={records.some((record) => Number(record.is_original_appointment))}

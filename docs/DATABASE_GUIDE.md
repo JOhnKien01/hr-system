@@ -27,7 +27,7 @@ Legend: FK = `FOREIGN KEY`; U = `UNIQUE`. The `users`, `audit_log`, `system_log`
 | `contract_employment` | Contract employment (COS/JO) per employee | FK → personnel; type FK → `contract_employment_types` |
 | `contract_information` | Legacy/current contract period details | FK → contract employment |
 | `contract_service_record` | **Append-only** contract periods (created by `migrate_contract_service_record.js`, backfilled from `contract_information`) | FK → contract_employment **ON DELETE CASCADE**; FK → contract_employment_types |
-| `service_record` | Service history (appointments, promotions, step-ups, mirrored suspension rows) | `separation_cause` closes a row; `voided_at`/`voided_by`/`void_reason` mark an erroneous entry (NULL = active); earliest row protected from voiding |
+| `service_record` | Service history (appointments, promotions, step-ups, mirrored suspension rows) | `separation_cause` closes a row; `voided_at`/`voided_by`/`void_reason` mark an erroneous entry (NULL = active); earliest row protected from voiding; `plantilla_id` (nullable, FK → `plantilla_information` ON DELETE SET NULL, `migrate_service_record_plantilla.js`) records the item an appointment occupied — written for new appointments only, historical rows stay NULL |
 | `service_record_audit` | Immutable correction/void trail (created by `migrate_service_record_corrections.js`) | `action` (`corrected`/`voided`), `old_values`/`new_values` JSON, `reason`, `performed_by`, `performed_at`; indexes on record, personnel and time |
 | `contact_information` | Per-personnel contact rows | FK → personnel |
 | `personnel_eligibility` | Civil-service eligibility entries | FK → personnel |
@@ -70,7 +70,7 @@ hr_maintenance_execution_details >── hr_maintenance_executions (CASCADE), pe
 ## Constraints, indexes, triggers
 
 - FK behaviors in use: `CASCADE` (contract service records + maintenance details), `SET NULL` (unattributed references), default `RESTRICT` elsewhere. **No triggers or stored procedures are defined in the repo.** [Unverified whether the live DB carries any historically.]
-- Indexes added by migrations: `notifications` (created_at, is_read, type, related_personnel_id), `user_notifications` (uq (notification_id, user_id), (user_id, archived_at, read_at), (notification_id)), `hr_maintenance_execution_details` (3), `certificate_history` (personnel_id, generated_at), personnel mandatory-retirement date, 2 keys on `contract_service_record` (per employment; FK column), `hris_sessions.expires`, home-grown UNIQUEs listed above.
+- Indexes added by migrations: `service_record.idx_service_record_plantilla` (plantilla_id), `notifications` (created_at, is_read, type, related_personnel_id), `user_notifications` (uq (notification_id, user_id), (user_id, archived_at, read_at), (notification_id)), `hr_maintenance_execution_details` (3), `certificate_history` (personnel_id, generated_at), personnel mandatory-retirement date, 2 keys on `contract_service_record` (per employment; FK column), `hris_sessions.expires`, home-grown UNIQUEs listed above.
 
 ## Historical record handling (Critical)
 

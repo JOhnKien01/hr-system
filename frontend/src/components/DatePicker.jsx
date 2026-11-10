@@ -80,13 +80,14 @@ function parseDate(value) {
      * MM-DD-YYYY
      */
     const numericMatch = trimmed.match(
-        /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/
+        /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/
     );
 
     if (numericMatch) {
         const month = Number(numericMatch[1]);
         const day = Number(numericMatch[2]);
-        const year = Number(numericMatch[3]);
+        let year = Number(numericMatch[3]);
+        if (year < 100) year = year < 50 ? 2000 + year : 1900 + year;
 
         if (
             month >= 1 &&

@@ -19,6 +19,7 @@
 | Settings | `/api` | `/settings/retirement` GET/PUT |
 | History | `/api` | `GET /activity-logs`, `activity-logs/preview|purge` |
 | Certificates | `/api` | `GET/POST /employees/:id/certificates`, `GET /certificates/:id/file`, `DELETE /certificates/:id`, `DELETE /employees/:id/certificates` |
+| Position history | `/api` | `GET /positions/history` (plantilla listing + summary counts + filter options; `search` matches position title, item number or any holder name, plus operatingUnit/employmentStatus/occupancy filters), `GET /positions/history/:plantillaId` (one item's current/previous/potential holders) — `controllers/positionHistoryController.js`, session-guarded, three read queries per request (no per-row queries); matching helpers live in `utils/positionMatching.js` |
 | Notifications | `/api` | list, archived, unread-count (unread + archived), mark-read/unread, archive/restore, mark-all-read, `POST /notifications/maintenance/trigger` — per-user state in `user_notifications`; no permanent delete. List pagination is clamped server-side (`limit` 1–200, `offset` ≥ 0); the maintenance trigger is ops-only: disabled (404) unless `MAINTENANCE_TRIGGER_TOKEN` is set, and the caller must send it as `X-Maintenance-Token` (never in the URL/body, so it cannot reach access logs) |
 
 (Certificate POST parses its own `express.json({limit:'60mb'})`; both certificate DELETE routes parse `100kb` — abuse-guarded by rate limiting.)

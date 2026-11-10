@@ -4,6 +4,7 @@ import LoginPage from "../pages/LoginPage";
 import Dashboard from "../pages/Dashboard";
 import Employees from "../pages/Employees";
 import PositionHistory from "../pages/PositionHistory";
+import PositionHistoryDetail from "../pages/PositionHistoryDetail";
 import EmployeeProfile from "../pages/EmployeeProfile";
 import History from "../pages/History";
 import UnderMaintenance from "../pages/UnderMaintenance";
@@ -94,6 +95,13 @@ export const router = createBrowserRouter([
           {
             path: "/position-history",
             element: <PositionHistory />,
+          },
+
+          // One plantilla item's dedicated history page. Reachable from the
+          // listing only — deliberately not a sidebar entry.
+          {
+            path: "/position-history/:plantillaId",
+            element: <PositionHistoryDetail />,
           },
 
           // EMPLOYEE PROFILE
