@@ -868,11 +868,13 @@
 
 .previous-service-validation-summary {
   margin: 6px 0 8px;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border: 1px solid var(--danger-color, #dc2626);
   border-radius: 8px;
   background: rgba(220, 38, 38, 0.06);
   color: var(--text-primary, #111827);
+  max-height: 160px;
+  overflow: auto;
 }
 
 .previous-service-validation-summary strong {

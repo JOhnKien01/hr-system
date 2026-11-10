@@ -1,4 +1,4 @@
-const { body, param } = require('express-validator');
+const { body, param, query } = require('express-validator');
 
 // =========================================================================
 // Reusable backend validation rules
@@ -601,6 +601,31 @@ exports.voidServiceRecordRules = [
     .notEmpty().withMessage('A void reason is required.').bail()
     .isLength({ max: 255 }).withMessage('Void reason must be 255 characters or fewer').bail()
     .isLength({ min: 5 }).withMessage('Void reason must be at least 5 characters'),
+];
+
+// GET /positions/history/:plantillaId
+exports.plantillaIdParams = [
+  param('plantillaId').isInt({ min: 1 }).withMessage('Invalid plantilla item id'),
+];
+
+// GET /positions/history — search + filter toolbar. Every field is optional;
+// the rules only bound the values so an oversized query string cannot reach
+// the in-memory filter step, and occupancy stays a known constant.
+exports.positionHistoryQueryRules = [
+  query('search').optional({ values: 'falsy' }).trim().isLength({ max: 150 })
+    .withMessage('Search is too long'),
+  query('title').optional({ values: 'falsy' }).trim().isLength({ max: 150 })
+    .withMessage('Position title search is too long'),
+  query('item').optional({ values: 'falsy' }).trim().isLength({ max: 60 })
+    .withMessage('Plantilla item number search is too long'),
+  query('employee').optional({ values: 'falsy' }).trim().isLength({ max: 150 })
+    .withMessage('Employee name search is too long'),
+  query('operatingUnit').optional({ values: 'falsy' }).trim().isLength({ max: 255 })
+    .withMessage('Operating unit filter is too long'),
+  query('employmentStatus').optional({ values: 'falsy' }).trim().isLength({ max: 64 })
+    .withMessage('Employment status filter is too long'),
+  query('occupancy').optional({ values: 'falsy' }).isIn(['occupied', 'vacant'])
+    .withMessage('Occupancy must be either occupied or vacant'),
 ];
 
 exports.serviceRecordParams = serviceRecordParams;
