@@ -7,7 +7,7 @@ Backend: Node.js + Express 5 · Frontend: React 19 + Vite · Database: MySQL 8
 ## Features
 
 - **Employee management** — CRUD for official (plantilla-based) and Contract of Service (COS/JO) personnel, bulk creation, search/filter/sort.
-- **Service records** — append-only history: appointments, promotions, step increments, suspensions (earliest-record protection enforced).
+- **Service records** — append-only history: appointments, promotions, step increments, suspensions (earliest-record protection enforced). Corrections require a reason and are recorded before/after in `service_record_audit`; erroneous or duplicate entries are voided, never physically deleted.
 - **Record lifecycle** — archive → trash → purge, with bulk operations and historical profile views.
 - **Contracts** — profile, renewal/non-renewal decisions, append-only contract periods, server-side separation automation.
 - **Certificates** — COE/COS generation from DOTr letterhead PDF templates, stored history with authenticated downloads.
@@ -123,6 +123,7 @@ node migrations/migrate_user_notifications.js
 node migrations/migrate_retirement_settings.js
 node migrations/migrate_mandatory_retirement.js
 node migrations/migrate_contract_service_record.js
+node migrations/migrate_service_record_corrections.js
 node migrations/migrate_audit_history.js
 ```
 
@@ -155,7 +156,7 @@ Application address: frontend at `http://localhost:5173` (matches API origins vi
 ## Important development considerations
 
 - **Philippine time everywhere** — the DB session is pinned to `+08:00`; DATE columns arrive as strings. Don't introduce JS `Date`-based conversions of business dates.
-- **Soft deletes** — archive/trash before purge; history records are append-only (close and append, never overwrite).
+- **Soft deletes** — archive/trash before purge; history records are append-only (close and append, never overwrite). Service-record corrections/voids are audited instead of overwriting or deleting.
 - **Server-side validation is the trust boundary** — frontend validation is convenience.
 - No role-based authorization exists; permission enforcement is structural (`requireSession` + rate limiters + passcode/password rechecks).
 - Database schema changes go through an idempotent `backend/migrations/migrate_*.js` script.

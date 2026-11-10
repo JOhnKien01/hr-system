@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Flag, Ellipsis, Lock, Pencil, Plus, ScrollText, Trash2, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import "../styles/pages/Employees.css";
-import { deleteServiceRecord, getDropdownOptions, updateServiceRecord } from "../api/employeeApi";
+import { getDropdownOptions, updateServiceRecord, voidServiceRecord } from "../api/employeeApi";
 import { formatDisplayDate } from "../utils/date";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import ConfirmDialog from "./ConfirmDialog";
-import ArchiveConfirmDialog from "./ArchiveConfirmDialog";
 import NotSpecified from "./NotSpecified";
 import ServiceComboField from "./ServiceComboField";
 import { CheckboxCheckIcon } from "./EmployeeRow";
@@ -59,10 +58,16 @@ export default function ServiceRecordTable({
   const [editValues, setEditValues] = useState(null);
   const [dropdowns, setDropdowns] = useState(null);
   const [saving, setSaving] = useState(false);
+  // Corrections and voids are auditable actions: each requires a reason, which
+  // is stored with the before/after values and the acting account.
+  const [correctionOpen, setCorrectionOpen] = useState(false);
+  const [correctionReason, setCorrectionReason] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [voidReason, setVoidReason] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleteReason, setBulkDeleteReason] = useState("");
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [contextMenu, setContextMenu] = useState(null);
   // A service-record entry whose row carries an active suspension_id is
@@ -149,7 +154,20 @@ export default function ServiceRecordTable({
     }
   }, [contextMenu]);
 
+  // Saving an inline edit first asks for the correction reason; the API call
+  // happens only after the reason is confirmed.
+  const requestSaveEdit = () => {
+    if (!editValues) return;
+    setCorrectionReason("");
+    setCorrectionOpen(true);
+  };
+
   const saveEdit = async () => {
+    const reason = correctionReason.trim();
+    if (reason.length < 5) {
+      showError("Enter a correction reason (at least 5 characters).", { key: "service-record" });
+      return;
+    }
     setSaving(true);
     try {
       await updateServiceRecord(employeeId, editingId, {
@@ -163,12 +181,15 @@ export default function ServiceRecordTable({
         // The flag only ever moves forward: true marks this entry as the
         // Original Appointment; the backend keeps exactly one flag.
         is_original_appointment: editValues.is_original_appointment || false,
+        reason,
       });
+      setCorrectionOpen(false);
+      setCorrectionReason("");
       cancelEdit();
       if (onUpdated) onUpdated();
-      showSuccess("Service record updated successfully.", { key: "service-record" });
-    } catch {
-      showError("Could not update the Service Record. Please try again.", {
+      showSuccess("Service record corrected successfully.", { key: "service-record" });
+    } catch (err) {
+      showError(err?.message || "Could not update the Service Record. Please try again.", {
         key: "service-record",
       });
     } finally {
@@ -178,20 +199,28 @@ export default function ServiceRecordTable({
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
+    const reason = voidReason.trim();
+    if (reason.length < 5) {
+      showError("Enter a reason for voiding this record (at least 5 characters).", {
+        key: "service-record",
+      });
+      return;
+    }
     setDeleting(true);
     try {
-      await deleteServiceRecord(employeeId, deleteTarget.service_record_id);
-      const deletedId = deleteTarget.service_record_id;
+      await voidServiceRecord(employeeId, deleteTarget.service_record_id, reason);
+      const voidedId = deleteTarget.service_record_id;
       setDeleteTarget(null);
-      setSelectedIds((previous) => previous.filter((id) => id !== deletedId));
+      setVoidReason("");
+      setSelectedIds((previous) => previous.filter((id) => id !== voidedId));
       if (onDeleted) {
-        onDeleted(deletedId);
+        onDeleted(voidedId);
       } else if (onUpdated) {
         onUpdated();
       }
-      showSuccess("Service record deleted successfully.", { key: "service-record" });
-    } catch {
-      showError("Could not delete the Service Record. Please try again.", {
+      showSuccess("Service record voided successfully.", { key: "service-record" });
+    } catch (err) {
+      showError(err?.message || "Could not void the Service Record. Please try again.", {
         key: "service-record",
       });
     } finally {
@@ -218,16 +247,23 @@ export default function ServiceRecordTable({
 
   const confirmBulkDelete = async () => {
     if (selectedIds.length === 0) return;
+    const reason = bulkDeleteReason.trim();
+    if (reason.length < 5) {
+      showError("Enter a reason for voiding the selected records (at least 5 characters).", {
+        key: "service-record",
+      });
+      return;
+    }
     setBulkDeleting(true);
     let lastError = null;
     const deletedIds = [];
     try {
-      // Sequential on purpose: the delete-protection rule depends on how many
-      // records remain, so deleting one at a time lets the backend re-evaluate
-      // (e.g. the protected last record becomes deletable once it is last).
+      // Sequential on purpose: the protection rule depends on how many active
+      // records remain, so voiding one at a time lets the backend re-evaluate
+      // (e.g. the protected last record becomes voidable once it is last).
       for (const id of selectedIds) {
         try {
-          await deleteServiceRecord(employeeId, id);
+          await voidServiceRecord(employeeId, id, reason);
           deletedIds.push(id);
         } catch (err) {
           lastError = err;
@@ -236,6 +272,7 @@ export default function ServiceRecordTable({
     } finally {
       setBulkDeleting(false);
       setBulkDeleteOpen(false);
+      setBulkDeleteReason("");
       setSelectedIds((previous) => previous.filter((id) => !deletedIds.includes(id)));
       if (deletedIds.length > 0 && onDeletedIds) {
         onDeletedIds(deletedIds);
@@ -244,16 +281,16 @@ export default function ServiceRecordTable({
       }
       if (lastError && deletedIds.length > 0) {
         showWarning(
-          `${deletedIds.length} of ${selectedIds.length} Service Records deleted; ${selectedIds.length - deletedIds.length} could not be deleted.`,
+          `${deletedIds.length} of ${selectedIds.length} Service Records voided; ${selectedIds.length - deletedIds.length} could not be voided.`,
           { key: "service-record" },
         );
       } else if (lastError) {
-        showError("Could not delete the selected Service Records. Please try again.", {
+        showError("Could not void the selected Service Records. Please try again.", {
           key: "service-record",
         });
       } else if (deletedIds.length > 0) {
         showSuccess(
-          `${deletedIds.length} ${deletedIds.length === 1 ? "Service Record" : "Service Records"} deleted successfully.`,
+          `${deletedIds.length} ${deletedIds.length === 1 ? "Service Record" : "Service Records"} voided successfully.`,
           { key: "service-record" },
         );
       }
@@ -379,10 +416,13 @@ export default function ServiceRecordTable({
               <button
                 type="button"
                 className="service-bulk-delete"
-                onClick={() => setBulkDeleteOpen(true)}
+                onClick={() => {
+                  setBulkDeleteReason("");
+                  setBulkDeleteOpen(true);
+                }}
               >
                 <Trash2 size={15} />
-                Delete Selected
+                Void Selected
               </button>
             </div>
           </div>
@@ -645,8 +685,8 @@ export default function ServiceRecordTable({
                                 isManaged
                                   ? "Managed by Suspension Records"
                                   : isProtected
-                                    ? "Protected record — delete the other records first"
-                                    : "Select for bulk delete"
+                                    ? "Protected record — void the other records first"
+                                    : "Select for bulk void"
                               }
                               aria-label={`Select service record ${record.service_record_id}`}
                             />
@@ -676,7 +716,7 @@ export default function ServiceRecordTable({
                         <button
                           type="button"
                           className="service-action-save"
-                          onClick={saveEdit}
+                          onClick={requestSaveEdit}
                           disabled={saving}
                           title="Save changes"
                           aria-label="Save changes"
@@ -781,7 +821,7 @@ export default function ServiceRecordTable({
               <span className="context-menu-icon">
                 <Trash2 size={15} />
               </span>
-              <span>Delete</span>
+              <span>Void</span>
             </button>
           </div>
         )}
@@ -789,16 +829,65 @@ export default function ServiceRecordTable({
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="Delete this service record?"
-        message="This will permanently remove the selected service record from the employee's history."
-        confirmLabel="Delete"
+        title="Void this service record?"
+        message="The entry is marked void instead of being deleted. It leaves the active service history but stays in the audit trail with the reason below."
+        confirmLabel="Void"
         cancelLabel="Cancel"
         icon={Trash2}
         danger
         busy={deleting}
         onConfirm={confirmDelete}
-        onCancel={() => setDeleteTarget(null)}
-      />
+        onCancel={() => {
+          setDeleteTarget(null);
+          setVoidReason("");
+        }}
+      >
+        <label className="confirm-field">
+          <span>
+            Reason for voiding <em>(required)</em>
+          </span>
+          <textarea
+            className="confirm-textarea"
+            rows={3}
+            maxLength={255}
+            placeholder="e.g. Duplicate entry, encoded by mistake"
+            value={voidReason}
+            onChange={(event) => setVoidReason(event.target.value)}
+            autoFocus
+          />
+        </label>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={correctionOpen}
+        title="Save this correction?"
+        message="Employment changes, promotions and renewals belong in a new service record. Use this edit only to correct a mistake; the before/after values, your account, the time and the reason are recorded."
+        confirmLabel="Save Correction"
+        cancelLabel="Cancel"
+        icon={Pencil}
+        danger={false}
+        busy={saving}
+        onConfirm={saveEdit}
+        onCancel={() => {
+          setCorrectionOpen(false);
+          setCorrectionReason("");
+        }}
+      >
+        <label className="confirm-field">
+          <span>
+            Correction reason <em>(required)</em>
+          </span>
+          <textarea
+            className="confirm-textarea"
+            rows={3}
+            maxLength={255}
+            placeholder="e.g. Wrong salary encoded; corrected from the appointment paper"
+            value={correctionReason}
+            onChange={(event) => setCorrectionReason(event.target.value)}
+            autoFocus
+          />
+        </label>
+      </ConfirmDialog>
 
       {/* Suspension-mirrored entries are owned by the Suspension Records
           tab. Direct edits/deletes are intercepted here (and rejected by
@@ -818,22 +907,36 @@ export default function ServiceRecordTable({
         onCancel={() => setManagedTarget(null)}
       />
 
-      <ArchiveConfirmDialog
+      <ConfirmDialog
         open={bulkDeleteOpen}
-        count={selectedIds.length}
-        itemLabel="service record"
-        itemLabelPlural="service records"
-        title={`Delete ${selectedIds.length} service record${selectedIds.length === 1 ? "" : "s"}?`}
-        bodyText="This permanently removes the selected records from the employee's history. This cannot be undone."
-        confirmWord="delete"
-        confirmLabel="Delete Selected"
-        badgeLabel="Delete"
-        busyLabel="Deleting…"
-        actionType="delete"
+        title={`Void ${selectedIds.length} service record${selectedIds.length === 1 ? "" : "s"}?`}
+        message="The selected entries are marked void instead of being deleted. They leave the active service history but stay in the audit trail with the reason below."
+        confirmLabel="Void Selected"
+        cancelLabel="Cancel"
+        icon={Trash2}
+        danger
         busy={bulkDeleting}
         onConfirm={confirmBulkDelete}
-        onCancel={() => setBulkDeleteOpen(false)}
-      />
+        onCancel={() => {
+          setBulkDeleteOpen(false);
+          setBulkDeleteReason("");
+        }}
+      >
+        <label className="confirm-field">
+          <span>
+            Reason for voiding <em>(required)</em>
+          </span>
+          <textarea
+            className="confirm-textarea"
+            rows={3}
+            maxLength={255}
+            placeholder="e.g. Duplicate entries created by an import"
+            value={bulkDeleteReason}
+            onChange={(event) => setBulkDeleteReason(event.target.value)}
+            autoFocus
+          />
+        </label>
+      </ConfirmDialog>
     </>
   );
 }
