@@ -343,7 +343,10 @@ export default function PreviousServiceForm({ onClose, onSubmit, hasExistingOrig
       );
 
       if (unmappedStatuses.length > 0) {
-        setError(`The following status(es) do not exist: ${unmappedStatuses.join(", ")}. Please add them via Settings first.`);
+        setError(
+          `The following employment status(es) are not in the system: ${unmappedStatuses.join(", ")}. ` +
+          "Change these rows to an existing status and import again."
+        );
         return;
       }
 

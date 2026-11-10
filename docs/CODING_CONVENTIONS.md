@@ -41,7 +41,6 @@
 ## Reusable implementation patterns
 
 - List-with-toolbar: `EmployeeToolbar`/`Table`/`Row` families; filter/sort via `FilterDropdown`/`SortDropdown`; destructive actions via `ConfirmDialog` + `hooks/useConfirmCountdown` (3 s gate).
-- Generic CRUD: lookup tables go through `LOOKUP_CONFIG` (`routes/lookupRoutes.js`) — extend the config, don't add parallel routes.
 - One-rotating-constraint: occupancy checks via `utils/plantillaGuard.js`; archive via `utils/personnelArchive.js`; contract-period reading via `LATEST_CSR_JOIN`.
 - Draft autosave (`hooks/useDraft.js`), silent refresh registration (`contexts/RefreshContext.jsx`), all HTTP via `apiFetch`.
 - Adding a new credential-adjacent endpoint: own `express-rate-limit` instance per route (per-user `keyGenerator` for passcode-style endpoints) — see [BACKEND_GUIDE.md](BACKEND_GUIDE.md).

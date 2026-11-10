@@ -34,12 +34,12 @@ Plain React contexts — no state library. Both `src/context/` (mounted in MainL
 
 ## Component organization
 
-`src/components/` (~84 files) reuses existing primitives — check these before writing new UI:
+`src/components/` (~83 files) reuses existing primitives — check these before writing new UI:
 
 - Tables/rows/toolbars: `EmployeeTable`, `EmployeeRow`, `ContractofServiceTable`, `ServiceRecordTable`, `EditableRow`, `BulkActionBar`.
 - Modals: `ConfirmDialog` (+ `useConfirmCountdown` 3 s gate), `ArchiveConfirmDialog`, `HistoryCleanupDialog`, `TrashCleanupDialog`, `ManageContractModal`, `CertificateModal`, `COSCertificateModal`, `ExportPreviewModal`.
 - Form fields: `FormFields.jsx` (`Field`, `ComboField`), `DatePicker` (custom), `SexRadio`, `SecurityPasscodeField`.
-- Selects: `SelectDropdown`, `FilterDropdown`, `SortDropdown`, `DropdownCard`.
+- Selects: `SelectDropdown`, `FilterDropdown`, `SortDropdown`.
 - Dropdown open/close state: `hooks/useDropdown.js` backed by `utils/dropdownManager.js` — one app-wide registry, so opening any custom dropdown closes the previously open one; returns the usual `[isOpen, setIsOpen]` pair. New dropdowns adopt this hook instead of their own `useState(false)` (outside-click handling stays per component). `DatePicker` is deliberately outside the registry.
 - Feedback: `ToastHost` (global, via `utils/toast.js`), `EmptyState`, `LoadStateMessage`, `PageLoader`, `AutoRefreshIndicator`, `DraftStatusIndicator`.
 - Security/layout: `SecurityPasscode*`, `OfflineSessionGuard`, `Navbar`, `Sidebar`, `ProfileHeader/ProfileTabs`.

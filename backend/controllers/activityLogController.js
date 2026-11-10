@@ -174,38 +174,6 @@ exports.getActivityLogs = async (req, res) => {
   }
 };
 
-// Client-reported events are limited to what the server cannot observe itself.
-// Attribution always comes from the session, never from the request — otherwise
-// any signed-in caller could write arbitrary history entries in someone else's
-// name. A new client event needs an explicit entry here (and a reason why the
-// backend cannot log it directly).
-const CLIENT_REPORTED_ACTIONS = new Set(['user logged in']);
-
-// POST /system-logs — records one of the allow-listed client events above.
-// Body: { action, description? }; the actor is the signed-in user.
-exports.createSystemLog = async (req, res) => {
-  try {
-    const { action, description } = req.body || {};
-    const actionText = String(action || '').trim();
-    if (!actionText) {
-      return res.status(400).json({ error: 'action is required' });
-    }
-    if (!CLIENT_REPORTED_ACTIONS.has(actionText.toLowerCase())) {
-      return res.status(400).json({ error: 'This event cannot be recorded by the client.' });
-    }
-    const actor = resolveAuditActor(req.user);
-    const [result] = await pool.query(
-      'INSERT INTO system_log (performed_by, action, description) VALUES (?, ?, ?)',
-      [actor, actionText.slice(0, 100), String(description || '').slice(0, 255)]
-    );
-    log.info('create_system_log', { systemLogId: result.insertId, action: actionText, actor });
-    res.status(201).json({ message: 'System log recorded', systemLogId: result.insertId });
-  } catch (err) {
-    log.error('create_system_log_failed', { error: formatError(err) });
-    res.status(500).json({ error: 'Could not complete the history request. Please try again.' });
-  }
-};
-
 // ── CLEANUP: PREVIEW ───────────────────────────────────────────────────────
 exports.previewHistoryCleanup = async (req, res) => {
   try {

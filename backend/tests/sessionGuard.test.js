@@ -1,5 +1,5 @@
-// Session guard — the data routes (employees, lookups, history) must refuse a
-// request that has no signed-in session, and accept one that does.
+// Session guard — the data routes (employees, history, notifications) must
+// refuse a request that has no signed-in session, and accept one that does.
 //
 // Run with:  node tests/sessionGuard.test.js
 const assert = require('node:assert');
@@ -45,7 +45,7 @@ const server = app.listen(PORT, async () => {
       '/api/employees/state/archived',
       '/api/employees/state/trash',
       '/api/activity-logs',
-      '/api/lookups/positions',
+      '/api/notifications',
     ]) {
       const res = await get(path);
       test(`${path} is refused without a session`, () => {
