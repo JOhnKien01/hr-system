@@ -13,6 +13,7 @@ const {
   appendServiceRecordRules,
   addPreviousServiceRecordsRules,
   updateServiceRecordRules,
+  voidServiceRecordRules,
   employeeIdParams,
   serviceRecordParams,
   contractServiceRecordParams,
@@ -122,7 +123,12 @@ router.get('/employees/:id/service-record', employeeIdParams, handleValidationEr
 router.post('/employees/:id/service-record', appendServiceRecordRules, handleValidationErrors, employeeController.appendServiceRecord);
 router.post('/employees/:id/service-record/previous', addPreviousServiceRecordsRules, handleValidationErrors, employeeController.addPreviousServiceRecord);
 router.put('/employees/:id/service-record/:srId', updateServiceRecordRules, handleValidationErrors, employeeController.updateServiceRecord);
-router.delete('/employees/:id/service-record/:srId', serviceRecordParams, handleValidationErrors, employeeController.deleteServiceRecord);
+// Erroneous/duplicate entries are voided, never physically deleted: the row,
+// its values and the correction trail stay queryable for audit.
+router.post('/employees/:id/service-record/:srId/void', voidServiceRecordRules, handleValidationErrors, employeeController.voidServiceRecord);
+router.delete('/employees/:id/service-record/:srId', serviceRecordParams, handleValidationErrors, (req, res) => {
+  res.status(405).json({ error: 'Service records cannot be deleted. Void the entry instead.' });
+});
 router.get('/settings/retirement', requireSession, handleValidationErrors, retirementSettingsController.getRetirementSettings);
 router.put('/settings/retirement', requireSession, handleValidationErrors, retirementSettingsController.updateRetirementSettings);
 

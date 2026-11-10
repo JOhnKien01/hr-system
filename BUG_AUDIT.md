@@ -39,7 +39,7 @@
 | 22 | 🟡 | ~~Frontend crashes when `VITE_API_URL` is unset~~ **✅ Fixed 2026-11-09** | `frontend/src/api/apiBase.js` |
 | 23 | 🟡 | ~~Migration instructions wrong; required migration undocumented~~ **✅ Fixed 2026-11-09** | `README.md`, `AGENTS.md` |
 | 24 | 🟡 | ~~Soft delete can orphan an archived record~~ **✅ Fixed 2026-11-09** | `controllers/employeeController.js` |
-| 25 | 🟡 | "Append-only" service history is editable/deletable | `controllers/employeeController.js` |
+| 25 | 🟡 | ~~"Append-only" service history is editable/deletable~~ **✅ Fixed 2026-11-09 — audited corrections + voiding** | `controllers/employeeController.js`, `migrations/migrate_service_record_corrections.js` |
 | 26 | 🟡 | Lookup writes have no authorization/validation/audit | `controllers/lookupController.js` |
 | 27 | 🟡 | Contract update validation gaps | `middleware/validators.js`, `employeeController.js` |
 | 28 | 🟡 | Unbounded list endpoints | `employeeController.js`, `recordStateController.js` |
@@ -281,7 +281,12 @@ All migrations live in `backend/migrations/` (`ls backend/migrate_*.js` → no m
 ### 25. "Append-only" service history is editable and deletable
 
 Docs (`docs/DATABASE_GUIDE.md`, `docs/SECURITY_RULES.md`, `AGENTS.md`) call `service_record` append-only, but `PUT /employees/:id/service-record/:srId` rewrites dates/designation/salary in place (`controllers/employeeController.js:2348–2400`) and `DELETE …/service-record/:srId` physically removes rows (`:2452+`). Only the Original Appointment flag is protected.
-**Fix:** enforce closure-and-append, or correct the documentation.
+
+**Fix (2026-11-09):** corrections are allowed only as auditable data fixes, and nothing is physically deleted.
+- `PUT` now requires `reason` (5–255 chars), locks the row, rejects a voided entry (409), rejects active-date overlaps when dates change (409), and writes old/new values, reason, session actor and timestamp to the new `service_record_audit` table in the same transaction.
+- `DELETE` answers `405`; the new `POST /employees/:id/service-record/:srId/void` sets `voided_at`/`voided_by`/`void_reason`, audits it, moves the Original Appointment flag to the earliest remaining active row and reopens the latest active entry when the open row was voided.
+- Every ledger read filters `voided_at IS NULL` (current-appointment join, derived step, promotion baseline, history, suspensions, dashboard promotions, mandatory-retirement job), so voided rows never influence current data. Employment changes/promotions/renewals still append through their existing endpoints.
+- Migration `migrations/migrate_service_record_corrections.js` adds the columns + audit table (idempotent). Physical deletes remain only in the employee permanent-purge cascade and suspension mirror cleanup.
 
 ### 26. Lookup writes have no authorization, validation or audit
 
@@ -354,6 +359,7 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 22. ~~**#22** — shared frontend API base URL.~~ **✅ Done 2026-11-09.**
 23. ~~**#23** — correct migration paths and required list.~~ **✅ Done 2026-11-09.**
 24. ~~**#24** — clear `archived_at` on soft delete.~~ **✅ Done 2026-11-09.**
+25. ~~**#25** — auditable service-record corrections + voiding (no physical delete).~~ **✅ Done 2026-11-09.**
 
 ## Fix verification (#13–#24)
 
@@ -373,4 +379,5 @@ Every entry below was checked after the change; "static" means code inspection p
 | 22 | ✅ Fixed | `node --test tests/authApi.test.mjs` 14/14 (imports resolve outside Vite) + frontend build passes |
 | 23 | ✅ Fixed | `node docs/check-docs.mjs` OK; README/AGENTS paths checked against `ls backend/migrations` |
 | 24 | ✅ Fixed | **Static** — SQL inspected (`deleted_at = NOW(), archived_at = NULL`); no automated state-machine test exists |
+| 25 | ✅ Fixed | `node tests/serviceRecordCorrections.test.js` — 6/6 (reason required, audit old/new/actor/reason, voided rejected, overlap rejected, void writes no DELETE). Migration/route/controller also `node --check` clean; frontend build passes. The DB-backed `tests/suspensionSync.test.js` edit path was updated for the required reason but was not run (needs a disposable DB). |
 

@@ -152,6 +152,7 @@ async function retireOne(db, employee, { today, processedAt }) {
          FROM service_record sr
          JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
         WHERE oe.personnel_id = ?
+          AND sr.voided_at IS NULL
           AND sr.date_to IS NULL
         ORDER BY sr.date_from DESC, sr.service_record_id DESC
         LIMIT 1
