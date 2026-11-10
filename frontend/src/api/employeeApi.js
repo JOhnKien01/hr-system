@@ -181,6 +181,24 @@ export async function addPreviousServiceRecord(employeeId, recordData) {
   return response.json();
 }
 
+// GET /employees/:id/service-record/separation — saved end-of-service details
+// ({ separation: {...} | null })
+export async function getServiceRecordSeparation(employeeId) {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/separation`, { credentials: "include" });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// DELETE /employees/:id/service-record/separation — discard saved details
+export async function removeServiceRecordSeparation(employeeId) {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/separation`, {
+    credentials: "include",
+    method: "DELETE",
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 // PUT /employees/:id/service-record/:srId — update one service record entry
 export async function updateServiceRecord(employeeId, srId, recordData) {
   const payload = {

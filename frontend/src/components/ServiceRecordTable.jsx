@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Flag, Ellipsis, Lock, Pencil, Plus, ScrollText, Trash2, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import "../styles/pages/Employees.css";
-import { getDropdownOptions, updateServiceRecord, voidServiceRecord } from "../api/employeeApi";
+import { getDropdownOptions, removeServiceRecordSeparation, updateServiceRecord, voidServiceRecord } from "../api/employeeApi";
 import { formatDisplayDate } from "../utils/date";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import ConfirmDialog from "./ConfirmDialog";
@@ -50,6 +50,12 @@ export default function ServiceRecordTable({
   // Switches the profile to the Suspension Records tab (wired by
   // EmployeeProfile) — offered when a suspension-managed entry is touched.
   onGoToSuspensions,
+  // End-of-service details (display model from utils/separationDetails) —
+  // rendered as the table's concluding row, never as an appointment.
+  separationDetails = null,
+  // Called after the end-of-service details are changed or removed, so the
+  // page can re-read them (the row is not an appointment record).
+  onSeparationChanged,
   // Archived/trashed profiles display the ledger only: no add, edit, delete
   // or selection actions.
   readOnly = false,
@@ -75,6 +81,11 @@ export default function ServiceRecordTable({
   // this dialog explains where to change it instead (the backend rejects
   // direct calls with the same rule).
   const [managedTarget, setManagedTarget] = useState(null);
+  // End-of-service row: its own selection (independent of the appointment
+  // selection used for bulk void) and its own remove confirmation.
+  const [separationSelected, setSeparationSelected] = useState(false);
+  const [separationDeleteOpen, setSeparationDeleteOpen] = useState(false);
+  const [removingSeparation, setRemovingSeparation] = useState(false);
   const contextMenuRef = useRef(null);
 
   // Reliable link, not text matching: the backend exposes
@@ -138,6 +149,18 @@ export default function ServiceRecordTable({
       previous
         ? null
         : { record, x: rect.right - 140, y: rect.bottom + 4 }
+    );
+  };
+
+  // The end-of-service row reuses the same three-dots popup; it carries its
+  // own marker so its menu toggles independently of an appointment's.
+  const openSeparationActionMenu = (event) => {
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    setContextMenu((previous) =>
+      previous?.separation
+        ? null
+        : { separation: true, x: rect.right - 140, y: rect.bottom + 4 }
     );
   };
 
@@ -243,6 +266,24 @@ export default function ServiceRecordTable({
       .map((record) => record.service_record_id);
     const allSelected = deletableIds.length > 0 && deletableIds.every((id) => selectedIds.includes(id));
     setSelectedIds(allSelected ? [] : deletableIds);
+  };
+
+  // ── END-OF-SERVICE ROW ────────────────────────────────────────────────
+  // Removing the details touches only the employee's final separation
+  // information — the appointment records stay untouched.
+  const confirmRemoveSeparation = async () => {
+    setRemovingSeparation(true);
+    try {
+      await removeServiceRecordSeparation(employeeId);
+      setSeparationDeleteOpen(false);
+      setSeparationSelected(false);
+      onSeparationChanged?.();
+    } catch (err) {
+      setSeparationDeleteOpen(false);
+      showError(err.message, { key: "service-record" });
+    } finally {
+      setRemovingSeparation(false);
+    }
   };
 
   const confirmBulkDelete = async () => {
@@ -409,7 +450,10 @@ export default function ServiceRecordTable({
               <button
                 type="button"
                 className="service-bulk-clear"
-                onClick={() => setSelectedIds([])}
+                onClick={() => {
+                  setSelectedIds([]);
+                  setSeparationSelected(false);
+                }}
               >
                 Clear selection
               </button>
@@ -763,6 +807,82 @@ export default function ServiceRecordTable({
                 </tr>
               );
             })}
+
+            {/* End-of-service information: the concluding entry of the
+                Service Record. It is a table row (not an appointment) and
+                never counts, sorts or selects like one. */}
+            {separationDetails?.show ? (
+              <tr className="service-end-of-service-row">
+                <td className="service-select-cell">
+                  <div className="service-select-wrap">
+                    <span className="service-checkbox-wrap">
+                      <input
+                        type="checkbox"
+                        className="service-row-checkbox"
+                        checked={separationSelected}
+                        onChange={() =>
+                          setSeparationSelected((previous) => !previous)
+                        }
+                        disabled={readOnly}
+                        title="Select the end-of-service information"
+                        aria-label="Select end-of-service information"
+                      />
+
+                      {separationSelected && <CheckboxCheckIcon />}
+                    </span>
+                  </div>
+                </td>
+
+                <td colSpan={8} className="service-end-of-service-cell">
+                  <div className="service-end-of-service">
+                    <div className="service-end-of-service-title">
+                      END-OF-SERVICE INFORMATION
+                    </div>
+
+                    <div className="service-end-of-service-fields">
+                      {separationDetails.date ? (
+                        <div className="service-end-of-service-field">
+                          <span className="service-end-of-service-label">
+                            Separation Date
+                          </span>
+                          <span className="service-end-of-service-value">
+                            {formatDisplayDate(separationDetails.date)}
+                          </span>
+                        </div>
+                      ) : null}
+
+                      {separationDetails.reason ? (
+                        <div className="service-end-of-service-field">
+                          <span className="service-end-of-service-value">
+                            {separationDetails.reason}
+                          </span>
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                </td>
+
+                <td className="service-record-actions">
+                  {readOnly ? null : (
+                    <div className="service-row-actions">
+                      <button
+                        type="button"
+                        className="service-action-menu"
+                        onClick={openSeparationActionMenu}
+                        title="End-of-service actions"
+                        aria-label="End-of-service actions"
+                        aria-haspopup="menu"
+                        aria-expanded={Boolean(
+                          contextMenu && contextMenu.separation,
+                        )}
+                      >
+                        <Ellipsis size={16} />
+                      </button>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ) : null}
           </tbody>
         </table>
 
@@ -786,46 +906,92 @@ export default function ServiceRecordTable({
             onClick={(event) => event.stopPropagation()}
             onContextMenu={(event) => event.preventDefault()}
           >
-            <button
-              type="button"
-              onClick={() => {
-                if (isSuspensionManaged(contextMenu.record)) {
-                  setManagedTarget(contextMenu.record);
-                } else {
-                  startEdit(contextMenu.record);
-                }
-                setContextMenu(null);
-              }}
-            >
-              <span className="context-menu-icon">
-                <Pencil size={15} />
-              </span>
-              <span>Edit</span>
-            </button>
-            <div className="context-menu-divider" />
-            <button
-              type="button"
-              className="context-delete"
-              disabled={
-                contextMenu.record.service_record_id === protectedRecordId
-              }
-              onClick={() => {
-                if (isSuspensionManaged(contextMenu.record)) {
-                  setManagedTarget(contextMenu.record);
-                } else {
-                  setDeleteTarget(contextMenu.record);
-                }
-                setContextMenu(null);
-              }}
-            >
-              <span className="context-menu-icon">
-                <Trash2 size={15} />
-              </span>
-              <span>Void</span>
-            </button>
+            {contextMenu.separation ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenu(null);
+                    onAdd?.();
+                  }}
+                >
+                  <span className="context-menu-icon">
+                    <Pencil size={15} />
+                  </span>
+                  <span>Edit</span>
+                </button>
+                <div className="context-menu-divider" />
+                <button
+                  type="button"
+                  className="context-delete"
+                  onClick={() => {
+                    setContextMenu(null);
+                    setSeparationDeleteOpen(true);
+                  }}
+                >
+                  <span className="context-menu-icon">
+                    <Trash2 size={15} />
+                  </span>
+                  <span>Delete</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isSuspensionManaged(contextMenu.record)) {
+                      setManagedTarget(contextMenu.record);
+                    } else {
+                      startEdit(contextMenu.record);
+                    }
+                    setContextMenu(null);
+                  }}
+                >
+                  <span className="context-menu-icon">
+                    <Pencil size={15} />
+                  </span>
+                  <span>Edit</span>
+                </button>
+                <div className="context-menu-divider" />
+                <button
+                  type="button"
+                  className="context-delete"
+                  disabled={
+                    contextMenu.record.service_record_id === protectedRecordId
+                  }
+                  onClick={() => {
+                    if (isSuspensionManaged(contextMenu.record)) {
+                      setManagedTarget(contextMenu.record);
+                    } else {
+                      setDeleteTarget(contextMenu.record);
+                    }
+                    setContextMenu(null);
+                  }}
+                >
+                  <span className="context-menu-icon">
+                    <Trash2 size={15} />
+                  </span>
+                  <span>Void</span>
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={separationDeleteOpen}
+        title="Remove the end-of-service information?"
+        message="This removes the employee's final separation details (date and reason). The appointment records are not affected."
+        confirmLabel="Remove"
+        cancelLabel="Cancel"
+        icon={Trash2}
+        danger
+        busy={removingSeparation}
+        onConfirm={confirmRemoveSeparation}
+        onCancel={() => setSeparationDeleteOpen(false)}
+      />
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
