@@ -41,11 +41,12 @@ Permission checks are structural: guard presence in `routes/*.js`, per-user pass
 - 🔴 Parameterized queries only — `mysql2` placeholders everywhere; no concatenation of user input into SQL.
 - 🔴 Destructive operations (`resetData.js`, TRUNCATE/DROP/broad DELETE) require explicit user authorization and live behind permission rules (see below). Soft-delete lifecycle precedes any hard delete.
 - Transactions with rollback for multi-write operations; row locks (`FOR UPDATE`) for resource contention (plantilla occupancy).
+- Service history is tamper-evident: `PUT` corrections require a `reason` and write old/new values + actor + timestamp to `service_record_audit`; erroneous/duplicate entries are voided (`voided_at`), and `DELETE` answers 405. Employment changes use the append/promotion endpoints, not the correction path.
 - Migrations are idempotent scripts, additive by default; destructive migrations only with approval (precedent: `migrate_remove_export_logs.js`).
 
 ## Common security pitfalls in this codebase
 
-1. Copying the two controllers that leak `err.message` in 500 bodies (`notificationController`, `activityLogController`) into new code — use the `{error}` convention.
+1. Echoing `err.message` from an arbitrary error into a response — controllers log `formatError(err)` and return a stable `{error}` message (only explicit-status/tagged errors carry their own text).
 2. Reusing one shared per-IP rate limiter for a new credential route — the LAN shares one public IP; size buckets per route, or per user for passcode endpoints.
 3. Trusting the browser: the security passcode and confirmations are UX and rate-limiting aids; the server must re-check anything critical (the certificate-delete pattern is the model).
 4. Building reset/change links without `utils/appUrl.js` — its allow-list is what stops attacker-supplied origins.

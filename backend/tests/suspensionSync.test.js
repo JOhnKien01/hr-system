@@ -255,7 +255,8 @@ async function test(name, fn) {
       const res = await call(updateServiceRecord,
         { id: String(personnelId), srId: String(baseline.insertId) },
         { date_from: '2020-01-01', date_to: null, designation: 'Senior Clerk', salary: 32000,
-          station: 'Main Office', leave_without_pay: 'None', separation_cause: null });
+          station: 'Main Office', leave_without_pay: 'None', separation_cause: null,
+          reason: 'Corrected designation from the appointment paper' });
       assert.strictEqual(res.statusCode, 200, `got ${res.statusCode}: ${JSON.stringify(res.body)}`);
     });
 

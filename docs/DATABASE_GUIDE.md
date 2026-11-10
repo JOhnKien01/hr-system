@@ -27,7 +27,8 @@ Legend: FK = `FOREIGN KEY`; U = `UNIQUE`. The `users`, `audit_log`, `system_log`
 | `contract_employment` | Contract employment (COS/JO) per employee | FK → personnel; type FK → `contract_employment_types` |
 | `contract_information` | Legacy/current contract period details | FK → contract employment |
 | `contract_service_record` | **Append-only** contract periods (created by `migrate_contract_service_record.js`, backfilled from `contract_information`) | FK → contract_employment **ON DELETE CASCADE**; FK → contract_employment_types |
-| `service_record` | Append-only service history (appointments, promotions, step-ups, mirrored suspension rows) | `separation_cause` closes a row; earliest row protected from delete |
+| `service_record` | Service history (appointments, promotions, step-ups, mirrored suspension rows) | `separation_cause` closes a row; `voided_at`/`voided_by`/`void_reason` mark an erroneous entry (NULL = active); earliest row protected from voiding |
+| `service_record_audit` | Immutable correction/void trail (created by `migrate_service_record_corrections.js`) | `action` (`corrected`/`voided`), `old_values`/`new_values` JSON, `reason`, `performed_by`, `performed_at`; indexes on record, personnel and time |
 | `contact_information` | Per-personnel contact rows | FK → personnel |
 | `personnel_eligibility` | Civil-service eligibility entries | FK → personnel |
 | `personnel_suspension` | Suspensions (with mirrored service-record rows) | FK → personnel |
@@ -73,7 +74,7 @@ hr_maintenance_execution_details >── hr_maintenance_executions (CASCADE), pe
 
 ## Historical record handling (Critical)
 
-- Service records, contract periods, audit/system logs and certificate history are **append-only**: promotions/step-ups/suspensions *close* the previous record (set `separation_cause` + `date_to`) and append a new row. Never UPDATE the identity/period history of a closed business record, and never hard-DELETE closed history.
+- Service records, contract periods, audit/system logs and certificate history are **append-only** for employment events: promotions/step-ups/suspensions *close* the previous record (set `separation_cause` + `date_to`) and append a new row. Never hard-DELETE service history through the API. An erroneous or duplicate service-record entry is **voided** (`voided_at`/`voided_by`/`void_reason`) via `POST /api/employees/:id/service-record/:srId/void`; the DELETE route answers 405. A data correction is allowed through `PUT` only with a required `reason`, and writes the old/new values, actor and timestamp into `service_record_audit`; active-record date overlaps are rejected (409). Physical deletes remain only in the employee permanent-purge cascade and the suspension mirror cleanup.
 - Delete semantics are layered: `archived_at` → `trashed_at` → hard purge (`recordStateController`). The direct soft delete (`DELETE /employees/:id`) sets `deleted_at` and clears `archived_at`, so an archived record still appears in the Trash list (`archived_at IS NULL`) instead of matching neither list. Purge is a real DELETE (FK-safe child-first); only users with explicit confirmation reach it, and certificate deletes additionally re-verify the account password (`verifySessionPassword`).
 - Notifications are never deleted by users: archiving sets `user_notifications.archived_at` for that recipient only; the shared `notifications` row and every other recipient's state are untouched. `notifications.is_read`/`read_at` are legacy (unused) — read state now lives in `user_notifications.read_at`.
 
