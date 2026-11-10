@@ -1,6 +1,7 @@
 const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
 const { actionMethod, actionSeverity } = require('../utils/auditLogger');
+const { resolveAuditActor } = require('../utils/auditActor');
 
 const log = createLogger('activity');
 
@@ -9,6 +10,17 @@ function sanitizeScope(body) {
   const scope = String(body?.scope || '').trim().toLowerCase();
   if (['all', 'older_than', 'before'].includes(scope)) return scope;
   return null;
+}
+
+// `before` reaches SQL as a DATE comparison; only a real calendar date in
+// YYYY-MM-DD form is accepted (an arbitrary string surfaces a MySQL error).
+function normalizeBeforeDate(value) {
+  const text = String(value || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const date = new Date(`${text}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  // Reject 2026-02-31, which Date would roll into March.
+  return date.toISOString().slice(0, 10) === text ? text : null;
 }
 
 function scopeSummary(payload) {
@@ -158,32 +170,39 @@ exports.getActivityLogs = async (req, res) => {
     res.json({ events });
   } catch (err) {
     log.error('list_activity_logs_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the history request. Please try again.' });
   }
 };
 
-// POST /system-logs — lets the client record events the backend can't see on
-// its own (e.g. a login that bypasses the API, like the current mock auth).
-// Body: { action, description? } — actor comes from the X-Actor header.
+// Client-reported events are limited to what the server cannot observe itself.
+// Attribution always comes from the session, never from the request — otherwise
+// any signed-in caller could write arbitrary history entries in someone else's
+// name. A new client event needs an explicit entry here (and a reason why the
+// backend cannot log it directly).
+const CLIENT_REPORTED_ACTIONS = new Set(['user logged in']);
+
+// POST /system-logs — records one of the allow-listed client events above.
+// Body: { action, description? }; the actor is the signed-in user.
 exports.createSystemLog = async (req, res) => {
   try {
     const { action, description } = req.body || {};
-    if (!action || !String(action).trim()) {
+    const actionText = String(action || '').trim();
+    if (!actionText) {
       return res.status(400).json({ error: 'action is required' });
     }
-    const actor =
-      (req.user && (req.user.name || [req.user.first_name, req.user.last_name].filter(Boolean).join(' ') || req.user.email)) ||
-      req.headers['x-actor'] ||
-      'System';
+    if (!CLIENT_REPORTED_ACTIONS.has(actionText.toLowerCase())) {
+      return res.status(400).json({ error: 'This event cannot be recorded by the client.' });
+    }
+    const actor = resolveAuditActor(req.user);
     const [result] = await pool.query(
       'INSERT INTO system_log (performed_by, action, description) VALUES (?, ?, ?)',
-      [String(actor).slice(0, 150), String(action).slice(0, 100), String(description || '').slice(0, 255)]
+      [actor, actionText.slice(0, 100), String(description || '').slice(0, 255)]
     );
-    log.info('create_system_log', { systemLogId: result.insertId, action, actor });
+    log.info('create_system_log', { systemLogId: result.insertId, action: actionText, actor });
     res.status(201).json({ message: 'System log recorded', systemLogId: result.insertId });
   } catch (err) {
     log.error('create_system_log_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the history request. Please try again.' });
   }
 };
 
@@ -241,8 +260,8 @@ exports.previewHistoryCleanup = async (req, res) => {
       });
       summary = count === 0 ? 'No matching history logs' : `Logs older than ${days} days`;
     } else if (scope === 'before') {
-      const before = String(req.body?.before || '').trim();
-      if (!before) return res.status(400).json({ error: 'before date is required' });
+      const before = normalizeBeforeDate(req.body?.before);
+      if (!before) return res.status(400).json({ error: 'Enter a valid before date (YYYY-MM-DD).' });
       const [a] = await pool.query(
         'SELECT COUNT(*) AS c FROM audit_log WHERE DATE(created_at) < ?',
         [before]
@@ -274,7 +293,7 @@ exports.previewHistoryCleanup = async (req, res) => {
     });
   } catch (err) {
     log.error('preview_history_cleanup_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the history request. Please try again.' });
   }
 };
 
@@ -284,43 +303,36 @@ exports.purgeHistory = async (req, res) => {
     const scope = sanitizeScope(req.body);
     if (!scope) return res.status(400).json({ error: 'Invalid scope' });
 
-    let purged = 0;
-    const actor = req.headers['x-actor'] || 'System';
-
-    if (scope === 'all') {
-      const [r1] = await pool.query('DELETE FROM audit_log');
-      const [r2] = await pool.query('DELETE FROM system_log');
-      purged = (r1.affectedRows || 0) + (r2.affectedRows || 0);
-    } else if (scope === 'older_than') {
+    // Validate every scope BEFORE opening the transaction.
+    let whereClause = '';
+    let whereParams = [];
+    if (scope === 'older_than') {
       const days = Number(req.body?.days);
       if (!Number.isInteger(days) || days < 1) {
         return res.status(400).json({ error: 'days must be >= 1' });
       }
-      const [r1] = await pool.query(
-        'DELETE FROM audit_log WHERE created_at < (NOW() - INTERVAL ? DAY)',
-        [days]
-      );
-      const [r2] = await pool.query(
-        'DELETE FROM system_log WHERE created_at < (NOW() - INTERVAL ? DAY)',
-        [days]
-      );
-      purged = (r1.affectedRows || 0) + (r2.affectedRows || 0);
+      whereClause = 'WHERE created_at < (NOW() - INTERVAL ? DAY)';
+      whereParams = [days];
     } else if (scope === 'before') {
-      const before = String(req.body?.before || '').trim();
-      if (!before) return res.status(400).json({ error: 'before date is required' });
-      const [r1] = await pool.query(
-        'DELETE FROM audit_log WHERE DATE(created_at) < ?',
-        [before]
-      );
-      const [r2] = await pool.query(
-        'DELETE FROM system_log WHERE DATE(created_at) < ?',
-        [before]
-      );
-      purged = (r1.affectedRows || 0) + (r2.affectedRows || 0);
+      const before = normalizeBeforeDate(req.body?.before);
+      if (!before) return res.status(400).json({ error: 'Enter a valid before date (YYYY-MM-DD).' });
+      whereClause = 'WHERE DATE(created_at) < ?';
+      whereParams = [before];
     }
 
+    const actor = resolveAuditActor(req.user);
+    let purged = 0;
+
+    // Both deletes and the cleanup record commit together: the old version
+    // could delete audit_log and then fail on system_log, leaving a partial
+    // purge, and wrote the "who cleaned up" row best-effort afterwards.
+    const connection = await pool.getConnection();
     try {
-      await pool.query(
+      await connection.beginTransaction();
+      const [r1] = await connection.query(`DELETE FROM audit_log ${whereClause}`, whereParams);
+      const [r2] = await connection.query(`DELETE FROM system_log ${whereClause}`, whereParams);
+      purged = (r1.affectedRows || 0) + (r2.affectedRows || 0);
+      await connection.query(
         'INSERT INTO system_log (performed_by, action, description) VALUES (?, ?, ?)',
         [
           String(actor).slice(0, 150),
@@ -328,14 +340,18 @@ exports.purgeHistory = async (req, res) => {
           `Deleted ${purged} history log${purged === 1 ? '' : 's'} (${scope})`,
         ]
       );
-    } catch (e) {
-      // best-effort audit
+      await connection.commit();
+    } catch (err) {
+      await connection.rollback();
+      throw err;
+    } finally {
+      connection.release();
     }
 
     log.info('purge_history', { scope, purged, actor });
     res.json({ message: 'History logs cleaned up', purged });
   } catch (err) {
     log.error('purge_history_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not clean up the history logs.' });
   }
 };

@@ -1,4 +1,5 @@
 const express = require('express');
+const { rateLimit } = require('express-rate-limit');
 const router = express.Router();
 const employeeController = require('../controllers/employeeController');
 const retirementSettingsController = require('../controllers/retirementSettingsController');
@@ -12,6 +13,7 @@ const {
   appendServiceRecordRules,
   addPreviousServiceRecordsRules,
   updateServiceRecordRules,
+  voidServiceRecordRules,
   employeeIdParams,
   serviceRecordParams,
   contractServiceRecordParams,
@@ -22,6 +24,20 @@ const {
 } = require('../middleware/validators');
 const recordStateController = require('../controllers/recordStateController');
 const { requireSession } = require('../middleware/auth');
+const { requirePasscodeForDestructiveAction } = require('../middleware/requirePasscode');
+
+// Permanent deletion re-verifies the Security Passcode server-side. A wrong
+// passcode here is a real guess, so these routes share a per-user bucket
+// (coworkers behind one office router share an IP — an IP bucket would let one
+// person's attempts lock out everyone).
+const purgePasscodeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => String(req.user?.id ?? 'anonymous'),
+  message: { error: 'Too many Security Passcode attempts. Please wait 15 minutes and try again.' },
+});
 
 // Every route below serves employee data (names, TINs, emails, phone numbers,
 // service records), so the whole router requires a signed-in session — the
@@ -46,18 +62,35 @@ router.get('/employees/state/trash', recordStateController.getTrashedEmployees);
 router.get('/employees/state/contracts/archived', recordStateController.getArchivedContracts);
 router.get('/employees/state/contracts/trash', recordStateController.getTrashedContracts);
 router.post('/employees/state/trash/preview', recordStateController.previewTrashCleanup);
-// NOTE: The Security Passcode is verified by /api/account/security-passcode/
-// verify before the client calls these purge routes. The passcode itself is
-// not part of the purge payload, so these routes remain session-guarded only.
-router.post('/employees/state/trash/purge-selected', recordStateController.purgeTrashSelected);
-router.post('/employees/state/trash/purge', recordStateController.purgeTrash);
+// Irreversible: the request must carry the signed-in user's Security Passcode
+// (`passcode` in the JSON body). The confirmation dialog's earlier verify call
+// is only immediate feedback — this guard is the actual trust boundary.
+router.post(
+  '/employees/state/trash/purge-selected',
+  purgePasscodeLimiter,
+  requirePasscodeForDestructiveAction,
+  recordStateController.purgeTrashSelected
+);
+router.post(
+  '/employees/state/trash/purge',
+  purgePasscodeLimiter,
+  requirePasscodeForDestructiveAction,
+  recordStateController.purgeTrash
+);
 router.post('/employees/state/trash/restore', recordStateController.restoreTrashBulk);
 router.post('/employees/state/trash', recordStateController.trashEmployeesBulk);
 router.post('/employees/state/archived/restore', recordStateController.restoreArchivedBulk);
 router.post('/employees/:id/archive', employeeIdParams, handleValidationErrors, recordStateController.archiveEmployee);
 router.post('/employees/:id/restore', employeeIdParams, handleValidationErrors, recordStateController.restoreEmployee);
 router.post('/employees/:id/trash', employeeIdParams, handleValidationErrors, recordStateController.trashEmployee);
-router.delete('/employees/:id/permanent', employeeIdParams, handleValidationErrors, recordStateController.purgeEmployee);
+router.delete(
+  '/employees/:id/permanent',
+  purgePasscodeLimiter,
+  requirePasscodeForDestructiveAction,
+  employeeIdParams,
+  handleValidationErrors,
+  recordStateController.purgeEmployee
+);
 
 // Historical profile view for archived / trashed personnel (banner data,
 // plantilla occupancy, and comparison with the current database). Registered
@@ -90,7 +123,12 @@ router.get('/employees/:id/service-record', employeeIdParams, handleValidationEr
 router.post('/employees/:id/service-record', appendServiceRecordRules, handleValidationErrors, employeeController.appendServiceRecord);
 router.post('/employees/:id/service-record/previous', addPreviousServiceRecordsRules, handleValidationErrors, employeeController.addPreviousServiceRecord);
 router.put('/employees/:id/service-record/:srId', updateServiceRecordRules, handleValidationErrors, employeeController.updateServiceRecord);
-router.delete('/employees/:id/service-record/:srId', serviceRecordParams, handleValidationErrors, employeeController.deleteServiceRecord);
+// Erroneous/duplicate entries are voided, never physically deleted: the row,
+// its values and the correction trail stay queryable for audit.
+router.post('/employees/:id/service-record/:srId/void', voidServiceRecordRules, handleValidationErrors, employeeController.voidServiceRecord);
+router.delete('/employees/:id/service-record/:srId', serviceRecordParams, handleValidationErrors, (req, res) => {
+  res.status(405).json({ error: 'Service records cannot be deleted. Void the entry instead.' });
+});
 router.get('/settings/retirement', requireSession, handleValidationErrors, retirementSettingsController.getRetirementSettings);
 router.put('/settings/retirement', requireSession, handleValidationErrors, retirementSettingsController.updateRetirementSettings);
 

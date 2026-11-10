@@ -468,6 +468,13 @@ exports.updateServiceRecordRules = [
   optionalTextRule('station', 'Station / Place of Assignment', NAME_MAX),
   optionalTextRule('place_name', 'Place of assignment', NAME_MAX),
   optionalTextRule('leave_without_pay', 'Leave without pay', 64),
+  // Corrections are auditable: the reason is stored with the before/after
+  // values, the acting account and the timestamp in service_record_audit.
+  body('reason')
+    .trim()
+    .notEmpty().withMessage('A correction reason is required.').bail()
+    .isLength({ max: 255 }).withMessage('Correction reason must be 255 characters or fewer').bail()
+    .isLength({ min: 5 }).withMessage('Correction reason must be at least 5 characters'),
   isoDateRule('separation_date', 'separation date'),
   optionalTextRule('separation_cause', 'Separation cause', NAME_MAX),
   // Marking this entry as the Original Appointment moves the flag onto it.
@@ -548,6 +555,16 @@ exports.removeSuspensionRules = [
 
 // DELETE /employees/:id and GET /employees/:id & /:id/service-record
 exports.employeeIdParams = employeeIdParams;
+// POST /employees/:id/service-record/:srId/void
+exports.voidServiceRecordRules = [
+  ...serviceRecordParams,
+  body('reason')
+    .trim()
+    .notEmpty().withMessage('A void reason is required.').bail()
+    .isLength({ max: 255 }).withMessage('Void reason must be 255 characters or fewer').bail()
+    .isLength({ min: 5 }).withMessage('Void reason must be at least 5 characters'),
+];
+
 exports.serviceRecordParams = serviceRecordParams;
 exports.contractServiceRecordParams = contractServiceRecordParams;
 exports.suspensionParams = suspensionParams;
