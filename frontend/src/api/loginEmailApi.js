@@ -1,4 +1,5 @@
 import { apiFetch } from "../utils/logger";
+import API_URL from "./apiBase.js";
 
 // Login-email-change API — SEPARATE from the ordinary profile API on purpose.
 // The login email is an authentication identity, not a profile field, so it
@@ -17,7 +18,7 @@ import { apiFetch } from "../utils/logger";
 // change (via the emailed link the backend sends). The full contract and the
 // backend behaviour still required are documented in
 // docs/login-email-change-contract.md.
-const API_URL = import.meta.env.VITE_API_URL?.trim();
+
 
 const REQUEST_EMAIL_CHANGE_URL = `${API_URL}/account/request-email-change`;
 

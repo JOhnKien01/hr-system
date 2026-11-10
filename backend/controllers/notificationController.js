@@ -23,6 +23,22 @@ function parseDateFilter(req) {
   return { dateFilter: filter, dateFrom: from, dateTo: to };
 }
 
+// Pagination comes straight from the query string, so it is bounded here:
+// a missing/invalid value falls back to the default, and a valid one is
+// clamped (limit 1–200, offset ≥ 0) instead of reaching the SQL LIMIT/OFFSET.
+const DEFAULT_NOTIFICATION_LIMIT = 100;
+const MAX_NOTIFICATION_LIMIT = 200;
+
+function parsePagination(query) {
+  const rawLimit = Number(query.limit);
+  const rawOffset = Number(query.offset);
+  const limit = Number.isInteger(rawLimit)
+    ? Math.min(Math.max(rawLimit, 1), MAX_NOTIFICATION_LIMIT)
+    : DEFAULT_NOTIFICATION_LIMIT;
+  const offset = Number.isInteger(rawOffset) && rawOffset > 0 ? rawOffset : 0;
+  return { limit, offset };
+}
+
 // Path parameters are validated here with an inline check (this router does
 // not mount the express-validator chain): a notification id is a positive int.
 // Anything else is a client error, never a query.
@@ -36,8 +52,7 @@ function parseNotificationId(raw) {
 
 exports.getAllNotifications = async (req, res) => {
   try {
-    const limit = parseInt(req.query.limit) || 100;
-    const offset = parseInt(req.query.offset) || 0;
+    const { limit, offset } = parsePagination(req.query);
     const unreadOnly = req.query.unreadOnly === 'true' || req.query.filter === 'unread';
     const { dateFilter, dateFrom, dateTo } = parseDateFilter(req);
 
@@ -52,14 +67,13 @@ exports.getAllNotifications = async (req, res) => {
     res.json({ notifications: formatted, counts, success: true });
   } catch (err) {
     log.error('get_all_notifications_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message, success: false });
+    res.status(500).json({ error: 'Could not load or update notifications. Please try again.', success: false });
   }
 };
 
 exports.getArchivedNotificationsList = async (req, res) => {
   try {
-    const limit = parseInt(req.query.limit) || 100;
-    const offset = parseInt(req.query.offset) || 0;
+    const { limit, offset } = parsePagination(req.query);
     const { dateFilter, dateFrom, dateTo } = parseDateFilter(req);
 
     const notifications = await getArchivedNotifications({
@@ -71,7 +85,7 @@ exports.getArchivedNotificationsList = async (req, res) => {
     res.json({ notifications: notifications.map(formatNotification), counts, success: true });
   } catch (err) {
     log.error('get_archived_notifications_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message, success: false });
+    res.status(500).json({ error: 'Could not load or update notifications. Please try again.', success: false });
   }
 };
 
@@ -88,7 +102,7 @@ exports.getUnreadNotificationCount = async (req, res) => {
     });
   } catch (err) {
     log.error('get_unread_count_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message, success: false });
+    res.status(500).json({ error: 'Could not load or update notifications. Please try again.', success: false });
   }
 };
 
@@ -110,7 +124,7 @@ async function handleNotificationAction(req, res, action, successMessage) {
     res.json({ success: true, message: successMessage });
   } catch (err) {
     log.error('notification_action_failed', { error: formatError(err), notificationId: id });
-    res.status(500).json({ error: err.message, success: false });
+    res.status(500).json({ error: 'Could not load or update notifications. Please try again.', success: false });
   }
 }
 
@@ -134,18 +148,21 @@ exports.markAllNotificationsAsRead = async (req, res) => {
     res.json({ success: true, message: 'All notifications marked as read' });
   } catch (err) {
     log.error('mark_all_notifications_read_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message, success: false });
+    res.status(500).json({ error: 'Could not load or update notifications. Please try again.', success: false });
   }
 };
 
 exports.triggerMaintenance = async (req, res) => {
   try {
     const hrMaintenanceService = require('../services/hrMaintenanceService');
-    const result = await hrMaintenanceService.runAllChecks({ triggeredBy: req.user?.username || 'manual' });
+    // Record who ran it: `req.user.username` never existed, so the execution
+    // row used to always say "manual".
+    const triggeredBy = req.user?.name || req.user?.email || 'manual';
+    const result = await hrMaintenanceService.runAllChecks({ triggeredBy });
     res.json({ success: true, result });
   } catch (err) {
     log.error('trigger_maintenance_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message, success: false });
+    res.status(500).json({ error: 'Could not load or update notifications. Please try again.', success: false });
   }
 };
 

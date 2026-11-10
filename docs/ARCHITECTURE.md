@@ -22,7 +22,7 @@ Vite dev server (5173, host: true) ──proxy /api──▶ Express 5 API (:500
 
 ## Frontend/backend communication
 
-- Every call uses `apiFetch` (`frontend/src/utils/logger.js`): forces `credentials: 'include'`, adds `X-Request-Id` and, on mutations, `X-Actor` (actor email from localStorage, set at sign-in) for the audit trail. `fetchWithTimeout` adds a 20 s abort.
+- Every call uses `apiFetch` (`frontend/src/utils/logger.js`): forces `credentials: 'include'`, adds `X-Request-Id` and, on mutations, `X-Actor` (actor email from localStorage, set at sign-in). `X-Actor` is legacy transport only — the backend derives audit attribution from the session and ignores the header. `fetchWithTimeout` adds a 20 s abort.
 - Auth state is the httpOnly session cookie; there is no client token. Guards call `GET /api/auth/me` (`getMe()`) with a 10 s positive cache.
 - Origins: Express CORS accepts localhost/LAN-IP origins on any port plus `CORS_ORIGINS`; reset/email links are built with a LAN-address allow-list (`utils/appUrl.js`).
 

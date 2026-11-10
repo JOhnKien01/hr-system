@@ -1,6 +1,5 @@
 import { apiFetch } from "../utils/logger";
-
-const API_URL = import.meta.env.VITE_API_URL?.trim();
+import API_URL from "./apiBase.js";
 
 // Shared error shape identical to employeeApi's extractError.
 async function extractError(response) {

@@ -14,15 +14,15 @@
 | Auth | `/api/auth` | `register`, `verify-email`, `resend-verification`, `login`, `logout`, `me`, `forgot-password`, `reset-password` — implemented inline in `middleware/auth.js` |
 | Account | `/api/account` | `update-profile`, `preferences` GET/PUT, `change-password`, `request-email-change`, `confirm-email-change` |
 | Passcode | `/api/account` | `security-passcode` GET/POST/PUT, `security-passcode/verify`, `security-settings` |
-| Employees | `/api` | CRUD `/employees`, `/employees/bulk`, contract profile + decision + history + service records, service-record CRUD incl. promotions/step-ups (`POST :id/service-record`), suspensions CRUD |
+| Employees | `/api` | CRUD `/employees`, `/employees/bulk`, contract profile + decision + history + service records, service-record append/promotions (`POST :id/service-record`), audited corrections (`PUT :id/service-record/:srId`, required `reason`), voiding (`POST :id/service-record/:srId/void`; DELETE answers 405), suspensions CRUD |
 | Record state | `/api` | `:id/archive|restore|trash|permanent`, `state/archived`, `state/trash*`, purge/restore bulk endpoints, `:id/historical` |
 | Settings | `/api` | `/settings/retirement` GET/PUT |
 | Lookups | `/api` | `POST/PUT/DELETE /lookups/:key(/:id)`, `POST /lookups/:key/bulk` (keys from `LOOKUP_CONFIG`) |
 | History | `/api` | `GET /activity-logs`, `POST /system-logs`, `activity-logs/preview|purge` |
 | Certificates | `/api` | `GET/POST /employees/:id/certificates`, `GET /certificates/:id/file`, `DELETE /certificates/:id`, `DELETE /employees/:id/certificates` |
-| Notifications | `/api` | list, archived, unread-count (unread + archived), mark-read/unread, archive/restore, mark-all-read, `POST /notifications/maintenance/trigger` — per-user state in `user_notifications`; no permanent delete |
+| Notifications | `/api` | list, archived, unread-count (unread + archived), mark-read/unread, archive/restore, mark-all-read, `POST /notifications/maintenance/trigger` — per-user state in `user_notifications`; no permanent delete. List pagination is clamped server-side (`limit` 1–200, `offset` ≥ 0); the maintenance trigger is ops-only: disabled (404) unless `MAINTENANCE_TRIGGER_TOKEN` is set, and the caller must send it as `X-Maintenance-Token` (never in the URL/body, so it cannot reach access logs) |
 
-(Certificates have their own `express.json({limit:'60mb'})` — abuse-guarded by rate limiting.)
+(Certificate POST parses its own `express.json({limit:'60mb'})`; both certificate DELETE routes parse `100kb` — abuse-guarded by rate limiting.)
 
 ## Handlers, services, utilities
 
@@ -41,17 +41,17 @@
 
 - Passport **session serialization only** (no strategy): `serializeUser` stores `user.id`; `deserializeUser` re-reads `users` and rejects rows that are missing or `status !== 'active'` (server-side session revocation). Login is manual email+bcrypt compare with timing flattening and a generic 401.
 - Guards: `requireSession` via `router.use` on employee/lookup/activity/notification routers; per-route on account/passcode/certificate routes. There is **no role middleware** — `role` stays `'user'`; do not invent `requireAdmin`.
-- Destructive extras: trash purge is session-guarded with client-side passcode confirmation; certificate delete re-verifies the session password server-side (`verifySessionPassword`, `code: 'INCORRECT_PASSWORD'`).
+- Destructive extras: trash purge requires the signed-in user's Security Passcode in the request body and re-verifies it server-side (`middleware/requirePasscode.js` → `utils/passcodeGuard.js`) behind a per-user limiter, so a direct `curl` with the session cookie cannot delete anything; both certificate deletions re-verify the session password server-side (`verifySessionPassword`, `code: 'INCORRECT_PASSWORD'`); the clear-all route additionally requires the typed confirmation word `DELETE`, and returns 400 before touching rows when either is missing.
 
 ## Rate limiting
 
-Per-route `express-rate-limit` instances (no global limiter): login 10 / register 20 / forgot 10 / resend 15 per 15 min per IP; email change 10; certificate delete 10; passcode verify 20 & change 10 **per user** (`keyGenerator: req.user.id` — LAN shares one public IP). New credential endpoints follow this exact pattern; DB-side backstops (PIN attempt cap, resend cooldown, token TTL) complement it.
+Per-route `express-rate-limit` instances (no global limiter): login 10 / register 20 / forgot 10 / resend 15 / verify-email 30 per 15 min per IP; email change 10; certificate delete 10; passcode verify 20, change 10 and destructive purge 20 **per user** (`keyGenerator: req.user.id` — LAN shares one public IP). New credential endpoints follow this exact pattern; DB-side backstops (PIN attempt cap, resend cooldown, token TTL) complement it. Passcode verify and change both share a DB-backed lockout: 20 failed attempts lock the user for 15 min (`security_passcode_locked_until`); while locked, both return 423 with `lockedUntil`/`remainingSeconds` without counting or extending, and success resets the counter. Both verify and change record a failed attempt through the atomic `recordFailedAttempt` (`utils/passcodeLockout.js`): increment and lockout threshold in one UPDATE, read back for the response, so concurrency cannot lose attempts. The purge guard shares that counter and lockout (`utils/passcodeLockout.js`), so wrong passcodes on a delete count exactly like wrong passcodes on the lock screen.
 
 ## Input validation and error handling conventions
 
 - Chain validators per route then `handleValidationErrors`. Failures → 400 `{error, fields}`; field messages come from the chain rules. Inline validation in auth/account/certificate routes keeps the same response shape.
 - Errors: `{error}` body; tagged errors (`PlantillaConflictError`, `DuplicateTinError`) → 409. Transactions with rollback for multi-write ops. Never throw after headers sent; the global `errorHandler` answers escaped exceptions.
-- **Known inconsistency (don't copy):** `notificationController.js` and `activityLogController.js` return `err.message` in their 500 bodies and a `success` flag; `accountRoutes.js` returns plain `{message}` 200s; email-change confirm returns inline HTML. New code uses the `{error}` convention.
+- 500 responses never echo `err.message` from arbitrary errors: controllers log `formatError(err)` and return a stable, generic `{error}` message. An error's own message is surfaced only when the code set an explicit `status`/known error type (`PlantillaConflictError`, `DuplicateTinError`, tagged HTTP errors). Bulk import reports a per-row message through the same allow-list (`safeBulkRowMessage`). `accountRoutes.js` still returns plain `{message}` 200s and email-change confirm returns inline HTML — new code uses the `{error}` convention.
 
 ## Field casing (read before touching an API contract)
 
@@ -59,8 +59,13 @@ Backend writes/persists snake_case personnel fields. **[Partially verified]** An
 
 ## Implementation constraints and conventions
 
-- Log through `createLogger(name)`; never log parameter values or secrets (logger redacts a fixed key pattern; queries log only the parameter count).
+- Log through `createLogger(name)`; never log parameter values or secrets (logger redacts a fixed key pattern; queries log only the parameter count). `middleware/requestLogger.js` masks the values of `token`, `key`, `secret`, `password`, `passcode` and `code` query parameters in both the start line and the finished-request path, because secrets (e.g. the email-change token) travel in URLs.
+- Certificate files: delete the DB rows **before** unlinking stored files (a failed unlink is a logged orphan; a rollback must never lose a document). Stored names are `sha256(key)`-derived, never sanitised, and `request_key` lookups are scoped by `personnel_id` (cross-employee replay → 409 `REQUEST_KEY_CONFLICT`).
+- Registration is **enumeration-visible by design**: `/api/auth/register` differentiates unknown (201), pending (200/503) and active/verified (409) addresses. `SECURITY_RULES.md` documents this trade-off; do not claim the endpoint hides account existence. Password reset remains uniform.
+- Audit attribution: always `resolveAuditActor(req.user)` from `utils/auditActor.js`; never read `X-Actor` for `audit_log.performed_by` / `system_log.performed_by`. `POST /api/system-logs` is restricted to `CLIENT_REPORTED_ACTIONS` (currently only `user logged in`) — add an entry only when the backend cannot log the event itself.
+- Password writes revoke sessions: `/api/account/change-password` calls `destroyUserSessions(req.user.id, { exceptSessionId: req.sessionID })` and `/api/auth/reset-password` calls it without an exception. `utils/sessionStore.js` matches `hris_sessions` rows on `session.passport.user` (no `user_id` column exists) and skips malformed JSON. Any future credential rotation must do the same.
 - Mail is opt-in: `utils/mailer.js` returns `{sent:false, reason:'not_configured'}` without credentials; verification PINs/tokens are sha256-hashed, single-use, and TTL-limited (PIN 10 min; reset link 1 h).
+- `/api/auth/register` on an address that is still pending (`pending_verification` / unverified) is a **refresh**, not a no-op: it issues a new PIN and replaces `password_hash` in the same UPDATE (rate limits answer 429 before anything is written). Never restore the old behavior of keeping the stored password — that hash predates proof of inbox ownership. `registerForAddress` is exported for `tests/pendingRegistrationPassword.test.js`.
 - `pending_email_changes`, `users`, `audit_log`, `system_log` have no in-repo migration — verify live columns before extending them.
 - Dead code (do not rely on / do not extend): `controllers/authsController.js`, unrouted `deleteSuspension` export.
 

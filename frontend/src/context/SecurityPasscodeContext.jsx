@@ -31,6 +31,10 @@ export function SecurityPasscodeProvider({ children }) {
   const [hasPasscode, setHasPasscode] = useState(false);
   const [registrationPending, setRegistrationPending] = useState(false);
   const [locked, setLocked] = useState(true);
+  // Server-side lockout expiration (ISO string) or null. Kept in memory only:
+  // on mount it is reloaded from the server state, so a refresh keeps the
+  // countdown honest without a frontend-only timer.
+  const [lockoutUntil, setLockoutUntil] = useState(null);
   const [automaticLockEnabled, setAutomaticLockEnabled] = useState(true);
   const [automaticLockMinutes, setAutomaticLockMinutesState] = useState(DEFAULT_AUTO_LOCK_MINUTES);
   const lockRef = useRef(null);
@@ -43,6 +47,8 @@ export function SecurityPasscodeProvider({ children }) {
         ? Number(state.automaticLockMinutes)
         : DEFAULT_AUTO_LOCK_MINUTES,
     );
+    const until = state?.lockedUntil ? new Date(state.lockedUntil) : null;
+    setLockoutUntil(until && until.getTime() > Date.now() ? until.toISOString() : null);
     setRegistrationPending(false);
     setLocked(true);
     setLoadError("");
@@ -103,23 +109,57 @@ export function SecurityPasscodeProvider({ children }) {
     setLocked(false);
   }, []);
 
+  const verifyingRef = useRef(false);
+
   const unlock = useCallback(async (value) => {
+    // One verification at a time — a second caller gets an immediate,
+    // non-counted answer instead of a second server request.
+    if (verifyingRef.current) {
+      return { ok: false, message: "Verification already in progress. Please wait." };
+    }
+    verifyingRef.current = true;
     try {
       const result = await verifySecurityPasscode(value);
-      if (!result.ok) return result;
+      if (!result.ok) {
+        if (result.locked) setLockoutUntil(result.lockedUntil || null);
+        return result;
+      }
       setLocked(false);
       return { ok: true };
     } catch (err) {
       return { ok: false, message: err?.message || "Could not verify the Security Passcode." };
+    } finally {
+      verifyingRef.current = false;
     }
   }, []);
 
-  // Boolean check for confirmation dialogs (permanent delete, cleanup).
-  // A wrong passcode resolves false; a server/network problem throws so the
-  // dialog can show the actual reason instead of "incorrect".
+  // Re-checks the server lockout (e.g. when the local countdown hits zero)
+  // instead of trusting the frontend timer alone. Returns true if the
+  // account is still locked, now with the server's own expiration.
+  const refreshLockout = useCallback(async () => {
+    try {
+      const state = await getSecurityPasscodeState();
+      const until = state?.lockedUntil ? new Date(state.lockedUntil) : null;
+      const stillLocked = Boolean(until && until.getTime() > Date.now());
+      setLockoutUntil(stillLocked ? until.toISOString() : null);
+      return stillLocked;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  // Verification for confirmation dialogs (permanent delete, cleanup). The
+  // whole result is returned — not just a boolean — so a dialog can show the
+  // remaining lockout instead of misreporting a locked account as "incorrect".
+  // A server/network problem throws so the dialog can show the actual reason.
   const verifyPasscode = useCallback(async (value) => {
     const result = await verifySecurityPasscode(value);
-    return result.ok;
+    if (result.locked) setLockoutUntil(result.lockedUntil || null);
+    return {
+      ok: Boolean(result.ok),
+      locked: Boolean(result.locked),
+      lockedUntil: result.lockedUntil || null,
+    };
   }, []);
 
   const lock = useCallback(() => setLocked(true), []);
@@ -218,6 +258,8 @@ export function SecurityPasscodeProvider({ children }) {
     loadError,
     hasPasscode,
     locked,
+    lockoutUntil,
+    refreshLockout,
     automaticLockEnabled,
     automaticLockMinutes,
     saveAutomaticLockSettings,
@@ -234,6 +276,8 @@ export function SecurityPasscodeProvider({ children }) {
     loadError,
     hasPasscode,
     locked,
+    lockoutUntil,
+    refreshLockout,
     automaticLockEnabled,
     automaticLockMinutes,
     saveAutomaticLockSettings,

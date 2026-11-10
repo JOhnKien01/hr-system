@@ -54,3 +54,12 @@ export function validateSecurityPasscodeConfirmation(value, confirmation) {
   }
   return "";
 }
+
+// "14:59" — the remaining lockout time as minutes:seconds (always zero-padded
+// seconds; minutes are total minutes, so 15:00 reads plainly).
+export function formatLockoutCountdown(totalSeconds) {
+  const seconds = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return `${minutes}:${String(rest).padStart(2, "0")}`;
+}

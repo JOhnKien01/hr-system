@@ -95,9 +95,15 @@ const TABS = [
 // ===============================================
 // COLUMNS — mirrors the Archive employee table,
 // plus a Date Trashed column via the variant.
+// Same order as the Employees page: name first.
 // ===============================================
 
 const trashColumns = [
+  {
+    key: "full_name",
+    label: "Employee Name",
+    sortable: true,
+  },
   {
     key: "plantilla_item_no",
     label: "Plantilla Item Number",
@@ -106,11 +112,6 @@ const trashColumns = [
   {
     key: "position_title",
     label: "Position Title",
-    sortable: true,
-  },
-  {
-    key: "full_name",
-    label: "Full Name",
     sortable: true,
   },
   {
@@ -505,13 +506,14 @@ export default function TrashBin() {
 
   // Bulk delete is gated by the Security Passcode, which the dialog verifies
   // against the server before this request runs.
-  const confirmBulkPurge = async () => {
+  const confirmBulkPurge = async (passcode) => {
     const ids = Array.from(isEmployeeTab ? selectedIds : selectedContractIds);
     if (!ids.length) return;
 
     setBatchPurging(true);
     try {
-      const result = await purgeTrashSelected(ids);
+      // The passcode is re-verified by the server before it deletes anything.
+      const result = await purgeTrashSelected(ids, passcode);
       if (isEmployeeTab) setSelectedIds(new Set());
       else setSelectedContractIds(new Set());
       setShowBulkPurgeDialog(false);
@@ -521,7 +523,9 @@ export default function TrashBin() {
         { key: "trash-purge" },
       );
     } catch (err) {
-      if (err?.status === 400 || err?.status === 401) throw err;
+      // 400/401/423 are actionable answers the dialog renders in place (bad or
+      // missing passcode, or a lockout); anything else becomes a toast.
+      if (err?.status === 400 || err?.status === 401 || err?.status === 423) throw err;
       const message = "Could not permanently delete the selected records. Please try again.";
       showError(message, { key: "trash-purge" });
       throw new Error(message, { cause: err });
@@ -552,12 +556,13 @@ export default function TrashBin() {
 
   // ── PURGE — Trash → gone forever. The Security Passcode is verified on the
   // server before this request; the server performs the delete. ──
-  const confirmPurge = async () => {
+  const confirmPurge = async (passcode) => {
     if (!recordToPurge) return;
     setPurging(true);
 
     try {
-      await purgeEmployee(recordToPurge.employee_id);
+      // The passcode is re-verified by the server before it deletes anything.
+      await purgeEmployee(recordToPurge.employee_id, passcode);
 
       // Refresh both lists from server for consistent state.
       setRefreshKey((k) => k + 1);
@@ -565,7 +570,7 @@ export default function TrashBin() {
       setRecordToPurge(null);
       showSuccess("Record and related service data permanently deleted.", { key: "trash-purge" });
     } catch (err) {
-      if (err?.status === 400 || err?.status === 401) throw err;
+      if (err?.status === 400 || err?.status === 401 || err?.status === 423) throw err;
       const message = "Could not permanently delete the record. Please try again.";
       showError(message, { key: "trash-purge" });
       throw new Error(message, { cause: err });
@@ -577,11 +582,12 @@ export default function TrashBin() {
   // ── BULK CLEANUP — empty all / older than N days / before custom date.
   // The dialog previews the count and verifies the Security Passcode; the
   // server receives the scope payload. Afterwards both lists are reloaded. ──
-  const confirmCleanup = async (scope) => {
+  const confirmCleanup = async (scope, passcode) => {
     setCleaningUp(true);
 
     try {
-      const data = await purgeTrash(scope);
+      // The passcode is re-verified by the server before it deletes anything.
+      const data = await purgeTrash(scope, passcode);
 
       setShowCleanupDialog(false);
       // Refresh both lists from server for consistent state.
@@ -595,9 +601,9 @@ export default function TrashBin() {
         showInfo("No matching records were found to delete.", { key: "trash-cleanup" });
       }
     } catch (err) {
-      // The dialog stays open for actionable 400/401 responses; anything
+      // The dialog stays open for actionable 400/401/423 responses; anything
       // else uses the page's usual error toast and a generic inline error.
-      if (err?.status === 400 || err?.status === 401) throw err;
+      if (err?.status === 400 || err?.status === 401 || err?.status === 423) throw err;
       const message = "Could not permanently delete the matching Trash Bin records. Please try again.";
       showError(message, { key: "trash-cleanup" });
       throw new Error(message, { cause: err });

@@ -1,13 +1,6 @@
 
 import { apiFetch } from "../utils/logger";
-
-const API_URL = import.meta.env.VITE_API_URL?.trim(); // was REACT_APP_API_URL — wrong prefix for Vite
-
-
-
-if (!API_URL) {
-  throw new Error('VITE_API_URL is not set. Check your .env file.');
-}
+import API_URL from "./apiBase.js";
 // Shared helper — extracts a readable error from any of your backend's response shapes,
 // and returns a full Error object (not just a string) so field-level validation errors
 // can travel with it. err.message is always a display-ready string; err.fields is either
@@ -264,10 +257,14 @@ export async function removeSuspension(employeeId, suspensionId, reason = "") {
   return response.json();
 }
 
-// DELETE /employees/:id/service-record/:srId — delete one service record entry
-export async function deleteServiceRecord(employeeId, srId) {
-  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/${srId}`, { credentials: "include",
-    method: "DELETE",
+// POST /employees/:id/service-record/:srId/void — void one service record
+// entry. Records are never physically deleted; the reason and before/after
+// values are kept in the service_record_audit trail.
+export async function voidServiceRecord(employeeId, srId, reason) {
+  const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/${srId}/void`, { credentials: "include",
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
   });
   if (!response.ok) throw await extractError(response);
   return response.json();

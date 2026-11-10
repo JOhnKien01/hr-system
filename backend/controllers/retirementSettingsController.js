@@ -1,6 +1,7 @@
 const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
 const { loadRetirementSettings } = require('../utils/retirementSettings');
+const { resolveAuditActor } = require('../utils/auditActor');
 
 const log = createLogger('retirement_settings');
 
@@ -61,7 +62,7 @@ exports.updateRetirementSettings = async (req, res) => {
   const grace = b.grace_period_days === undefined ? undefined : Number(b.grace_period_days);
   const time = b.execution_time === undefined ? undefined : String(b.execution_time).trim();
   const tz = b.timezone === undefined ? undefined : String(b.timezone).trim();
-  const actor = (req.user?.name || req.user?.email || req.headers['x-actor'] || 'System');
+  const actor = resolveAuditActor(req.user);
 
   try {
     await pool.query(
