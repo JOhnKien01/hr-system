@@ -43,10 +43,11 @@ test("search still covers item number and title, and also personnel name", () =>
   assert.match(component, /resetFilters/);
 });
 
-test("the extra column keeps its width, wraps names and scrolls horizontally", () => {
-  assert.match(styles, /\.ou-table \{[^}]*min-width:\s*900px/);
-  assert.match(styles, /\.ou-table \.ou-col-personnel \{\s*width:\s*200px/);
-  assert.match(styles, /\.ou-table td\.ou-employee-name \{[^}]*min-width:\s*200px/);
+test("the table fits the card and scrolls vertically only", () => {
+  assert.match(styles, /\.ou-table \{[^}]*table-layout:\s*fixed/);
+  assert.match(styles, /\.ou-table \.ou-col-personnel \{\s*width:\s*22%;/);
+  assert.match(styles, /\.ou-table td\.ou-employee-name \{[^}]*min-width:\s*0/);
   assert.match(styles, /\.ou-table td\.ou-employee-name \{[^}]*overflow-wrap:\s*break-word/);
-  assert.match(styles, /\.ou-table-scroll \{[^}]*overflow:\s*auto/);
+  assert.match(styles, /\.ou-table-scroll \{[^}]*overflow-x:\s*hidden/);
+  assert.match(styles, /\.ou-table-scroll \{[^}]*overflow-y:\s*auto/);
 });
