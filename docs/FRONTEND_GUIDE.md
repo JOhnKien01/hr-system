@@ -65,11 +65,11 @@ Employee names in tables share one treatment: `.employee-name-link` (Plantilla E
 
 ## Reusable utilities and hooks
 
-`src/utils/` (50 files) — highlights: `date.js`/`dateInput.js`, `tableSort.js`, `employeeSelection.js`, `securityPasscode.js`, `recoveryEmail.js`, `dashboardReport.js`, `xlsxPreview.js`, `submitLock.js`, `drafts.js`. `src/hooks/`: `useDraft`, `useConfirmCountdown`, `usePhilippineToday`. Search these before writing parallel logic.
+`src/utils/` (51 files) — highlights: `date.js`/`dateInput.js`, `tableSort.js`, `employeeSelection.js`, `securityPasscode.js`, `recoveryEmail.js`, `dashboardReport.js`, `xlsxPreview.js`, `submitLock.js`, `drafts.js`, `separationDetails.js` (end-of-service display model). `src/hooks/`: `useDraft`, `useConfirmCountdown`, `usePhilippineToday`. Search these before writing parallel logic.
 
 ## Testing
 
-- `npm test` → `node --test "tests/**/*.test.mjs"` (49 files, plain ESM importing `../src/...`, framework-less `node:test` + `node:assert/strict`).
+- `npm test` → `node --test "tests/**/*.test.mjs"` (55 files, plain ESM importing `../src/...`, framework-less `node:test` + `node:assert/strict`).
 - Typical assertions: pure utils (dates, filters, exports/import serialization), computed certificate/PDF geometry, and even CSS-sensitive layout via source-string checks.
 - **Known pre-existing failure:** `tests/tinValidation.test.mjs` (TIN message drift vs `utils/validation.js`/`tin.js`). Fixing it is a normal code task, but report it as pre-existing if you didn't touch it.
 - Scratch files: `frontend/tests/tmp_*` and `src/App.jsx.bak` exist in the worktree; don't copy them as patterns.

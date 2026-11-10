@@ -6,7 +6,12 @@ import "../styles/pages/ServiceRecord.css";
 import ServiceRecordTable from "../components/ServiceRecordTable";
 import AddServiceRecordForm from "../components/AddServiceRecordForm";
 import LoadStateMessage from "../components/LoadStateMessage";
-import { addPreviousServiceRecord, getServiceRecordHistory } from "../api/employeeApi";
+import {
+  addPreviousServiceRecord,
+  getServiceRecordHistory,
+  getServiceRecordSeparation,
+} from "../api/employeeApi";
+import { buildSeparationDetails } from "../utils/separationDetails";
 
 export default function ServiceRecord({
   employeeId,
@@ -23,6 +28,8 @@ export default function ServiceRecord({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [showPreviousServiceForm, setShowPreviousServiceForm] = useState(false);
+  // End-of-service details saved by the Add Service Record form (null = none).
+  const [separation, setSeparation] = useState(null);
 
   const loadRecords = useCallback(async (id) => {
     setLoading(true);
@@ -37,10 +44,23 @@ export default function ServiceRecord({
     }
   }, []);
 
+  // Supplementary fetch: a failure here must not block the record table.
+  const loadSeparation = useCallback(async (id) => {
+    try {
+      const result = await getServiceRecordSeparation(id);
+      setSeparation(result?.separation || null);
+    } catch {
+      // Keep whatever was last known; the section simply stays stale.
+    }
+  }, []);
+
   useEffect(() => {
     if (!employeeId) return;
+    // Switching employees must not show the previous employee's details.
+    setSeparation(null);
     loadRecords(employeeId);
-  }, [employeeId, refreshKey, loadRecords]);
+    loadSeparation(employeeId);
+  }, [employeeId, refreshKey, loadRecords, loadSeparation]);
 
   useEffect(() => {
     if (openAdd && !readOnly) {
@@ -78,6 +98,8 @@ export default function ServiceRecord({
     onUpdated?.();
   };
 
+  const separationDisplay = buildSeparationDetails(separation);
+
   return (
     <>
       <Helmet>
@@ -105,6 +127,8 @@ export default function ServiceRecord({
             <ServiceRecordTable
               records={records}
               employeeId={employeeId}
+              separationDetails={separationDisplay}
+              onSeparationChanged={() => loadSeparation(employeeId)}
               onUpdated={handleRecordsUpdated}
               onDeleted={handleRecordDeleted}
               onDeletedIds={handleRecordsDeleted}
@@ -120,8 +144,14 @@ export default function ServiceRecord({
 
       {showPreviousServiceForm && !readOnly && (
         <AddServiceRecordForm
+          employeeId={employeeId}
           employeeName={employeeName}
-          onClose={() => setShowPreviousServiceForm(false)}
+          onClose={() => {
+            setShowPreviousServiceForm(false);
+            // Closing the form may follow a save or a removal of the
+            // end-of-service details, so re-read them here.
+            loadSeparation(employeeId);
+          }}
           onSubmit={handlePreviousServiceSubmit}
           hasExistingOriginal={records.some((record) => Number(record.is_original_appointment))}
         />

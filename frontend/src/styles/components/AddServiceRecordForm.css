@@ -48,13 +48,28 @@
   top: 0;
   z-index: 2;
   flex-shrink: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 10px 22px;
+  display: block;
+  padding: 10px 22px 12px;
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-color);
+  min-height: 52px;
+}
+
+.previous-service-header-main {
+  text-align: center;
+}
+
+.previous-service-header h2 {
+  position: absolute;
+  left: 22px;
+  top: 10px;
+  margin: 0;
+}
+
+.previous-service-close {
+  position: absolute;
+  right: 22px;
+  top: 10px;
 }
 
 .previous-service-header h2 {
@@ -932,4 +947,158 @@
   font-size: 11px;
   line-height: 1.3;
   color: var(--danger-color, #dc2626);
+}
+
+.previous-service-employee-name {
+  margin: 32px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary, #111827);
+  text-align: center;
+  width: 100%;
+}
+
+/* ==========================================
+   SEPARATION DETAILS (End-of-Service)
+========================================== */
+
+.previous-service-add-separation {
+  height: 36px;
+  padding: 0 12px;
+  background: transparent;
+}
+
+.previous-service-separation {
+  flex-shrink: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  padding: 12px 16px;
+}
+
+.previous-service-separation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.previous-service-separation-header h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.previous-service-separation-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.previous-service-separation-remove,
+.previous-service-separation-collapse {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: 600 12px var(--font-family-base);
+  cursor: pointer;
+}
+
+.previous-service-separation-remove {
+  color: var(--danger-color);
+}
+
+.previous-service-separation-remove:hover,
+.previous-service-separation-collapse:hover {
+  background: var(--bg-primary);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.previous-service-separation-remove:hover {
+  color: var(--danger-color);
+}
+
+.previous-service-separation-grid {
+  display: grid;
+  grid-template-columns: 200px minmax(240px, 320px);
+  gap: 12px;
+  align-items: start;
+}
+
+.previous-service-separation-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.previous-service-separation-field label {
+  font: 600 12px var(--font-family-base);
+  color: var(--text-muted);
+}
+
+.previous-service-separation-field input,
+.previous-service-separation-field textarea {
+  width: 100%;
+  min-height: 34px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  outline: none;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: 13px/18px var(--font-family-base);
+}
+
+.previous-service-separation-field textarea {
+  min-height: 62px;
+  resize: vertical;
+}
+
+.previous-service-separation-field input:focus,
+.previous-service-separation-field textarea:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+@media (max-width: 700px) {
+  .previous-service-separation-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.previous-service-salary-field {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.previous-service-salary-symbol {
+  margin-right: 2px;
+}
+.previous-service-salary-symbol {
+  font-weight: 700;
+  color: var(--text-primary, #111827);
+}
+.previous-service-salary-field textarea {
+  flex: 1;
+  height: 34px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  line-height: 34px;
+  padding: 0;
+  resize: none;
+  box-sizing: border-box;
+  vertical-align: middle;
 }

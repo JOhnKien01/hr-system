@@ -120,6 +120,8 @@ router.delete('/employees/:id', employeeIdParams, handleValidationErrors, employ
 router.get('/employees/:id/service-record', employeeIdParams, handleValidationErrors, employeeController.getServiceRecordHistory);
 router.post('/employees/:id/service-record', appendServiceRecordRules, handleValidationErrors, employeeController.appendServiceRecord);
 router.post('/employees/:id/service-record/previous', addPreviousServiceRecordsRules, handleValidationErrors, employeeController.addPreviousServiceRecord);
+router.get('/employees/:id/service-record/separation', employeeIdParams, handleValidationErrors, employeeController.getServiceRecordSeparation);
+router.delete('/employees/:id/service-record/separation', employeeIdParams, handleValidationErrors, employeeController.removeServiceRecordSeparation);
 router.put('/employees/:id/service-record/:srId', updateServiceRecordRules, handleValidationErrors, employeeController.updateServiceRecord);
 // Erroneous/duplicate entries are voided, never physically deleted: the row,
 // its values and the correction trail stay queryable for audit.
