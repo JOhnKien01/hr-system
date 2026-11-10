@@ -484,61 +484,13 @@
     outline-offset: 2px;
 }
 
-/* Dark themes need the lighter violet to stay legible on dark panels;
-   the royal theme's primary is already purple, so Archive shifts to teal
-   there to keep every action distinguishable. */
 
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .profile-btn.archive-action-button {
-    border-color: #a78bfa;
 
-    color: #a78bfa;
-}
 
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .profile-btn.archive-action-button:not(:disabled):hover {
-    background: #a78bfa;
 
-    border-color: #a78bfa;
 
-    color: var(--on-accent);
 
-    box-shadow:
-        0 4px 10px
-        rgba(167, 139, 250, 0.30);
-}
 
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .profile-btn.archive-action-button:not(:disabled):active {
-    background: #a78bfa;
-}
-
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .profile-btn.archive-action-button:focus-visible {
-    outline-color: #a78bfa;
-}
-
-:root[data-theme="royal"] .profile-btn.archive-action-button {
-    border-color: #0d9488;
-
-    color: #0d9488;
-}
-
-:root[data-theme="royal"] .profile-btn.archive-action-button:not(:disabled):hover {
-    background: #0d9488;
-
-    border-color: #0d9488;
-
-    color: var(--on-accent);
-
-    box-shadow:
-        0 4px 10px
-        rgba(13, 148, 136, 0.28);
-}
-
-:root[data-theme="royal"] .profile-btn.archive-action-button:not(:disabled):active {
-    background: #0d9488;
-}
-
-:root[data-theme="royal"] .profile-btn.archive-action-button:focus-visible {
-    outline-color: #0d9488;
-}
 
 .profile-btn.archive-action-button:disabled {
     opacity: 0.55;

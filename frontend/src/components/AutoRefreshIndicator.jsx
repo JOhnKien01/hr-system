@@ -12,7 +12,7 @@ export default function AutoRefreshIndicator({ active = false }) {
       }
       aria-hidden="true"
     >
-      <RefreshCw size={18} strokeWidth={2} />
+      <RefreshCw size={20} strokeWidth={2} />
     </span>
   );
 }

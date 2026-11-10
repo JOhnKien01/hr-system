@@ -316,18 +316,7 @@
 }
 
 
-/* =========================================================
-   DARK MODE
-========================================================= */
 
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .contract-stat-job-order {
-    border-color: var(--primary-color);
-    background: var(--bg-secondary);
-}
-
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .contract-stat-chip:hover {
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-}
 
 
 /* =========================================================

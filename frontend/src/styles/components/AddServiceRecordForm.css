@@ -829,13 +829,6 @@
   color: var(--on-accent);
 }
 
-/* ==========================================
-   DARK MODE
-========================================== */
-
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .previous-service-table thead th {
-  background: var(--bg-tertiary);
-}
 
 @media (max-width: 700px) {
   .previous-service-overlay {

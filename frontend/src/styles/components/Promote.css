@@ -780,10 +780,6 @@
 }
 
 
-/* Keep the requested white list readable in dark mode too. */
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .promote-field .combo-field .combo-dropdown {
-    background: var(--bg-secondary);
-}
 
 
 /* =========================================================
@@ -1558,20 +1554,7 @@
 }
 
 
-/* =========================================================
-   DARK MODE
-========================================================= */
 
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .promote-combo-input-wrap select {
-    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23AEB4BF' stroke-width='1.6'%3e%3cpath d='M5 7l5 5 5-5' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
-}
-
-/* The promotion form is a fixed Light Mode surface (.force-light-theme in
-   global.css), so its select keeps the light-mode chevron even while the app
-   is in a dark theme. */
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .force-light-theme .promote-combo-input-wrap select {
-    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%235F5E5A' stroke-width='1.6'%3e%3cpath d='M5 7l5 5 5-5' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
-}
 
 
 /* =========================================================

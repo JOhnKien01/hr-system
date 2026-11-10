@@ -1,5 +1,5 @@
-import { Sun, Moon, Palette } from "lucide-react";
-import { useTheme } from "../context/ThemeContext";
+import { Check, Palette, Sun } from "lucide-react";
+import { useTheme } from "../hooks/useTheme";
 import "../styles/components/DisplaySettings.css";
 
 // Preview palette per theme. Each value mirrors the matching token in
@@ -8,10 +8,13 @@ import "../styles/components/DisplaySettings.css";
 //   page    = --bg-primary      surface = --bg-secondary
 //   sidebar = --sidebar-bg      tint    = --primary-light (accent surface)
 //   accent  = --primary-color   border  = --border-color
+// Only the two shipped themes are listed; the removed Dark, Midnight, Forest
+// and Royal entries lived here and in global.css.
 const themeOptions = [
   {
     id: "light",
     label: "Light",
+    description: "Clean white and light-gray surfaces.",
     icon: Sun,
     page: "#f4f6f9",
     surface: "#ffffff",
@@ -21,59 +24,16 @@ const themeOptions = [
     border: "#e2e8f0",
   },
   {
-    id: "dark",
-    label: "Dark",
-    icon: Moon,
-    page: "#202225",
-    surface: "#2a2d31",
-    sidebar: "#1b1d20",
-    tint: "#2b3b55",
-    accent: "#9ec5ff",
-    border: "#3d4147",
-  },
-  {
     id: "blue",
     label: "Blue",
-    icon: Sun,
+    description: "DOTr-inspired light blue surfaces.",
+    icon: Palette,
     page: "#dfe9f9",
     surface: "#f6faff",
     sidebar: "#c9dbf5",
     tint: "#cfe0fb",
     accent: "#1d4ed8",
     border: "#aec8ec",
-  },
-  {
-    id: "midnight",
-    label: "Midnight",
-    icon: Moon,
-    page: "#050a14",
-    surface: "#0c1424",
-    sidebar: "#060b18",
-    tint: "#1e1b4b",
-    accent: "#818cf8",
-    border: "#22304e",
-  },
-  {
-    id: "forest",
-    label: "Forest",
-    icon: Sun,
-    page: "#f2f5f1",
-    surface: "#ffffff",
-    sidebar: "#e4ebe1",
-    tint: "#dfede3",
-    accent: "#2c6e49",
-    border: "#d3ded1",
-  },
-  {
-    id: "royal",
-    label: "Royal",
-    icon: Sun,
-    page: "#f6f3fb",
-    surface: "#ffffff",
-    sidebar: "#ebe4f7",
-    tint: "#e9e1f8",
-    accent: "#6d4ac4",
-    border: "#dcd2ee",
   },
 ];
 
@@ -105,23 +65,31 @@ export default function DisplaySettings() {
           </div>
         </div>
 
-        <div className="theme-grid">
+        <div className="theme-grid" role="radiogroup" aria-label="Theme">
 
           {themeOptions.map((t) => {
 
             const Icon = t.icon;
+            const isActive = theme === t.id;
 
             return (
               <button
                 key={t.id}
                 type="button"
+                role="radio"
+                aria-checked={isActive}
                 className={
-                  "theme-card" +
-                  (theme === t.id ? " theme-card-active" : "")
+                  "theme-card" + (isActive ? " theme-card-active" : "")
                 }
-                aria-pressed={theme === t.id}
                 onClick={() => setTheme(t.id)}
               >
+
+                {/* Selected indicator — the check only appears on the
+                    active card; the ring keeps both cards the same size. */}
+                <span className="theme-card-check" aria-hidden="true">
+                  {isActive && <Check size={14} strokeWidth={3} />}
+                </span>
+
                 {/* Page background, then the card/header surface, the sidebar
                     and an accent-tinted panel — the four surfaces the theme
                     actually paints. */}
@@ -129,7 +97,7 @@ export default function DisplaySettings() {
                   className="theme-card-preview"
                   style={{
                     background: t.page,
-                    borderColor: theme === t.id ? t.accent : t.border,
+                    borderColor: isActive ? t.accent : t.border,
                   }}
                 >
                   <div
@@ -141,10 +109,19 @@ export default function DisplaySettings() {
                     <div className="theme-card-mini-content" style={{ background: t.tint }} />
                   </div>
                 </div>
+
                 <div className="theme-card-info">
-                  <Icon size={14} style={{ color: theme === t.id ? t.accent : undefined }} />
+                  <Icon
+                    size={16}
+                    style={{ color: isActive ? t.accent : undefined }}
+                  />
                   <span>{t.label}</span>
                 </div>
+
+                <span className="theme-card-description">
+                  {t.description}
+                </span>
+
               </button>
             );
 

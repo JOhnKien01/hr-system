@@ -48,7 +48,7 @@ Frontend:
 | --- | --- |
 | `src/routes/index.jsx` | Route map; public (login, register, verify, reset, support) vs protected (dashboard, employees, contract-of-service, archive, trash-bin, history, settings, profile) |
 | `src/layout/mainlayout.jsx` | Providers + Navbar/Sidebar shell |
-| `src/context/*`, `src/contexts/RefreshContext.jsx` | Account profile, 6 themes (persisted server-side), security-passcode lock with inactivity timer, 60 s refresh bus |
+| `src/context/*`, `src/contexts/RefreshContext.jsx` | Account profile, 2 themes — Light/Blue, persisted server-side, security-passcode lock with inactivity timer, 60 s refresh bus |
 | `src/pages/Dashboard.jsx`, `Employees.jsx`, `EmployeeProfile.jsx`, `ContractServiceProfile.jsx` | The four large working pages (each 35–75 KB, logic kept inline) |
 | `src/utils/*` export/certificate generators | pdf-lib template fills (DOTr letterhead), SheetJS XLSX, jsPDF |
 
