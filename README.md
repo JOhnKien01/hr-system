@@ -127,7 +127,7 @@ node migrations/migrate_service_record_corrections.js
 node migrations/migrate_audit_history.js
 ```
 
-(`migrate_remove_export_logs.js` is destructive by design — see [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md); do not run it as part of setup. `hris_sessions` is created automatically by the session store on first run; note that no in-repo migration creates `pending_email_changes` used by the login-email change flow.)
+(`migrate_remove_export_logs.js` is destructive by design — see [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md); do not run it as part of setup. `migrate_remove_lookup_audit.js` is a one-time cleanup for the removed lookup write API: it drops the unused, empty `lookup_audit` table and refuses to run if rows exist — also not part of setup. `hris_sessions` is created automatically by the session store on first run; note that no in-repo migration creates `pending_email_changes` used by the login-email change flow.)
 
 3. Optional helpers: `npm run seed` (additive synthetic employees via the real API; `seed:dry` to preview) — writes to the real database.
 

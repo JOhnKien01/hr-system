@@ -52,23 +52,6 @@ export async function getActivityLogs() {
   return data.events || [];
 }
 
-// POST /system-logs — record a client-side event (login, export, etc.).
-// Fire-and-forget by design: history recording must never block the UI.
-export async function recordSystemLog(action, description = "") {
-  try {
-    await apiFetch(`${API_URL}/system-logs`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Actor": getActor(),
-      },
-      body: JSON.stringify({ action, description }),
-    });
-  } catch {
-    /* logging must never break the caller */
-  }
-}
-
 // ── HISTORY CLEANUP ───────────────────────────────────────────────────────
 
 // POST /activity-logs/preview — preview how many history logs a cleanup

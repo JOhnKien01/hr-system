@@ -2,7 +2,7 @@
 
 > Status snapshot **replaced** (not appended) whenever project state materially changes. See the process rules: [AGENTS.md](../AGENTS.md) · [WORKFLOW.md](WORKFLOW.md). Findings ledger: [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md) · history: [CHANGELOG.md](CHANGELOG.md) · task statuses: [TASK_TRACKER.md](TASK_TRACKER.md).
 
-**As of: 2026-11-09**
+**As of: 2026-11-10**
 
 ## Project status
 
@@ -12,11 +12,15 @@
 
 ## Recently completed
 
+- 2026-11-10: **Client-reported system-log endpoint removed (#31)** — `POST /api/system-logs` (only used by the browser to report logins) is gone; `POST /auth/login` writes the `user logged in` row itself, so login history is server-attributed and cannot be flooded or misclassified by the client. Test: `tests/auditAttribution.test.js` 3/3. See [CHANGELOG.md](CHANGELOG.md).
+- 2026-11-10: **Dead duplicate employee-list endpoint removed (#28, partial)** — `GET /employees/official` had no caller and was identical to `GET /employees`; its route and `getAllOfficialEmployees` were deleted. Pagination, export endpoints and dashboard aggregates remain open and are listed in `BUG_AUDIT.md` §28. See [CHANGELOG.md](CHANGELOG.md).
+- 2026-11-10: **Contract profile validation completed (#27)** — `PUT /employees/contract/:id` now validates every writable key (names, sex/citizenship allowlists, DOB, email, PH mobile, ISO dates, separation cause, eligibility) while staying a partial update, and rejects a separation date before the engagement date using the stored other side. In-place period edits are unchanged. Tests: `tests/tinCivilStatusValidation.test.js` 29/29, `tests/contractProfileSave.test.js` 12/12. One legacy 9-character contract mobile now fails the mobile rule until corrected. See [CHANGELOG.md](CHANGELOG.md).
+- 2026-11-10: **Dead lookup write API removed (#26)** — `/api/lookups/*` had no caller since the `/dropdown-options` page was deleted in `34a292d` (2026-08-07); the router/controller/validators, `frontend/src/api/lookupApi.js`, `DropdownCard.jsx` and their test were removed, so lookups are read-only via `GET /api/employees/dropdowns`. The service-record importer now tells users to change unknown statuses instead of pointing at the removed Settings screen. `tests/sessionGuard.test.js` 13/13 and frontend build pass; the leftover empty `lookup_audit` table was dropped with the approved cleanup migration `migrate_remove_lookup_audit.js`. See [CHANGELOG.md](CHANGELOG.md).
 - 2026-11-09: **Service-record corrections are auditable and deletion is replaced by voiding (#25)** — `PUT` requires a reason and writes `service_record_audit`; `DELETE` returns 405; `POST .../void` marks the row and excludes it from every ledger read; migration adds the columns/table. `tests/serviceRecordCorrections.test.js` 6/6 and the frontend build pass; no disposable-DB run performed. See [CHANGELOG.md](CHANGELOG.md).
 - 2026-11-09: **Medium audit batch closed (#13–#24)** — history purge requires the passcode and is transactional; employee update is transactional with a plantilla occupancy check; 500 bodies no longer leak `err.message`; notification pagination clamped; maintenance trigger token-gated and correctly attributed; access logs mask secret query values; app lock documented as UI-only; purge dialogs show lockout countdowns; shared `apiBase.js` with `/api` fallback; migration paths corrected; soft delete clears `archived_at`. Tests: `tests/updateEmployeeTransaction.test.js` (5/5), `tests/historyPurgeGuard.test.js` (6/6), `tests/passcodeLockout.test.js`; frontend build passes. See [CHANGELOG.md](CHANGELOG.md).
 - 2026-11-09: **Certificate integrity fixed** — DB rows commit before files are unlinked, clear-history removes files only after commit, idempotency lookups are scoped by employee (cross-employee key → 409), and stored names are hashed so distinct keys cannot collide (finding #12), test `tests/certificateIntegrity.test.js`.
 - 2026-11-09: **Docs corrected for account enumeration** — `SECURITY_RULES.md`/`BACKEND_GUIDE.md` now state that registration reveals unknown vs pending vs active addresses (409), a deliberate UX trade-off; no code changed (finding #11 closed).
-- 2026-11-09: **Audit attribution is session-only** — all controllers use `utils/auditActor.js`; `X-Actor` is ignored, and `POST /api/system-logs` only accepts `user logged in` (finding #10), test `tests/auditAttribution.test.js`.
+- 2026-11-09: **Audit attribution is session-only** — all controllers use `utils/auditActor.js`; `X-Actor` is ignored, and the client-reported system-log endpoint was removed on 2026-11-10 (login rows are written by `POST /auth/login`; see finding #31), test `tests/auditAttribution.test.js`.
 - 2026-11-09: **Email-PIN verification hardened** — `verify-email` gained a 30/15-minute limiter and an atomic 5-attempt per-code cap (finding #8), tests `tests/emailPinAttemptCap.test.js` + `tests/emailPinRateLimit.test.js`.
 - 2026-11-09: **Verify lockout counter made atomic** — `/security-passcode/verify` records failures via `recordFailedAttempt` (single UPDATE), so concurrent guesses can no longer lose increments and evade the 20-attempt lockout (finding #7), test `tests/passcodeVerifyConcurrency.test.js`.
 - 2026-11-09: **Change-passcode honours the lockout** — `PUT /api/account/security-passcode` now shares verify's DB lockout and atomic attempt counter (finding #6), test `tests/passcodeChangeLockout.test.js`.
@@ -41,7 +45,9 @@
 - 🟡 `POST /api/notifications/maintenance/trigger` is disabled (404) unless `MAINTENANCE_TRIGGER_TOKEN` is configured; the sweep still runs on startup and per-job schedulers run hourly.
 - 🟡 `#17`, `#18` and `#19` now have focused tests: `tests/notificationPagination.test.js`, `tests/maintenanceTriggerGate.test.js`, `tests/requestLogRedaction.test.js` (all passing).
 - 🟠 Backend `npm test` is an error stub; tests run manually (`node tests/<file>.test.js`).
+- 🟡 Employee/contract/archive/trash list endpoints still return every row (no pagination); the frontend filters, sorts and builds exports in memory. Dead duplicate `/employees/official` removed 2026-11-10; the remaining #28 work is scoped in `BUG_AUDIT.md`.
 - 🟡 Frontend `npm test`: 20 pre-existing failing tests in 9 export/org-unit/TIN files (tracker B-010) — none in areas touched 2026-11-07 by agents.
+- 🟡 One live contract contact still has a legacy 9-character mobile number; the new contract mobile rule rejects it when the contact box is saved. Correct it through a single-field edit.
 - 🟡 Dead code: `backend/controllers/authsController.js`, unrouted `deleteSuspension` export; scratch files (`frontend/tests/tmp_*`, `src/App.jsx.bak`, `backend/schema_tmp.js`, `server.log`, root `lint-out.txt`).
 
 ## Known blockers
