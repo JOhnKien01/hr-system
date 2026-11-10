@@ -345,15 +345,6 @@
 }
 
 /* ==========================================
-   DARK MODE
-========================================== */
-
-/* Only the stronger accent glow survives as a dark-only difference. */
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .archive-modal-confirm:not(:disabled) {
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--archive-accent) 25%, transparent);
-}
-
-/* ==========================================
    RESPONSIVE
 ========================================== */
 

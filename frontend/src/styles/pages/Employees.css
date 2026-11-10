@@ -1201,20 +1201,7 @@
   }
 }
 
-/* ==========================================
-   DARK MODE
-========================================== */
 
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-filter {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23a3a3a3' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
-}
-
-/* Dark theme uses the plain card surface for the bulk bar. */
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-bulk-bar {
-  border-color: var(--primary-color);
-
-  background: var(--bg-secondary);
-}
 
 /* Bulk ARCHIVE (preserve) button — blue outline, distinct from the red
    delete button so the two bulk actions can't be confused. */
@@ -1238,19 +1225,7 @@
   transform: scale(0.97);
 }
 
-/* Dark theme needs a lighter hover than the fixed --primary-color-deep. */
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-bulk-archive-btn:hover:not(:disabled) {
-  background: var(--primary-hover);
 
-  border-color: var(--primary-hover);
-}
-
-/* Dark theme hovers the bulk-archive button to a brighter red. */
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .employees-bulk-archive:hover:not(:disabled) {
-  background: var(--danger-color);
-
-  border-color: var(--danger-color);
-}
 
 /* ==========================================
    RESPONSIVE — TABLET / NARROW DESKTOP
@@ -1535,32 +1510,9 @@
   color: var(--primary-color);
 }
 
-/* ==========================================
-   DARK MODE
-========================================== */
 
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .stat-chip:hover {
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-}
 
-/* Dark theme keeps the male chip on the neutral card surface. */
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .stat-chip-male {
-  background: var(--bg-secondary);
 
-  border-color: var(--primary-color);
-}
-
-/* theme-independent: dark pink gender coding has no token */
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .stat-chip-female {
-  background: #2a1a24;
-
-  border-color: #4a1d3a;
-}
-
-/* theme-independent: dark pink gender coding has no token */
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .stat-chip-female .stat-chip-value {
-  color: #f9a8d4;
-}
 
 /* ==========================================
    RESPONSIVE

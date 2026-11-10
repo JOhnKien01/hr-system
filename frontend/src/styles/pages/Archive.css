@@ -221,11 +221,6 @@
   transform: scale(0.97);
 }
 
-/* Dark theme keeps a brighter hover than the base rule. */
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .trash-cleanup-open-btn:hover {
-  background: var(--danger-color);
-  border-color: var(--danger-color);
-}
 
 .archive-toolbar {
   flex: 0 0 auto;
