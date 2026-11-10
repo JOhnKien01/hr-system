@@ -36,6 +36,7 @@ Backend (CommonJS, Express 5):
 | `routes/accountRoutes.js`, `routes/securityPasscodeRoutes.js` | Profile, preferences, password, login-email change; per-user passcode app-lock |
 | `routes/employeeRoutes.js` + `controllers/employeeController.js` | Personnel CRUD, bulk create, service records, promotions/step-ups, suspensions, contract profile/decisions/history |
 | `routes/employeeRoutes.js` + `controllers/recordStateController.js` | Archive/trash/restore/purge lifecycle + historical record view |
+| `routes/positionHistoryRoutes.js` + `controllers/positionHistoryController.js` | Position Title History: plantilla listing + combined search/filter, and one item's current/previous/potential holders (matching helpers in `utils/positionMatching.js`) |
 | `routes/activityLogRoutes.js` + `controllers/activityLogController.js` | History feed, system log intake, history purge |
 | `routes/auditHistoryRoutes.js` + `controllers/auditHistoryController.js` | Certificate history (metadata + stored file, sha256-verified) |
 | `routes/notificationRoutes.js` + `controllers/notificationController.js` | Notification Center (per-user read/archive state in `user_notifications`; active + archived inboxes; no permanent delete) + manual maintenance trigger |

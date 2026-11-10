@@ -17,6 +17,7 @@ const accountRoutes = require('./routes/accountRoutes');
 const securityPasscodeRoutes = require('./routes/securityPasscodeRoutes');
 const auditHistoryRoutes = require('./routes/auditHistoryRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const positionHistoryRoutes = require('./routes/positionHistoryRoutes');
 const requestLogger = require('./middleware/requestLogger');
 const errorHandler = requestLogger.errorHandler;
 
@@ -100,6 +101,8 @@ app.use('/api/account', securityPasscodeRoutes);
 app.use('/api', employeeRoutes);
 app.use('/api', activityLogRoutes);
 app.use('/api', notificationRoutes);
+// Position Title History (plantilla items, current/previous holders, detail)
+app.use('/api', positionHistoryRoutes);
 
 // Final safety net: records any exception that escaped without a response.
 app.use(errorHandler);

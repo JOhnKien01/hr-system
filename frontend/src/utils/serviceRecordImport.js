@@ -321,9 +321,11 @@ export function parseServiceRecordText(text, statusOptions = []) {
       } else if (field === "status") {
         row.status = isDitto(rawCell) ? carry.status : cell;
       } else if (field === "salary") {
-        if (!cell) {
-          // Blank or ditto cell: same salary as the row above.
+        if (isDitto(rawCell)) {
+          // Ditto mark: same salary as the row above.
           row.salary = carry.salary;
+        } else if (!cell) {
+          row.salary = "";
         } else {
           // Keep it a string — the form grid edits salaries as text.
           const parsedSalary = parseSalary(cell);
@@ -408,8 +410,8 @@ function isDitto(cell) {
   return /^"+$/.test(String(cell ?? "").trim());
 }
 
-/** Loose date parsing: accepts M/D/YYYY, D-M-YYYY, YYYY-MM-DD, "July 2, 1995". */
-function toDateValue(cell) {
+/** Loose date parsing: standard MM-DD-YYYY (also MM-DD-YY, MM/DD/YYYY, etc.). */
+export function toDateValue(cell) {
   const text = String(cell ?? "").trim();
   if (!text) return "";
 
@@ -417,7 +419,10 @@ function toDateValue(cell) {
   if (/^(?:present|current|now)$/i.test(text)) return "";
 
   // Already ISO.
-  if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
+  const isoMatch = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (isoMatch) {
+    return toIso(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+  }
 
   const monthNames = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec";
   const monthIndex = (token) => {
@@ -425,33 +430,52 @@ function toDateValue(cell) {
     return index === -1 ? null : index + 1;
   };
 
-  // "July 2, 1995" / "Jul 2 1995"
-  const named = text.match(new RegExp(`^(\\w{3,9})\\.?\\s+(\\d{1,2}),?\\s+(\\d{4})$`, "i"));
+  // "July 2, 1995" / "Jul 2 1995" / "July 2 1995"
+  const named = text.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{2,4})$/i);
   if (named) {
     const month = monthIndex(named[1]);
     if (month) return toIso(Number(named[3]), month, Number(named[2]));
   }
 
-  // Numeric d/m/y or m/d/y or y/m/d with -, /, or . separators.
-  const numeric = text.match(/^(\d{1,4})[-/.](\d{1,2})[-/.](\d{1,4})$/);
+  // Numeric dates are interpreted as MM-DD-YYYY (PH standard).
+  const numeric = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
   if (numeric) {
-    const [a, b, c] = [Number(numeric[1]), Number(numeric[2]), Number(numeric[3])];
-    if (a > 31) return toIso(a, b, c); // Y-M-D
-    if (a > 12) return toIso(c, b, a); // D/M/Y (first part must be the day)
-    return toIso(c, a, b);             // M/D/Y — PH standard
+    const month = Number(numeric[1]);
+    const day = Number(numeric[2]);
+    const year = Number(numeric[3]);
+    return toIso(year, month, day);
+  }
+
+  // YYYY/MM/DD or YYYY.MM.DD.
+  const ymd = text.match(/^(\d{4})[/.](\d{1,2})[/.](\d{1,2})$/);
+  if (ymd) {
+    return toIso(Number(ymd[1]), Number(ymd[2]), Number(ymd[3]));
   }
 
   // If the text has a leading prefix (e.g. "records 07/03/1995" — a copy
   // artifact from PDF/Word), extract the embedded date portion.
   const embedded = extractDate(text);
-  if (embedded) return toDateValue(embedded);
+  if (embedded && embedded !== text) return toDateValue(embedded);
 
-  const fallback = new Date(text);
-  return Number.isNaN(fallback.getTime()) ? "" : fallback.toISOString().slice(0, 10);
+  // Avoid native Date parsing for ambiguous numeric dates.
+  return "";
+}
+
+function daysInMonth(year, month) {
+  return new Date(year, month, 0).getDate();
+}
+
+function normalizeTwoDigitYear(year) {
+  if (year >= 100) return year;
+  // Historical context: 00-49 -> 2000s, 50-99 -> 1900s.
+  return year < 50 ? 2000 + year : 1900 + year;
 }
 
 function toIso(year, month, day) {
-  if (!year || !month || !day || month < 1 || month > 12 || day < 1 || day > 31) return "";
+  year = normalizeTwoDigitYear(Number(year));
+  month = Number(month);
+  day = Number(day);
+  if (!year || month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return "";
   const pad = (n) => String(n).padStart(2, "0");
   return `${year}-${pad(month)}-${pad(day)}`;
 }

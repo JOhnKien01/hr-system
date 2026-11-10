@@ -124,6 +124,7 @@ node migrations/migrate_retirement_settings.js
 node migrations/migrate_mandatory_retirement.js
 node migrations/migrate_contract_service_record.js
 node migrations/migrate_service_record_corrections.js
+node migrations/migrate_service_record_plantilla.js   # required: Position Title History detail needs this column
 node migrations/migrate_audit_history.js
 ```
 

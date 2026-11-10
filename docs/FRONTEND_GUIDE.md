@@ -12,7 +12,7 @@
 | Path | Page | Access |
 | --- | --- | --- |
 | `/`, `/register`, `/reset-password`, `/verify`, `/contact-it-support`, `/not-found` | LoginPage, Register, ResetPassword, VerifyEmail, ContactItSupport, NotFound | public |
-| `/dashboard`, `/employees`, `/position-history`, `/employee/:id`, `/contract-of-service(+ /profile/:employeeId)`, `/archive`, `/trash-bin`, `/history`, `/notifications`, `/settings`(nested: backup-recovery, display, security, privacy, system, retirement, about), `/settings/profile-settings`, `/under-maintenance` | corresponding pages in `src/pages/` | protected |
+| `/dashboard`, `/employees`, `/position-history`, `/position-history/:plantillaId` (detail, not in the sidebar), `/employee/:id`, `/contract-of-service(+ /profile/:employeeId)`, `/archive`, `/trash-bin`, `/history`, `/notifications`, `/settings`(nested: backup-recovery, display, security, privacy, system, retirement, about), `/settings/profile-settings`, `/under-maintenance` | corresponding pages in `src/pages/` | protected |
 | `*` | NotFound (inside MainLayout when logged in) | protected |
 
 Guards: `routes/protectedroute.jsx` and `publicroute.jsx` call `getMe()` (`GET /api/auth/me`, 10 s cache). Statuses: `checking` → nothing; `guest`/`ok` redirects per guard; `offline` (transport failure) renders `OfflineSessionGuard` instead of deauthing. Protected routes establish the audit actor (`setActor(email)`).
@@ -28,7 +28,7 @@ Plain React contexts — no state library. Both `src/context/` (mounted in MainL
 
 ## API communication
 
-- All HTTP through `src/api/*` (12 modules, one per backend area); each builds `API_URL` from `VITE_API_URL` (default `/api`).
+- All HTTP through `src/api/*` (13 modules, one per backend area); each builds `API_URL` from `VITE_API_URL` (default `/api`).
 - Underneath: `utils/logger.js` `apiFetch` (credentials include, `X-Request-Id`, `X-Actor` on mutations, redacted logging) + `utils/fetchWithTimeout.js` (20 s abort, `code:'TIMEOUT'`). **Never call raw `fetch`.**
 - Vite dev proxy: `/api` → `VITE_API_PROXY_TARGET` (default `http://localhost:5000`), `host: true`, strict port 5173.
 
@@ -65,7 +65,7 @@ Employee names in tables share one treatment: `.employee-name-link` (Plantilla E
 
 ## Reusable utilities and hooks
 
-`src/utils/` (51 files) — highlights: `date.js`/`dateInput.js`, `tableSort.js`, `positionHistory.js` (Position Title History derivation), `employeeSelection.js`, `securityPasscode.js`, `recoveryEmail.js`, `dashboardReport.js`, `xlsxPreview.js`, `submitLock.js`, `drafts.js`. `src/hooks/`: `useDraft`, `useConfirmCountdown`, `usePhilippineToday`. Search these before writing parallel logic.
+`src/utils/` (50 files) — highlights: `date.js`/`dateInput.js`, `tableSort.js`, `employeeSelection.js`, `securityPasscode.js`, `recoveryEmail.js`, `dashboardReport.js`, `xlsxPreview.js`, `submitLock.js`, `drafts.js`. `src/hooks/`: `useDraft`, `useConfirmCountdown`, `usePhilippineToday`. Search these before writing parallel logic.
 
 ## Testing
 

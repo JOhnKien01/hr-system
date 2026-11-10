@@ -164,14 +164,14 @@
     padding: 0;
     border: none;
     background: transparent;
-    color: var(--primary-color);
+    color: var(--text-primary);
     font-family: var(--font-family-base);
     font-size: var(--font-size-table);
     font-weight: 750;
     line-height: var(--line-height-body);
     text-align: left;
     text-transform: uppercase;
-    text-decoration: underline;
+    text-decoration: none;
     text-underline-offset: 2px;
     white-space: normal;
     word-break: normal;
@@ -182,9 +182,15 @@
 }
 
 
-.contract-service-name-button:hover {
-    color: color-mix(in srgb, var(--primary-color) 82%, var(--text-primary));
-    text-decoration-color: currentColor;
+.contract-service-name-button:hover,
+.contract-service-name-button:focus-visible {
+    color: var(--primary-color);
+    text-decoration: underline;
+}
+
+.contract-service-name-button:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
 }
 
 
