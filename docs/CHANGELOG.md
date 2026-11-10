@@ -2,6 +2,20 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-11-10 — Expanded sidebar uses custom background image
+
+- **Module:** frontend — `styles/components/Sidebar.css`.
+- **Summary:** The expanded sidebar panel now paints `public/sidebar-design.png` as its full-height decorative background (`cover` / `center` / `no-repeat`), with rounded corners and the existing border/shadow. Navigation items keep dark navy text/icons, active items use DOTr blue with a subtle translucent white background, and the body gains bottom padding so items do not cover the bottom wave. The collapsed rail is unchanged and does not load the image. No component, route, permission or tooltip changes.
+- **Files:** `frontend/src/styles/components/Sidebar.css`.
+- **Database changes:** none. **Breaking changes:** none — requires `frontend/public/sidebar-design.png` to stay in `public/`.
+
+## 2026-11-10 — Transportation wallpaper across the HRIS
+
+- **Module:** frontend — `styles/global.css` (wallpaper layer), `styles/layout/mainlayout.css`, the page-root stylesheets, and the auth stylesheets (`login.css`, `Register.css`, `ResetPassword.css`, `VerifyEmail.css`).
+- **Summary:** The existing `public/wallpaper.png` (1779×884 — cable-stayed bridge, city skyline, buses/cars) is now the single application background. It is painted once on `<body>` via `--app-wallpaper`, under a light-blue `--app-wallpaper-overlay` gradient (white 0.58 → pale blue 0.70) with `cover` / `center` / `no-repeat` and `background-attachment: fixed`, so one asset covers the whole viewport and never repositions or reloads between routes. `html`, `#root`, `.layout` and `.layout-content` no longer paint `var(--bg-primary)`, and the full-page roots that did (`.dashboard`, `.employees-page`, `.archive-page-shell`, `.employee-profile`, `.contract-service-profile`, `.profile-setting-page`, `.support-page`, `.not-found-page`, `.maintenance-page`, auth screens) are transparent, letting the wallpaper show behind the unchanged white cards, tables, modals, sidebar and navbar banner. The login screen — and the Security Passcode screen, which shares `.login-page` — uses the same wallpaper and a frosted card (`rgba(255,255,255,0.86)` with a 14px backdrop blur); inputs stay solid white with their blue borders. No markup, handlers, API, auth or layout structure changed.
+- **Files:** `frontend/src/styles/global.css`, `frontend/src/styles/layout/mainlayout.css`, `frontend/src/styles/pages/{Dashboard,Employees,Archive,ContractServiceProfile,EmployeeProfile,ProfileSetting,ContactItSupport,NotFound,UnderMaintenance,login,Register,ResetPassword,VerifyEmail}.css`.
+- **Database changes:** none. **Breaking changes:** none — `public/wallpaper.png` must stay in `public/` (Vite serves it at `/wallpaper.png`).
+
 ## 2026-11-10 — Theme settings trimmed to Light and Blue
 
 - **Module:** frontend — theme system: `context/ThemeContext.jsx`, `components/DisplaySettings.jsx`, `components/Navbar.jsx`, `styles/global.css`, plus the page/component stylesheets that carried theme overrides.

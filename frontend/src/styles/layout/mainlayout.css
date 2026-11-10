@@ -57,7 +57,9 @@ body {
 
     min-height: 100vh;
 
-    background: var(--bg-primary);
+    /* The shared body wallpaper is the app background; the layout and the
+       scrolling content column stay transparent so it shows on every page. */
+    background: transparent;
 
     color: var(--text-primary);
 
@@ -169,7 +171,7 @@ body {
     
     overflow-x: hidden;
 
-    background: var(--bg-primary);
+    background: transparent;
 
     color: var(--text-primary);
 
