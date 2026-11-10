@@ -9,11 +9,9 @@
 
     max-width: 100%;
 
-    /* Content-sized like the Plantilla table: as tall as its header and
-       rows, never stretched to fill the page.  It only grows when rows
-       need the room, and stops at the space the page has left — past that
-       the wrapper scrolls internally (the sticky header stays put). */
-    flex: 0 1 auto;
+    /* Fill the available page height so the page itself never scrolls;
+       only this wrapper scrolls internally (sticky header stays put). */
+    flex: 1 1 auto;
     min-height: 0;
     max-height: 100%;
 
@@ -35,6 +33,13 @@
 }
 
 
+/* Loading state stays content-sized inside the table area, like the
+   Plantilla Employee page's loading card. */
+.contract-service-table-wrapper.contract-service-table-loading {
+    flex: 0 0 auto;
+}
+
+
 /* =========================================================
    TABLE SCROLL
 ========================================================= */
@@ -42,7 +47,7 @@
 .contract-service-table-scroll {
     width: 100%;
 
-    overflow-x: auto;
+    overflow-x: hidden;
 
     overflow-y: hidden;
 }

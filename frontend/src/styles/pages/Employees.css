@@ -3,7 +3,8 @@
 ========================================== */
 
 .employees-page-shell {
-  height: calc(100vh - 50px);
+  height: 100%;
+  max-height: 100%;
   min-height: 0;
   padding: 10px 15px;
   box-sizing: border-box;
@@ -12,10 +13,11 @@
   flex-direction: column;
 }
 
-/* Mobile: navbar is 65px and .layout-content gains 15px vertical padding */
+/* Mobile: keep the shell within the available viewport height. */
 @media (max-width: 768px) {
   .employees-page-shell {
-    height: calc(100vh - 95px);
+    height: 100%;
+    max-height: 100%;
   }
 }
 
