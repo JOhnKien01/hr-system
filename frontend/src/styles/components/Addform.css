@@ -113,6 +113,7 @@
 .form-section:last-of-type {
   border-bottom: none;
   margin-bottom: 0;
+  padding-bottom: 24px;
 }
 
 .form-section h3 {
@@ -453,6 +454,11 @@
   cursor: not-allowed;
 }
 
+/* Match the Plantilla Item No. floating-label background for read-only fields. */
+.field input[disabled]:not(:placeholder-shown) + .field-label {
+  background: var(--primary-light);
+}
+
 .form-hint {
   font-size: 13px;
   color: var(--text-muted);
@@ -466,6 +472,11 @@
   background: var(--disabled-bg);
   color: var(--disabled-text);
   cursor: not-allowed;
+}
+
+/* Match the Plantilla Item No. floating-label background for read-only fields. */
+.field input[disabled]:not(:placeholder-shown) + .field-label {
+  background: var(--primary-light);
 }
 
 .form-hint {

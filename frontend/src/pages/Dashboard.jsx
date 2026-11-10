@@ -815,7 +815,7 @@ export default function Dashboard() {
                 aria-label={`Vacant Plantilla Positions: ${statistics.vacantPlantilla}. View available vacant plantilla positions.`}
                 onClick={openVacantPositions}
               >
-                <span className="stat-icon orange">
+                <span className="stat-icon amber yellow">
                   <Briefcase size={30} />
                 </span>
                 <span className="stat-card-copy">
