@@ -4,6 +4,7 @@ import { AlertTriangle, Calendar, Clock, Loader, Trash2, X } from "lucide-react"
 
 import { previewTrashCleanup } from "../api/recordStateApi";
 import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
+import useLockoutCountdown from "../hooks/useLockoutCountdown";
 import { createSubmitLock } from "../utils/submitLock";
 import DatePicker from "./DatePicker";
 import SecurityPasscodeField from "./SecurityPasscodeField";
@@ -34,7 +35,8 @@ const RETENTION_PRESETS = [30, 60, 90, 180, 365];
 // The parent mounts this dialog only while it should be visible, so every
 // open starts from a fresh state — no reset-on-open effect is needed.
 export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
-  const { verifyPasscode } = useSecurityPasscode();
+  const { verifyPasscode, lockoutUntil } = useSecurityPasscode();
+  const lockout = useLockoutCountdown(lockoutUntil);
   const [scope, setScope] = useState("older_than"); // safest sensible default
   // A number while the field holds a usable value, or "" while it is empty —
   // clearing the field must not silently become "0 days" (which would delete
@@ -252,8 +254,8 @@ const scopeOptions = (
     </>
   );
 
-  // The scope half of the purge payload. The passcode is verified on its own
-  // endpoint before this call; it is not part of the purge payload.
+  // The scope half of the purge payload. The passcode is sent alongside it and
+  // re-verified by the server before anything is deleted.
   const scopePayload = () =>
     scope === "older_than"
       ? { scope, days }
@@ -262,6 +264,10 @@ const scopeOptions = (
         : { scope: "all" };
 
   const handleDelete = async () => {
+    if (lockout.locked) {
+      setPasscodeError(lockout.message);
+      return;
+    }
     if (!passcode.trim()) {
       setPasscodeError("Enter your Security Passcode.");
       inputRef.current?.focus();
@@ -284,18 +290,22 @@ const scopeOptions = (
       inputRef.current?.focus();
       return;
     }
-    if (!verified) {
+    if (!verified.ok) {
       setSubmitting(false);
       submitLock.finish();
-      setPasscodeError("Incorrect Security Passcode.");
+      // A locked account is not an "incorrect" passcode: the dialog shows the
+      // same server-provided countdown as the unlock screen and stays disabled.
+      if (!verified.locked) setPasscodeError("Incorrect Security Passcode.");
       setPasscode("");
       inputRef.current?.focus();
       return;
     }
 
     try {
-      // The passcode was verified on the server; the parent performs the purge.
-      await onConfirm(scopePayload());
+      // The passcode was verified on the server for immediate feedback; the
+      // parent forwards it because the purge endpoint re-verifies it before
+      // deleting anything.
+      await onConfirm(scopePayload(), passcode);
     } catch (err) {
       setPasscodeError(err?.message || "Could not permanently delete the matching records.");
       inputRef.current?.focus();
@@ -387,8 +397,8 @@ const scopeOptions = (
             setPasscode(nextValue);
             setPasscodeError("");
           }}
-          error={passcodeError}
-          disabled={busy || submitting || !preview || preview.count === 0}
+          error={lockout.locked ? lockout.message : passcodeError}
+          disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
           inputRef={inputRef}
           onEnter={handleDelete}
         />
@@ -405,7 +415,7 @@ const scopeOptions = (
           <button
             type="button"
             className="trash-cleanup-btn trash-cleanup-btn-danger"
-            disabled={!passcode.trim() || busy || submitting || previewing || count === 0}
+            disabled={!passcode.trim() || busy || submitting || previewing || lockout.locked || count === 0}
             onClick={handleDelete}
           >
             {busy || submitting ? (

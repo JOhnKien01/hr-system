@@ -109,5 +109,40 @@ class MySqlSessionStore extends SessionStoreBase {
   }
 }
 
+// Revoke every stored session that belongs to a user, optionally sparing the
+// caller's own session (a password change keeps the browser that made the
+// change signed in). Passport stores the user id at `session.passport.user`;
+// rows are matched in JS because the payload is a TEXT column and one malformed
+// row must not break the whole revocation. Returns the number of rows removed.
+async function destroyUserSessions(userId, { exceptSessionId = null } = {}) {
+  const id = Number(userId);
+  if (!Number.isSafeInteger(id) || id <= 0) return 0;
+
+  const [rows] = await pool.query(
+    `SELECT session_id, data FROM ${STORE_TABLE} WHERE expires > NOW()`,
+  );
+
+  const doomed = [];
+  for (const row of rows) {
+    if (exceptSessionId && row.session_id === exceptSessionId) continue;
+    let parsed;
+    try {
+      parsed = JSON.parse(row.data);
+    } catch {
+      continue;
+    }
+    if (parsed?.passport?.user === undefined) continue;
+    if (String(parsed.passport.user) === String(id)) doomed.push(row.session_id);
+  }
+
+  if (doomed.length === 0) return 0;
+  await pool.query(
+    `DELETE FROM ${STORE_TABLE} WHERE session_id IN (${doomed.map(() => '?').join(',')})`,
+    doomed,
+  );
+  return doomed.length;
+}
+
 module.exports = MySqlSessionStore;
 module.exports.STORE_TABLE = STORE_TABLE;
+module.exports.destroyUserSessions = destroyUserSessions;

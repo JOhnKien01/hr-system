@@ -1,13 +1,6 @@
 
 import { apiFetch } from "../utils/logger";
-
-const API_URL = import.meta.env.VITE_API_URL?.trim(); // was REACT_APP_API_URL — wrong prefix for Vite
-
-
-
-if (!API_URL) {
-  throw new Error('VITE_API_URL is not set. Check your .env file.');
-}
+import API_URL from "./apiBase.js";
 // Shared helper — extracts a readable error from any of your backend's response shapes,
 // and returns a full Error object (not just a string) so field-level validation errors
 // can travel with it. err.message is always a display-ready string; err.fields is either

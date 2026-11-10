@@ -116,7 +116,7 @@ export default function ContractServiceTable({
     // it stays right when a column is added or hidden.
     const columnCount =
         (showSelection ? 1 : 0) +
-        1 + // Full Name
+        1 + // Employee Name
         (isArchive || isTrash ? 1 : 2) + // Contract Type | Sex + Position Title
         1 + // Date Hired
         (isArchive || isTrash ? 2 : 1) + // Date of Separation + state date | End of Contract
@@ -218,11 +218,11 @@ export default function ContractServiceTable({
                     <colgroup>
                         {showSelection && <col className="col-select" />}
                         <col className="col-name" />
-                        {!isArchive && !isTrash && <col className="col-sex" />}
                         {!isArchive && !isTrash && <col className="col-position" />}
                         {(isArchive || isTrash) && <col className="col-type" />}
                         <col className="col-date" />
                         <col className="col-sep" />
+                        {!isArchive && !isTrash && <col className="col-sex" />}
                         {!isArchive && !isTrash && <col className="col-status" />}
                         {(isArchive || isTrash) && <col className="col-archived" />}
                         <col className="col-action" />
@@ -251,12 +251,11 @@ export default function ContractServiceTable({
                             )}
 
                             {/* Sorted through the name modes (no separate
-                                full-name sort). */}
-                            {renderHeader("Full Name", "last_name")}
-
-                            {!isArchive && !isTrash && (
-                                renderHeader("Sex", "sex")
-                            )}
+                                full-name sort). Same header order as the
+                                Plantilla Employees table: name first, then
+                                position and dates, with Sex right before
+                                status. */}
+                            {renderHeader("Employee Name", "last_name")}
 
                             {!isArchive && !isTrash && (
                                 renderHeader("Position Title", "position")
@@ -274,6 +273,10 @@ export default function ContractServiceTable({
 
                             {!isArchive && !isTrash && (
                                 renderHeader("End of Contract", "separation_date")
+                            )}
+
+                            {!isArchive && !isTrash && (
+                                renderHeader("Sex", "sex")
                             )}
 
                             {!isArchive && !isTrash && (
@@ -367,12 +370,6 @@ export default function ContractServiceTable({
                     </button>
                 </td>
 
-                {!isArchive && !isTrash && (
-                    <td>
-                        {employee.sex ? employee.sex : <NotSpecified />}
-                    </td>
-                )}
-
                 {/* Position Title comes from contract_information.position — the
                     same field the contract profile prints as "Position". Civil
                     status is a personnel column and must never be rendered
@@ -384,7 +381,6 @@ export default function ContractServiceTable({
                             : <NotSpecified />}
                     </td>
                 )}
-
 
                 {(isArchive || isTrash) && (
                     <td>
@@ -426,6 +422,22 @@ export default function ContractServiceTable({
                         {employee.separation_date
                             ? formatDisplayDate(employee.separation_date)
                             : <NotSpecified />}
+                    </td>
+                )}
+
+                {/* Sex sits right before status, exactly like the Plantilla
+                    Employees table, and renders as the same Male/Female pill. */}
+                {!isArchive && !isTrash && (
+                    <td>
+                        {employee.sex ? (
+                            <span
+                                className={`employee-badge employee-badge-${employee.sex.toLowerCase()}`}
+                            >
+                                {employee.sex}
+                            </span>
+                        ) : (
+                            <NotSpecified />
+                        )}
                     </td>
                 )}
 

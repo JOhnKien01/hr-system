@@ -4,6 +4,7 @@ const { MODULES, shortName, logEmployeeEvent, logSystemEvent } = require('../uti
 const { contractQuery, currentServiceRecordJoin } = require('./employeeController');
 const { findPlantillaOccupant, plantillaConflictMessage } = require('../utils/plantillaGuard');
 const { archivePersonnelRecord } = require('../utils/personnelArchive');
+const { resolveAuditActor } = require('../utils/auditActor');
 
 const log = createLogger('records');
 
@@ -64,17 +65,10 @@ function officialListQuery() {
   );
 }
 
-// Prefer the signed-in user over a client-supplied header: the audit trail for
-// archive/trash actions must name an accountable actor, not an arbitrary one.
+// The audit trail for archive/trash actions names the signed-in account — the
+// X-Actor header is client-controlled and never consulted.
 function actorOf(req) {
-  if (req.user) {
-    const sessionName =
-      req.user.name ||
-      [req.user.first_name, req.user.last_name].filter(Boolean).join(' ') ||
-      req.user.email;
-    if (sessionName) return String(sessionName).slice(0, 150);
-  }
-  return req.headers['x-actor'] || 'System';
+  return resolveAuditActor(req.user);
 }
 
 function plantillaNumber(row) {
@@ -125,7 +119,7 @@ exports.getArchivedEmployees = async (req, res) => {
     res.json(rows.map(withPlantillaStatus));
   } catch (err) {
     log.error('list_archived_employees_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   }
 };
 
@@ -146,7 +140,7 @@ exports.getTrashedEmployees = async (req, res) => {
     res.json(rows.map(withPlantillaStatus));
   } catch (err) {
     log.error('list_trashed_employees_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   }
 };
 
@@ -426,7 +420,7 @@ exports.getEmployeeHistoricalRecord = async (req, res) => {
     });
   } catch (err) {
     log.error('historical_employee_view_failed', { employeeId: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   }
 };
 
@@ -462,7 +456,7 @@ exports.archiveEmployee = async (req, res) => {
     });
   } catch (err) {
     log.error('archive_employee_failed', { employeeId: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   }
 };
 
@@ -567,7 +561,7 @@ exports.restoreEmployee = async (req, res) => {
   } catch (err) {
     await connection.rollback();
     log.error('restore_employee_failed', { employeeId: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   } finally {
     connection.release();
   }
@@ -697,7 +691,7 @@ exports.restoreTrashBulk = async (req, res) => {
   } catch (err) {
     await connection.rollback();
     log.error('restore_trash_bulk_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   } finally {
     connection.release();
   }
@@ -769,7 +763,7 @@ exports.restoreArchivedBulk = async (req, res) => {
   } catch (err) {
     await connection.rollback();
     log.error('restore_archived_bulk_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   } finally {
     connection.release();
   }
@@ -817,7 +811,7 @@ exports.trashEmployee = async (req, res) => {
     });
   } catch (err) {
     log.error('trash_employee_failed', { employeeId: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   }
 };
 
@@ -927,7 +921,7 @@ exports.purgeTrashSelected = async (req, res) => {
   } catch (err) {
     await connection.rollback();
     log.error('purge_trash_selected_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   } finally {
     connection.release();
   }
@@ -996,7 +990,7 @@ exports.trashEmployeesBulk = async (req, res) => {
   } catch (err) {
     await connection.rollback();
     log.error('trash_employees_bulk_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   } finally {
     connection.release();
   }
@@ -1035,7 +1029,7 @@ exports.purgeEmployee = async (req, res) => {
   } catch (err) {
     await connection.rollback();
     log.error('purge_employee_failed', { employeeId: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   } finally {
     connection.release();
   }
@@ -1113,7 +1107,7 @@ exports.previewTrashCleanup = async (req, res) => {
     res.json({ count, summary: filter.summary, samples: samples.map((s) => s.full_name) });
   } catch (err) {
     log.error('trash_cleanup_preview_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   }
 };
 
@@ -1166,7 +1160,7 @@ exports.purgeTrash = async (req, res) => {
   } catch (err) {
     await connection.rollback();
     log.error('purge_trash_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   } finally {
     connection.release();
   }
@@ -1194,7 +1188,7 @@ exports.getArchivedContracts = async (req, res) => {
     res.json(rows);
   } catch (err) {
     log.error('list_archived_contracts_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   }
 };
 
@@ -1211,6 +1205,6 @@ exports.getTrashedContracts = async (req, res) => {
     res.json(rows);
   } catch (err) {
     log.error('list_trashed_contracts_failed', { error: formatError(err) });
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
   }
 };
