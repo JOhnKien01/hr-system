@@ -2,6 +2,48 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-11-10 — Theme settings trimmed to Light and Blue
+
+- **Module:** frontend — theme system: `context/ThemeContext.jsx`, `components/DisplaySettings.jsx`, `components/Navbar.jsx`, `styles/global.css`, plus the page/component stylesheets that carried theme overrides.
+- **Summary:** Removed the Dark, Midnight, Forest and Royal themes end to end — their `:root[data-theme]` token blocks in `global.css`, every `:is(:root[data-theme="dark"], :root[data-theme="midnight"])` and `:root[data-theme="royal"]` override, the navbar "Dark Mode" switch, and the `themeMemory` / `toggleTheme` / `isDarkMode` plumbing. `themes` is now `["light", "blue"]`. Saved preferences pass through `normalizeTheme()`, so a record holding a removed theme loads Light and is rewritten in place; unknown values fall back to Light. Appearance & Preferences now shows two larger cards (Light, Blue) with a check indicator on the selected one.
+- **Files:** `frontend/src/context/ThemeContext.jsx`, `frontend/src/components/DisplaySettings.jsx`, `frontend/src/styles/components/DisplaySettings.css`, `frontend/src/components/Navbar.jsx`, `frontend/src/styles/global.css`, and the cleaned page/component CSS (`Employees`, `EmployeeProfile`, `ContractofService`, `Archive`, `ContractServiceTable`, `BulkActionBar`, `ArchiveConfirmDialog`, `HistoryCleanupDialog`, `TrashCleanupDialog`, `AddServiceRecordForm`, `OrganizationalUnitDashboard`, `Promote`, `Navbar`).
+- **Database changes:** none — the `users.preferences` JSON is normalised on read, not by SQL. **Breaking changes:** the removed themes no longer exist; stale saved values resolve to Light. No backend, API or schema change.
+
+## 2026-11-10 — COS/JO table names match the Plantilla styling
+
+- **Module:** frontend — `styles/components/ContractServiceTable.css` (shared by the active Contract of Service / Job Order list, the Archive and the Trash Bin variants).
+- **Summary:** `.contract-service-name-button` now copies the Plantilla Employees table's name cell: `var(--font-size-table)` type, weight 750, uppercase, blue `var(--primary-color)` and permanently underlined, with `display: block; width: 100%`, `white-space: normal` and `overflow-wrap: break-word` so a long name wraps inside the fixed-width column instead of running past the cell. The click handler and the button element are untouched, so profile navigation is unchanged. The stale `td:nth-child(2) { font-weight: 700 }` rule (commented "No underline / blue name") was removed — the button owns the name's weight now.
+- **Files:** `frontend/src/styles/components/ContractServiceTable.css`.
+- **Database changes:** none. **Breaking changes:** none. No other page's name formatting was touched.
+
+## 2026-11-10 — Navbar logos share one size
+
+- **Module:** frontend — `styles/components/Navbar.css`.
+- **Summary:** The four navbar logos now render at a single height. One `--navbar-logo-size` custom property (44px, 40px ≤1440, 34px ≤768, 28px ≤420) drives the DOTr seal, both agency seals and the Bagong Pilipinas frame, replacing their separate 44 / 34 / 32 / 50×42 rules and the per-breakpoint overrides. The Bagong frame's width is `calc(var(--navbar-logo-size) * 1.19)` because the 250×234 asset carries a caption at its foot: the frame has to be taller than the scaled image to keep cropping it, and at 1.19× the emblem itself renders exactly `--navbar-logo-size` tall like the seals (measured at 1920: 44×44, 52×44 frame, 44×44, 44×44; 40×40 at ≤1440; 34×34 on phones). No overflow at any tested width.
+- **Files:** `frontend/src/styles/components/Navbar.css`.
+- **Database changes:** none. **Breaking changes:** none. Logo assets unchanged.
+
+## 2026-11-10 — Navbar surface is the official banner artwork
+
+- **Module:** frontend — `components/Navbar.jsx`, `styles/components/Navbar.css`.
+- **Summary:** The header now uses `frontend/public/Banner.png` (2172×107: flag ribbon at the far left, blue field, red/yellow ribbons sweeping to the right) as its actual background instead of hand-drawn SVG ribbons. The artwork is painted with `background-size: 100% 100%` so it always fills the 70px bar and keeps the flag and ribbons aligned with the bar's left and right edges at every width; the removed `.navbar-art` flex box and flag SVG are gone from the markup. Because the painted flag ends at ~9% of the image, `.navbar-identity` gets `padding-left: 9.4%`, which keeps the DOTr seal off the flag at any viewport size (the per-breakpoint logo margins that used to do this are removed). All content is unchanged and now sits on the blue artwork, so the right-side controls (LTO/LTFRB seals, refresh glyph, bell, avatar, username, chevron) switched from navy to white, and the auto-refresh glyph's themed dark green was replaced with a fixed light tint; at ≤640px a soft navy scrim behind `.navbar-right` keeps those white controls legible where the ribbons sweep underneath. No changes to handlers, dropdowns, auth, layout or other screens.
+- **Files:** `frontend/src/components/Navbar.jsx`, `frontend/src/styles/components/Navbar.css`.
+- **Database changes:** none. **Breaking changes:** none. Requires `frontend/public/Banner.png` to stay in `public/` (Vite copies it to `/Banner.png`).
+
+## 2026-11-10 — Two-tone navbar with anchored ribbon art
+
+- **Module:** frontend — `components/Navbar.jsx`, `styles/components/Navbar.css`, `components/AutoRefreshIndicator.jsx`.
+- **Summary:** Rebuilt the header to the DOTr two-tone reference and corrected its proportions. The bar is 70px, full width, with no border on the bar or on its `.layout-navbar` wrapper (the old themed border doubled the edge). The left/centre deep-blue identity field carries a 5vw flag ribbon (blue/white/red diagonals spanning the full height), a 44px DOTr seal, a 15px/11.5px two-line wordmark, and the Bagong Pilipinas emblem (50×42, transparent, no card) with a 12.5px stacked white wordmark. The ribbon composition (`.navbar-art`) is an absolutely positioned SVG layer inside its own 300px flex box placed immediately after Bagong Pilipinas: a broad white S-sweep dissolves the blue into the white control strip, and constant-width red (22px) and yellow (24px) ribbons follow it, clipped at the white section's edge rather than ending on a sharp blue wall. The white right strip now holds 34px LTO/LTFRB seals, the 20px `AutoRefreshIndicator` glyph, a 38px bell with a 16px badge, a 38px avatar, a 13px username and a 16px chevron in navy. All existing handlers, dropdowns, auth and layout are unchanged. Responsive: sizes step down at ≤1440px, the art narrows to 250/190/160px, agency seals hide at ≤1080px, Bagong Pilipinas at ≤1150px, the ribbon art at ≤640px, and the wordmark text at ≤560px. Also repaired a broken comment opener in `Navbar.css` (`PROFILE WRAPPER`) that invalidated the `.profile-wrapper` rule.
+- **Files:** `frontend/src/components/Navbar.jsx`, `frontend/src/styles/components/Navbar.css`, `frontend/src/components/AutoRefreshIndicator.jsx`.
+- **Database changes:** none. **Breaking changes:** none. Logo assets reused as-is from `frontend/public/` and `src/assets/Dotr_logo.png`.
+
+## 2026-11-09 — Government-branded navbar (DOTr, Bagong Pilipinas, LTO, LTFRB)
+
+- **Module:** frontend — `components/Navbar.jsx`, `styles/components/Navbar.css`.
+- **Summary:** Rebuilt the header's presentation around the official branding while leaving every control untouched. It is now a fixed deep-navy gradient bar (theme-independent, 70px desktop / 65px mobile) with: Philippine flag-inspired blue/white/red diagonal ribbons flush at the far left; the official DOTr seal, a semi-transparent divider and the two-line "Department of Transportation (DOTr)" / "Human Resource Information System (HRIS)" wordmark; the Bagong Pilipinas logo on a small white chip (its dark-blue lettering would otherwise disappear on navy) after another divider; red/yellow/white ribbon paths flowing from the Bagong Pilipinas area toward the right behind the content; and the LTO and LTFRB seals, a divider, the existing auto-refresh indicator, bell with unread badge, avatar, username and chevron on the right. Notification and profile dropdowns, sign-out, theme toggle, lock and all existing handlers are unchanged. Responsive rules drop the agency seals first (≤1080px), then Bagong Pilipinas (≤900px), then the two-line wordmark (≤560px), keeping the DOTr logo and user controls without horizontal overflow.
+- **Files:** `frontend/src/components/Navbar.jsx`, `frontend/src/styles/components/Navbar.css`.
+- **Database changes:** none. **Breaking changes:** none. Logo assets reused as-is from `frontend/public/` (`Bagong_Pilipinas_Logo.svg.webp`, `Land_Transportation_Office.svg.webp`, `LTFRB_Seal.svg.webp`) and `src/assets/Dotr_logo.png`; `object-fit: contain` preserves their aspect ratios.
+
 ## 2026-11-09 — Contract of Service profile loading state matches the employee profile
 
 - **Module:** frontend — Contract of Service profile.
