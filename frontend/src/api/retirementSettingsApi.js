@@ -1,6 +1,5 @@
 import { apiFetch } from "../utils/logger";
-
-const API_URL = import.meta.env.VITE_API_URL?.trim();
+import API_URL from "./apiBase.js";
 
 async function extractError(response) {
   const errData = await response.json().catch(() => ({}));

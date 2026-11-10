@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const express = require('express');
 const router = express.Router();
 const notificationController = require('../controllers/notificationController');
@@ -17,6 +18,27 @@ router.put('/notifications/:id/read', notificationController.markNotificationAsR
 router.put('/notifications/:id/unread', notificationController.markNotificationAsUnread);
 router.put('/notifications/:id/archive', notificationController.archiveNotification);
 router.put('/notifications/:id/restore', notificationController.restoreNotification);
-router.post('/notifications/maintenance/trigger', notificationController.triggerMaintenance);
+// Ops-only escape hatch for the maintenance sweep (the sweep also runs on
+// startup, and each job has its own scheduler). There is no role system in
+// this app, so the endpoint is gated by a server-side token instead and is
+// disabled (404) unless MAINTENANCE_TRIGGER_TOKEN is configured. Callers send
+// it as `X-Maintenance-Token`; the token is never accepted from the body/query
+// so it cannot end up in access logs.
+function requireMaintenanceToken(req, res, next) {
+  const expected = process.env.MAINTENANCE_TRIGGER_TOKEN || '';
+  const provided = req.get('x-maintenance-token') || '';
+  const expectedBuf = Buffer.from(expected);
+  const providedBuf = Buffer.from(provided);
+  const tokenMatches =
+    expected.length > 0 &&
+    expectedBuf.length === providedBuf.length &&
+    crypto.timingSafeEqual(expectedBuf, providedBuf);
+  if (!tokenMatches) {
+    return res.status(404).json({ error: 'Not found.' });
+  }
+  return next();
+}
+
+router.post('/notifications/maintenance/trigger', requireMaintenanceToken, notificationController.triggerMaintenance);
 
 module.exports = router;

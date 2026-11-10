@@ -19,6 +19,12 @@ const { rateLimit } = require('express-rate-limit');
 const { pool } = require('../config/db');
 const { createLogger } = require('../utils/logger');
 const { requireSession } = require('../middleware/auth');
+const {
+  LOCKOUT_MESSAGE,
+  getLockoutInfo,
+  countFailedAttempt,
+  recordFailedAttempt,
+} = require('../utils/passcodeLockout');
 
 const router = express.Router();
 const log = createLogger('security_passcode');
@@ -28,6 +34,30 @@ const MAX_LENGTH = 32;
 const MIN_AUTO_LOCK_MINUTES = 1;
 const MAX_AUTO_LOCK_MINUTES = 120;
 const DEFAULT_AUTO_LOCK_MINUTES = 5;
+
+// Lockout thresholds and the pure lockout helpers live in
+// utils/passcodeLockout.js — the same policy also protects destructive
+// endpoints (utils/passcodeGuard.js), so both paths must agree.
+
+// DEV ONLY: one account whose passcode attempts never lock out, so the App
+// Lock UI can be tested with wrong passcodes. Off unless the env var is set
+// (it is not set in .env.example beyond the commented template, and must
+// never be set in a deployed environment).
+const LOCKOUT_BYPASS_EMAIL = String(process.env.PASSCODE_LOCKOUT_BYPASS_EMAIL || '')
+  .trim()
+  .toLowerCase();
+if (LOCKOUT_BYPASS_EMAIL) {
+  log.warn('passcode_lockout_bypass_enabled', {
+    email: LOCKOUT_BYPASS_EMAIL,
+    note: 'DEV ONLY — remove PASSCODE_LOCKOUT_BYPASS_EMAIL before deploying',
+  });
+}
+
+async function isLockoutBypassed(userId) {
+  if (!LOCKOUT_BYPASS_EMAIL) return false;
+  const [rows] = await pool.execute('SELECT email FROM users WHERE id = ?', [userId]);
+  return String(rows[0]?.email || '').trim().toLowerCase() === LOCKOUT_BYPASS_EMAIL;
+}
 
 // Per-account buckets (not per-IP): coworkers behind one office router share a
 // public address, so an IP bucket would let one person's wrong attempts lock
@@ -44,6 +74,8 @@ function makePasscodeLimiter(limit) {
 }
 const verifyLimiter = makePasscodeLimiter(20);
 const changeLimiter = makePasscodeLimiter(10);
+
+// ── Lockout state (helpers: utils/passcodeLockout.js) ──
 
 // Same rules the frontend enforces (utils/securityPasscode.js), re-checked
 // here because the API is the trust boundary.
@@ -66,6 +98,8 @@ async function readPasscodeRow(userId) {
   const [rows] = await pool.execute(
     `SELECT security_passcode_hash,
             security_passcode_updated_at,
+            security_passcode_failed_attempts,
+            security_passcode_locked_until,
             automatic_lock_enabled,
             automatic_lock_minutes
        FROM users
@@ -77,11 +111,16 @@ async function readPasscodeRow(userId) {
 
 function normalizeState(row) {
   const minutes = Number(row?.automatic_lock_minutes);
+  const lockout = getLockoutInfo(row);
   return {
     hasPasscode: Boolean(row?.security_passcode_hash),
     automaticLockEnabled: row ? row.automatic_lock_enabled === 1 || row.automatic_lock_enabled === true : true,
     automaticLockMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : DEFAULT_AUTO_LOCK_MINUTES,
     updatedAt: row?.security_passcode_updated_at || null,
+    // Server truth for the unlock screen's countdown: the lockout is stored
+    // per account, so it survives page refreshes and backend restarts.
+    lockedUntil: lockout.lockedUntil ? lockout.lockedUntil.toISOString() : null,
+    remainingSeconds: lockout.remainingSeconds,
   };
 }
 
@@ -89,6 +128,11 @@ router.get('/security-passcode', requireSession, async (req, res, next) => {
   try {
     const row = await readPasscodeRow(req.user.id);
     if (!row) return res.status(404).json({ error: 'Account not found.' });
+    // A bypassed dev account never reports a lockout, so the countdown UI
+    // can't disable its controls.
+    if (await isLockoutBypassed(req.user.id)) {
+      row.security_passcode_locked_until = null;
+    }
     return res.json(normalizeState(row));
   } catch (err) {
     return next(err);
@@ -128,6 +172,10 @@ router.post('/security-passcode', requireSession, async (req, res, next) => {
 
 // Verifies the passcode for the session's own account. Used by the unlock
 // screen and by the destructive-action confirmation dialogs.
+//
+// Lockout policy: MAX_FAILED_ATTEMPTS wrong attempts lock the account for
+// LOCKOUT_MINUTES. While locked, requests are rejected BEFORE any passcode
+// check — they never count as new attempts and never extend the lockout.
 router.post('/security-passcode/verify', requireSession, verifyLimiter, async (req, res, next) => {
   try {
     const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode : '';
@@ -140,18 +188,77 @@ router.post('/security-passcode/verify', requireSession, verifyLimiter, async (r
       return res.status(409).json({ error: 'No Security Passcode is registered for this account.' });
     }
 
+    // Dev-only bypass (PASSCODE_LOCKOUT_BYPASS_EMAIL): this account never
+    // accumulates failures or locks out. The passcode itself is still
+    // compared — only the lockout accounting is skipped. Any lockout recorded
+    // before the bypass was enabled is cleared so it can't reappear if the
+    // env var is ever removed.
+    if (await isLockoutBypassed(req.user.id)) {
+      const bypassMatches = await bcrypt.compare(passcode, row.security_passcode_hash);
+      if (!bypassMatches) {
+        return res.status(401).json({ error: 'Incorrect Security Passcode. Please try again.' });
+      }
+      await pool.execute(
+        'UPDATE users SET security_passcode_failed_attempts = 0, security_passcode_locked_until = NULL WHERE id = ?',
+        [req.user.id]
+      );
+      return res.json({ valid: true });
+    }
+
+    const lockout = getLockoutInfo(row);
+    if (lockout.locked) {
+      return res.status(423).json({
+        error: LOCKOUT_MESSAGE,
+        lockedUntil: lockout.lockedUntil.toISOString(),
+        remainingSeconds: lockout.remainingSeconds,
+      });
+    }
+    // Expired lockout: clear it before verifying so attempts restart fresh.
+    if (row.security_passcode_locked_until) {
+      await pool.execute(
+        'UPDATE users SET security_passcode_failed_attempts = 0, security_passcode_locked_until = NULL WHERE id = ?',
+        [req.user.id]
+      );
+      // The row snapshot still carries the pre-clear count; a wrong attempt
+      // from here must start from zero, not re-lock instantly.
+      row.security_passcode_failed_attempts = 0;
+    }
+
     const matches = await bcrypt.compare(passcode, row.security_passcode_hash);
     if (!matches) {
-      log.warn('security_passcode_rejected', { id: req.user.id });
+      // Atomic increment + threshold decision in one statement: writing the
+      // count from this request's snapshot would let parallel guesses overwrite
+      // each other (a lost update outruns the 20-attempt lockout).
+      const { attempts, lockout: freshLockout } = await recordFailedAttempt(pool, req.user.id);
+      log.warn('security_passcode_rejected', { id: req.user.id, attempts });
+
+      if (freshLockout.locked) {
+        return res.status(423).json({
+          error: LOCKOUT_MESSAGE,
+          lockedUntil: freshLockout.lockedUntil ? freshLockout.lockedUntil.toISOString() : null,
+          remainingSeconds: freshLockout.remainingSeconds,
+        });
+      }
+
       return res.status(401).json({ error: 'Incorrect Security Passcode. Please try again.' });
     }
 
+    // Success resets the failure counter and any expired lockout.
+    await pool.execute(
+      'UPDATE users SET security_passcode_failed_attempts = 0, security_passcode_locked_until = NULL WHERE id = ?',
+      [req.user.id]
+    );
     return res.json({ valid: true });
   } catch (err) {
     return next(err);
   }
 });
 
+// Changing the passcode compares the current one, so it is another guessing
+// surface: it honours the same DB-backed lockout as /verify. A locked account
+// is rejected BEFORE the comparison and never extends the lockout; a wrong
+// current passcode counts toward the same counter; a successful change clears
+// the counter and any expired lockout.
 router.put('/security-passcode', requireSession, changeLimiter, async (req, res, next) => {
   try {
     const currentPasscode = String(req.body?.currentPasscode ?? '');
@@ -162,8 +269,49 @@ router.put('/security-passcode', requireSession, changeLimiter, async (req, res,
       return res.status(409).json({ error: 'No Security Passcode is registered for this account.' });
     }
 
+    // Same dev-only bypass as /verify: the passcode is still compared, only
+    // the lockout accounting is skipped.
+    const bypassLockout = await isLockoutBypassed(req.user.id);
+
+    if (!bypassLockout) {
+      const lockout = getLockoutInfo(row);
+      if (lockout.locked) {
+        return res.status(423).json({
+          error: LOCKOUT_MESSAGE,
+          lockedUntil: lockout.lockedUntil.toISOString(),
+          remainingSeconds: lockout.remainingSeconds,
+        });
+      }
+      // Expired lockout: clear it so this attempt starts from zero.
+      if (row.security_passcode_locked_until) {
+        await pool.execute(
+          'UPDATE users SET security_passcode_failed_attempts = 0, security_passcode_locked_until = NULL WHERE id = ?',
+          [req.user.id]
+        );
+        row.security_passcode_failed_attempts = 0;
+      }
+    }
+
     const currentMatches = await bcrypt.compare(currentPasscode, row.security_passcode_hash);
     if (!currentMatches) {
+      if (bypassLockout) {
+        return res.status(401).json({
+          error: 'Current Security Passcode is incorrect.',
+          field: 'current',
+        });
+      }
+
+      const { attempts, lockout } = await recordFailedAttempt(pool, req.user.id);
+      log.warn('security_passcode_change_rejected', { id: req.user.id, attempts });
+
+      if (lockout.locked) {
+        return res.status(423).json({
+          error: LOCKOUT_MESSAGE,
+          lockedUntil: lockout.lockedUntil.toISOString(),
+          remainingSeconds: lockout.remainingSeconds,
+        });
+      }
+
       return res.status(401).json({
         error: 'Current Security Passcode is incorrect.',
         field: 'current',
@@ -182,7 +330,11 @@ router.put('/security-passcode', requireSession, changeLimiter, async (req, res,
     const hash = await bcrypt.hash(newPasscode, 10);
     await pool.execute(
       `UPDATE users
-          SET security_passcode_hash = ?, security_passcode_updated_at = NOW(), updated_at = NOW()
+          SET security_passcode_hash = ?,
+              security_passcode_updated_at = NOW(),
+              security_passcode_failed_attempts = 0,
+              security_passcode_locked_until = NULL,
+              updated_at = NOW()
         WHERE id = ?`,
       [hash, req.user.id]
     );
@@ -228,3 +380,8 @@ router.put('/security-settings', requireSession, async (req, res, next) => {
 });
 
 module.exports = router;
+
+// Exported for tests/passcodeLockout.test.js (pure helpers; the router
+// itself is unchanged for the app).
+module.exports.getLockoutInfo = getLockoutInfo;
+module.exports.countFailedAttempt = countFailedAttempt;

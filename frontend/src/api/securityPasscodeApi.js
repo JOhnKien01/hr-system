@@ -1,6 +1,5 @@
 import { apiFetch } from "../utils/logger";
-
-const API_URL = import.meta.env.VITE_API_URL?.trim() || "/api";
+import API_URL from "./apiBase.js";
 
 // Security Passcode API — the passcode hash lives on the user's database row.
 // The plaintext passcode is only ever sent to these endpoints, never stored in
@@ -11,6 +10,7 @@ async function extractError(response) {
   const err = new Error(data.error || data.message || `Server error: ${response.status}`);
   err.status = response.status;
   err.field = data.field || null;
+  err.data = data;
   return err;
 }
 
@@ -32,6 +32,8 @@ export async function registerSecurityPasscode(passcode) {
 
 // Resolves to { ok, message } — a wrong passcode is an expected answer, not an
 // exception. Transport/server failures throw so callers can show the reason.
+// A locked account resolves with { ok: false, locked: true, lockedUntil }
+// so the unlock screen can show the server's countdown.
 export async function verifySecurityPasscode(passcode) {
   const response = await apiFetch(`${API_URL}/account/security-passcode/verify`, {
     method: "POST",
@@ -42,6 +44,15 @@ export async function verifySecurityPasscode(passcode) {
   if (response.ok) return { ok: true };
 
   const error = await extractError(response);
+  if (response.status === 423) {
+    return {
+      ok: false,
+      locked: true,
+      message: error.message,
+      lockedUntil: error.data?.lockedUntil || null,
+      remainingSeconds: Number(error.data?.remainingSeconds) || 0,
+    };
+  }
   if (response.status === 401 || response.status === 409) {
     return { ok: false, message: error.message };
   }
