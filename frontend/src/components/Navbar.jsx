@@ -5,8 +5,6 @@ import {
   Bell,
   X,
   Check,
-  Sun,
-  Moon,
   User,
   LogOut,
   ChevronDown,
@@ -24,13 +22,12 @@ import useDropdown from "../hooks/useDropdown";
 import { getNotificationTarget } from "../utils/notificationCenter";
 
 import "../styles/components/Navbar.css";
-import { useTheme } from "../context/ThemeContext.jsx";
 import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 
 
 
 export default function Navbar() {
-  const { isDarkMode, toggleTheme } = useTheme();
+  
   const { lock: lockSystem } = useSecurityPasscode();
 
   const navigate = useNavigate();
@@ -185,32 +182,61 @@ export default function Navbar() {
       <header className="navbar">
 
         {/* =================================================
-            LEFT SIDE
+            BRANDED IDENTITY FIELD
+            The branding sits on the Banner.png artwork, which
+            supplies the flag ribbon, the blue field and the
+            red/yellow ribbons sweeping to the right.
         ================================================= */}
 
-        <div className="navbar-left">
+        <div className="navbar-identity">
 
-          {/* DOTr header accent (global) */}
-          <svg
-            className="navbar-header-accent"
-            xmlns="http://www.w3.org/2000/svg"
-            width="63"
-            height="40"
-            viewBox="0 0 63 40"
-            aria-hidden="true"
-          >
-            <title>DOTr diagonal header accent</title>
-            <rect width="63" height="40" fill="#FFFFFF" />
-            <polygon points="0,0 39,0 10,40 0,40" fill="#0047BA" />
-            <polygon points="39,0 47,0 18,40 10,40" fill="#FFFFFF" />
-            <polygon points="47,0 63,0 34,40 18,40" fill="#ED1C24" />
-          </svg>
+          {/* =================================================
+              LEFT SIDE — DOTr branding
+          ================================================= */}
 
-       
- 
-          <h2 className="navbar-title">
-            DOTr-Human Resource Information System
-          </h2>
+          <div className="navbar-brand">
+
+            {/* Official DOTr logo — primary identity */}
+            <img
+              className="navbar-brand-logo"
+              src={dotrLogo}
+              alt="Department of Transportation"
+            />
+
+            <span className="navbar-divider" aria-hidden="true" />
+
+            <div className="navbar-brand-text">
+              <h2 className="navbar-department">
+                Department of Transportation (DOTr)
+              </h2>
+              <span className="navbar-subtitle">
+                Human Resource Information System (HRIS)
+              </span>
+            </div>
+
+          </div>
+
+          {/* =================================================
+              BAGONG PILIPINAS BRANDING
+          ================================================= */}
+
+          <div className="navbar-bagong">
+            <span className="navbar-divider" aria-hidden="true" />
+
+            <span className="navbar-bagong-mark">
+              <img
+                className="navbar-bagong-logo"
+                src="/Bagong_Pilipinas_Logo.svg.webp"
+                alt=""
+              />
+            </span>
+
+            <span className="navbar-bagong-name">
+              BAGONG
+              <br />
+              PILIPINAS
+            </span>
+          </div>
 
         </div>
 
@@ -219,6 +245,24 @@ export default function Navbar() {
         ================================================= */}
 
         <div className="navbar-right">
+
+          {/* =================================================
+              AGENCY LOGOS
+          ================================================= */}
+
+          <img
+            className="navbar-agency-logo"
+            src="/Land_Transportation_Office.svg.webp"
+            alt="Land Transportation Office"
+          />
+
+          <img
+            className="navbar-agency-logo"
+            src="/LTFRB_Seal.svg.webp"
+            alt="Land Transportation Franchising and Regulatory Board"
+          />
+
+          <span className="navbar-divider" aria-hidden="true" />
 
           {/* =================================================
               AUTO REFRESH
@@ -400,65 +444,6 @@ export default function Navbar() {
                   </span>
 
                 </button>
-
-                <div className="profile-divider" />
-
-                {/* =================================================
-                    DARK MODE
-                ================================================= */}
-
-                <div className="profile-menu-item theme-menu-item">
-
-                  <span className="profile-menu-left">
-
-                    <span className="profile-menu-icon">
-
-                      {isDarkMode ? (
-                        <Moon size={17} />
-                      ) : (
-                        <Sun size={17} />
-                      )}
-
-                    </span>
-
-                    <span>
-                      Dark Mode
-                    </span>
-
-                  </span>
-
-                  <button
-                    type="button"
-                    className={`dropdown-theme-toggle ${
-                      isDarkMode
-                        ? "dropdown-theme-dark"
-                        : "dropdown-theme-light"
-                    }`}
-                    onClick={toggleTheme}
-                    aria-label={
-                      isDarkMode
-                        ? "Switch to light mode"
-                        : "Switch to dark mode"
-                    }
-                  >
-
-                    <span className="dropdown-theme-track">
-
-                      <span className="dropdown-theme-thumb">
-
-                        {isDarkMode ? (
-                          <Moon size={12} />
-                        ) : (
-                          <Sun size={12} />
-                        )}
-
-                      </span>
-
-                    </span>
-
-                  </button>
-
-                </div>
 
                 <div className="profile-divider" />
 

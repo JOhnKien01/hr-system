@@ -22,7 +22,7 @@ Guards: `routes/protectedroute.jsx` and `publicroute.jsx` call `getMe()` (`GET /
 Plain React contexts — no state library. Both `src/context/` (mounted in MainLayout) and `src/contexts/RefreshContext.jsx` (mounted in App) exist:
 
 - `context/AccountContext.jsx` — profile via `getAccount()` with localStorage fallback; `reload()` after saves.
-- `context/ThemeContext.jsx` — 6 themes on `<html data-theme>`; persisted **server-side** (`/api/account/preferences`), not localStorage.
+- `context/ThemeContext.jsx` — 2 themes (Light default, Blue) on `<html data-theme>`; persisted **server-side** (`/api/account/preferences`), not localStorage.
 - `context/SecurityPasscodeContext.jsx` — passcode app-lock state, inactivity auto-lock timer (default 5 min, 1–120 clamp), `locked` intentionally not persisted (refresh starts locked).
 - `contexts/RefreshContext.jsx` — refresh bus: pages `useRegisterRefresh(key, fn)`; 60 s poll (overridable via `VITE_REFRESH_INTERVAL_MS`), paused on hidden tab.
 
@@ -43,6 +43,7 @@ Plain React contexts — no state library. Both `src/context/` (mounted in MainL
 - Dropdown open/close state: `hooks/useDropdown.js` backed by `utils/dropdownManager.js` — one app-wide registry, so opening any custom dropdown closes the previously open one; returns the usual `[isOpen, setIsOpen]` pair. New dropdowns adopt this hook instead of their own `useState(false)` (outside-click handling stays per component). `DatePicker` is deliberately outside the registry.
 - Feedback: `ToastHost` (global, via `utils/toast.js`), `EmptyState`, `LoadStateMessage`, `PageLoader`, `AutoRefreshIndicator`, `DraftStatusIndicator`.
 - Security/layout: `SecurityPasscode*`, `OfflineSessionGuard`, `Navbar`, `Sidebar`, `ProfileHeader/ProfileTabs`.
+- Header branding: `Navbar` is a fixed, theme-independent bar (not the themed `--bg-secondary` surface): 70px, full width, no border (`.layout-navbar` supplies none either). Its surface is the official `public/Banner.png` artwork — flag ribbon at the far left, blue field, red/yellow ribbons sweeping right — painted with `background-size: 100% 100%` so it always fills the bar and keeps the art's flag and ribbons aligned with the bar's edges at every width. The artwork already contains the flag, so do not re-add the old flag SVG or `.navbar-art` ribbon paths, and there is no white strip on the right any more. Because the painted flag ends at ~9% of the image, `.navbar-identity` uses `padding-left: 9.4%` to keep the DOTr seal (and the 15px/11.5px wordmark) off it. All four logos share one height via `--navbar-logo-size` (44px, 40px ≤1440, 34px ≤768, 28px ≤420): the DOTr seal, both agency seals and the Bagong Pilipinas frame use it, and the frame's width is `calc(... * 1.19)` so the emblem renders at that height while its caption stays cropped — give the seals and the emblem a shared size, never per-logo sizes. Controls keep their sizes (20px `AutoRefreshIndicator`, 38px bell + 16px badge, 38px avatar, 13px username, 16px chevron) but are white/near-white because the whole bar is dark; at ≤640px a soft navy scrim on `.navbar-right::before` keeps them legible where the ribbons pass underneath. The Bagong Pilipinas public asset's own dark-blue caption is trimmed by its 50×42 frame (no scaling or distortion) and the brand name is white type. The refresh glyph is the existing `AutoRefreshIndicator` (status only, not a manual-refresh control). Logos come from `frontend/public/` (`Banner.png`, `Bagong_Pilipinas_Logo.svg.webp`, `Land_Transportation_Office.svg.webp`, `LTFRB_Seal.svg.webp`) and `src/assets/Dotr_logo.png`; always keep them proportional with `object-fit: contain` and never larger than the DOTr seal.
 - Notifications: `components/NotificationCenter.jsx`-adjacent shared UI — `hooks/useNotifications.js` (state + per-user lifecycle + cross-consumer sync), `components/NotificationItem.jsx` (row + three-dot menu), `pages/NotificationCenterPage.jsx` (settings subpage at `/settings/notifications`), `utils/notificationCenter.js` (tab filter + click-through routing), `utils/notificationIcons.js`. No permanent delete; archived rows live in the Archived tab.
 
 ## State, forms and validation
@@ -53,7 +54,9 @@ Plain React contexts — no state library. Both `src/context/` (mounted in MainL
 
 ## Styling
 
-Plain CSS (no Tailwind): `styles/global.css` imports 47 `styles/components/*.css`, 18 `styles/pages/*.css`, 1 layout css; theming via `[data-theme]` (6 themes; support in `utils/lightSurface.js`). Follow the one-CSS-file-per-component convention; avoid inline styles except tiny overrides.
+Plain CSS (no Tailwind): `styles/global.css` imports 47 `styles/components/*.css`, 18 `styles/pages/*.css`, 1 layout css; theming via `[data-theme]` (2 themes — Light default and Blue; support in `utils/lightSurface.js`). Follow the one-CSS-file-per-component convention; avoid inline styles except tiny overrides.
+
+Employee names in tables share one treatment: `.employee-name-link` (Plantilla Employees, `styles/pages/Employees.css`) and `.contract-service-name-button` (the COS/JO table, shared by its active, Archive and Trash variants) both use `var(--font-size-table)`, weight 750, uppercase and a wrapping block box. The COS/JO button is blue `var(--primary-color)` and underlined at rest; `display: block; width: 100%` is what lets long names wrap inside the fixed `col-name` width — do not switch it back to a shrink-wrapping inline box.
 
 ## Export and document generation (frontend-only)
 

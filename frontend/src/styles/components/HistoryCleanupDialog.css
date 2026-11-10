@@ -491,28 +491,9 @@
   cursor: not-allowed;
 }
 
-/* ── DARK MODE ─────────────────────────────────────────── */
 
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .history-cleanup-close:hover:not(:disabled) {
-  background: var(--hover-bg);
-  color: var(--text-primary);
-}
 
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .history-cleanup-days-row input {
-  background: var(--bg-primary);
-  border-color: var(--border-color);
-  color: var(--text-primary);
-}
 
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .history-cleanup-btn-ghost {
-  border-color: var(--border-color);
-  color: var(--text-muted);
-}
-
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .history-cleanup-btn-ghost:hover:not(:disabled) {
-  border-color: var(--text-muted);
-  color: var(--text-primary);
-}
 
 
 .history-cleanup-warning {

@@ -76,20 +76,24 @@
    THEME GRID
 ========================================== */
 
+/* Two themes, two cards — a balanced pair that fills the row instead of
+   leaving the gap the removed cards used to occupy. */
 .theme-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    max-width: 560px;
 }
 
 .theme-card {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
-    padding: 12px;
+    gap: 12px;
+    padding: 14px;
     border: 2px solid var(--border-color);
-    border-radius: 14px;
+    border-radius: 16px;
     background: var(--bg-primary);
     cursor: pointer;
     transition:
@@ -111,7 +115,7 @@
 
 .theme-card-preview {
     width: 100%;
-    height: 64px;
+    height: 96px;
     border-radius: 8px;
     border: 1px solid var(--border-color);
     overflow: hidden;
@@ -121,7 +125,7 @@
 }
 
 .theme-card-mini-header {
-    height: 16px;
+    height: 24px;
     width: 100%;
 }
 
@@ -145,10 +149,52 @@
 .theme-card-info {
     display: flex;
     align-items: center;
-    gap: 5px;
-    font-size: 12px;
-    font-weight: 600;
+    gap: 7px;
+    font-size: 14px;
+    font-weight: 700;
     color: var(--text-primary);
+}
+
+.theme-card-description {
+    display: block;
+    margin-top: -4px;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--text-secondary);
+}
+
+/* Selected indicator: a ring on every card (so nothing shifts when the
+   selection moves) that fills with the accent once the card is active. */
+.theme-card-check {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 22px;
+    height: 22px;
+
+    border: 1.5px solid var(--border-color);
+    border-radius: 50%;
+
+    background: var(--bg-secondary);
+    color: transparent;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.theme-card-active .theme-card-check {
+    border-color: var(--primary-color);
+    background: var(--primary-color);
+    color: var(--on-accent);
 }
 
 /* ==========================================
@@ -158,16 +204,33 @@
 @media (max-width: 600px) {
 
     .theme-grid {
-        grid-template-columns: repeat(3, 1fr);
-        gap: 8px;
+        gap: 10px;
     }
 
     .theme-card {
-        padding: 8px;
+        gap: 9px;
+
+        padding: 10px;
     }
 
     .theme-card-preview {
-        height: 50px;
+        height: 64px;
+    }
+
+    .theme-card-info {
+        font-size: 13px;
+    }
+
+    .theme-card-description {
+        font-size: 11px;
+    }
+
+    .theme-card-check {
+        top: 7px;
+        right: 7px;
+
+        width: 19px;
+        height: 19px;
     }
 
     .display-card {

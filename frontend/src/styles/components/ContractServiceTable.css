@@ -152,23 +152,39 @@
    NAME
 ========================================================= */
 
+/* The name reads exactly like the Plantilla Employees table's
+   `.employee-name-link`: table-size type, heavy uppercase weight, blue
+   and underlined. `display: block` + `width: 100%` is what lets a long
+   name wrap onto a second line inside the fixed-width column instead of
+   running past the cell edge. */
+
 .contract-service-name-button {
+    display: block;
+    width: 100%;
     padding: 0;
     border: none;
     background: transparent;
-    color: var(--text-primary);
+    color: var(--primary-color);
     font-family: var(--font-family-base);
     font-size: var(--font-size-table);
-    font-weight: 700;
-    text-transform: uppercase;
-    cursor: pointer;
+    font-weight: 750;
+    line-height: var(--line-height-body);
     text-align: left;
+    text-transform: uppercase;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
+    cursor: pointer;
+    transition: color 0.15s ease, text-decoration-color 0.15s ease;
 }
 
 
 .contract-service-name-button:hover {
-    color: var(--primary-color);
-    text-decoration: underline;
+    color: color-mix(in srgb, var(--primary-color) 82%, var(--text-primary));
+    text-decoration-color: currentColor;
 }
 
 
@@ -383,13 +399,6 @@
 
 .contract-service-table td {
     color: var(--text-primary);
-}
-
-
-/* No underline / blue name */
-
-.contract-service-table td:nth-child(2) {
-    font-weight: 700;
 }
 
 
@@ -796,14 +805,7 @@
     background: var(--primary-light, #dbeafe);
 }
 
-/* Dark mode */
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .contract-service-row.employee-row-selected td {
-    background: var(--primary-color);
-}
 
-:is(:root[data-theme="dark"], :root[data-theme="midnight"]) .contract-service-row.employee-row-selected:hover td {
-    background: var(--primary-hover);
-}
 
 /* =========================================================
    CONTRACT EXPIRATION
