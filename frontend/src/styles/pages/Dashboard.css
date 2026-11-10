@@ -16,7 +16,7 @@
             rgba(124, 58, 237, 0.06),
             transparent 70%
         ),
-        var(--bg-primary);
+        transparent;
 
     min-height: 100%;
 

@@ -510,6 +510,33 @@
 
 
 /* ==========================================
+   APPLICATION WALLPAPER
+
+   One transportation wallpaper for the whole HRIS: the login screen,
+   the Security Passcode screen and every authenticated page. It is
+   painted once on <body> and stays fixed while content scrolls, so
+   navigating between pages never reloads or repositions the image.
+
+   The overlay keeps the wallpaper a quiet backdrop: page headings sit
+   directly on it and must stay readable, while cards and tables keep
+   their own solid surfaces.
+========================================== */
+
+:root {
+
+    --app-wallpaper: url("/wallpaper.png");
+
+    --app-wallpaper-overlay:
+        linear-gradient(
+            180deg,
+            rgba(255, 255, 255, 0.58) 0%,
+            rgba(243, 249, 255, 0.62) 55%,
+            rgba(224, 238, 252, 0.7) 100%
+        );
+}
+
+
+/* ==========================================
    GLOBAL
 ========================================== */
 
@@ -522,7 +549,7 @@ html {
     min-height: 100%;
 
     background:
-        var(--bg-primary);
+        transparent;
 
     color:
         var(--text-primary);
@@ -544,8 +571,28 @@ body {
 
     font-family: var(--font-family-base);
 
-    background:
+    background-color:
         var(--bg-primary);
+
+    background-image:
+        var(--app-wallpaper-overlay),
+        var(--app-wallpaper);
+
+    background-repeat:
+        no-repeat,
+        no-repeat;
+
+    background-position:
+        center,
+        center;
+
+    background-size:
+        cover,
+        cover;
+
+    background-attachment:
+        fixed,
+        fixed;
 
     color:
         var(--text-primary);
@@ -565,8 +612,9 @@ body {
 
     min-height: 100vh;
 
+    /* Transparent so the body wallpaper shows through every route. */
     background:
-        var(--bg-primary);
+        transparent;
 
     color:
         var(--text-primary);

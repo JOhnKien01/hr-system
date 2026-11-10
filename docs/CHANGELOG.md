@@ -2,6 +2,21 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+<<<<<<< HEAD
+## 2026-11-10 — Expanded sidebar uses custom background image
+
+- **Module:** frontend — `styles/components/Sidebar.css`.
+- **Summary:** The expanded sidebar panel now paints `public/sidebar-design.png` as its full-height decorative background (`cover` / `center` / `no-repeat`), with rounded corners and the existing border/shadow. Navigation items keep dark navy text/icons, active items use DOTr blue with a subtle translucent white background, and the body gains bottom padding so items do not cover the bottom wave. The collapsed rail is unchanged and does not load the image. No component, route, permission or tooltip changes.
+- **Files:** `frontend/src/styles/components/Sidebar.css`.
+- **Database changes:** none. **Breaking changes:** none — requires `frontend/public/sidebar-design.png` to stay in `public/`.
+
+## 2026-11-10 — Transportation wallpaper across the HRIS
+
+- **Module:** frontend — `styles/global.css` (wallpaper layer), `styles/layout/mainlayout.css`, the page-root stylesheets, and the auth stylesheets (`login.css`, `Register.css`, `ResetPassword.css`, `VerifyEmail.css`).
+- **Summary:** The existing `public/wallpaper.png` (1779×884 — cable-stayed bridge, city skyline, buses/cars) is now the single application background. It is painted once on `<body>` via `--app-wallpaper`, under a light-blue `--app-wallpaper-overlay` gradient (white 0.58 → pale blue 0.70) with `cover` / `center` / `no-repeat` and `background-attachment: fixed`, so one asset covers the whole viewport and never repositions or reloads between routes. `html`, `#root`, `.layout` and `.layout-content` no longer paint `var(--bg-primary)`, and the full-page roots that did (`.dashboard`, `.employees-page`, `.archive-page-shell`, `.employee-profile`, `.contract-service-profile`, `.profile-setting-page`, `.support-page`, `.not-found-page`, `.maintenance-page`, auth screens) are transparent, letting the wallpaper show behind the unchanged white cards, tables, modals, sidebar and navbar banner. The login screen — and the Security Passcode screen, which shares `.login-page` — uses the same wallpaper and a frosted card (`rgba(255,255,255,0.86)` with a 14px backdrop blur); inputs stay solid white with their blue borders. No markup, handlers, API, auth or layout structure changed.
+- **Files:** `frontend/src/styles/global.css`, `frontend/src/styles/layout/mainlayout.css`, `frontend/src/styles/pages/{Dashboard,Employees,Archive,ContractServiceProfile,EmployeeProfile,ProfileSetting,ContactItSupport,NotFound,UnderMaintenance,login,Register,ResetPassword,VerifyEmail}.css`.
+- **Database changes:** none. **Breaking changes:** none — `public/wallpaper.png` must stay in `public/` (Vite serves it at `/wallpaper.png`).
+=======
 ## 2026-11-10 — Client-reported system-log endpoint removed; logins logged server-side (#31)
 
 - **Module:** backend + frontend — `backend/middleware/auth.js`, `backend/routes/activityLogRoutes.js`, `backend/controllers/activityLogController.js`, `backend/tests/auditAttribution.test.js`, `frontend/src/api/historyApi.js`, `frontend/src/api/authApi.js`.
@@ -29,6 +44,7 @@
 - **Summary:** the lookup CRUD endpoints had no caller — the only consumer, `pages/DropdownOptionPage.jsx` (`/dropdown-options`), was deleted in `34a292d` (2026-08-07), leaving its API client, card component and backend CRUD behind. Lookups are read-only reference data served through `GET /api/employees/dropdowns`, so the unused mutation surface was deleted instead of kept live (audit finding #26). The service-record importer no longer tells users to "add them via Settings first" (that screen no longer exists); it now asks them to change unknown-status rows to an existing status and re-import.
 - **Files:** listed above; docs updated: `BUG_AUDIT.md`, `BACKEND_GUIDE.md`, `SECURITY_RULES.md`, `DATABASE_GUIDE.md`, `ARCHITECTURE.md`, `CODING_CONVENTIONS.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`, `TASK_TRACKER.md`, `README.md`.
 - **Database changes:** the uncommitted `migrate_lookup_audit.js` was removed with the feature, and the empty local `lookup_audit` table was dropped by the approved one-time `migrations/migrate_remove_lookup_audit.js` (the script refuses to drop a non-empty table). **Breaking changes:** `POST/PUT/DELETE /api/lookups/*` now return 404; nothing in the UI or scripts called them.
+>>>>>>> 26011e8c7239d10d710d8709b195e94a7b9ea391
 
 ## 2026-11-10 — Theme settings trimmed to Light and Blue
 

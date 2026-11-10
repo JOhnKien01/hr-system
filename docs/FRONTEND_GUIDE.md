@@ -54,7 +54,7 @@ Plain React contexts — no state library. Both `src/context/` (mounted in MainL
 
 ## Styling
 
-Plain CSS (no Tailwind): `styles/global.css` imports 47 `styles/components/*.css`, 18 `styles/pages/*.css`, 1 layout css; theming via `[data-theme]` (2 themes — Light default and Blue; support in `utils/lightSurface.js`). Follow the one-CSS-file-per-component convention; avoid inline styles except tiny overrides.
+Plain CSS (no Tailwind): `styles/global.css` imports 47 `styles/components/*.css`, 18 `styles/pages/*.css`, 1 layout css; theming via `[data-theme]` (2 themes — Light default and Blue; support in `utils/lightSurface.js`). The application background is one shared wallpaper (`public/wallpaper.png`) painted on `<body>` behind a light-blue overlay (`--app-wallpaper`, `--app-wallpaper-overlay`, fixed/cover) — not per page. Page-level shells (`.layout`, `.layout-content` and the page roots such as `.dashboard`, `.archive-page-shell`, `.login-page`) must stay transparent so it shows; cards, tables, modals, inputs, sidebar and navbar keep their own solid surfaces. Follow the one-CSS-file-per-component convention; avoid inline styles except tiny overrides.
 
 Employee names in tables share one treatment: `.employee-name-link` (Plantilla Employees, `styles/pages/Employees.css`) and `.contract-service-name-button` (the COS/JO table, shared by its active, Archive and Trash variants) both use `var(--font-size-table)`, weight 750, uppercase and a wrapping block box. The COS/JO button is blue `var(--primary-color)` and underlined at rest; `display: block; width: 100%` is what lets long names wrap inside the fixed `col-name` width — do not switch it back to a shrink-wrapping inline box.
 

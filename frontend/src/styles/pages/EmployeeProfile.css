@@ -9,7 +9,7 @@
     margin: 0;
     padding: 5px 24px;
 
-    background: var(--bg-primary);
+    background: transparent;
     color: var(--text-primary);
 
     font-family: var(--font-family-base);
