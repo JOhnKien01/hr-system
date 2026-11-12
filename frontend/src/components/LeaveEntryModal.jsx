@@ -46,6 +46,7 @@ export default function LeaveEntryModal({
     absenceWithoutPay: initial?.leaveType === "SL" ? initial?.absenceWithoutPay || "" : "",
   });
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
   useEffect(() => {
     if (period) setYear(period.slice(0, 4));
   }, [period]);
