@@ -19,9 +19,17 @@
     display: flex;
     align-items: center;
 
-    padding-left: 9.4%;
+    padding-left: calc(
+        var(--sidebar-gap) + (var(--sidebar-w) / 2) - (var(--navbar-logo-size) / 2)
+    );
 
     position: relative;
+}
+
+.layout.sidebar-close .navbar-identity {
+    padding-left: calc(
+        var(--sidebar-gap) + (var(--rail-w) / 2) - (var(--navbar-logo-size) / 2)
+    );
 }
 
 
@@ -33,7 +41,7 @@
     display: flex;
     align-items: center;
 
-    gap: 11px;
+    gap: 20px;
 
     height: 100%;
 
@@ -1131,7 +1139,7 @@
     }
 
     .navbar-department {
-        font-size: 14px;
+        font-size: 21px;
     }
 
     .navbar-subtitle {
