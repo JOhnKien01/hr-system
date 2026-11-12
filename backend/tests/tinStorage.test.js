@@ -71,6 +71,7 @@ const server = app.listen(PORT, async () => {
       dateOfBirth: '1990-01-15',
       tinNumber: '123-456-789-012',
       employmentType: 'Contract',
+      position: 'Tester',
       engagementDate: '2026-01-01',
       statusName: 'Job Order',
     });
@@ -106,7 +107,7 @@ const server = app.listen(PORT, async () => {
       date_of_birth: '1990-01-15',
       civil_status: '',
       citizenship: 'Filipino',
-      tin_id: '129-687-942-000',
+      tin_id: '987-654-321-098',
       email: '',
       contact_number: '',
       engagement_date: '2026-01-01',
@@ -119,7 +120,7 @@ const server = app.listen(PORT, async () => {
 
     const [rows2] = await pool.query('SELECT tin_number FROM personnel WHERE personnel_id = ?', [id]);
     test('the update stores the digits only', () => {
-      assert.strictEqual(rows2[0].tin_number, '129687942000');
+      assert.strictEqual(rows2[0].tin_number, '987654321098');
     });
 
     // 4. Re-saving the same digits must not duplicate or alter them.
@@ -131,14 +132,14 @@ const server = app.listen(PORT, async () => {
       date_of_birth: '1990-01-15',
       civil_status: '',
       citizenship: 'Filipino',
-      tin_id: '129-687-942-000',
+      tin_id: '987-654-321-098',
       engagement_date: '2026-01-01',
       separation_date: '',
       employment_status_name: 'Job Order',
     });
     const [rows3] = await pool.query('SELECT tin_number FROM personnel WHERE personnel_id = ?', [id]);
     test('saving twice does not change the stored digits', () => {
-      assert.strictEqual(rows3[0].tin_number, '129687942000');
+      assert.strictEqual(rows3[0].tin_number, '987654321098');
     });
   } catch (err) {
     console.error(err);

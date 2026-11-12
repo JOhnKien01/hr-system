@@ -2648,18 +2648,11 @@ exports.updateServiceRecord = async (req, res) => {
   try {
     if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
     const b = req.body;
-    const reason = String(b.reason ?? '').trim();
-    if (reason.length < 5) {
-      return res.status(400).json({ error: 'A correction reason is required.' });
-    }
-
-    await connection.beginTransaction();
 
     // A service-record entry mirrored from a live suspension is managed by
     // the Suspension module — direct edits would desync the two records.
-    const owningSuspensionId = await findOwningSuspension(connection, req.params.srId);
+    const owningSuspensionId = await findOwningSuspension(pool, req.params.srId);
     if (owningSuspensionId) {
-      await connection.rollback();
       log.warn('update_service_record_suspension_managed', {
         employeeId: req.params.id,
         serviceRecordId: req.params.srId,
@@ -2669,6 +2662,13 @@ exports.updateServiceRecord = async (req, res) => {
         error: 'This Service Record entry is linked to an existing suspension. To modify or remove this entry, go to Suspension Records and update the corresponding suspension.',
       });
     }
+
+    const reason = String(b.reason ?? '').trim();
+    if (reason.length < 5) {
+      return res.status(400).json({ error: 'A correction reason is required.' });
+    }
+
+    await connection.beginTransaction();
 
     const [[existing]] = await connection.query(
       `SELECT sr.*
@@ -2802,6 +2802,16 @@ exports.updateServiceRecord = async (req, res) => {
   } finally {
     connection.release();
   }
+};
+
+exports.deleteServiceRecord = async (req, res) => {
+  const owningSuspensionId = await findOwningSuspension(pool, req.params.srId);
+  if (owningSuspensionId) {
+    return res.status(403).json({
+      error: 'This Service Record entry is linked to an existing suspension. To modify or remove this entry, go to Suspension Records and update the corresponding suspension.',
+    });
+  }
+  return res.status(405).json({ error: 'Service records cannot be deleted. Void the entry instead.' });
 };
 
 // =========================================================================
