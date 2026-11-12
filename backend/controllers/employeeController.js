@@ -4,6 +4,7 @@ const { MODULES, actionMethod, actionSeverity, shortName, logEmployeeEvent, logS
 const { PlantillaConflictError, findPlantillaOccupant, plantillaConflictMessage } = require('../utils/plantillaGuard');
 const { LATEST_CSR_JOIN } = require('../utils/contractServiceRecord');
 const { resolveAuditActor } = require('../utils/auditActor');
+const { ensureLeaveAccounts } = require('../utils/leaveLedger');
 
 const log = createLogger('employee');
 
@@ -1483,6 +1484,10 @@ async function createOneEmployee(connection, b) {
       'INSERT INTO official_employment (personnel_id, plantilla_id, appointment_id, step) VALUES (?, ?, ?, 1)',
       [personnelId, b.plantillaId, null]
     );
+    // Every plantilla employee owns a VL and an SL leave account from the
+    // moment the official employment row exists. Accruals begin once the
+    // Service Record supplies the date hired.
+    await ensureLeaveAccounts(connection, personnelId);
   }
 
   return personnelId;

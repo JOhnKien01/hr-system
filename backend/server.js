@@ -24,6 +24,7 @@ const { startBirthdayReminderScheduler } = require('./utils/birthdayNotification
 const { startOptionalRetirementNotificationScheduler } = require('./utils/optionalRetirementNotificationJob');
 const { startSuspensionEndNotificationScheduler } = require('./utils/suspensionEndNotificationJob');
 const { startContractEndNotificationScheduler } = require('./utils/contractEndNotificationJob');
+const { startLeaveAccrualScheduler } = require('./utils/leaveAccrualJob');
 const hrMaintenanceService = require('./services/hrMaintenanceService');
 
 const PORT = process.env.PORT;
@@ -53,6 +54,9 @@ server.listen(PORT, "0.0.0.0", () => {
     startOptionalRetirementNotificationScheduler();
     startSuspensionEndNotificationScheduler();
     startContractEndNotificationScheduler();
+    // Leave credits accrue monthly; the periodic sweep is idempotent and also
+    // self-heals accounts/accruals after a missed run.
+    startLeaveAccrualScheduler();
 
     // Run centralized maintenance service on startup
     hrMaintenanceService.runAllChecks({ triggeredBy: 'startup' }).catch(err => {
