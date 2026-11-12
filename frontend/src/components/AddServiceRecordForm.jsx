@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronUp, Flag, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ChevronUp, ClipboardPaste, Flag, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import {
   getDropdownOptions,
@@ -937,6 +937,8 @@ export default function PreviousServiceForm({
                 className="previous-service-paste-hint"
                 title="Copy a table from Excel or Google Sheets, then press Ctrl+V inside this window"
               >
+                <ClipboardPaste size={14} />
+                Ctrl+V to import
               </span>
 
               <button
