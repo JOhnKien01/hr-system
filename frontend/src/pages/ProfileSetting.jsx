@@ -19,6 +19,7 @@ import {
 import dotrLogo from "../assets/Dotr_logo.png";
 import { updateAccount } from "../api/accountApi";
 import { useAccount, displayNameOf } from "../context/account";
+import ConfirmDialog from "../components/ConfirmDialog";
 import "../styles/pages/ProfileSetting.css";
 
 const EMPTY_PROFILE = {
@@ -59,6 +60,7 @@ export default function ProfileSetting() {
   const [saveNotice, setSaveNotice] = useState(false);
 
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [verifying, setVerifying] = useState(false);
@@ -79,9 +81,18 @@ export default function ProfileSetting() {
 
   const cancelEditing = () => {
     if (!sameProfile(draft, account)) {
-      const discard = window.confirm("Discard unsaved changes to your account information?");
-      if (!discard) return;
+      // The app never uses a native confirm(): the shared ConfirmDialog keeps
+      // the look and the keyboard/overlay behaviour consistent.
+      setShowDiscardConfirm(true);
+      return;
     }
+    setDraft(account);
+    setFieldErrors({});
+    setEditing(false);
+  };
+
+  const discardChanges = () => {
+    setShowDiscardConfirm(false);
     setDraft(account);
     setFieldErrors({});
     setEditing(false);
@@ -359,6 +370,17 @@ export default function ProfileSetting() {
 
       </div>
 
+
+      <ConfirmDialog
+        open={showDiscardConfirm}
+        title="Discard unsaved changes?"
+        message="Your edits to your account information will be lost."
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        danger
+        onConfirm={discardChanges}
+        onCancel={() => setShowDiscardConfirm(false)}
+      />
 
       {confirmOpen && (
         <div className="profile-modal-backdrop" onMouseDown={closeConfirm}>

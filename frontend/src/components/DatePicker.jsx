@@ -631,6 +631,8 @@ useEffect(() => {
         setHeaderDateValue(formatDate(today));
 
         emitChange(today);
+
+        closePicker();
     };
 
     const handleDone = () => {

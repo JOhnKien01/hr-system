@@ -655,3 +655,106 @@ exports.positionHistoryQueryRules = [
 exports.serviceRecordParams = serviceRecordParams;
 exports.contractServiceRecordParams = contractServiceRecordParams;
 exports.suspensionParams = suspensionParams;
+
+// ── Leave ledger ─────────────────────────────────────────────────────────────
+
+const LEAVE_TYPE_OPTIONS = ['VL', 'SL'];
+const LEAVE_TRANSACTION_OPTIONS = ['LEAVE_DEDUCTION', 'ADJUSTMENT'];
+
+const leaveAmountRule = (field, label) =>
+  body(field)
+    .optional({ values: 'null' })
+    .custom((value) => value === '' || Number.isFinite(Number(value)))
+    .withMessage(`${label} must be a valid number`);
+
+exports.leaveYearQueryRules = [
+  query('year')
+    .optional({ values: 'falsy' })
+    .trim()
+    .matches(/^(19|20)\d{2}$/)
+    .withMessage('Year must be a four-digit value'),
+];
+
+exports.leaveEntryParams = [
+  param('id').isInt({ min: 1 }).withMessage('Invalid employee id'),
+  param('entryId')
+    .trim()
+    .matches(/^[A-Za-z0-9-]{1,64}$/)
+    .withMessage('Invalid leave ledger entry id'),
+];
+
+exports.createLeaveEntryRules = [
+  ...employeeIdParams,
+  body('leaveType').isIn(LEAVE_TYPE_OPTIONS).withMessage('Select a valid leave type (VL or SL)'),
+  body('transactionType')
+    .isIn(LEAVE_TRANSACTION_OPTIONS)
+    .withMessage('Transaction type must be LEAVE_DEDUCTION or ADJUSTMENT'),
+  body('effectiveDate')
+    .trim()
+    .notEmpty().withMessage('Effective date is required').bail()
+    .custom(isValidDateString).withMessage('Enter a valid effective date'),
+  leaveAmountRule('earned', 'Adjustment amount'),
+  leaveAmountRule('absenceWithPay', 'Absence with pay'),
+  leaveAmountRule('absenceWithoutPay', 'Absence without pay'),
+  body('particulars')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 255 }).withMessage('Particulars must be 255 characters or fewer'),
+  body('reason')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 255 }).withMessage('Reason must be 255 characters or fewer'),
+  body('referenceNumber')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 100 }).withMessage('Reference number must be 100 characters or fewer'),
+];
+
+// PUT /employees/:id/leave-ledger/:entryId — edit a manually entered line in
+// place. Only the fields the edit touches are required, so a partial edit of
+// just the particulars stays valid.
+exports.editLeaveEntryRules = [
+  ...employeeIdParams,
+  param('entryId')
+    .trim()
+    .matches(/^[A-Za-z0-9-]{1,64}$/)
+    .withMessage('Invalid leave ledger entry id'),
+  body('leaveType').optional({ values: 'falsy' }).isIn(LEAVE_TYPE_OPTIONS).withMessage('Select a valid leave type (VL or SL)'),
+  body('effectiveDate')
+    .optional({ values: 'falsy' })
+    .trim()
+    .custom(isValidDateString).withMessage('Enter a valid date taken'),
+  leaveAmountRule('earned', 'Earned credits'),
+  leaveAmountRule('absenceWithPay', 'Absence with pay'),
+  leaveAmountRule('absenceWithoutPay', 'Absence without pay'),
+  body('particulars')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 255 }).withMessage('Particulars must be 255 characters or fewer'),
+  body('reason')
+    .trim()
+    .notEmpty().withMessage('A reason is required to edit a leave ledger entry').bail()
+    .isLength({ min: 5, max: 255 }).withMessage('Reason must be between 5 and 255 characters'),
+  body('referenceNumber')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 100 }).withMessage('Reference number must be 100 characters or fewer'),
+];
+
+exports.leaveAccrualRules = [
+  ...employeeIdParams,
+  body('period')
+    .optional({ values: 'falsy' })
+    .trim()
+    .matches(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .withMessage('Period must be in YYYY-MM format'),
+];
+
+exports.leaveBatchAccrualRules = [
+  body('period')
+    .optional({ values: 'falsy' })
+    .trim()
+    .matches(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .withMessage('Period must be in YYYY-MM format'),
+];
+

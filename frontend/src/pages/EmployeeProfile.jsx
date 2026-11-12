@@ -36,6 +36,7 @@ import PageLoader from "../components/PageLoader";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
+import { normalizeMobileNumber, formatMobileDisplay } from "../utils/validation";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
   exportEmployeePersonalPDF,
@@ -852,7 +853,7 @@ const [promoting, setPromoting] = useState(false);
             }
           : {
               email_address: contactDraft.email_address,
-              mobile_number: contactDraft.mobile_number,
+              mobile_number: normalizeMobileNumber(contactDraft.mobile_number),
               residential_address: contactDraft.residential_address,
             };
 
@@ -1350,7 +1351,9 @@ const [promoting, setPromoting] = useState(false);
 
     email: contactData.email_address || <NotSpecified />,
 
-    contact: formatMobileNumber(contactData.mobile_number) || <NotSpecified />,
+    contact: contactData.mobile_number
+      ? formatMobileDisplay(contactData.mobile_number)
+      : <NotSpecified />,
 
     address: contactData.residential_address || <NotSpecified />,
 

@@ -23,6 +23,7 @@ import PersonalInfoForm from "../components/PersonalInfoForm";
 import ExportPreviewModal from "../components/ExportPreviewModal";
 import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, normalizeTin } from "../utils/tin";
+import { normalizeMobileNumber, formatMobileDisplay } from "../utils/validation";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
   contractExportRecord,
@@ -714,7 +715,7 @@ export default function ContractServiceProfile() {
       } else if (box === "contact" && contactDraft) {
         overrides = {
           email: contactDraft.email,
-          contact_number: contactDraft.contact_number,
+          contact_number: normalizeMobileNumber(contactDraft.contact_number),
         };
       }
 
@@ -1110,7 +1111,13 @@ export default function ContractServiceProfile() {
       return formatted || <NotSpecified />;
     }
 
-    return value || <NotSpecified />;
+    if (!value) return <NotSpecified />;
+
+    if (field === "contact_number") {
+      return formatMobileDisplay(value) || value;
+    }
+
+    return value;
   };
 
   const displayDate = (field) => {

@@ -4,6 +4,7 @@ const { MODULES, actionMethod, actionSeverity, shortName, logEmployeeEvent, logS
 const { PlantillaConflictError, findPlantillaOccupant, plantillaConflictMessage } = require('../utils/plantillaGuard');
 const { LATEST_CSR_JOIN } = require('../utils/contractServiceRecord');
 const { resolveAuditActor } = require('../utils/auditActor');
+const { ensureLeaveAccounts } = require('../utils/leaveLedger');
 
 const log = createLogger('employee');
 
@@ -149,13 +150,26 @@ class DuplicateTinError extends Error {
 // dashboard) joins through this fragment so they all agree.
 const currentServiceRecordJoin = `
   LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
-    AND sr.service_record_id = (
-      SELECT service_record_id
-      FROM service_record
-      WHERE official_employment_id = oe.official_employment_id
-        AND voided_at IS NULL
-      ORDER BY (date_to IS NULL) DESC, date_from DESC, service_record_id DESC
-      LIMIT 1
+    AND sr.service_record_id = COALESCE(
+      (
+        SELECT service_record_id
+        FROM service_record
+        WHERE official_employment_id = oe.official_employment_id
+          AND voided_at IS NULL
+          AND date_from <= CURDATE()
+          AND (date_to IS NULL OR date_to >= CURDATE())
+        ORDER BY (date_to IS NULL) DESC, date_from DESC, service_record_id DESC
+        LIMIT 1
+      ),
+      (
+        SELECT service_record_id
+        FROM service_record
+        WHERE official_employment_id = oe.official_employment_id
+          AND voided_at IS NULL
+          AND date_from <= CURDATE()
+        ORDER BY date_from DESC, service_record_id DESC
+        LIMIT 1
+      )
     )`;
 
 // =========================================================================
@@ -195,21 +209,31 @@ const derivedStepSql = `COALESCE(
     FROM (
       SELECT
         CASE
-          WHEN TRIM(r.separation_cause) REGEXP '^[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+$'
+          WHEN r.personnel_action_type = 'STEP_INCREMENT'
+            OR (r.personnel_action_type IS NULL AND TRIM(r.separation_cause) REGEXP '^[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+$')
             THEN r.date_from
-          WHEN TRIM(r.separation_cause) LIKE 'Step Increment (Step %→ Step %)'
+          WHEN r.personnel_action_type = 'STEP_INCREMENT'
+            OR (r.personnel_action_type IS NULL AND TRIM(r.separation_cause) LIKE 'Step Increment (Step %→ Step %)')
             THEN DATE_ADD(r.date_to, INTERVAL 1 DAY)
-          WHEN TRIM(r.separation_cause) = 'Promotion'
+          WHEN r.personnel_action_type = 'PROMOTION'
+            OR (r.personnel_action_type IS NULL AND TRIM(r.separation_cause) = 'Promotion')
             THEN DATE_ADD(r.date_to, INTERVAL 1 DAY)
         END AS eff,
         CASE
-          WHEN TRIM(r.separation_cause) REGEXP '^[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+$'
-            -- The pattern guarantees "Step <spaces> <digits>", so the last
-            -- space-separated token is the step number (CAST is lenient
-            -- about stray non-digits, e.g. "7)" -> 7).
+          WHEN r.personnel_action_type = 'PROMOTION'
+            THEN 1
+          WHEN r.personnel_action_type = 'STEP_INCREMENT'
+             AND TRIM(r.separation_cause) REGEXP '^[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+$'
             THEN CAST(SUBSTRING_INDEX(TRIM(r.separation_cause), ' ', -1) AS UNSIGNED)
-          WHEN TRIM(r.separation_cause) LIKE 'Step Increment (Step %→ Step %)'
+          WHEN r.personnel_action_type = 'STEP_INCREMENT'
+             AND TRIM(r.separation_cause) LIKE 'Step Increment (Step %→ Step %)'
             THEN CAST(SUBSTRING_INDEX(LOWER(r.separation_cause), '→ step ', -1) AS UNSIGNED)
+          WHEN r.personnel_action_type IS NULL AND TRIM(r.separation_cause) REGEXP '^[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+$'
+            THEN CAST(SUBSTRING_INDEX(TRIM(r.separation_cause), ' ', -1) AS UNSIGNED)
+          WHEN r.personnel_action_type IS NULL AND TRIM(r.separation_cause) LIKE 'Step Increment (Step %→ Step %)'
+            THEN CAST(SUBSTRING_INDEX(LOWER(r.separation_cause), '→ step ', -1) AS UNSIGNED)
+          WHEN r.personnel_action_type IS NULL AND TRIM(r.separation_cause) = 'Promotion'
+            THEN 1
           ELSE 1
         END AS step_val,
         r.service_record_id
@@ -221,7 +245,7 @@ const derivedStepSql = `COALESCE(
              OR TRIM(r.separation_cause) REGEXP '^[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+$')
     ) v
     WHERE v.eff IS NOT NULL
-      AND (sr.date_from IS NULL OR v.eff <= sr.date_from)
+      AND v.eff <= COALESCE(sr.date_from, CURDATE())
     ORDER BY v.eff DESC, v.service_record_id DESC
     LIMIT 1
   ),
@@ -242,10 +266,14 @@ function deriveCurrentStep(recordRows, baselineDateFrom) {
     // number by \s+; letter case is irrelevant ([Ss][Tt][Ee][Pp]). The
     // original text is never rewritten — database and history views display
     // exactly what was recorded.
+    const actionType = r.personnel_action_type
+      ? String(r.personnel_action_type).toUpperCase()
+      : null;
     const cause = r.separation_cause;
-    if (!cause) continue;
-    const seedMatch = /^\s*[Ss][Tt][Ee][Pp]\s+(\d+)\s*$/.exec(cause);
+    if (!cause && actionType !== 'PROMOTION') continue;
+    const seedMatch = /^\s*[Ss][Tt][Ee][Pp]\s+(\d+)\s*$/.exec(cause || '');
     if (seedMatch) {
+      if (actionType && !['STEP_INCREMENT', 'APPOINTMENT'].includes(actionType)) continue;
       // Seed-style: the action is effective at the record's own start date.
       // Works for open records too — the current period opened at that step.
       // (Record-row loaders alias the DATE column as date_from_iso; accept
@@ -267,12 +295,12 @@ function deriveCurrentStep(recordRows, baselineDateFrom) {
     const next = new Date(Date.UTC(year, month - 1, day));
     next.setUTCDate(next.getUTCDate() + 1);
     const effNext = next.toISOString().slice(0, 10);
-    if (cause === 'Promotion') {
+    if (cause === 'Promotion' || actionType === 'PROMOTION') {
       actions.push({ eff: effNext, step: 1, id: r.service_record_id });
       continue;
     }
-    const incMatch = /^Step Increment \(Step \d+ → Step (\d+)\)$/i.exec(cause);
-    if (incMatch) {
+    const incMatch = /^Step Increment \(Step \d+ → Step (\d+)\)$/i.exec(cause || '');
+    if (incMatch && (!actionType || actionType === 'STEP_INCREMENT')) {
       actions.push({ eff: effNext, step: Number(incMatch[1]), id: r.service_record_id });
     }
   }
@@ -1483,6 +1511,10 @@ async function createOneEmployee(connection, b) {
       'INSERT INTO official_employment (personnel_id, plantilla_id, appointment_id, step) VALUES (?, ?, ?, 1)',
       [personnelId, b.plantillaId, null]
     );
+    // Every plantilla employee owns a VL and an SL leave account from the
+    // moment the official employment row exists. Accruals begin once the
+    // Service Record supplies the date hired.
+    await ensureLeaveAccounts(connection, personnelId);
   }
 
   return personnelId;
@@ -1857,6 +1889,58 @@ exports.updateEmployee = async (req, res) => {
       await setEligibility(connection, req.params.id, b.eligibility);
     }
 
+    const hasContactField =
+      Object.prototype.hasOwnProperty.call(b, 'email_address') ||
+      Object.prototype.hasOwnProperty.call(b, 'mobile_number') ||
+      Object.prototype.hasOwnProperty.call(b, 'residential_address');
+    if (hasContactField) {
+      const normalizeMobile = (value) => {
+        const digits = String(value || '').replace(/\D/g, '');
+        if (!digits) return null;
+        if (digits.startsWith('639') && digits.length === 12) return `+${digits}`;
+        if (digits.startsWith('09') && digits.length === 11) return `+63${digits.slice(1)}`;
+        if (digits.startsWith('9') && digits.length === 10) return `+63${digits}`;
+        return String(value || '').trim() || null;
+      };
+      const [contactRows] = await connection.query(
+        'SELECT personnel_id FROM contact_information WHERE personnel_id = ?',
+        [req.params.id]
+      );
+      if (contactRows.length) {
+        const updates = [];
+        const params = [];
+        if (Object.prototype.hasOwnProperty.call(b, 'email_address')) {
+          updates.push('email_address = ?');
+          params.push(b.email_address || null);
+        }
+        if (Object.prototype.hasOwnProperty.call(b, 'mobile_number')) {
+          updates.push('mobile_number = ?');
+          params.push(normalizeMobile(b.mobile_number));
+        }
+        if (Object.prototype.hasOwnProperty.call(b, 'residential_address')) {
+          updates.push('address = ?');
+          params.push(b.residential_address || null);
+        }
+        if (updates.length) {
+          params.push(req.params.id);
+          await connection.query(
+            `UPDATE contact_information SET ${updates.join(', ')} WHERE personnel_id = ?`,
+            params
+          );
+        }
+      } else {
+        await connection.query(
+          'INSERT INTO contact_information (personnel_id, email_address, mobile_number, address) VALUES (?, ?, ?, ?)',
+          [
+            req.params.id,
+            Object.prototype.hasOwnProperty.call(b, 'email_address') ? (b.email_address || null) : null,
+            Object.prototype.hasOwnProperty.call(b, 'mobile_number') ? normalizeMobile(b.mobile_number) : null,
+            Object.prototype.hasOwnProperty.call(b, 'residential_address') ? (b.residential_address || null) : null,
+          ]
+        );
+      }
+    }
+
     await connection.commit();
 
     log.info('update_employee_ok', { employeeId: req.params.id, plantillaReassigned: Boolean(b.plantillaId) });
@@ -2027,6 +2111,16 @@ exports.appendServiceRecord = async (req, res) => {
     const currentStep =
       derivedStep !== null ? derivedStep : Number(employment.step);
 
+    const personnelActionType = ['APPOINTMENT', 'PROMOTION', 'STEP_INCREMENT', 'REASSIGNMENT', 'TRANSFER', 'SEPARATION', 'OTHER'].includes(
+      String(b.personnelActionType || '').toUpperCase()
+    )
+      ? String(b.personnelActionType).toUpperCase()
+      : b.plantillaId
+        ? 'PROMOTION'
+        : requestedStep !== null
+          ? 'STEP_INCREMENT'
+          : 'APPOINTMENT';
+
     if (
       !b.plantillaId &&
       requestedStep !== null &&
@@ -2127,10 +2221,17 @@ exports.appendServiceRecord = async (req, res) => {
         'UPDATE official_employment SET plantilla_id = ?, step = 1 WHERE official_employment_id = ?',
         [b.plantillaId, employment.official_employment_id]
       );
-    } else if (b.step) {
+    } else if (personnelActionType === 'PROMOTION') {
+      // A promotion that does not move to a new plantilla item still restarts
+      // the step ladder at Step 1 under the applicable compensation rule.
+      await connection.query(
+        'UPDATE official_employment SET step = 1 WHERE official_employment_id = ?',
+        [employment.official_employment_id]
+      );
+    } else if (b.step || requestedStep !== null) {
       await connection.query(
         'UPDATE official_employment SET step = ? WHERE official_employment_id = ?',
-        [b.step, employment.official_employment_id]
+        [b.step || requestedStep, employment.official_employment_id]
       );
     }
 
@@ -2204,11 +2305,12 @@ exports.appendServiceRecord = async (req, res) => {
     const [newRecord] = await connection.query(
       `INSERT INTO service_record
        (official_employment_id, date_from, date_to, designation, employment_status_id,
-        salary, station_name, leave_without_pay, separation_date, separation_cause, plantilla_id)
-       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        salary, station_name, leave_without_pay, separation_date, separation_cause, plantilla_id,
+        personnel_action_type)
+       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [employment.official_employment_id, dateFrom, designation, employmentStatusId, salary,
        stationName, b.leaveWithoutPay || 'None', b.separationDate || null, b.separationCause || null,
-       recordPlantillaId]
+       recordPlantillaId, personnelActionType]
     );
 
     // The Original Appointment is an explicit flag: when the new record is
@@ -2318,8 +2420,9 @@ exports.addPreviousServiceRecord = async (req, res) => {
       const [result] = await connection.query(
         `INSERT INTO service_record
          (official_employment_id, date_from, date_to, designation, employment_status_id,
-          salary, station_name, leave_without_pay, separation_date, separation_cause)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          salary, station_name, leave_without_pay, separation_date, separation_cause,
+          personnel_action_type)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           employment.official_employment_id,
           record.dateFrom,
@@ -2331,6 +2434,7 @@ exports.addPreviousServiceRecord = async (req, res) => {
           record.leaveWithoutPay || 'None',
           record.separationDate || null,
           record.separationCause || null,
+          record.personnelActionType || 'APPOINTMENT',
         ]
       );
       insertedIds.push(result.insertId);
@@ -2596,18 +2700,11 @@ exports.updateServiceRecord = async (req, res) => {
   try {
     if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
     const b = req.body;
-    const reason = String(b.reason ?? '').trim();
-    if (reason.length < 5) {
-      return res.status(400).json({ error: 'A correction reason is required.' });
-    }
-
-    await connection.beginTransaction();
 
     // A service-record entry mirrored from a live suspension is managed by
     // the Suspension module — direct edits would desync the two records.
-    const owningSuspensionId = await findOwningSuspension(connection, req.params.srId);
+    const owningSuspensionId = await findOwningSuspension(pool, req.params.srId);
     if (owningSuspensionId) {
-      await connection.rollback();
       log.warn('update_service_record_suspension_managed', {
         employeeId: req.params.id,
         serviceRecordId: req.params.srId,
@@ -2617,6 +2714,13 @@ exports.updateServiceRecord = async (req, res) => {
         error: 'This Service Record entry is linked to an existing suspension. To modify or remove this entry, go to Suspension Records and update the corresponding suspension.',
       });
     }
+
+    const reason = String(b.reason ?? '').trim();
+    if (reason.length < 5) {
+      return res.status(400).json({ error: 'A correction reason is required.' });
+    }
+
+    await connection.beginTransaction();
 
     const [[existing]] = await connection.query(
       `SELECT sr.*
@@ -2750,6 +2854,16 @@ exports.updateServiceRecord = async (req, res) => {
   } finally {
     connection.release();
   }
+};
+
+exports.deleteServiceRecord = async (req, res) => {
+  const owningSuspensionId = await findOwningSuspension(pool, req.params.srId);
+  if (owningSuspensionId) {
+    return res.status(403).json({
+      error: 'This Service Record entry is linked to an existing suspension. To modify or remove this entry, go to Suspension Records and update the corresponding suspension.',
+    });
+  }
+  return res.status(405).json({ error: 'Service records cannot be deleted. Void the entry instead.' });
 };
 
 // =========================================================================

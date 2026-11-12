@@ -119,7 +119,7 @@ test('permanently deletes only the selected trashed records in one transaction',
   assert.equal(connectionCalls.filter(([kind]) => kind === 'rollback').length, 0);
   assert.equal(
     connectionCalls.filter(([kind, sql]) => kind === 'query' && sql.startsWith('DELETE')).length,
-    14,
+    16,
   );
   assert.deepEqual(
     connectionCalls
