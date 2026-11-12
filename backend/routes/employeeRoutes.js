@@ -2,6 +2,7 @@ const express = require('express');
 const { rateLimit } = require('express-rate-limit');
 const router = express.Router();
 const employeeController = require('../controllers/employeeController');
+const leaveController = require('../controllers/leaveController');
 const retirementSettingsController = require('../controllers/retirementSettingsController');
 const organizationalUnitController = require('../controllers/organizationalUnitController');
 const handleValidationErrors = require('../middleware/validate');
@@ -21,6 +22,11 @@ const {
   updateSuspensionRules,
   suspensionParams,
   removeSuspensionRules,
+  leaveYearQueryRules,
+  leaveEntryParams,
+  createLeaveEntryRules,
+  leaveAccrualRules,
+  leaveBatchAccrualRules,
 } = require('../middleware/validators');
 const recordStateController = require('../controllers/recordStateController');
 const { requireSession } = require('../middleware/auth');
@@ -47,6 +53,12 @@ router.use(requireSession);
 router.get('/employees/dropdowns', employeeController.getDropdownOptions);
 router.get('/employees/dashboard-stats', employeeController.getDashboardStats);
 router.get('/employees/dashboard/recent-promotions', employeeController.getRecentPromotions);
+
+// Leave ledger — the per-employee ledger is the source of truth for balances.
+// Registered before the generic /employees/:id route; the accrual batch is
+// idempotent (UNIQUE account + accrual period), so retries are safe.
+router.get('/employees/leave-ledger/summary', leaveYearQueryRules, handleValidationErrors, leaveController.getLeaveLedgerSummary);
+router.post('/employees/leave-accruals', leaveBatchAccrualRules, handleValidationErrors, leaveController.generateLeaveAccruals);
 
 // Dashboard — Organizational Overview: units + their plantilla items, read
 // from organizational_units / plantilla_information.
@@ -129,6 +141,16 @@ router.post('/employees/:id/service-record/:srId/void', voidServiceRecordRules, 
 router.delete('/employees/:id/service-record/:srId', serviceRecordParams, handleValidationErrors, (req, res) => {
   res.status(405).json({ error: 'Service records cannot be deleted. Void the entry instead.' });
 });
+
+// Leave ledger per employee. Balances are calculated from the transaction
+// history on every read; the request never supplies a balance.
+router.get('/employees/:id/leave-ledger', employeeIdParams, leaveYearQueryRules, handleValidationErrors, leaveController.getEmployeeLeaveLedger);
+router.get('/employees/:id/leave-balance', employeeIdParams, leaveYearQueryRules, handleValidationErrors, leaveController.getEmployeeLeaveBalance);
+router.get('/employees/:id/leave-ledger/:entryId/history', leaveEntryParams, handleValidationErrors, leaveController.getLeaveLedgerEntryHistory);
+router.post('/employees/:id/leave-ledger', createLeaveEntryRules, handleValidationErrors, leaveController.createLeaveLedgerEntry);
+router.put('/employees/:id/leave-ledger/:entryId', leaveEntryParams, createLeaveEntryRules, handleValidationErrors, leaveController.updateLeaveLedgerEntry);
+router.post('/employees/:id/leave-accrual', leaveAccrualRules, handleValidationErrors, leaveController.createEmployeeLeaveAccrual);
+
 router.get('/settings/retirement', requireSession, handleValidationErrors, retirementSettingsController.getRetirementSettings);
 router.put('/settings/retirement', requireSession, handleValidationErrors, retirementSettingsController.updateRetirementSettings);
 
