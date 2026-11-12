@@ -125,7 +125,19 @@ function mapPersonalServerErrors(fields = {}) {
   return mapped;
 }
 
-
+function formatMobileNumber(value) {
+  if (value === null || value === undefined || value === "") return "";
+  const digits = String(value).replace(/\D/g, "");
+  if (!digits) return "";
+  let subscriber = digits;
+  if (subscriber.startsWith("63") && subscriber.length >= 11) subscriber = subscriber.slice(2);
+  if (subscriber.startsWith("0") && subscriber.length >= 10) subscriber = subscriber.slice(1);
+  if (subscriber.length > 10) subscriber = subscriber.slice(-10);
+  if (subscriber.length !== 10 || !subscriber.startsWith("9")) {
+    return String(value).trim();
+  }
+  return `+63 ${subscriber.slice(0, 3)} ${subscriber.slice(3, 6)} ${subscriber.slice(6, 10)}`;
+}
 
 export default function EmployeeProfile() {
   // =========================================================
@@ -1338,7 +1350,7 @@ const [promoting, setPromoting] = useState(false);
 
     email: contactData.email_address || <NotSpecified />,
 
-    contact: contactData.mobile_number || <NotSpecified />,
+    contact: formatMobileNumber(contactData.mobile_number) || <NotSpecified />,
 
     address: contactData.residential_address || <NotSpecified />,
 
