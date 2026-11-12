@@ -2,7 +2,7 @@
 
 > Status snapshot **replaced** (not appended) whenever project state materially changes. See the process rules: [AGENTS.md](../AGENTS.md) · [WORKFLOW.md](WORKFLOW.md). Findings ledger: [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md) · history: [CHANGELOG.md](CHANGELOG.md) · task statuses: [TASK_TRACKER.md](TASK_TRACKER.md).
 
-**As of: 2026-11-10**
+**As of: 2026-11-12 (leave ledger)**
 
 ## Project status
 
@@ -12,6 +12,8 @@
 
 ## Recently completed
 
+- 2026-11-12: **Leave Ledger is manual again and a line can be edited** — the automatic 1.250/month sweep that had filled every account with 47,558 invented rows is off unless `LEAVE_AUTO_ACCRUAL` is set (those rows were removed from the working DB; accounts kept), and `PUT /employees/:id/leave-ledger/:entryId` now edits a manually entered line in place with the previous values kept in the new `employee_leave_ledger_audit` table. `tests/leaveLedger.test.js` 12/12; all 44 backend test files pass. See [CHANGELOG.md](CHANGELOG.md).
+- 2026-11-12: **Leave Ledger is database-driven** — plantilla employees get one VL and one SL account (`employee_leave_accounts`, UNIQUE per type), monthly accrual 1.250 + 1.250 is generated idempotently (startup + 6 h job and on ledger reads), and `employee_leave_ledger` is append-only with server-computed balances, corrections as new `ADJUSTMENT` rows, and year filtering. The frontend mock service was deleted; every Leave tab figure now comes from `api/leaveApi.js`. Migration run on the working DB (135 employees, 270 accounts, 47,558 accruals, no duplicates); `tests/leaveLedger.test.js` 10/10. Known gap: an employee with no service record accrues nothing and there is no UI to supply a hire date. See [CHANGELOG.md](CHANGELOG.md).
 - 2026-11-10: **Client-reported system-log endpoint removed (#31)** — `POST /api/system-logs` (only used by the browser to report logins) is gone; `POST /auth/login` writes the `user logged in` row itself, so login history is server-attributed and cannot be flooded or misclassified by the client. Test: `tests/auditAttribution.test.js` 3/3. See [CHANGELOG.md](CHANGELOG.md).
 - 2026-11-10: **Dead duplicate employee-list endpoint removed (#28, partial)** — `GET /employees/official` had no caller and was identical to `GET /employees`; its route and `getAllOfficialEmployees` were deleted. Pagination, export endpoints and dashboard aggregates remain open and are listed in `BUG_AUDIT.md` §28. See [CHANGELOG.md](CHANGELOG.md).
 - 2026-11-10: **Contract profile validation completed (#27)** — `PUT /employees/contract/:id` now validates every writable key (names, sex/citizenship allowlists, DOB, email, PH mobile, ISO dates, separation cause, eligibility) while staying a partial update, and rejects a separation date before the engagement date using the stored other side. In-place period edits are unchanged. Tests: `tests/tinCivilStatusValidation.test.js` 29/29, `tests/contractProfileSave.test.js` 12/12. One legacy 9-character contract mobile now fails the mobile rule until corrected. See [CHANGELOG.md](CHANGELOG.md).

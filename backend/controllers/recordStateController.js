@@ -861,6 +861,9 @@ async function purgeOneEmployee(connection, employeeId) {
   }
   await connection.query('DELETE FROM contact_information WHERE personnel_id = ?', [employeeId]);
   await connection.query('DELETE FROM personnel_eligibility WHERE personnel_id = ?', [employeeId]);
+  // Ledger rows cascade from the account; permanent purge is the only path
+  // that intentionally removes leave history (separation/archiving never do).
+  await connection.query('DELETE FROM employee_leave_accounts WHERE personnel_id = ?', [employeeId]);
   await connection.query('DELETE FROM personnel WHERE personnel_id = ?', [employeeId]);
 }
 

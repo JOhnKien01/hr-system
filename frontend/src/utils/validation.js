@@ -335,3 +335,52 @@ export function focusFirstError(fieldNames) {
       target.scrollIntoView({ block: "center", behavior: "smooth" });
   }
 }
+
+// A PH mobile is "+63" + a 10-digit subscriber number that starts with 9.
+// The helper below is the single source of truth for turning anything the
+// user types (or a legacy stored value) into those subscriber digits.
+export const MOBILE_SUBSCRIBER_DIGITS = 10;
+
+export function mobileDigits(raw) {
+  const text = String(raw || "").trim();
+
+  // A value we stored ourselves ("+639171234567") keeps its digits as-is.
+  if (text.startsWith("+63")) {
+    return text.slice(3).replace(/\D/g, "").slice(0, MOBILE_SUBSCRIBER_DIGITS);
+  }
+
+  let digits = text.replace(/\D/g, "");
+  // Strip a typed country code ("63917...") or local prefix ("0917...").
+  // A bare "6" or "63" is left alone so the number does not vanish mid-typing.
+  if (digits.length > 2 && digits.startsWith("63")) digits = digits.slice(2);
+  else if (digits.length > 1 && digits.startsWith("0")) digits = digits.slice(1);
+  return digits.slice(0, MOBILE_SUBSCRIBER_DIGITS);
+}
+
+// Canonical stored form: "+639XXXXXXXXX" (or empty). A value that cannot be
+// a PH mobile (wrong length or not starting with 9) is left as typed so the
+// field can show a proper validation message instead of a mangled number.
+export function normalizeMobileNumber(value) {
+  const digits = mobileDigits(value);
+  if (!digits) return "";
+  if (digits.length === MOBILE_SUBSCRIBER_DIGITS && digits.startsWith("9")) {
+    return `+63${digits}`;
+  }
+  return String(value || "").trim();
+}
+
+// How the number reads while it is being edited: "+63 917 123 4567".
+export function formatMobileDisplay(raw) {
+  const digits = mobileDigits(raw);
+  if (!digits) return "";
+  return `+63 ${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`.trim();
+}
+
+// The subscriber digits only, grouped for reading ("917 123 4567"). The
+// "+63" country code is rendered as a fixed prefix by the phone input.
+export function formatMobileSubscriber(raw) {
+  const digits = mobileDigits(raw);
+  if (!digits) return "";
+  return `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`.trim();
+}
+

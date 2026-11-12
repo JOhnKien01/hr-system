@@ -8,6 +8,7 @@ import {
   CITIZENSHIP_OPTIONS,
 } from "../utils/profileOptions";
 import { formatTinInput, TIN_MAX_DIGITS } from "../utils/tin";
+import { formatMobileSubscriber, mobileDigits } from "../utils/validation";
 import "../styles/components/PersonalInfoForm.css";
 
 /*
@@ -51,10 +52,10 @@ const FIELD_META = {
   tin_id: { label: "TIN ID", control: "tin" },
   eligibility: { label: "Eligibility", control: "textarea" },
   email_address: { label: "Email Address", control: "text" },
-  mobile_number: { label: "Mobile Number", control: "text" },
+  mobile_number: { label: "Mobile Number", control: "mobile" },
   residential_address: { label: "Residential Address", control: "textarea" },
   email: { label: "Email", control: "text" },
-  contact_number: { label: "Phone Number", control: "text" },
+  contact_number: { label: "Phone Number", control: "mobile" },
 };
 
 // Label | control row. Every row shares the same grid tracks, so labels and
@@ -127,6 +128,31 @@ function FieldControl({ field, meta, value, error, onChange }) {
         aria-label={meta.label}
         aria-invalid={Boolean(error)}
       />
+    );
+  }
+
+  if (meta.control === "mobile") {
+    // PH mobile: fixed "+63" prefix, subscriber digits grouped as they are
+    // typed. The draft always holds the canonical "+639XXXXXXXXX" value so
+    // saving can never store a broken number.
+    return (
+      <div className="personal-info-phone">
+        <span className="personal-info-phone__prefix">+63</span>
+        <input
+          type="tel"
+          inputMode="numeric"
+          autoComplete="off"
+          name={field}
+          value={formatMobileSubscriber(value)}
+          onChange={(event) => {
+            const digits = mobileDigits(event.target.value);
+            onChange(field, digits ? `+63${digits}` : "");
+          }}
+          placeholder="917 123 4567"
+          aria-label={meta.label}
+          aria-invalid={Boolean(error)}
+        />
+      </div>
     );
   }
 

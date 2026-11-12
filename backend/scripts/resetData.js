@@ -47,6 +47,7 @@ const EMPLOYEE_TABLES = [
   'contact_information',
   'personnel_eligibility',
   'personnel_suspension',
+  'employee_leave_accounts', // ledger rows cascade from the account
   'personnel',
   'audit_log',
 ];
