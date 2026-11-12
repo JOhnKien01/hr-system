@@ -7,7 +7,6 @@ import {
   Lock,
   Check,
   X,
-  ShieldCheck,
 } from "lucide-react";
 
 import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
@@ -485,7 +484,6 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
               </>
             ) : (
               <>
-                <ShieldCheck size={16} aria-hidden="true" />
                 Unlock HRIS
               </>
             )}
@@ -610,9 +608,6 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
             </form>
           )}
 
-          <p className="security-passcode-footnote">
-            Your passcode is verified against your account on the server and is separate from your account password.
-          </p>
         </div>
       </div>
     </div>

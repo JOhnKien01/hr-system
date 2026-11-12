@@ -203,8 +203,6 @@ export default function Navbar() {
               alt="Department of Transportation"
             />
 
-            <span className="navbar-divider" aria-hidden="true" />
-
             <div className="navbar-brand-text">
               <h2 className="navbar-department">
                 Department of Transportation (DOTr)
@@ -221,7 +219,6 @@ export default function Navbar() {
           ================================================= */}
 
           <div className="navbar-bagong">
-            <span className="navbar-divider" aria-hidden="true" />
 
             <span className="navbar-bagong-mark">
               <img
