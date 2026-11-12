@@ -201,14 +201,16 @@ export default function LeaveEntryModal({
                     />
                     {errors.period && <div className="leave-field__error">{errors.period}</div>}
                   </div>
-                  <DatePicker
-                    label="Date Taken"
-                    name="dateTaken"
-                    value={dateTaken}
-                    onChange={(e) => setDateTaken(e.target.value)}
-                    allowClear
-                    error={errors.dateTaken}
-                  />
+                  <div className="leave-field">
+                    <label>Date Taken</label>
+                    <DatePicker
+                      name="dateTaken"
+                      value={dateTaken}
+                      onChange={(e) => setDateTaken(e.target.value)}
+                      allowClear
+                      error={errors.dateTaken}
+                    />
+                  </div>
                 </div>
                 <div className="leave-field">
                   <label>Particulars / Remarks</label>

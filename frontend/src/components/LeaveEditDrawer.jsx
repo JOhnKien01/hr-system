@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { showError } from "../utils/toast";
 import DatePicker from "./DatePicker";
+import "../styles/components/ConfirmDialog.css";
 
 function toNum(value) {
   const number = parseFloat(value);
@@ -183,7 +184,6 @@ export default function LeaveEditDrawer({ record, onClose, onSave }) {
             <div className="leave-field">
               <label>Date Taken</label>
               <DatePicker
-                label="Date Taken"
                 name="dateTaken"
                 value={dateTaken}
                 onChange={(e) => setDateTaken(e.target.value)}
@@ -227,11 +227,11 @@ export default function LeaveEditDrawer({ record, onClose, onSave }) {
           </div>
         </div>
 
-        <div className="leave-drawer__footer">
-          <button type="button" className="box-cancel-btn" onClick={onClose} disabled={submitting}>
+        <div className="leave-drawer__footer confirm-actions">
+          <button type="button" className="confirm-cancel-btn" onClick={onClose} disabled={submitting}>
             Cancel
           </button>
-          <button type="button" className="box-save-btn" onClick={handleSave} disabled={submitting}>
+          <button type="button" className="confirm-primary-btn" onClick={handleSave} disabled={submitting}>
             {submitting ? "Saving..." : "Save Changes"}
           </button>
         </div>
