@@ -2,6 +2,20 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-11-12 — Position Title History toolbar now mirrors the Contract of Service toolbar
+
+- **Module:** frontend — `frontend/src/pages/PositionHistory.jsx`, `frontend/src/styles/pages/PositionHistory.css` (plus the reused `ContractOfService.css` / `ContractServiceToolbar.css` / `EmployeeToolbar.css` imports the COS toolbar styles live in).
+- **Summary:** The Position Title History filter toolbar was rebuilt on the Contract of Service toolbar's own implementation instead of page-local styles: the same `contract-service-toolbar-wrapper` / `contract-service-toolbar` / `contract-service-search` / `contract-service-filter` / `employees-toolbar-actions` / `employees-clear-all` / `employees-active-chips` / `employees-filters-btn` / `employees-filters-count` / `employees-chip` / `employees-chip-x` / `employees-advanced-panel` classes are now used, with the same pill search input, dropdown heights, gaps, Filters button with active-count badge, Clear all button and removable filter chips, plus the shared `useDropdown` anchored panel. The listing previously rendered its own `ph-toolbar` / `ph-search` / `ph-clear` / `ph-results-bar` CSS and markup, which was removed as dead code; the total-position badge now sits beside the page title (`contract-service-total-number`, scoped under `.ph-heading`). Position History keeps its own filter options (Operating Unit, Employment Status, Position Occupancy) and filtering logic untouched.
+- **Files:** listed above; docs updated: `CHANGELOG.md`. No DB, API, route or schema changes.
+- **Database changes:** none. **Breaking changes:** none. Checks: `npm run build` in `frontend` passes (pre-existing `Settings.css` brace warning only), ESLint clean on `frontend/src/pages/PositionHistory.jsx`, frontend `npm test` shows only the documented pre-existing failures (B-010).
+
+## 2026-11-12 — Position Title History listing card now matches Archive / Trash Bin layout
+
+- **Module:** frontend — `frontend/src/pages/PositionHistory.jsx`, `frontend/src/styles/pages/PositionHistory.css`.
+- **Summary:** The Position Title History listing no longer renders its own page-level card (radius 16, own padding, own background). It now uses the same `*-page-shell` pattern as the Archive and Trash Bin pages: transparent shell filling the viewport row under the navbar, flex column, header → toolbar → results bar → table card with the Archive's 14px header/toolbar spacing, and the table card (radius 12, border, shadow) as the single white card with the scroll area filling it — replacing the old `max-height: calc(100vh - 320px)` scroll cap. The listing root moved from `ph-page` to the new `ph-list-page` class so the detail page keeps its own `ph-page` card. No columns, data, sorting, filtering or functionality changed.
+- **Files:** listed above; docs updated: `CHANGELOG.md`. No DB, API, route or schema changes.
+- **Database changes:** none. **Breaking changes:** none. Checks: `npm run build` in `frontend` passes (pre-existing `Settings.css` brace warning only), frontend `npm test` shows only the documented pre-existing failures (B-010).
+
 ## 2026-11-10 — One separation remark only: the Additional Remarks field is removed
 
 - **Module:** backend + frontend + database — `backend/migrations/migrate_service_record_separation_drop_remarks.js` (new), `backend/controllers/employeeController.js`, `backend/middleware/validators.js`, `frontend/src/components/AddServiceRecordForm.jsx`, `frontend/src/components/ServiceRecordTable.jsx`, `frontend/src/utils/separationDetails.js`, `frontend/src/styles/components/AddServiceRecordForm.css`, `frontend/src/styles/components/ServiceRecordTable.css`, `frontend/tests/separationDetails.test.mjs`.

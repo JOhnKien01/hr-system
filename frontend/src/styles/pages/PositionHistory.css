@@ -37,6 +37,44 @@
   box-sizing: border-box;
 }
 
+/* Listing page shell — mirrors the Archive / Trash Bin pages (`*-page-shell`):
+   transparent backdrop, no page-level card, flex column so the table card owns
+   the leftover viewport height. The detail page keeps the `.ph-page` card. */
+.ph-list-page {
+  --ph-surface: var(--bg-secondary);
+  --ph-surface-soft: var(--bg-primary);
+  --ph-border: var(--border-color);
+  --ph-border-soft: var(--border-light);
+  --ph-ink: var(--text-primary);
+  --ph-ink-soft: var(--text-secondary);
+  --ph-ink-muted: var(--text-muted);
+  --ph-blue: var(--primary-color);
+  --ph-blue-soft: var(--primary-light);
+  --ph-green: var(--success-color);
+  --ph-green-soft: var(--success-bg);
+  --ph-orange: var(--warning-color);
+  --ph-orange-soft: var(--warning-bg);
+  --ph-red: var(--danger-color);
+  --ph-red-soft: var(--danger-bg);
+
+  width: 100%;
+  height: calc(100vh - 70px);
+  min-height: 0;
+
+  padding: 10px 15px;
+  box-sizing: border-box;
+
+  overflow: hidden;
+
+  display: flex;
+  flex-direction: column;
+
+  background: transparent;
+
+  color: var(--ph-ink);
+  font-family: var(--font-family-base);
+}
+
 /* ── HEADER ─────────────────────────────────────────────── */
 
 .ph-header {
@@ -44,10 +82,41 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
+
+  flex: 0 0 auto;
+
+  margin-bottom: 14px;
 }
 
 .ph-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
   min-width: 0;
+}
+
+/* COS-style total badge next to the page title (ContractofService.css is not
+   global; reuse the same pill with the Position History token aliases). */
+.ph-heading .contract-service-total-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 50px;
+  height: 30px;
+
+  padding: 0 9px;
+  box-sizing: border-box;
+
+  border-radius: 999px;
+
+  background: var(--ph-blue-soft);
+  color: var(--ph-blue);
+
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .ph-kicker {
@@ -188,173 +257,17 @@
 
 /* ── FILTERS ────────────────────────────────────────────── */
 
-/* One search box plus three fixed-width dropdowns, all on a single 42px row.
-The search takes the leftover width; the row only reflows at the breakpoints
-further down. */
-.ph-toolbar {
-  position: relative;
-  z-index: 5;
-
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(3, 172px);
-  align-items: center;
-  gap: 10px;
-
-  margin-top: 16px;
-}
-
-.ph-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  width: 100%;
-  min-width: 0;
-  height: 42px;
-  padding: 0 12px;
-  overflow: hidden;
-
-  border: 1px solid var(--ph-border);
-  border-radius: 10px;
-
-  background: var(--input-bg);
-  color: var(--ph-ink-muted);
-
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.ph-search:focus-within {
-  border-color: var(--ph-blue);
-  box-shadow: 0 0 0 3px var(--focus-ring);
-}
-
-.ph-search svg {
-  flex-shrink: 0;
-}
-
-.ph-search input {
-  width: 100%;
-  min-width: 0;
-
-  border: none;
-  outline: none;
-
-  background: transparent;
-  color: var(--ph-ink);
-
-  font-family: var(--font-family-base);
-  font-size: 13px;
-}
-
-.ph-search input::placeholder {
-  color: var(--ph-ink-muted);
-}
-
-.ph-toolbar .filter-dropdown {
-  width: 100%;
-  min-width: 0;
-}
-
-.ph-toolbar .filter-dropdown-trigger {
-  width: 100%;
-  min-width: 0;
-  height: 42px;
-  padding: 0 12px;
-
-  border: 1px solid var(--ph-border);
-  border-radius: 10px;
-
-  background: var(--ph-surface);
-  color: var(--ph-ink);
-
-  font-family: var(--font-family-base);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.ph-toolbar .filter-dropdown-trigger > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ph-toolbar .filter-dropdown-trigger:hover {
-  border-color: var(--ph-blue);
-  color: var(--ph-blue);
-}
-
-/* Unit names are long, so let the menu wrap instead of stretching the page. */
-.ph-toolbar .filter-dropdown-menu {
-  z-index: 1100;
-  min-width: 240px;
-  max-width: min(320px, calc(100vw - 32px));
-}
-
-.ph-toolbar .filter-dropdown-option {
-  white-space: normal;
-}
-
-/* Not enough room to the right for the last two menus — open them leftwards. */
-.ph-toolbar > .filter-dropdown:nth-child(n + 3) .filter-dropdown-menu {
-  right: 0;
-  left: auto;
-}
-
-.ph-clear {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-
-  height: 30px;
-  padding: 0 10px;
-
-  border: 1px solid var(--ph-border);
-  border-radius: 8px;
-
-  background: transparent;
-  color: var(--ph-ink-soft);
-
-  font-family: var(--font-family-base);
-  font-size: 12px;
-  font-weight: 500;
-
-  cursor: pointer;
-}
-
-.ph-clear:hover {
-  background: var(--hover-bg);
-  color: var(--ph-ink);
-}
-
-/* ── RESULTS BAR ────────────────────────────────────────── */
-
-.ph-results-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-
-  padding: 10px 2px 12px;
-
-  color: var(--ph-ink-soft);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.ph-results-hint {
-  color: var(--ph-ink-muted);
-  font-size: 12px;
-}
-
-.ph-results-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
 /* ── TABLE ──────────────────────────────────────────────── */
 
+/* The card owns the height (flex: 1 on the card below); the scroll area owns
+   the overflow, same as the Archive / Trash Bin table wrappers. */
 .ph-table-card {
+  display: flex;
+  flex-direction: column;
+
+  flex: 1 1 auto;
+  min-height: 0;
+
   overflow: hidden;
 
   border: 1px solid var(--ph-border);
@@ -364,14 +277,13 @@ further down. */
   box-shadow: 0 2px 8px var(--card-shadow);
 }
 
-/* Fills the viewport minus the navbar, page padding, header, toolbar and
-results bar, so the last visible row sits just above the card's bottom edge.
-Measured against the real layout: header 102 + toolbar 58 + results 37 +
-page padding 48 + navbar 70 + card border leaves a 319px offset. */
 .ph-table-scroll {
-  max-height: calc(100vh - 320px);
-  min-height: 220px;
+  flex: 1 1 auto;
+  min-height: 0;
+
   overflow: auto;
+
+  -webkit-overflow-scrolling: touch;
 }
 
 .ph-table {
@@ -1734,17 +1646,9 @@ item number or unit name must not be allowed to widen the page. */
 
 /* ── RESPONSIVE ─────────────────────────────────────────── */
 
-@media (max-width: 1023px) {
-  /* Two per row: search + unit, then status + occupancy. */
-  .ph-toolbar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-}
-
 @media (max-width: 900px) {
-  .ph-page {
-    padding: 18px 16px;
+  .ph-list-page {
+    padding: 18px 14px;
   }
 
   .ph-header {
@@ -1756,26 +1660,11 @@ item number or unit name must not be allowed to widen the page. */
   .ph-refresh {
     align-self: flex-start;
   }
-
-  .ph-table-scroll {
-    max-height: none;
-  }
 }
 
 @media (max-width: 768px) {
-  .ph-results-bar {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-  }
-
-  .ph-results-right {
-    flex-wrap: wrap;
-  }
-
-  .ph-toolbar .filter-dropdown:nth-child(n + 3) .filter-dropdown-menu {
-    right: auto;
-    left: 0;
+  .ph-list-page {
+    height: calc(100vh - 95px);
   }
 
   .ph-drawer-head,
@@ -1801,12 +1690,6 @@ item number or unit name must not be allowed to widen the page. */
     width: 24px;
     height: 24px;
     padding-top: 5px;
-  }
-}
-
-@media (max-width: 520px) {
-  .ph-toolbar {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
