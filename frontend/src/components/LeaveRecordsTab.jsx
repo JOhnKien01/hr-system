@@ -1,55 +1,86 @@
-import { useState, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Calendar } from "lucide-react";
 import {
-  getEmployeeLeaveYears,
-  getEmployeeLeaveRecords,
-  computeBalances,
-  getEmployeeLeaveBalance,
-  createLeaveRecord,
-  updateLeaveRecord,
-  getLeaveRecordById,
-} from "../utils/leaveRecordsService";
+  createLeaveLedgerEntry,
+  correctLeaveLedgerEntry,
+  getEmployeeLeaveLedger,
+} from "../api/leaveApi";
 import LeaveSummaryCards from "./LeaveSummaryCards";
 import LeaveLedgerTable from "./LeaveLedgerTable";
 import LeaveYearSection from "./LeaveYearSection";
 import LeaveEntryModal from "./LeaveEntryModal";
 import LeaveRecordDetails from "./LeaveRecordDetails";
 import LeaveChangeHistory from "./LeaveChangeHistory";
-import { showSuccess } from "../utils/toast";
+import LoadStateMessage from "./LoadStateMessage";
+import { showError, showSuccess } from "../utils/toast";
 import "../styles/components/LeaveRecords.css";
 
 export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
+  const [data, setData] = useState(null);  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [refresh, setRefresh] = useState(0);
   const [selectedYear, setSelectedYear] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
   const [viewRecord, setViewRecord] = useState(null);
   const [historyRecord, setHistoryRecord] = useState(null);
+  const requestId = useRef(0);
 
-  const years = useMemo(() => getEmployeeLeaveYears(employeeId), [employeeId, refresh]);
-  const activeYear = selectedYear || years[0];
+  const loadLedger = useCallback(async (id, year) => {
+    const currentRequest = requestId.current + 1;
+    requestId.current = currentRequest;
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await getEmployeeLeaveLedger(id, year);
+      if (requestId.current !== currentRequest) return;
+      setData(response);
+      setSelectedYear((current) => {
+        const years = (response.years || []).map(String);
+        return current && years.includes(String(current)) ? current : String(response.year);
+      });
+    } catch (err) {
+      if (requestId.current === currentRequest) setError(err.message);
+    } finally {
+      if (requestId.current === currentRequest) setLoading(false);
+    }
+  }, []);
 
-  const allRecords = useMemo(() => getEmployeeLeaveRecords(employeeId, null), [employeeId, refresh]);
-  const computedAll = useMemo(() => computeBalances(allRecords), [allRecords]);
-  const balance = useMemo(() => getEmployeeLeaveBalance(employeeId), [employeeId, refresh]);
+  useEffect(() => {
+    if (!employeeId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- ledger fetch for the active employee/year
+    loadLedger(employeeId, selectedYear);
+  }, [employeeId, selectedYear, refresh, loadLedger]);
 
-  const selectedRecords = useMemo(
-    () => computeBalances(getEmployeeLeaveRecords(employeeId, activeYear)),
-    [employeeId, activeYear, refresh]
-  );
+  // Data from the previously opened employee must never be shown while the
+  // new employee's ledger is loading.
+  const visibleData = data && String(data.employeeId) === String(employeeId) ? data : null;
+  const years = useMemo(() => {
+    if (visibleData?.years?.length) return visibleData.years;
+    return visibleData?.year ? [String(visibleData.year)] : [];
+  }, [visibleData]);
+  const activeYear = selectedYear || visibleData?.year || years[0];
+  const records = visibleData?.records || [];
+  const summary = visibleData?.summary || { vl: 0, sl: 0 };
+  const recordsByYear = visibleData?.recordsByYear || {};
+  const otherYears = years.filter((year) => String(year) !== String(activeYear));
+  const currentYear = visibleData?.currentPeriod?.slice(0, 4);
+  const caption = activeYear && currentYear && Number(activeYear) < Number(currentYear)
+    ? `Balance as of ${activeYear}`
+    : "Current available balance";
 
-  const otherYears = years.filter((y) => y !== activeYear);
+  const reload = useCallback(() => setRefresh((value) => value + 1), []);
 
-  const handleCreate = (payload) => {
-    createLeaveRecord(employeeId, payload);
+  const handleCreate = async (payload) => {
+    await createLeaveLedgerEntry(employeeId, payload);
     setAddOpen(false);
-    showSuccess("Leave record added.");
-    setRefresh((k) => k + 1);
+    showSuccess("Leave ledger entry saved.");
+    reload();
   };
 
   const handleSaveEdit = async (recordId, payload) => {
-    await updateLeaveRecord(employeeId, recordId, payload, "Edited via UI");
-    showSuccess("Leave record updated.");
-    setRefresh((k) => k + 1);
+    await correctLeaveLedgerEntry(employeeId, recordId, payload);
+    showSuccess("Leave ledger correction recorded.");
+    reload();
   };
 
   const handleRowAction = (action, record) => {
@@ -57,7 +88,13 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
     if (action === "history") setHistoryRecord(record);
   };
 
-  const projected = { vl: balance.vl, sl: balance.sl };
+  const openAdd = () => {
+    if (!visibleData) {
+      showError("The leave ledger is still loading. Please try again.");
+      return;
+    }
+    setAddOpen(true);
+  };
 
   return (
     <div className="leave-records-tab">
@@ -66,14 +103,18 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
         <div className="leave-records-actions">
           <div className="leave-year-select">
             <Calendar size={16} />
-            <select value={activeYear} onChange={(e) => setSelectedYear(e.target.value)}>
-              {years.map((y) => (
-                <option key={y} value={y}>{y}</option>
+            <select
+              value={activeYear || ""}
+              onChange={(e) => setSelectedYear(e.target.value)}
+              disabled={!years.length}
+            >
+              {years.map((year) => (
+                <option key={year} value={year}>{year}</option>
               ))}
             </select>
           </div>
           {!readOnly && (
-            <button type="button" className="service-record-add-button" onClick={() => setAddOpen(true)}>
+            <button type="button" className="service-record-add-button" onClick={openAdd}>
               <Plus size={17} />
               Add Leave Ledger Entry
             </button>
@@ -81,43 +122,67 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
         </div>
       </div>
 
-      <LeaveSummaryCards vlBalance={balance.vl} slBalance={balance.sl} />
+      {loading && !visibleData ? (
+        <LoadStateMessage variant="loading" title="Loading leave ledger..." />
+      ) : error ? (
+        <LoadStateMessage
+          variant="error"
+          title="Couldn't load the leave ledger"
+          detail={error}
+        />
+      ) : (
+        <>
+          <LeaveSummaryCards
+            vlBalance={summary.vl}
+            slBalance={summary.sl}
+            caption={caption}
+          />
 
-      <LeaveLedgerTable
-        records={selectedRecords}
-        onRowAction={handleRowAction}
-        onSaveEdit={handleSaveEdit}
-        readOnly={readOnly}
-      />
+          <LeaveLedgerTable
+            records={records}
+            onRowAction={handleRowAction}
+            onSaveEdit={handleSaveEdit}
+            readOnly={readOnly}
+          />
 
-      {otherYears.length > 0 && (
-        <div className="leave-history-years">
-          <h4>Historical Years</h4>
-          {otherYears.map((y) => (
-            <LeaveYearSection
-              key={y}
-              year={y}
-              records={computeBalances(getEmployeeLeaveRecords(employeeId, y))}
-              onRowAction={handleRowAction}
-              defaultOpen={false}
-            />
-          ))}
-        </div>
+          {otherYears.length > 0 && (
+            <div className="leave-history-years">
+              <h4>Historical Years</h4>
+              {otherYears.map((year) => (
+                <LeaveYearSection
+                  key={year}
+                  year={year}
+                  records={recordsByYear[year] || []}
+                  onRowAction={handleRowAction}
+                  onSaveEdit={handleSaveEdit}
+                  readOnly={readOnly}
+                  defaultOpen={false}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       {addOpen && (
         <LeaveEntryModal
           employeeId={employeeId}
+          employeeName={visibleData?.employeeName}
+          reportingYear={visibleData?.year || activeYear}
+          projected={summary}
           onClose={() => setAddOpen(false)}
           onSave={handleCreate}
-          projected={projected}
         />
       )}
       {viewRecord && (
-        <LeaveRecordDetails record={getLeaveRecordById(employeeId, viewRecord.id)} onClose={() => setViewRecord(null)} />
+        <LeaveRecordDetails record={viewRecord} onClose={() => setViewRecord(null)} />
       )}
       {historyRecord && (
-        <LeaveChangeHistory employeeId={employeeId} record={historyRecord} onClose={() => setHistoryRecord(null)} />
+        <LeaveChangeHistory
+          employeeId={employeeId}
+          record={historyRecord}
+          onClose={() => setHistoryRecord(null)}
+        />
       )}
     </div>
   );
