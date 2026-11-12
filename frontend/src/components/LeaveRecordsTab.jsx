@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Calendar } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   createLeaveLedgerEntry,
   correctLeaveLedgerEntry,
@@ -11,6 +11,7 @@ import LeaveYearSection from "./LeaveYearSection";
 import LeaveEntryModal from "./LeaveEntryModal";
 import LeaveRecordDetails from "./LeaveRecordDetails";
 import LeaveChangeHistory from "./LeaveChangeHistory";
+import SelectDropdown from "./SelectDropdown";
 import LoadStateMessage from "./LoadStateMessage";
 import { showError, showSuccess } from "../utils/toast";
 import "../styles/components/LeaveRecords.css";
@@ -101,18 +102,14 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
       <div className="leave-records-header">
         <h3 className="page-title">Leave Ledger</h3>
         <div className="leave-records-actions">
-          <div className="leave-year-select">
-            <Calendar size={16} />
-            <select
-              value={activeYear || ""}
-              onChange={(e) => setSelectedYear(e.target.value)}
-              disabled={!years.length}
-            >
-              {years.map((year) => (
-                <option key={year} value={year}>{year}</option>
-              ))}
-            </select>
-          </div>
+          <SelectDropdown
+            id="leave-year-select"
+            label=""
+            value={String(activeYear || "")}
+            options={years.map((year) => ({ value: String(year), label: String(year) }))}
+            onChange={setSelectedYear}
+            triggerClassName="leave-year-select-trigger"
+          />
           {!readOnly && (
             <button type="button" className="service-record-add-button" onClick={openAdd}>
               <Plus size={17} />
