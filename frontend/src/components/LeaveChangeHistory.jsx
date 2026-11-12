@@ -43,12 +43,15 @@ export default function LeaveChangeHistory({ employeeId, record, onClose }) {
             <div className="leave-empty">No corrections recorded for this entry.</div>
           )}
           {!loading && !error && history.map((entry) => (
-            <div key={entry.id} className="leave-history-entry">
+            <div key={`${entry.kind}-${entry.id}`} className="leave-history-entry">
               <div><strong>{entry.at}</strong></div>
               <div>Reason: {entry.reason}</div>
               <div>
-                {entry.leaveType} · {entry.period} · adjusted{" "}
-                {Number(entry.earned).toFixed(3)}
+                {entry.kind === "edit" ? "Edited" : "Adjusted"}{" "}
+                {entry.leaveType ? `${entry.leaveType} · ` : ""}
+                {entry.period ? `${entry.period} · ` : ""}
+                earned {Number(entry.earned).toFixed(3)}, without pay{" "}
+                {Number(entry.absenceWithoutPay).toFixed(3)}
                 {entry.actor ? ` · by ${entry.actor}` : ""}
               </div>
             </div>

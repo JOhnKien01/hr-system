@@ -25,6 +25,7 @@ const {
   leaveYearQueryRules,
   leaveEntryParams,
   createLeaveEntryRules,
+  editLeaveEntryRules,
   leaveAccrualRules,
   leaveBatchAccrualRules,
 } = require('../middleware/validators');
@@ -148,7 +149,7 @@ router.get('/employees/:id/leave-ledger', employeeIdParams, leaveYearQueryRules,
 router.get('/employees/:id/leave-balance', employeeIdParams, leaveYearQueryRules, handleValidationErrors, leaveController.getEmployeeLeaveBalance);
 router.get('/employees/:id/leave-ledger/:entryId/history', leaveEntryParams, handleValidationErrors, leaveController.getLeaveLedgerEntryHistory);
 router.post('/employees/:id/leave-ledger', createLeaveEntryRules, handleValidationErrors, leaveController.createLeaveLedgerEntry);
-router.put('/employees/:id/leave-ledger/:entryId', leaveEntryParams, createLeaveEntryRules, handleValidationErrors, leaveController.updateLeaveLedgerEntry);
+router.put('/employees/:id/leave-ledger/:entryId', editLeaveEntryRules, handleValidationErrors, leaveController.updateLeaveLedgerEntry);
 router.post('/employees/:id/leave-accrual', leaveAccrualRules, handleValidationErrors, leaveController.createEmployeeLeaveAccrual);
 
 router.get('/settings/retirement', requireSession, handleValidationErrors, retirementSettingsController.getRetirementSettings);

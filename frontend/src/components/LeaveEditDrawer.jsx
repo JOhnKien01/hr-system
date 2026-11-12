@@ -1,120 +1,109 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { showError } from "../utils/toast";
+import DatePicker from "./DatePicker";
+
+function toNum(value) {
+  const number = parseFloat(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
+function round3(value) {
+  return Number(Number(value).toFixed(3));
+}
+
+// A ledger line holds ONE leave type (a VL line or an SL line). The grouped
+// row the table renders carries both columns, so the line's own values are
+// read from the column that matches its leave type.
+function lineValues(record) {
+  const isVl = record?.leaveType === "VL";
+  return {
+    earned: toNum(isVl ? record?.vlEarned : record?.slEarned),
+    absenceWithPay: toNum(isVl ? record?.vlAbsWithPay : record?.slAbsWithPay),
+    absenceWithoutPay: toNum(isVl ? record?.vlAbsWithoutPay : record?.slAbsWithoutPay),
+  };
+}
 
 export default function LeaveEditDrawer({ record, onClose, onSave }) {
-  const [entryType, setEntryType] = useState(record?.entryType || "leave_usage");
-  const [category, setCategory] = useState(
-    record?.vlAbsWithPay || record?.vlAbsWithoutPay || record?.vlAdjustment ? "VL" : "SL"
+  const [earned, setEarned] = useState(String(lineValues(record).earned || ""));
+  const [absenceWithPay, setAbsenceWithPay] = useState(
+    String(lineValues(record).absenceWithPay || ""),
   );
-  const [date, setDate] = useState(record?.effectiveDate || "");
-  const [absWithPay, setAbsWithPay] = useState(record?.vlAbsWithPay || record?.slAbsWithPay || "");
-  const [absWithoutPay, setAbsWithoutPay] = useState(record?.vlAbsWithoutPay || record?.slAbsWithoutPay || "");
-  const [adjustment, setAdjustment] = useState(record?.vlAdjustment || record?.slAdjustment || "");
+  const [absenceWithoutPay, setAbsenceWithoutPay] = useState(
+    String(lineValues(record).absenceWithoutPay || ""),
+  );
   const [particulars, setParticulars] = useState(record?.particulars || "");
   const [reference, setReference] = useState(record?.reference || "");
+  const [dateTaken, setDateTaken] = useState(record?.dateTaken || record?.effectiveDate || "");
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
 
-  const toNum = (v) => {
-    const n = parseFloat(v);
-    return Number.isFinite(n) ? n : 0;
-  };
+  const isVl = record?.leaveType === "VL";
+  const leaveLabel = isVl ? "Vacation Leave (VL)" : "Sick Leave (SL)";
 
-  const isDirty = () => {
-    if (entryType !== (record?.entryType || "leave_usage")) return true;
-    if (date !== (record?.effectiveDate || "")) return true;
-    if (particulars !== (record?.particulars || "")) return true;
-    if (reference !== (record?.reference || "")) return true;
-    if (String(absWithPay) !== String(record?.vlAbsWithPay || record?.slAbsWithPay || "")) return true;
-    if (String(absWithoutPay) !== String(record?.vlAbsWithoutPay || record?.slAbsWithoutPay || "")) return true;
-    if (String(adjustment) !== String(record?.vlAdjustment || record?.slAdjustment || "")) return true;
-    if (reason.trim() !== "") return true;
-    return false;
-  };
+  // The balance shown on the row is the running balance AFTER this line, so
+  // the balance before it is that value minus the line's own effect.
+  const runningBalance = toNum(isVl ? record?.vlBalance : record?.slBalance);
+  const original = lineValues(record);
+  const previousBalance = round3(
+    runningBalance - (original.earned - original.absenceWithPay),
+  );
 
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === "Escape") {
-        if (!isDirty()) onClose?.();
-        else {
-          // Unsaved changes: don't hard-close; user can press Cancel.
-          // (No browser dialogs per requirements.)
-        }
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- dirty-check helper is intentionally read from the current render
-  }, [onClose]);
-
-  // Prevent background scrolling while drawer is open.
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, []);
+  const newEarned = toNum(earned);
+  const newAbsenceWithPay = toNum(absenceWithPay);
+  const newAbsenceWithoutPay = toNum(absenceWithoutPay);
+  const newBalance = round3(previousBalance + newEarned - newAbsenceWithPay);
 
   const validate = () => {
-    const e = {};
-    if (!date) e.date = "Date is required.";
-    if (entryType === "leave_usage") {
-      if ((absWithPay === "" || Number(absWithPay) === 0) && (absWithoutPay === "" || Number(absWithoutPay) === 0)) {
-        e.abs = "Enter absence days.";
-      }
-      if (absWithPay !== "" && (isNaN(absWithPay) || Number(absWithPay) < 0)) e.absWithPay = "Must be non-negative.";
-      if (absWithoutPay !== "" && (isNaN(absWithoutPay) || Number(absWithoutPay) < 0)) e.absWithoutPay = "Must be non-negative.";
-    } else {
-      if (adjustment === "" || isNaN(adjustment)) e.adjustment = "Adjustment amount is required.";
-      if (!reason.trim()) e.reason = "Reason is required.";
+    const next = {};
+    if (!particulars.trim()) next.particulars = "Particulars are required.";
+    if (!reason.trim() || reason.trim().length < 5) {
+      next.reason = "Enter a reason for the edit (at least 5 characters).";
     }
-    setErrors(e);
-    return Object.keys(e).length === 0;
+    if (earned !== "" && !Number.isFinite(Number(earned))) {
+      next.earned = "Earned credits must be a valid number.";
+    }
+    if (absenceWithPay !== "" && !Number.isFinite(Number(absenceWithPay))) {
+      next.absenceWithPay = "Absence with pay must be a valid number.";
+    }
+    if (absenceWithoutPay !== "" && !Number.isFinite(Number(absenceWithoutPay))) {
+      next.absenceWithoutPay = "Absence without pay must be a valid number.";
+    }
+    if (Number(earned || 0) < 0) next.earned = "Earned credits must not be negative.";
+    if (Number(absenceWithPay || 0) < 0) {
+      next.absenceWithPay = "Absence with pay must not be negative.";
+    }
+    if (Number(absenceWithoutPay || 0) < 0) {
+      next.absenceWithoutPay = "Absence without pay must not be negative.";
+    }
+    setErrors(next);
+    return Object.keys(next).length === 0;
   };
 
   const handleSave = async () => {
+    if (submitting) return;
     if (!validate()) return;
-    const base = {
-      leaveType: category,
-      transactionType: entryType === "leave_usage" ? "LEAVE_DEDUCTION" : "ADJUSTMENT",
-      effectiveDate: date,
-      particulars: particulars.trim(),
-      referenceNumber: reference.trim(),
-      earned: 0,
-      absenceWithPay: 0,
-      absenceWithoutPay: 0,
-      reason: reason.trim(),
-    };
-    if (entryType === "leave_usage") {
-      base.absenceWithPay = toNum(absWithPay);
-      base.absenceWithoutPay = toNum(absWithoutPay);
-    } else {
-      base.earned = toNum(adjustment);
-      base.particulars = reason.trim() + (particulars ? " — " + particulars.trim() : "");
-    }
+    setSubmitting(true);
     try {
-      await onSave?.(record.id, base, reason);
+      await onSave?.({
+        leaveType: record.leaveType,
+        earned: newEarned,
+        absenceWithPay: newAbsenceWithPay,
+        absenceWithoutPay: newAbsenceWithoutPay,
+        particulars: particulars.trim(),
+        referenceNumber: reference.trim(),
+        effectiveDate: dateTaken || "",
+        reason: reason.trim(),
+      });
       onClose?.();
     } catch (err) {
-      showError(err?.message || "Failed to save the correction.");
+      showError(err?.message || "Failed to save the leave ledger entry.");
+    } finally {
+      setSubmitting(false);
     }
   };
-
-  const prevVl = record?.vlBalance || 0;
-  const prevSl = record?.slBalance || 0;
-  let projVl = prevVl;
-  let projSl = prevSl;
-  if (entryType === "leave_usage") {
-    if (category === "VL") projVl = prevVl - toNum(absWithPay);
-    else projSl = prevSl - toNum(absWithPay);
-  } else {
-    const amt = toNum(adjustment);
-    if (category === "VL") projVl = prevVl + amt;
-    else projSl = prevSl + amt;
-  }
 
   return createPortal(
     <div className="leave-drawer-root" onClick={onClose}>
@@ -129,7 +118,7 @@ export default function LeaveEditDrawer({ record, onClose, onSave }) {
         <div className="leave-drawer__header">
           <div>
             <h2>Edit Leave Ledger Entry</h2>
-            <p>Update the details of the selected leave record.</p>
+            <p>Correct a typo in this line. The previous values are kept in its change history.</p>
           </div>
           <button type="button" className="leave-drawer__close" onClick={onClose} aria-label="Close">
             <X size={20} />
@@ -137,87 +126,117 @@ export default function LeaveEditDrawer({ record, onClose, onSave }) {
         </div>
 
         <div className="leave-drawer__body">
-          <div className="leave-field">
-            <label>Entry Type</label>
-            <select value={entryType} onChange={(e) => setEntryType(e.target.value)}>
-              <option value="leave_usage">Leave Usage</option>
-              <option value="credit_adjustment">Leave Credit Adjustment</option>
-              <option value="balance_correction">Leave Balance Correction</option>
-            </select>
-          </div>
-          <div className="leave-field">
-            <label>Transaction Date</label>
-            <input type="date" value={(date || "").slice(0, 10)} onChange={(e) => setDate(e.target.value)} />
-            {errors.date && <div className="leave-field__error">{errors.date}</div>}
-          </div>
-          <div className="leave-field">
-            <label>Leave Category (VL or SL)</label>
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="VL">Vacation Leave (VL)</option>
-              <option value="SL">Sick Leave (SL)</option>
-            </select>
+          <div className="leave-edit-section">
+            <h3 className="leave-form-section__title">{leaveLabel}</h3>
+            <div className="leave-field">
+              <label>Earned</label>
+              <input
+                type="number"
+                step="0.001"
+                min="0"
+                value={earned}
+                onChange={(e) => setEarned(e.target.value)}
+              />
+              {errors.earned && <div className="leave-field__error">{errors.earned}</div>}
+            </div>
+            <div className="leave-field">
+              <label>Absence Under With Pay</label>
+              <input
+                type="number"
+                step="0.001"
+                min="0"
+                value={absenceWithPay}
+                onChange={(e) => setAbsenceWithPay(e.target.value)}
+              />
+              {errors.absenceWithPay && (
+                <div className="leave-field__error">{errors.absenceWithPay}</div>
+              )}
+            </div>
+            <div className="leave-field">
+              <label>Absence Under Without Pay</label>
+              <input
+                type="number"
+                step="0.001"
+                min="0"
+                value={absenceWithoutPay}
+                onChange={(e) => setAbsenceWithoutPay(e.target.value)}
+              />
+              {errors.absenceWithoutPay && (
+                <div className="leave-field__error">{errors.absenceWithoutPay}</div>
+              )}
+            </div>
           </div>
 
-          {entryType === "leave_usage" && (
-            <>
-              <div className="leave-field">
-                <label>Absence with Pay</label>
-                <input type="number" step="0.001" min="0" value={absWithPay} onChange={(e) => setAbsWithPay(e.target.value)} />
-                {errors.absWithPay && <div className="leave-field__error">{errors.absWithPay}</div>}
-              </div>
-              <div className="leave-field">
-                <label>Absence without Pay</label>
-                <input type="number" step="0.001" min="0" value={absWithoutPay} onChange={(e) => setAbsWithoutPay(e.target.value)} />
-                {errors.absWithoutPay && <div className="leave-field__error">{errors.absWithoutPay}</div>}
-              </div>
-              {errors.abs && <div className="leave-field__error">{errors.abs}</div>}
-            </>
-          )}
-
-          {(entryType === "credit_adjustment" || entryType === "balance_correction") && (
-            <>
-              <div className="leave-field">
-                <label>{entryType === "credit_adjustment" ? "Adjustment Amount" : "Correction Amount"}</label>
-                <input type="number" step="0.001" value={adjustment} onChange={(e) => setAdjustment(e.target.value)} />
-                {errors.adjustment && <div className="leave-field__error">{errors.adjustment}</div>}
-              </div>
-              <div className="leave-field">
-                <label>Reason / Explanation</label>
-                <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
-                {errors.reason && <div className="leave-field__error">{errors.reason}</div>}
-              </div>
-            </>
-          )}
-
-          <div className="leave-field">
-            <label>Particulars</label>
-            <input type="text" value={particulars} onChange={(e) => setParticulars(e.target.value)} />
-          </div>
-          <div className="leave-field">
-            <label>Date &amp; Action / Reference</label>
-            <input type="text" value={reference} onChange={(e) => setReference(e.target.value)} />
+          <div className="leave-edit-section">
+            <h3 className="leave-form-section__title">Transaction Information</h3>
+            <div className="leave-field">
+              <label>Particulars / Remarks</label>
+              <input
+                type="text"
+                value={particulars}
+                onChange={(e) => setParticulars(e.target.value)}
+              />
+              {errors.particulars && (
+                <div className="leave-field__error">{errors.particulars}</div>
+              )}
+            </div>
+            <div className="leave-field">
+              <label>Date Taken</label>
+              <DatePicker
+                label="Date Taken"
+                name="dateTaken"
+                value={dateTaken}
+                onChange={(e) => setDateTaken(e.target.value)}
+                allowClear
+              />
+            </div>
+            <div className="leave-field">
+              <label>Reference Number</label>
+              <input
+                type="text"
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+              />
+            </div>
+            <div className="leave-field">
+              <label>Reason for the change</label>
+              <textarea
+                rows={3}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="e.g. Wrong number of days entered"
+              />
+              {errors.reason && <div className="leave-field__error">{errors.reason}</div>}
+            </div>
           </div>
 
           <div className="leave-projected-balance">
-            <div className="leave-projected-balance__title">Projected Balances (read-only)</div>
+            <div className="leave-projected-balance__title">Balance (read-only)</div>
             <div className="leave-review-grid">
-              <div><strong>Previous Balance:</strong> VL {prevVl.toFixed(3)} / SL {prevSl.toFixed(3)}</div>
-              <div><strong>Deductions / Adjustments:</strong> {entryType === "leave_usage" ? toNum(absWithPay).toFixed(3) : toNum(adjustment).toFixed(3)}</div>
-              <div><strong>Projected Balance:</strong> VL {projVl.toFixed(3)} / SL {projSl.toFixed(3)}</div>
+              <div><strong>Previous Balance:</strong> {previousBalance.toFixed(3)}</div>
+              <div><strong>Earned:</strong> {newEarned.toFixed(3)}</div>
+              <div><strong>Absence With Pay:</strong> {newAbsenceWithPay.toFixed(3)}</div>
+              <div><strong>Absence Without Pay:</strong> {newAbsenceWithoutPay.toFixed(3)}</div>
+              <div className="leave-balance-preview__result">
+                <strong>New Balance:</strong> {newBalance.toFixed(3)}
+              </div>
             </div>
+            <p className="leave-balance-preview__note">
+              Absence without pay is recorded but does not reduce leave credits.
+            </p>
           </div>
         </div>
 
         <div className="leave-drawer__footer">
-          <button type="button" className="box-cancel-btn" onClick={onClose}>
+          <button type="button" className="box-cancel-btn" onClick={onClose} disabled={submitting}>
             Cancel
           </button>
-          <button type="button" className="box-save-btn" onClick={handleSave}>
-            Save Changes
+          <button type="button" className="box-save-btn" onClick={handleSave} disabled={submitting}>
+            {submitting ? "Saving..." : "Save Changes"}
           </button>
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

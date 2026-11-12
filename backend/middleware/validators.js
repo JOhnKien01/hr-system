@@ -710,6 +710,37 @@ exports.createLeaveEntryRules = [
     .isLength({ max: 100 }).withMessage('Reference number must be 100 characters or fewer'),
 ];
 
+// PUT /employees/:id/leave-ledger/:entryId — edit a manually entered line in
+// place. Only the fields the edit touches are required, so a partial edit of
+// just the particulars stays valid.
+exports.editLeaveEntryRules = [
+  ...employeeIdParams,
+  param('entryId')
+    .trim()
+    .matches(/^[A-Za-z0-9-]{1,64}$/)
+    .withMessage('Invalid leave ledger entry id'),
+  body('leaveType').optional({ values: 'falsy' }).isIn(LEAVE_TYPE_OPTIONS).withMessage('Select a valid leave type (VL or SL)'),
+  body('effectiveDate')
+    .optional({ values: 'falsy' })
+    .trim()
+    .custom(isValidDateString).withMessage('Enter a valid date taken'),
+  leaveAmountRule('earned', 'Earned credits'),
+  leaveAmountRule('absenceWithPay', 'Absence with pay'),
+  leaveAmountRule('absenceWithoutPay', 'Absence without pay'),
+  body('particulars')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 255 }).withMessage('Particulars must be 255 characters or fewer'),
+  body('reason')
+    .trim()
+    .notEmpty().withMessage('A reason is required to edit a leave ledger entry').bail()
+    .isLength({ min: 5, max: 255 }).withMessage('Reason must be between 5 and 255 characters'),
+  body('referenceNumber')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 100 }).withMessage('Reference number must be 100 characters or fewer'),
+];
+
 exports.leaveAccrualRules = [
   ...employeeIdParams,
   body('period')

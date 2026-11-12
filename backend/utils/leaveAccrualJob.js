@@ -6,13 +6,24 @@
 
 const { pool } = require('../config/db');
 const { createLogger, formatError } = require('./logger');
-const { ensureAllLeaveLedger, currentPeriod, ACCRUAL_ACTOR } = require('./leaveLedger');
+const {
+  ensureAllLeaveLedger,
+  currentPeriod,
+  ACCRUAL_ACTOR,
+  autoAccrualEnabled,
+} = require('./leaveLedger');
 
 const log = createLogger('leave-accrual');
 const DEFAULT_INTERVAL_MS = 6 * 60 * 60 * 1000;
 let timer = null;
 
 async function runLeaveAccrualJob({ triggeredBy = 'system' } = {}) {
+  // The ledger is manual: without LEAVE_AUTO_ACCRUAL the sweep does not
+  // invent monthly credits the office never entered.
+  if (!autoAccrualEnabled()) {
+    log.info('leave_accrual_skipped', { triggeredBy, reason: 'auto_accrual_disabled' });
+    return null;
+  }
   const period = currentPeriod();
   try {
     const result = await ensureAllLeaveLedger(pool, {

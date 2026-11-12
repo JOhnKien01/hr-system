@@ -5,7 +5,11 @@
 // Run from backend/:  node migrations/migrate_leave_ledger.js
 
 const pool = require('../config/db').pool;
-const { ensureAllLeaveLedger, currentPeriod } = require('../utils/leaveLedger');
+const {
+  ensureAllLeaveLedger,
+  autoAccrualEnabled,
+  currentPeriod,
+} = require('../utils/leaveLedger');
 
 async function createTables() {
   await pool.query(`
@@ -67,15 +71,27 @@ async function createTables() {
 (async () => {
   try {
     await createTables();
+    // The ledger is a MANUAL system: this migration creates the accounts
+    // (structure) but does NOT invent monthly credits. Accrual rows are only
+    // written when the automatic sweep is enabled (LEAVE_AUTO_ACCRUAL) or
+    // when someone posts them explicitly.
     const period = currentPeriod();
-    const result = await ensureAllLeaveLedger(pool, { throughPeriod: period });
-    console.log(
-      `Leave ledger ready for ${period}: ${result.employees} eligible employee(s), ` +
-      `${result.accountsCreated} account(s) and ${result.accrualsCreated} accrual row(s) created.`
-    );
-    if (result.failed.length) {
-      console.error('Failed employees:', result.failed);
-      process.exitCode = 1;
+    if (autoAccrualEnabled()) {
+      const result = await ensureAllLeaveLedger(pool, { throughPeriod: period });
+      console.log(
+        `Leave ledger ready for ${period}: ${result.employees} eligible employee(s), ` +
+        `${result.accountsCreated} account(s) and ${result.accrualsCreated} accrual row(s) created.`
+      );
+      if (result.failed.length) {
+        console.error('Failed employees:', result.failed);
+        process.exitCode = 1;
+      }
+    } else {
+      const accounts = await ensureAllLeaveAccounts(pool);
+      console.log(
+        `Leave ledger tables ready. ${accounts} account(s) ensured; no accrual rows created ` +
+        '(automatic accrual is off - set LEAVE_AUTO_ACCRUAL=1 to enable it).'
+      );
     }
   } catch (err) {
     console.error('Leave ledger migration failed:', err.message);
