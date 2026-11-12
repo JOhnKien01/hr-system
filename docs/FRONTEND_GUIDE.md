@@ -11,7 +11,8 @@
 
 | Path | Page | Access |
 | --- | --- | --- |
-| `/`, `/register`, `/reset-password`, `/verify`, `/contact-it-support`, `/not-found` | LoginPage, Register, ResetPassword, VerifyEmail, ContactItSupport, NotFound | public |
+| `/`, `/register`, `/verify`, `/contact-it-support`, `/not-found` | LoginPage, Register, VerifyEmail, ContactItSupport, NotFound | public |
+| `/reset-password` | ResetPassword | public, and rendered **outside** `PublicRoute`: the emailed reset link must open the Set New Password form even when the browser still holds a session (otherwise the guard would bounce it to `/dashboard`) |
 | `/dashboard`, `/employees`, `/position-history`, `/position-history/:plantillaId` (detail, not in the sidebar), `/employee/:id`, `/contract-of-service(+ /profile/:employeeId)`, `/archive`, `/trash-bin`, `/history`, `/notifications`, `/settings`(nested: backup-recovery, display, security, privacy, system, retirement, about), `/settings/profile-settings`, `/under-maintenance` | corresponding pages in `src/pages/` | protected |
 | `*` | NotFound (inside MainLayout when logged in) | protected |
 
@@ -50,6 +51,8 @@ Plain React contexts — no state library. Both `src/context/` (mounted in MainL
 ## State, forms and validation
 
 - Forms: `FormFields.jsx` + `utils/validation.js` — `validateForm(formData, context)` → `{fields, isValid}`, `buildPayload()` (trim/normalize TIN), `mapServerFieldErrors()` (snake_case → camelCase), `focusFirstError()`. Required set per context lives in `validation.js`.
+- Account passwords: `utils/passwordRules.js` owns the policy (length ≥ 8, uppercase, lowercase, number, special `@#$%^&*!`) and the strength/percentage helpers. `Register`, `ResetPassword` and the Settings "Change Password" dialog (`AccountSecurity.jsx`) all import it, so registration, the reset link and the in-app change form accept exactly the same passwords; it must stay in step with `PASSWORD_PATTERN` in `backend/middleware/auth.js`. Neither page should hardcode its own copy of the rules.
+- Security Passcode: `utils/securityPasscode.js` owns the policy (8–32 letters and numbers, at least one of each, no 4+ runs or common words) plus the checklist/validator used by `SecurityPasscodeScreen` (first-login setup) and `SettingsSecurity` (change). It must stay in step with `backend/utils/passcodePolicy.js`; the server also rejects a passcode equal to the account password. The lock screen's "Forgot Passcode?" panel is a real form: account password + new passcode + confirm, calling `resetPasscode` in the context (`POST /account/security-passcode/reset`), then verifying the new passcode so the gate opens immediately — no email link.
 - PH mobile numbers: `utils/validation.js` owns the format (`mobileDigits`, `normalizeMobileNumber`, `formatMobileSubscriber`, `formatMobileDisplay`) — the stored value is always `+639XXXXXXXXX`, the input shows the subscriber digits grouped with a fixed `+63` prefix, and legacy values (`0917…`, `63917…`) are converted on save. `PersonalInfoForm` uses the `mobile` control type for the contact box on both profiles; `Addform`/`ContractServiceAddForm` use the same helpers in their `PhoneField`.
 - Draft autosave: `hooks/useDraft.js` (per user/ form, localStorage, 800 ms debounce, purge on submit/logout). Destructive confirmations get `ConfirmDialog` + countdown.
 - Philippine "today": `hooks/usePhilippineToday.js` (no date-fns dependency — the project has no date library).

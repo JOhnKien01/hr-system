@@ -48,11 +48,6 @@ export const router = createBrowserRouter([
         element: <Register />
       },
 
-      {
-        path: "/reset-password",
-        element: <ResetPassword />,
-      },
-
       // Landing page for the verification links inside account/verification emails
       {
         path: "/verify",
@@ -69,6 +64,15 @@ export const router = createBrowserRouter([
         element: <NotFound />,
       },
     ],
+  },
+
+  // Password reset is reachable BOTH signed out and signed in: the emailed
+  // link must still open the Set New Password form on a browser that already
+  // holds a session (PublicRoute would otherwise bounce it to /dashboard and
+  // the new password could never be set).
+  {
+    path: "/reset-password",
+    element: <ResetPassword />,
   },
 
   // PROTECTED ROUTES

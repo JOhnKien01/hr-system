@@ -13,6 +13,7 @@ import {
   changeSecurityPasscode,
   getSecurityPasscodeState,
   registerSecurityPasscode,
+  resetSecurityPasscode,
   updateSecurityLockSettings,
   verifySecurityPasscode,
 } from "../api/securityPasscodeApi";
@@ -209,6 +210,31 @@ export function SecurityPasscodeProvider({ children }) {
     }
   }, []);
 
+  // Forgotten passcode: the account password is the identity proof, then the
+  // new passcode is stored server-side. On success `hasPasscode` is already
+  // true, and the lock screen verifies the new passcode to open the app.
+  const resetPasscode = useCallback(async (password, newPasscode) => {
+    if (!String(password)) {
+      return { ok: false, field: "password", message: "Enter your account password." };
+    }
+    const error = validateSecurityPasscode(newPasscode);
+    if (error) return { ok: false, field: "new", message: error };
+
+    try {
+      await resetSecurityPasscode({ password, newPasscode });
+      setHasPasscode(true);
+      // A successful reset clears the server lockout; drop the countdown.
+      setLockoutUntil(null);
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        field: err?.field || null,
+        message: err?.message || "Could not reset the Security Passcode.",
+      };
+    }
+  }, []);
+
   useEffect(() => {
     lockRef.current = lock;
   }, [lock]);
@@ -271,6 +297,7 @@ export function SecurityPasscodeProvider({ children }) {
     verifyPasscode,
     lock,
     changePasscode,
+    resetPasscode,
   }), [
     loading,
     loadError,
@@ -289,6 +316,7 @@ export function SecurityPasscodeProvider({ children }) {
     verifyPasscode,
     lock,
     changePasscode,
+    resetPasscode,
   ]);
 
   return (

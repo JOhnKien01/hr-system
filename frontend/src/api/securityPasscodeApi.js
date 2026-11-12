@@ -69,6 +69,19 @@ export async function changeSecurityPasscode({ currentPasscode, newPasscode }) {
   return response.json();
 }
 
+// Recovering a forgotten passcode: the signed-in user proves identity with the
+// account password, then the passcode hash is replaced. No email link — the
+// session already exists.
+export async function resetSecurityPasscode({ password, newPasscode }) {
+  const response = await apiFetch(`${API_URL}/account/security-passcode/reset`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password, newPasscode }),
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 export async function updateSecurityLockSettings({ automaticLockEnabled, automaticLockMinutes }) {
   const response = await apiFetch(`${API_URL}/account/security-settings`, {
     method: "PUT",

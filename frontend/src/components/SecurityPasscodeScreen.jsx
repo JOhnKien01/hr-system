@@ -11,6 +11,7 @@ import {
 
 import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 import {
+  SECURITY_PASSCODE_MAX_LENGTH,
   securityPasscodeChecks,
   validateSecurityPasscodeConfirmation,
   formatLockoutCountdown,
@@ -32,10 +33,28 @@ function PasscodeField({
   disabled = false,
   inputRef,
   autoFocus = false,
+  showCounter = false,
+  placeholder,
 }) {
+  // The passcode is case-sensitive and alphanumeric, so a Caps Lock warning is
+  // far more useful here than on a numeric PIN field.
+  const [capsLock, setCapsLock] = useState(false);
+  const trackCapsLock = (event) => {
+    if (typeof event.getModifierState === "function") {
+      setCapsLock(event.getModifierState("CapsLock"));
+    }
+  };
+
   return (
     <div className="security-passcode-field">
-      <label htmlFor={id}>{label}</label>
+      <div className="security-passcode-label-row">
+        <label htmlFor={id}>{label}</label>
+        {showCounter && (
+          <span className="security-passcode-counter" aria-hidden="true">
+            {value.length}/{SECURITY_PASSCODE_MAX_LENGTH}
+          </span>
+        )}
+      </div>
       <div className="security-passcode-input-group">
         <Lock size={16} aria-hidden="true" className="security-passcode-input-icon" />
         <input
@@ -46,10 +65,19 @@ function PasscodeField({
           value={value}
           autoComplete={autoComplete}
           autoFocus={autoFocus}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          inputMode="text"
+          maxLength={SECURITY_PASSCODE_MAX_LENGTH}
+          placeholder={placeholder}
           disabled={disabled}
           onChange={(event) => {
             onChange(event.target.value);
           }}
+          onKeyDown={trackCapsLock}
+          onKeyUp={trackCapsLock}
+          onBlur={() => setCapsLock(false)}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
           className="security-passcode-input"
@@ -65,6 +93,12 @@ function PasscodeField({
           {visible ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </div>
+      {capsLock && !disabled && (
+        <p className="security-passcode-caps" role="status">
+          <AlertCircle size={12} aria-hidden="true" />
+          Caps Lock is on — passcodes are case-sensitive.
+        </p>
+      )}
       {error && (
         <p id={`${id}-error`} className="security-passcode-field-error" role="alert">
           {error}
@@ -140,6 +174,7 @@ export default function SecurityPasscodeScreen() {
     unlock,
     lockoutUntil,
     refreshLockout,
+    resetPasscode,
   } = useSecurityPasscode();
 
   if (status === "loading") {
@@ -165,7 +200,14 @@ export default function SecurityPasscodeScreen() {
   if (status === "registration") {
     return <SetupScreen registerPasscode={registerPasscode} completeRegistration={completeRegistration} />;
   }
-  return <UnlockScreen unlock={unlock} lockoutUntil={lockoutUntil} refreshLockout={refreshLockout} />;
+  return (
+    <UnlockScreen
+      unlock={unlock}
+      lockoutUntil={lockoutUntil}
+      refreshLockout={refreshLockout}
+      resetPasscode={resetPasscode}
+    />
+  );
 }
 
 function SetupScreen({ registerPasscode, completeRegistration }) {
@@ -235,7 +277,7 @@ function SetupScreen({ registerPasscode, completeRegistration }) {
         <form className="login-card security-passcode-card" onSubmit={handleSubmit} noValidate>
           <Branding
             title="Set Up Your Security Passcode"
-            description="Create a personal unlock passcode to protect HRIS whenever you leave your computer unattended. It is separate from your account password and required to access your session."
+            description="Create a personal unlock passcode (8–32 letters and numbers) to protect HRIS whenever you leave your computer unattended. It is separate from your account password and required to access your session."
           />
 
           <div className="security-passcode-alert-slot">
@@ -260,6 +302,8 @@ function SetupScreen({ registerPasscode, completeRegistration }) {
             autoComplete="new-password"
             inputRef={newPasscodeRef}
             autoFocus
+            showCounter
+            placeholder="Letters and numbers"
           />
 
           <PasscodeField
@@ -301,12 +345,23 @@ function SetupScreen({ registerPasscode, completeRegistration }) {
   );
 }
 
-function UnlockScreen({ unlock, lockoutUntil, refreshLockout }) {
+function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
   const [value, setValue] = useState("");
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
+  // Forgotten-passcode recovery: the account password proves identity, then a
+  // new passcode replaces the old one. No email link — the session already
+  // exists.
+  const [recoveryPassword, setRecoveryPassword] = useState("");
+  const [recoveryNew, setRecoveryNew] = useState("");
+  const [recoveryConfirm, setRecoveryConfirm] = useState("");
+  const [showRecoveryPassword, setShowRecoveryPassword] = useState(false);
+  const [showRecoveryNew, setShowRecoveryNew] = useState(false);
+  const [showRecoveryConfirm, setShowRecoveryConfirm] = useState(false);
+  const [recoveryError, setRecoveryError] = useState("");
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
   // Local clock for the lockout countdown; the expiration itself always
   // comes from the server (context), never from this timer.
   const [now, setNow] = useState(() => Date.now());
@@ -333,6 +388,39 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout }) {
       refreshLockout?.();
     }
   }, [untilMs, now, refreshLockout]);
+
+  const handleRecoverySubmit = async (event) => {
+    event.preventDefault();
+    if (recoveryBusy) return;
+    setRecoveryError("");
+
+    if (!recoveryPassword) {
+      setRecoveryError("Enter your account password.");
+      return;
+    }
+    const validationError = validateSecurityPasscodeConfirmation(recoveryNew, recoveryConfirm);
+    if (validationError) {
+      setRecoveryError(validationError);
+      return;
+    }
+
+    setRecoveryBusy(true);
+    const result = await resetPasscode(recoveryPassword, recoveryNew);
+    if (!result.ok) {
+      setRecoveryBusy(false);
+      setRecoveryError(result.message);
+      return;
+    }
+
+    // The reset already cleared the server lockout. Verify the new passcode so
+    // the gate opens instead of making the user type it a second time.
+    const unlocked = await unlock(recoveryNew);
+    if (!unlocked?.ok) {
+      setRecoveryBusy(false);
+      setRecoveryError(unlocked?.message || "Passcode reset. Enter the new passcode to unlock.");
+    }
+    // On success the gate unmounts this screen.
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -365,12 +453,13 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout }) {
   return (
     <div className="login-page security-passcode-page">
       <div className="login-wrapper">
-        <form className="login-card security-passcode-card security-passcode-unlock" onSubmit={handleSubmit}>
+        <div className="login-card security-passcode-card security-passcode-unlock">
           <Branding
             title="Unlock HRIS"
             description="Enter your Security Passcode to continue."
           />
 
+          <form className="security-passcode-unlock-form" onSubmit={handleSubmit} noValidate>
           <PasscodeField
             id="unlock-security-passcode"
             label="Security Passcode"
@@ -400,7 +489,7 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout }) {
             )}
           </button>
 
-          <div className="security-passcode-alert-slot">
+          <div className="security-passcode-alert-slot" aria-live="polite">
             {locked ? (
               <p className="security-passcode-alert" role="alert">
                 <AlertCircle size={15} aria-hidden="true" />
@@ -415,6 +504,7 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout }) {
               )
             )}
           </div>
+          </form>
 
           <button
             type="button"
@@ -427,12 +517,98 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout }) {
           </button>
 
           {recoveryOpen && (
-            <div id="security-passcode-recovery" className="security-passcode-recovery" role="status">
-              Secure passcode recovery will be available in a future implementation. Your account password cannot reset this passcode yet.
-            </div>
+            <form
+              id="security-passcode-recovery"
+              className="security-passcode-recovery"
+              onSubmit={handleRecoverySubmit}
+              noValidate
+            >
+              <h2 className="security-passcode-recovery-title">Recover your Security Passcode</h2>
+              <p className="security-passcode-recovery-text">
+                Confirm your account password, then choose a new Security Passcode.
+                Your account password is not changed.
+              </p>
+
+              <PasscodeField
+                id="recovery-account-password"
+                label="Account Password"
+                value={recoveryPassword}
+                onChange={(nextValue) => {
+                  setRecoveryPassword(nextValue);
+                  setRecoveryError("");
+                }}
+                visible={showRecoveryPassword}
+                onToggleVisible={() => setShowRecoveryPassword((current) => !current)}
+                autoComplete="current-password"
+                disabled={recoveryBusy}
+              />
+
+              <PasscodeField
+                id="recovery-new-passcode"
+                label="New Security Passcode"
+                value={recoveryNew}
+                onChange={(nextValue) => {
+                  setRecoveryNew(nextValue);
+                  setRecoveryError("");
+                }}
+                visible={showRecoveryNew}
+                onToggleVisible={() => setShowRecoveryNew((current) => !current)}
+                autoComplete="new-password"
+                disabled={recoveryBusy}
+                showCounter
+                placeholder="Letters and numbers"
+              />
+
+              <PasscodeField
+                id="recovery-confirm-passcode"
+                label="Confirm New Security Passcode"
+                value={recoveryConfirm}
+                onChange={(nextValue) => {
+                  setRecoveryConfirm(nextValue);
+                  setRecoveryError("");
+                }}
+                visible={showRecoveryConfirm}
+                onToggleVisible={() => setShowRecoveryConfirm((current) => !current)}
+                autoComplete="new-password"
+                disabled={recoveryBusy}
+              />
+
+              <RequirementList
+                passcode={recoveryNew}
+                confirmation={recoveryConfirm}
+                showConfirmation
+              />
+
+              {recoveryError && (
+                <p className="security-passcode-alert" role="alert">
+                  <AlertCircle size={15} aria-hidden="true" />
+                  <span>{recoveryError}</span>
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className="security-passcode-primary"
+                disabled={
+                  recoveryBusy || !recoveryPassword || !recoveryNew || !recoveryConfirm
+                }
+              >
+                {recoveryBusy ? (
+                  <>
+                    <Loader size={16} className="security-passcode-spin" aria-hidden="true" />
+                    Resetting…
+                  </>
+                ) : (
+                  <>
+                    <Lock size={16} aria-hidden="true" />
+                    Reset Security Passcode
+                  </>
+                )}
+              </button>
+            </form>
           )}
 
-        </form>
+        </div>
       </div>
     </div>
   );

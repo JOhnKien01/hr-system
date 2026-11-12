@@ -132,7 +132,9 @@ Frontend (`frontend/`, ESM, Vite):
 
 ## 12. Git and version-control practices
 
-- 🟠 Branch workflow uses PRs (`backend` and `frontend` branches merged by PR, per git history). Commit messages follow conventional-ish prefixes (`feat:`, `fix:`, `fix(ui):`).
+- 🔴 **Never create a commit unless the user explicitly asks for one.** "Implement it", "fix it", "make the change" and "finish the task" are not a request to commit. Leave the work in the working tree and report what changed; the user stages and commits, or asks the agent to, when they want it. The same applies to `git add`, `git stash`, `git tag`, branch creation and any history rewrite — wait for an explicit instruction.
+- 🟠 **Commit messages use Conventional Commits** — `feat:`, `fix:`, `docs:`, `refactor:`, `perf:`, `test:`, `build:`, `chore:`, `style:`, `revert:`, optionally with a scope (`fix(leave):`, `feat(auth):`). Subject line in the imperative mood, roughly 72 characters or fewer; add a body only when it explains *why*. One logical change per commit — never mix unrelated files.
+- 🟠 Branch workflow uses PRs (`backend` and `frontend` branches merged by PR, per git history).
 - 🔴 Never commit: `backend/.env.local`, `backend/.env.aiven`, `frontend/.env`, `backend/storage/`, logs, worktree primaries. The `.env.example` files are the templates to update when new env vars appear.
 - 🔴 Never discard or overwrite the user's uncommitted changes (see [AGENTS.md](../AGENTS.md) §Git safety — includes running `git status` first and no destructive Git commands without authorization).
 - 🟠 Root `opencode.json` is machine-local (per `.gitignore`); shared agent config lives in `.opencode/` (committed) — see §14.

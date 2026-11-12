@@ -9,6 +9,9 @@
 //   POST /api/account/security-passcode           register the first passcode
 //   POST /api/account/security-passcode/verify    unlock / confirm destructive actions
 //   PUT  /api/account/security-passcode           change an existing passcode
+//   POST /api/account/security-passcode/reset     recover a forgotten passcode
+//                                                 (proves identity with the
+//                                                  account password)
 //   PUT  /api/account/security-settings           automatic inactivity lock settings
 //
 // Every route is session-guarded: the passcode belongs to the signed-in user.
@@ -25,12 +28,13 @@ const {
   countFailedAttempt,
   recordFailedAttempt,
 } = require('../utils/passcodeLockout');
+// Alphanumeric passcode policy (8–32 chars, letter + number, no trivial
+// values) — one definition, mirrored for UX in
+// frontend/src/utils/securityPasscode.js.
+const { invalidPasscodeReason } = require('../utils/passcodePolicy');
 
 const router = express.Router();
 const log = createLogger('security_passcode');
-
-const MIN_LENGTH = 6;
-const MAX_LENGTH = 32;
 const MIN_AUTO_LOCK_MINUTES = 1;
 const MAX_AUTO_LOCK_MINUTES = 120;
 const DEFAULT_AUTO_LOCK_MINUTES = 5;
@@ -74,25 +78,18 @@ function makePasscodeLimiter(limit) {
 }
 const verifyLimiter = makePasscodeLimiter(20);
 const changeLimiter = makePasscodeLimiter(10);
+// Recovery compares the ACCOUNT PASSWORD, so it is a password-guessing surface
+// on an already-authenticated session: a tight per-user bucket, and no email
+// link (the user is signed in — the password is the root credential).
+const resetLimiter = makePasscodeLimiter(5);
 
 // ── Lockout state (helpers: utils/passcodeLockout.js) ──
 
-// Same rules the frontend enforces (utils/securityPasscode.js), re-checked
-// here because the API is the trust boundary.
-function invalidPasscodeReason(value) {
-  const passcode = String(value ?? '');
-  if (!passcode) return 'Enter a Security Passcode.';
-  if (passcode.length < MIN_LENGTH) {
-    return `Security Passcode must be at least ${MIN_LENGTH} characters.`;
-  }
-  if (passcode.length > MAX_LENGTH) {
-    return `Security Passcode must be no more than ${MAX_LENGTH} characters.`;
-  }
-  if (!/[A-Za-z]/.test(passcode) || !/[0-9]/.test(passcode)) {
-    return 'Security Passcode must include at least one letter and one number.';
-  }
-  return null;
-}
+// The passcode's rule check lives in utils/passcodePolicy.js (same rules the
+// frontend mirrors), re-applied here because the API is the trust boundary.
+// A passcode may not be the account's own login password: the two are meant
+// to be separate credentials, and reuse would make the lighter passcode a
+// shortcut to the login secret.
 
 async function readPasscodeRow(userId) {
   const [rows] = await pool.execute(
@@ -101,7 +98,8 @@ async function readPasscodeRow(userId) {
             security_passcode_failed_attempts,
             security_passcode_locked_until,
             automatic_lock_enabled,
-            automatic_lock_minutes
+            automatic_lock_minutes,
+            password_hash
        FROM users
       WHERE id = ?`,
     [userId]
@@ -148,6 +146,13 @@ router.post('/security-passcode', requireSession, async (req, res, next) => {
     if (!row) return res.status(404).json({ error: 'Account not found.' });
     if (row.security_passcode_hash) {
       return res.status(409).json({ error: 'A Security Passcode is already registered for this account.' });
+    }
+
+    // Separate credentials: the passcode must not be the login password.
+    if (row.password_hash && (await bcrypt.compare(String(req.body.passcode), row.password_hash))) {
+      return res.status(400).json({
+        error: 'Security Passcode must be different from your account password.',
+      });
     }
 
     const hash = await bcrypt.hash(String(req.body.passcode), 10);
@@ -326,6 +331,12 @@ router.put('/security-passcode', requireSession, changeLimiter, async (req, res,
         field: 'new',
       });
     }
+    if (row.password_hash && (await bcrypt.compare(newPasscode, row.password_hash))) {
+      return res.status(400).json({
+        error: 'Security Passcode must be different from your account password.',
+        field: 'new',
+      });
+    }
 
     const hash = await bcrypt.hash(newPasscode, 10);
     await pool.execute(
@@ -341,6 +352,68 @@ router.put('/security-passcode', requireSession, changeLimiter, async (req, res,
 
     log.info('security_passcode_changed', { id: req.user.id });
     return res.json({ message: 'Security Passcode updated.' });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Recovering a forgotten passcode ("Forgot Passcode?" on the lock screen).
+//
+// The signed-in user proves who they are with the ACCOUNT PASSWORD — the
+// credential they signed in with — and replaces the passcode in one step. No
+// email/link is involved: the session already exists, and the account password
+// is the root credential, so this cannot unlock anything the user could not
+// already reach by signing in again. Rate-limited per user (resetLimiter)
+// because it compares a password, and it deliberately ignores the passcode
+// lockout: recovering FROM a lockout is one of its purposes.
+router.post('/security-passcode/reset', requireSession, resetLimiter, async (req, res, next) => {
+  try {
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const newPasscode = String(req.body?.newPasscode ?? '');
+
+    if (!password) {
+      return res.status(400).json({ error: 'Enter your account password.', field: 'password' });
+    }
+
+    const row = await readPasscodeRow(req.user.id);
+    if (!row) return res.status(404).json({ error: 'Account not found.' });
+
+    // Compare even when the hash is missing (a placeholder keeps the timing
+    // flat), so this endpoint does not reveal which accounts have a password.
+    const compareTarget =
+      row.password_hash || '$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidin';
+    const passwordMatches = await bcrypt.compare(password, compareTarget);
+    if (!row.password_hash || !passwordMatches) {
+      log.warn('security_passcode_reset_rejected', { id: req.user.id });
+      return res.status(401).json({ error: 'Incorrect account password.', field: 'password' });
+    }
+
+    const reason = invalidPasscodeReason(newPasscode);
+    if (reason) return res.status(400).json({ error: reason, field: 'new' });
+
+    // The two credentials stay separate: a passcode equal to the login
+    // password would turn the lighter lock into a shortcut to the root secret.
+    if (await bcrypt.compare(newPasscode, row.password_hash)) {
+      return res.status(400).json({
+        error: 'Security Passcode must be different from your account password.',
+        field: 'new',
+      });
+    }
+
+    const hash = await bcrypt.hash(newPasscode, 10);
+    await pool.execute(
+      `UPDATE users
+          SET security_passcode_hash = ?,
+              security_passcode_updated_at = NOW(),
+              security_passcode_failed_attempts = 0,
+              security_passcode_locked_until = NULL,
+              updated_at = NOW()
+        WHERE id = ?`,
+      [hash, req.user.id]
+    );
+
+    log.info('security_passcode_reset', { id: req.user.id });
+    return res.json({ message: 'Security Passcode reset.', hasPasscode: true });
   } catch (err) {
     return next(err);
   }
@@ -385,3 +458,4 @@ module.exports = router;
 // itself is unchanged for the app).
 module.exports.getLockoutInfo = getLockoutInfo;
 module.exports.countFailedAttempt = countFailedAttempt;
+module.exports.invalidPasscodeReason = invalidPasscodeReason;

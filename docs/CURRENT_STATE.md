@@ -64,5 +64,6 @@
 
 ## Important warnings
 
+- **Never commit without being asked.** Agents leave their work uncommitted in the working tree and report the change; only commit when the user explicitly asks, and then use a Conventional Commits message (`feat:`, `fix:`, `docs:`, …, optionally with a scope). See [AGENTS.md](../AGENTS.md) §Git safety and [AI_GUIDEBOOK.md](AI_GUIDEBOOK.md) §12.
 - **Do not discard uncommitted user changes.** As of 2026-11-07 the working tree carries user edits in `frontend/src` (`AccountSecurity.jsx`, `Navbar.jsx`, `SaveButton.jsx`, `SettingsRetirement.jsx`, `SettingsSecurity.jsx`, `SecurityPasscode.css`, `Settings.css`) and deletions of `docs/*.svg/xlsx/csv` that predate the governance sessions — untouched by agents; confirm intent with the user before acting on them.
 - Destructive scripts exist: `backend/scripts/resetData.js` (`npm run reset*`) wipes personnel data — permission-gated to `ask`.
