@@ -123,6 +123,7 @@
 }
 
 .previous-service-add-row,
+.previous-service-add-separation,
 .previous-service-remove-row {
   display: inline-flex;
   align-items: center;
@@ -134,6 +135,30 @@
   color: var(--text-primary);
   font: 600 13px var(--font-family-base);
   cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.previous-service-add-row:hover:not(:disabled),
+.previous-service-add-separation:hover:not(:disabled) {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.previous-service-add-row:focus-visible,
+.previous-service-add-separation:focus-visible,
+.previous-service-remove-row:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.previous-service-add-row:disabled,
+.previous-service-add-separation:disabled,
+.previous-service-remove-row:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .previous-service-add-row {
@@ -228,6 +253,20 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.previous-service-paste-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px dashed var(--border-color);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font: 600 12px var(--font-family-base);
+  white-space: nowrap;
+  cursor: default;
 }
 
 .previous-service-pastebox {
@@ -1069,6 +1108,37 @@
 .previous-service-separation-field textarea:focus {
   border-color: var(--primary-color);
   box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+/* The shared DatePicker is 56px tall with a floating caption; the field
+   beside it is 34px, so the picker is compacted to the same height and
+   radius, and the room for its calendar icon is reserved. */
+.previous-service-separation-field .date-picker-field,
+.previous-service-separation-field .date-picker-input-wrapper {
+  width: 100%;
+  min-width: 0;
+}
+
+.previous-service-separation-field .date-picker-input {
+  height: 34px;
+  min-height: 34px;
+  padding: 7px 34px 7px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: 13px/18px var(--font-family-base);
+}
+
+.previous-service-separation-field .date-picker-input:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.previous-service-separation-field .date-picker-icon {
+  right: 3px;
+  width: 26px;
+  height: 26px;
 }
 
 @media (max-width: 700px) {
