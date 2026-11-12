@@ -111,6 +111,20 @@ const FIELD_ERROR_LABELS = {
   separation_date: "Date of separation",
 };
 
+function formatMobileNumber(value) {
+  if (value === null || value === undefined || value === "") return "";
+  const digits = String(value).replace(/\D/g, "");
+  if (!digits) return "";
+  let subscriber = digits;
+  if (subscriber.startsWith("63") && subscriber.length >= 11) subscriber = subscriber.slice(2);
+  if (subscriber.startsWith("0") && subscriber.length >= 10) subscriber = subscriber.slice(1);
+  if (subscriber.length > 10) subscriber = subscriber.slice(-10);
+  if (subscriber.length !== 10 || !subscriber.startsWith("9")) {
+    return String(value).trim();
+  }
+  return `+63 ${subscriber.slice(0, 3)} ${subscriber.slice(3, 6)} ${subscriber.slice(6, 10)}`;
+}
+
 export default function ContractServiceProfile() {
   const navigate = useNavigate();
   const { employeeId } = useParams();
@@ -1091,6 +1105,10 @@ export default function ContractServiceProfile() {
 
   const displayValue = (field) => {
     const value = (employee || {})[field];
+    if (field === "contact_number") {
+      const formatted = formatMobileNumber(value);
+      return formatted || <NotSpecified />;
+    }
 
     return value || <NotSpecified />;
   };
