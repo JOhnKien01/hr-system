@@ -15,27 +15,14 @@ import {
 
 import { changePassword } from "../api/accountApi";
 import { useAccount } from "../context/account";
+import {
+  isPasswordValid,
+  passwordRequirementChecks,
+  passwordStrength,
+  passwordStrengthPercent,
+} from "../utils/passwordRules";
 
 import "../styles/pages/Settings.css";
-
-const PASSWORD_RULES = [
-  { key: "length", label: "8 Chars", test: (value) => value.length >= 8 },
-  { key: "uppercase", label: "A-Z", test: (value) => /[A-Z]/.test(value) },
-  { key: "lowercase", label: "a-z", test: (value) => /[a-z]/.test(value) },
-  { key: "number", label: "0-9", test: (value) => /[0-9]/.test(value) },
-  { key: "special", label: "@#$%^&*!", test: (value) => /[@#$%^&*!]/.test(value) },
-];
-
-function checkPassword(value) {
-  return PASSWORD_RULES.map((rule) => ({ ...rule, met: rule.test(value) }));
-}
-
-function passwordStrength(score) {
-  if (score === 0) return "";
-  if (score <= 2) return "Weak";
-  if (score <= 4) return "Medium";
-  return "Strong";
-}
 
 export default function AccountSecurity() {
   const { account } = useAccount();
@@ -54,9 +41,11 @@ export default function AccountSecurity() {
   const [changePasswordProcessing, setChangePasswordProcessing] = useState(false);
   const [changePasswordSaved, setChangePasswordSaved] = useState(false);
 
-  const passwordChecks = checkPassword(changePasswordNew);
-  const passwordScore = passwordChecks.filter((rule) => rule.met).length;
-  const strength = passwordStrength(passwordScore);
+  // Same policy as registration and the reset-link page
+  // (utils/passwordRules.js) — this dialog used to carry its own copy.
+  const passwordChecks = passwordRequirementChecks(changePasswordNew);
+  const strength = passwordStrength(changePasswordNew);
+  const strengthPercent = passwordStrengthPercent(changePasswordNew);
 
   const handleChangePasswordField = (field) => (event) => {
     const { value } = event.target;
@@ -97,14 +86,13 @@ export default function AccountSecurity() {
     event.preventDefault();
     if (changePasswordProcessing) return;
 
-    const checks = checkPassword(changePasswordNew);
     const newErrors = {};
     if (!changePasswordCurrent.trim()) {
       newErrors.current = "Enter your current password.";
     }
     if (!changePasswordNew.trim()) {
       newErrors.new = "Enter a new password.";
-    } else if (!checks.every((rule) => rule.met)) {
+    } else if (!isPasswordValid(changePasswordNew)) {
       newErrors.new = "New password does not meet all the requirements below.";
     }
     if (!changePasswordConfirm.trim()) {
@@ -295,7 +283,7 @@ export default function AccountSecurity() {
                     <div className="profile-strength-bar">
                       <div
                         className={`profile-strength-progress${strength ? ` progress-${strength.toLowerCase()}` : ""}`}
-                        style={{ width: `${(passwordScore / PASSWORD_RULES.length) * 100}%` }}
+                        style={{ width: `${strengthPercent}%` }}
                       />
                     </div>
                     <div className="profile-password-requirements">
