@@ -1889,6 +1889,58 @@ exports.updateEmployee = async (req, res) => {
       await setEligibility(connection, req.params.id, b.eligibility);
     }
 
+    const hasContactField =
+      Object.prototype.hasOwnProperty.call(b, 'email_address') ||
+      Object.prototype.hasOwnProperty.call(b, 'mobile_number') ||
+      Object.prototype.hasOwnProperty.call(b, 'residential_address');
+    if (hasContactField) {
+      const normalizeMobile = (value) => {
+        const digits = String(value || '').replace(/\D/g, '');
+        if (!digits) return null;
+        if (digits.startsWith('639') && digits.length === 12) return `+${digits}`;
+        if (digits.startsWith('09') && digits.length === 11) return `+63${digits.slice(1)}`;
+        if (digits.startsWith('9') && digits.length === 10) return `+63${digits}`;
+        return String(value || '').trim() || null;
+      };
+      const [contactRows] = await connection.query(
+        'SELECT personnel_id FROM contact_information WHERE personnel_id = ?',
+        [req.params.id]
+      );
+      if (contactRows.length) {
+        const updates = [];
+        const params = [];
+        if (Object.prototype.hasOwnProperty.call(b, 'email_address')) {
+          updates.push('email_address = ?');
+          params.push(b.email_address || null);
+        }
+        if (Object.prototype.hasOwnProperty.call(b, 'mobile_number')) {
+          updates.push('mobile_number = ?');
+          params.push(normalizeMobile(b.mobile_number));
+        }
+        if (Object.prototype.hasOwnProperty.call(b, 'residential_address')) {
+          updates.push('address = ?');
+          params.push(b.residential_address || null);
+        }
+        if (updates.length) {
+          params.push(req.params.id);
+          await connection.query(
+            `UPDATE contact_information SET ${updates.join(', ')} WHERE personnel_id = ?`,
+            params
+          );
+        }
+      } else {
+        await connection.query(
+          'INSERT INTO contact_information (personnel_id, email_address, mobile_number, address) VALUES (?, ?, ?, ?)',
+          [
+            req.params.id,
+            Object.prototype.hasOwnProperty.call(b, 'email_address') ? (b.email_address || null) : null,
+            Object.prototype.hasOwnProperty.call(b, 'mobile_number') ? normalizeMobile(b.mobile_number) : null,
+            Object.prototype.hasOwnProperty.call(b, 'residential_address') ? (b.residential_address || null) : null,
+          ]
+        );
+      }
+    }
+
     await connection.commit();
 
     log.info('update_employee_ok', { employeeId: req.params.id, plantillaReassigned: Boolean(b.plantillaId) });

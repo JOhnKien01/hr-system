@@ -335,3 +335,13 @@ export function focusFirstError(fieldNames) {
       target.scrollIntoView({ block: "center", behavior: "smooth" });
   }
 }
+
+export function normalizeMobileNumber(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("639") && digits.length === 12) return `+${digits}`;
+  if (digits.startsWith("09") && digits.length === 11) return `+63${digits.slice(1)}`;
+  if (digits.startsWith("9") && digits.length === 10) return `+63${digits}`;
+  return String(value || "").trim();
+}
+
