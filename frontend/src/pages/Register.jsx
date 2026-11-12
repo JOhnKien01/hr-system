@@ -15,6 +15,13 @@ import dotrLogo from "../assets/Dotr_logo.png";
 
 import { registerAccount } from "../api/authApi";
 import { createSubmitLock } from "../utils/submitLock";
+import {
+    PASSWORD_REQUIREMENTS_MESSAGE,
+    isPasswordValid as checkPasswordPolicy,
+    passwordRequirements as evaluatePassword,
+    passwordStrength as ratePassword,
+    passwordStrengthPercent as ratedPasswordPercent,
+} from "../utils/passwordRules";
 
 import "../styles/pages/register.css";
 
@@ -75,62 +82,23 @@ export default function Register() {
     // PASSWORD REQUIREMENTS
     // =====================================================
 
-    const passwordRequirements = {
-
-        length: password.length >= 8,
-
-        uppercase: /[A-Z]/.test(password),
-
-        lowercase: /[a-z]/.test(password),
-
-        number: /[0-9]/.test(password),
-
-        special: /[@#$%^&*!]/.test(password),
-
-    };
-
-
-    // =====================================================
-    // PASSWORD SCORE
-    // =====================================================
-
-    const passwordScore =
-        Object.values(passwordRequirements)
-            .filter(Boolean)
-            .length;
+    // Rules come from utils/passwordRules.js, the single definition shared
+    // with the Set New Password page.
+    const passwordRequirements = evaluatePassword(password);
 
 
     // =====================================================
     // PASSWORD STRENGTH
     // =====================================================
 
-    let passwordStrength = "";
-
-    if (passwordScore === 0) {
-
-        passwordStrength = "";
-
-    } else if (passwordScore <= 2) {
-
-        passwordStrength = "Weak";
-
-    } else if (passwordScore <= 4) {
-
-        passwordStrength = "Medium";
-
-    } else {
-
-        passwordStrength = "Strong";
-
-    }
+    const passwordStrength = ratePassword(password);
 
 
     // =====================================================
     // PASSWORD STRENGTH PERCENTAGE
     // =====================================================
 
-    const passwordStrengthPercent =
-        (passwordScore / 5) * 100;
+    const passwordStrengthPercent = ratedPasswordPercent(password);
 
 
     // =====================================================
@@ -191,14 +159,10 @@ export default function Register() {
         // PASSWORD VALIDATION
         // =================================================
 
-        const isPasswordValid =
-            Object.values(passwordRequirements)
-                .every(Boolean);
-
-        if (!isPasswordValid) {
+        if (!checkPasswordPolicy(password)) {
 
             setError(
-                "Please meet all password requirements."
+                PASSWORD_REQUIREMENTS_MESSAGE
             );
 
             return;
