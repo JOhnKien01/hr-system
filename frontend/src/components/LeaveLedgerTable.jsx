@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Ellipsis, Pencil, ScrollText, Eye, History } from "lucide-react";
+import { Ellipsis, Pencil, Eye, History } from "lucide-react";
 import { formatDisplayDate } from "../utils/date";
 import LeaveEditDrawer from "./LeaveEditDrawer";
 
@@ -132,7 +132,7 @@ export default function LeaveLedgerTable({ records, onRowAction, onSaveEdit, rea
             <span className="context-menu-icon"><Eye size={15} /></span>
             <span>View Record</span>
           </button>
-          <button type="button" disabled={readOnly} onClick={() => { setEditingRecord(contextMenu.record); setContextMenu(null); }}>
+          <button type="button" disabled={readOnly || contextMenu.record.transactionType === "ACCRUAL"} onClick={() => { setEditingRecord(contextMenu.record); setContextMenu(null); }}>
             <span className="context-menu-icon"><Pencil size={15} /></span>
             <span>Edit Record</span>
           </button>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { showError } from "../utils/toast";
 
 export default function LeaveEditDrawer({ record, onClose, onSave }) {
   const [entryType, setEntryType] = useState(record?.entryType || "leave_usage");
@@ -45,6 +46,7 @@ export default function LeaveEditDrawer({ record, onClose, onSave }) {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dirty-check helper is intentionally read from the current render
   }, [onClose]);
 
   // Prevent background scrolling while drawer is open.
@@ -73,32 +75,32 @@ export default function LeaveEditDrawer({ record, onClose, onSave }) {
     return Object.keys(e).length === 0;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!validate()) return;
     const base = {
-      entryType,
+      leaveType: category,
+      transactionType: entryType === "leave_usage" ? "LEAVE_DEDUCTION" : "ADJUSTMENT",
       effectiveDate: date,
       particulars: particulars.trim(),
-      reference: reference.trim(),
-      vlEarned: 0, vlAbsWithPay: 0, vlAbsWithoutPay: 0, vlAdjustment: 0,
-      slEarned: 0, slAbsWithPay: 0, slAbsWithoutPay: 0, slAdjustment: 0,
+      referenceNumber: reference.trim(),
+      earned: 0,
+      absenceWithPay: 0,
+      absenceWithoutPay: 0,
+      reason: reason.trim(),
     };
     if (entryType === "leave_usage") {
-      if (category === "VL") {
-        base.vlAbsWithPay = toNum(absWithPay);
-        base.vlAbsWithoutPay = toNum(absWithoutPay);
-      } else {
-        base.slAbsWithPay = toNum(absWithPay);
-        base.slAbsWithoutPay = toNum(absWithoutPay);
-      }
+      base.absenceWithPay = toNum(absWithPay);
+      base.absenceWithoutPay = toNum(absWithoutPay);
     } else {
-      const amt = toNum(adjustment);
-      if (category === "VL") base.vlAdjustment = amt;
-      else base.slAdjustment = amt;
+      base.earned = toNum(adjustment);
       base.particulars = reason.trim() + (particulars ? " — " + particulars.trim() : "");
     }
-    onSave?.(record.id, base, reason);
-    onClose?.();
+    try {
+      await onSave?.(record.id, base, reason);
+      onClose?.();
+    } catch (err) {
+      showError(err?.message || "Failed to save the correction.");
+    }
   };
 
   const prevVl = record?.vlBalance || 0;
