@@ -102,6 +102,9 @@ function call(controller, { params, query = {}, body = {}, user = { first_name: 
 
     let vlEntryId = null;
 
+    // The ledger is manual: credits are posted explicitly, never on read.
+    await ensureAccrualsForEmployee(pool, ids.A, { throughPeriod: '2026-11' });
+
     await test('records a VL deduction and updates only VL', async () => {
       const res = await call(leaveController.createLeaveLedgerEntry, {
         params: { id: String(ids.A) },
@@ -116,7 +119,8 @@ function call(controller, { params, query = {}, body = {}, user = { first_name: 
         },
       });
       assert.strictEqual(res.statusCode, 201, JSON.stringify(res.body));
-      assert.strictEqual(res.body.balance, 1.75);
+      // 23 posted monthly credits (2025-01..2026-11) = 28.750, minus 2 days.
+      assert.strictEqual(res.body.balance, 26.75);
 
       const ledger = await call(leaveController.getEmployeeLeaveLedger, {
         params: { id: String(ids.A) },
@@ -126,11 +130,16 @@ function call(controller, { params, query = {}, body = {}, user = { first_name: 
       const usage = ledger.body.records.find((record) => record.entryType === 'leave_usage');
       assert.ok(usage, 'deduction row must appear in the 2025 ledger');
       vlEntryId = usage.id;
+      // The running balance ON the row is the balance as of that month:
+      // three posted credits (3.750) minus the 2 days deducted.
       assert.strictEqual(usage.vlBalance, 1.75);
       assert.strictEqual(usage.slBalance, 3.75);
     });
 
     await test('employee B cannot see employee A ledger rows', async () => {
+      // The ledger is manual: nothing accrues on read, so the test posts
+      // B's own credits the way the office would.
+      await ensureAccrualsForEmployee(pool, ids.B, { throughPeriod: '2025-12' });
       const res = await call(leaveController.getEmployeeLeaveLedger, {
         params: { id: String(ids.B) },
         query: { year: '2025' },
@@ -182,9 +191,9 @@ function call(controller, { params, query = {}, body = {}, user = { first_name: 
       assert.match(res.body.error, /reason/i);
     });
 
-    await test('records a correction as a new audited adjustment, not an overwrite', async () => {
+    await test('records an in-place edit with an audited trail of the old values', async () => {
       const before = (await pool.query(
-        `SELECT l.earned, l.absence_with_pay
+        `SELECT l.earned, l.absence_with_pay, l.particulars
            FROM employee_leave_ledger l
            JOIN employee_leave_accounts ela ON ela.leave_account_id = l.leave_account_id
           WHERE ela.personnel_id = ? AND l.entry_group_id = ?`,
@@ -195,31 +204,68 @@ function call(controller, { params, query = {}, body = {}, user = { first_name: 
         params: { id: String(ids.A), entryId: vlEntryId },
         body: {
           leaveType: 'VL',
-          transactionType: 'LEAVE_DEDUCTION',
           effectiveDate: '2025-03-10',
+          earned: 0,
           absenceWithPay: 3,
           absenceWithoutPay: 0,
+          particulars: 'Vacation leave (corrected)',
           reason: 'Corrected leave dates',
         },
       });
       assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
-      assert.strictEqual(res.body.balance, 25.75);
 
       const after = (await pool.query(
-        `SELECT l.earned, l.absence_with_pay
+        `SELECT l.earned, l.absence_with_pay, l.particulars
            FROM employee_leave_ledger l
            JOIN employee_leave_accounts ela ON ela.leave_account_id = l.leave_account_id
           WHERE ela.personnel_id = ? AND l.entry_group_id = ?`,
         [ids.A, vlEntryId]
       ))[0][0];
-      assert.deepStrictEqual(after, before, 'the original row must be unchanged');
+      assert.strictEqual(Number(after.absence_with_pay), 3, 'the line carries the corrected value');
+      assert.strictEqual(after.particulars, 'Vacation leave (corrected)');
 
       const history = await call(leaveController.getLeaveLedgerEntryHistory, {
         params: { id: String(ids.A), entryId: vlEntryId },
       });
       assert.strictEqual(history.statusCode, 200, JSON.stringify(history.body));
-      assert.strictEqual(history.body.length, 1);
-      assert.match(history.body[0].reason, /Corrected leave dates/);
+      const edit = history.body.find((entry) => entry.kind === 'edit');
+      assert.ok(edit, 'the edit must appear in the change history');
+      assert.match(edit.reason, /Corrected leave dates/);
+    });
+
+    await test('rejects an edit without a reason', async () => {
+      const res = await call(leaveController.updateLeaveLedgerEntry, {
+        params: { id: String(ids.A), entryId: vlEntryId },
+        body: {
+          leaveType: 'VL',
+          effectiveDate: '2025-03-10',
+          absenceWithPay: 5,
+          reason: '',
+        },
+      });
+      assert.strictEqual(res.statusCode, 400);
+      assert.match(res.body.error, /reason/i);
+    });
+
+    await test('rejects editing a monthly accrual row', async () => {
+      const [[accrual]] = await pool.query(
+        `SELECT l.entry_group_id
+           FROM employee_leave_ledger l
+           JOIN employee_leave_accounts ela ON ela.leave_account_id = l.leave_account_id
+          WHERE ela.personnel_id = ? AND l.transaction_type = 'ACCRUAL'
+          LIMIT 1`,
+        [ids.A]
+      );
+      const res = await call(leaveController.updateLeaveLedgerEntry, {
+        params: { id: String(ids.A), entryId: accrual.entry_group_id },
+        body: {
+          leaveType: 'VL',
+          effectiveDate: '2025-03-10',
+          earned: 2,
+          reason: 'Trying to edit an accrual',
+        },
+      });
+      assert.strictEqual(res.statusCode, 400, JSON.stringify(res.body));
     });
 
     await test('year filtering returns only that year and keeps prior balances', async () => {
@@ -246,8 +292,8 @@ function call(controller, { params, query = {}, body = {}, user = { first_name: 
         query: { year: '2025' },
       });
       assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
-      // 2025: 12 months x 1.25 = 15 per type; VL corrected from 2 to 3 days,
-      // SL deduction 5 days.
+      // 2025: 12 months x 1.25 = 15 per type; VL deduction corrected from 2 to
+      // 3 days, SL deduction 5 days.
       assert.strictEqual(res.body.vl, 12);
       assert.strictEqual(res.body.sl, -15);
       assert.strictEqual(res.body.asOf, '2025-12');

@@ -52,9 +52,10 @@ export async function createLeaveLedgerEntry(employeeId, entry) {
   return response.json();
 }
 
-// PUT /employees/:id/leave-ledger/:entryId — appends an audited correction
-// adjustment; the original ledger row is never overwritten.
-export async function correctLeaveLedgerEntry(employeeId, entryId, entry) {
+// PUT /employees/:id/leave-ledger/:entryId — edits a manually entered line in
+// place. The values before the edit are kept server-side in the entry's change
+// history; the client sends only the corrected fields plus a reason.
+export async function editLeaveLedgerEntry(employeeId, entryId, entry) {
   const response = await apiFetch(
     `${API_URL}/employees/${encodeURIComponent(employeeId)}/leave-ledger/${encodeURIComponent(entryId)}`,
     {

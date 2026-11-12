@@ -18,6 +18,20 @@ const LEAVE_TYPES = ['VL', 'SL'];
 const MONTHLY_ACCRUAL = 1.25;
 const ACCRUAL_ACTOR = 'System (leave accrual)';
 
+// The leave ledger is a MANUAL system: the office enters the credits and
+// absences that actually happened, and the balance is computed from those
+// entries. Filling the ledger with a generated 1.250 credit for every month
+// since the date hired produces rows the office never recorded, so the
+// automatic sweep is OFF unless LEAVE_AUTO_ACCRUAL is explicitly enabled.
+//
+// With it off, accounts are still created automatically (they are structure,
+// not data) and accruals are posted only when someone asks for them
+// (POST /employees/:id/leave-accrual).
+function autoAccrualEnabled() {
+  const flag = String(process.env.LEAVE_AUTO_ACCRUAL || '').trim().toLowerCase();
+  return flag === '1' || flag === 'true' || flag === 'yes' || flag === 'on';
+}
+
 function periodOf(value) {
   return String(value || '').slice(0, 7);
 }
@@ -229,6 +243,26 @@ async function ensureAllLeaveLedger(db, { throughPeriod = currentPeriod(), actor
   return { employees: employees.length, accountsCreated, accrualsCreated, failed };
 }
 
+// Creates the VL/SL accounts for every eligible employee WITHOUT writing any
+// transaction. Accounts are structure, not data: they must exist so the office
+// can record real entries, but no balance is implied by them.
+async function ensureAllLeaveAccounts(db) {
+  const employees = await getEligibleEmployees(db);
+  let accountsCreated = 0;
+  const failed = [];
+
+  for (const employee of employees) {
+    try {
+      const result = await ensureLeaveAccounts(db, employee.personnel_id);
+      accountsCreated += result.created || 0;
+    } catch (err) {
+      failed.push({ personnelId: employee.personnel_id, message: err.message });
+    }
+  }
+
+  return { employees: employees.length, accountsCreated, failed };
+}
+
 function ledgerTypeOf(row) {
   if (row.transaction_type === 'ACCRUAL') return 'accrual';
   if (row.transaction_type === 'LEAVE_DEDUCTION') return 'leave_usage';
@@ -331,6 +365,7 @@ module.exports = {
   LEAVE_TYPES,
   MONTHLY_ACCRUAL,
   ACCRUAL_ACTOR,
+  autoAccrualEnabled,
   periodOf,
   currentPeriod,
   addMonths,
@@ -341,6 +376,7 @@ module.exports = {
   ensureLeaveAccounts,
   ensureAccrualsForEmployee,
   ensureAllLeaveLedger,
+  ensureAllLeaveAccounts,
   buildLedgerView,
   balanceAtPeriod,
 };

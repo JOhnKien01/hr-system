@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import {
   createLeaveLedgerEntry,
-  correctLeaveLedgerEntry,
+  editLeaveLedgerEntry,
   getEmployeeLeaveLedger,
 } from "../api/leaveApi";
 import LeaveSummaryCards from "./LeaveSummaryCards";
@@ -79,8 +79,8 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
   };
 
   const handleSaveEdit = async (recordId, payload) => {
-    await correctLeaveLedgerEntry(employeeId, recordId, payload);
-    showSuccess("Leave ledger correction recorded.");
+    await editLeaveLedgerEntry(employeeId, recordId, payload);
+    showSuccess("Leave ledger entry updated.");
     reload();
   };
 

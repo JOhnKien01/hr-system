@@ -38,8 +38,8 @@ export default function LeaveLedgerTable({ records, onRowAction, onSaveEdit, rea
     setContextMenu({ record, x, y });
   };
 
-  const handleSaveEdit = async (recordId, payload, reason) => {
-    await onSaveEdit?.(recordId, payload, reason);
+  const handleSaveEdit = async (recordId, payload) => {
+    await onSaveEdit?.(recordId, payload);
   };
 
   return (
@@ -132,6 +132,8 @@ export default function LeaveLedgerTable({ records, onRowAction, onSaveEdit, rea
             <span className="context-menu-icon"><Eye size={15} /></span>
             <span>View Record</span>
           </button>
+          {/* A monthly accrual covers BOTH leave types in one entry, so it has
+              no single line to edit - post an adjustment instead. */}
           <button type="button" disabled={readOnly || contextMenu.record.transactionType === "ACCRUAL"} onClick={() => { setEditingRecord(contextMenu.record); setContextMenu(null); }}>
             <span className="context-menu-icon"><Pencil size={15} /></span>
             <span>Edit Record</span>
