@@ -19,6 +19,8 @@ import {
   buildPayload,
   mapServerFieldErrors,
   focusFirstError,
+  mobileDigits,
+  formatMobileSubscriber,
 } from "../utils/validation";
 import { showSuccess } from "../utils/toast";
 import { formatTinInput } from "../utils/tin";
@@ -28,20 +30,16 @@ import { formatTinInput } from "../utils/tin";
 // Internally stores/reports the full value as "+639XXXXXXXXX" via
 // onChange(name, fullValue) so it drops straight into formData.
 function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
-  // Strip the "+63" prefix (if present) to get just the digits typed
-  const digits = value?.startsWith("+63") ? value.slice(3) : value || "";
+  // The "+63" prefix is fixed; the subscriber digits are grouped for reading.
+  const digits = mobileDigits(value);
 
   const formatDisplay = (raw) => {
   // raw = digits only, e.g. "9123456789"
-  const part1 = raw.slice(0, 3);
-  const part2 = raw.slice(3, 6);
-  const part3 = raw.slice(6, 10);
-  return [part1, part2, part3].filter(Boolean).join(" ");
+  return formatMobileSubscriber(raw);
 };
 
   const handleInput = (e) => {
-    let typed = e.target.value.replace(/\D/g, ""); // digits only
-    typed = typed.slice(0, 10); // 9XXXXXXXXX — 10 digits total
+    const typed = mobileDigits(e.target.value);
     onChange(name, typed ? `+63${typed}` : "");
   };
 
