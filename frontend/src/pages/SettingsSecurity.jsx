@@ -45,6 +45,9 @@ function PasscodeField({
           className="security-passcode-input"
           value={value}
           autoComplete={autoComplete}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
         />
@@ -378,7 +381,7 @@ export default function SettingsSecurity() {
             <div>
               <h4>Change Security Passcode</h4>
               <p className="settings-preview-hint">
-                Enter your current Security Passcode, then choose a new one with at least one letter and one number.
+                Enter your current Security Passcode, then choose a new one that is 8–32 letters and numbers, with at least one of each.
               </p>
             </div>
           </div>
