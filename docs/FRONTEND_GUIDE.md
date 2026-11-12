@@ -50,6 +50,7 @@ Plain React contexts — no state library. Both `src/context/` (mounted in MainL
 ## State, forms and validation
 
 - Forms: `FormFields.jsx` + `utils/validation.js` — `validateForm(formData, context)` → `{fields, isValid}`, `buildPayload()` (trim/normalize TIN), `mapServerFieldErrors()` (snake_case → camelCase), `focusFirstError()`. Required set per context lives in `validation.js`.
+- PH mobile numbers: `utils/validation.js` owns the format (`mobileDigits`, `normalizeMobileNumber`, `formatMobileSubscriber`, `formatMobileDisplay`) — the stored value is always `+639XXXXXXXXX`, the input shows the subscriber digits grouped with a fixed `+63` prefix, and legacy values (`0917…`, `63917…`) are converted on save. `PersonalInfoForm` uses the `mobile` control type for the contact box on both profiles; `Addform`/`ContractServiceAddForm` use the same helpers in their `PhoneField`.
 - Draft autosave: `hooks/useDraft.js` (per user/ form, localStorage, 800 ms debounce, purge on submit/logout). Destructive confirmations get `ConfirmDialog` + countdown.
 - Philippine "today": `hooks/usePhilippineToday.js` (no date-fns dependency — the project has no date library).
 
