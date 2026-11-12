@@ -1,14 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import {
   ArrowDown,
   ArrowUp,
   BriefcaseBusiness,
-  ChevronRight,
+
   RefreshCw,
-  Search,
-  X,
 } from "lucide-react";
 
 import EmptyState from "../components/EmptyState";
@@ -17,8 +15,12 @@ import LoadStateMessage from "../components/LoadStateMessage";
 import PageLoader from "../components/PageLoader";
 import { getPositionHistory } from "../api/positionHistoryApi";
 import { nextSortConfig } from "../utils/tableSort";
+import useDropdown from "../hooks/useDropdown";
 
 import "../styles/pages/PositionHistory.css";
+import "../styles/pages/ContractOfService.css";
+import "../styles/components/ContractServiceToolbar.css";
+import "../styles/components/EmployeeToolbar.css";
 
 // The listing URL (filters included) is remembered so the detail page's back
 // action restores the exact view even after a browser refresh.
@@ -211,8 +213,6 @@ export default function PositionHistory() {
     return [...positions].sort((a, b) => comparePositions(a, b, sort.key) * factor);
   }, [positions, sort]);
 
-  const hasActiveFilters = FILTER_KEYS.some((key) => filters[key]);
-
   const setFilter = (key, value) => {
     setDraft((previous) => ({ ...previous, [key]: value }));
   };
@@ -220,6 +220,83 @@ export default function PositionHistory() {
   const clearFilters = () => {
     setDraft({ ...EMPTY_FILTERS });
     setSearchParams(new URLSearchParams(), { replace: true });
+  };
+
+  const [advancedOpen, setAdvancedOpen] = useDropdown();
+  const filtersBtnRef = useRef(null);
+  const panelRef = useRef(null);
+  const [panelStyle, setPanelStyle] = useState({});
+
+  const positionPanel = useCallback(() => {
+    if (!filtersBtnRef.current) return;
+    const btn = filtersBtnRef.current.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const panelWidth = Math.min(640, vw * 0.92);
+    let left = btn.right - panelWidth;
+    if (left < 8) left = 8;
+    if (left + panelWidth > vw - 8) left = vw - panelWidth - 8;
+
+    const estimatedHeight = 460;
+    let top = btn.bottom + 4;
+    let maxHeight = vh - top - 12;
+    if (maxHeight < 220 || top + estimatedHeight > vh) {
+      top = btn.top - estimatedHeight - 4;
+      if (top < 8) top = 8;
+      maxHeight = btn.top - top - 4;
+    }
+    if (maxHeight < 200) maxHeight = 200;
+    if (maxHeight > vh - 32) maxHeight = vh - 32;
+
+    setPanelStyle({
+      position: "fixed",
+      top: `${top}px`,
+      left: `${left}px`,
+      width: `${panelWidth}px`,
+      maxHeight: `${maxHeight}px`,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!advancedOpen) return;
+    positionPanel();
+    const onResize = () => positionPanel();
+    const onScroll = () => positionPanel();
+    window.addEventListener("resize", onResize);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [advancedOpen, positionPanel]);
+
+  useEffect(() => {
+    if (!advancedOpen) return;
+    function handleClickOutside(e) {
+      if (
+        panelRef.current &&
+        !panelRef.current.contains(e.target) &&
+        filtersBtnRef.current &&
+        !filtersBtnRef.current.contains(e.target)
+      ) {
+        setAdvancedOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [advancedOpen, setAdvancedOpen]);
+
+  const activeFilterList = useMemo(() => {
+    const list = [];
+    if (draft.search) list.push({ key: "search", label: draft.search });
+    if (draft.operatingUnit) list.push({ key: "operatingUnit", label: `Operating Unit: ${draft.operatingUnit}` });
+    if (draft.employmentStatus) list.push({ key: "employmentStatus", label: `Employment Status: ${draft.employmentStatus}` });
+    if (draft.occupancy) list.push({ key: "occupancy", label: `Position Occupancy: ${draft.occupancy}` });
+    return list;
+  }, [draft]);
+
+  const clearOneFilter = (key) => {
+    setFilter(key, "");
   };
 
   const handleSort = (key) => {
@@ -248,15 +325,11 @@ export default function PositionHistory() {
         <title>Position Title History | DOTr Human Resource Information System</title>
       </Helmet>
 
-      <div className="ph-page">
+      <div className="ph-list-page">
         <header className="ph-header">
           <div className="ph-heading">
-            <p className="ph-kicker">Plantilla Succession</p>
             <h1 className="ph-title">Position Title History</h1>
-            <p className="ph-subtitle">
-              Track the employees who occupied each plantilla position and review each
-              item&apos;s recorded succession.
-            </p>
+            <span className="contract-service-total-number">{positions.length}</span>
           </div>
 
           <button
@@ -271,63 +344,150 @@ export default function PositionHistory() {
           </button>
         </header>
 
-        <div className="ph-toolbar" role="search" aria-label="Search and filter positions">
-          <label className="ph-search">
-            <Search size={15} aria-hidden="true" />
-            <input
-              type="search"
-              value={draft.search}
-              onChange={(event) => setFilter("search", event.target.value)}
-              placeholder="Search position title, plantilla item number, or employee name"
-              aria-label="Search by position title, plantilla item number, or employee name"
-            />
-          </label>
+        <div className="contract-service-toolbar-wrapper">
+          <div className="contract-service-toolbar">
+            <div className="contract-service-search employees-search-wrap">
+              <input
+                type="text"
+                className="contract-service-search-input"
+                value={draft.search}
+                onChange={(event) => setFilter("search", event.target.value)}
+                placeholder="Search position title, plantilla item number, or employee name"
+                aria-label="Search by position title, plantilla item number, or employee name"
+              />
+            </div>
 
-          <FilterDropdown
-            label="Operating Unit"
-            allLabel="All operating units"
-            value={draft.operatingUnit}
-            onChange={(value) => setFilter("operatingUnit", value)}
-            options={filterOptions.operatingUnits}
-          />
+            <div className="contract-service-filter">
+              <FilterDropdown
+                label="Operating Unit"
+                allLabel="All operating units"
+                value={draft.operatingUnit}
+                onChange={(value) => setFilter("operatingUnit", value)}
+                options={filterOptions.operatingUnits}
+              />
+            </div>
 
-          <FilterDropdown
-            label="Employment Status"
-            allLabel="All statuses"
-            value={draft.employmentStatus}
-            onChange={(value) => setFilter("employmentStatus", value)}
-            options={filterOptions.employmentStatuses}
-          />
+            <div className="contract-service-filter">
+              <FilterDropdown
+                label="Employment Status"
+                allLabel="All statuses"
+                value={draft.employmentStatus}
+                onChange={(value) => setFilter("employmentStatus", value)}
+                options={filterOptions.employmentStatuses}
+              />
+            </div>
 
-          <FilterDropdown
-            label="Position Occupancy"
-            allLabel="All positions"
-            value={draft.occupancy}
-            onChange={(value) => setFilter("occupancy", value)}
-            options={OCCUPANCY_OPTIONS}
-          />
+            <div className="contract-service-filter">
+              <FilterDropdown
+                label="Position Occupancy"
+                allLabel="All positions"
+                value={draft.occupancy}
+                onChange={(value) => setFilter("occupancy", value)}
+                options={OCCUPANCY_OPTIONS}
+              />
+            </div>
 
-        </div>
+            <div className="employees-toolbar-actions">
+              <button
+                type="button"
+                className={`employees-filters-btn${advancedOpen ? " active" : ""}`}
+                onClick={() => setAdvancedOpen((previous) => !previous)}
+                aria-expanded={advancedOpen}
+                aria-haspopup="dialog"
+              >
+                <span>Filters</span>
+                {activeFilterList.length > 0 && (
+                  <span className="employees-filters-count">{activeFilterList.length}</span>
+                )}
+              </button>
+            </div>
 
-        <div className="ph-results-bar">
-          <span>
-            {loading
-              ? "Loading positions…"
-              : `${positions.length} of ${summary.total} ${
-                  summary.total === 1 ? "position" : "positions"
-                }`}
-          </span>
-          <span className="ph-results-right">
-            <span className="ph-results-hint">
-              Select a row to open its position history.
-            </span>
-            {hasActiveFilters && (
-              <button type="button" className="ph-clear" onClick={clearFilters}>
-                <X size={12} aria-hidden="true" />
-                Reset filters
+            {activeFilterList.length > 0 && (
+              <button type="button" className="employees-clear-all" onClick={clearFilters}>
+                Clear all ({activeFilterList.length})
               </button>
             )}
-          </span>
+          </div>
+
+          {activeFilterList.length > 0 && (
+            <div className="employees-active-chips">
+              {activeFilterList.map((filter) => (
+                <button
+                  key={filter.key}
+                  type="button"
+                  className="employees-chip"
+                  onClick={() => clearOneFilter(filter.key)}
+                >
+                  {filter.label}
+                  <span className="employees-chip-x">×</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {advancedOpen && (
+            <div
+              ref={panelRef}
+              className="employees-advanced-panel"
+              role="dialog"
+              aria-label="Filter positions"
+              style={panelStyle}
+            >
+              <div className="employees-advanced-header">
+                <h4>Filter positions</h4>
+                <button
+                  type="button"
+                  className="employees-advanced-close"
+                  aria-label="Close advanced filters"
+                  onClick={() => setAdvancedOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="employees-advanced-body">
+                {[
+                  {
+                    key: "operatingUnit",
+                    label: "Operating Unit",
+                    allLabel: "All operating units",
+                    value: draft.operatingUnit,
+                    onChange: (value) => setFilter("operatingUnit", value),
+                    options: filterOptions.operatingUnits,
+                  },
+                  {
+                    key: "employmentStatus",
+                    label: "Employment Status",
+                    allLabel: "All statuses",
+                    value: draft.employmentStatus,
+                    onChange: (value) => setFilter("employmentStatus", value),
+                    options: filterOptions.employmentStatuses,
+                  },
+                  {
+                    key: "occupancy",
+                    label: "Position Occupancy",
+                    allLabel: "All positions",
+                    value: draft.occupancy,
+                    onChange: (value) => setFilter("occupancy", value),
+                    options: OCCUPANCY_OPTIONS,
+                  },
+                ].map((filter) => (
+                  <div className="employees-advanced-group" key={filter.key}>
+                    <div className="employees-advanced-group-title">{filter.label}</div>
+                    <div className="employees-advanced-options">
+                      <FilterDropdown
+                        label={filter.label}
+                        allLabel={filter.allLabel}
+                        value={filter.value}
+                        onChange={filter.onChange}
+                        options={filter.options}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {loading ? (
