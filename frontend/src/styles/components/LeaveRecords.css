@@ -2,8 +2,11 @@
 .leave-records-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
 .leave-records-header h3.page-title { margin: 0; padding-left: 16px; color: var(--primary-color); font-size: 20px; font-weight: 700; }
 .leave-records-actions { display: flex; gap: 12px; align-items: center; }
-.leave-year-select { display: inline-flex; align-items: center; gap: 6px; }
-.leave-year-select select { padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); height: 38px; }
+.leave-year-filter { display: inline-flex; align-items: center; }
+.leave-year-filter .coe-field { display: inline-flex; flex-direction: column; gap: 2px; min-width: 92px; position: relative; }
+.leave-year-filter .coe-field > label { font-size: 10px; font-weight: 600; color: var(--text-secondary); margin: 0; }
+.leave-year-filter .coe-select-trigger { height: 38px; }
+.leave-year-filter .coe-select-panel { min-width: 92px; }
 
 .leave-summary-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
 .leave-summary-card { display: flex; gap: 12px; padding: 16px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-secondary); }
@@ -73,6 +76,15 @@
 .leave-review-grid { display: grid; gap: 6px; font-size: 14px; }
 .leave-history-entry { padding: 8px 0; border-bottom: 1px solid var(--border-color); font-size: 13px; }
 
+/* Record details: the two leave types are grouped so the numbers are read
+   side by side instead of as one long list. */
+.leave-detail-group { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-primary); }
+.leave-detail-group h4 { margin: 0 0 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.leave-detail-group--vl { border-left: 4px solid #1d4ed8; }
+.leave-detail-group--vl h4 { color: #1e40af; }
+.leave-detail-group--sl { border-left: 4px solid #16a34a; }
+.leave-detail-group--sl h4 { color: #15803d; }
+
 /* Add Leave Ledger Entry redesign */
 .leave-form-section { margin-bottom: 16px; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-secondary); }
 .leave-form-section__title { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--primary-color); }
@@ -92,6 +104,26 @@
 @media (max-width: 768px) {
   .leave-form-grid, .leave-form-grid--three, .leave-balance-reference { grid-template-columns: 1fr; }
 }
+
+/* The shared DatePicker renders a floating caption and a 56px input; the
+   leave forms label the field themselves, so the picker is compacted to the
+   same height and radius as every other field in the form. */
+.leave-form-section .date-picker-field,
+.leave-edit-section .date-picker-field { width: 100%; }
+.leave-form-section .date-picker-input,
+.leave-edit-section .date-picker-input {
+  height: 38px;
+  padding: 0 38px 0 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-primary);
+}
+.leave-form-section .date-picker-input:focus,
+.leave-edit-section .date-picker-input:focus { border-color: var(--primary-color); background: var(--bg-secondary); }
+.leave-form-section .date-picker-icon,
+.leave-edit-section .date-picker-icon { right: 2px; width: 32px; height: 32px; }
+.leave-form-section .leave-field .date-picker-label,
+.leave-edit-section .leave-field .date-picker-label { display: none; }
 
 /* Edit Drawer */
 .leave-drawer-root { position: fixed; inset: 0; z-index: 1400; }

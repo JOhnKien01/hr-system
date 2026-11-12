@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { X } from "lucide-react";
 import DatePicker from "./DatePicker";
+import SelectDropdown from "./SelectDropdown";
 import ConfirmDialog from "./ConfirmDialog";
 import "../styles/components/Promote.css";
 
@@ -116,20 +117,17 @@ export default function RemoveSuspensionForm({ employee, suspensionId, onClose, 
                     <label>
                       Action <span className="promote-required-mark">*</span>
                     </label>
-                    <select
+                    <SelectDropdown
+                      id="remove-suspension-action"
+                      label="Action"
                       value={action}
-                      onChange={(e) => {
+                      options={ACTIONS}
+                      onChange={(value) => {
                         markDirty();
-                        setAction(e.target.value);
+                        setAction(value);
                         setFieldErrors((p) => ({ ...p, action: undefined }));
                       }}
-                    >
-                      {ACTIONS.map((a) => (
-                        <option key={a.value} value={a.value}>
-                          {a.label}
-                        </option>
-                      ))}
-                    </select>
+                    />
                     {fieldErrors.action && (
                       <small className="promote-field-error">{fieldErrors.action}</small>
                     )}

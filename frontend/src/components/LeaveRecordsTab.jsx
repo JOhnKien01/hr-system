@@ -102,14 +102,15 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
       <div className="leave-records-header">
         <h3 className="page-title">Leave Ledger</h3>
         <div className="leave-records-actions">
-          <SelectDropdown
-            id="leave-year-select"
-            label=""
-            value={String(activeYear || "")}
-            options={years.map((year) => ({ value: String(year), label: String(year) }))}
-            onChange={setSelectedYear}
-            triggerClassName="leave-year-select-trigger"
-          />
+          <div className="leave-year-filter">
+            <SelectDropdown
+              id="leave-year-select"
+              label="Year"
+              value={String(activeYear || "")}
+              options={years.map((year) => ({ value: String(year), label: String(year) }))}
+              onChange={setSelectedYear}
+            />
+          </div>
           {!readOnly && (
             <button type="button" className="service-record-add-button" onClick={openAdd}>
               <Plus size={17} />

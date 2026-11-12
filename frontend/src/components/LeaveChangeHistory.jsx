@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { getLeaveEntryHistory } from "../api/leaveApi";
+import "../styles/components/ConfirmDialog.css";
 
 export default function LeaveChangeHistory({ employeeId, record, onClose }) {
   const [history, setHistory] = useState([]);
@@ -57,8 +58,8 @@ export default function LeaveChangeHistory({ employeeId, record, onClose }) {
             </div>
           ))}
         </div>
-        <div className="leave-modal__footer">
-          <button type="button" className="box-cancel-btn" onClick={onClose}>Close</button>
+        <div className="leave-modal__footer confirm-actions">
+          <button type="button" className="confirm-cancel-btn" onClick={onClose}>Close</button>
         </div>
       </div>
     </div>
