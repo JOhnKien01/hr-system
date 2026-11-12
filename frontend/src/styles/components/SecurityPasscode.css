@@ -61,6 +61,29 @@
     color: var(--text-primary, #0f172a);
 }
 
+/* Label + live character counter. The passcode is an alphanumeric code with a
+   minimum length, so the count is visible while typing. */
+.security-passcode-label-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.security-passcode-label-row > label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary, #0f172a);
+}
+
+.security-passcode-counter {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted, #5d6b7e);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+}
+
 .security-passcode-input-group {
     position: relative !important;
     width: 100%;
@@ -79,6 +102,9 @@
     z-index: 2;
 }
 
+/* Monospace + open letter-spacing: an alphanumeric code is easier to read and
+   proof-read when 0/O and 1/l/I are distinguishable. Text stays left-aligned
+   (a centred PIN-style layout reads badly for letters). */
 .security-passcode-input {
     width: 100%;
     height: 100%;
@@ -86,13 +112,32 @@
     padding-left: 48px;
     padding-right: 72px;
     border: 1px solid var(--border-color, #d8dee8);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--bg-secondary, #fff);
     color: var(--text-primary, #0f172a);
-    font-size: 15px;
-    letter-spacing: 0.02em;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 16px;
+    letter-spacing: 0.06em;
     outline: none;
     line-height: 1.2;
+}
+
+.security-passcode-input::placeholder {
+    font-family: inherit;
+    letter-spacing: 0.01em;
+    color: var(--text-muted, #5d6b7e);
+}
+
+/* Caps Lock warning: the passcode is case-sensitive. */
+.security-passcode-caps {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0;
+    color: var(--warning-color, #b45309);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
 }
 
 .security-passcode-input:focus {
@@ -191,8 +236,8 @@
 .security-passcode-requirements {
     list-style: none;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px 10px;
+    grid-template-columns: 1fr;
+    gap: 6px;
     padding: 10px 12px;
     margin: 0;
     border: 1px solid var(--border-color, #e2e8f0);
@@ -258,14 +303,45 @@
     text-decoration: underline;
 }
 
+/* Unlock fields live in their own form so the recovery form can be a sibling
+   (nested forms are invalid HTML). */
+.security-passcode-unlock-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
 .security-passcode-recovery {
-    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
     border: 1px solid var(--border-color, #e2e8f0);
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--bg-tertiary, #eef1f5);
     color: var(--text-secondary, #475569);
     font-size: 12px;
     line-height: 1.45;
+}
+
+.security-passcode-recovery-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary, #0f172a);
+}
+
+.security-passcode-recovery-text {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-secondary, #475569);
+}
+
+/* The checklist sits on the tertiary panel; give it the card surface so the
+   two greys do not stack. */
+.security-passcode-recovery .security-passcode-requirements {
+    background: var(--bg-secondary, #ffffff);
 }
 
 .security-passcode-footnote {
@@ -313,8 +389,8 @@
         font-size: 20px;
     }
 
-    .security-passcode-requirements {
-        grid-template-columns: 1fr;
+    .security-passcode-label-row {
+        flex-wrap: wrap;
     }
 }
 

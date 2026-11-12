@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Mail, ArrowLeft, Lock, Eye, EyeOff } from "lucide-react";
+import { Mail, ArrowLeft, Lock, Eye, EyeOff, Check, Circle } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/ResetPassword.css";
@@ -8,6 +8,14 @@ import dotrLogo from "../assets/Dotr_logo.png";
 
 import { forgotPassword, resetPassword } from "../api/authApi";
 import { createSubmitLock } from "../utils/submitLock";
+import {
+  PASSWORD_REQUIREMENTS_MESSAGE,
+  PASSWORD_RULES,
+  isPasswordValid,
+  passwordRequirements,
+  passwordStrength,
+  passwordStrengthPercent,
+} from "../utils/passwordRules";
 
 // ── Page modes ──────────────────────────────────────────────────────────────
 //   ?token=<64 hex chars>            → SET NEW PASSWORD (email link landed here)
@@ -35,6 +43,13 @@ export default function ResetPassword() {
   const [done, setDone] = useState(false);
   const submitLock = useRef(createSubmitLock()).current;
 
+  // Same password policy and live feedback the Register page uses
+  // (utils/passwordRules.js), so both screens accept exactly the same
+  // passwords and the server's rules are visible while typing.
+  const passwordChecks = passwordRequirements(password);
+  const strength = passwordStrength(password);
+  const strengthPercent = passwordStrengthPercent(password);
+
   const navigate = useNavigate();
 
   const handleRequest = async () => {
@@ -61,8 +76,8 @@ export default function ResetPassword() {
   const handleSetNewPassword = async () => {
     if (busy) return;
     setError("");
-    if (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[@#$%^&*!]/.test(password)) {
-      setError("Password needs at least 8 characters with an uppercase letter, lowercase letter, number, and special character (@#$%^&*!).");
+    if (!isPasswordValid(password)) {
+      setError(PASSWORD_REQUIREMENTS_MESSAGE);
       return;
     }
     if (password !== confirmPassword) {
@@ -147,6 +162,37 @@ export default function ResetPassword() {
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
+
+                {password.length > 0 && (
+                  <div className="reset-password-strength">
+                    <div className="reset-strength-header">
+                      <span>Password Strength</span>
+                      <span className={`reset-strength-text ${strength ? `strength-${strength.toLowerCase()}` : ""}`}>
+                        {strength}
+                      </span>
+                    </div>
+
+                    <div className="reset-strength-bar">
+                      <div
+                        className={`reset-strength-progress ${strength ? `progress-${strength.toLowerCase()}` : ""}`}
+                        style={{ width: `${strengthPercent}%` }}
+                      />
+                    </div>
+
+                    <div className="reset-password-requirements">
+                      {PASSWORD_RULES.map((rule) => (
+                        <div
+                          key={rule.key}
+                          className={`reset-password-requirement ${passwordChecks[rule.key] ? "requirement-valid" : ""}`}
+                        >
+                          {passwordChecks[rule.key] ? <Check size={14} /> : <Circle size={14} />}
+                          <span>{rule.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="reset-input-group floating-input" style={{ marginTop: "14px" }}>
                   <Lock size={16} className="reset-input-icon" />
                   <input
