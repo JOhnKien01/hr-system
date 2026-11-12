@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import DatePicker from "./DatePicker";
 import { showError } from "../utils/toast";
 import "../styles/components/ConfirmDialog.css";
 
@@ -45,7 +46,9 @@ export default function LeaveEntryModal({
     absenceWithoutPay: initial?.leaveType === "SL" ? initial?.absenceWithoutPay || "" : "",
   });
   const [errors, setErrors] = useState({});
-  const [submitting, setSubmitting] = useState(false);
+  useEffect(() => {
+    if (period) setYear(period.slice(0, 4));
+  }, [period]);
 
   const activeValues = category === "VL" ? vlValues : slValues;
   const setActiveValues = category === "VL" ? setVlValues : setSlValues;
@@ -167,7 +170,8 @@ export default function LeaveEntryModal({
                       min="1900"
                       max="2100"
                       value={year}
-                      onChange={(e) => setYear(e.target.value)}
+                      readOnly
+                      disabled
                     />
                     {errors.year && <div className="leave-field__error">{errors.year}</div>}
                   </div>
@@ -196,15 +200,14 @@ export default function LeaveEntryModal({
                     />
                     {errors.period && <div className="leave-field__error">{errors.period}</div>}
                   </div>
-                  <div className="leave-field">
-                    <label>Date Taken</label>
-                    <input
-                      type="date"
-                      value={dateTaken}
-                      onChange={(e) => setDateTaken(e.target.value)}
-                    />
-                    {errors.dateTaken && <div className="leave-field__error">{errors.dateTaken}</div>}
-                  </div>
+                  <DatePicker
+                    label="Date Taken"
+                    name="dateTaken"
+                    value={dateTaken}
+                    onChange={(e) => setDateTaken(e.target.value)}
+                    allowClear
+                    error={errors.dateTaken}
+                  />
                 </div>
                 <div className="leave-field">
                   <label>Particulars / Remarks</label>
