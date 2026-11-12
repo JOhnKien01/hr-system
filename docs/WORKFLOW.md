@@ -57,10 +57,13 @@ The final report states:
 - Known limitations, incomplete work, and `[unverified]` claims.
 - Documentation updated (guides, PROJECT_KNOWLEDGE, CHANGELOG, CURRENT_STATE/TASK_TRACKER where applicable), and destructive/irreversible operations requested (not executed) for approval.
 
+The work is left **uncommitted** in the working tree unless the user explicitly asked for a commit. If they did ask, the commit message follows Conventional Commits (`feat:`, `fix:`, `docs:`, …, optionally with a scope) — see [AI_GUIDEBOOK.md](AI_GUIDEBOOK.md) §12 and [AGENTS.md](../AGENTS.md) §Git safety.
+
 ## Anti-patterns (explicitly prohibited)
 
 - Generating whole files from memory of "typical Express/React apps" without reading this project's equivalents.
 - Adding a dependency for a few lines, a wrapper nobody asked for, or a second implementation of an existing utility.
 - Skipping tests because "it's a small change."
+- Committing, staging, stashing, tagging or creating branches without the user explicitly asking for it.
 - Mutating the database directly (SQL scripts against the live DB) instead of a migration script.
 - Claiming verification that never ran.
