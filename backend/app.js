@@ -51,6 +51,21 @@ app.use(cors({
 // Registered before the body parser so parse failures also carry an id.
 app.use(requestLogger);
 
+// Lightweight readiness probe for local/desktop startup orchestration.
+// Confirms the process is serving and can reach the database.
+app.get('/api/health', async (req, res) => {
+  try {
+    const { pool } = require('./config/db');
+    await Promise.race([
+      pool.query('SELECT 1 AS ok'),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000)),
+    ]);
+    return res.status(200).json({ ok: true });
+  } catch {
+    return res.status(503).json({ ok: false });
+  }
+});
+
 // Fail fast: an unset session secret means every session is guessable, so the
 // server refuses to start rather than silently running with a hardcoded one.
 if (!process.env.SESSION_SECRET) {
