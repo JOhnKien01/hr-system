@@ -2,6 +2,14 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-11-16 — Dashboard loading skeleton matches Organizational Overview
+
+- **Module:** frontend — `frontend/src/components/DashboardLoader.jsx`, `frontend/src/styles/components/DashboardLoader.css`.
+- **Summary:** Replaced the generic dashboard loader with a dashboard-specific skeleton that mirrors the real layout while data loads: loading status, 5 KPI cards with category accents, 4 tab placeholders (Organizational Overview active), and the Organizational Overview main content (unit sidebar/search/list, unit header, 3 summary chips, position-level breakdown table, distribution donut with legend, plantilla items toolbar/table). Reuses existing dashboard/organizational-unit structure and shared skeleton shimmer; responsive behaviour follows existing grids. Loading state and data fetching unchanged.
+- **Files:** `frontend/src/components/DashboardLoader.jsx`, `frontend/src/styles/components/DashboardLoader.css`.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm run build` passes in `frontend` (pre-existing chunk-size warning). Full frontend tests: 345 pass / 21 fail, pre-existing.
+
 ## 2026-11-16 — Current Name / Maiden Name switch in Plantilla Add Employee form
 
 - **Module:** backend — `backend/migrations/migrate_personnel_maiden_name_parts.js` (new), `backend/controllers/employeeController.js`, `backend/middleware/validators.js`; frontend — `frontend/src/components/Addform.jsx`, `frontend/src/utils/validation.js`; docs: `DATABASE_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
