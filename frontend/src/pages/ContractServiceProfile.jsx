@@ -63,10 +63,11 @@ const CONTRACT_PERSONAL_FIELDS = [
   "last_name",
   "sex",
   "date_of_birth",
+  "birthplace",
   "civil_status",
+  "maiden_last_name",
   "maiden_first_name",
   "maiden_middle_name",
-  "maiden_last_name",
   "citizenship",
   "tin_id",
   "eligibility",
@@ -82,6 +83,7 @@ const CONTRACT_SERVER_FIELD_MAP = {
   last_name: "last_name",
   sex: "sex",
   date_of_birth: "date_of_birth",
+  birthplace: "birthplace",
   civil_status: "civil_status",
   maiden_name: "maiden_name",
   maiden_first_name: "maiden_first_name",
@@ -111,6 +113,7 @@ const FIELD_ERROR_LABELS = {
   last_name: "Last name",
   sex: "Sex",
   date_of_birth: "Date of Birth",
+  birthplace: "Birthplace",
   civil_status: "Civil status",
   maiden_name: "Maiden name",
   maiden_first_name: "Maiden first name",
@@ -549,6 +552,7 @@ export default function ContractServiceProfile() {
     last_name: employee.last_name || "",
     sex: employee.sex || "",
     date_of_birth: (employee.date_of_birth || "").slice(0, 10),
+    birthplace: employee.birthplace || "",
     civil_status: employee.civil_status || "",
     maiden_name: employee.maiden_name || "",
     maiden_first_name: employee.maiden_first_name || "",
@@ -578,6 +582,8 @@ export default function ContractServiceProfile() {
   const [editingBox, setEditingBox] = useState(null); // 'personal' | 'contract' | 'contact' | null
   const [savingBox, setSavingBox] = useState(false);
   const [personalDraft, setPersonalDraft] = useState(null);
+  const [maidenFirstNameTouched, setMaidenFirstNameTouched] = useState(false);
+  const [maidenHadSplitValues, setMaidenHadSplitValues] = useState(false);
   // Per-field messages shown beneath the Personal Information controls.
   const [personalErrors, setPersonalErrors] = useState({});
   const [contactDraft, setContactDraft] = useState(null);
@@ -607,6 +613,7 @@ export default function ContractServiceProfile() {
         last_name: employee.last_name || "",
         sex: employee.sex || "",
         date_of_birth: (employee.date_of_birth || "").slice(0, 10),
+        birthplace: employee.birthplace || "",
         civil_status: employee.civil_status || "",
         maiden_name: employee.maiden_name || "",
         maiden_first_name: employee.maiden_first_name || "",
@@ -637,6 +644,7 @@ export default function ContractServiceProfile() {
         last_name: employee.last_name || "",
         sex: employee.sex || "",
         date_of_birth: (employee.date_of_birth || "").slice(0, 10),
+        birthplace: employee.birthplace || "",
         civil_status: employee.civil_status || "",
         maiden_name: employee.maiden_name || "",
         maiden_first_name: employee.maiden_first_name || "",
@@ -646,6 +654,17 @@ export default function ContractServiceProfile() {
         tin_id: employee.tin_id || "",
         eligibility: employee.eligibility || "",
       });
+      setMaidenFirstNameTouched(
+        !!employee.maiden_first_name &&
+          employee.maiden_first_name !== employee.first_name,
+      );
+      setMaidenHadSplitValues(
+        !!(
+          employee.maiden_first_name ||
+          employee.maiden_middle_name ||
+          employee.maiden_last_name
+        ),
+      );
     } else if (box === "contact") {
       setContactDraft({
         email: employee.email || "",
@@ -676,15 +695,23 @@ export default function ContractServiceProfile() {
     setEditingBox(null);
     setPersonalDraft(null);
     setPersonalErrors({});
+    setMaidenFirstNameTouched(false);
+    setMaidenHadSplitValues(false);
     setContactDraft(null);
     setContactErrors({});
   };
 
   // One draft update + clearing that field's message as soon as it changes.
   const updatePersonalField = (field, value) => {
-    setPersonalDraft((previous) =>
-      previous ? { ...previous, [field]: value } : previous,
-    );
+    setPersonalDraft((previous) => {
+      if (!previous) return previous;
+      let next = { ...previous, [field]: value };
+      if (field === "first_name" && !maidenFirstNameTouched) {
+        next = { ...next, maiden_first_name: value };
+      }
+      return next;
+    });
+    if (field === "maiden_first_name") setMaidenFirstNameTouched(true);
     setPersonalErrors((previous) =>
       previous[field] ? { ...previous, [field]: "" } : previous,
     );
@@ -730,12 +757,19 @@ export default function ContractServiceProfile() {
           last_name: personalDraft.last_name,
           sex: personalDraft.sex,
           date_of_birth: personalDraft.date_of_birth || "",
+          birthplace: personalDraft.birthplace || "",
           civil_status: personalDraft.civil_status,
-          maiden_name: [
-            personalDraft.maiden_first_name,
-            personalDraft.maiden_middle_name,
-            personalDraft.maiden_last_name,
-          ].filter(Boolean).join(" ") || employee.maiden_name || "",
+          maiden_name: (() => {
+            const parts = [
+              personalDraft.maiden_first_name,
+              personalDraft.maiden_middle_name,
+              personalDraft.maiden_last_name,
+            ];
+            if (parts.some((p) => p && String(p).trim())) {
+              return parts.filter(Boolean).join(" ");
+            }
+            return maidenHadSplitValues ? "" : (employee.maiden_name || "");
+          })(),
           maiden_first_name: personalDraft.maiden_first_name,
           maiden_middle_name: personalDraft.maiden_middle_name,
           maiden_last_name: personalDraft.maiden_last_name,
@@ -1364,6 +1398,10 @@ export default function ContractServiceProfile() {
 
                   <EditableRow readOnly label="Date of Birth">
                     {displayDate("date_of_birth")}
+                  </EditableRow>
+
+                  <EditableRow readOnly label="Birthplace">
+                    {displayValue("birthplace")}
                   </EditableRow>
 
                   <EditableRow readOnly label="Civil Status">
