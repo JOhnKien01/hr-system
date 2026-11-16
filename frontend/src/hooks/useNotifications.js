@@ -161,37 +161,90 @@ export default function useNotifications({ poll = false } = {}) {
 
   const setRead = (id, value) =>
     setNotifications((prev) =>
-      prev.map((n) => ((n.id || n.notification_id) === id ? { ...n, read: value, is_read: value } : n))
+      prev.map((n) =>
+        (n.id || n.notification_id) === id ? { ...n, read: value, is_read: value } : n,
+      ),
     );
 
-  const markRead = (id) =>
-    withPending(id, () => markNotificationAsRead(id), () => setRead(id, true));
-
-  const markUnread = (id) =>
-    withPending(id, () => markNotificationAsUnread(id), () => setRead(id, false));
-
-  // Archive/restore move the row between inboxes — a silent refetch is cheaper
-  // and safer than hand-splicing both lists. The other mounted consumer
-  // refetches from the event.
-  const archive = (id) =>
-    withPending(
-      id,
-      () => archiveNotification(id),
-      () => {
-        load({ silent: true });
-        showSuccess("Notification archived.", { key: "notifications-archive" });
+  const markRead = (id) => {
+    const target = notifications.find((n) => (n.id || n.notification_id) === id);
+    const wasUnread = target ? !target.read : false;
+    return withPending(id, () => markNotificationAsRead(id), () => {
+      setRead(id, true);
+      if (wasUnread) {
+        setCounts((prev) => ({ ...prev, unread: Math.max(0, prev.unread - 1) }));
+        setFilteredCounts((prev) => ({
+          ...prev,
+          unread: Math.max(0, (prev.unread || 0) - 1),
+        }));
       }
-    );
+    });
+  };
 
-  const restore = (id) =>
-    withPending(
-      id,
-      () => restoreNotification(id),
-      () => {
-        load({ silent: true });
-        showSuccess("Notification restored.", { key: "notifications-restore" });
+  const markUnread = (id) => {
+    const target = notifications.find((n) => (n.id || n.notification_id) === id);
+    const wasRead = target ? !!target.read : false;
+    return withPending(id, () => markNotificationAsUnread(id), () => {
+      setRead(id, false);
+      if (wasRead) {
+        setCounts((prev) => ({ ...prev, unread: prev.unread + 1 }));
+        setFilteredCounts((prev) => ({
+          ...prev,
+          unread: (prev.unread || 0) + 1,
+        }));
       }
-    );
+    });
+  };
+
+  // Archive/restore move the row between inboxes — refetch to stay consistent,
+  // while applying an optimistic count nudge for immediate feedback.
+  const archive = (id) => {
+    const target = notifications.find((n) => (n.id || n.notification_id) === id);
+    const wasUnread = target ? !target.read : false;
+    return withPending(id, () => archiveNotification(id), () => {
+      if (target) {
+        setNotifications((prev) => prev.filter((n) => (n.id || n.notification_id) !== id));
+        setArchived((prev) => [target, ...prev]);
+      }
+      setCounts((prev) => ({
+        ...prev,
+        unread: wasUnread ? Math.max(0, prev.unread - 1) : prev.unread,
+        archived: prev.archived + 1,
+      }));
+      setFilteredCounts((prev) => ({
+        ...prev,
+        all: Math.max(0, (prev.all || 0) - 1),
+        unread: wasUnread ? Math.max(0, (prev.unread || 0) - 1) : prev.unread || 0,
+        archived: (prev.archived || 0) + 1,
+      }));
+      load({ silent: true });
+      showSuccess("Notification archived.", { key: "notifications-archive" });
+    });
+  };
+
+  const restore = (id) => {
+    const target = archived.find((n) => (n.id || n.notification_id) === id);
+    const wasUnread = target ? !target.read : false;
+    return withPending(id, () => restoreNotification(id), () => {
+      if (target) {
+        setArchived((prev) => prev.filter((n) => (n.id || n.notification_id) !== id));
+        setNotifications((prev) => [target, ...prev]);
+      }
+      setCounts((prev) => ({
+        ...prev,
+        unread: wasUnread ? prev.unread + 1 : prev.unread,
+        archived: Math.max(0, prev.archived - 1),
+      }));
+      setFilteredCounts((prev) => ({
+        ...prev,
+        all: (prev.all || 0) + 1,
+        unread: wasUnread ? (prev.unread || 0) + 1 : prev.unread || 0,
+        archived: Math.max(0, (prev.archived || 0) - 1),
+      }));
+      load({ silent: true });
+      showSuccess("Notification restored.", { key: "notifications-restore" });
+    });
+  };
 
   // Mark all applies to the ACTIVE inbox; archived rows are untouched.
   const markAllRead = useCallback(async () => {
