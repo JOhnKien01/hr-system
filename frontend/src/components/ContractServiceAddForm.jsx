@@ -75,10 +75,15 @@ const initialContractFormData = {
   middle_name: "",
   last_name: "",
 
+  maiden_first_name: "",
+  maiden_middle_name: "",
+  maiden_last_name: "",
+
   sex: "",
   civil_status: "",
   citizenship: "Filipino",
   date_of_birth: "",
+  birthplace: "",
 
   tin_id: "",
 
@@ -109,10 +114,20 @@ export default function ContractServiceAddForm({
     formDataRef.current = formData;
   });
 
+
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [attempted, setAttempted] = useState(false);
+  const [maidenExpanded, setMaidenExpanded] = useState(false);
+  const [maidenFirstNameTouched, setMaidenFirstNameTouched] = useState(false);
+
+  useEffect(() => {
+    const d = formDataRef.current;
+    if (d.maiden_first_name || d.maiden_middle_name || d.maiden_last_name) {
+      setMaidenExpanded(true);
+    }
+  }, []);
 
   // Draft tracking identity: the signed-in account (set at login, cleared on
   // logout). One user never sees another user's COS draft, and the form key
@@ -126,6 +141,12 @@ export default function ContractServiceAddForm({
     applyDraftData: (data) => {
       formDataRef.current = { ...initialContractFormData, ...data };
       setFormData(formDataRef.current);
+      if (data.maiden_first_name || data.maiden_middle_name || data.maiden_last_name) {
+        setMaidenExpanded(true);
+      }
+      setMaidenFirstNameTouched(
+        !!data.maiden_first_name && data.maiden_first_name !== data.first_name,
+      );
     },
     clearData: () => {
       formDataRef.current = initialContractFormData;
@@ -152,11 +173,20 @@ export default function ContractServiceAddForm({
   const handleChange = (event) => {
     const { name, value } = event.target;
 
-    const next = { ...formDataRef.current, [name]: value };
+    let next = { ...formDataRef.current, [name]: value };
+    if (name === "first_name" && !maidenFirstNameTouched) {
+      next = { ...next, maiden_first_name: value };
+    }
     formDataRef.current = next;
     setFormData(next);
     draft.scheduleSave();
     runLiveValidation(name, next);
+    if (name === "first_name" && !maidenFirstNameTouched) {
+      runLiveValidation("maiden_first_name", next);
+    }
+    if (name === "maiden_first_name") {
+      setMaidenFirstNameTouched(true);
+    }
   };
 
   // TIN is dash-formatted as the user types; the formatted value is what's
@@ -177,11 +207,19 @@ export default function ContractServiceAddForm({
   // Used by SexRadio
   // ============================================================
   const handleComboSelect = (name, value) => {
-    const next = { ...formDataRef.current, [name]: value };
+    let next = { ...formDataRef.current, [name]: value };
+    const nowMarried = name === "civil_status" ? value === "Married" : formDataRef.current.civil_status === "Married";
+    const nowFemale = name === "sex" ? value === "Female" : formDataRef.current.sex === "Female";
+    if (nowMarried && nowFemale && !maidenFirstNameTouched && !(next.maiden_first_name || "").trim()) {
+      next = { ...next, maiden_first_name: next.first_name || "" };
+    }
     formDataRef.current = next;
     setFormData(next);
     draft.scheduleSave();
     runLiveValidation(name, next);
+    if (nowMarried && nowFemale && (next.maiden_first_name || "").trim()) {
+      runLiveValidation("maiden_first_name", next);
+    }
   };
 
   // ============================================================
@@ -340,10 +378,6 @@ export default function ContractServiceAddForm({
             Contract of Service / Job Order
           </h2>
 
-          <h2 className="contract-service-form-title">
-            Add Form
-          </h2>
-
           <div className="contract-service-draft-status">
             <DraftStatusIndicator status={draft.status} savedAt={draft.savedAt} />
           </div>
@@ -464,6 +498,69 @@ export default function ContractServiceAddForm({
 
             </div>
 
+
+            {/* Maiden name — optional, married female employees only */}
+            {formData.civil_status === "Married" && formData.sex === "Female" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setMaidenExpanded((v) => !v)}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    background: "transparent",
+                    border: "none",
+                    padding: "4px 0",
+                    margin: "0 0 8px 0",
+                    cursor: "pointer",
+                    color: "var(--primary-color)",
+                    fontSize: "13px",
+                    fontWeight: 500,
+                    alignSelf: "flex-start",
+                  }}
+                >
+                  {maidenExpanded
+                    ? "− Hide maiden name (Optional)"
+                    : "+ Add maiden name (Optional)"}
+                </button>
+
+                {maidenExpanded && (
+                  <div className="contract-service-form-row">
+                    <div className={`contract-service-field${fieldErrors.maiden_last_name ? " field-invalid" : ""}`}>
+                      <input type="text" name="maiden_last_name" value={formData.maiden_last_name} onChange={handleChange} autoComplete="off" maxLength={255} placeholder=" " />
+                      <span className="contract-service-field-label">Maiden Last Name</span>
+                      {fieldErrors.maiden_last_name && (
+                        <span className="field-error-icon" tabIndex={0}>
+                          <AlertCircle size={16} />
+                          <span className="field-error-tooltip">{fieldErrors.maiden_last_name}</span>
+                        </span>
+                      )}
+                    </div>
+<div className={`contract-service-field${fieldErrors.maiden_first_name ? " field-invalid" : ""}`}>
+                      <input type="text" name="maiden_first_name" value={formData.maiden_first_name} onChange={handleChange} autoComplete="off" maxLength={255} placeholder=" " />
+                      <span className="contract-service-field-label">Maiden First Name</span>
+                      {fieldErrors.maiden_first_name && (
+                        <span className="field-error-icon" tabIndex={0}>
+                          <AlertCircle size={16} />
+                          <span className="field-error-tooltip">{fieldErrors.maiden_first_name}</span>
+                        </span>
+                      )}
+                    </div>
+<div className={`contract-service-field${fieldErrors.maiden_middle_name ? " field-invalid" : ""}`}>
+                      <input type="text" name="maiden_middle_name" value={formData.maiden_middle_name} onChange={handleChange} autoComplete="off" maxLength={255} placeholder=" " />
+                      <span className="contract-service-field-label">Maiden Middle Name</span>
+                      {fieldErrors.maiden_middle_name && (
+                        <span className="field-error-icon" tabIndex={0}>
+                          <AlertCircle size={16} />
+                          <span className="field-error-tooltip">{fieldErrors.maiden_middle_name}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
             {/* =================================================
     IDENTITY
 ================================================= */}
@@ -539,6 +636,29 @@ export default function ContractServiceAddForm({
                   onChange={handleChange}
                   error={fieldErrors.date_of_birth}
                 />
+              </div>
+
+              <div className={`contract-service-field${
+                fieldErrors.birthplace ? " field-invalid" : ""
+              }`}>
+                <input
+                  type="text"
+                  name="birthplace"
+                  value={formData.birthplace}
+                  onChange={handleChange}
+                  autoComplete="off"
+                  maxLength={255}
+                  placeholder=" "
+                />
+
+                <span className="contract-service-field-label">Birthplace (Optional)</span>
+
+                {fieldErrors.birthplace && (
+                  <span className="field-error-icon" tabIndex={0}>
+                    <AlertCircle size={16} />
+                    <span className="field-error-tooltip">{fieldErrors.birthplace}</span>
+                  </span>
+                )}
               </div>
 
               <div className={`contract-service-field${
