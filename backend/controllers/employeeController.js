@@ -321,7 +321,7 @@ function deriveCurrentStep(recordRows, baselineDateFrom) {
 const employeeQuery = `
   SELECT p.personnel_id AS employee_id,
     p.first_name, p.middle_name, p.maiden_name, p.last_name, p.sex, p.date_of_birth,
-    p.maiden_last_name, p.maiden_first_name, p.maiden_middle_name,
+    p.birthplace, p.maiden_last_name, p.maiden_first_name, p.maiden_middle_name,
     p.civil_status AS civil_status_code, p.citizenship AS citizenship_code,
     p.tin_number AS tin, p.employment_type,
     p.archived_at, p.trashed_at, p.deleted_at,
@@ -473,7 +473,7 @@ const contractQuery = `
   SELECT p.personnel_id AS employee_id,
     p.first_name, p.middle_name, p.last_name,
     CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
-    p.sex, p.date_of_birth, p.civil_status, p.maiden_name, p.citizenship,
+    p.sex, p.date_of_birth, p.birthplace, p.civil_status, p.maiden_name, p.citizenship,
     p.maiden_last_name, p.maiden_first_name, p.maiden_middle_name,
     p.tin_number AS tin_id, p.deleted_at, p.archived_at, p.trashed_at,
     ci.email_address AS email, ci.mobile_number AS contact_number,
@@ -568,6 +568,7 @@ const CONTRACT_PERSONNEL_FIELDS = [
   { key: 'maiden_first_name', column: 'maiden_first_name', normalize: (v) => v || null },
   { key: 'maiden_middle_name', column: 'maiden_middle_name', normalize: (v) => v || null },
   { key: 'maiden_last_name', column: 'maiden_last_name', normalize: (v) => v || null },
+  { key: 'birthplace', column: 'birthplace', normalize: (v) => v || null },
   { key: 'citizenship', column: 'citizenship', normalize: (v) => v || null },
   { key: 'tin_id', column: 'tin_number', normalize: (v) => normalizeTin(v) || null },
 ];
@@ -1441,14 +1442,15 @@ async function createOneEmployee(connection, b) {
   const [personnel] = await connection.query(
     `INSERT INTO personnel
      (first_name, middle_name, last_name, sex, date_of_birth, civil_status, citizenship, tin_number, employment_type,
-      maiden_name, maiden_last_name, maiden_first_name, maiden_middle_name)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      maiden_name, maiden_last_name, maiden_first_name, maiden_middle_name, birthplace)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [b.firstName, b.middleName || null, b.lastName, b.sex, nullableDate(b.dateOfBirth),
      b.civilStatus || null, b.citizenship || null, normalizeTin(b.tinNumber || b.tin) || null, b.employmentType || 'Official',
      (b.maidenLastName || b.maidenFirstName || b.maidenMiddleName)
        ? [b.maidenFirstName, b.maidenMiddleName, b.maidenLastName].filter(Boolean).join(' ') || null
        : null,
-     b.maidenLastName || null, b.maidenFirstName || null, b.maidenMiddleName || null]
+     b.maidenLastName || null, b.maidenFirstName || null, b.maidenMiddleName || null,
+     b.birthplace || null]
   );
   const personnelId = personnel.insertId;
 
@@ -1547,6 +1549,9 @@ exports.createEmployee = async (req, res) => {
     if (b.tin_id && !b.tinNumber && !b.tin) b.tinNumber = b.tin_id;
     if (b.email && !b.emailAddress) b.emailAddress = b.email;
     if (b.contact_number && !b.mobileNumber) b.mobileNumber = b.contact_number;
+    if (b.maiden_first_name && !b.maidenFirstName) b.maidenFirstName = b.maiden_first_name;
+    if (b.maiden_middle_name && !b.maidenMiddleName) b.maidenMiddleName = b.maiden_middle_name;
+    if (b.maiden_last_name && !b.maidenLastName) b.maidenLastName = b.maiden_last_name;
     // Contract position (the role the holder was hired for).
     if (b.position_title && !b.position) b.position = b.position_title;
 
@@ -1842,7 +1847,7 @@ exports.updateEmployee = async (req, res) => {
     const [result] = await connection.query(`UPDATE personnel SET
         first_name = ?, middle_name = ?, maiden_name = ?, last_name = ?, sex = ?, date_of_birth = ?,
         civil_status = ?, citizenship = ?, tin_number = ?,
-        maiden_first_name = ?, maiden_middle_name = ?, maiden_last_name = ?
+        maiden_first_name = ?, maiden_middle_name = ?, maiden_last_name = ?, birthplace = ?
        WHERE personnel_id = ?`,
       [b.first_name, b.middle_name || null,
        ((b.maiden_first_name || b.maiden_middle_name || b.maiden_last_name)
@@ -1850,7 +1855,8 @@ exports.updateEmployee = async (req, res) => {
          : (b.maiden_name || null)),
        b.last_name, b.sex, b.date_of_birth,
        b.civil_status_code || null, b.citizenship_code || null, normalizeTin(b.tin) || null,
-       b.maiden_first_name || null, b.maiden_middle_name || null, b.maiden_last_name || null, req.params.id]);
+       b.maiden_first_name || null, b.maiden_middle_name || null, b.maiden_last_name || null,
+       b.birthplace || null, req.params.id]);
     if (!result.affectedRows) {
       log.warn('update_employee_not_found', { employeeId: req.params.id });
       await connection.rollback();

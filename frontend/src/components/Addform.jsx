@@ -83,6 +83,7 @@ const initialFormData = {
   maidenMiddleName: "",
   citizenship: "Filipino",
   dateOfBirth: "",
+  birthplace: "",
   tin: "",
   eligibility: "",
 
@@ -232,11 +233,20 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
   };
 
   const handleComboSelect = (name, val) => {
-    const next = { ...formDataRef.current, [name]: val };
+    let next = { ...formDataRef.current, [name]: val };
+    const nowMarried =
+      name === "civilStatus" ? val === "Married" : formDataRef.current.civilStatus === "Married";
+    const nowFemale = name === "sex" ? val === "Female" : formDataRef.current.sex === "Female";
+    if (nowMarried && nowFemale && !maidenFirstNameTouched && !(next.maidenFirstName || "").trim()) {
+      next = { ...next, maidenFirstName: next.firstName || "" };
+    }
     formDataRef.current = next;
     setFormData(next);
     draft.scheduleSave();
     runLiveValidation(name, next);
+    if (nowMarried && nowFemale && (next.maidenFirstName || "").trim()) {
+      runLiveValidation("maidenFirstName", next);
+    }
   };
 
   // Selecting a Plantilla Item auto-fills position, item sequence/year,
@@ -399,7 +409,7 @@ const today = formatToday();
               <span className="time-today">Time: {currentTime}</span>
             </div>
           </div>
-          <h2 className="form-title">Employee Add Form</h2>
+          <h2 className="form-title">Plantilla Employee Add Form</h2>
           <div style={{ textAlign: "center", marginBottom: "6px" }}>
             <DraftStatusIndicator status={draft.status} savedAt={draft.savedAt} />
           </div>
@@ -492,6 +502,15 @@ const today = formatToday();
                 {maidenExpanded && (
                   <div className="form-row">
                     <Field
+                      label="Maiden Last Name"
+                      name="maidenLastName"
+                      value={formData.maidenLastName}
+                      onChange={handleChange}
+                      autoComplete="off"
+                      maxLength={255}
+                      error={fieldErrors.maidenLastName}
+                    />
+                    <Field
                       label="Maiden First Name"
                       name="maidenFirstName"
                       value={formData.maidenFirstName}
@@ -508,15 +527,6 @@ const today = formatToday();
                       autoComplete="off"
                       maxLength={255}
                       error={fieldErrors.maidenMiddleName}
-                    />
-                    <Field
-                      label="Maiden Last Name"
-                      name="maidenLastName"
-                      value={formData.maidenLastName}
-                      onChange={handleChange}
-                      autoComplete="off"
-                      maxLength={255}
-                      error={fieldErrors.maidenLastName}
                     />
                   </div>
                 )}
@@ -576,6 +586,15 @@ const today = formatToday();
                 error={fieldErrors.dateOfBirth}
                 allowClear
                 defaultDate={new Date("1990, 1, 1")}
+              />
+              <Field
+                label="Birthplace (Optional)"
+                name="birthplace"
+                value={formData.birthplace}
+                onChange={handleChange}
+                autoComplete="off"
+                maxLength={255}
+                error={fieldErrors.birthplace}
               />
               <Field
                 label="TIN"

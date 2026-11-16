@@ -28,6 +28,7 @@ const FIELD_META = {
   last_name: { label: "Last Name", control: "text" },
   sex: { label: "Sex", control: "sex" },
   date_of_birth: { label: "Date of Birth", control: "date" },
+  birthplace: { label: "Birthplace", control: "text" },
   civil_status: {
     label: "Civil Status",
     control: "combo",
