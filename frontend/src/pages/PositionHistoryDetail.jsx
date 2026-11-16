@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import {
@@ -9,7 +9,6 @@ import {
   CalendarDays,
   ChevronRight,
   History,
-  RefreshCw,
   UserCheck,
   UserX,
 } from "lucide-react";
@@ -18,6 +17,7 @@ import EmptyState from "../components/EmptyState";
 import LoadStateMessage from "../components/LoadStateMessage";
 import PageLoader from "../components/PageLoader";
 import { getPositionHistoryDetail } from "../api/positionHistoryApi";
+import { useAutoRefresh } from "../utils/useAutoRefresh";
 import { formatDisplayDate } from "../utils/date";
 
 import "../styles/pages/PositionHistory.css";
@@ -58,7 +58,6 @@ function HolderCard({ holder, returnTo }) {
       <div className="ph-holder-head">
         <div className="ph-holder-name-wrap">
           <span className="ph-holder-name">{holder.employeeName || "Unnamed employee"}</span>
-          <span className="ph-holder-id">Employee ID: #{holder.personnelId}</span>
         </div>
 
         <div className="ph-holder-tags">
@@ -182,7 +181,6 @@ export default function PositionHistoryDetail() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [refreshKey, setRefreshKey] = useState(0);
   const [order, setOrder] = useState("recent");
 
   // The detail URL carries the listing's query string, so a fresh load (or a
@@ -198,27 +196,30 @@ export default function PositionHistoryDetail() {
     return `/position-history${location.search || ""}`;
   }, [location.state, location.search]);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      setLoading(true);
-      setError(null);
+  const loadDetail = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) {
+        setLoading(true);
+        setError(null);
+      }
       try {
         const result = await getPositionHistoryDetail(plantillaId);
-        if (!cancelled) setData(result);
+        setData(result);
+        if (!silent) setError(null);
       } catch (err) {
-        if (!cancelled) setError(err.message);
+        if (!silent) setError(err.message);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!silent) setLoading(false);
       }
-    }
+    },
+    [plantillaId],
+  );
 
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [plantillaId, refreshKey]);
+  useEffect(() => {
+    loadDetail();
+  }, [loadDetail]);
+
+  useAutoRefresh(() => loadDetail({ silent: true }));
 
   const holders = useMemo(() => data?.holders || [], [data]);
 
@@ -278,28 +279,17 @@ export default function PositionHistoryDetail() {
         ) : position ? (
           <>
             <div className="ph-detail-nav">
+              <p className="ph-kicker">
+                Position Title History
+              </p>
+
               <button type="button" className="ph-back" onClick={() => navigate(listUrl)}>
                 <ArrowLeft size={14} aria-hidden="true" />
                 Back to Position Title History
               </button>
-
-              <button
-                type="button"
-                className="ph-refresh ph-detail-refresh"
-                onClick={() => setRefreshKey((key) => key + 1)}
-                disabled={loading}
-              >
-                <RefreshCw size={14} aria-hidden="true" />
-                Refresh
-              </button>
             </div>
 
             <header className="ph-detail-head">
-              <p className="ph-kicker">
-                <Building2 size={13} aria-hidden="true" />
-                Position Title History
-              </p>
-
               <div className="ph-detail-title-row">
                 <h1 className="ph-title">{position.positionTitle}</h1>
                 <span
@@ -359,18 +349,13 @@ export default function PositionHistoryDetail() {
                     <dt>Current Employee</dt>
                     <dd>
                       {position.currentEmployee ? (
-                        <>
-                          <Link
-                            className="ph-person-link"
-                            to={`/employee/${position.currentEmployee.personnelId}`}
-                            state={{ returnTo: listUrl }}
-                          >
-                            {position.currentEmployee.fullName}
-                          </Link>
-                          <span className="ph-summary-id">
-                            Employee ID #{position.currentEmployee.personnelId}
-                          </span>
-                        </>
+                        <Link
+                          className="ph-person-link"
+                          to={`/employee/${position.currentEmployee.personnelId}`}
+                          state={{ returnTo: listUrl }}
+                        >
+                          {position.currentEmployee.fullName}
+                        </Link>
                       ) : (
                         <span className="ph-missing">No current occupant</span>
                       )}
