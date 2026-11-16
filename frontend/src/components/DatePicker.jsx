@@ -1015,7 +1015,7 @@ useEffect(() => {
                                             type="button"
                                             key={`month-${index}`}
                                             className={
-                                                selectedDate && index === 1
+                                                index === 1
                                                     ? "selected"
                                                     : undefined
                                             }
@@ -1076,7 +1076,7 @@ useEffect(() => {
                                             type="button"
                                             key={`day-${index}`}
                                             className={
-                                                selectedDate && index === 1
+                                                index === 1
                                                     ? "selected"
                                                     : undefined
                                             }
@@ -1140,7 +1140,7 @@ useEffect(() => {
                                             type="button"
                                             key={`year-${index}`}
                                             className={
-                                                selectedDate && index === 1
+                                                index === 1
                                                     ? "selected"
                                                     : undefined
                                             }
