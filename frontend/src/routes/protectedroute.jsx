@@ -5,6 +5,12 @@ import { getMe } from "../api/authApi";
 import { setActor } from "../api/historyApi";
 import OfflineSessionGuard from "../components/OfflineSessionGuard";
 
+function signalDesktopReady() {
+  if (typeof window !== "undefined" && window.desktopAPI?.appReady) {
+    try { window.desktopAPI.appReady(); } catch {}
+  }
+}
+
 // The truth about "signed in" lives in the backend's httpOnly session cookie —
 // never on the client. This route verifies the session with the server before
 // rendering anything, and reports the verified user as the audit actor.
@@ -32,6 +38,10 @@ export default function ProtectedRoute() {
       });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (status !== "checking") signalDesktopReady();
+  }, [status]);
 
   if (status === "checking") return null; // avoid login-page flash while checking
   if (status === "guest") {

@@ -4,6 +4,12 @@ import { Navigate, Outlet } from "react-router-dom";
 import { getMe } from "../api/authApi";
 import { setActor } from "../api/historyApi";
 
+function signalDesktopReady() {
+  if (typeof window !== "undefined" && window.desktopAPI?.appReady) {
+    try { window.desktopAPI.appReady(); } catch {}
+  }
+}
+
 // Same source of truth as ProtectedRoute: the session cookie verified by the
 // backend. An authenticated visitor can't stash a token in localStorage to
 // dodge the redirect any more — there is no client-side auth state at all.
@@ -30,6 +36,10 @@ export default function PublicRoute() {
       });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (status !== "checking") signalDesktopReady();
+  }, [status]);
 
   if (status === "checking") return null;
   if (status === "ok") {
