@@ -19,11 +19,15 @@ import { TIN_PATTERN, TIN_MAX_DIGITS } from "./tin.js";
 const FIELD_LABELS = {
   first_name: "First name",
   middle_name: "Middle name",
+  maiden_first_name: "Maiden first name",
+  maiden_middle_name: "Maiden middle name",
+  maiden_last_name: "Maiden last name",
   last_name: "Last name",
   sex: "Sex",
   civil_status: "Civil status",
   citizenship: "Citizenship",
   date_of_birth: "Date of birth",
+  birthplace: "Birthplace (Optional)",
   tin_id: "TIN",
   email: "Email address",
   contact_number: "Mobile number",
@@ -139,6 +143,17 @@ export function validateContractField(name, value, formData = {}) {
       return "";
     }
 
+    case "maiden_first_name":
+    case "maiden_middle_name":
+    case "maiden_last_name": {
+      if (!trimmed) return "";
+      if (trimmed.length > NAME_MAX)
+        return `${label} must be ${NAME_MAX} characters or fewer.`;
+      if (!NAME_PATTERN.test(trimmed))
+        return `${label} can only contain letters, spaces, hyphens, and apostrophes.`;
+      return "";
+    }
+
     case "tin_id": {
       if (!trimmed) return "";
       // Dashes/spaces are display formatting; every other character must be
@@ -174,6 +189,14 @@ export function validateContractField(name, value, formData = {}) {
       today.setHours(0, 0, 0, 0);
       if (parsed > today) return "Date of birth cannot be in the future.";
       if (year < 1900) return "Date of birth looks too far in the past.";
+      return "";
+    }
+
+    case "birthplace": {
+      // Optional — only sanity-check the value when one is provided.
+      if (!trimmed) return "";
+      if (trimmed.length > NAME_MAX)
+        return `${label} must be ${NAME_MAX} characters or fewer.`;
       return "";
     }
 
@@ -222,11 +245,15 @@ export function validateContractField(name, value, formData = {}) {
 const VALIDATION_ORDER = [
   "first_name",
   "middle_name",
+  "maiden_first_name",
+  "maiden_middle_name",
+  "maiden_last_name",
   "last_name",
   "sex",
   "civil_status",
   "citizenship",
   "date_of_birth",
+  "birthplace",
   "tin_id",
   "email",
   "contact_number",
@@ -272,6 +299,9 @@ const SERVER_FIELD_ALIASES = {
   first_name: "first_name",
   middleName: "middle_name",
   middle_name: "middle_name",
+  maiden_first_name: "maiden_first_name",
+  maiden_middle_name: "maiden_middle_name",
+  maiden_last_name: "maiden_last_name",
   lastName: "last_name",
   last_name: "last_name",
   sex: "sex",
@@ -280,6 +310,7 @@ const SERVER_FIELD_ALIASES = {
   citizenship: "citizenship",
   dateOfBirth: "date_of_birth",
   date_of_birth: "date_of_birth",
+  birthplace: "birthplace",
   tin: "tin_id",
   tinNumber: "tin_id",
   tin_number: "tin_id",
