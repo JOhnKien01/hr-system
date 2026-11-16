@@ -86,10 +86,11 @@ const EMPLOYEE_PERSONAL_FIELDS = [
   "last_name",
   "sex",
   "date_of_birth",
+  "birthplace",
   "civil_status_code",
+  "maiden_last_name",
   "maiden_first_name",
   "maiden_middle_name",
-  "maiden_last_name",
   "citizenship_code",
   "tin",
   "eligibility",
@@ -109,6 +110,7 @@ const PERSONAL_SERVER_FIELD_MAP = {
   last_name: "last_name",
   sex: "sex",
   date_of_birth: "date_of_birth",
+  birthplace: "birthplace",
   civil_status: "civil_status_code",
   civil_status_code: "civil_status_code",
   maiden_first_name: "maiden_first_name",
@@ -252,6 +254,7 @@ const [promoting, setPromoting] = useState(false);
     last_name: "",
     sex: "",
     date_of_birth: "",
+    birthplace: "",
     civil_status_code: "",
     maiden_name: "",
     maiden_first_name: "",
@@ -413,6 +416,8 @@ const [promoting, setPromoting] = useState(false);
           date_of_birth: data.date_of_birth
             ? data.date_of_birth.substring(0, 10)
             : "",
+
+          birthplace: data.birthplace || "",
 
           civil_status_code: data.civil_status_code || "",
 
@@ -698,6 +703,8 @@ const [promoting, setPromoting] = useState(false);
   const [personalDraft, setPersonalDraft] = useState(null);
   // Per-field messages shown beneath the Personal Information controls.
   const [personalErrors, setPersonalErrors] = useState({});
+  const [maidenFirstNameTouched, setMaidenFirstNameTouched] = useState(false);
+  const [maidenHadSplitValues, setMaidenHadSplitValues] = useState(false);
   const [contactDraft, setContactDraft] = useState(null);
   const [contactErrors, setContactErrors] = useState({});
   const [pendingBoxEdit, setPendingBoxEdit] = useState(null); // box waiting for discard confirmation
@@ -728,6 +735,7 @@ const [promoting, setPromoting] = useState(false);
           last_name: personalData.last_name || "",
           sex: personalData.sex || "",
           date_of_birth: personalData.date_of_birth || "",
+          birthplace: personalData.birthplace || "",
           civil_status_code: personalData.civil_status_code || "",
           maiden_name: personalData.maiden_name || "",
           maiden_first_name: personalData.maiden_first_name || "",
@@ -761,6 +769,7 @@ const [promoting, setPromoting] = useState(false);
         last_name: personalData.last_name || "",
         sex: personalData.sex || "",
         date_of_birth: personalData.date_of_birth || "",
+        birthplace: personalData.birthplace || "",
         civil_status_code: personalData.civil_status_code || "",
         maiden_name: personalData.maiden_name || "",
         maiden_first_name: personalData.maiden_first_name || "",
@@ -770,6 +779,17 @@ const [promoting, setPromoting] = useState(false);
         tin: personalData.tin || "",
         eligibility: personalData.eligibility || "",
       });
+      setMaidenFirstNameTouched(
+        !!personalData.maiden_first_name &&
+          personalData.maiden_first_name !== personalData.first_name,
+      );
+      setMaidenHadSplitValues(
+        !!(
+          personalData.maiden_first_name ||
+          personalData.maiden_middle_name ||
+          personalData.maiden_last_name
+        ),
+      );
     } else if (box === "contact") {
       setContactDraft({
         email_address: contactData.email_address || "",
@@ -805,15 +825,23 @@ const [promoting, setPromoting] = useState(false);
     setEditingBox(null);
     setPersonalDraft(null);
     setPersonalErrors({});
+    setMaidenFirstNameTouched(false);
+    setMaidenHadSplitValues(false);
     setContactDraft(null);
     setContactErrors({});
   };
 
   // One draft update + clearing that field's message as soon as it changes.
   const updatePersonalField = (field, value) => {
-    setPersonalDraft((previous) =>
-      previous ? { ...previous, [field]: value } : previous,
-    );
+    setPersonalDraft((previous) => {
+      if (!previous) return previous;
+      let next = { ...previous, [field]: value };
+      if (field === "first_name" && !maidenFirstNameTouched) {
+        next = { ...next, maiden_first_name: value };
+      }
+      return next;
+    });
+    if (field === "maiden_first_name") setMaidenFirstNameTouched(true);
     setPersonalErrors((previous) =>
       previous[field] ? { ...previous, [field]: "" } : previous,
     );
@@ -858,12 +886,21 @@ const [promoting, setPromoting] = useState(false);
               last_name: personalDraft.last_name,
               sex: personalDraft.sex,
               date_of_birth: personalDraft.date_of_birth,
+              birthplace: personalDraft.birthplace,
               civil_status_code: personalDraft.civil_status_code,
-              maiden_name: [
-                personalDraft.maiden_first_name,
-                personalDraft.maiden_middle_name,
-                personalDraft.maiden_last_name,
-              ].filter(Boolean).join(" ") || personalData.maiden_name || "",
+              maiden_name: (() => {
+                const parts = [
+                  personalDraft.maiden_first_name,
+                  personalDraft.maiden_middle_name,
+                  personalDraft.maiden_last_name,
+                ];
+                if (parts.some((p) => p && String(p).trim())) {
+                  return parts.filter(Boolean).join(" ");
+                }
+                // Preserve a legacy single maiden_name only if the split fields
+                // were empty when editing started; otherwise clearing is allowed.
+                return maidenHadSplitValues ? "" : (personalData.maiden_name || "");
+              })(),
               maiden_first_name: personalDraft.maiden_first_name,
               maiden_middle_name: personalDraft.maiden_middle_name,
               maiden_last_name: personalDraft.maiden_last_name,
@@ -902,6 +939,7 @@ const [promoting, setPromoting] = useState(false);
         last_name: refreshed.last_name || "",
         sex: refreshed.sex || "",
         date_of_birth: refreshed.date_of_birth ? refreshed.date_of_birth.substring(0, 10) : "",
+        birthplace: refreshed.birthplace || "",
         civil_status_code: refreshed.civil_status_code || "",
         maiden_name: refreshed.maiden_name || "",
         maiden_first_name: refreshed.maiden_first_name || "",
@@ -1333,6 +1371,8 @@ const [promoting, setPromoting] = useState(false);
     birthDate: personalData.date_of_birth
       ? formatDisplayDate(personalData.date_of_birth) || personalData.date_of_birth
       : <NotSpecified />,
+
+    birthplace: employeeData.birthplace || <NotSpecified />,
 
     civilStatus: personalData.civil_status_code || <NotSpecified />,
 
@@ -1811,6 +1851,22 @@ const [promoting, setPromoting] = useState(false);
                   />
                 ) : (
                   employee.birthDate
+                )}
+              </EditableRow>
+
+              <EditableRow readOnly label="Birthplace" hideActions active={isBoxEditing("personal")} saving={savingBox}>
+                {isBoxEditing("personal") && personalDraft ? (
+                  <input
+                    type="text"
+                    value={personalDraft.birthplace}
+                    onChange={(e) =>
+                      setPersonalDraft((p) => ({ ...p, birthplace: e.target.value }))
+                    }
+                    maxLength={255}
+                    placeholder="Enter birthplace"
+                  />
+                ) : (
+                  employee.birthplace
                 )}
               </EditableRow>
 

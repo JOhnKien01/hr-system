@@ -337,6 +337,46 @@ async function test(name, fn) {
     assert.deepStrictEqual(errors, {});
   });
 
+  await test('accepts a create payload with a birthplace', async () => {
+    const errors = await runRules(createEmployeeRules, {
+      ...validEmployee,
+      birthplace: 'Davao City',
+    });
+    assert.deepStrictEqual(errors, {});
+  });
+
+  await test('accepts an empty create payload birthplace', async () => {
+    const errors = await runRules(createEmployeeRules, {
+      ...validEmployee,
+      birthplace: '',
+    });
+    assert.deepStrictEqual(errors, {});
+  });
+
+  await test('rejects an overlong create payload birthplace', async () => {
+    const errors = await runRules(createEmployeeRules, {
+      ...validEmployee,
+      birthplace: 'A'.repeat(256),
+    });
+    assert.ok(errors.birthplace, 'birthplace should have an error');
+  });
+
+  await test('accepts an official update with a birthplace', async () => {
+    const errors = await runRules(updateEmployeeRules, {
+      ...validOfficial,
+      birthplace: 'Davao City',
+    }, { id: '1' });
+    assert.deepStrictEqual(errors, {});
+  });
+
+  await test('accepts a contract payload with a birthplace', async () => {
+    const errors = await runRules(updateContractEmployeeRules, {
+      ...validContract,
+      birthplace: 'Davao City',
+    }, { id: '1' });
+    assert.deepStrictEqual(errors, {});
+  });
+
   console.log(`\n${passed} passed`);
 })().catch((err) => {
   console.error(err);

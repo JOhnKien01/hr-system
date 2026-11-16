@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: data:; script-src 'unsafe-inline';" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Starting...</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --text: #f7fafc;
+      --muted: rgba(247, 250, 252, 0.78);
+      --subtle: rgba(247, 250, 252, 0.62);
+      --panel: rgba(10, 18, 32, 0.28);
+      --bar-bg: rgba(255, 255, 255, 0.18);
+      --bar-fg: rgba(255, 255, 255, 0.92);
+      --error: #ffd7d7;
+      --btn-bg: rgba(255, 255, 255, 0.14);
+      --btn-bg-hover: rgba(255, 255, 255, 0.22);
+      --btn-border: rgba(255, 255, 255, 0.28);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: #0b1220;
+      color: var(--text);
+    }
+    body {
+      opacity: 0;
+      animation: fadeIn 420ms ease-out forwards;
+    }
+    @keyframes fadeIn { to { opacity: 1; } }
+    .bg {
+      position: fixed;
+      inset: 0;
+      background-color: #0b1220;
+      background-position: center;
+      background-size: cover;
+      background-repeat: no-repeat;
+      transform: scale(1.02);
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(7, 12, 22, 0.38) 0%, rgba(7, 12, 22, 0.62) 100%),
+        radial-gradient(ellipse at center, rgba(7, 12, 22, 0.15) 0%, rgba(7, 12, 22, 0.55) 100%);
+    }
+    .wrap {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 40px 56px;
+      text-align: center;
+    }
+    .brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      max-width: 720px;
+    }
+    .logo {
+      width: 84px;
+      height: 84px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 18px rgba(0,0,0,0.25));
+      display: none;
+    }
+    .logo.visible { display: block; }
+    .app-name {
+      margin: 0;
+      font-size: clamp(22px, 2.2vw, 30px);
+      line-height: 1.25;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      text-shadow: 0 2px 16px rgba(0,0,0,0.35);
+    }
+    .subtitle {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .loading {
+      position: absolute;
+      left: 50%;
+      bottom: 56px;
+      transform: translateX(-50%);
+      width: min(360px, calc(100% - 80px));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .bar {
+      position: relative;
+      width: 100%;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--bar-bg);
+      overflow: hidden;
+    }
+    .bar::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: -35%;
+      width: 35%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, var(--bar-fg), transparent);
+      animation: indeterminate 1.4s ease-in-out infinite;
+    }
+    .bar.error::before {
+      animation: none;
+      left: 0;
+      width: 100%;
+      background: rgba(255, 180, 180, 0.55);
+    }
+    @keyframes indeterminate {
+      0% { left: -35%; width: 30%; }
+      50% { left: 35%; width: 40%; }
+      100% { left: 105%; width: 30%; }
+    }
+    .status {
+      margin: 0;
+      min-height: 20px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--subtle);
+      letter-spacing: 0.01em;
+      transition: opacity 180ms ease;
+    }
+    .status.error { color: var(--error); }
+    .retry {
+      display: none;
+      margin-top: 2px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--btn-border);
+      background: var(--btn-bg);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 160ms ease;
+    }
+    .retry:hover { background: var(--btn-bg-hover); }
+    .retry.visible { display: inline-flex; }
+  </style>
+</head>
+<body>
+  <div class="bg" id="bg"></div>
+  <div class="overlay"></div>
+  <main class="wrap">
+    <section class="brand" aria-label="Application startup">
+      <img id="logo" class="logo" alt="" />
+      <h1 class="app-name" id="appName">DOTr Human Resource Information System</h1>
+      <p class="subtitle">Your workspace is getting ready</p>
+    </section>
+    <section class="loading" aria-live="polite">
+      <div class="bar" id="bar"></div>
+      <p class="status" id="status">Initializing application…</p>
+      <button type="button" class="retry" id="retry">Retry</button>
+    </section>
+  </main>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const bg = params.get('bg');
+      const logo = params.get('logo');
+      const name = params.get('name');
+      const bgEl = document.getElementById('bg');
+      const logoEl = document.getElementById('logo');
+      const nameEl = document.getElementById('appName');
+      const statusEl = document.getElementById('status');
+      const barEl = document.getElementById('bar');
+      const retryEl = document.getElementById('retry');
+
+      if (bg) bgEl.style.backgroundImage = 'url("' + bg + '")';
+      if (logo) {
+        logoEl.src = logo;
+        logoEl.addEventListener('load', () => logoEl.classList.add('visible'), { once: true });
+        logoEl.addEventListener('error', () => logoEl.classList.remove('visible'), { once: true });
+      }
+      if (name) nameEl.textContent = name;
+
+      function setState(payload) {
+        const p = payload || {};
+        if (typeof p.message === 'string' && p.message) statusEl.textContent = p.message;
+        const isError = !!p.error;
+        statusEl.classList.toggle('error', isError);
+        barEl.classList.toggle('error', isError);
+        retryEl.classList.toggle('visible', isError);
+      }
+
+      if (window.splashAPI && typeof window.splashAPI.onStatus === 'function') {
+        window.splashAPI.onStatus(setState);
+      }
+      retryEl.addEventListener('click', () => {
+        retryEl.classList.remove('visible');
+        barEl.classList.remove('error');
+        statusEl.classList.remove('error');
+        statusEl.textContent = 'Retrying startup…';
+        if (window.splashAPI && typeof window.splashAPI.retry === 'function') {
+          window.splashAPI.retry();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

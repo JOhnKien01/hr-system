@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Mail, ArrowLeft, Lock, Eye, EyeOff, Check, Circle } from "lucide-react";
 import { Helmet } from "react-helmet-async";
@@ -31,6 +31,12 @@ export default function ResetPassword() {
   const [searchParams] = useSearchParams();
   const token = (searchParams.get("token") || "").trim();
   const emailFromUrl = (searchParams.get("email") || "").trim().toLowerCase();
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.desktopAPI?.appReady) {
+      try { window.desktopAPI.appReady(); } catch {}
+    }
+  }, []);
 
   const [email] = useState(emailFromUrl);
   const [password, setPassword] = useState("");
