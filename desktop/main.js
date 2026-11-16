@@ -1,5 +1,5 @@
-const { app, BrowserWindow, ipcMain, screen } = require('electron');
-const { spawn } = require('node:child_process');
+const { app, BrowserWindow, dialog, ipcMain, screen } = require('electron');
+const { spawn, execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
@@ -29,8 +29,13 @@ let backendProcess = null;
 let backendStartedByApp = false;
 let startupInProgress = false;
 let appQuitting = false;
+let isShuttingDown = false;
+let startupCancelled = false;
 let lastSplashStatus = null;
 let splashReady = false;
+let backendStopPromise = null;
+let suppressSplashCloseQuit = false;
+let closePromptOpen = false;
 
 function getZoomStatePath() {
   return path.join(app.getPath('userData'), 'zoom.json');
@@ -70,8 +75,48 @@ function getWindowBounds() {
 
 function sendSplashStatus(payload) {
   lastSplashStatus = payload || {};
+  if (isShuttingDown) return;
   if (!splashWindow || splashWindow.isDestroyed() || !splashReady) return;
-  splashWindow.webContents.send('splash:status', lastSplashStatus);
+  try {
+    splashWindow.webContents.send('splash:status', lastSplashStatus);
+  } catch {
+    // ignore if renderer is gone
+  }
+}
+
+function shouldAbortStartup() {
+  return isShuttingDown || startupCancelled;
+}
+
+function requestAppShutdown() {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  startupCancelled = true;
+  try { app.quit(); } catch {}
+}
+
+function confirmClose(win) {
+  if (isShuttingDown) return true;
+  if (closePromptOpen) return false;
+  closePromptOpen = true;
+  try {
+    const parent = win && !win.isDestroyed() ? win : undefined;
+    const choice = dialog.showMessageBoxSync(parent, {
+      type: 'question',
+      buttons: ['Close', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+      title: 'Close application',
+      message: 'Are you sure you want to close the application?',
+      detail: 'Any in-progress startup will be canceled and the application will exit.',
+    });
+    return choice === 0;
+  } catch {
+    return true;
+  } finally {
+    closePromptOpen = false;
+  }
 }
 
 function resolveAssetPath(...candidates) {
@@ -153,20 +198,28 @@ function createSplashWindow() {
   });
   splashWindow.webContents.on('did-finish-load', () => {
     splashReady = true;
-    if (lastSplashStatus) {
-      splashWindow && !splashWindow.isDestroyed() && splashWindow.webContents.send('splash:status', lastSplashStatus);
+    if (lastSplashStatus && splashWindow && !splashWindow.isDestroyed()) {
+      try { splashWindow.webContents.send('splash:status', lastSplashStatus); } catch {}
     }
   });
+  splashWindow.on('close', (e) => {
+    if (suppressSplashCloseQuit || isShuttingDown) return;
+    if (!confirmClose(splashWindow)) e.preventDefault();
+  });
+
   splashWindow.on('closed', () => {
     splashWindow = null;
     splashReady = false;
+    if (suppressSplashCloseQuit) return;
+    // User confirmed close (including during startup): exit fully and clean up.
+    if (!isShuttingDown) requestAppShutdown();
   });
 
   splashWindow.loadFile(path.join(__dirname, 'splash', 'index.html'), { search: params.toString() });
   return splashWindow;
 }
 
-function closeSplashWindow() {
+function closeSplashWindow({ userInitiated = false } = {}) {
   if (!splashWindow || splashWindow.isDestroyed()) {
     splashWindow = null;
     splashReady = false;
@@ -175,10 +228,12 @@ function closeSplashWindow() {
   const win = splashWindow;
   splashWindow = null;
   splashReady = false;
+  suppressSplashCloseQuit = !userInitiated && !isShuttingDown;
   try {
     win.close();
-  } catch {
-    // ignore
+  } finally {
+    // Reset after close event processing tick.
+    setTimeout(() => { suppressSplashCloseQuit = false; }, 0);
   }
 }
 
@@ -231,54 +286,81 @@ function resolveBackendEntry() {
 }
 
 function stopBackendProcess() {
+  if (backendStopPromise) return backendStopPromise;
   if (!backendProcess || !backendStartedByApp) return Promise.resolve();
   const proc = backendProcess;
+  const pid = proc.pid;
   backendProcess = null;
   backendStartedByApp = false;
-  return new Promise((resolve) => {
+
+  backendStopPromise = new Promise((resolve) => {
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
+      backendStopPromise = null;
       resolve();
     };
+
     try {
       proc.once('exit', finish);
+    } catch {
+      // ignore
+    }
+
+    const tryForceKillTree = () => {
+      if (process.platform === 'win32' && pid) {
+        try {
+          execFile('taskkill', ['/pid', String(pid), '/t', '/f'], { windowsHide: true }, () => finish());
+          return;
+        } catch {
+          // fall through
+        }
+      }
+      try { proc.kill('SIGKILL'); } catch {}
+      finish();
+    };
+
+    try {
+      // Graceful first where possible; on Windows SIGTERM maps to terminate.
       proc.kill();
     } catch {
-      finish();
+      tryForceKillTree();
       return;
     }
+
     setTimeout(() => {
-      try {
-        if (!proc.killed) proc.kill('SIGKILL');
-      } catch {
-        // ignore
-      }
-      finish();
-    }, 4000);
+      // If still around, ensure child tree is terminated.
+      tryForceKillTree();
+    }, 3000);
   });
+
+  return backendStopPromise;
 }
 
 async function ensureBackendStartedOrReady(statusCb) {
   statusCb({ message: 'Connecting to workspace…' });
   if (await isBackendReady()) return { ok: true, started: false };
+  if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
 
   if (backendProcess && backendStartedByApp) {
     statusCb({ message: 'Starting backend server…' });
-    const ready = await waitForBackendReady();
+    const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS, shouldAbortStartup);
+    if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
     return ready ? { ok: true, started: true } : { ok: false, reason: 'Backend did not become ready in time.' };
   }
 
   // Give an externally managed backend (e.g. dev tooling) time to become ready
   // before spawning another instance.
   statusCb({ message: 'Starting backend server…' });
-  const readySoon = await waitForBackendReady(8000);
+  const readySoon = await waitForBackendReady(8000, shouldAbortStartup);
   if (readySoon) return { ok: true, started: false };
+  if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
 
   const entry = resolveBackendEntry();
   if (!entry) {
-    const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS - 8000);
+    const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS - 8000, shouldAbortStartup);
+    if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
     if (ready) return { ok: true, started: false };
     return { ok: false, reason: 'Local server could not be started. Backend entry was not found.' };
   }
@@ -311,15 +393,20 @@ async function ensureBackendStartedOrReady(statusCb) {
   backendProcess.once('exit', onExit);
 
   statusCb({ message: 'Starting backend server…' });
-  const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS, () => exitedEarly);
+  const ready = await waitForBackendReady(BACKEND_READY_TIMEOUT_MS, () => exitedEarly || shouldAbortStartup());
   try { backendProcess && backendProcess.off('exit', onExit); } catch {}
 
+  if (shouldAbortStartup()) {
+    if (backendStartedByApp) await stopBackendProcess();
+    return { ok: false, reason: 'Startup canceled.' };
+  }
   if (ready) return { ok: true, started: backendStartedByApp };
   if (exitedEarly) {
     // Another process may already own the backend port (e.g. started by dev tooling).
     backendStartedByApp = false;
     backendProcess = null;
-    const readyAfterExit = await waitForBackendReady(15000);
+    const readyAfterExit = await waitForBackendReady(15000, shouldAbortStartup);
+    if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
     if (readyAfterExit) return { ok: true, started: false };
     return { ok: false, reason: `Local server stopped unexpectedly${exitCode != null ? ` (code ${exitCode})` : ''}. Check database connectivity and try again.` };
   }
@@ -329,9 +416,11 @@ async function ensureBackendStartedOrReady(statusCb) {
 async function waitForFrontendDevServer(timeoutMs = FRONTEND_READY_TIMEOUT_MS) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
+    if (shouldAbortStartup()) return false;
     if (await httpGetOk(FRONTEND_DEV_URL, 2000)) return true;
     await new Promise((r) => setTimeout(r, 400));
   }
+  if (shouldAbortStartup()) return false;
   return httpGetOk(FRONTEND_DEV_URL, 2000);
 }
 
@@ -392,18 +481,27 @@ function createMainWindow() {
     saveZoom(factor);
   });
 
+  mainWindow.on('close', (e) => {
+    if (isShuttingDown) return;
+    if (!confirmClose(mainWindow)) e.preventDefault();
+  });
+
   mainWindow.on('closed', () => {
     mainWindow = null;
+    if (!isShuttingDown) requestAppShutdown();
   });
   return mainWindow;
 }
 
 async function loadFrontendIntoMain(statusCb) {
+  if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
   const win = createMainWindow();
+  if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
   statusCb({ message: 'Loading user interface…' });
 
   if (isDev) {
     const devReady = await waitForFrontendDevServer();
+    if (shouldAbortStartup()) return { ok: false, reason: 'Startup canceled.' };
     if (!devReady) {
       return { ok: false, reason: 'Frontend development server is not available.' };
     }
@@ -416,21 +514,51 @@ async function loadFrontendIntoMain(statusCb) {
 
   return new Promise((resolve) => {
     let settled = false;
-    const timeout = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      resolve({ ok: false, reason: 'Application took too long to load.' });
+    const loadTimeout = setTimeout(() => {
+      finish({ ok: false, reason: 'Application took too long to load.' });
     }, 60000);
+
+    const cleanup = () => {
+      clearTimeout(loadTimeout);
+      try { ipcMain.removeListener('app:ready', onAppReady); } catch {}
+      try { win.webContents.removeListener('did-finish-load', onDidFinishLoad); } catch {}
+    };
 
     const finish = (result) => {
       if (settled) return;
       settled = true;
-      clearTimeout(timeout);
+      cleanup();
       resolve(result);
     };
 
-    win.webContents.once('did-finish-load', () => finish({ ok: true }));
+    let finishLoadSeen = false;
+    let readyWaitTimer = null;
+    const onAppReady = (event) => {
+      if (!finishLoadSeen) return;
+      if (!win || win.isDestroyed()) return;
+      if (event.sender !== win.webContents) return;
+      if (readyWaitTimer) clearTimeout(readyWaitTimer);
+      if (shouldAbortStartup()) return finish({ ok: false, reason: 'Startup canceled.' });
+      finish({ ok: true });
+    };
+
+    const onDidFinishLoad = () => {
+      if (settled || finishLoadSeen) return;
+      finishLoadSeen = true;
+      if (shouldAbortStartup()) return finish({ ok: false, reason: 'Startup canceled.' });
+      statusCb({ message: 'Preparing workspace…' });
+      // Wait for renderer bootstrap (e.g. initial auth route resolution) so the
+      // splash doesn't close on a blank/intermediate screen. Fallback to avoid hangs.
+      readyWaitTimer = setTimeout(() => {
+        if (shouldAbortStartup()) return finish({ ok: false, reason: 'Startup canceled.' });
+        finish({ ok: true });
+      }, 6000);
+    };
+
+    ipcMain.on('app:ready', onAppReady);
+    win.webContents.once('did-finish-load', onDidFinishLoad);
     win.webContents.once('did-fail-load', (_e, _code, desc) => {
+      if (shouldAbortStartup()) return finish({ ok: false, reason: 'Startup canceled.' });
       finish({ ok: false, reason: `Failed to load application${desc ? `: ${desc}` : ''}.` });
     });
 
@@ -444,30 +572,39 @@ async function loadFrontendIntoMain(statusCb) {
 }
 
 async function transitionToMainWindow() {
+  if (shouldAbortStartup()) return;
   if (!mainWindow || mainWindow.isDestroyed()) return;
   // Ensure main window is shown only after frontend finished loading.
   if (!mainWindow.isVisible()) mainWindow.show();
-  mainWindow.focus();
-  // Smooth handoff: brief overlap avoided by closing splash after main is shown.
+  try { mainWindow.focus(); } catch {}
+  // Smooth handoff: close splash after main is shown (programmatic, not a user quit).
   setTimeout(() => closeSplashWindow(), SPLASH_FADE_MS);
 }
 
 async function runStartupSequence() {
-  if (startupInProgress) return;
+  if (startupInProgress || isShuttingDown) return;
   startupInProgress = true;
+  startupCancelled = false;
   try {
     createSplashWindow();
     sendSplashStatus({ message: 'Initializing application…' });
 
     const backend = await ensureBackendStartedOrReady((p) => sendSplashStatus(p));
+    if (shouldAbortStartup()) {
+      if (backendStartedByApp) await stopBackendProcess();
+      return;
+    }
     if (!backend.ok) {
       sendSplashStatus({ message: backend.reason || 'Startup failed.', error: true });
       if (backendStartedByApp) await stopBackendProcess();
       return;
     }
 
-    sendSplashStatus({ message: 'Preparing workspace…' });
     const frontend = await loadFrontendIntoMain((p) => sendSplashStatus(p));
+    if (shouldAbortStartup()) {
+      if (backendStartedByApp) await stopBackendProcess();
+      return;
+    }
     if (!frontend.ok) {
       sendSplashStatus({ message: frontend.reason || 'Startup failed.', error: true });
       if (backendStartedByApp) await stopBackendProcess();
@@ -481,7 +618,8 @@ async function runStartupSequence() {
 }
 
 ipcMain.handle('splash:retry', async () => {
-  if (startupInProgress) return { ok: false, busy: true };
+  if (isShuttingDown || startupInProgress) return { ok: false, busy: true };
+  startupCancelled = false;
   // Clean up any previous failed startup resources/processes started by app.
   if (mainWindow && !mainWindow.isDestroyed()) {
     try { mainWindow.destroy(); } catch {}
@@ -495,7 +633,10 @@ ipcMain.handle('splash:retry', async () => {
 app.whenReady().then(() => {
   runStartupSequence();
 
-  app.on('activate', () => {
+    app.on('activate', () => {
+    // Desktop-focused app; if user reactivates after full quit, normal launch applies.
+    // Avoid restarting during intentional shutdown.
+    if (isShuttingDown) return;
     if (BrowserWindow.getAllWindows().length === 0) {
       runStartupSequence();
     }
@@ -503,23 +644,29 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  if (appQuitting) return;
   appQuitting = true;
+  isShuttingDown = true;
+  startupCancelled = true;
+  // Best-effort cleanup; stopBackendProcess is idempotent.
+  stopBackendProcess();
+});
+
+app.on('will-quit', () => {
+  isShuttingDown = true;
+  startupCancelled = true;
+  stopBackendProcess();
 });
 
 app.on('window-all-closed', () => {
-  if (appQuitting) {
-    if (backendStartedByApp) stopBackendProcess();
-    if (process.platform !== 'darwin') app.quit();
-    return;
-  }
-  // Keep backend alive only if it was managed for this run and app not quitting;
-  // on non-macOS, closing all windows should quit the desktop app.
-  if (process.platform !== 'darwin') {
-    const stop = backendStartedByApp ? stopBackendProcess() : Promise.resolve();
-    stop.finally(() => app.quit());
+  // Fully exit on all platforms for this desktop app behavior (no tray/background).
+  if (!isShuttingDown) requestAppShutdown();
+  else if (process.platform !== 'darwin') {
+    // Ensure quit proceeds if already shutting down.
+    try { app.quit(); } catch {}
   }
 });
 
 app.on('quit', () => {
-  if (backendStartedByApp) stopBackendProcess();
+  stopBackendProcess();
 });
