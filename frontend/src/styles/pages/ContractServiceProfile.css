@@ -441,7 +441,7 @@
 
     gap: 18px;
 
-    min-height: 56px;
+    min-height: 40px;
 
     border-bottom: 1px solid var(--border-color);
 }
