@@ -2,6 +2,13 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-11-16 — Consistent scrollbar styling
+
+- **Module:** frontend — `frontend/src/styles/global.css`, scrollbar rules across `frontend/src/styles/**`.
+- **Summary:** Set global scrollbar default to the Organizational Unit module style (thin, rounded thumb using `--scrollbar-thumb` / hover, transparent track, Firefox `scrollbar-width`/`scrollbar-color`) and removed inconsistent per-component overrides so scrollable areas inherit it. Preserved intentionally hidden scrollbars for horizontal tab strips/date-picker rollers.
+- **Files:** `frontend/src/styles/global.css` and multiple component/page CSS files.
+- **Database changes:** none. **Breaking changes:** none.
+
 ## 2026-11-16 — Dashboard loading skeleton matches Organizational Overview
 
 - **Module:** frontend — `frontend/src/components/DashboardLoader.jsx`, `frontend/src/styles/components/DashboardLoader.css`.
