@@ -22,7 +22,10 @@
   --ph-red-soft: var(--danger-bg);
 
   width: 100%;
-  padding: 24px 28px;
+  margin-top: 16px;
+  margin-bottom: 16px;
+  padding: 28px 32px;
+
 
   border: 1px solid var(--ph-border);
   border-radius: 16px;
@@ -35,6 +38,7 @@
   font-family: var(--font-family-base);
 
   box-sizing: border-box;
+  overflow-x: hidden;
 }
 
 /* Listing page shell — mirrors the Archive / Trash Bin pages (`*-page-shell`):
@@ -124,7 +128,7 @@
   align-items: center;
   gap: 8px;
 
-  margin: 0 0 6px;
+  margin: 0 0 8px;
 
   color: var(--ph-ink-muted);
   font-size: 12px;
@@ -133,14 +137,6 @@
   text-transform: uppercase;
 }
 
-.ph-kicker::before {
-  content: "";
-  width: 18px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--ph-blue);
-  flex-shrink: 0;
-}
 
 .ph-title {
   margin: 0;
@@ -783,13 +779,13 @@
   gap: 12px;
   flex-wrap: wrap;
 
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .ph-holder-name-wrap {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -811,6 +807,13 @@ a.ph-holder-name:hover {
   color: var(--ph-ink-muted);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
+}
+
+.ph-holder-tags {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .ph-confidence {
@@ -916,7 +919,7 @@ a.ph-holder-name:hover {
 
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 
   margin: 0;
   padding: 0;
@@ -1199,6 +1202,8 @@ a.ph-holder-name:hover {
   display: flex;
   flex-direction: column;
   gap: 0;
+
+  overflow-x: hidden;
 }
 
 /* Flex and grid children default to a min-content width, so a long plantilla
@@ -1211,10 +1216,20 @@ item number or unit name must not be allowed to widen the page. */
 .ph-detail-nav {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
 
-  margin-bottom: 18px;
+  margin-bottom: 20px;
+}
+
+.ph-detail-nav .ph-kicker {
+  margin: 0;
+
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
 }
 
 .ph-back {
@@ -1256,8 +1271,8 @@ item number or unit name must not be allowed to widen the page. */
 }
 
 .ph-detail-head {
-  padding-bottom: 16px;
-  margin-bottom: 18px;
+  padding-bottom: 18px;
+  margin-bottom: 22px;
 
   border-bottom: 1px solid var(--ph-border-soft);
 }
@@ -1272,7 +1287,7 @@ item number or unit name must not be allowed to widen the page. */
 }
 
 .ph-detail-title-row .ph-title {
-  font-size: 26px;
+  font-size: 20px;
   line-height: 1.25;
 }
 
@@ -1282,7 +1297,7 @@ item number or unit name must not be allowed to widen the page. */
   flex-wrap: wrap;
   gap: 6px 10px;
 
-  margin-top: 7px;
+  margin-top: 8px;
 
   color: var(--ph-ink-soft);
   font-size: 13px;
@@ -1311,7 +1326,7 @@ item number or unit name must not be allowed to widen the page. */
 /* ── SUMMARY ────────────────────────────────────────────── */
 
 .ph-summary {
-  margin-bottom: 20px;
+  margin-bottom: 24px;
   overflow: hidden;
 
   border: 1px solid var(--ph-border);
@@ -1321,7 +1336,7 @@ item number or unit name must not be allowed to widen the page. */
 }
 
 .ph-summary-block {
-  padding: 15px 20px 16px;
+  padding: 18px 24px 20px;
 }
 
 .ph-summary-occupancy {
@@ -1330,7 +1345,7 @@ item number or unit name must not be allowed to widen the page. */
 }
 
 .ph-summary-title {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
 
   color: var(--ph-ink-muted);
   font-size: 11px;
@@ -1354,10 +1369,10 @@ item number or unit name must not be allowed to widen the page. */
 .ph-summary-cell {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 
   min-width: 0;
-  padding: 0 18px;
+  padding: 0 20px;
 
   border-left: 1px solid var(--ph-border-soft);
 }
@@ -1387,7 +1402,7 @@ item number or unit name must not be allowed to widen the page. */
 
 .ph-summary-id {
   display: block;
-  margin-top: 2px;
+  margin-top: 3px;
 
   color: var(--ph-ink-muted);
   font-size: 11px;
@@ -1400,8 +1415,8 @@ item number or unit name must not be allowed to widen the page. */
 .ph-history-head {
   align-items: flex-end;
 
-  margin-bottom: 14px;
-  padding-bottom: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
 
   border-bottom: 1px solid var(--ph-border-soft);
 }
@@ -1411,7 +1426,7 @@ item number or unit name must not be allowed to widen the page. */
 }
 
 .ph-history-heading h2 {
-  margin: 0 0 8px;
+  margin: 0 0 10px;
 
   color: var(--ph-ink);
   font-size: 17px;
@@ -1423,7 +1438,7 @@ item number or unit name must not be allowed to widen the page. */
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  gap: 8px 20px;
 
   margin: 0;
   padding: 0;
@@ -1455,7 +1470,7 @@ item number or unit name must not be allowed to widen the page. */
   align-items: flex-start;
   gap: 10px;
 
-  margin-bottom: 14px;
+  margin-bottom: 16px;
   padding: 12px 14px;
 
   border: 1px solid var(--ph-orange-soft);
@@ -1482,7 +1497,7 @@ item number or unit name must not be allowed to widen the page. */
 
 .ph-detail-card {
   min-width: 0;
-  padding: 16px 18px;
+  padding: 20px 22px;
 
   border-radius: 12px;
   background: var(--ph-surface);
@@ -1531,7 +1546,7 @@ item number or unit name must not be allowed to widen the page. */
 .ph-card-sections {
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.5fr);
-  gap: 16px 24px;
+  gap: 18px 28px;
 }
 
 .ph-card-section {
@@ -1539,7 +1554,7 @@ item number or unit name must not be allowed to widen the page. */
 }
 
 .ph-card-section-title {
-  margin: 0 0 9px;
+  margin: 0 0 10px;
 
   color: var(--ph-ink-muted);
   font-size: 10px;
@@ -1551,7 +1566,7 @@ item number or unit name must not be allowed to widen the page. */
 .ph-card-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 12px 20px;
+  gap: 14px 22px;
 
   margin: 0;
 }
@@ -1569,7 +1584,7 @@ item number or unit name must not be allowed to widen the page. */
 }
 
 .ph-field dd {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
 
   color: var(--ph-ink);
   font-size: 13px;
@@ -1588,7 +1603,7 @@ item number or unit name must not be allowed to widen the page. */
 }
 
 .ph-holder-basis {
-  margin: 12px 0 0;
+  margin: 14px 0 0;
 
   color: var(--ph-ink-muted);
   font-size: 11px;
@@ -1596,10 +1611,10 @@ item number or unit name must not be allowed to widen the page. */
 }
 
 .ph-periods {
-  margin-top: 12px;
+  margin-top: 14px;
 
   border-top: 1px solid var(--ph-border-soft);
-  padding-top: 10px;
+  padding-top: 12px;
 }
 
 .ph-periods summary {
@@ -1638,8 +1653,8 @@ item number or unit name must not be allowed to widen the page. */
 .ph-holder-actions {
   justify-content: flex-end;
 
-  margin-top: 12px;
-  padding-top: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
 
   border-top: 1px solid var(--ph-border-soft);
 }
@@ -1698,7 +1713,7 @@ item number or unit name must not be allowed to widen the page. */
 @media (max-width: 1100px) {
   .ph-summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 16px;
+    row-gap: 18px;
   }
 
   .ph-summary-cell:nth-child(2n + 1) {
@@ -1708,7 +1723,7 @@ item number or unit name must not be allowed to widen the page. */
 
   .ph-card-sections {
     grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
+    gap: 20px;
   }
 }
 
@@ -1716,7 +1731,7 @@ item number or unit name must not be allowed to widen the page. */
   .ph-summary-grid,
   .ph-summary-grid-2 {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: 14px;
+    row-gap: 16px;
   }
 
   .ph-summary-cell,
@@ -1726,16 +1741,16 @@ item number or unit name must not be allowed to widen the page. */
   }
 
   .ph-summary-cell + .ph-summary-cell {
-    padding-top: 14px;
+    padding-top: 16px;
     border-top: 1px solid var(--ph-border-soft);
   }
 
   .ph-summary-block {
-    padding: 14px 16px 16px;
+    padding: 16px 18px 18px;
   }
 
   .ph-detail-title-row .ph-title {
-    font-size: 21px;
+    font-size: 18px;
   }
 
   .ph-card-fields {
@@ -1743,7 +1758,7 @@ item number or unit name must not be allowed to widen the page. */
   }
 
   .ph-detail-card {
-    padding: 14px 14px;
+    padding: 16px 16px;
   }
 
   .ph-holder-actions {
