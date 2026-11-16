@@ -64,6 +64,9 @@ const CONTRACT_PERSONAL_FIELDS = [
   "sex",
   "date_of_birth",
   "civil_status",
+  "maiden_first_name",
+  "maiden_middle_name",
+  "maiden_last_name",
   "citizenship",
   "tin_id",
   "eligibility",
@@ -80,6 +83,10 @@ const CONTRACT_SERVER_FIELD_MAP = {
   sex: "sex",
   date_of_birth: "date_of_birth",
   civil_status: "civil_status",
+  maiden_name: "maiden_name",
+  maiden_first_name: "maiden_first_name",
+  maiden_middle_name: "maiden_middle_name",
+  maiden_last_name: "maiden_last_name",
   citizenship: "citizenship",
   tin_id: "tin_id",
   tin_number: "tin_id",
@@ -105,6 +112,10 @@ const FIELD_ERROR_LABELS = {
   sex: "Sex",
   date_of_birth: "Date of Birth",
   civil_status: "Civil status",
+  maiden_name: "Maiden name",
+  maiden_first_name: "Maiden first name",
+  maiden_middle_name: "Maiden middle name",
+  maiden_last_name: "Maiden last name",
   citizenship: "Citizenship",
   tin_id: "TIN ID",
   eligibility: "Eligibility",
@@ -539,6 +550,10 @@ export default function ContractServiceProfile() {
     sex: employee.sex || "",
     date_of_birth: (employee.date_of_birth || "").slice(0, 10),
     civil_status: employee.civil_status || "",
+    maiden_name: employee.maiden_name || "",
+    maiden_first_name: employee.maiden_first_name || "",
+    maiden_middle_name: employee.maiden_middle_name || "",
+    maiden_last_name: employee.maiden_last_name || "",
     citizenship: employee.citizenship || "",
     tin_id: employee.tin_id || "",
     email: employee.email || "",
@@ -593,6 +608,10 @@ export default function ContractServiceProfile() {
         sex: employee.sex || "",
         date_of_birth: (employee.date_of_birth || "").slice(0, 10),
         civil_status: employee.civil_status || "",
+        maiden_name: employee.maiden_name || "",
+        maiden_first_name: employee.maiden_first_name || "",
+        maiden_middle_name: employee.maiden_middle_name || "",
+        maiden_last_name: employee.maiden_last_name || "",
         citizenship: employee.citizenship || "",
         tin_id: employee.tin_id || "",
         eligibility: employee.eligibility || "",
@@ -619,6 +638,10 @@ export default function ContractServiceProfile() {
         sex: employee.sex || "",
         date_of_birth: (employee.date_of_birth || "").slice(0, 10),
         civil_status: employee.civil_status || "",
+        maiden_name: employee.maiden_name || "",
+        maiden_first_name: employee.maiden_first_name || "",
+        maiden_middle_name: employee.maiden_middle_name || "",
+        maiden_last_name: employee.maiden_last_name || "",
         citizenship: employee.citizenship || "",
         tin_id: employee.tin_id || "",
         eligibility: employee.eligibility || "",
@@ -708,6 +731,14 @@ export default function ContractServiceProfile() {
           sex: personalDraft.sex,
           date_of_birth: personalDraft.date_of_birth || "",
           civil_status: personalDraft.civil_status,
+          maiden_name: [
+            personalDraft.maiden_first_name,
+            personalDraft.maiden_middle_name,
+            personalDraft.maiden_last_name,
+          ].filter(Boolean).join(" ") || employee.maiden_name || "",
+          maiden_first_name: personalDraft.maiden_first_name,
+          maiden_middle_name: personalDraft.maiden_middle_name,
+          maiden_last_name: personalDraft.maiden_last_name,
           citizenship: personalDraft.citizenship,
           tin_id: normalizeTin(personalDraft.tin_id),
           eligibility: personalDraft.eligibility,
@@ -1313,12 +1344,14 @@ export default function ContractServiceProfile() {
               }
             >
               {isBoxEditing("personal") && personalDraft ? (
+                <div style={{ maxHeight: "60vh", overflowY: "auto", paddingRight: "4px" }}>
                 <PersonalInfoForm
                   values={personalDraft}
                   onChange={updatePersonalField}
                   errors={personalErrors}
                   fields={CONTRACT_PERSONAL_FIELDS}
                 />
+                </div>
               ) : (
                 <>
                   <EditableRow readOnly label="Full Name">
@@ -1336,6 +1369,15 @@ export default function ContractServiceProfile() {
                   <EditableRow readOnly label="Civil Status">
                     {displayValue("civil_status")}
                   </EditableRow>
+
+                  {/* Maiden Name shows only for married employees; hiding the
+                      row never deletes the stored value. */}
+                  {employee.civil_status === "Married" &&
+                    employee.sex === "Female" && (
+                    <EditableRow readOnly label="Maiden Name">
+                      {displayValue("maiden_name")}
+                    </EditableRow>
+                  )}
 
                   <EditableRow readOnly label="Citizenship">
                     {displayValue("citizenship")}

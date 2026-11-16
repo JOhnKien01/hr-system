@@ -305,6 +305,38 @@ async function test(name, fn) {
     assert.ok(errors.separation_cause, 'separation_cause should have an error');
   });
 
+  await test('accepts a create payload with a maiden name', async () => {
+    const errors = await runRules(createEmployeeRules, {
+      ...validEmployee,
+      maidenLastName: 'Dela Cruz',
+    });
+    assert.deepStrictEqual(errors, {});
+  });
+
+  await test('rejects a create payload with a malformed maiden name', async () => {
+    const errors = await runRules(createEmployeeRules, {
+      ...validEmployee,
+      maidenLastName: 'Dela123',
+    });
+    assert.ok(errors.maidenLastName, 'maidenLastName should have an error');
+  });
+
+  await test('accepts an official update with a maiden name', async () => {
+    const errors = await runRules(updateEmployeeRules, {
+      ...validOfficial,
+      maiden_name: 'Dela Cruz',
+    }, { id: '1' });
+    assert.deepStrictEqual(errors, {});
+  });
+
+  await test('accepts a contract payload with a maiden name', async () => {
+    const errors = await runRules(updateContractEmployeeRules, {
+      ...validContract,
+      maiden_name: 'Dela Cruz',
+    }, { id: '1' });
+    assert.deepStrictEqual(errors, {});
+  });
+
   console.log(`\n${passed} passed`);
 })().catch((err) => {
   console.error(err);

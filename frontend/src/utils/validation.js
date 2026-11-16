@@ -33,6 +33,9 @@ const FIELD_LABELS = {
   lastName: "Last name",
   firstName: "First name",
   middleName: "Middle name",
+  maidenLastName: "Maiden last name",
+  maidenFirstName: "Maiden first name",
+  maidenMiddleName: "Maiden middle name",
   sex: "Sex",
   civilStatus: "Civil status",
   citizenship: "Citizenship",
@@ -153,7 +156,10 @@ export function validateField(name, value, ctx) {
       return "";
     }
 
-    case "middleName": {
+    case "middleName":
+    case "maidenLastName":
+    case "maidenFirstName":
+    case "maidenMiddleName": {
       if (!trimmed) return "";
       if (trimmed.length > NAME_MAX)
         return `${label} must be ${NAME_MAX} characters or fewer.`;
@@ -243,6 +249,9 @@ const VALIDATION_ORDER = [
   "lastName",
   "firstName",
   "middleName",
+  "maidenLastName",
+  "maidenFirstName",
+  "maidenMiddleName",
   "sex",
   "civilStatus",
   "citizenship",
@@ -291,6 +300,9 @@ const FIELD_ALIASES = {
   last_name: "lastName",
   first_name: "firstName",
   middle_name: "middleName",
+  maiden_last_name: "maidenLastName",
+  maiden_first_name: "maidenFirstName",
+  maiden_middle_name: "maidenMiddleName",
   date_of_birth: "dateOfBirth",
   civil_status: "civilStatus",
   tin_number: "tin",
