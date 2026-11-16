@@ -300,8 +300,8 @@ export default function ContractServiceAddForm({
   // ============================================================
   return createPortal(
     // Fixed Light Mode: the Add form never follows a dark app theme.
-    <div className="contract-service-overlay force-light-theme">
-      <div className="contract-service-modal">
+    <div className="contract-service-overlay force-light-theme" onClick={onClose}>
+      <div className="contract-service-modal" onClick={(event) => event.stopPropagation()}>
 
         {/* =====================================================
             HEADER
