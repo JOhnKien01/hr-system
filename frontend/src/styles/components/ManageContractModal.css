@@ -44,7 +44,6 @@
     color: var(--text-primary);
 }
 
-
 /* =========================================================
    HEADER
 ========================================================= */
@@ -110,7 +109,6 @@
     cursor: not-allowed;
 }
 
-
 /* =========================================================
    SCROLLABLE BODY
 ========================================================= */
@@ -125,24 +123,6 @@
 
     padding: 12px 0 4px;
 }
-
-.manage-contract-modal-body::-webkit-scrollbar {
-    width: 7px;
-}
-
-.manage-contract-modal-body::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.manage-contract-modal-body::-webkit-scrollbar-thumb {
-    background: var(--border-color);
-    border-radius: 999px;
-}
-
-.manage-contract-modal-body::-webkit-scrollbar-thumb:hover {
-    background: var(--text-muted);
-}
-
 
 /* =========================================================
    NUMBERED SECTION
@@ -215,7 +195,6 @@
     line-height: 1.45;
 }
 
-
 /* =========================================================
    CURRENT CONTRACT INFORMATION CARDS
 ========================================================= */
@@ -262,7 +241,6 @@
 
     overflow-wrap: anywhere;
 }
-
 
 /* =========================================================
    FORM GRID + FIELDS
@@ -409,7 +387,6 @@
     box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
-
 /* =========================================================
    DROPDOWN PANEL
    The menu is part of the card: it opens in the form's own
@@ -459,7 +436,6 @@
     color: var(--on-accent);
 }
 
-
 /* =========================================================
    ERROR + NOTE
 ========================================================= */
@@ -472,7 +448,6 @@
     font-size: 12px;
     line-height: 1.35;
 }
-
 
 /* =========================================================
    FIXED FOOTER
@@ -588,7 +563,6 @@
     transform: none;
 }
 
-
 /* =========================================================
    TABLET
 ========================================================= */
@@ -614,7 +588,6 @@
         margin-right: 18px;
     }
 }
-
 
 /* =========================================================
    MOBILE
@@ -670,7 +643,6 @@
         width: 100%;
     }
 }
-
 
 /* =========================================================
    SMALL MOBILE

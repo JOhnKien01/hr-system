@@ -146,28 +146,6 @@
 }
 
 
-.promote-modal-body::-webkit-scrollbar {
-    width: 7px;
-}
-
-
-.promote-modal-body::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-
-.promote-modal-body::-webkit-scrollbar-thumb {
-    background: var(--border-color);
-
-    border-radius: 999px;
-}
-
-
-.promote-modal-body::-webkit-scrollbar-thumb:hover {
-    background: var(--text-muted);
-}
-
-
 /* =========================================================
    EMPLOYEE
 ========================================================= */
@@ -960,22 +938,6 @@
 .promote-combo-option.promote-combo-empty:hover {
     background: transparent;
     color: var(--text-muted);
-}
-
-
-.promote-combo-dropdown::-webkit-scrollbar {
-    width: 7px;
-}
-
-
-.promote-combo-dropdown::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-
-.promote-combo-dropdown::-webkit-scrollbar-thumb {
-    background: var(--border-color);
-    border-radius: 999px;
 }
 
 

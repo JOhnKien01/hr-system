@@ -329,28 +329,6 @@
     background: var(--bg-secondary);
 
     /* Firefox: thin, muted thumb over a transparent track. */
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
-}
-
-/* The overview's own scrollbar — thin, rounded, muted so it reads as part
-   of the card rather than the page. */
-.ou-main::-webkit-scrollbar {
-    width: 8px;
-}
-
-.ou-main::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-    border-radius: 999px;
-}
-
-.ou-main::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: 999px;
-}
-
-.ou-main::-webkit-scrollbar-thumb:hover {
-    background: var(--scrollbar-thumb-hover);
 }
 
 .ou-header {
