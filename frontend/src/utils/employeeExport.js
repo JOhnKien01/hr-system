@@ -1275,14 +1275,14 @@ export { exportEmployeeDataOnlyXLSX };
 //
 // One entry per document the profile can export, in the order the Export
 // dropdown lists them: the whole record first, then each section. A section
-// with no XLSX export offers PDF only; "All Data" is the combined profile
+// with no XLSX export offers PDF only; "Complete Employee Record" is the combined profile
 // document (every field plus the service and suspension ledgers) in both
 // PDF and XLSX.
 // ─────────────────────────────────────────────────────────────
 
 export const PROFILE_EXPORT_OPTIONS = {
   all: {
-    label: "All Data",
+    label: "Complete Employee Record",
     formats: ["pdf", "xlsx"],
   },
   personal: {
@@ -1290,7 +1290,7 @@ export const PROFILE_EXPORT_OPTIONS = {
     formats: ["pdf", "xlsx"],
   },
   history: {
-    label: "Service Record",
+    label: "Service Records",
     formats: ["pdf", "xlsx"],
   },
   suspension: {

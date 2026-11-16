@@ -136,7 +136,12 @@ test("every profile tab offers the formats it actually exports", () => {
   ]);
   assert.deepEqual(
     Object.values(PROFILE_EXPORT_OPTIONS).map((option) => option.label),
-    ["All Data", "Personal Information", "Service Record", "Suspension Records"],
+    [
+      "Complete Employee Record",
+      "Personal Information",
+      "Service Records",
+      "Suspension Records",
+    ],
   );
 
   for (const [tab, options] of Object.entries(PROFILE_EXPORT_OPTIONS)) {
@@ -153,7 +158,7 @@ test("every profile tab offers the formats it actually exports", () => {
   }
 
   // Suspensions have no XLSX export, so the modal must not offer one; the
-  // combined All Data document is offered in both formats.
+  // combined Complete Employee Record document is offered in both formats.
   assert.ok(!PROFILE_EXPORT_OPTIONS.suspension.formats.includes("xlsx"));
   assert.deepEqual(PROFILE_EXPORT_OPTIONS.all.formats, ["pdf", "xlsx"]);
   assert.ok(PROFILE_EXPORT_OPTIONS.personal.formats.includes("xlsx"));
