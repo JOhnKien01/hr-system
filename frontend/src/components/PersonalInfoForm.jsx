@@ -38,6 +38,10 @@ const FIELD_META = {
     control: "combo",
     options: CIVIL_STATUS_OPTIONS,
   },
+  maiden_name: { label: "Maiden Name", control: "text" },
+  maiden_first_name: { label: "Maiden First Name", control: "text" },
+  maiden_middle_name: { label: "Maiden Middle Name", control: "text" },
+  maiden_last_name: { label: "Maiden Last Name", control: "text" },
   citizenship: {
     label: "Citizenship",
     control: "combo",
@@ -193,6 +197,18 @@ export default function PersonalInfoForm({
       {fields.map((field) => {
         const meta = FIELD_META[field];
         if (!meta) return null;
+
+        // Maiden Name renders only for married employees. Pages name their
+        // civil-status key differently (civil_status_code vs civil_status), so
+        // accept either. Hiding the row never deletes the stored value — the
+        // page keeps it in its draft/state and the backend preserves it.
+        if (field === "maiden_name" || field === "maiden_first_name" ||
+            field === "maiden_middle_name" || field === "maiden_last_name") {
+          const civilStatus =
+            values?.civil_status_code ?? values?.civil_status ?? "";
+          const sex = values?.sex ?? "";
+          if (civilStatus !== "Married" || sex !== "Female") return null;
+        }
 
         const value = values?.[field] ?? "";
         const error = errors[field];
