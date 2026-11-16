@@ -87,6 +87,9 @@ const EMPLOYEE_PERSONAL_FIELDS = [
   "sex",
   "date_of_birth",
   "civil_status_code",
+  "maiden_first_name",
+  "maiden_middle_name",
+  "maiden_last_name",
   "citizenship_code",
   "tin",
   "eligibility",
@@ -108,6 +111,9 @@ const PERSONAL_SERVER_FIELD_MAP = {
   date_of_birth: "date_of_birth",
   civil_status: "civil_status_code",
   civil_status_code: "civil_status_code",
+  maiden_first_name: "maiden_first_name",
+  maiden_middle_name: "maiden_middle_name",
+  maiden_last_name: "maiden_last_name",
   citizenship: "citizenship_code",
   citizenship_code: "citizenship_code",
   tin: "tin",
@@ -247,6 +253,10 @@ const [promoting, setPromoting] = useState(false);
     sex: "",
     date_of_birth: "",
     civil_status_code: "",
+    maiden_name: "",
+    maiden_first_name: "",
+    maiden_middle_name: "",
+    maiden_last_name: "",
     citizenship_code: "",
     tin: "",
     eligibility: "",
@@ -405,6 +415,14 @@ const [promoting, setPromoting] = useState(false);
             : "",
 
           civil_status_code: data.civil_status_code || "",
+
+          maiden_name: data.maiden_name || "",
+
+          maiden_first_name: data.maiden_first_name || "",
+
+          maiden_middle_name: data.maiden_middle_name || "",
+
+          maiden_last_name: data.maiden_last_name || "",
 
           citizenship_code: data.citizenship_code || "",
 
@@ -711,6 +729,10 @@ const [promoting, setPromoting] = useState(false);
           sex: personalData.sex || "",
           date_of_birth: personalData.date_of_birth || "",
           civil_status_code: personalData.civil_status_code || "",
+          maiden_name: personalData.maiden_name || "",
+          maiden_first_name: personalData.maiden_first_name || "",
+          maiden_middle_name: personalData.maiden_middle_name || "",
+          maiden_last_name: personalData.maiden_last_name || "",
           citizenship_code: personalData.citizenship_code || "",
           tin: personalData.tin || "",
           eligibility: personalData.eligibility || "",
@@ -740,6 +762,10 @@ const [promoting, setPromoting] = useState(false);
         sex: personalData.sex || "",
         date_of_birth: personalData.date_of_birth || "",
         civil_status_code: personalData.civil_status_code || "",
+        maiden_name: personalData.maiden_name || "",
+        maiden_first_name: personalData.maiden_first_name || "",
+        maiden_middle_name: personalData.maiden_middle_name || "",
+        maiden_last_name: personalData.maiden_last_name || "",
         citizenship_code: personalData.citizenship_code || "",
         tin: personalData.tin || "",
         eligibility: personalData.eligibility || "",
@@ -833,6 +859,14 @@ const [promoting, setPromoting] = useState(false);
               sex: personalDraft.sex,
               date_of_birth: personalDraft.date_of_birth,
               civil_status_code: personalDraft.civil_status_code,
+              maiden_name: [
+                personalDraft.maiden_first_name,
+                personalDraft.maiden_middle_name,
+                personalDraft.maiden_last_name,
+              ].filter(Boolean).join(" ") || personalData.maiden_name || "",
+              maiden_first_name: personalDraft.maiden_first_name,
+              maiden_middle_name: personalDraft.maiden_middle_name,
+              maiden_last_name: personalDraft.maiden_last_name,
               citizenship_code: personalDraft.citizenship_code,
               tin: normalizeTin(personalDraft.tin),
               eligibility: personalDraft.eligibility,
@@ -869,6 +903,10 @@ const [promoting, setPromoting] = useState(false);
         sex: refreshed.sex || "",
         date_of_birth: refreshed.date_of_birth ? refreshed.date_of_birth.substring(0, 10) : "",
         civil_status_code: refreshed.civil_status_code || "",
+        maiden_name: refreshed.maiden_name || "",
+        maiden_first_name: refreshed.maiden_first_name || "",
+        maiden_middle_name: refreshed.maiden_middle_name || "",
+        maiden_last_name: refreshed.maiden_last_name || "",
         citizenship_code: refreshed.citizenship_code || "",
         tin: refreshed.tin || "",
         eligibility: refreshed.eligibility || "",
@@ -1684,12 +1722,16 @@ const [promoting, setPromoting] = useState(false);
               }
             >
               {isBoxEditing("personal") && personalDraft ? (
+                <div style={{ maxHeight: "60vh", overflowY: "auto", paddingRight: "4px" }}>
+                <div style={{ maxHeight: "60vh", overflowY: "auto", paddingRight: "4px" }}>
                 <PersonalInfoForm
                   values={personalDraft}
                   onChange={updatePersonalField}
                   errors={personalErrors}
                   fields={EMPLOYEE_PERSONAL_FIELDS}
                 />
+                 </div>
+                 </div>
               ) : (
                 <>
               <EditableRow
@@ -1787,6 +1829,13 @@ const [promoting, setPromoting] = useState(false);
                   employee.civilStatus
                 )}
               </EditableRow>
+
+              {personalData.civil_status_code === "Married" &&
+                personalData.sex === "Female" && (
+                <EditableRow readOnly label="Maiden Name" hideActions active={isBoxEditing("personal")} saving={savingBox}>
+                  {personalData.maiden_name || <NotSpecified />}
+                </EditableRow>
+              )}
 
               <EditableRow readOnly label="Citizenship" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (

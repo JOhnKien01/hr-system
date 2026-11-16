@@ -78,6 +78,9 @@ const initialFormData = {
   middleName: "",
   sex: "",
   civilStatus: "",
+  maidenLastName: "",
+  maidenFirstName: "",
+  maidenMiddleName: "",
   citizenship: "Filipino",
   dateOfBirth: "",
   tin: "",
@@ -119,11 +122,27 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
   const [optionsError, setOptionsError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [attempted, setAttempted] = useState(false);
+  const [maidenExpanded, setMaidenExpanded] = useState(false);
+  const [maidenFirstNameTouched, setMaidenFirstNameTouched] = useState(false);
   const formDataRef = useRef(initialFormData);
 
   useEffect(() => {
     formDataRef.current = formData;
   });
+
+  // Auto-expand the maiden-name section on first load if values already exist
+  // (e.g. a restored draft), so saved information is visible for editing.
+  useEffect(() => {
+    const d = formDataRef.current;
+    if (d.maidenLastName || d.maidenFirstName || d.maidenMiddleName) {
+      setMaidenExpanded(true);
+    }
+  }, []);
+
+  // The name-view switch only exists for married employees; otherwise the
+  // form stays on Current Name and any previously entered maiden values are
+  // preserved in state (rendering-only condition).
+  // (Reset is handled in handleComboSelect so we don't call setState in an effect.)
 
   // Draft tracking identity: the signed-in account (set at login, cleared on
   // logout) — one user never sees another user's draft.
@@ -139,6 +158,14 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     applyDraftData: (data) => {
       formDataRef.current = { ...initialFormData, ...data };
       setFormData(formDataRef.current);
+      if (data.maidenLastName || data.maidenFirstName || data.maidenMiddleName) {
+        setMaidenExpanded(true);
+      }
+      // Treat a restored maiden first name that differs from the current one
+      // as manually overridden so it is not clobbered by auto-population.
+      setMaidenFirstNameTouched(
+        !!data.maidenFirstName && data.maidenFirstName !== data.firstName,
+      );
     },
     clearData: () => {
       formDataRef.current = initialFormData;
@@ -176,11 +203,22 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    const next = { ...formDataRef.current, [name]: value };
+    let next = { ...formDataRef.current, [name]: value };
+    // Maiden First Name inherits the current First Name unless the user
+    // has manually overridden it.
+    if (name === "firstName" && !maidenFirstNameTouched) {
+      next = { ...next, maidenFirstName: value };
+    }
     formDataRef.current = next;
     setFormData(next);
     draft.scheduleSave();
     runLiveValidation(name, next);
+    if (name === "firstName" && !maidenFirstNameTouched) {
+      runLiveValidation("maidenFirstName", next);
+    }
+    if (name === "maidenFirstName") {
+      setMaidenFirstNameTouched(true);
+    }
   };
 
   // TIN is dash-formatted as the user types; the formatted value is what's
@@ -423,6 +461,67 @@ const today = formatToday();
                 error={fieldErrors.middleName}
               />
             </div>
+
+            {formData.civilStatus === "Married" && formData.sex === "Female" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMaidenExpanded((v) => !v);
+                  }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    background: "transparent",
+                    border: "none",
+                    padding: "4px 0",
+                    margin: "0 0 8px 0",
+                    cursor: "pointer",
+                    color: "var(--primary-color)",
+                    fontSize: "13px",
+                    fontWeight: 500,
+                    alignSelf: "flex-start",
+                  }}
+                >
+                  {maidenExpanded
+                    ? "− Hide maiden name (Optional)"
+                    : "+ Add maiden name (Optional)"}
+                </button>
+
+                {maidenExpanded && (
+                  <div className="form-row">
+                    <Field
+                      label="Maiden First Name"
+                      name="maidenFirstName"
+                      value={formData.maidenFirstName}
+                      onChange={handleChange}
+                      autoComplete="off"
+                      maxLength={255}
+                      error={fieldErrors.maidenFirstName}
+                    />
+                    <Field
+                      label="Maiden Middle Name"
+                      name="maidenMiddleName"
+                      value={formData.maidenMiddleName}
+                      onChange={handleChange}
+                      autoComplete="off"
+                      maxLength={255}
+                      error={fieldErrors.maidenMiddleName}
+                    />
+                    <Field
+                      label="Maiden Last Name"
+                      name="maidenLastName"
+                      value={formData.maidenLastName}
+                      onChange={handleChange}
+                      autoComplete="off"
+                      maxLength={255}
+                      error={fieldErrors.maidenLastName}
+                    />
+                  </div>
+                )}
+              </>
+            )}
 
             <h4 className="form-subheading">
               Identity <span className="subheading-required-mark">*</span>

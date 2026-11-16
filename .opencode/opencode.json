@@ -1,5 +1,22 @@
 {
   "$schema": "https://opencode.ai/config.json",
+
+"provider": {
+  "freellmapi": {
+    "npm": "@ai-sdk/openai-compatible",
+    "name": "FreeLLMAPI",
+    "options": {
+      "baseURL": "http://localhost:3001/v1",
+      "apiKey": "freellmapi-bda4734c34ad65e2627be0ae62240717dc9c1aba07dadf3b"
+    },
+    "models": {
+      "auto": {
+        "name": "FreeLLMAPI Auto Router"
+      }
+    }
+  }
+},
+
   "permissions": [
     { "action": "shell", "resource": "git push*", "effect": "ask" },
     { "action": "shell", "resource": "git push *", "effect": "ask" },
@@ -11,4 +28,5 @@
     { "action": "shell", "resource": "node scripts/resetData.js*", "effect": "ask" },
     { "action": "shell", "resource": "node scripts/resetData.js *", "effect": "ask" }
   ]
+  
 }
