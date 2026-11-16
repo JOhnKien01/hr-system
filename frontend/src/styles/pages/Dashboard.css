@@ -668,29 +668,6 @@
 
 
 /* ==========================================
-   LIST SCROLLBAR
-========================================== */
-
-.list-group::-webkit-scrollbar {
-    width: 6px;
-}
-
-
-.list-group::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-
-    border-radius: 10px;
-}
-
-
-.list-group::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-
-    border-radius: 10px;
-}
-
-
-/* ==========================================
    LIST ITEM
 ========================================== */
 
@@ -2358,4 +2335,22 @@ button {
     .dashboard-tabpanel--fit .ou-table-toolbar {
         padding: 6px 16px;
     }
+}
+
+
+/* Stat card loading placeholder */
+.stat-value--loading {
+  display: inline-block;
+  width: 56px;
+  height: 1.2em;
+  border-radius: 6px;
+  vertical-align: middle;
+  background: linear-gradient(100deg, #edf2f7 30%, #f8fafc 50%, #edf2f7 70%);
+  background-size: 200% 100%;
+  animation: dashboard-stat-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes dashboard-stat-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }

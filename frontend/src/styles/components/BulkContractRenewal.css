@@ -17,7 +17,6 @@
     font-size: 11px;
 }
 
-
 /* =========================================================
    CONFIGURATION
 ========================================================= */
@@ -134,7 +133,6 @@
     color: var(--danger-color);
 }
 
-
 /* =========================================================
    REVIEW / RESULTS TABLE
 ========================================================= */
@@ -148,20 +146,6 @@
     border-radius: 10px;
 
     overscroll-behavior: contain;
-}
-
-.bulk-renewal-table-wrap::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-}
-
-.bulk-renewal-table-wrap::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.bulk-renewal-table-wrap::-webkit-scrollbar-thumb {
-    background: var(--border-color);
-    border-radius: 999px;
 }
 
 .bulk-renewal-table {
@@ -299,7 +283,6 @@
     overflow-wrap: anywhere;
 }
 
-
 /* =========================================================
    PROCESSING
 ========================================================= */
@@ -389,7 +372,6 @@
 .bulk-renewal-progress-counts .is-danger {
     color: var(--danger-color);
 }
-
 
 /* =========================================================
    RESULTS
@@ -485,7 +467,6 @@
 
     gap: 6px;
 }
-
 
 /* =========================================================
    RESPONSIVE

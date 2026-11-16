@@ -47,19 +47,6 @@
     font-size: 13px;
 }
 
-.notification-list::-webkit-scrollbar {
-    width: 6px;
-}
-
-.notification-list::-webkit-scrollbar-track {
-    background: var(--bg-tertiary);
-}
-
-.notification-list::-webkit-scrollbar-thumb {
-    background: var(--border-color);
-    border-radius: 999px;
-}
-
 /* ── Row ──────────────────────────────────── */
 
 .notification-item {
