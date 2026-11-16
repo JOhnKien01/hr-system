@@ -40,6 +40,7 @@ const FIELD_LABELS = {
   civilStatus: "Civil status",
   citizenship: "Citizenship",
   dateOfBirth: "Date of birth",
+  birthplace: "Birthplace (Optional)",
   tin: "TIN",
   eligibility: "Eligibility",
   emailAddress: "Email address",
@@ -168,6 +169,14 @@ export function validateField(name, value, ctx) {
       return "";
     }
 
+    case "birthplace": {
+      // Optional — only sanity-check the value when one is provided.
+      if (!trimmed) return "";
+      if (trimmed.length > NAME_MAX)
+        return `${label} must be ${NAME_MAX} characters or fewer.`;
+      return "";
+    }
+
     case "tin": {
       if (!trimmed) return "";
       // Dashes/spaces are display formatting; every other character must be
@@ -256,6 +265,7 @@ const VALIDATION_ORDER = [
   "civilStatus",
   "citizenship",
   "dateOfBirth",
+  "birthplace",
   "tin",
   "emailAddress",
   "mobileNumber",
@@ -304,6 +314,7 @@ const FIELD_ALIASES = {
   maiden_first_name: "maidenFirstName",
   maiden_middle_name: "maidenMiddleName",
   date_of_birth: "dateOfBirth",
+  birthplace: "birthplace",
   civil_status: "civilStatus",
   tin_number: "tin",
   tinNumber: "tin",

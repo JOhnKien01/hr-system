@@ -25,6 +25,12 @@ export default function VerifyEmail() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.desktopAPI?.appReady) {
+      try { window.desktopAPI.appReady(); } catch {}
+    }
+  }, []);
+
   const emailFromUrl = (searchParams.get("email") || "").trim().toLowerCase();
   const sentAtStart = searchParams.get("sent") !== "0";
 
