@@ -2,7 +2,14 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
-﻿## 2026-11-17 - Google OAuth post-auth redirect base from allow-listed redirect URI (#38)
+﻿## 2026-11-17 - Google OAuth hardening: session regeneration + flow map + race handling (#42/#43/#44)
+
+- **Module:** backend - `backend/middleware/auth.js` (`establishSession`, `/google`, `/google/callback`).
+- **Summary:** Regenerates the session before `logIn` on both email and Google login paths (session-fixation hardening, #42). Stores `req.session.googleOAuth` as a state-keyed map (pruned by 10-min TTL, capped to newest 5) instead of a single overwritten record, so concurrent login/link flows no longer clobber each other (#43). Wraps `createUserFromGoogle` in try/catch and re-reads the provider link on `ER_DUP_ENTRY` instead of surfacing a generic failure (#44).
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --check` clean; module require OK; backend `tests/sessionGuard.test.js` 13/13, `tests/appUrl.test.js` 20/20.
+
+## 2026-11-17 - Google OAuth post-auth redirect base from allow-listed redirect URI (#38)
 
 - **Module:** backend - `backend/middleware/auth.js` (`safeFrontendRedirect`, `/google/callback`).
 - **Summary:** Google sign-in/callback post-auth redirects now build their base from the allow-listed `saved.redirectUri` origin (`new URL(...).origin`) via a new `baseOverride` on `safeFrontendRedirect`, falling back to the request-origin base / `APP_BASE_URL`. Closes audit finding #38 (post-auth redirect base derived from request headers/Referer).
