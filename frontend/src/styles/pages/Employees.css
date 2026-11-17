@@ -1467,8 +1467,6 @@
 ========================================== */
 
 .stat-chip-male {
-  border-color: var(--primary-color);
-
   background: var(--primary-light);
 }
 
