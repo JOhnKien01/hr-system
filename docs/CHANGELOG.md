@@ -2,7 +2,14 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
-﻿## 2026-11-17 - Electron Google auth window: config-driven origins + friendly JSON errors (#40/#49)
+﻿## 2026-11-17 - Electron Google auth window: finish on google= status redirects (#40)
+
+- **Module:** desktop - `desktop/main.js` (`maybeFinish`).
+- **Summary:** Completion detection now also finishes when a redirect carries a `google=` status query param, so a packaged build whose frontend is served from a custom scheme or loopback origin can still complete Google sign-in even when its origin isn't in the dev allow-list. Combined with the earlier config-driven `doneOrigins`, this covers the detection side; a fully packaged build still needs a registered redirect URI pointing at a reachable frontend origin before release.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --check` clean on `desktop/main.js`.
+
+## 2026-11-17 - Electron Google auth window: config-driven origins + friendly JSON errors (#40/#49)
 
 - **Module:** desktop - `desktop/main.js`.
 - **Summary:** The auth window's `doneOrigins` set is now derived from `GOOGLE_REDIRECT_URIS` (plus dev fallbacks and the main-window origin) instead of being hardcoded to `localhost:5173`/`127.0.0.1:5173`. A `did-finish-load` handler now replaces any JSON error body (`{"error":...}`) with a friendly HTML page. Full packaged-build support (config-driven redirect URI + packaged completion detection) remains open (#40).
