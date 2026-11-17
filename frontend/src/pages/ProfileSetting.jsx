@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   User,
   Mail,
@@ -16,9 +16,9 @@ import {
   Shield,
 } from "lucide-react";
 
-import dotrLogo from "../assets/Dotr_logo.png";
-import { updateAccount } from "../api/accountApi";
-import { useAccount, displayNameOf } from "../context/account";
+import { updateAccount, unlinkGoogleAccount, removeCustomProfilePicture } from "../api/accountApi";
+import { startGoogleAuth, getGoogleAuthStatus } from "../api/authApi";
+import { useAccount, displayNameOf, effectiveAvatarUrl, initialsOf } from "../context/account";
 import ConfirmDialog from "../components/ConfirmDialog";
 import "../styles/pages/ProfileSetting.css";
 
@@ -49,10 +49,16 @@ export default function ProfileSetting() {
   const account = loadedAccount || EMPTY_PROFILE;
 
   const [failedAvatarSrc, setFailedAvatarSrc] = useState("");
+  const effectivePicture = effectiveAvatarUrl(account);
   const summaryAvatarSrc =
-    account.picture && account.picture !== failedAvatarSrc
-      ? account.picture
-      : dotrLogo;
+    effectivePicture && effectivePicture !== failedAvatarSrc ? effectivePicture : "";
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleMessage, setGoogleMessage] = useState(null);
+  const [unlinkOpen, setUnlinkOpen] = useState(false);
+  const [unlinkPassword, setUnlinkPassword] = useState("");
+  const [unlinkError, setUnlinkError] = useState("");
+  const [unlinking, setUnlinking] = useState(false);
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(EMPTY_PROFILE);
@@ -146,6 +152,87 @@ export default function ProfileSetting() {
     }
   };
 
+  useEffect(() => {
+    let active = true;
+    getGoogleAuthStatus().then((res) => { if (active) setGoogleEnabled(Boolean(res?.enabled)); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("google");
+    if (!code) return;
+    const map = {
+      linked: { type: "success", text: "Google account linked successfully." },
+      cancelled: { type: "info", text: "Google linking was canceled." },
+      already_linked: { type: "error", text: "That Google account is already linked to another application account." },
+      signin_required: { type: "error", text: "Please sign in again before linking Google." },
+      email_unverified: { type: "error", text: "Google account email must be verified before linking." },
+      failed: { type: "error", text: "Could not link Google account. Please try again." },
+      invalid_state: { type: "error", text: "The linking request was invalid or expired. Please try again." },
+      not_configured: { type: "error", text: "Google sign-in is not configured on the server." },
+    };
+    setGoogleMessage(map[code] || map.failed);
+    if (code === "linked") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("google");
+      window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, []);
+
+  const linkedGoogle = Array.isArray(account.linkedProviders)
+    ? account.linkedProviders.find((p) => p.provider === "google")
+    : null;
+
+  const handleLinkGoogle = async () => {
+    if (googleBusy || !googleEnabled) return;
+    setGoogleMessage(null);
+    setGoogleBusy(true);
+    try {
+      await startGoogleAuth({ mode: "link", returnTo: "/settings/profile-settings" });
+      if (typeof window !== "undefined" && window.desktopAPI?.isElectron) {
+        setGoogleBusy(false);
+        // Main window reload handled by desktop auth window; refresh after a moment.
+        setTimeout(() => { reload(); }, 1500);
+      }
+    } catch (err) {
+      setGoogleBusy(false);
+      setGoogleMessage({ type: "error", text: err.message || "Could not start Google linking." });
+    }
+  };
+
+  const handleUnlinkGoogle = async (event) => {
+    event?.preventDefault();
+    if (unlinking) return;
+    if (!unlinkPassword.trim()) {
+      setUnlinkError("Enter your current password to continue.");
+      return;
+    }
+    setUnlinking(true);
+    setUnlinkError("");
+    try {
+      await unlinkGoogleAccount(unlinkPassword);
+      setUnlinkOpen(false);
+      setUnlinkPassword("");
+      await reload();
+      setGoogleMessage({ type: "success", text: "Google account unlinked." });
+    } catch (err) {
+      setUnlinkError(err.message || "Could not unlink Google account.");
+    } finally {
+      setUnlinking(false);
+    }
+  };
+
+  const handleRemoveCustomPicture = async () => {
+    try {
+      await removeCustomProfilePicture();
+      await reload();
+      setGoogleMessage({ type: "success", text: "Custom profile picture removed." });
+    } catch (err) {
+      setGoogleMessage({ type: "error", text: err.message || "Could not remove custom profile picture." });
+    }
+  };
+
   const displayName = displayNameOf(account);
 
   return (
@@ -171,15 +258,27 @@ export default function ProfileSetting() {
         <div className="profile-summary-card">
 
           <div className="profile-summary-avatar">
-            <img
-              src={summaryAvatarSrc}
-              alt="Account profile"
-              className="profile-summary-logo"
-              onError={() => setFailedAvatarSrc(account.picture || "")}
-            />
-            <button type="button" className="profile-summary-camera" aria-label="Change photo">
-              <Camera size={14} />
-            </button>
+            {summaryAvatarSrc ? (
+              <img
+                src={summaryAvatarSrc}
+                alt="Account profile"
+                className="profile-summary-logo"
+                onError={() => setFailedAvatarSrc(effectivePicture || "")}
+              />
+            ) : (
+              <div className="profile-summary-logo profile-summary-initials" aria-label="Account profile">
+                {initialsOf(displayNameOf(account) || account.email || "") || "?"}
+              </div>
+            )}
+            {account.customPictureUrl ? (
+              <button type="button" className="profile-summary-camera" aria-label="Remove custom profile picture" title="Remove custom profile picture" onClick={handleRemoveCustomPicture}>
+                <X size={14} />
+              </button>
+            ) : (
+              <span className="profile-summary-camera profile-summary-camera--static" aria-hidden="true">
+                <Camera size={14} />
+              </span>
+            )}
           </div>
 
           <h3 className="profile-summary-name">
@@ -365,10 +464,122 @@ export default function ProfileSetting() {
 
           </div>
 
+          <div className="profile-setting-card">
+            <div className="profile-setting-card-header">
+              <div className="profile-setting-section-icon">
+                <Mail size={18} />
+              </div>
+              <div>
+                <h2>Google Account</h2>
+                <p>Link your Google account for sign-in. Your Google profile picture is used automatically when you don&apos;t have a custom uploaded picture.</p>
+              </div>
+            </div>
+
+            {googleMessage && (
+              <div className={`profile-setting-status ${googleMessage.type === "error" ? "profile-setting-status--error" : googleMessage.type === "success" ? "profile-setting-status--success" : ""}`} role="status">
+                {googleMessage.type === "error" ? <AlertCircle size={16} /> : <CheckCircle size={16} />}
+                {googleMessage.text}
+              </div>
+            )}
+
+            <div className="profile-setting-form">
+              <div className="profile-form-grid">
+                <div className="profile-form-group" style={{ gridColumn: "1 / -1" }}>
+                  <label>Linked Google account</label>
+                  <div className="profile-google-linked-row">
+                    <div className="profile-google-linked-email">
+                      <Mail size={16} className="profile-input-icon" />
+                      <span className={linkedGoogle ? "" : "profile-google-not-linked"}>
+                        {linkedGoogle ? (linkedGoogle.email || "Google account linked") : "Not linked"}
+                      </span>
+                    </div>
+                    {linkedGoogle && (
+                      <span className="profile-google-linked-badge" title="Google account linked">
+                        <CheckCircle size={14} />
+                        Linked
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="profile-setting-card-footer">
+                {linkedGoogle ? (
+                  <button
+                    type="button"
+                    className="profile-cancel-btn"
+                    onClick={() => { setUnlinkPassword(""); setUnlinkError(""); setUnlinkOpen(true); }}
+                    disabled={!account.password_hash && !account.hasPassword}
+                  >
+                    <Lock size={15} />
+                    Unlink Google Account
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="profile-edit-btn"
+                    onClick={handleLinkGoogle}
+                    disabled={!googleEnabled || googleBusy}
+                    aria-busy={googleBusy}
+                  >
+                    {googleBusy ? <Loader2 size={15} className="profile-spin" /> : <Shield size={15} />}
+                    {googleBusy ? "Continuing with Google..." : "Link Google Account"}
+                  </button>
+                )}
+              </div>
+              {!googleEnabled && !linkedGoogle && (
+                <p className="profile-modal-notice">Google sign-in is not configured on the server yet.</p>
+              )}
+              {linkedGoogle && (
+                <p className="profile-modal-notice">Unlinking requires your current password and keeps email/password sign-in available.</p>
+              )}
+            </div>
+          </div>
 
         </div>
 
       </div>
+
+      {unlinkOpen && (
+        <div className="profile-modal-backdrop" onMouseDown={() => !unlinking && setUnlinkOpen(false)}>
+          <section className="profile-modal" role="dialog" aria-modal="true" aria-labelledby="unlink-google-title" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="profile-modal-header">
+              <div className="profile-modal-title-row">
+                <span className="profile-modal-icon"><Lock size={18} /></span>
+                <h2 id="unlink-google-title">Unlink Google Account</h2>
+              </div>
+              <button type="button" className="profile-modal-close" aria-label="Close dialog" onClick={() => !unlinking && setUnlinkOpen(false)} disabled={unlinking}>
+                <X size={18} />
+              </button>
+            </div>
+            <p className="profile-modal-description">Enter your current password to unlink Google from this account. Your email/password sign-in will remain available.</p>
+            <form onSubmit={handleUnlinkGoogle}>
+              <div className="profile-form-group">
+                <label htmlFor="unlinkGooglePassword">Current Password</label>
+                <div className="profile-input-wrapper">
+                  <Lock size={16} className="profile-input-icon" />
+                  <input
+                    id="unlinkGooglePassword"
+                    type="password"
+                    value={unlinkPassword}
+                    onChange={(e) => { setUnlinkPassword(e.target.value); setUnlinkError(""); }}
+                    placeholder="Enter current password"
+                    autoFocus
+                    disabled={unlinking}
+                  />
+                </div>
+              </div>
+              {unlinkError && <div className="profile-modal-error" role="alert"><AlertCircle size={15} />{unlinkError}</div>}
+              <div className="profile-modal-actions">
+                <button type="button" className="profile-cancel-btn" onClick={() => setUnlinkOpen(false)} disabled={unlinking}>Cancel</button>
+                <button type="submit" className="profile-save-btn" disabled={unlinking}>
+                  {unlinking ? <><Loader2 size={16} className="profile-spin" />Unlinking...</> : "Unlink Google"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
 
 
       <ConfirmDialog

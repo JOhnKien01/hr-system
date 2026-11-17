@@ -12,8 +12,7 @@ import {
   ChevronLeft,
 } from "lucide-react";
 
-import dotrLogo from "../assets/Dotr_logo.png";
-import { useAccountDisplay } from "../context/account";
+import { useAccountDisplay, initialsOf, effectiveAvatarUrl } from "../context/account";
 import "../styles/components/Sidebar.css";
 
 const NAV_ITEMS = [
@@ -84,9 +83,10 @@ export default function Sidebar({ isOpen, onToggle }) {
   const indicatorRef = useRef(null);
   const location = useLocation();
   const activeSection = resolveActiveSection(location.pathname, location.search);
-  const { name: accountName } = useAccountDisplay();
+  const { name: displayName, picture, initials } = useAccountDisplay();
   const [hoverId, setHoverId] = useState(null);
   const [tip, setTip] = useState({ label: "", y: 0, visible: false });
+  const [failedSidebarAvatar, setFailedSidebarAvatar] = useState("");
 
   // Ctrl+X toggles sidebar.
   useEffect(() => {
@@ -234,20 +234,24 @@ export default function Sidebar({ isOpen, onToggle }) {
             to="/settings/profile-settings"
             className="sb-profile"
             onPointerEnter={(event) =>
-              onHoverChange({ label: accountName, element: event.currentTarget })
+              onHoverChange({ label: displayName, element: event.currentTarget })
             }
             onPointerLeave={() => onHoverChange(null)}
             onFocus={(event) =>
-              onHoverChange({ label: accountName, element: event.currentTarget })
+              onHoverChange({ label: displayName, element: event.currentTarget })
             }
             onBlur={() => onHoverChange(null)}
           >
             <span className="sb-pic">
               <span className="sb-pic__img">
-                <img src={dotrLogo} alt="" aria-hidden />
+                {picture && failedSidebarAvatar !== picture ? (
+                  <img src={picture} alt="" aria-hidden onError={() => setFailedSidebarAvatar(picture)} />
+                ) : (
+                  <span className="sb-pic__initials" aria-hidden>{initials || "?"}</span>
+                )}
               </span>
             </span>
-            <span className="sb-profile__name sb-fade">{accountName}</span>
+            <span className="sb-profile__name sb-fade">{displayName}</span>
           </NavLink>
         </div>
 

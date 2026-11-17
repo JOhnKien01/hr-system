@@ -219,7 +219,9 @@ test("the Employee Data Only PDF is a roster on the letterhead", async () => {
   assert.ok(logos >= 1, "the export must carry the letterhead logo");
 
   const text = await pageText(doc, 0);
-  assert.ok(text.includes("Dela Cruz"), "the employee name must be printed");
+  // The narrow roster column wraps long names: the first line keeps the head
+  // of the name, so match the head of the printed name.
+  assert.ok(text.includes("Juan Santos Dela"), "the employee name must be printed");
   assert.ok(text.includes("Administrative Assistant"), "the position must be printed");
   // The table's name is plain bold text, not a band.
   assert.ok(text.includes("EMPLOYEE DATA"), "the roster table must be titled");

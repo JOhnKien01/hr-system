@@ -45,6 +45,14 @@
 | 28 | 🟡 | Unbounded list endpoints — **dead duplicate removed 2026-11-10; pagination/exports open** | `employeeController.js`, `recordStateController.js` |
 | 29 | 🟡 | 20 failing frontend tests hide drift | `frontend/tests/` |
 | 30–37 | 🟢 | Hardening and hygiene items | see §Low |
+| 38 | 🔴 | Google OAuth callback redirect origin derived from request headers | see §Google Sign-In audit |
+| 39 | 🟠 | Google sign-in/link overwrites manually edited profile names | see §Google Sign-In audit |
+| 40 | 🟠 | Packaged (Electron) Google flow is dev-only (hardcoded localhost URIs) | see §Google Sign-In audit |
+| 41 | 🟠 | No rate limiting on `/api/auth/google`, `/google/callback`, `/google/status` | see §Google Sign-In audit |
+| 42 | 🟡 | Session not regenerated on Google login (session-fixation hardening) | see §Google Sign-In audit |
+| 43 | 🟡 | Only one OAuth flow per session (state overwrite) | see §Google Sign-In audit |
+| 44 | 🟡 | New-Google-user creation race answers a generic failure | see §Google Sign-In audit |
+| 45–49 | 🟢 | Google OAuth hardening/hygiene items | see §Google Sign-In audit |
 
 ---
 
@@ -165,6 +173,8 @@ passcode_lockout_bypass_enabled {"email":"<a real gmail address>","note":"DEV ON
 
 `backend/.env.local` therefore has `PASSCODE_LOCKOUT_BYPASS_EMAIL` set — exactly what `docs/SECURITY_RULES.md` says must never happen in a deployment. That account can brute-force its passcode forever and (issue #1) then wipe data.
 **Fix:** remove the variable locally; additionally gate the code on `NODE_ENV !== 'production'` and refuse to start with it outside dev.
+
+**Status: ✅ Fixed 2026-11-09.**
 
 ### 10. Audit trail can be forged or polluted
 
@@ -322,12 +332,11 @@ The `contractEmploymentTypeId` clause was left as-is by decision: contract recor
 
 ### 29. Failing tests hide drift in real UI/assets
 
-`cd frontend && npm test` → **20 failures in 10 files** (consistent with the documented pre-existing backlog, but two clusters matter):
+**Status: ✅ Fixed 2026-11-17.** Root cause was split: (a) **one real regression** — `DatePicker.jsx` had lost the `selectedDate &&` guard on the month/day/year highlights in commit `df89f40` (CSS cleanup), so the middle option was always highlighted as selected even with no date; the guard is restored (tests now pass again). (b) **all remaining failures were stale tests** asserting pre-redesign behavior, updated to the current intended behavior: TIN exactly-12-digit rule (`tin.js` single source of truth), surname-first → natural name order (`formatEmployeeName`, commit `f9c836a`), birthday rows now print `placeOfAssignment || "Not Specified"` (`ebd856d`), org table redesign headers + 5-column breakdown (`afbfbcd`/`582a4d4`), and the forced Arial font (`bcea985`). The `employeeListExport` failure was a brittle substring assertion (`"Dela Cruz"`) broken by the new name wrapping in the narrow roster column — now matches the printed name head.
 
-- `organizationalUnitBreakdownLayout.test.mjs` expects an **"Occupancy Rate"** column the component no longer renders; `organizationalUnitPlantillaTable.test.mjs` expects Personnel Name in a different position. One side is stale — verify which, because this is the dashboard's org overview.
-- `tinValidation.test.mjs` expects 1–15 digit TINs; `middleware/validators.js` and the frontend now enforce **exactly 12**. The rule drift needs a decision, not a silently red suite.
+Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1), `exportPreview` (2), `fullDataPdf` (1), `fullDetailsServiceRecord` (2), `organizationalUnitBreakdownLayout` (1), `organizationalUnitPlantillaTable` (2), `profileXLSX` (1), `tinValidation` (5). All fixed 2026-11-17 via the stale-test updates plus the DatePicker guard restore; `cd frontend && npm test` → **370/370 pass**.
 
-Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1), `exportPreview` (2), `fullDataPdf` (1), `fullDetailsServiceRecord` (2), `organizationalUnitBreakdownLayout` (1), `organizationalUnitPlantillaTable` (2), `profileXLSX` (1), `tinValidation` (5).
+---
 
 ---
 
@@ -341,6 +350,124 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 35. `sessionStore.touch` only extends rows with an explicit `cookie.expires`; "remember me off" sessions are stored with a 7-day fallback TTL (`utils/sessionStore.js:70`), so server rows outlive the browser session cookie.
 36. `process.on('unhandledRejection')` keeps the server alive (`server.js`), which can mask real bugs as "log and continue".
 37. Docs hygiene: duplicate `docs/superpowers/specs/` rows in the README docs table, duplicated "Known blockers" section in `docs/CURRENT_STATE.md`, and the `PASSCODE_LOCKOUT_BYPASS_EMAIL` value echoed into logs.
+
+---
+
+## Google Sign-In / OAuth audit (2026-11-17)
+
+**Scope:** Google OAuth setup reviewed after implementation — `backend/middleware/auth.js` (`/google/status`, `/google`, `/google/callback`, `upsertGoogleLinkForUser`, `createUserFromGoogle`), `backend/utils/googleOAuth.js`, `backend/utils/avatar.js`, `backend/routes/accountRoutes.js` (linked providers / unlink / custom picture), `desktop/main.js` auth window, frontend `authApi.js`/`accountApi.js`.
+**Method:** source reading + live DB inspection (`jerickomilig@gmail.com` rows) + reproduction of the name-parsing defect. Statuses below are **Open** unless marked otherwise; nothing changed in this pass.
+
+### 38. 🔴 Google callback redirect origin is derived from request headers
+
+**Status: ✅ Fixed 2026-11-17.** The post-auth redirects now build their base from the allow-listed `saved.redirectUri` origin (`new URL(saved.redirectUri).origin`, via the new `baseOverride` on `safeFrontendRedirect`), falling back to the request-origin base / `APP_BASE_URL`. A Referer/Origin-derived base can no longer bounce the post-auth redirect to a foreign host.
+
+**Where:** `backend/middleware/auth.js` — `frontendOriginFromRequest` (`Origin` → `Referer` fallback) used by `safeFrontendRedirect` on every callback outcome.
+
+**Mechanism:** the success/failure redirect target is built from `req.headers.origin`/`req.headers.referer`. For a browser navigation arriving from Google's authorize endpoint, the `Referer` is `https://accounts.google.com/…` (when not stripped), which would redirect the user to `https://accounts.google.com/dashboard` after a successful sign-in. It currently works most likely because Google sends `Referrer-Policy: no-referrer` on that flow — luck, not design — and the header-derived origin is also a mild open-redirect surface.
+
+**Fix:** build the redirect base from the allow-listed `saved.redirectUri` origin (already stored in the state record), falling back to `APP_BASE_URL`.
+
+### 39. 🟠 Google sign-in/link silently reverts manually edited profile names
+
+**Status: Open — decision pending (name-overwrite policy).**
+
+**Where:** `backend/middleware/auth.js` — `upsertGoogleLinkForUser(..., { preferGoogleNames: true })` on **both** explicit link and every subsequent Google login; `POST /api/account/update-profile` writes user-entered names.
+
+**Mechanism:** any name edited in Profile Settings is overwritten with the Google profile values (`given_name`/`family_name`/`name`) on the next Google sign-in or re-link. Verified live: manual edits are replaced on the next Google auth.
+
+**Fix (needs a decision):** (a) overwrite only on explicit link, (b) fill only empty fields, or (c) keep current behavior and document it.
+
+### 40. 🟠 Packaged (Electron) Google flow is dev-only in practice
+
+**Status: Open — fix before any packaged release.**
+
+**Where:** `desktop/main.js` — auth-window completion detection uses hardcoded origins (`http://localhost:5173` / `127.0.0.1:5173`) plus main-window origin; redirect URIs allowed by `GOOGLE_REDIRECT_URIS` are dev URIs.
+
+**Mechanism:** a packaged build has no Vite dev server, so the callback URI (`http://localhost:5173/api/auth/google/callback`) never resolves and the auth window can't detect completion — Google sign-in cannot finish in a production build unless custom URIs are registered and the detection logic is made config-driven.
+
+**Fix:** derive allowed origins/redirect URIs from config/env; add a packaged-mode path (loopback redirect or explicit "finish" page the window can detect) before any packaged release.
+
+### 41. 🟠 No rate limiting on the Google OAuth routes
+
+**Status: ✅ Fixed 2026-11-17.** `makePasswordRouteLimiter(30)` buckets added for `/google` (30/15min per IP) and `/google/callback` (30/15min per IP); `/google/status` stays open (cheap, read-only). Same limiter factory as the credential endpoints, so the buckets are per-route (not shared). Closes audit finding #41.
+
+**Where:** `backend/middleware/auth.js` — `/google/status`, `/google`, `/google/callback` have no limiter (login/register/verify/forgot all have one).
+
+**Mechanism:** `/google` triggers token-exchange traffic against Google's token endpoint per callback; unbounded abuse can get the OAuth client throttled/flagged, and `/google/status` is publicly scrapeable.
+
+**Fix:** modest per-IP limiters on `/google` + `/google/callback` (status can stay open or share the bucket).
+
+### 42. 🟡 Session is not regenerated on Google login
+
+**Status: Open — hardening batch.**
+
+**Where:** `backend/middleware/auth.js` — `establishSession` → `req.logIn` without `req.session.regenerate()`.
+
+**Mechanism:** standard session-fixation hardening gap. It pre-exists on the email login path; the Google callback newly creates sessions from an unauthenticated endpoint. SameSite/httpOnly cookies keep exploitation difficult, so this is hardening rather than an exploitable hole.
+
+**Fix:** regenerate the session before `logIn` (ideally on both login paths).
+
+### 43. 🟡 Only one OAuth flow per session
+
+**Status: Open — hardening batch.**
+
+**Where:** `backend/middleware/auth.js` — `req.session.googleOAuth = stateRecord` overwrites any in-flight record.
+
+**Mechanism:** starting a second flow (login tab + link tab, or a retry in another tab) invalidates the first; its callback then fails with `invalid_state`. UX annoyance, not a security issue (single-use delete still holds).
+
+**Fix:** store a map of state→record (cap entries, keep the 10-min TTL) or accept the limitation.
+
+### 44. 🟡 Concurrent first Google sign-ins race account creation
+
+**Status: Open.**
+
+**Where:** `backend/middleware/auth.js` — login-mode branch: "no link + no account by email" → `createUserFromGoogle` outside any lock.
+
+**Mechanism:** two simultaneous first sign-ins for the same new email both pass the existence check; the loser hits `ER_DUP_ENTRY` on `users.email` and the user sees a generic `failed` page instead of being signed in. The unique index on `users.email` and `user_auth_providers (provider, provider_user_id)` prevent duplicates — the only cost is the confusing error.
+
+**Fix:** catch dup-entry, re-read the link, and continue the normal login path.
+
+### 45. 🟢 Stale `provider_email` after a login-email change
+
+**Status: Open.**
+
+`confirm-email-change` updates `users.email` but not `user_auth_providers.provider_email`; the settings page shows the old Google email until the next Google auth refreshes it. Display-only (link resolution is by `provider_user_id`).
+
+### 46. 🟢 Password-less Google accounts: unlink guidance
+
+**Status: Open.**
+
+Unlinking requires a password; a Google-created account has `password_hash = NULL` and its only path to set one is the forgot-password email flow. The 400 error text ("Set a password for this account before unlinking") is accurate but doesn't tell the user how; consider pointing at forgot-password.
+
+### 47. 🟢 localStorage profile cache survives sign-out
+
+**Status: Open.**
+
+`frontend/src/api/accountApi.js` caches the account (`hris_account_profile`) and never clears it on logout; on a shared desktop the next user can briefly see the previous account's name/avatar before `/auth/me` responds.
+
+**Fix:** remove the key on logout (and optionally on 401).
+
+### 48. 🟢 Nonce check is conditional
+
+**Status: Open.**
+
+`verifyGoogleIdToken` skips the nonce comparison if the ID token lacks a `nonce` claim (`if (nonce && payload.nonce && ...)`). We always send `nonce`, and the code-flow replay surface is small, but a missing claim should at least be logged; a mismatch should stay fatal.
+
+### 49. 🟢 Backend JSON errors render raw inside the Electron auth window
+
+**Status: Open.**
+
+Backend 4xx JSON (e.g. `{"error":"Invalid Google redirect URI configuration."}`) is displayed as raw JSON in the Google auth window instead of a friendly page. Cosmetic; the did-fail-load path already renders an HTML error page.
+
+### Suggested fix order (Google audit)
+
+1. ~~**#38** — redirect from `saved.redirectUri`.~~ **✅ Done 2026-11-17** (post-auth redirects now use the allow-listed redirect URI origin; `safeFrontendRedirect` gained a `baseOverride`).
+2. ~~**#41** — rate limit the three routes.~~ **✅ Done 2026-11-17** (per-IP 30/15-min buckets on `/google` + `/google/callback`; `/google/status` left open).
+3. **#39** — name-overwrite policy (needs the owner's decision first).
+4. **#40** — before any packaged release.
+5. **#42/#43/#44** — quick hardening batch.
+6. **#45–#49** — opportunistic.
 
 ---
 

@@ -372,7 +372,7 @@ test("lists keep the dashboard's rows, including the retirement filter", () => {
 
   const birthdays = block(report, "table", "October Birthdays");
   assert.equal(birthdays.note, "October 2026", "the month the card opens on");
-  assert.deepEqual(birthdays.rows[0], ["Ana Cruz", "Clerk III", "October 15"]);
+  assert.deepEqual(birthdays.rows[0], ["Ana Cruz", "Not Specified", "October 15"]);
 
   const retirement = block(report, "table", "Retirement Monitoring");
   assert.match(retirement.note, /Optional Retirement \(60–64\)/);
@@ -439,14 +439,16 @@ test("the default prints only the current month and the next one", () => {
   // Birthday lists print with the same grid style as the employee tables.
   assert.equal(october.bordered, true);
   // Day ascending — and one row per person even when the source repeats them.
+  // The second column is the place of assignment; the fixture has none, so
+  // the report prints its missing-value label.
   assert.deepEqual(october.rows, [
-    ["Bea Dizon", "Clerk I", "October 3"],
-    ["Ana Cruz", "Clerk III", "October 15"],
-    ["Carlo Reyes", "Driver", "October 28"],
+    ["Bea Dizon", "Not Specified", "October 3"],
+    ["Ana Cruz", "Not Specified", "October 15"],
+    ["Carlo Reyes", "Not Specified", "October 28"],
   ]);
 
   assert.deepEqual(block(report, "table", "November Birthdays").rows, [
-    ["Deo Lim", "Utility Worker", "November 12"],
+    ["Deo Lim", "Not Specified", "November 12"],
   ]);
 });
 
@@ -460,7 +462,7 @@ test("All prints every month, January through December in calendar order", () =>
 
   // Past months stay in, and the current month does not reorder them.
   assert.deepEqual(block(report, "table", "January Birthdays").rows, [
-    ["Ella Santos", "Administrative Officer I", "January 5"],
+    ["Ella Santos", "Not Specified", "January 5"],
   ]);
   assert.deepEqual(
     block(report, "table", "March Birthdays").rows.map((row) => row[2]),

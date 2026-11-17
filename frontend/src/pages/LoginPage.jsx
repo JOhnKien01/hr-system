@@ -5,7 +5,7 @@ import { Eye, EyeOff, Mail, Lock } from "lucide-react";
 import "../styles/pages/login.css";
 import dotrLogo from "../assets/Dotr_logo.png";
 import {Link} from "react-router-dom";
-import { login, resendVerification, getMe } from "../api/authApi";
+import { login, resendVerification, getMe, getGoogleAuthStatus, startGoogleAuth } from "../api/authApi";
 import { setActor } from "../api/historyApi";
 import AccountStatusNotice from "../components/AccountStatusNotice";
 import { validateRecoveryEmail } from "../utils/recoveryEmail";
@@ -50,12 +50,52 @@ export default function EmployeeLogin() {
     }
   };
 
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [googleChecked, setGoogleChecked] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleStatus, setGoogleStatus] = useState(null);
+
+  const googleUnavailable = googleChecked && !googleEnabled;
+
   // Account status carried by the router: the registration / verification
   // outcome. This is a NEUTRAL, informational banner - never the red error
   // style, which is reserved for a failed sign-in.
   const [status, setStatus] = useState(location.state?.accountStatus || null);
 
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+    getGoogleAuthStatus()
+      .then((res) => {
+        if (active) setGoogleEnabled(Boolean(res?.enabled));
+      })
+      .finally(() => {
+        if (active) setGoogleChecked(true);
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const code = searchParams.get("google");
+    if (!code) return;
+    const messages = {
+      cancelled: { tone: TONE.pending, title: "Google sign-in canceled", message: "You canceled Google sign-in. You can try again or sign in with your email and password." },
+      account_exists: { tone: TONE.warning, title: "Account already exists", message: "An account with this email address already exists. Sign in with your existing account, then link Google in Account Settings." },
+      account_disabled: { tone: TONE.error, title: "Account unavailable", message: "This account has been deactivated. Contact IT support." },
+      email_unverified: { tone: TONE.error, title: "Google email not verified", message: "Your Google account email must be verified before it can be used to sign in or create an account." },
+      already_linked: { tone: TONE.error, title: "Google account already linked", message: "That Google account is already linked to another application account." },
+      not_configured: { tone: TONE.error, title: "Google sign-in unavailable", message: "Google sign-in is not configured on the server yet." },
+      invalid_state: { tone: TONE.error, title: "Google sign-in failed", message: "The sign-in request was invalid or expired. Please try again." },
+      invalid_redirect: { tone: TONE.error, title: "Google sign-in failed", message: "The Google sign-in callback is not allowed by the server configuration." },
+      invalid_token: { tone: TONE.error, title: "Google sign-in failed", message: "Google authentication could not be verified. Please try again." },
+      signin_required: { tone: TONE.warning, title: "Sign in required", message: "Sign in to your account before linking Google." },
+      failed: { tone: TONE.error, title: "Google sign-in failed", message: "Google sign-in could not be completed. Please try again." },
+      start_failed: { tone: TONE.error, title: "Google sign-in failed", message: "Could not start Google sign-in. Please try again." },
+      missing_code: { tone: TONE.error, title: "Google sign-in failed", message: "Google did not return a valid authorization result. Please try again." },
+    };
+    setGoogleStatus(messages[code] || messages.failed);
+  }, [searchParams]);
 
   // URL-driven banners are derived during render rather than flushed through
   // state-in-effect: ?backend=down (from ProtectedRoute when the session
@@ -228,6 +268,15 @@ export default function EmployeeLogin() {
             />
           )}
 
+          {googleStatus && (
+            <AccountStatusNotice
+              tone={googleStatus.tone}
+              title={googleStatus.title}
+              message={googleStatus.message}
+              onDismiss={() => setGoogleStatus(null)}
+            />
+          )}
+
           {/* Real authentication errors only */}
           {pageError && (
             <div className="login-error">
@@ -332,6 +381,56 @@ export default function EmployeeLogin() {
                   ? `Please wait ${cooldownSeconds}s`
                   : "Sign In"}
             </p>
+          </button>
+
+          <div className="login-divider" aria-hidden="true">
+            <span>OR</span>
+          </div>
+          {googleUnavailable && (
+            <div className="login-subtitle" style={{ marginTop: 0, marginBottom: 10, fontSize: 13 }}>
+              Google sign-in is not configured on the server yet.
+            </div>
+          )}
+          <button
+            type="button"
+            className="login-google-button"
+            onClick={async () => {
+              if (googleBusy || busy || cooldownActive || !googleChecked) return;
+              if (!googleEnabled) {
+                setGoogleStatus({
+                  tone: TONE.error,
+                  title: "Google sign-in unavailable",
+                  message: "Google sign-in is not configured on the server yet. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URIS in backend/.env.local (and restart the backend).",
+                });
+                return;
+              }
+              setError("");
+              setGoogleStatus(null);
+              setGoogleBusy(true);
+              try {
+                await startGoogleAuth({ mode: "login" });
+                // In Electron the auth window handles completion and reloads main window.
+                if (typeof window !== "undefined" && window.desktopAPI?.isElectron) {
+                  setGoogleBusy(false);
+                }
+              } catch (err) {
+                setGoogleBusy(false);
+                setGoogleStatus({ tone: TONE.error, title: "Google sign-in failed", message: err.message || "Could not start Google sign-in." });
+              }
+            }}
+            disabled={googleBusy || busy || cooldownActive || !googleChecked}
+            aria-busy={googleBusy}
+            title={!googleChecked ? "Checking Google sign-in availability..." : (!googleEnabled ? "Google sign-in is not configured on the server yet" : "Continue with Google")}
+          >
+            <span className="login-google-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">
+                <path d="M21.805 10.023H12v3.955h5.627c-.243 1.27-.974 2.346-2.074 3.067v2.547h3.357c1.965-1.81 3.098-4.477 3.098-7.645 0-.737-.066-1.446-.203-1.924Z" fill="#4285F4"/>
+                <path d="M12 22c2.7 0 4.965-.895 6.62-2.408l-3.357-2.547c-.93.624-2.12.993-3.263.993-2.51 0-4.636-1.694-5.395-3.971H3.14v2.63A10 10 0 0 0 12 22Z" fill="#34A853"/>
+                <path d="M6.605 14.067A6.004 6.004 0 0 1 6.293 12c0-.718.124-1.414.312-2.067V7.303H3.14A10 10 0 0 0 2 12c0 1.614.386 3.14 1.14 4.697l3.465-2.63Z" fill="#FBBC05"/>
+                <path d="M12 5.962c1.468 0 2.787.505 3.824 1.497l2.866-2.866C16.96 2.985 14.695 2 12 2A10 10 0 0 0 3.14 7.303l3.465 2.63C7.364 7.656 9.49 5.962 12 5.962Z" fill="#EA4335"/>
+              </svg>
+            </span>
+            <span>{googleBusy ? "Continuing with Google..." : "Continue with Google"}</span>
           </button>
 
           <div className="login-register-row">
