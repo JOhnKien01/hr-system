@@ -1,6 +1,31 @@
 # Implementation History (Changelog)
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
+
+<!-- =====================================================================
+     ENTRY ANCHOR — the only place in this file where entries are added.
+     Write your new entry on the line directly below this comment block.
+
+     DO NOT: add an entry anywhere else, sort older entries, renumber
+     dates, or rewrite/shorten an entry you did not write.
+
+     MERGE POLICY — this file is the designated conflict point.
+     Every branch inserts at the same line, so when two branches are merged
+     git reports exactly one conflict, here. Resolve it by keeping BOTH
+     entry blocks: newest date first, oldest last, one blank line between
+     blocks, nothing else changed. Never delete or merge away your
+     co-worker's entry to make the merge go away — losing an entry is the
+     only unacceptable outcome. Because nobody edits the middle of this
+     file, other files merge cleanly and the conflict stays predictable.
+     ===================================================================== -->
+
+## 2026-11-17 - Changelog has one entry anchor and a merge policy
+
+- **Module:** docs - `docs/CHANGELOG.md`, `docs/WORKFLOW.md`.
+- **Summary:** New entries are only written directly below the file's ENTRY ANCHOR comment, so two branches add at the same line and git reports one conflict here instead of in the middle of the history. The comment states the resolution rule (keep both blocks, newest date first, one blank line between them, never drop a co-worker's entry) and the don'ts (no re-sorting, no rewriting someone else's entry), and [WORKFLOW.md](WORKFLOW.md) §8 points at the anchor.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** doc-only change; header reviewed after editing.
+
 ## 2026-11-17 - Fix Trash Bin / Archive crash after state lists were paginated
 
 - **Module:** frontend - `frontend/src/api/recordStateApi.js`, `frontend/src/api/contractApi.js`; docs - `PROJECT_KNOWLEDGE.md`.
