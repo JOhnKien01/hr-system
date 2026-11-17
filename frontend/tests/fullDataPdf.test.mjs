@@ -110,7 +110,7 @@ test("the full export prints the personal profile's fields", async () => {
     assert.ok(text.includes(label), `${label} must be printed`);
   }
 
-  assert.ok(text.includes("Dela Cruz Juan Santos"), "the employee's name must be printed");
+  assert.ok(text.includes("Juan Santos Dela Cruz"), "the employee's name must be printed");
   assert.ok(text.includes("Administrative Assistant"), "the position must be printed");
   assert.ok(text.includes("Under investigation"), "the suspension must be printed");
 });

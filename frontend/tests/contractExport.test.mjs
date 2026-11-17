@@ -175,7 +175,7 @@ test("the contract CSV carries the document header and the record's own rows", a
     return row ? row[1] : undefined;
   };
 
-  assert.equal(valueOf("Full Name"), "Reyes Maria Santos");
+  assert.equal(valueOf("Full Name"), "Maria Santos Reyes");
   assert.equal(valueOf("Sex"), "Female");
   assert.equal(valueOf("Date of Birth"), "1990-04-12");
   assert.equal(valueOf("Civil Status"), "Married");
@@ -346,11 +346,11 @@ test("the Full Contract Data workbook is the PDF's document on the letterhead", 
   // in the value column G (the fourth cell of every row).
   const valueOf = (label) => rows.find((row) => row[0] === label)?.[3];
 
-  assert.equal(rows[0][0], "1. Reyes Maria Santos");
+  assert.equal(rows[0][0], "1. Maria Santos Reyes");
   assert.equal(rows[1][0], "PERSONAL INFORMATION");
   assert.ok(rows.some((row) => row[0] === "CONTRACT INFORMATION"));
 
-  assert.equal(valueOf("Full Name"), "Reyes Maria Santos");
+  assert.equal(valueOf("Full Name"), "Maria Santos Reyes");
   assert.equal(valueOf("Sex"), "Female");
   assert.equal(valueOf("Date of Birth"), "1990-04-12");
   assert.equal(valueOf("Civil Status"), "Married");

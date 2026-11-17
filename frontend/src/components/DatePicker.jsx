@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+﻿import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronUp, ChevronDown, CalendarDays, AlertCircle, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { lightSurfaceClass } from "../utils/lightSurface";
@@ -100,7 +100,7 @@ function parseDate(value) {
     }
 
     /*
-     * YYYY-MM-DD (date-only) or an ISO timestamp — take the calendar date
+     * YYYY-MM-DD (date-only) or an ISO timestamp â€” take the calendar date
      * exactly as stored. Parsing "1990-03-04" with new Date() treats it as
      * UTC midnight, which renders as March 3 in timezones west of UTC and
      * would save the wrong day.
@@ -544,11 +544,11 @@ useEffect(() => {
          * Example:
          *
          * January 31
-         *     ↓
+         *     â†“
          * February 1
          *
          * February 1
-         *     ↑
+         *     â†‘
          * January 31
          */
 
@@ -1015,7 +1015,7 @@ useEffect(() => {
                                             type="button"
                                             key={`month-${index}`}
                                             className={
-                                                index === 1
+                                                selectedDate && index === 1
                                                     ? "selected"
                                                     : undefined
                                             }
@@ -1076,7 +1076,7 @@ useEffect(() => {
                                             type="button"
                                             key={`day-${index}`}
                                             className={
-                                                index === 1
+                                                selectedDate && index === 1
                                                     ? "selected"
                                                     : undefined
                                             }
@@ -1140,7 +1140,7 @@ useEffect(() => {
                                             type="button"
                                             key={`year-${index}`}
                                             className={
-                                                index === 1
+                                                selectedDate && index === 1
                                                     ? "selected"
                                                     : undefined
                                             }
