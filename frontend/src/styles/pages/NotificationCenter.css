@@ -27,6 +27,9 @@
 
 .notification-center-page-heading .page-title {
     margin-bottom: 2px;
+    font-size: var(--font-size-page-title);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-tight);
 }
 
 .notification-center-page-heading .page-description {

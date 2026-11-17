@@ -800,7 +800,7 @@
 
 @media (max-width: 480px) {
   .archive-page-title {
-    font-size: 22px;
+    font-size: var(--font-size-page-title);
   }
 
   .archive-tab span:not(.archive-tab-count) {

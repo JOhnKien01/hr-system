@@ -905,12 +905,7 @@ export default function History() {
       <div className="history-page archive-page-shell">
         <div className="history-page-header">
           <div className="history-heading">
-            <p className="history-kicker">Audit &amp; Monitoring Register</p>
             <h1 className="history-page-title">History Logs</h1>
-            <p className="history-page-subtitle">
-              A record of system activities, changes, and user actions in the
-              HRIS.
-            </p>
           </div>
 
           <div className="history-page-actions">

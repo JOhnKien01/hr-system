@@ -34,7 +34,7 @@ export const BULK_RENEWAL_RESULT = {
   SKIPPED: "skipped",
 };
 
-export const DEFAULT_RENEWAL_MONTHS = 12;
+export const DEFAULT_RENEWAL_MONTHS = 6;
 export const MIN_RENEWAL_MONTHS = 1;
 export const MAX_RENEWAL_MONTHS = 60;
 
