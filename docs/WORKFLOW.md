@@ -44,7 +44,7 @@ Anything that changed architecture, schema, routes, config, env vars, or workflo
 Then the mandatory synchronization steps (details in [AGENTS.md](../AGENTS.md) §Documentation maintenance):
 
 - New reusable discovery, decision, known bug, or workaround → prepend to the matching section of [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md).
-- Meaningful completed change → new entry at the top of [CHANGELOG.md](CHANGELOG.md).
+- Meaningful completed change → new entry directly below the `ENTRY ANCHOR` comment at the top of [CHANGELOG.md](CHANGELOG.md). That anchor is the file's only edit point (it is also the designated merge-conflict spot — on conflict keep both entries, newest date first, and never drop a co-worker's entry).
 - If a substantial task used the Handoff section, refresh it (state → recently completed → outstanding issues → relevant files).
 - If nothing needed updating, that conclusion must be justified in the final report, not skipped silently.
 
