@@ -49,14 +49,30 @@ export function initialsOf(name) {
   return (words[0][0] + words[words.length - 1][0]).toUpperCase();
 }
 
+export function effectiveAvatarUrl(account) {
+  if (!account) return "";
+  return (
+    account.customPictureUrl ||
+    account.custom_picture_url ||
+    account.googlePictureUrl ||
+    account.google_picture_url ||
+    account.picture ||
+    ""
+  );
+}
+
 export function useAccountDisplay() {
   const { account } = useAccount();
   const name = displayNameOf(account);
+  const picture = effectiveAvatarUrl(account);
   return {
     name: name || "Account",
     role: roleLabelOf(account),
     email: account?.email || "",
-    picture: account?.picture || "",
+    picture,
+    customPictureUrl: account?.customPictureUrl || account?.custom_picture_url || "",
+    googlePictureUrl: account?.googlePictureUrl || account?.google_picture_url || "",
+    linkedProviders: Array.isArray(account?.linkedProviders) ? account.linkedProviders : [],
     initials: initialsOf(name || account?.email || ""),
   };
 }

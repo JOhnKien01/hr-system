@@ -37,10 +37,8 @@ export default function Navbar() {
     initials: accountInitials,
   } = useAccountDisplay();
 
-  // Same image Account Settings shows: the saved account photo when there is
-  // one, otherwise its default logo. A broken image falls back to initials.
   const [failedAvatarSrc, setFailedAvatarSrc] = useState("");
-  const avatarSrc = accountPicture || dotrLogo;
+  const avatarSrc = accountPicture || "";
   const avatarShowsInitials = !avatarSrc || failedAvatarSrc === avatarSrc;
 
   // =========================================================
@@ -318,9 +316,9 @@ export default function Navbar() {
               aria-haspopup="menu"
             >
 
-              <span className={`profile-av${accountPicture && !avatarShowsInitials ? " profile-av-photo" : ""}`}>
+              <span className={`profile-av${!avatarShowsInitials ? " profile-av-photo" : ""}`}>
                 {avatarShowsInitials ? (
-                  <span className="profile-initials">{accountInitials}</span>
+                  <span className="profile-initials">{accountInitials || "?"}</span>
                 ) : (
                   <img
                     src={avatarSrc}
@@ -363,9 +361,9 @@ export default function Navbar() {
 
                 <div className="profile-dropdown-header">
 
-                  <div className={`profile-dropdown-avatar${accountPicture && !avatarShowsInitials ? " profile-av-photo" : ""}`}>
+                  <div className={`profile-dropdown-avatar${!avatarShowsInitials ? " profile-av-photo" : ""}`}>
                     {avatarShowsInitials ? (
-                      <span className="profile-initials">{accountInitials}</span>
+                      <span className="profile-initials">{accountInitials || "?"}</span>
                     ) : (
                       <img
                         src={avatarSrc}
