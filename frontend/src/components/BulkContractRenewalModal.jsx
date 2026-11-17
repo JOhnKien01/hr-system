@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertTriangle,
   CheckCircle2,
   Loader2,
   MinusCircle,
@@ -11,6 +10,7 @@ import {
 } from "lucide-react";
 
 import ConfirmDialog from "./ConfirmDialog";
+import DatePicker from "./DatePicker";
 import { decideContractRenewal, getContractEmployees } from "../api/contractApi";
 import { formatDisplayDate } from "../utils/date";
 import { formatEmployeeName } from "../utils/display";
@@ -61,7 +61,7 @@ const RESULT_LABEL = {
 };
 
 function showDate(value) {
-  return value ? formatDisplayDate(value) : "—";
+  return value ? formatDisplayDate(value) : "â€”";
 }
 
 export default function BulkContractRenewalModal({ contracts = [], onClose, onProcessed }) {
@@ -334,7 +334,7 @@ export default function BulkContractRenewalModal({ contracts = [], onClose, onPr
               <h2 id="bulk-renewal-title">Bulk Contract Renewal</h2>
               <p className="bulk-renewal-header-subtitle">
                 {rows.length} selected {rows.length === 1 ? "contract" : "contracts"}
-                {stage === "review" && ` · ${reviewSummary.eligible} eligible`}
+                {stage === "review" && ` Â· ${reviewSummary.eligible} eligible`}
               </p>
             </div>
 
@@ -381,17 +381,9 @@ export default function BulkContractRenewalModal({ contracts = [], onClose, onPr
                       />
                     </div>
 
-                    <p className="bulk-renewal-hint">
-                      Dates are calculated per employee, never copied from one row to another.
-                      Existing COS and Job Order renewal rules apply unchanged.
-                    </p>
-
                     <div className="bulk-renewal-chips" aria-label="Review summary">
                       <span className="bulk-renewal-chip is-eligible">
                         <strong>{reviewSummary.eligible}</strong> eligible
-                      </span>
-                      <span className="bulk-renewal-chip is-validation">
-                        <strong>{reviewSummary.validation}</strong> validation
                       </span>
                       <span className="bulk-renewal-chip is-ineligible">
                         <strong>{reviewSummary.ineligible}</strong> not eligible
@@ -426,6 +418,7 @@ export default function BulkContractRenewalModal({ contracts = [], onClose, onPr
                         <tr>
                           <th>#</th>
                           <th>Employee Name</th>
+                          <th>Position Title</th>
                           <th>Employment Type</th>
                           <th>Current Start</th>
                           <th>Current End</th>
@@ -442,45 +435,50 @@ export default function BulkContractRenewalModal({ contracts = [], onClose, onPr
                             <td className="bulk-renewal-name">
                               {formatEmployeeName(row.contract)}
                             </td>
-                            <td>{row.employment_status_name || "—"}</td>
+                            <td className="bulk-renewal-position">
+                              {row.contract?.position && String(row.contract.position).trim()
+                                ? row.contract.position
+                                : "—"}
+                            </td>
+                            <td>{row.employment_status_name || "â€”"}</td>
                             <td>{showDate(row.currentStart)}</td>
                             <td>{showDate(row.currentEnd)}</td>
                             <td>
-                              <input
-                                type="date"
-                                className={`bulk-renewal-date-input${
-                                  validation.fields.contractStart ? " invalid" : ""
-                                }`}
+                              <DatePicker
                                 value={row.contractStart}
-                                aria-label={`Proposed start date for ${formatEmployeeName(row.contract)}`}
                                 onChange={(event) =>
                                   handleDateChange(row.key, "contractStart", event.target.value)
                                 }
+                                placeholder="Proposed start"
+                                forceBelow
+                                error={
+                                  validation.fields.contractStart
+                                    ? "Invalid date"
+                                    : undefined
+                                }
+                                showErrorTooltip={false}
                               />
                             </td>
                             <td>
-                              <input
-                                type="date"
-                                className={`bulk-renewal-date-input${
-                                  validation.fields.contractEnd ? " invalid" : ""
-                                }`}
+                              <DatePicker
                                 value={row.contractEnd}
-                                aria-label={`Proposed end date for ${formatEmployeeName(row.contract)}`}
                                 onChange={(event) =>
                                   handleDateChange(row.key, "contractEnd", event.target.value)
                                 }
+                                placeholder="Proposed end"
+                                forceBelow
+                                error={
+                                  validation.fields.contractEnd
+                                    ? "Invalid date"
+                                    : undefined
+                                }
+                                showErrorTooltip={false}
                               />
                             </td>
                             <td>
                               {validation.status === BULK_RENEWAL_STATUS.ELIGIBLE && (
                                 <span className="bulk-renewal-status is-eligible">
                                   <CheckCircle2 size={13} /> Eligible
-                                </span>
-                              )}
-
-                              {validation.status === BULK_RENEWAL_STATUS.VALIDATION && (
-                                <span className="bulk-renewal-status is-validation">
-                                  <AlertTriangle size={13} /> Validation required
                                 </span>
                               )}
 
@@ -510,11 +508,11 @@ export default function BulkContractRenewalModal({ contracts = [], onClose, onPr
                 <div className="bulk-renewal-progress-head">
                   <Loader2 size={20} className="bulk-renewal-spin" />
                   <div>
-                    <h3>Renewing contracts…</h3>
+                    <h3>Renewing contractsâ€¦</h3>
                     <p aria-live="polite">
                       {progress.current
                         ? `Processing ${progress.current}`
-                        : "Finishing up…"}
+                        : "Finishing upâ€¦"}
                     </p>
                   </div>
                 </div>
@@ -609,7 +607,7 @@ export default function BulkContractRenewalModal({ contracts = [], onClose, onPr
                               <td className="bulk-renewal-name">
                                 {formatEmployeeName(row.contract)}
                               </td>
-                              <td>{row.employment_status_name || "—"}</td>
+                              <td>{row.employment_status_name || "â€”"}</td>
                               <td>
                                 <span
                                   className={`bulk-renewal-status${
@@ -629,17 +627,17 @@ export default function BulkContractRenewalModal({ contracts = [], onClose, onPr
                                   {status === BULK_RENEWAL_RESULT.SKIPPED && (
                                     <MinusCircle size={13} />
                                   )}
-                                  {RESULT_LABEL[status] || "—"}
+                                  {RESULT_LABEL[status] || "â€”"}
                                 </span>
                               </td>
                               <td>{showDate(row.currentEnd)}</td>
                               <td>
                                 {status === BULK_RENEWAL_RESULT.SUCCESS
                                   ? showDate(row.contractEnd)
-                                  : "—"}
+                                  : "â€”"}
                               </td>
                               <td className="bulk-renewal-remark">
-                                {row.result?.remark || "—"}
+                                {row.result?.remark || "â€”"}
                               </td>
                             </tr>
                           );
@@ -655,7 +653,7 @@ export default function BulkContractRenewalModal({ contracts = [], onClose, onPr
           <div className="manage-contract-footer">
             {stage === "processing" ? (
               <button type="button" className="manage-contract-cancel" disabled>
-                Processing…
+                Processingâ€¦
               </button>
             ) : (
               <>
