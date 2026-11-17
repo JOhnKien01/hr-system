@@ -1,14 +1,14 @@
-import { apiFetch } from "../utils/logger";
+﻿import { apiFetch } from "../utils/logger";
 import { getActorEmail } from "./historyApi";
 import API_URL from "./apiBase.js";
 
-// Account Settings API — prepared for the future backend endpoints:
+// Account Settings API â€” prepared for the future backend endpoints:
 //   GET  /api/auth/me                 -> current account profile
 //   POST /api/account/update-profile  -> { currentPassword, ...fields } -> saved profile
 // The server must verify currentPassword before saving. Until those endpoints
 // exist, the page falls back to a local profile cache so the full UI flow
 // (read-only -> edit -> password confirm -> save) remains usable. The local
-// fallback is NOT real security — password verification only happens server-side.
+// fallback is NOT real security â€” password verification only happens server-side.
 const ME_URL = `${API_URL}/auth/me`;
 const UPDATE_URL = `${API_URL}/account/update-profile`;
 const CHANGE_PASSWORD_URL = `${API_URL}/account/change-password`;
@@ -35,21 +35,34 @@ function authHeaders() {
 // The live /auth/me endpoint returns { id, email, name, picture, role } -
 // those are mapped here too, so the header can show the real name, role and
 // photo instead of a placeholder.
+function hasOwn(source, key) {
+  return Object.prototype.hasOwnProperty.call(source, key);
+}
+
+function pickNameField(source, camelKey, snakeKey, fallback = "") {
+  if (hasOwn(source, camelKey)) return source[camelKey] ?? "";
+  if (hasOwn(source, snakeKey)) return source[snakeKey] ?? "";
+  return fallback;
+}
+
 function normalizeAccount(raw) {
   const source = raw || {};
   const fullName = source.fullName ?? source.name ?? "";
   const parts = String(fullName).trim().split(/\s+/).filter(Boolean);
   return {
-    firstName: source.firstName ?? source.first_name ?? parts[0] ?? "",
-    middleName: source.middleName ?? source.middle_name ?? (parts.length > 2 ? parts.slice(1, -1).join(" ") : ""),
-    lastName: source.lastName ?? source.last_name ?? (parts.length > 1 ? parts[parts.length - 1] : ""),
-    userName: source.userName ?? source.username ?? "",
+    firstName: pickNameField(source, "firstName", "first_name", parts[0] ?? ""),
+    middleName: pickNameField(source, "middleName", "middle_name", parts.length > 2 ? parts.slice(1, -1).join(" ") : ""),
+    lastName: pickNameField(source, "lastName", "last_name", parts.length > 1 ? parts[parts.length - 1] : ""),
+    userName: pickNameField(source, "userName", "username", ""),
     fullName: String(fullName).trim(),
     email: source.email ?? "",
     phone: source.phone ?? source.contactNumber ?? source.contact_number ?? "",
     position: source.position ?? "",
     role: source.role ?? "",
     picture: source.picture ?? source.photoUrl ?? source.photo_url ?? "",
+    customPictureUrl: source.customPictureUrl ?? source.custom_picture_url ?? "",
+    googlePictureUrl: source.googlePictureUrl ?? source.google_picture_url ?? "",
+    linkedProviders: Array.isArray(source.linkedProviders) ? source.linkedProviders : (source.linked_providers || []),
     office: source.office ?? source.officeUnit ?? source.office_unit ?? "",
   };
 }
@@ -67,7 +80,7 @@ function writeLocalProfile(profile) {
   try {
     localStorage.setItem(LOCAL_PROFILE_KEY, JSON.stringify(profile));
   } catch {
-    /* storage unavailable — profile stays in memory only */
+    /* storage unavailable â€” profile stays in memory only */
   }
 }
 
@@ -77,7 +90,7 @@ function isBackendUnavailable(response, error) {
   return response.status === 404 || response.status === 501;
 }
 
-// The account email IS the sign-in email — one identity, so Account Settings
+// The account email IS the sign-in email â€” one identity, so Account Settings
 // can never drift from the actor recorded in the audit trail. Only overrides
 // when someone has actually signed in; otherwise the stored value stands.
 function withActorEmail(account) {
@@ -85,7 +98,7 @@ function withActorEmail(account) {
   return email ? { ...account, email } : account;
 }
 
-// Session-verified account. The httpOnly cookie is the credential — no token
+// Session-verified account. The httpOnly cookie is the credential â€” no token
 // header needed or trusted.
 // Preferences (theme etc.) - persisted per-user in the database.
 export async function getPreferences() {
@@ -181,7 +194,7 @@ export async function updateAccount(payload) {
   }
 
   // Local fallback: password was captured for the future endpoint but cannot
-  // be verified here — never persisted, never logged. The login email is
+  // be verified here â€” never persisted, never logged. The login email is
   // re-derived from the sign-in identity so the cache can never move it.
   const saved = withActorEmail({ ...profile });
   writeLocalProfile(saved);
@@ -202,23 +215,57 @@ export async function changePassword({ currentPassword, newPassword }) {
       body: JSON.stringify({ currentPassword, newPassword }),
     });
     if (response.ok) {
-      const data = await response.json();
-      return data;
-    }
-    if (response.status === 401) {
-      const data = await response.json().catch(() => ({}));
-      const err = new Error(data.error || data.message || "Current password is incorrect or session expired.");
-      err.code = "auth_error";
-      throw err;
+      return response.json();
     }
     const data = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      const err = new Error(data.error || data.message || "Current password is incorrect or session expired.");
+      err.code = "auth_error";
+      err.status = response.status;
+      throw err;
+    }
     const err = new Error(data.error || data.message || `Password change failed (${response.status}).`);
     err.code = "api_error";
     err.status = response.status;
     throw err;
   } catch (err) {
-    if (err.code === "missing_endpoint") throw err;
-    if (err.code === "auth_error") throw err;
+    if (err instanceof Error && err.code) throw err;
     throw err;
   }
 }
+
+export async function getLinkedProviders() {
+  if (!API_URL) return { providers: [] };
+  const response = await apiFetch(`${API_URL}/account/linked-providers`, { credentials: "include" });
+  if (!response.ok) throw new Error("Could not load linked accounts.");
+  return response.json();
+}
+
+export async function unlinkGoogleAccount(currentPassword) {
+  if (!API_URL) throw new Error("API URL is not configured.");
+  const response = await apiFetch(`${API_URL}/account/unlink-google`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ currentPassword }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const err = new Error(data.error || data.message || "Could not unlink Google account.");
+    err.status = response.status;
+    throw err;
+  }
+  return data;
+}
+
+export async function removeCustomProfilePicture() {
+  if (!API_URL) throw new Error("API URL is not configured.");
+  const response = await apiFetch(`${API_URL}/account/custom-picture/remove`, {
+    method: "POST",
+    credentials: "include",
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || data.message || "Could not remove custom profile picture.");
+  return data;
+}
+
