@@ -382,7 +382,7 @@
     }
 
     .contract-service-page-title {
-        font-size: 22px;
+        font-size: var(--font-size-page-title);
     }
 
     .contract-service-total-number {

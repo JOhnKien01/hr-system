@@ -82,7 +82,7 @@
 }
 
 .verify-title {
-    font-size: 20px;
+    font-size: var(--font-size-page-title);
     font-weight: 600;
     color: var(--text-primary) !important;
     text-align: center;
@@ -311,7 +311,7 @@
     }
 
     .verify-title {
-        font-size: 18px;
+        font-size: var(--font-size-page-title);
     }
 
     .verify-pin {

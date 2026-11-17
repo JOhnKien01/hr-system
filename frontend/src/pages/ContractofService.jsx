@@ -10,6 +10,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
 import BulkContractRenewalModal from "../components/BulkContractRenewalModal";
 import LoadStateMessage from "../components/LoadStateMessage";
+import PageLoader from "../components/PageLoader";
 import SortDropdown from "../components/SortDropdown";
 import ExportMenu from "../components/ExportMenu";
 import ExportPreviewModal from "../components/ExportPreviewModal";
@@ -923,7 +924,9 @@ export default function ContractOfService() {
             CONTRACT SERVICE TABLE
         ================================================= */}
 
-        {error ? (
+        {loading ? (
+          <PageLoader message="Loading Contract of Service records..." />
+        ) : error ? (
           <LoadStateMessage
             variant="error"
             title="Couldn't load contract records"
