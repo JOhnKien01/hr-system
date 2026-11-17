@@ -1341,6 +1341,18 @@ export default function EmployeesPage() {
     count: employeeStats.byStatus[option.employment_status_name] || 0,
   }));
 
+  // Whitelist for the Employment Status stats row only. New statuses stay
+  // hidden until added here; toolbar filters and badges use the full list.
+  const VISIBLE_STATUS_STATS = [
+    "permanent",
+    "presidential appointment",
+    "temporary",
+  ];
+
+  const visibleStatusStats = statusStats.filter((stat) =>
+    VISIBLE_STATUS_STATS.includes(stat.label?.trim().toLowerCase()),
+  );
+
   // ==========================================
   // EMPLOYEE ADDED
   // ==========================================
@@ -1409,14 +1421,14 @@ export default function EmployeesPage() {
               type="button"
               className={
                 "stat-chip stat-chip-male" +
-                (sex === "Male" ? " stat-chip-active" : "")
+                (sex.includes("Male") ? " stat-chip-active" : "")
               }
               title={
-                sex === "Male"
+                sex.includes("Male")
                   ? "Click to remove Male filter"
                   : "Filter by Male"
               }
-              onClick={() => setSex(sex === "Male" ? "" : "Male")}
+              onClick={() => setSex(sex.includes("Male") ? [] : ["Male"])}
             >
               <span className="stat-chip-label">Male</span>
               <span className="stat-chip-value">
@@ -1428,14 +1440,14 @@ export default function EmployeesPage() {
               type="button"
               className={
                 "stat-chip stat-chip-female" +
-                (sex === "Female" ? " stat-chip-active" : "")
+                (sex.includes("Female") ? " stat-chip-active" : "")
               }
               title={
-                sex === "Female"
+                sex.includes("Female")
                   ? "Click to remove Female filter"
                   : "Filter by Female"
               }
-              onClick={() => setSex(sex === "Female" ? "" : "Female")}
+              onClick={() => setSex(sex.includes("Female") ? [] : ["Female"])}
             >
               <span className="stat-chip-label">Female</span>
               <span className="stat-chip-value">
@@ -1443,27 +1455,28 @@ export default function EmployeesPage() {
               </span>
             </button>
 
-            {statusStats.map((stat) => (
-              <button
-                type="button"
-                className={
-                  "stat-chip stat-chip-status" +
-                  (status === stat.label ? " stat-chip-active" : "")
-                }
-                key={stat.label}
-                title={
-                  status === stat.label
-                    ? `Click to remove ${stat.label} filter`
-                    : `Filter by ${stat.label}`
-                }
-                onClick={() =>
-                  setStatus(status === stat.label ? "" : stat.label)
-                }
-              >
-                <span className="stat-chip-label">{cleanDisplayLabel(stat.label)}</span>
-                <span className="stat-chip-value">{stat.count}</span>
-              </button>
-            ))}
+            {visibleStatusStats.map((stat) => {
+              const isActive = status.includes(stat.label);
+              return (
+                <button
+                  type="button"
+                  className={
+                    "stat-chip stat-chip-status" +
+                    (isActive ? " stat-chip-active" : "")
+                  }
+                  key={stat.label}
+                  title={
+                    isActive
+                      ? `Click to remove ${stat.label} filter`
+                      : `Filter by ${stat.label}`
+                  }
+                  onClick={() => setStatus(isActive ? [] : [stat.label])}
+                >
+                  <span className="stat-chip-label">{cleanDisplayLabel(stat.label)}</span>
+                  <span className="stat-chip-value">{stat.count}</span>
+                </button>
+              );
+            })}
 
             {/* ====================================
               MAIN SORT CONTROL — far right of the stats row.
