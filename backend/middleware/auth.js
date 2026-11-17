@@ -165,7 +165,13 @@ function createVerificationPin() {
 // Wrap passport's res.logIn (session establishment) so route handlers can await it.
 function establishSession(req, res, user) {
   return new Promise((resolve, reject) => {
-    req.logIn(user, (err) => (err ? reject(err) : resolve()));
+    // Regenerate the session before logIn so a session id issued on an
+    // unauthenticated page (Google OAuth start, etc.) cannot be fixed onto
+    // the now-authenticated session (session-fixation hardening, audit #42).
+    req.session.regenerate((err) => {
+      if (err) return reject(err);
+      req.logIn(user, (err2) => (err2 ? reject(err2) : resolve()));
+    });
   });
 }
 
@@ -1044,7 +1050,20 @@ router.get('/google', googleAuthLimiter, async (req, res) => {
     userId: mode === 'link' ? req.user.id : null,
     returnTo: returnTo.startsWith('/') ? returnTo : '',
   });
-  req.session.googleOAuth = stateRecord;
+  if (!req.session.googleOAuth || typeof req.session.googleOAuth !== 'object') {
+    req.session.googleOAuth = {};
+  }
+  req.session.googleOAuth[stateRecord.state] = stateRecord;
+  // Keep the map bounded: prune expired entries, then cap to the newest 5.
+  const now = Date.now();
+  for (const key of Object.keys(req.session.googleOAuth)) {
+    const rec = req.session.googleOAuth[key];
+    if (!rec || Number(rec.expiresAt) <= now) delete req.session.googleOAuth[key];
+  }
+  const remaining = Object.keys(req.session.googleOAuth);
+  if (remaining.length > 5) {
+    remaining.slice(0, remaining.length - 5).forEach((key) => delete req.session.googleOAuth[key]);
+  }
 
   try {
     const url = buildGoogleAuthUrl({
@@ -1055,6 +1074,7 @@ router.get('/google', googleAuthLimiter, async (req, res) => {
     });
     return res.redirect(url);
   } catch (err) {
+    if (req.session?.googleOAuth) delete req.session.googleOAuth[stateRecord.state];
     log.error('google_start_failed', { error: err.message });
     return res.redirect(safeFrontendRedirect(req, mode === 'link' ? '/settings/profile-settings?google=start_failed' : '/?google=start_failed'));
   }
@@ -1065,7 +1085,7 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
   const state = String(req.query.state || '');
   const code = String(req.query.code || '');
   const oauthError = String(req.query.error || '');
-  const saved = req.session?.googleOAuth;
+  const saved = req.session?.googleOAuth?.[state] || null;
   const mode = saved?.mode === 'link' ? 'link' : 'login';
   const failPath = mode === 'link' ? '/settings/profile-settings' : '/';
   // Post-auth redirects return to the allow-listed redirect URI's own origin, so
@@ -1076,7 +1096,7 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
   }
 
   const redirectFail = (key, extra = '') => {
-    delete req.session.googleOAuth;
+    if (req.session?.googleOAuth && state) delete req.session.googleOAuth[state];
     const params = new URLSearchParams({ google: key });
     if (extra) params.set('detail', extra);
     return res.redirect(safeFrontendRedirect(req, `${failPath}?${params.toString()}`, redirectBase));
@@ -1091,7 +1111,7 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
   if (!code) return redirectFail('missing_code');
   if (!isAllowedRedirectUri(saved.redirectUri)) return redirectFail('invalid_redirect');
 
-  delete req.session.googleOAuth;
+  if (req.session?.googleOAuth && state) delete req.session.googleOAuth[state];
 
   try {
     const tokens = await exchangeCodeForTokens({ code, redirectUri: saved.redirectUri });
@@ -1123,7 +1143,7 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
       }
       user = await findUserById(linked.user_id);
       if (user) {
-        await upsertGoogleLinkForUser(user.id, profile, { preferGoogleNames: true });
+        await upsertGoogleLinkForUser(user.id, profile, { preferGoogleNames: false });
         // Update google picture on subsequent auth without overwriting custom picture.
         user = await findUserById(user.id);
       }
@@ -1133,12 +1153,35 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
         // Do not auto-merge/link by email match.
         return redirectFail('account_exists');
       }
-      user = await createUserFromGoogle(profile);
-      await logSystemEvent({
-        action: 'google_account_created',
-        description: `Account created via Google sign-in (${profile.email}).`,
-        actor: profile.email,
-      });
+      let created = false;
+      try {
+        user = await createUserFromGoogle(profile);
+        created = true;
+      } catch (err) {
+        // Two simultaneous first sign-ins can both pass the existence check
+        // above; the loser hits ER_DUP_ENTRY on users.email. Re-read the
+        // provider link the winner created and continue the normal login path
+        // instead of surfacing a generic failure (audit #44).
+        if (err && err.code === 'ER_DUP_ENTRY') {
+          const raced = await findGoogleProviderLink(profile.sub);
+          if (raced) {
+            user = await findUserById(raced.user_id);
+            if (user) await upsertGoogleLinkForUser(user.id, profile, { preferGoogleNames: false });
+            user = user ? await findUserById(user.id) : null;
+          } else {
+            return redirectFail('account_exists');
+          }
+        } else {
+          throw err;
+        }
+      }
+      if (created && user) {
+        await logSystemEvent({
+          action: 'google_account_created',
+          description: `Account created via Google sign-in (${profile.email}).`,
+          actor: profile.email,
+        });
+      }
     }
 
     if (!user || user.status !== 'active') return redirectFail('account_disabled');

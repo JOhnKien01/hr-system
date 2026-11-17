@@ -2,13 +2,42 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
-## 2026-11-17 — Sidebar toggle shortcut changed to Ctrl+X
+﻿## 2026-11-17 - Electron Google auth window: finish on google= status redirects (#40)
 
-- **Module:** frontend — `frontend/src/components/Sidebar.jsx`.
-- **Summary:** Sidebar expand/collapse no longer toggles on plain Tab; it now toggles on Ctrl+X (Windows/Linux) in non-editable contexts, with `aria-keyshortcuts` and the toggle button's `<kbd>` hint updated to match. Tab returns to normal focus navigation.
-- **Files:** `frontend/src/components/Sidebar.jsx`.
+- **Module:** desktop - `desktop/main.js` (`maybeFinish`).
+- **Summary:** Completion detection now also finishes when a redirect carries a `google=` status query param, so a packaged build whose frontend is served from a custom scheme or loopback origin can still complete Google sign-in even when its origin isn't in the dev allow-list. Combined with the earlier config-driven `doneOrigins`, this covers the detection side; a fully packaged build still needs a registered redirect URI pointing at a reachable frontend origin before release.
 - **Database changes:** none. **Breaking changes:** none.
-﻿## 2026-11-17 - Google OAuth post-auth redirect base from allow-listed redirect URI (#38)
+- **Checks:** `node --check` clean on `desktop/main.js`.
+
+## 2026-11-17 - Electron Google auth window: config-driven origins + friendly JSON errors (#40/#49)
+
+- **Module:** desktop - `desktop/main.js`.
+- **Summary:** The auth window's `doneOrigins` set is now derived from `GOOGLE_REDIRECT_URIS` (plus dev fallbacks and the main-window origin) instead of being hardcoded to `localhost:5173`/`127.0.0.1:5173`. A `did-finish-load` handler now replaces any JSON error body (`{"error":...}`) with a friendly HTML page. Full packaged-build support (config-driven redirect URI + packaged completion detection) remains open (#40).
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --check` clean on `desktop/main.js`.
+
+## 2026-11-17 - Google name-overwrite policy: overwrite only on explicit link (#39)
+
+- **Module:** backend - `backend/middleware/auth.js` (`upsertGoogleLinkForUser` call sites in `/google/callback`).
+- **Summary:** Option (a): explicit link still overwrites profile names with Google values (`preferGoogleNames: true`); subsequent Google sign-ins and the concurrent-race fallback now use `preferGoogleNames: false`, so manually edited names are preserved and only empty fields are filled. New Google-created accounts still get Google names via `createUserFromGoogle`.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --check` clean; module require OK; `sessionGuard` 13/13, `appUrl` 20/20.
+
+## 2026-11-17 - Google OAuth minor fixes (#45/#46/#47/#48)
+
+- **Module:** backend - `backend/routes/accountRoutes.js` (confirm-email-change, unlink-google), `backend/utils/googleOAuth.js` (verifyGoogleIdToken); frontend - `frontend/src/api/authApi.js` (logout, getMe).
+- **Summary:** Syncs `user_auth_providers.provider_email` on login-email change (#45); unlink error text now points at "Forgot password?" (#46); clears the cached profile on sign-out/401 (#47); logs (not silently skips) a missing nonce claim while keeping mismatch fatal (#48).
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --check` clean on changed backend files; frontend `npm test` 370/370 pass.
+
+## 2026-11-17 - Google OAuth hardening: session regeneration + flow map + race handling (#42/#43/#44)
+
+- **Module:** backend - `backend/middleware/auth.js` (`establishSession`, `/google`, `/google/callback`).
+- **Summary:** Regenerates the session before `logIn` on both email and Google login paths (session-fixation hardening, #42). Stores `req.session.googleOAuth` as a state-keyed map (pruned by 10-min TTL, capped to newest 5) instead of a single overwritten record, so concurrent login/link flows no longer clobber each other (#43). Wraps `createUserFromGoogle` in try/catch and re-reads the provider link on `ER_DUP_ENTRY` instead of surfacing a generic failure (#44).
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --check` clean; module require OK; backend `tests/sessionGuard.test.js` 13/13, `tests/appUrl.test.js` 20/20.
+
+## 2026-11-17 - Google OAuth post-auth redirect base from allow-listed redirect URI (#38)
 
 - **Module:** backend - `backend/middleware/auth.js` (`safeFrontendRedirect`, `/google/callback`).
 - **Summary:** Google sign-in/callback post-auth redirects now build their base from the allow-listed `saved.redirectUri` origin (`new URL(...).origin`) via a new `baseOverride` on `safeFrontendRedirect`, falling back to the request-origin base / `APP_BASE_URL`. Closes audit finding #38 (post-auth redirect base derived from request headers/Referer).

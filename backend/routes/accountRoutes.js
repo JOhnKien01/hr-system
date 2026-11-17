@@ -258,6 +258,12 @@ router.get('/confirm-email-change', async (req, res, next) => {
       'UPDATE users SET email = ?, email_verified = 1, updated_at = NOW() WHERE id = ?',
       [pending.new_email, pending.user_id]
     );
+    // Keep the linked provider's stored email in sync so the settings page
+    // does not show a stale Google email until the next Google auth (audit #45).
+    await connection.execute(
+      'UPDATE user_auth_providers SET provider_email = ?, updated_at = NOW() WHERE user_id = ? AND provider = ?',
+      [pending.new_email, pending.user_id, 'google']
+    );
     await connection.execute('DELETE FROM pending_email_changes WHERE user_id = ?', [pending.user_id]);
     await connection.commit();
 
@@ -315,7 +321,7 @@ router.post('/unlink-google', requireSession, async (req, res, next) => {
     const hasPassword = Boolean(req.user.password_hash);
     if (!hasPassword) {
       return res.status(400).json({
-        error: 'Set a password for this account before unlinking Google so you can still sign in.',
+        error: 'Set a password for this account before unlinking Google so you can still sign in. Use "Forgot password?" on the login page to set one first.',
       });
     }
 

@@ -85,6 +85,9 @@ export async function logout() {
   setActor(null);
   // The server session is gone; a cached /me answer must never outlive it.
   meCache = { user: null, at: 0 };
+  // Drop the cached account profile too, so a shared desktop never shows the
+  // previous user's name/avatar after sign-out (audit #47).
+  try { localStorage.removeItem("hris_account_profile"); } catch { /* ignore */ }
 }
 
 // Distinguishes "definitively not signed in" (null, e.g. 401) from "can't
@@ -103,7 +106,12 @@ export async function getMe() {
   if (!API_URL) return null;
   if (meCache.user && Date.now() - meCache.at < ME_CACHE_MS) return meCache.user;
   const response = await fetchWithTimeout(ME_URL, { credentials: "include" });
-  if (!response.ok) return null;
+  if (!response.ok) {
+    if (response.status === 401) {
+      try { localStorage.removeItem("hris_account_profile"); } catch { /* ignore */ }
+    }
+    return null;
+  }
   const user = await response.json();
   meCache = { user, at: Date.now() };
   return user;

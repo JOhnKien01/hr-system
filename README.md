@@ -185,7 +185,6 @@ Application address: frontend at `http://localhost:5173` (matches API origins vi
 *(The former `docs/hrism_diagram.svg` database diagram was removed from the working tree; it remains recoverable from git history.)*
 | [docs/login-email-change-contract.md](docs/login-email-change-contract.md) | Login-email change frontend/backend contract |
 | [AUDIT_REPORT.md](AUDIT_REPORT.md) | End-to-end functional audit (2026-10-08; several findings may predate current fixes — treat as historical) |
-| [docs/superpowers/specs/](docs/superpowers/specs/) | Design specs (e.g. certificate history delete) |
 
 ## Development team
 
