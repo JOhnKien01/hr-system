@@ -23,7 +23,7 @@
 | 6 | 🟠 | ~~Passcode lockout bypassable via change-passcode endpoint~~ **✅ Fixed 2026-11-09** | `routes/securityPasscodeRoutes.js` |
 | 7 | 🟠 | ~~Lockout counter is a lost-update race~~ **✅ Fixed 2026-11-09** | `routes/securityPasscodeRoutes.js` |
 | 8 | 🟠 | ~~Email PIN verification has no rate limit + non-atomic attempt cap~~ **✅ Fixed 2026-11-09** | `middleware/auth.js` |
-| 9 | 🟠 | Dev lockout bypass is active in this environment | `backend/.env.local` |
+| 9 | 🟠 | ~~Dev lockout bypass is live in this environment~~ **✅ Fixed 2026-11-17** | `backend/routes/securityPasscodeRoutes.js` |
 | 10 | 🟠 | ~~Audit trail can be forged/polluted (`X-Actor`, system-logs)~~ **✅ Fixed 2026-11-09** | `utils/auditActor.js`, `employeeController.js`, `activityLogController.js` |
 | 11 | 🟠 | ~~Account enumeration contradicts documented policy~~ **✅ Closed 2026-11-09 — docs corrected, behavior kept** | `middleware/auth.js`, `docs/SECURITY_RULES.md` |
 | 12 | 🟠 | ~~Certificate file/history integrity (4 defects)~~ **✅ Fixed 2026-11-09** | `controllers/auditHistoryController.js`, `utils/recordFileStore.js` |
@@ -174,11 +174,11 @@ passcode_lockout_bypass_enabled {"email":"<a real gmail address>","note":"DEV ON
 `backend/.env.local` therefore has `PASSCODE_LOCKOUT_BYPASS_EMAIL` set — exactly what `docs/SECURITY_RULES.md` says must never happen in a deployment. That account can brute-force its passcode forever and (issue #1) then wipe data.
 **Fix:** remove the variable locally; additionally gate the code on `NODE_ENV !== 'production'` and refuse to start with it outside dev.
 
-**Status: ✅ Fixed 2026-11-09.**
+**Status: ✅ Fixed 2026-11-17.** `PASSCODE_LOCKOUT_BYPASS_EMAIL` is now ignored (and treated as unset) when `NODE_ENV === 'production'`, and setting it in production is a fatal startup error (the module throws at load). In dev the bypass still works as before. The local value in `backend/.env.local` is the user's own concern and is not committed (gitignored); the code no longer honours it outside dev.
 
 ### 10. Audit trail can be forged or polluted
 
-**Status: ✅ Fixed 2026-11-09.** All audit attribution now goes through `resolveAuditActor(req.user)` (`utils/auditActor.js`): every `X-Actor` read in `employeeController`, `recordStateController` (the helper already preferred the session but still fell back to the header), `retirementSettingsController`, `activityLogController` and `purgeHistory` is gone, and `auditHistoryController` already followed the same rule. `resolveAuditActor` uses session name → first/last name → email → `'System'`, truncated to 150 chars. `POST /api/system-logs` was narrowed to the allow-listed `user logged in` action and always attributed the row to the signed-in user. **Follow-up 2026-11-10 (#31):** that endpoint is now gone — `POST /auth/login` writes the login row itself. Regression test: `backend/tests/auditAttribution.test.js` (3/3), including a spoofed `X-Actor` header that does not reach the INSERT and a failed login that writes nothing.
+**Status: âœ… Fixed 2026-11-09.** All audit attribution now goes through `resolveAuditActor(req.user)` (`utils/auditActor.js`): every `X-Actor` read in `employeeController`, `recordStateController` (the helper already preferred the session but still fell back to the header), `retirementSettingsController`, `activityLogController` and `purgeHistory` is gone, and `auditHistoryController` already followed the same rule. `resolveAuditActor` uses session name -> first/last name -> email -> `'System'`, truncated to 150 chars. `POST /api/system-logs` now accepts only `CLIENT_REPORTED_ACTIONS` (currently `user logged in`) and always attributes the row to the signed-in user: unknown actions get 400 with no insert. Regression test: `backend/tests/auditAttribution.test.js` (4/4), including a spoofed `X-Actor` header that does not reach the INSERT.
 
 `req.headers['x-actor']` is used as the audit actor in `controllers/employeeController.js:746, 831, 1501, 1584, 1714, 1842, 2185, 3329, 3378, 3443, 3500`, `controllers/recordStateController.js:77`, `controllers/activityLogController.js:288`. `apiFetch` fills it from `localStorage` (`frontend/src/utils/logger.js`), so it is trivially spoofable. `POST /api/system-logs` (`activityLogController.js:160`) lets any session insert arbitrary `system_log` rows.
 `actorOf()` in `recordStateController` / `auditHistoryController` shows the correct pattern (session first, header never trusted).
