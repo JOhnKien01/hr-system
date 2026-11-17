@@ -2,6 +2,21 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+﻿## 2026-11-17 - Google OAuth post-auth redirect base from allow-listed redirect URI (#38)
+
+- **Module:** backend - `backend/middleware/auth.js` (`safeFrontendRedirect`, `/google/callback`).
+- **Summary:** Google sign-in/callback post-auth redirects now build their base from the allow-listed `saved.redirectUri` origin (`new URL(...).origin`) via a new `baseOverride` on `safeFrontendRedirect`, falling back to the request-origin base / `APP_BASE_URL`. Closes audit finding #38 (post-auth redirect base derived from request headers/Referer).
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --check` clean on the changed module; module require OK; backend `tests/sessionGuard.test.js` 13/13, `tests/appUrl.test.js` 20/20 (auth-adjacent suites). No Google-specific backend tests existed for this path.
+
+## 2026-11-16 - Google Sign-In, linked accounts, and profile picture sync
+
+- **Module:** backend - migrate_google_auth_linked_accounts.js (new), utils/googleOAuth.js, utils/avatar.js, middleware/auth.js, routes/accountRoutes.js, backend package deps, .env.example; frontend - api/authApi.js, api/accountApi.js, pages/LoginPage.jsx, pages/ProfileSetting.jsx, components/Navbar.jsx, components/Sidebar.jsx, context/account.js, styles/pages/login.css, frontend/.env.example; desktop - desktop/main.js, desktop/preload.js; docs - docs/DATABASE_GUIDE.md, docs/CHANGELOG.md.
+- **Summary:** Adds Continue with Google alongside existing email/password + email verification. Backend validates Google ID tokens (signature/issuer/audience/expiry/nonce/state) and handles new verified Google user creation, existing-email conflict without auto-merge (prompt to sign in and link), previously linked sign-in, and unverified-email rejection. Account Settings supports authenticated linking/unlinking (password re-auth for unlink, duplicate/cross-account prevention). Profile pictures follow priority custom > Google > initials app-wide; Google picture syncs on subsequent auth without overwriting custom. Electron uses an in-app auth window and reloads the main session on completion.
+- **Database changes:** migration migrate_google_auth_linked_accounts.js run (idempotent): creates user_auth_providers, adds users.custom_picture_url/users.google_picture_url, backfills legacy google_id, keeps effective users.picture synced. Breaking changes: none intended.
+- **Checks:** migration ran clean; node --check passed for changed backend/desktop JS. End-to-end OAuth requires Google Cloud credentials/redirect URIs/env configuration.
+
+
 ## 2026-11-16 — Dashboard loading skeleton matches Organizational Overview
 
 - **Module:** frontend — `frontend/src/components/DashboardLoader.jsx`, `frontend/src/styles/components/DashboardLoader.css`.
