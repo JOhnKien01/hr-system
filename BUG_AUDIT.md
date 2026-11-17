@@ -52,7 +52,11 @@
 | 42 | 🟡 | Session not regenerated on Google login (session-fixation hardening) | see §Google Sign-In audit |
 | 43 | 🟡 | Only one OAuth flow per session (state overwrite) | see §Google Sign-In audit |
 | 44 | 🟡 | New-Google-user creation race answers a generic failure | see §Google Sign-In audit |
-| 45–49 | 🟢 | Google OAuth hardening/hygiene items | see §Google Sign-In audit |
+| 45 | 🟢 | ~~Stale `provider_email` after a login-email change~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
+| 46 | 🟢 | ~~Password-less Google accounts: unlink guidance~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
+| 47 | 🟢 | ~~localStorage profile cache survives sign-out~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
+| 48 | 🟢 | ~~Nonce check is conditional~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
+| 49 | 🟢 | Backend JSON errors render raw inside the Electron auth window | see §Google Sign-In audit |
 
 ---
 
@@ -430,19 +434,19 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 
 ### 45. 🟢 Stale `provider_email` after a login-email change
 
-**Status: Open.**
+**Status: ✅ Fixed 2026-11-17.** `confirm-email-change` now also updates `user_auth_providers.provider_email` for the Google link inside the same transaction, so the settings page shows the new email immediately.
 
 `confirm-email-change` updates `users.email` but not `user_auth_providers.provider_email`; the settings page shows the old Google email until the next Google auth refreshes it. Display-only (link resolution is by `provider_user_id`).
 
 ### 46. 🟢 Password-less Google accounts: unlink guidance
 
-**Status: Open.**
+**Status: ✅ Fixed 2026-11-17.** The 400 error text now points the user at "Forgot password?" on the login page to set a password first.
 
 Unlinking requires a password; a Google-created account has `password_hash = NULL` and its only path to set one is the forgot-password email flow. The 400 error text ("Set a password for this account before unlinking") is accurate but doesn't tell the user how; consider pointing at forgot-password.
 
 ### 47. 🟢 localStorage profile cache survives sign-out
 
-**Status: Open.**
+**Status: ✅ Fixed 2026-11-17.** `logout()` now removes `hris_account_profile` from localStorage, and `getMe()` clears it on 401, so a shared desktop never shows the previous account's name/avatar.
 
 `frontend/src/api/accountApi.js` caches the account (`hris_account_profile`) and never clears it on logout; on a shared desktop the next user can briefly see the previous account's name/avatar before `/auth/me` responds.
 
@@ -450,7 +454,7 @@ Unlinking requires a password; a Google-created account has `password_hash = NUL
 
 ### 48. 🟢 Nonce check is conditional
 
-**Status: Open.**
+**Status: ✅ Fixed 2026-11-17.** `verifyGoogleIdToken` now logs a warning when a nonce was sent but the ID token lacks a `nonce` claim, while a present-but-mismatched nonce still throws (fatal).
 
 `verifyGoogleIdToken` skips the nonce comparison if the ID token lacks a `nonce` claim (`if (nonce && payload.nonce && ...)`). We always send `nonce`, and the code-flow replay surface is small, but a missing claim should at least be logged; a mismatch should stay fatal.
 
