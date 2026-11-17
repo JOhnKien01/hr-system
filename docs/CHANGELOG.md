@@ -2,7 +2,14 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
-﻿## 2026-11-17 - Google OAuth hardening: session regeneration + flow map + race handling (#42/#43/#44)
+﻿## 2026-11-17 - Google OAuth minor fixes (#45/#46/#47/#48)
+
+- **Module:** backend - `backend/routes/accountRoutes.js` (confirm-email-change, unlink-google), `backend/utils/googleOAuth.js` (verifyGoogleIdToken); frontend - `frontend/src/api/authApi.js` (logout, getMe).
+- **Summary:** Syncs `user_auth_providers.provider_email` on login-email change (#45); unlink error text now points at "Forgot password?" (#46); clears the cached profile on sign-out/401 (#47); logs (not silently skips) a missing nonce claim while keeping mismatch fatal (#48).
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --check` clean on changed backend files; frontend `npm test` 370/370 pass.
+
+## 2026-11-17 - Google OAuth hardening: session regeneration + flow map + race handling (#42/#43/#44)
 
 - **Module:** backend - `backend/middleware/auth.js` (`establishSession`, `/google`, `/google/callback`).
 - **Summary:** Regenerates the session before `logIn` on both email and Google login paths (session-fixation hardening, #42). Stores `req.session.googleOAuth` as a state-keyed map (pruned by 10-min TTL, capped to newest 5) instead of a single overwritten record, so concurrent login/link flows no longer clobber each other (#43). Wraps `createUserFromGoogle` in try/catch and re-reads the provider link on `ER_DUP_ENTRY` instead of surfacing a generic failure (#44).
