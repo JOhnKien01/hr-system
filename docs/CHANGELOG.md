@@ -1,8 +1,14 @@
 # Implementation History (Changelog)
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
+## 2026-11-17 - Fix Trash Bin / Archive crash after state lists were paginated
 
-﻿## 2026-11-17 - Electron Google auth window: finish on google= status redirects (#40)
+- **Module:** frontend - `frontend/src/api/recordStateApi.js`, `frontend/src/api/contractApi.js`; docs - `PROJECT_KNOWLEDGE.md`.
+- **Summary:** `GET /employees/state/{archived,trash}` and `/employees/state/contracts/{archived,trash}` now return `{ total, limit, offset, data }`, but the API wrappers still returned that object raw, so Trash Bin and Archive called `.filter`/`.map` on a non-array (`TypeError: ...filter is not a function`). The four wrappers now unwrap `data` into the array and attach `total`, matching `getAllEmployees`/`getContractEmployees`, and accept `{ offset, limit }` (default 100, clamped server-side).
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npx eslint src/api/recordStateApi.js src/api/contractApi.js` clean.
+
+## 2026-11-17 - Electron Google auth window: finish on google= status redirects (#40)
 
 - **Module:** desktop - `desktop/main.js` (`maybeFinish`).
 - **Summary:** Completion detection now also finishes when a redirect carries a `google=` status query param, so a packaged build whose frontend is served from a custom scheme or loopback origin can still complete Google sign-in even when its origin isn't in the dev allow-list. Combined with the earlier config-driven `doneOrigins`, this covers the detection side; a fully packaged build still needs a registered redirect URI pointing at a reachable frontend origin before release.

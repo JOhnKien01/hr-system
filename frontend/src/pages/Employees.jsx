@@ -197,6 +197,7 @@ export default function EmployeesPage() {
   });
 
   const [employees, setEmployees] = useState([]);
+  const [dbTotalCount, setDbTotalCount] = useState(0);
 
   const [loading, setLoading] = useState(true);
 
@@ -304,7 +305,11 @@ export default function EmployeesPage() {
       }));
 
       if (!isCancelled()) {
+        employeesWithSuspensions.total = data.total;
         setEmployees(employeesWithSuspensions);
+        if (data.total !== undefined) {
+          setDbTotalCount(data.total);
+        }
       }
     } catch (err) {
       if (!isCancelled() && !silent) {
@@ -853,19 +858,43 @@ export default function EmployeesPage() {
     setVisibleCount((count) => Math.min(Math.max(PAGE_SIZE, count), Math.max(PAGE_SIZE, sortedEmployees.length || PAGE_SIZE)));
   }, [sortedEmployees.length]);
 
-  const visibleEmployees = useMemo(
-    () => sortedEmployees.slice(0, Math.min(visibleCount, sortedEmployees.length)),
-    [sortedEmployees, visibleCount],
-  );
+  // const visibleEmployees = useMemo(
+  //   () => sortedEmployees.slice(0, Math.min(visibleCount, sortedEmployees.length)),
+  //   [sortedEmployees, visibleCount],
+  // );
 
-  const loadMoreEmployees = useCallback(() => {
-    if (loadingMore) return;
-    setVisibleCount((count) => {
-      if (count >= sortedEmployees.length) return count;
-      setLoadingMore(true);
-      return Math.min(count + PAGE_SIZE, sortedEmployees.length);
-    });
-  }, [loadingMore, sortedEmployees.length]);
+  const loadMoreEmployees = useCallback(async () => {
+    if (loadingMore || employees.length >= (dbTotalCount || employees.length)) return;
+    setLoadingMore(true);
+    try {
+      const currentOffset = employees.length;
+      const result = await getAllEmployees({ offset: currentOffset, limit: PAGE_SIZE });
+      const data = result.data || result;
+      const total = result.total || data.length;
+
+      const newEmployeesWithSuspensions = data.map((employee) => ({
+        ...employee,
+        is_currently_suspended: hasCurrentSuspension(employee),
+      }));
+
+      if (total !== undefined) {
+        setDbTotalCount(total);
+      }
+
+      setEmployees((prevEmployees) => {
+        const existingIds = new Set(prevEmployees.map((e) => e.employee_id));
+        const uniqueNew = newEmployeesWithSuspensions.filter((e) => !existingIds.has(e.employee_id));
+        const updatedList = [...prevEmployees, ...uniqueNew];
+        updatedList.total = total;
+        return updatedList;
+      });
+    } catch (err) {
+      console.error("Failed to load more employees:", err);
+      showError("Could not load more employees. Please try again.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, employees.length, dbTotalCount]);
 
   useEffect(() => {
     if (!loadingMore) return;
@@ -1296,7 +1325,7 @@ export default function EmployeesPage() {
   // not the filtered result.
   // ==========================================
 
-  const totalEmployees = employees.length;
+  const totalEmployees = dbTotalCount || employees.total || employees.length;
 
   // ==========================================
   // SEX & STATUS BREAKDOWN
@@ -1548,7 +1577,7 @@ export default function EmployeesPage() {
             ) : (
               <EmployeeTable
                 columns={columns}
-                data={visibleEmployees}
+                data={sortedEmployees}
                 loading={loading}
                 sortConfig={sortConfig}
                 onSort={handleSort}
@@ -1565,7 +1594,7 @@ export default function EmployeesPage() {
                 selectedIds={selectedIds}
                 onToggleSelect={toggleSelect}
                 onToggleSelectAll={toggleSelectAll}
-                hasMore={visibleEmployees.length < sortedEmployees.length}
+                hasMore={employees.length < (dbTotalCount || employees.length)}
                 onLoadMore={loadMoreEmployees}
                 loadingMore={loadingMore}
               />
