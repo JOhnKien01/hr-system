@@ -74,6 +74,9 @@
 
     --text-muted: #5d6b7e;
 
+    /* Initials on the sidebar's light circular avatar. */
+    --avatar-initials: #000000;
+
 
     /* ==========================================
        BORDERS
@@ -247,6 +250,8 @@
     --text-secondary: #2f4c76;
 
     --text-muted: #48628a;
+
+    --avatar-initials: #000000;
 
 
     /* ==========================================
@@ -430,6 +435,8 @@
     --text-secondary: #475569;
 
     --text-muted: #5d6b7e;
+
+    --avatar-initials: #000000;
 
     /* BORDERS */
 
