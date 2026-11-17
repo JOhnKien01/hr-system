@@ -59,7 +59,6 @@ if (rawBypassEmail && process.env.NODE_ENV === 'production') {
 const LOCKOUT_BYPASS_EMAIL = process.env.NODE_ENV === 'production' ? '' : rawBypassEmail;
 if (LOCKOUT_BYPASS_EMAIL) {
   log.warn('passcode_lockout_bypass_enabled', {
-    email: LOCKOUT_BYPASS_EMAIL,
     note: 'DEV ONLY — remove PASSCODE_LOCKOUT_BYPASS_EMAIL before deploying',
   });
 }
@@ -89,6 +88,10 @@ const changeLimiter = makePasscodeLimiter(10);
 // on an already-authenticated session: a tight per-user bucket, and no email
 // link (the user is signed in — the password is the root credential).
 const resetLimiter = makePasscodeLimiter(5);
+// First-time registration has no existing passcode to verify, but it is still
+// a write endpoint an authenticated session can hammer — bound it per user
+// (audit #33).
+const registerPasscodeLimiter = makePasscodeLimiter(10);
 
 // ── Lockout state (helpers: utils/passcodeLockout.js) ──
 
@@ -144,7 +147,7 @@ router.get('/security-passcode', requireSession, async (req, res, next) => {
   }
 });
 
-router.post('/security-passcode', requireSession, async (req, res, next) => {
+router.post('/security-passcode', requireSession, registerPasscodeLimiter, async (req, res, next) => {
   try {
     const reason = invalidPasscodeReason(req.body?.passcode);
     if (reason) return res.status(400).json({ error: reason });

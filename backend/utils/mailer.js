@@ -87,6 +87,9 @@ function sendResetEmail({ to, token, appOrigin }) {
   // network, the link must follow it.
   return refreshLanAddress().then(() => {
     const link = buildResetUrl(token, appOrigin);
+    if (!link) {
+      throw new Error('Unable to build a password-reset link: no trusted frontend origin is configured (set APP_BASE_URL or APP_LAN_ADDRESS).');
+    }
     return sendMail({
       to,
       subject: 'Reset your DOTr HRIS password',

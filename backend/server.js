@@ -29,15 +29,16 @@ const hrMaintenanceService = require('./services/hrMaintenanceService');
 
 const PORT = process.env.PORT;
 
-// Node exits on an unhandled rejection by default, which turns one stray
-// promise into a dead server. Log it and keep serving instead — the route
-// that caused it has already answered (or will answer) on its own.
+// Log unhandled rejections with full context, then exit so the process
+// manager (PM2/systemd) restarts the server instead of silently running
+// in a degraded state (audit #36: 'log and continue' masked real bugs).
 process.on('unhandledRejection', (reason) => {
   const { createLogger } = require('./utils/logger');
   createLogger('process').error('unhandled_rejection', {
     error: reason instanceof Error ? { message: reason.message, stack: reason.stack } : String(reason),
   });
-  console.error('[server] unhandled rejection (logged, server kept running):', reason);
+  console.error('[server] unhandled rejection (logged, exiting):', reason);
+  process.exit(1);
 });
 
 server.listen(PORT, "0.0.0.0", () => {
