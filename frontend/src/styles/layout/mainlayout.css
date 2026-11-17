@@ -32,7 +32,7 @@ body {
     --sidebar-w: 272px;
     --rail-w: 76px;
     --sidebar-gap: 16px;
-    --sidebar-width: calc(var(--sidebar-w) + 2 * var(--sidebar-gap));
+    --sidebar-column-width: calc(var(--sidebar-w) + 2 * var(--sidebar-gap));
     --ease-spring: linear(0, 0.0941 5.6%, 0.2736 11.1%, 0.4548 16.7%, 0.6076 22.2%, 0.7255 27.8%, 0.8119 33.3%, 0.8732 38.9%, 0.9156 44.4%, 0.9444 50%, 0.9636 55.6%, 0.9764 61.1%, 0.9848 66.7%, 0.9902 72.2%, 0.9938 77.8%, 0.996 83.3%, 0.9975 88.9%, 0.9984 94.4%, 1 100%);
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     --dur-press: 100ms;
@@ -42,7 +42,7 @@ body {
     display: grid;
 
     grid-template-columns:
-        var(--sidebar-width)
+        var(--sidebar-column-width)
         minmax(0, 1fr);
 
     grid-template-rows:
@@ -73,27 +73,23 @@ body {
 
 
 /* ===========================
-   EXPANDED SIDEBAR
+   PUSH SIDEBAR LAYOUT
+   Sidebar column width changes; navbar spans full width and stays stationary.
 =========================== */
 
 .layout.sidebar-open {
-    --sidebar-width: calc(var(--sidebar-w) + 2 * var(--sidebar-gap));
+    --sidebar-column-width: calc(var(--sidebar-w) + 2 * var(--sidebar-gap));
 
     grid-template-columns:
-        var(--sidebar-width)
+        var(--sidebar-column-width)
         minmax(0, 1fr);
 }
 
-
-/* ===========================
-   COLLAPSED SIDEBAR
-=========================== */
-
 .layout.sidebar-close {
-    --sidebar-width: calc(var(--rail-w) + 2 * var(--sidebar-gap));
+    --sidebar-column-width: calc(var(--rail-w) + 2 * var(--sidebar-gap));
 
     grid-template-columns:
-        var(--sidebar-width)
+        var(--sidebar-column-width)
         minmax(0, 1fr);
 }
 
@@ -180,32 +176,6 @@ body {
     transition:
         background 0.3s ease,
         color 0.3s ease;
-}
-
-
-/* ===========================
-   CONTENT SCROLLBAR
-=========================== */
-
-.layout-content::-webkit-scrollbar {
-    width: 8px;
-}
-
-
-.layout-content::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-}
-
-
-.layout-content::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-
-    border-radius: 999px;
-}
-
-
-.layout-content::-webkit-scrollbar-thumb:hover {
-    background: var(--scrollbar-thumb-hover);
 }
 
 

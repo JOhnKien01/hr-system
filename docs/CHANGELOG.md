@@ -51,6 +51,12 @@
 - **Database changes:** migration migrate_google_auth_linked_accounts.js run (idempotent): creates user_auth_providers, adds users.custom_picture_url/users.google_picture_url, backfills legacy google_id, keeps effective users.picture synced. Breaking changes: none intended.
 - **Checks:** migration ran clean; node --check passed for changed backend/desktop JS. End-to-end OAuth requires Google Cloud credentials/redirect URIs/env configuration.
 
+## 2026-11-16 — Consistent scrollbar styling
+
+- **Module:** frontend — `frontend/src/styles/global.css`, scrollbar rules across `frontend/src/styles/**`.
+- **Summary:** Set global scrollbar default to the Organizational Unit module style (thin, rounded thumb using `--scrollbar-thumb` / hover, transparent track, Firefox `scrollbar-width`/`scrollbar-color`) and removed inconsistent per-component overrides so scrollable areas inherit it. Preserved intentionally hidden scrollbars for horizontal tab strips/date-picker rollers.
+- **Files:** `frontend/src/styles/global.css` and multiple component/page CSS files.
+- **Database changes:** none. **Breaking changes:** none.
 
 ## 2026-11-16 — Dashboard loading skeleton matches Organizational Overview
 

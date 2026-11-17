@@ -1,5 +1,6 @@
 import { Archive, Check, FileText, RotateCcw, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
 
 import NotSpecified from "./NotSpecified";
 import { formatDisplayDate, formatInstantDate } from "../utils/date";
@@ -43,6 +44,9 @@ export default function ContractServiceTable({
     onToggleSelect,
     onToggleSelectAll,
     today = philippineToday(),
+    hasMore = false,
+    onLoadMore = null,
+    loadingMore = false,
 }) {
     const navigate = useNavigate();
 
@@ -111,6 +115,34 @@ export default function ContractServiceTable({
     };
     const showSelection = true;
     const allVisibleSelected = data.length > 0 && data.every((c) => selectedIds?.has(c.employee_id));
+
+    const tableScrollRef = useRef(null);
+    const loadMoreSentinelRef = useRef(null);
+    const loadingMoreRef = useRef(false);
+
+    useEffect(() => {
+        loadingMoreRef.current = false;
+    }, [data.length, hasMore]);
+
+    useEffect(() => {
+        if (!hasMore || typeof onLoadMore !== "function") return;
+        const root = tableScrollRef.current;
+        const target = loadMoreSentinelRef.current;
+        if (!root || !target || typeof IntersectionObserver === "undefined") return;
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                if (entries.some((entry) => entry.isIntersecting) && !loadingMoreRef.current) {
+                    loadingMoreRef.current = true;
+                    onLoadMore();
+                }
+            },
+            { root, rootMargin: "0px 0px 120px 0px", threshold: 0 },
+        );
+
+        observer.observe(target);
+        return () => observer.disconnect();
+    }, [hasMore, onLoadMore, data.length]);
 
     // Column count for the empty-state cell — mirrors the header above it so
     // it stays right when a column is added or hidden.
@@ -203,7 +235,7 @@ export default function ContractServiceTable({
     return (
         <div className="contract-service-table-wrapper">
 
-            <div className="contract-service-table-scroll">
+            <div className="contract-service-table-scroll" ref={tableScrollRef}>
 
                 <table
                     className={
@@ -562,6 +594,19 @@ export default function ContractServiceTable({
                     </tbody>
 
                 </table>
+
+                {hasMore && typeof onLoadMore === "function" && (
+                    <div ref={loadMoreSentinelRef} className="employees-load-more" aria-live="polite">
+                        {loadingMore ? (
+                            <>
+                                <span className="employees-load-more-spinner" aria-hidden="true"></span>
+                                <span>Loading more employees...</span>
+                            </>
+                        ) : (
+                            <span className="employees-load-more-sentinel" aria-hidden="true"></span>
+                        )}
+                    </div>
+                )}
 
             </div>
 

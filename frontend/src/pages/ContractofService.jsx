@@ -10,6 +10,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";
 import BulkContractRenewalModal from "../components/BulkContractRenewalModal";
 import LoadStateMessage from "../components/LoadStateMessage";
+import PageLoader from "../components/PageLoader";
 import SortDropdown from "../components/SortDropdown";
 import ExportMenu from "../components/ExportMenu";
 import ExportPreviewModal from "../components/ExportPreviewModal";
@@ -506,6 +507,41 @@ export default function ContractOfService() {
     return sortRecords(filteredContracts, sortConfig);
   }, [filteredContracts, sortConfig, dateAdded]);
 
+  const PAGE_SIZE = 10;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+    setLoadingMore(false);
+  }, [search, status, sex, expiration, dateAdded, sortConfig]);
+
+  useEffect(() => {
+    setVisibleCount((count) =>
+      Math.min(Math.max(PAGE_SIZE, count), Math.max(PAGE_SIZE, sortedContracts.length || PAGE_SIZE)),
+    );
+  }, [sortedContracts.length]);
+
+  const visibleContracts = useMemo(
+    () => sortedContracts.slice(0, Math.min(visibleCount, sortedContracts.length)),
+    [sortedContracts, visibleCount],
+  );
+
+  const loadMoreContracts = useCallback(() => {
+    if (loadingMore) return;
+    setVisibleCount((count) => {
+      if (count >= sortedContracts.length) return count;
+      setLoadingMore(true);
+      return Math.min(count + PAGE_SIZE, sortedContracts.length);
+    });
+  }, [loadingMore, sortedContracts.length]);
+
+  useEffect(() => {
+    if (!loadingMore) return;
+    const id = window.requestAnimationFrame(() => setLoadingMore(false));
+    return () => window.cancelAnimationFrame(id);
+  }, [loadingMore, visibleCount]);
+
   // =======================================================
   // SEX OPTIONS
   // =======================================================
@@ -888,7 +924,9 @@ export default function ContractOfService() {
             CONTRACT SERVICE TABLE
         ================================================= */}
 
-        {error ? (
+        {loading ? (
+          <PageLoader message="Loading Contract of Service records..." />
+        ) : error ? (
           <LoadStateMessage
             variant="error"
             title="Couldn't load contract records"
@@ -896,7 +934,7 @@ export default function ContractOfService() {
           />
         ) : (
           <ContractofServiceTable
-            data={sortedContracts}
+            data={visibleContracts}
             sortConfig={sortConfig}
             onSort={handleSort}
             loading={loading}
@@ -912,6 +950,9 @@ export default function ContractOfService() {
             onArchive={handleSingleArchive}
             onDelete={setContractToDelete}
             today={today}
+            hasMore={visibleContracts.length < sortedContracts.length}
+            onLoadMore={loadMoreContracts}
+            loadingMore={loadingMore}
           />
         )}
 

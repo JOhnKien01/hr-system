@@ -121,7 +121,7 @@
 ========================================== */
 
 .not-found-title {
-    font-size: 2rem;
+    font-size: var(--font-size-page-title);
 
     font-weight: 700;
 
@@ -239,7 +239,7 @@
 
     .not-found-title {
 
-        font-size: 1.6rem;
+        font-size: var(--font-size-page-title);
     }
 
 
@@ -313,7 +313,7 @@
 
     .not-found-title {
 
-        font-size: 1.4rem;
+        font-size: var(--font-size-page-title);
 
         line-height: 1.3;
     }

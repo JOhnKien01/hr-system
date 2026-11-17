@@ -88,13 +88,27 @@ export default function Sidebar({ isOpen, onToggle }) {
   const [tip, setTip] = useState({ label: "", y: 0, visible: false });
   const [failedSidebarAvatar, setFailedSidebarAvatar] = useState("");
 
-  // Ctrl+B collapse, matching the toggle's kbd hint.
+  // Ctrl+X toggles sidebar.
   useEffect(() => {
     const onKeyDown = (event) => {
-      if (event.ctrlKey && (event.key === "b" || event.key === "B")) {
-        event.preventDefault();
-        onToggle?.();
-      }
+      if (
+        event.key?.toLowerCase() !== "x" ||
+        !event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey
+      )
+        return;
+      const target = event.target;
+      const tag = target?.tagName?.toLowerCase();
+      const isEditable =
+        target?.isContentEditable ||
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select";
+      if (isEditable) return;
+      event.preventDefault();
+      onToggle?.();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -308,13 +322,12 @@ export default function Sidebar({ isOpen, onToggle }) {
         onClick={onToggle}
         aria-expanded={isOpen}
         aria-label={isOpen ? "Collapse sidebar" : "Expand sidebar"}
-        aria-keyshortcuts="Control+B"
+        aria-keyshortcuts="Control+X"
       >
         <ChevronLeft size={20} strokeWidth={2.5} aria-hidden />
 
         <span className="sb-toggle__tip" aria-hidden>
           {isOpen ? "Collapse" : "Expand"}
-          <kbd>Ctrl B</kbd>
         </span>
       </button>
 

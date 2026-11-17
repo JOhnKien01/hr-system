@@ -1313,6 +1313,7 @@
     padding: 1px 20px;
 
     overflow-x: auto;
+    scrollbar-width: none;
 
     background: var(--bg-secondary);
 
@@ -1321,15 +1322,6 @@
     transition:
         background 0.3s ease,
         border-color 0.3s ease;
-}
-
-.profile-tabs::-webkit-scrollbar {
-    height: 4px;
-}
-
-.profile-tabs::-webkit-scrollbar-thumb {
-    background: var(--border-color);
-    border-radius: 10px;
 }
 
 
