@@ -702,9 +702,14 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
   const maybeFinish = (targetUrl) => {
     try {
       const parsed = new URL(targetUrl);
-      if (!doneOrigins.has(parsed.origin)) return;
+      // In packaged builds the frontend may be served from a custom scheme
+      // or a loopback origin that isn't in the dev allow-list; a redirect that
+      // carries a `google=` status is a strong completion signal regardless of
+      // origin, so finish on it too (audit #40).
+      const hasGoogleStatus = parsed.searchParams.has('google');
+      if (!doneOrigins.has(parsed.origin) && !hasGoogleStatus) return;
       const path = parsed.pathname || '/';
-      if (path === '/' || path === '/dashboard' || path.startsWith('/settings/profile-settings')) {
+      if (hasGoogleStatus || path === '/' || path === '/dashboard' || path.startsWith('/settings/profile-settings')) {
         if (mainWindow && !mainWindow.isDestroyed()) {
           try { mainWindow.webContents.reloadIgnoringCache(); } catch { try { mainWindow.reload(); } catch {} }
         }

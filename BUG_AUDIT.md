@@ -382,7 +382,7 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 
 ### 40. 🟠 Packaged (Electron) Google flow is dev-only in practice
 
-**Status: ✅ Partially fixed 2026-11-17.** The auth window's `doneOrigins` set is now derived from the configured `GOOGLE_REDIRECT_URIS` (plus dev fallbacks and the main window origin) instead of being hardcoded to `localhost:5173`/`127.0.0.1:5173`. A fully packaged build still needs a config-driven redirect URI and a packaged completion-detection path (loopback redirect or explicit finish page) before release.
+**Status: ✅ Partially fixed 2026-11-17 (2).** The auth window's `doneOrigins` set is now derived from the configured `GOOGLE_REDIRECT_URIS` (plus dev fallbacks and the main window origin) instead of being hardcoded to `localhost:5173`/`127.0.0.1:5173`. Completion detection now also finishes when a redirect carries a `google=` status query param, so a packaged build whose frontend is served from a custom scheme or loopback origin can still complete. A fully packaged build still needs a registered redirect URI pointing at a reachable frontend origin (and, for file:// frontends, a loopback/custom-protocol completion path) before release.
 
 **Where:** `desktop/main.js` — auth-window completion detection uses hardcoded origins (`http://localhost:5173` / `127.0.0.1:5173`) plus main-window origin; redirect URIs allowed by `GOOGLE_REDIRECT_URIS` are dev URIs.
 
