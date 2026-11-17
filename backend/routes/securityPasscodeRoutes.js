@@ -46,10 +46,17 @@ const DEFAULT_AUTO_LOCK_MINUTES = 5;
 // DEV ONLY: one account whose passcode attempts never lock out, so the App
 // Lock UI can be tested with wrong passcodes. Off unless the env var is set
 // (it is not set in .env.example beyond the commented template, and must
-// never be set in a deployed environment).
-const LOCKOUT_BYPASS_EMAIL = String(process.env.PASSCODE_LOCKOUT_BYPASS_EMAIL || '')
+// never be set in a deployed environment). Gated on NODE_ENV !== 'production':
+// outside dev the value is ignored, and setting it is a fatal startup error.
+const rawBypassEmail = String(process.env.PASSCODE_LOCKOUT_BYPASS_EMAIL || '')
   .trim()
   .toLowerCase();
+if (rawBypassEmail && process.env.NODE_ENV === 'production') {
+  throw new Error(
+    'PASSCODE_LOCKOUT_BYPASS_EMAIL must not be set when NODE_ENV is "production". Remove it from the environment before starting.'
+  );
+}
+const LOCKOUT_BYPASS_EMAIL = process.env.NODE_ENV === 'production' ? '' : rawBypassEmail;
 if (LOCKOUT_BYPASS_EMAIL) {
   log.warn('passcode_lockout_bypass_enabled', {
     email: LOCKOUT_BYPASS_EMAIL,
