@@ -62,18 +62,34 @@ export function restoreErrorPayload(err, noteWhenConflict = null) {
 
 // ── LISTS ────────────────────────────────────────────────────────────────────
 
+// The state list endpoints are paginated: { total, limit, offset, data }.
+// Callers (Archive / Trash Bin) work with the array, so unwrap it and keep the
+// server's total on the array — same shape getAllEmployees returns.
+function unwrapList(result) {
+  if (result && Array.isArray(result.data)) {
+    const data = result.data;
+    data.total = result.total;
+    return data;
+  }
+  return result;
+}
+
 // GET /employees/state/archived — employees archived for historical reference.
-export async function getArchivedEmployees() {
-  const response = await apiFetch(`${API_URL}/employees/state/archived`);
+export async function getArchivedEmployees({ offset = 0, limit = 100 } = {}) {
+  const response = await apiFetch(
+    `${API_URL}/employees/state/archived?offset=${offset}&limit=${limit}`,
+  );
   if (!response.ok) throw await extractError(response);
-  return response.json();
+  return unwrapList(await response.json());
 }
 
 // GET /employees/state/trash — employees waiting in the Trash Bin.
-export async function getTrashedEmployees() {
-  const response = await apiFetch(`${API_URL}/employees/state/trash`);
+export async function getTrashedEmployees({ offset = 0, limit = 100 } = {}) {
+  const response = await apiFetch(
+    `${API_URL}/employees/state/trash?offset=${offset}&limit=${limit}`,
+  );
   if (!response.ok) throw await extractError(response);
-  return response.json();
+  return unwrapList(await response.json());
 }
 
 // GET /employees/:id/historical — archived/trashed profile metadata, the

@@ -22,10 +22,19 @@ async function extractError(response) {
 // Each row: { employee_id, full_name, first_name, middle_name, last_name, sex,
 // date_of_birth, civil_status, citizenship, tin_id, email, contact_number,
 // employment_status_name, engagement_date, separation_date, separation_cause }
-export async function getContractEmployees() {
-  const response = await apiFetch(`${API_URL}/employees/contract`);
+export async function getContractEmployees({ offset = 0, limit = 100 } = {}) {
+  const response = await apiFetch(`${API_URL}/employees/contract?offset=${offset}&limit=${limit}`);
   if (!response.ok) throw await extractError(response);
-  return response.json();
+  const result = await response.json();
+  // If the result is the new object shape, return the data part
+  // and attach the total as a property to the array for legacy callers if needed,
+  // or return the data and let the page handle it.
+  if (result.data && Array.isArray(result.data)) {
+    const data = result.data;
+    data.total = result.total;
+    return data;
+  }
+  return result;
 }
 
 // ── SINGLE RECORD (profile page) ─────────────────────────────────────────────
@@ -101,18 +110,34 @@ export async function updateContractServiceRecord(employeeId, recordId, data) {
   return response.json();
 }
 
+// The state list endpoints are paginated: { total, limit, offset, data }.
+// Callers (Archive / Trash Bin) work with the array, so unwrap it and keep the
+// server's total on the array — same shape getContractEmployees returns.
+function unwrapList(result) {
+  if (result && Array.isArray(result.data)) {
+    const data = result.data;
+    data.total = result.total;
+    return data;
+  }
+  return result;
+}
+
 // GET /employees/state/contracts/archived — archived contracts (Archive tab).
-export async function getArchivedContracts() {
-  const response = await apiFetch(`${API_URL}/employees/state/contracts/archived`);
+export async function getArchivedContracts({ offset = 0, limit = 100 } = {}) {
+  const response = await apiFetch(
+    `${API_URL}/employees/state/contracts/archived?offset=${offset}&limit=${limit}`,
+  );
   if (!response.ok) throw await extractError(response);
-  return response.json();
+  return unwrapList(await response.json());
 }
 
 // GET /employees/state/contracts/trash — trashed contracts (Trash Bin tab).
-export async function getTrashedContracts() {
-  const response = await apiFetch(`${API_URL}/employees/state/contracts/trash`);
+export async function getTrashedContracts({ offset = 0, limit = 100 } = {}) {
+  const response = await apiFetch(
+    `${API_URL}/employees/state/contracts/trash?offset=${offset}&limit=${limit}`,
+  );
   if (!response.ok) throw await extractError(response);
-  return response.json();
+  return unwrapList(await response.json());
 }
 
 // NOTE: creating a contract goes through employeeApi.createEmployee (the same
