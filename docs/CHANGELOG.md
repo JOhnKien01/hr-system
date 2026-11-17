@@ -2,7 +2,14 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
-﻿## 2026-11-17 - Google OAuth minor fixes (#45/#46/#47/#48)
+﻿## 2026-11-17 - Electron Google auth window: config-driven origins + friendly JSON errors (#40/#49)
+
+- **Module:** desktop - `desktop/main.js`.
+- **Summary:** The auth window's `doneOrigins` set is now derived from `GOOGLE_REDIRECT_URIS` (plus dev fallbacks and the main-window origin) instead of being hardcoded to `localhost:5173`/`127.0.0.1:5173`. A `did-finish-load` handler now replaces any JSON error body (`{"error":...}`) with a friendly HTML page. Full packaged-build support (config-driven redirect URI + packaged completion detection) remains open (#40).
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --check` clean on `desktop/main.js`.
+
+## 2026-11-17 - Google OAuth minor fixes (#45/#46/#47/#48)
 
 - **Module:** backend - `backend/routes/accountRoutes.js` (confirm-email-change, unlink-google), `backend/utils/googleOAuth.js` (verifyGoogleIdToken); frontend - `frontend/src/api/authApi.js` (logout, getMe).
 - **Summary:** Syncs `user_auth_providers.provider_email` on login-email change (#45); unlink error text now points at "Forgot password?" (#46); clears the cached profile on sign-out/401 (#47); logs (not silently skips) a missing nonce claim while keeping mismatch fatal (#48).
