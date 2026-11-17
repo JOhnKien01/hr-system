@@ -52,10 +52,6 @@
 - 🟡 One live contract contact still has a legacy 9-character mobile number; the new contract mobile rule rejects it when the contact box is saved. Correct it through a single-field edit.
 - 🟡 Dead code: `backend/controllers/authsController.js`, unrouted `deleteSuspension` export; scratch files (`frontend/tests/tmp_*`, `src/App.jsx.bak`, `backend/schema_tmp.js`, `server.log`, root `lint-out.txt`).
 
-## Known blockers
-
-- None reported. Backend integration tests and e2e auth tests need a configured `backend/.env.local` database + running server.
-
 ## Relevant files for next work
 
 - Schema additions → new idempotent `backend/migrate_*.js` in the established pattern.
