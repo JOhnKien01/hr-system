@@ -5,6 +5,7 @@ const { PlantillaConflictError, findPlantillaOccupant, plantillaConflictMessage 
 const { LATEST_CSR_JOIN } = require('../utils/contractServiceRecord');
 const { resolveAuditActor } = require('../utils/auditActor');
 const { ensureLeaveAccounts } = require('../utils/leaveLedger');
+const { parsePagination } = require('../utils/pagination');
 
 const log = createLogger('employee');
 
@@ -447,18 +448,34 @@ exports.getAllEmployees = async (req, res) => {
   try {
     // The Employees page shows OFFICIAL personnel exclusively — contract
     // workers have their own page and must never appear here.
+    const { limit, offset } = parsePagination(req.query);
     const [rows] = await pool.query(
       `${employeeQuery}
        WHERE oe.official_employment_id IS NOT NULL
          AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
-       ORDER BY p.last_name, p.first_name`
+       ORDER BY p.last_name, p.first_name
+       LIMIT ? OFFSET ?`,
+      [limit, offset]
     );
-    log.info('list_employees', { count: rows.length, scope: 'official-page' });
-    res.json(rows.map((row) => ({
-      ...row,
-      suspension: normalizeSuspensionField(row.suspension),
-      plantilla_item_no: plantillaNumber(row),
-    })));
+
+    // Get total count for pagination display
+    const [[{ total }]] = await pool.query(
+      `SELECT COUNT(*) as total FROM personnel p
+       JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+       WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL`
+    );
+
+    log.info('list_employees', { count: rows.length, total, scope: 'official-page', limit, offset });
+    res.json({
+      total,
+      limit,
+      offset,
+      data: rows.map((row) => ({
+        ...row,
+        suspension: normalizeSuspensionField(row.suspension),
+        plantilla_item_no: plantillaNumber(row),
+      }))
+    });
   } catch (err) {
     log.error('list_employees_failed', { scope: 'official-page', error: formatError(err) });
     res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
@@ -510,14 +527,30 @@ exports.currentServiceRecordJoin = currentServiceRecordJoin;
 exports.getAllContractEmployees = async (req, res) => {
   try {
     // Relationship-driven: must hold a contract_employment row.
+    const { limit, offset } = parsePagination(req.query);
     const [rows] = await pool.query(
       `${contractQuery}
        WHERE ce.contract_employment_id IS NOT NULL
          AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
-       ORDER BY p.last_name, p.first_name`
+       ORDER BY p.last_name, p.first_name
+       LIMIT ? OFFSET ?`,
+      [limit, offset]
     );
-    log.info('list_contract_employees', { count: rows.length, scope: 'contract' });
-    res.json(rows);
+
+    // Get total count for pagination display
+    const [[{ total }]] = await pool.query(
+      `SELECT COUNT(*) as total FROM personnel p
+       JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
+       WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL`
+    );
+
+    log.info('list_contract_employees', { count: rows.length, total, scope: 'contract', limit, offset });
+    res.json({
+      total,
+      limit,
+      offset,
+      data: rows
+    });
   } catch (err) {
     log.error('list_contract_employees_failed', { scope: 'contract', error: formatError(err) });
     res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
