@@ -708,6 +708,19 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
 
   authWin.webContents.on('will-redirect', (_e, targetUrl) => maybeFinish(targetUrl));
   authWin.webContents.on('did-navigate', (_e, targetUrl) => maybeFinish(targetUrl));
+  authWin.webContents.on('did-finish-load', async () => {
+    if (authWin.isDestroyed()) return;
+    try {
+      const text = await authWin.webContents.executeJavaScript('document.body ? document.body.innerText : ""');
+      let parsed = null;
+      try { parsed = JSON.parse(String(text || '').trim()); } catch {}
+      if (parsed && typeof parsed === 'object' && (parsed.error || parsed.message)) {
+        const msg = String(parsed.error || parsed.message);
+        const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;padding:24px;"><h3>Google sign-in could not be completed</h3><p>${msg}</p></body></html>`;
+        authWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => {});
+      }
+    } catch {}
+  });
   authWin.webContents.on('did-fail-load', (_e, code, desc, validatedURL) => {
     if (authWin.isDestroyed()) return;
     const safeDesc = String(desc || 'Failed to load');
