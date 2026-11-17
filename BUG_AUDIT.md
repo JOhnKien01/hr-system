@@ -46,7 +46,7 @@
 | 29 | 🟡 | 20 failing frontend tests hide drift | `frontend/tests/` |
 | 30–37 | 🟢 | Hardening and hygiene items | see §Low |
 | 38 | 🔴 | Google OAuth callback redirect origin derived from request headers | see §Google Sign-In audit |
-| 39 | 🟠 | Google sign-in/link overwrites manually edited profile names | see §Google Sign-In audit |
+| 39 | 🟠 | ~~Google sign-in/link overwrites manually edited profile names~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
 | 40 | 🟠 | Packaged (Electron) Google flow is dev-only (hardcoded localhost URIs) | see §Google Sign-In audit |
 | 41 | 🟠 | No rate limiting on `/api/auth/google`, `/google/callback`, `/google/status` | see §Google Sign-In audit |
 | 42 | 🟡 | Session not regenerated on Google login (session-fixation hardening) | see §Google Sign-In audit |
@@ -374,9 +374,7 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 
 ### 39. 🟠 Google sign-in/link silently reverts manually edited profile names
 
-**Status: Open — decision pending (name-overwrite policy).**
-
-**Where:** `backend/middleware/auth.js` — `upsertGoogleLinkForUser(..., { preferGoogleNames: true })` on **both** explicit link and every subsequent Google login; `POST /api/account/update-profile` writes user-entered names.
+**Status: ✅ Fixed 2026-11-17 (option (a): overwrite only on explicit link).** `upsertGoogleLinkForUser` already supported `preferGoogleNames` (true = overwrite when Google provides, false = fill only empty fields). The explicit link path (`/google` mode=link → callback) keeps `preferGoogleNames: true`; the login path (existing linked account) and the concurrent-race fallback now use `preferGoogleNames: false`, so a subsequent Google sign-in keeps manually edited names and only fills gaps. New Google-created accounts still get Google names (via `createUserFromGoogle`).
 
 **Mechanism:** any name edited in Profile Settings is overwritten with the Google profile values (`given_name`/`family_name`/`name`) on the next Google sign-in or re-link. Verified live: manual edits are replaced on the next Google auth.
 
@@ -468,7 +466,7 @@ Backend 4xx JSON (e.g. `{"error":"Invalid Google redirect URI configuration."}`)
 
 1. ~~**#38** — redirect from `saved.redirectUri`.~~ **✅ Done 2026-11-17** (post-auth redirects now use the allow-listed redirect URI origin; `safeFrontendRedirect` gained a `baseOverride`).
 2. ~~**#41** — rate limit the three routes.~~ **✅ Done 2026-11-17** (per-IP 30/15-min buckets on `/google` + `/google/callback`; `/google/status` left open).
-3. **#39** — name-overwrite policy (needs the owner's decision first).
+3. ~~**#39** — name-overwrite policy.~~ **✅ Done 2026-11-17** (option (a): overwrite only on explicit link; login path fills gaps only).
 4. **#40** — before any packaged release.
 5. ~~**#42/#43/#44** — quick hardening batch.~~ **✅ Done 2026-11-17** (session regeneration on both login paths; state-keyed OAuth flow map with TTL/cap; dup-entry race handled).
 6. **#45–#49** — opportunistic.

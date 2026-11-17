@@ -1143,7 +1143,7 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
       }
       user = await findUserById(linked.user_id);
       if (user) {
-        await upsertGoogleLinkForUser(user.id, profile, { preferGoogleNames: true });
+        await upsertGoogleLinkForUser(user.id, profile, { preferGoogleNames: false });
         // Update google picture on subsequent auth without overwriting custom picture.
         user = await findUserById(user.id);
       }
@@ -1166,7 +1166,7 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
           const raced = await findGoogleProviderLink(profile.sub);
           if (raced) {
             user = await findUserById(raced.user_id);
-            if (user) await upsertGoogleLinkForUser(user.id, profile, { preferGoogleNames: true });
+            if (user) await upsertGoogleLinkForUser(user.id, profile, { preferGoogleNames: false });
             user = user ? await findUserById(user.id) : null;
           } else {
             return redirectFail('account_exists');
