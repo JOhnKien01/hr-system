@@ -410,7 +410,7 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 
 ### 43. 🟡 Only one OAuth flow per session
 
-**Status: Open — hardening batch.**
+**Status: ✅ Fixed 2026-11-17.** `req.session.googleOAuth` is now a map keyed by the OAuth `state` (instead of a single record that gets overwritten). Entries are pruned by their 10-minute TTL and capped to the newest 5; `redirectFail` and the success path delete only the entry for the current state. Starting a second flow (login tab + link tab, or a retry in another tab) no longer invalidates the first; its callback resolves against its own state record.
 
 **Where:** `backend/middleware/auth.js` — `req.session.googleOAuth = stateRecord` overwrites any in-flight record.
 
@@ -420,7 +420,7 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 
 ### 44. 🟡 Concurrent first Google sign-ins race account creation
 
-**Status: Open.**
+**Status: ✅ Fixed 2026-11-17.** `createUserFromGoogle` is now wrapped in try/catch; on `ER_DUP_ENTRY` the loser re-reads the provider link the winner created (`findGoogleProviderLink`), upserts the link, and continues the normal login path. If no provider link exists (email-conflict case), it falls back to `account_exists`. `google_account_created` is logged only on actual creation.
 
 **Where:** `backend/middleware/auth.js` — login-mode branch: "no link + no account by email" → `createUserFromGoogle` outside any lock.
 
@@ -466,7 +466,7 @@ Backend 4xx JSON (e.g. `{"error":"Invalid Google redirect URI configuration."}`)
 2. ~~**#41** — rate limit the three routes.~~ **✅ Done 2026-11-17** (per-IP 30/15-min buckets on `/google` + `/google/callback`; `/google/status` left open).
 3. **#39** — name-overwrite policy (needs the owner's decision first).
 4. **#40** — before any packaged release.
-5. **#42/#43/#44** — quick hardening batch.
+5. ~~**#42/#43/#44** — quick hardening batch.~~ **✅ Done 2026-11-17** (session regeneration on both login paths; state-keyed OAuth flow map with TTL/cap; dup-entry race handled).
 6. **#45–#49** — opportunistic.
 
 ---
