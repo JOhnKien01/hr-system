@@ -1,9 +1,14 @@
-const { app, BrowserWindow, dialog, ipcMain, screen } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, screen, shell } = require('electron');
 const { spawn, execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { pathToFileURL } = require('node:url');
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+}
 
 const isDev = !app.isPackaged;
 
@@ -462,6 +467,27 @@ function createMainWindow() {
     mainWindow.maximize();
   });
 
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+      try { shell.openExternal(url); } catch {}
+    }
+    return { action: 'deny' };
+  });
+
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    try {
+      const target = new URL(url);
+      const current = new URL(mainWindow.webContents.getURL());
+      const sameOrigin = target.origin === current.origin;
+      const allowedDevFrontend = isDev && target.origin === FRONTEND_DEV_URL;
+      const allowedFile = target.protocol === 'file:';
+      if (sameOrigin || allowedDevFrontend || allowedFile) return;
+      event.preventDefault();
+    } catch {
+      event.preventDefault();
+    }
+  });
+
   mainWindow.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown' || !input.control || input.alt || input.meta) return;
     if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -630,18 +656,96 @@ ipcMain.handle('splash:retry', async () => {
   return { ok: true };
 });
 
-app.whenReady().then(() => {
-  runStartupSequence();
+ipcMain.handle('auth:google-open', async (_event, url) => {
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
+    throw new Error('Invalid Google sign-in URL.');
+  }
+  const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
+  const authWin = new BrowserWindow({
+    width: 560,
+    height: 720,
+    parent,
+    modal: false,
+    show: true,
+    autoHideMenuBar: true,
+    title: 'Sign in with Google',
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
 
-    app.on('activate', () => {
-    // Desktop-focused app; if user reactivates after full quit, normal launch applies.
-    // Avoid restarting during intentional shutdown.
-    if (isShuttingDown) return;
-    if (BrowserWindow.getAllWindows().length === 0) {
+  authWin.webContents.setWindowOpenHandler(({ url }) => {
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+      try { shell.openExternal(url); } catch {}
+    }
+    return { action: 'deny' };
+  });
+
+  const mainOrigin = (() => {
+    try { return mainWindow && !mainWindow.isDestroyed() ? new URL(mainWindow.webContents.getURL()).origin : null; } catch { return null; }
+  })();
+  const doneOrigins = new Set([
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+  ]);
+  if (mainOrigin && /^https?:$/.test(new URL(mainOrigin).protocol || '')) doneOrigins.add(mainOrigin);
+
+  const maybeFinish = (targetUrl) => {
+    try {
+      const parsed = new URL(targetUrl);
+      if (!doneOrigins.has(parsed.origin)) return;
+      const path = parsed.pathname || '/';
+      if (path === '/' || path === '/dashboard' || path.startsWith('/settings/profile-settings')) {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          try { mainWindow.webContents.reloadIgnoringCache(); } catch { try { mainWindow.reload(); } catch {} }
+        }
+        setTimeout(() => { if (!authWin.isDestroyed()) authWin.close(); }, 400);
+      }
+    } catch {}
+  };
+
+  authWin.webContents.on('will-redirect', (_e, targetUrl) => maybeFinish(targetUrl));
+  authWin.webContents.on('did-navigate', (_e, targetUrl) => maybeFinish(targetUrl));
+  authWin.webContents.on('did-fail-load', (_e, code, desc, validatedURL) => {
+    if (authWin.isDestroyed()) return;
+    const safeDesc = String(desc || 'Failed to load');
+    const safeUrl = String(validatedURL || url || '');
+    const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;padding:24px;"><h3>Google sign-in could not be opened</h3><p>${safeDesc} (${code})</p><p style="word-break:break-all">${safeUrl}</p></body></html>`;
+    authWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => {});
+  });
+
+  await authWin.loadURL(url);
+  return { ok: true };
+});
+
+if (gotSingleInstanceLock) {
+  app.on('second-instance', () => {
+    const target = mainWindow && !mainWindow.isDestroyed() ? mainWindow : (splashWindow && !splashWindow.isDestroyed() ? splashWindow : null);
+    if (target) {
+      try {
+        if (target.isMinimized()) target.restore();
+        target.focus();
+      } catch {}
+    } else if (!isShuttingDown) {
       runStartupSequence();
     }
   });
-});
+
+  app.whenReady().then(() => {
+    runStartupSequence();
+
+    app.on('activate', () => {
+      // Desktop-focused app; if user reactivates after full quit, normal launch applies.
+      // Avoid restarting during intentional shutdown.
+      if (isShuttingDown) return;
+      if (BrowserWindow.getAllWindows().length === 0) {
+        runStartupSequence();
+      }
+    });
+  });
+}
 
 app.on('before-quit', () => {
   if (appQuitting) return;
