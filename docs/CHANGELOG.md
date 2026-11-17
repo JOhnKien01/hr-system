@@ -9,6 +9,13 @@
 - **Database changes:** none. **Breaking changes:** none.
 - **Checks:** `node --check` clean on `desktop/main.js`.
 
+## 2026-11-17 - Google name-overwrite policy: overwrite only on explicit link (#39)
+
+- **Module:** backend - `backend/middleware/auth.js` (`upsertGoogleLinkForUser` call sites in `/google/callback`).
+- **Summary:** Option (a): explicit link still overwrites profile names with Google values (`preferGoogleNames: true`); subsequent Google sign-ins and the concurrent-race fallback now use `preferGoogleNames: false`, so manually edited names are preserved and only empty fields are filled. New Google-created accounts still get Google names via `createUserFromGoogle`.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --check` clean; module require OK; `sessionGuard` 13/13, `appUrl` 20/20.
+
 ## 2026-11-17 - Google OAuth minor fixes (#45/#46/#47/#48)
 
 - **Module:** backend - `backend/routes/accountRoutes.js` (confirm-email-change, unlink-google), `backend/utils/googleOAuth.js` (verifyGoogleIdToken); frontend - `frontend/src/api/authApi.js` (logout, getMe).
