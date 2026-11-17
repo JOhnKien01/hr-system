@@ -9,6 +9,17 @@ const { sendVerificationPin, sendResetEmail } = require('../utils/mailer');
 const { destroyUserSessions } = require('../utils/sessionStore');
 const { logSystemEvent } = require('../utils/auditLogger');
 const { resolveAuditActor } = require('../utils/auditActor');
+const { withResolvedAvatarFields, normalizePictureUrl, resolveEffectivePicture } = require('../utils/avatar');
+const {
+  getGoogleConfig,
+  getAllowedRedirectUris,
+  isAllowedRedirectUri,
+  createOAuthState,
+  isValidStateRecord,
+  buildGoogleAuthUrl,
+  exchangeCodeForTokens,
+  verifyGoogleIdToken,
+} = require('../utils/googleOAuth');
 
 const router = express.Router();
 const log = createLogger('auth');
@@ -39,6 +50,13 @@ const resendLimiter = makePasswordRouteLimiter(15);
 // bounds request volume from one address without throttling a whole office LAN
 // at the login-sized limit.
 const emailVerifyLimiter = makePasswordRouteLimiter(30);
+
+// Google OAuth routes: modest per-IP buckets (audit #41). The /google start
+// endpoint triggers a token-exchange round-trip against Google's token endpoint
+// per callback, and /google/status is publicly scrapeable; bound request volume
+// per address without throttling a whole office LAN.
+const googleAuthLimiter = makePasswordRouteLimiter(30);
+const googleCallbackLimiter = makePasswordRouteLimiter(30);
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Same rules the register page enforces client-side — re-checked here because
@@ -83,8 +101,31 @@ function safeBodySummary(body) {
   };
 }
 
+async function getLinkedProvidersForUser(userId) {
+  if (!userId) return [];
+  try {
+    const [rows] = await pool.execute(
+      `SELECT provider, provider_user_id, provider_email, provider_email_verified, provider_profile_picture_url
+         FROM user_auth_providers
+        WHERE user_id = ?
+        ORDER BY provider ASC`,
+      [userId]
+    );
+    return rows.map((row) => ({
+      provider: row.provider,
+      providerUserId: row.provider_user_id,
+      email: row.provider_email || null,
+      emailVerified: row.provider_email_verified === 1 || row.provider_email_verified === true,
+      pictureUrl: normalizePictureUrl(row.provider_profile_picture_url),
+    }));
+  } catch {
+    return [];
+  }
+}
+
 function sanitizeUser(user) {
   if (!user) return null;
+  const avatarUser = withResolvedAvatarFields(user);
   return {
     id: user.id,
     email: user.email,
@@ -96,9 +137,12 @@ function sanitizeUser(user) {
     phone: user.phone ?? null,
     position: user.position ?? null,
     office: user.office ?? null,
-    picture: user.picture ?? null,
+    picture: avatarUser.picture ?? null,
+    customPictureUrl: avatarUser.custom_picture_url ?? null,
+    googlePictureUrl: avatarUser.google_picture_url ?? null,
     role: user.role || 'user',
     emailVerified: user.email_verified === 1 || user.email_verified === true,
+    linkedProviders: Array.isArray(user.linkedProviders) ? user.linkedProviders : undefined,
   };
 }
 
@@ -181,7 +225,7 @@ async function withAddressLock(email, fn) {
 // Creates or refreshes the PENDING account for an address and mails the PIN.
 // Always runs inside withAddressLock. Returns { status, body } so the route
 // can answer without having sent anything yet.
-async function registerForAddress({ normalizedEmail, name, password }) {
+async function registerForAddress({ normalizedEmail, name, password, firstName = '', lastName = '' }) {
   // An address that already exists splits into two cases:
   //   - a PENDING registration -> the same person retrying (or a request
   //     that timed out after the account was created). Re-issue a PIN to that
@@ -275,12 +319,16 @@ async function registerForAddress({ normalizedEmail, name, password }) {
     "DELETE FROM users WHERE status = 'pending_verification' AND email_verified = 0 AND created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)"
   );
 
+  // Preserve registration inputs as structured name fields when available.
+  const regFirstName = String(firstName || '').trim();
+  const regLastName = String(lastName || '').trim();
+
   // The account is created PENDING: status = 'pending_verification' and
   // email_verified = 0. It cannot log in and cannot reach any protected
   // route until the PIN has been validated.
   const [created] = await pool.execute(
-    "INSERT INTO users (email, name, password_hash, role, status, email_verified) VALUES (?, ?, ?, ?, 'pending_verification', 0)",
-    [normalizedEmail, name, passwordHash, 'user']
+    "INSERT INTO users (email, name, first_name, middle_name, last_name, password_hash, role, status, email_verified) VALUES (?, ?, ?, NULL, ?, ?, 'user', 'pending_verification', 0)",
+    [normalizedEmail, name, regFirstName || null, regLastName || null, passwordHash]
   );
 
   const userId = created.insertId;
@@ -357,7 +405,13 @@ router.post('/register', registerLimiter, async (req, res, next) => {
     // duplicate accounts and duplicate PINs - the disabled button in the UI
     // is only a convenience.
     const outcome = await withAddressLock(normalizedEmail, () =>
-      registerForAddress({ normalizedEmail, name, password })
+      registerForAddress({
+        normalizedEmail,
+        name,
+        password,
+        firstName: String(req.body?.firstName || '').trim(),
+        lastName: String(req.body?.lastName || '').trim(),
+      })
     );
 
     if (!outcome.locked) {
@@ -557,6 +611,186 @@ function hostOf(value) {
   }
 }
 
+function frontendOriginFromRequest(req) {
+  const origin = String(req.headers.origin || '').trim();
+  if (origin) return origin;
+  const referer = String(req.headers.referer || '').trim();
+  if (referer) {
+    try { return new URL(referer).origin; } catch {}
+  }
+  return '';
+}
+
+function defaultFrontendOrigin() {
+  return String(process.env.APP_BASE_URL || '').replace(/\/+$/, '') || 'http://localhost:5173';
+}
+
+function safeFrontendRedirect(req, targetPath = '/', baseOverride = null) {
+  const base = baseOverride || frontendOriginFromRequest(req) || defaultFrontendOrigin();
+  const path = typeof targetPath === 'string' && targetPath.startsWith('/') ? targetPath : '/';
+  return `${base}${path}`;
+}
+
+function syncEffectiveUserPicture(userRow) {
+  const effective = resolveEffectivePicture(userRow);
+  return effective || null;
+}
+
+async function findUserById(id) {
+  const [rows] = await pool.execute('SELECT * FROM users WHERE id = ?', [id]);
+  return rows[0] || null;
+}
+
+async function findGoogleProviderLink(providerUserId) {
+  const [rows] = await pool.execute(
+    `SELECT uap.*, u.*,
+            uap.provider_profile_picture_url AS linked_provider_picture_url,
+            uap.provider_email AS linked_provider_email,
+            uap.provider_email_verified AS linked_provider_email_verified
+       FROM user_auth_providers uap
+       JOIN users u ON u.id = uap.user_id
+      WHERE uap.provider = 'google' AND uap.provider_user_id = ?
+      LIMIT 1`,
+    [providerUserId]
+  );
+  return rows[0] || null;
+}
+
+async function upsertGoogleLinkForUser(userId, profile, { preferGoogleNames = false } = {}) {
+  const picture = normalizePictureUrl(profile.picture);
+  const googleName = buildGoogleDisplayName(profile);
+  const split = splitGoogleName(profile);
+  const googleFirst = split.firstName || null;
+  const googleMiddle = split.middleName || null;
+  const googleLast = split.lastName || null;
+
+  await pool.execute(
+    `INSERT INTO user_auth_providers
+       (user_id, provider, provider_user_id, provider_email, provider_email_verified, provider_profile_picture_url)
+     VALUES (?, 'google', ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       provider_email = VALUES(provider_email),
+       provider_email_verified = VALUES(provider_email_verified),
+       provider_profile_picture_url = VALUES(provider_profile_picture_url),
+       updated_at = CURRENT_TIMESTAMP`,
+    [userId, profile.sub, profile.email, profile.emailVerified ? 1 : 0, picture]
+  );
+
+  const nameParams = preferGoogleNames
+    ? [
+        googleFirst, googleFirst, googleFirst,
+        googleMiddle, googleMiddle, googleMiddle,
+        googleLast, googleLast, googleLast,
+        googleName, googleName, googleName,
+      ]
+    : [googleFirst, googleMiddle, googleLast, googleName];
+
+  const nameSql = preferGoogleNames
+    ? `
+            first_name = CASE WHEN ? IS NOT NULL AND TRIM(?) <> '' THEN ? ELSE first_name END,
+            middle_name = CASE WHEN ? IS NOT NULL AND TRIM(?) <> '' THEN ? ELSE middle_name END,
+            last_name = CASE WHEN ? IS NOT NULL AND TRIM(?) <> '' THEN ? ELSE last_name END,
+            name = CASE WHEN ? IS NOT NULL AND TRIM(?) <> '' THEN ? ELSE name END,`
+    : `
+            first_name = CASE
+              WHEN first_name IS NULL OR TRIM(first_name) = '' THEN COALESCE(?, first_name)
+              ELSE first_name
+            END,
+            middle_name = CASE
+              WHEN middle_name IS NULL OR TRIM(middle_name) = '' THEN COALESCE(?, middle_name)
+              ELSE middle_name
+            END,
+            last_name = CASE
+              WHEN last_name IS NULL OR TRIM(last_name) = '' THEN COALESCE(?, last_name)
+              ELSE last_name
+            END,
+            name = CASE
+              WHEN name IS NULL OR TRIM(name) = '' THEN COALESCE(?, name)
+              ELSE name
+            END,`;
+
+  await pool.execute(
+    `UPDATE users
+        SET google_id = ?,
+            google_picture_url = COALESCE(?, google_picture_url),
+            picture = CASE
+              WHEN custom_picture_url IS NOT NULL AND custom_picture_url <> '' THEN custom_picture_url
+              ELSE COALESCE(?, google_picture_url, picture)
+            END,${nameSql}
+            updated_at = NOW()
+      WHERE id = ?`,
+    [profile.sub, picture, picture, ...nameParams, userId]
+  );
+
+  // When preferring Google names, ensure composed name reflects the updated split fields.
+  if (preferGoogleNames) {
+    await pool.execute(
+      `UPDATE users
+          SET name = TRIM(CONCAT_WS(' ', NULLIF(TRIM(first_name), ''), NULLIF(TRIM(middle_name), ''), NULLIF(TRIM(last_name), ''))),
+              updated_at = NOW()
+        WHERE id = ?
+          AND (
+            (first_name IS NOT NULL AND TRIM(first_name) <> '') OR
+            (middle_name IS NOT NULL AND TRIM(middle_name) <> '') OR
+            (last_name IS NOT NULL AND TRIM(last_name) <> '')
+          )`,
+      [userId]
+    );
+  } else {
+    // If split names were filled but composed name is still empty/misaligned, rebuild it from available parts.
+    await pool.execute(
+      `UPDATE users
+          SET name = TRIM(CONCAT_WS(' ', NULLIF(TRIM(first_name), ''), NULLIF(TRIM(middle_name), ''), NULLIF(TRIM(last_name), ''))),
+              updated_at = NOW()
+        WHERE id = ?
+          AND (name IS NULL OR TRIM(name) = '')
+          AND (
+            (first_name IS NOT NULL AND TRIM(first_name) <> '') OR
+            (middle_name IS NOT NULL AND TRIM(middle_name) <> '') OR
+            (last_name IS NOT NULL AND TRIM(last_name) <> '')
+          )`,
+      [userId]
+    );
+  }
+}
+
+function buildGoogleDisplayName(profile, fallback = '') {
+  const name = String(profile?.name || '').trim();
+  if (name) return name.slice(0, 255);
+  const composed = `${String(profile?.givenName || '').trim()} ${String(profile?.familyName || '').trim()}`.trim();
+  if (composed) return composed.slice(0, 255);
+  return String(fallback || '').trim().slice(0, 255) || profile.email.split('@')[0];
+}
+
+function splitGoogleName(profile) {
+  const given = String(profile?.givenName || '').trim().slice(0, 100);
+  const family = String(profile?.familyName || '').trim().slice(0, 100);
+  if (given || family) return { firstName: given || null, middleName: null, lastName: family || null };
+  const parts = String(profile?.name || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return { firstName: null, middleName: null, lastName: null };
+  if (parts.length === 1) return { firstName: parts[0].slice(0, 100), middleName: null, lastName: null };
+  return {
+    firstName: parts[0].slice(0, 100),
+    middleName: parts.length > 2 ? parts.slice(1, -1).join(' ').slice(0, 100) : null,
+    lastName: parts[parts.length - 1].slice(0, 100),
+  };
+}
+
+async function createUserFromGoogle(profile) {
+  const name = buildGoogleDisplayName(profile);
+  const { firstName, middleName, lastName } = splitGoogleName(profile);
+  const googlePicture = normalizePictureUrl(profile.picture);
+  const [created] = await pool.execute(
+    `INSERT INTO users
+       (email, name, first_name, middle_name, last_name, password_hash, role, status, email_verified, google_id, google_picture_url, picture)
+     VALUES (?, ?, ?, ?, ?, NULL, 'user', 'active', 1, ?, ?, ?)`,
+    [profile.email, name, firstName, middleName, lastName, profile.sub, googlePicture, googlePicture]
+  );
+  const userId = created.insertId;
+  await upsertGoogleLinkForUser(userId, profile);
+  return findUserById(userId);
+}
+
 router.post('/login', loginLimiter, async (req, res, next) => {
   log.info('login_attempt', { summary: safeBodySummary(req.body) });
   try {
@@ -656,11 +890,12 @@ router.post('/logout', (req, res) => {
   });
 });
 
-router.get('/me', (req, res) => {
+router.get('/me', async (req, res) => {
   if (!req.user || !req.isAuthenticated()) {
     return res.status(401).json({ error: 'Not signed in.' });
   }
-  return res.json(sanitizeUser(req.user));
+  const linkedProviders = await getLinkedProvidersForUser(req.user.id);
+  return res.json(sanitizeUser({ ...req.user, linkedProviders }));
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -775,6 +1010,152 @@ async function verifyAccountPassword(user, password) {
   }
   return { ok: true };
 }
+
+router.get('/google/status', (_req, res) => {
+  const { configured } = getGoogleConfig();
+  const redirectUris = configured ? getAllowedRedirectUris() : [];
+  res.json({ enabled: configured && redirectUris.length > 0 });
+});
+
+router.get('/google', googleAuthLimiter, async (req, res) => {
+  const { configured } = getGoogleConfig();
+  const redirectUri = String(req.query.redirect_uri || '').trim();
+  const mode = String(req.query.mode || 'login').trim().toLowerCase();
+  const returnTo = String(req.query.return_to || '').trim();
+
+  if (!configured) {
+    return res.status(503).json({ error: 'Google sign-in is not configured.' });
+  }
+  if (!isAllowedRedirectUri(redirectUri)) {
+    return res.status(400).json({ error: 'Invalid Google redirect URI configuration.' });
+  }
+  if (mode !== 'login' && mode !== 'link') {
+    return res.status(400).json({ error: 'Invalid Google sign-in mode.' });
+  }
+  if (mode === 'link') {
+    if (!req.user || !req.isAuthenticated()) {
+      return res.redirect(safeFrontendRedirect(req, '/settings/profile-settings?google=signin_required'));
+    }
+  }
+
+  const stateRecord = createOAuthState({
+    mode,
+    redirectUri,
+    userId: mode === 'link' ? req.user.id : null,
+    returnTo: returnTo.startsWith('/') ? returnTo : '',
+  });
+  req.session.googleOAuth = stateRecord;
+
+  try {
+    const url = buildGoogleAuthUrl({
+      redirectUri,
+      state: stateRecord.state,
+      nonce: stateRecord.nonce,
+      prompt: mode === 'link' ? 'consent select_account' : 'select_account',
+    });
+    return res.redirect(url);
+  } catch (err) {
+    log.error('google_start_failed', { error: err.message });
+    return res.redirect(safeFrontendRedirect(req, mode === 'link' ? '/settings/profile-settings?google=start_failed' : '/?google=start_failed'));
+  }
+});
+
+router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
+  const { configured } = getGoogleConfig();
+  const state = String(req.query.state || '');
+  const code = String(req.query.code || '');
+  const oauthError = String(req.query.error || '');
+  const saved = req.session?.googleOAuth;
+  const mode = saved?.mode === 'link' ? 'link' : 'login';
+  const failPath = mode === 'link' ? '/settings/profile-settings' : '/';
+  // Post-auth redirects return to the allow-listed redirect URI's own origin, so
+  // a Referer/Origin-derived base can never bounce the user to a foreign host.
+  let redirectBase = '';
+  if (saved?.redirectUri) {
+    try { redirectBase = new URL(saved.redirectUri).origin; } catch { redirectBase = ''; }
+  }
+
+  const redirectFail = (key, extra = '') => {
+    delete req.session.googleOAuth;
+    const params = new URLSearchParams({ google: key });
+    if (extra) params.set('detail', extra);
+    return res.redirect(safeFrontendRedirect(req, `${failPath}?${params.toString()}`, redirectBase));
+  };
+
+  if (!configured) return redirectFail('not_configured');
+  if (oauthError) {
+    if (oauthError === 'access_denied') return redirectFail('cancelled');
+    return redirectFail('failed');
+  }
+  if (!isValidStateRecord(saved, state)) return redirectFail('invalid_state');
+  if (!code) return redirectFail('missing_code');
+  if (!isAllowedRedirectUri(saved.redirectUri)) return redirectFail('invalid_redirect');
+
+  delete req.session.googleOAuth;
+
+  try {
+    const tokens = await exchangeCodeForTokens({ code, redirectUri: saved.redirectUri });
+    if (!tokens.id_token) return redirectFail('invalid_token');
+    const profile = await verifyGoogleIdToken(tokens.id_token, saved.nonce);
+    if (!profile.emailVerified) return redirectFail('email_unverified');
+
+    if (mode === 'link') {
+      if (!req.user || !req.isAuthenticated() || !saved.userId || req.user.id !== saved.userId) {
+        return redirectFail('signin_required');
+      }
+      const linkedElsewhere = await findGoogleProviderLink(profile.sub);
+      if (linkedElsewhere && Number(linkedElsewhere.user_id) !== Number(req.user.id)) {
+        return redirectFail('already_linked');
+      }
+      await upsertGoogleLinkForUser(req.user.id, profile, { preferGoogleNames: true });
+      const refreshed = await findUserById(req.user.id);
+      if (refreshed) req.user = refreshed;
+      log.info('google_linked', { id: req.user.id, sub: profile.sub });
+      return res.redirect(safeFrontendRedirect(req, '/settings/profile-settings?google=linked', redirectBase));
+    }
+
+    // Login mode
+    const linked = await findGoogleProviderLink(profile.sub);
+    let user = null;
+    if (linked) {
+      if (linked.status !== 'active') {
+        return redirectFail('account_disabled');
+      }
+      user = await findUserById(linked.user_id);
+      if (user) {
+        await upsertGoogleLinkForUser(user.id, profile, { preferGoogleNames: true });
+        // Update google picture on subsequent auth without overwriting custom picture.
+        user = await findUserById(user.id);
+      }
+    } else {
+      const [existingByEmail] = await pool.execute('SELECT * FROM users WHERE email = ? LIMIT 1', [profile.email]);
+      if (existingByEmail.length > 0) {
+        // Do not auto-merge/link by email match.
+        return redirectFail('account_exists');
+      }
+      user = await createUserFromGoogle(profile);
+      await logSystemEvent({
+        action: 'google_account_created',
+        description: `Account created via Google sign-in (${profile.email}).`,
+        actor: profile.email,
+      });
+    }
+
+    if (!user || user.status !== 'active') return redirectFail('account_disabled');
+
+    await establishSession(req, res, user);
+    await logSystemEvent({
+      action: 'user logged in',
+      description: 'Signed in with Google from this device.',
+      actor: resolveAuditActor(user),
+    });
+    log.info('google_login_ok', { id: user.id, sub: profile.sub });
+    return res.redirect(safeFrontendRedirect(req, '/dashboard', redirectBase));
+  } catch (err) {
+    log.error('google_callback_failed', { error: err.message });
+    return redirectFail('failed');
+  }
+});
 
 module.exports = router;
 // Shared trust-boundary validators/token helper, reused by /api/account routes.
