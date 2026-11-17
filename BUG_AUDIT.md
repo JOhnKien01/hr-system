@@ -56,7 +56,7 @@
 | 46 | 🟢 | ~~Password-less Google accounts: unlink guidance~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
 | 47 | 🟢 | ~~localStorage profile cache survives sign-out~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
 | 48 | 🟢 | ~~Nonce check is conditional~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
-| 49 | 🟢 | Backend JSON errors render raw inside the Electron auth window | see §Google Sign-In audit |
+| 49 | 🟢 | ~~Backend JSON errors render raw inside the Electron auth window~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
 
 ---
 
@@ -460,7 +460,7 @@ Unlinking requires a password; a Google-created account has `password_hash = NUL
 
 ### 49. 🟢 Backend JSON errors render raw inside the Electron auth window
 
-**Status: Open.**
+**Status: ✅ Fixed 2026-11-17.** The auth window now listens for `did-finish-load` and, when the loaded body parses as JSON with an `error`/`message` field, replaces it with a friendly HTML page (the `did-fail-load` path already rendered HTML).
 
 Backend 4xx JSON (e.g. `{"error":"Invalid Google redirect URI configuration."}`) is displayed as raw JSON in the Google auth window instead of a friendly page. Cosmetic; the did-fail-load path already renders an HTML error page.
 
