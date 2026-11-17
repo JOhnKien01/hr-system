@@ -683,13 +683,20 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
     return { action: 'deny' };
   });
 
+  const configuredRedirectUris = String(process.env.GOOGLE_REDIRECT_URIS || '')
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean);
   const mainOrigin = (() => {
     try { return mainWindow && !mainWindow.isDestroyed() ? new URL(mainWindow.webContents.getURL()).origin : null; } catch { return null; }
   })();
-  const doneOrigins = new Set([
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-  ]);
+  const doneOrigins = new Set();
+  for (const uri of configuredRedirectUris) {
+    try { doneOrigins.add(new URL(uri).origin); } catch {}
+  }
+  // Dev fallback so the Vite dev server flow keeps working out of the box.
+  doneOrigins.add('http://localhost:5173');
+  doneOrigins.add('http://127.0.0.1:5173');
   if (mainOrigin && /^https?:$/.test(new URL(mainOrigin).protocol || '')) doneOrigins.add(mainOrigin);
 
   const maybeFinish = (targetUrl) => {
