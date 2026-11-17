@@ -102,6 +102,7 @@ function inTimeBucket(dateStr, bucket) {
 export default function ContractOfService() {
   // ── DATA ──
   const [contracts, setContracts] = useState([]);
+  const [dbTotalCount, setDbTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -135,7 +136,11 @@ export default function ContractOfService() {
 
     try {
       const data = await getContractEmployees();
+      data.total = data.total;
       setContracts(data);
+      if (data.total !== undefined) {
+        setDbTotalCount(data.total);
+      }
       setError(null);
       return true;
     } catch (err) {
@@ -527,14 +532,31 @@ export default function ContractOfService() {
     [sortedContracts, visibleCount],
   );
 
-  const loadMoreContracts = useCallback(() => {
-    if (loadingMore) return;
-    setVisibleCount((count) => {
-      if (count >= sortedContracts.length) return count;
-      setLoadingMore(true);
-      return Math.min(count + PAGE_SIZE, sortedContracts.length);
-    });
-  }, [loadingMore, sortedContracts.length]);
+  const loadMoreContracts = useCallback(async () => {
+    if (loadingMore || contracts.length >= (dbTotalCount || contracts.length)) return;
+    setLoadingMore(true);
+    try {
+      const currentOffset = contracts.length;
+      const data = await getContractEmployees({ offset: currentOffset, limit: PAGE_SIZE });
+      
+      if (data.total !== undefined) {
+        setDbTotalCount(data.total);
+      }
+
+      setContracts((prevContracts) => {
+        const existingIds = new Set(prevContracts.map((c) => c.employee_id));
+        const uniqueNew = data.filter((c) => !existingIds.has(c.employee_id));
+        const updatedList = [...prevContracts, ...uniqueNew];
+        updatedList.total = data.total ?? prevContracts.total;
+        return updatedList;
+      });
+    } catch (err) {
+      console.error("Failed to load more contracts:", err);
+      showError("Could not load more contracts. Please try again.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, contracts.length, dbTotalCount]);
 
   useEffect(() => {
     if (!loadingMore) return;
@@ -712,7 +734,7 @@ export default function ContractOfService() {
             </h1>
 
             <span className="contract-service-total-number">
-              {filteredContracts.length}
+              {dbTotalCount || contracts.total || filteredContracts.length}
             </span>
 
           </div>
@@ -786,7 +808,7 @@ export default function ContractOfService() {
             </span>
 
             <span className="contract-stat-value">
-              {contracts.length}
+              {dbTotalCount || contracts.total || contracts.length}
             </span>
 
           </button>
@@ -934,7 +956,7 @@ export default function ContractOfService() {
           />
         ) : (
           <ContractofServiceTable
-            data={visibleContracts}
+            data={sortedContracts}
             sortConfig={sortConfig}
             onSort={handleSort}
             loading={loading}
@@ -950,7 +972,7 @@ export default function ContractOfService() {
             onArchive={handleSingleArchive}
             onDelete={setContractToDelete}
             today={today}
-            hasMore={visibleContracts.length < sortedContracts.length}
+            hasMore={contracts.length < (dbTotalCount || contracts.length)}
             onLoadMore={loadMoreContracts}
             loadingMore={loadingMore}
           />

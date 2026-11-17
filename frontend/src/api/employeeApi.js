@@ -35,10 +35,19 @@ async function extractError(response) {
 // }
 // origin_appointment is computed from the employee's earliest Service Record
 // (date_from ASC) — the Service Record is the source of truth.
-export async function getAllEmployees() {
-  const response = await apiFetch(`${API_URL}/employees`, { credentials: "include" });
+export async function getAllEmployees({ offset = 0, limit = 100 } = {}) {
+  const response = await apiFetch(`${API_URL}/employees?offset=${offset}&limit=${limit}`, { credentials: "include" });
   if (!response.ok) throw await extractError(response);
-  return response.json();
+  const result = await response.json();
+  // If the result is the new object shape, return the data part
+  // and attach the total as a property to the array for legacy callers if needed,
+  // or return the data and let the page handle it.
+  if (result.data && Array.isArray(result.data)) {
+    const data = result.data;
+    data.total = result.total;
+    return data;
+  }
+  return result;
 }
 
 // GET /employees/:id — matches employeeController.getEmployeeById
