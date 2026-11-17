@@ -23,7 +23,7 @@
 | 6 | 🟠 | ~~Passcode lockout bypassable via change-passcode endpoint~~ **✅ Fixed 2026-11-09** | `routes/securityPasscodeRoutes.js` |
 | 7 | 🟠 | ~~Lockout counter is a lost-update race~~ **✅ Fixed 2026-11-09** | `routes/securityPasscodeRoutes.js` |
 | 8 | 🟠 | ~~Email PIN verification has no rate limit + non-atomic attempt cap~~ **✅ Fixed 2026-11-09** | `middleware/auth.js` |
-| 9 | 🟠 | Dev lockout bypass is active in this environment | `backend/.env.local` |
+| 9 | 🟠 | ~~Dev lockout bypass is live in this environment~~ **✅ Fixed 2026-11-17** | `backend/routes/securityPasscodeRoutes.js` |
 | 10 | 🟠 | ~~Audit trail can be forged/polluted (`X-Actor`, system-logs)~~ **✅ Fixed 2026-11-09** | `utils/auditActor.js`, `employeeController.js`, `activityLogController.js` |
 | 11 | 🟠 | ~~Account enumeration contradicts documented policy~~ **✅ Closed 2026-11-09 — docs corrected, behavior kept** | `middleware/auth.js`, `docs/SECURITY_RULES.md` |
 | 12 | 🟠 | ~~Certificate file/history integrity (4 defects)~~ **✅ Fixed 2026-11-09** | `controllers/auditHistoryController.js`, `utils/recordFileStore.js` |
@@ -46,13 +46,17 @@
 | 29 | 🟡 | 20 failing frontend tests hide drift | `frontend/tests/` |
 | 30–37 | 🟢 | Hardening and hygiene items | see §Low |
 | 38 | 🔴 | Google OAuth callback redirect origin derived from request headers | see §Google Sign-In audit |
-| 39 | 🟠 | Google sign-in/link overwrites manually edited profile names | see §Google Sign-In audit |
+| 39 | 🟠 | ~~Google sign-in/link overwrites manually edited profile names~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
 | 40 | 🟠 | Packaged (Electron) Google flow is dev-only (hardcoded localhost URIs) | see §Google Sign-In audit |
 | 41 | 🟠 | No rate limiting on `/api/auth/google`, `/google/callback`, `/google/status` | see §Google Sign-In audit |
 | 42 | 🟡 | Session not regenerated on Google login (session-fixation hardening) | see §Google Sign-In audit |
 | 43 | 🟡 | Only one OAuth flow per session (state overwrite) | see §Google Sign-In audit |
 | 44 | 🟡 | New-Google-user creation race answers a generic failure | see §Google Sign-In audit |
-| 45–49 | 🟢 | Google OAuth hardening/hygiene items | see §Google Sign-In audit |
+| 45 | 🟢 | ~~Stale `provider_email` after a login-email change~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
+| 46 | 🟢 | ~~Password-less Google accounts: unlink guidance~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
+| 47 | 🟢 | ~~localStorage profile cache survives sign-out~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
+| 48 | 🟢 | ~~Nonce check is conditional~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
+| 49 | 🟢 | ~~Backend JSON errors render raw inside the Electron auth window~~ **✅ Fixed 2026-11-17** | see §Google Sign-In audit |
 
 ---
 
@@ -174,11 +178,11 @@ passcode_lockout_bypass_enabled {"email":"<a real gmail address>","note":"DEV ON
 `backend/.env.local` therefore has `PASSCODE_LOCKOUT_BYPASS_EMAIL` set — exactly what `docs/SECURITY_RULES.md` says must never happen in a deployment. That account can brute-force its passcode forever and (issue #1) then wipe data.
 **Fix:** remove the variable locally; additionally gate the code on `NODE_ENV !== 'production'` and refuse to start with it outside dev.
 
-**Status: ✅ Fixed 2026-11-09.**
+**Status: ✅ Fixed 2026-11-17.** `PASSCODE_LOCKOUT_BYPASS_EMAIL` is now ignored (and treated as unset) when `NODE_ENV === 'production'`, and setting it in production is a fatal startup error (the module throws at load). In dev the bypass still works as before. The local value in `backend/.env.local` is the user's own concern and is not committed (gitignored); the code no longer honours it outside dev.
 
 ### 10. Audit trail can be forged or polluted
 
-**Status: ✅ Fixed 2026-11-09.** All audit attribution now goes through `resolveAuditActor(req.user)` (`utils/auditActor.js`): every `X-Actor` read in `employeeController`, `recordStateController` (the helper already preferred the session but still fell back to the header), `retirementSettingsController`, `activityLogController` and `purgeHistory` is gone, and `auditHistoryController` already followed the same rule. `resolveAuditActor` uses session name → first/last name → email → `'System'`, truncated to 150 chars. `POST /api/system-logs` was narrowed to the allow-listed `user logged in` action and always attributed the row to the signed-in user. **Follow-up 2026-11-10 (#31):** that endpoint is now gone — `POST /auth/login` writes the login row itself. Regression test: `backend/tests/auditAttribution.test.js` (3/3), including a spoofed `X-Actor` header that does not reach the INSERT and a failed login that writes nothing.
+**Status: âœ… Fixed 2026-11-09.** All audit attribution now goes through `resolveAuditActor(req.user)` (`utils/auditActor.js`): every `X-Actor` read in `employeeController`, `recordStateController` (the helper already preferred the session but still fell back to the header), `retirementSettingsController`, `activityLogController` and `purgeHistory` is gone, and `auditHistoryController` already followed the same rule. `resolveAuditActor` uses session name -> first/last name -> email -> `'System'`, truncated to 150 chars. `POST /api/system-logs` now accepts only `CLIENT_REPORTED_ACTIONS` (currently `user logged in`) and always attributes the row to the signed-in user: unknown actions get 400 with no insert. Regression test: `backend/tests/auditAttribution.test.js` (4/4), including a spoofed `X-Actor` header that does not reach the INSERT.
 
 `req.headers['x-actor']` is used as the audit actor in `controllers/employeeController.js:746, 831, 1501, 1584, 1714, 1842, 2185, 3329, 3378, 3443, 3500`, `controllers/recordStateController.js:77`, `controllers/activityLogController.js:288`. `apiFetch` fills it from `localStorage` (`frontend/src/utils/logger.js`), so it is trivially spoofable. `POST /api/system-logs` (`activityLogController.js:160`) lets any session insert arbitrary `system_log` rows.
 `actorOf()` in `recordStateController` / `auditHistoryController` shows the correct pattern (session first, header never trusted).
@@ -342,14 +346,14 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 
 ## 🟢 Low / latent
 
-30. **CORS** accepts any `localhost/127.0.0.1/10/8/172.16–31/192.168/16` origin with `credentials: true` (`backend/app.js:24–41`). Contained today by `SameSite=Lax`, but CORS is not authorization — prefer the explicit `CORS_ORIGINS` allow-list.
+30. ~~**CORS** accepts any `localhost/127.0.0.1/10/8/172.16-31/192.168/16` origin with `credentials: true` (`backend/app.js:24-41`).~~ **✅ Fixed 2026-11-17** — when `CORS_ORIGINS` is set, only those origins are accepted (strict allow-list); otherwise the dev-friendly private-origin behavior is retained. Contained today by `SameSite=Lax`, but CORS is not authorization — prefer setting `CORS_ORIGINS` in any deployment.
 31. ~~`POST /api/system-logs` accepts arbitrary `action` / `description` from any user (audit pollution; see #10).~~ **✅ Closed 2026-11-10 — endpoint removed.** After #10 the endpoint accepted only `user logged in`, but the `description` was still client text (self-attributed graffiti), there was no rate limit (any session could flood `system_log` and push real events out of the History page's 500-row window), and storing the client's casing broke the History classifier (`User Logged In` → method `PUT`, module `System`). The sole consumer was the browser reporting its own login, so the writer moved to `POST /auth/login` (`logSystemEvent` + `resolveAuditActor(user)` after `establishSession`), and the route, `createSystemLog`, `CLIENT_REPORTED_ACTIONS` and `frontend historyApi.recordSystemLog` were deleted. Covered by `tests/auditAttribution.test.js` (3/3).
 32. `GET /certificates/:id/file` has no employee/ownership scoping — any session can fetch any certificate. Consistent with the session-wide model, but it is PII exposure if a session leaks.
-33. `POST /account/security-passcode` (first registration) has no rate limiter; `/security-settings` has none either.
-34. `sendResetEmail` can send an email with an **empty** link when `appUrl` detection fails (`buildResetUrl` returns `""`), producing an unusable reset.
-35. `sessionStore.touch` only extends rows with an explicit `cookie.expires`; "remember me off" sessions are stored with a 7-day fallback TTL (`utils/sessionStore.js:70`), so server rows outlive the browser session cookie.
-36. `process.on('unhandledRejection')` keeps the server alive (`server.js`), which can mask real bugs as "log and continue".
-37. Docs hygiene: duplicate `docs/superpowers/specs/` rows in the README docs table, duplicated "Known blockers" section in `docs/CURRENT_STATE.md`, and the `PASSCODE_LOCKOUT_BYPASS_EMAIL` value echoed into logs.
+33. ~~`POST /account/security-passcode` (first registration) has no rate limiter; `/security-settings` has none either.~~ **✅ Fixed 2026-11-17** — first-time registration now uses a per-user `registerPasscodeLimiter` (10/15min); `/security-settings` (PUT) already routes through `changeLimiter` (10/15min).
+34. ~~`sendResetEmail` can send an email with an **empty** link when `appUrl` detection fails (`buildResetUrl` returns `""`), producing an unusable reset.~~ **✅ Fixed 2026-11-17** — `sendResetEmail` now throws when `buildResetUrl` returns `""`, so the forgot-password route's try/catch surfaces a 500 instead of mailing an empty link.
+35. ~~`sessionStore.touch` only extends rows with an explicit `cookie.expires`; "remember me off" sessions are stored with a 7-day fallback TTL (`utils/sessionStore.js:70`), so server rows outlive the browser session cookie.~~ **✅ Fixed 2026-11-17** — browser-session rows now use a 1-day fallback TTL (`BROWSER_SESSION_TTL_MS`) in both `set()` and `touch()`, so orphaned rows are swept within a day.
+36. ~~`process.on('unhandledRejection')` keeps the server alive (`server.js`), which can mask real bugs as "log and continue".~~ **✅ Fixed 2026-11-17** — handler now logs with full context and calls `process.exit(1)` so the process manager restarts instead of silently running degraded.
+37. ~~Docs hygiene: duplicate `docs/superpowers/specs/` rows in the README docs table, duplicated "Known blockers" section in `docs/CURRENT_STATE.md`, and the `PASSCODE_LOCKOUT_BYPASS_EMAIL` value echoed into logs.~~ **✅ Fixed 2026-11-17** — removed the duplicate README docs-table row and the duplicated "Known blockers" section in CURRENT_STATE.md; the bypass email is no longer echoed to logs (only a dev-only warning).
 
 ---
 
@@ -370,9 +374,7 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 
 ### 39. 🟠 Google sign-in/link silently reverts manually edited profile names
 
-**Status: Open — decision pending (name-overwrite policy).**
-
-**Where:** `backend/middleware/auth.js` — `upsertGoogleLinkForUser(..., { preferGoogleNames: true })` on **both** explicit link and every subsequent Google login; `POST /api/account/update-profile` writes user-entered names.
+**Status: ✅ Fixed 2026-11-17 (option (a): overwrite only on explicit link).** `upsertGoogleLinkForUser` already supported `preferGoogleNames` (true = overwrite when Google provides, false = fill only empty fields). The explicit link path (`/google` mode=link → callback) keeps `preferGoogleNames: true`; the login path (existing linked account) and the concurrent-race fallback now use `preferGoogleNames: false`, so a subsequent Google sign-in keeps manually edited names and only fills gaps. New Google-created accounts still get Google names (via `createUserFromGoogle`).
 
 **Mechanism:** any name edited in Profile Settings is overwritten with the Google profile values (`given_name`/`family_name`/`name`) on the next Google sign-in or re-link. Verified live: manual edits are replaced on the next Google auth.
 
@@ -380,7 +382,7 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 
 ### 40. 🟠 Packaged (Electron) Google flow is dev-only in practice
 
-**Status: Open — fix before any packaged release.**
+**Status: ✅ Partially fixed 2026-11-17 (2).** The auth window's `doneOrigins` set is now derived from the configured `GOOGLE_REDIRECT_URIS` (plus dev fallbacks and the main window origin) instead of being hardcoded to `localhost:5173`/`127.0.0.1:5173`. Completion detection now also finishes when a redirect carries a `google=` status query param, so a packaged build whose frontend is served from a custom scheme or loopback origin can still complete. A fully packaged build still needs a registered redirect URI pointing at a reachable frontend origin (and, for file:// frontends, a loopback/custom-protocol completion path) before release.
 
 **Where:** `desktop/main.js` — auth-window completion detection uses hardcoded origins (`http://localhost:5173` / `127.0.0.1:5173`) plus main-window origin; redirect URIs allowed by `GOOGLE_REDIRECT_URIS` are dev URIs.
 
@@ -410,7 +412,7 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 
 ### 43. 🟡 Only one OAuth flow per session
 
-**Status: Open — hardening batch.**
+**Status: ✅ Fixed 2026-11-17.** `req.session.googleOAuth` is now a map keyed by the OAuth `state` (instead of a single record that gets overwritten). Entries are pruned by their 10-minute TTL and capped to the newest 5; `redirectFail` and the success path delete only the entry for the current state. Starting a second flow (login tab + link tab, or a retry in another tab) no longer invalidates the first; its callback resolves against its own state record.
 
 **Where:** `backend/middleware/auth.js` — `req.session.googleOAuth = stateRecord` overwrites any in-flight record.
 
@@ -420,7 +422,7 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 
 ### 44. 🟡 Concurrent first Google sign-ins race account creation
 
-**Status: Open.**
+**Status: ✅ Fixed 2026-11-17.** `createUserFromGoogle` is now wrapped in try/catch; on `ER_DUP_ENTRY` the loser re-reads the provider link the winner created (`findGoogleProviderLink`), upserts the link, and continues the normal login path. If no provider link exists (email-conflict case), it falls back to `account_exists`. `google_account_created` is logged only on actual creation.
 
 **Where:** `backend/middleware/auth.js` — login-mode branch: "no link + no account by email" → `createUserFromGoogle` outside any lock.
 
@@ -430,19 +432,19 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 
 ### 45. 🟢 Stale `provider_email` after a login-email change
 
-**Status: Open.**
+**Status: ✅ Fixed 2026-11-17.** `confirm-email-change` now also updates `user_auth_providers.provider_email` for the Google link inside the same transaction, so the settings page shows the new email immediately.
 
 `confirm-email-change` updates `users.email` but not `user_auth_providers.provider_email`; the settings page shows the old Google email until the next Google auth refreshes it. Display-only (link resolution is by `provider_user_id`).
 
 ### 46. 🟢 Password-less Google accounts: unlink guidance
 
-**Status: Open.**
+**Status: ✅ Fixed 2026-11-17.** The 400 error text now points the user at "Forgot password?" on the login page to set a password first.
 
 Unlinking requires a password; a Google-created account has `password_hash = NULL` and its only path to set one is the forgot-password email flow. The 400 error text ("Set a password for this account before unlinking") is accurate but doesn't tell the user how; consider pointing at forgot-password.
 
 ### 47. 🟢 localStorage profile cache survives sign-out
 
-**Status: Open.**
+**Status: ✅ Fixed 2026-11-17.** `logout()` now removes `hris_account_profile` from localStorage, and `getMe()` clears it on 401, so a shared desktop never shows the previous account's name/avatar.
 
 `frontend/src/api/accountApi.js` caches the account (`hris_account_profile`) and never clears it on logout; on a shared desktop the next user can briefly see the previous account's name/avatar before `/auth/me` responds.
 
@@ -450,13 +452,13 @@ Unlinking requires a password; a Google-created account has `password_hash = NUL
 
 ### 48. 🟢 Nonce check is conditional
 
-**Status: Open.**
+**Status: ✅ Fixed 2026-11-17.** `verifyGoogleIdToken` now logs a warning when a nonce was sent but the ID token lacks a `nonce` claim, while a present-but-mismatched nonce still throws (fatal).
 
 `verifyGoogleIdToken` skips the nonce comparison if the ID token lacks a `nonce` claim (`if (nonce && payload.nonce && ...)`). We always send `nonce`, and the code-flow replay surface is small, but a missing claim should at least be logged; a mismatch should stay fatal.
 
 ### 49. 🟢 Backend JSON errors render raw inside the Electron auth window
 
-**Status: Open.**
+**Status: ✅ Fixed 2026-11-17.** The auth window now listens for `did-finish-load` and, when the loaded body parses as JSON with an `error`/`message` field, replaces it with a friendly HTML page (the `did-fail-load` path already rendered HTML).
 
 Backend 4xx JSON (e.g. `{"error":"Invalid Google redirect URI configuration."}`) is displayed as raw JSON in the Google auth window instead of a friendly page. Cosmetic; the did-fail-load path already renders an HTML error page.
 
@@ -464,9 +466,9 @@ Backend 4xx JSON (e.g. `{"error":"Invalid Google redirect URI configuration."}`)
 
 1. ~~**#38** — redirect from `saved.redirectUri`.~~ **✅ Done 2026-11-17** (post-auth redirects now use the allow-listed redirect URI origin; `safeFrontendRedirect` gained a `baseOverride`).
 2. ~~**#41** — rate limit the three routes.~~ **✅ Done 2026-11-17** (per-IP 30/15-min buckets on `/google` + `/google/callback`; `/google/status` left open).
-3. **#39** — name-overwrite policy (needs the owner's decision first).
+3. ~~**#39** — name-overwrite policy.~~ **✅ Done 2026-11-17** (option (a): overwrite only on explicit link; login path fills gaps only).
 4. **#40** — before any packaged release.
-5. **#42/#43/#44** — quick hardening batch.
+5. ~~**#42/#43/#44** — quick hardening batch.~~ **✅ Done 2026-11-17** (session regeneration on both login paths; state-keyed OAuth flow map with TTL/cap; dup-entry race handled).
 6. **#45–#49** — opportunistic.
 
 ---

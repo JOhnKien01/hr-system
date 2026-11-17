@@ -18,6 +18,10 @@ const SWEEP_INTERVAL_MS = 15 * 60 * 1000;
 // Same window as the login cookie in app.js, used when a session row carries
 // no explicit expiry ("until the browser closes").
 const DEFAULT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// Browser-session cookies (remember-me off) carry no Expires, so the DB row
+// used a 7-day fallback that outlived the cookie. Use a short TTL instead so
+// orphaned rows are swept within a day (audit #35).
+const BROWSER_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
 class MySqlSessionStore extends SessionStoreBase {
   constructor() {
@@ -60,7 +64,7 @@ class MySqlSessionStore extends SessionStoreBase {
       await this.ready;
       const expireAt = session?.cookie?.expires
         ? new Date(session.cookie.expires)
-        : new Date(Date.now() + DEFAULT_TTL_MS);
+        : new Date(Date.now() + BROWSER_SESSION_TTL_MS);
       await pool.query(
         `REPLACE INTO ${STORE_TABLE} (session_id, data, expires) VALUES (?, ?, ?)`,
         [sid, JSON.stringify(session), expireAt],
@@ -74,12 +78,13 @@ class MySqlSessionStore extends SessionStoreBase {
   async touch(sid, session, callback) {
     try {
       await this.ready;
-      if (session?.cookie?.expires) {
-        await pool.query(
-          `UPDATE ${STORE_TABLE} SET expires = ? WHERE session_id = ?`,
-          [new Date(session.cookie.expires), sid],
-        );
-      }
+      const expires = session?.cookie?.expires
+        ? new Date(session.cookie.expires)
+        : new Date(Date.now() + BROWSER_SESSION_TTL_MS);
+      await pool.query(
+        `UPDATE ${STORE_TABLE} SET expires = ? WHERE session_id = ?`,
+        [expires, sid],
+      );
       callback?.();
     } catch (err) {
       callback?.(err);

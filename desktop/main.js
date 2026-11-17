@@ -683,21 +683,33 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
     return { action: 'deny' };
   });
 
+  const configuredRedirectUris = String(process.env.GOOGLE_REDIRECT_URIS || '')
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean);
   const mainOrigin = (() => {
     try { return mainWindow && !mainWindow.isDestroyed() ? new URL(mainWindow.webContents.getURL()).origin : null; } catch { return null; }
   })();
-  const doneOrigins = new Set([
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-  ]);
+  const doneOrigins = new Set();
+  for (const uri of configuredRedirectUris) {
+    try { doneOrigins.add(new URL(uri).origin); } catch {}
+  }
+  // Dev fallback so the Vite dev server flow keeps working out of the box.
+  doneOrigins.add('http://localhost:5173');
+  doneOrigins.add('http://127.0.0.1:5173');
   if (mainOrigin && /^https?:$/.test(new URL(mainOrigin).protocol || '')) doneOrigins.add(mainOrigin);
 
   const maybeFinish = (targetUrl) => {
     try {
       const parsed = new URL(targetUrl);
-      if (!doneOrigins.has(parsed.origin)) return;
+      // In packaged builds the frontend may be served from a custom scheme
+      // or a loopback origin that isn't in the dev allow-list; a redirect that
+      // carries a `google=` status is a strong completion signal regardless of
+      // origin, so finish on it too (audit #40).
+      const hasGoogleStatus = parsed.searchParams.has('google');
+      if (!doneOrigins.has(parsed.origin) && !hasGoogleStatus) return;
       const path = parsed.pathname || '/';
-      if (path === '/' || path === '/dashboard' || path.startsWith('/settings/profile-settings')) {
+      if (hasGoogleStatus || path === '/' || path === '/dashboard' || path.startsWith('/settings/profile-settings')) {
         if (mainWindow && !mainWindow.isDestroyed()) {
           try { mainWindow.webContents.reloadIgnoringCache(); } catch { try { mainWindow.reload(); } catch {} }
         }
@@ -708,6 +720,19 @@ ipcMain.handle('auth:google-open', async (_event, url) => {
 
   authWin.webContents.on('will-redirect', (_e, targetUrl) => maybeFinish(targetUrl));
   authWin.webContents.on('did-navigate', (_e, targetUrl) => maybeFinish(targetUrl));
+  authWin.webContents.on('did-finish-load', async () => {
+    if (authWin.isDestroyed()) return;
+    try {
+      const text = await authWin.webContents.executeJavaScript('document.body ? document.body.innerText : ""');
+      let parsed = null;
+      try { parsed = JSON.parse(String(text || '').trim()); } catch {}
+      if (parsed && typeof parsed === 'object' && (parsed.error || parsed.message)) {
+        const msg = String(parsed.error || parsed.message);
+        const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;padding:24px;"><h3>Google sign-in could not be completed</h3><p>${msg}</p></body></html>`;
+        authWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => {});
+      }
+    } catch {}
+  });
   authWin.webContents.on('did-fail-load', (_e, code, desc, validatedURL) => {
     if (authWin.isDestroyed()) return;
     const safeDesc = String(desc || 'Failed to load');

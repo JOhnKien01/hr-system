@@ -111,8 +111,14 @@ async function verifyGoogleIdToken(idToken, nonce) {
   if (issuer !== 'accounts.google.com' && issuer !== 'https://accounts.google.com') {
     throw new Error('Invalid Google token issuer.');
   }
-  if (nonce && payload.nonce && payload.nonce !== nonce) {
-    throw new Error('Invalid Google login state.');
+  if (nonce) {
+    if (!payload.nonce) {
+      // We always send a nonce; a token without one is unusual. Log it but
+      // don't reject — the code-flow replay surface is small (audit #48).
+      console.warn('google_id_token_missing_nonce', { sub: payload.sub });
+    } else if (payload.nonce !== nonce) {
+      throw new Error('Invalid Google login state.');
+    }
   }
   if (!payload.sub) throw new Error('Google account identity is missing.');
   if (!payload.email) throw new Error('Google account email is missing.');
