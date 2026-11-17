@@ -775,31 +775,6 @@
 }
 
 /* ==========================================
-   SCROLLBAR
-========================================== */
-
-.archive-table-wrapper::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-.archive-table-wrapper::-webkit-scrollbar-track {
-  background: var(--bg-tertiary);
-
-  border-radius: 999px;
-}
-
-.archive-table-wrapper::-webkit-scrollbar-thumb {
-  background: var(--border-color);
-
-  border-radius: 999px;
-}
-
-.archive-table-wrapper::-webkit-scrollbar-thumb:hover {
-  background: var(--text-muted);
-}
-
-/* ==========================================
    RESPONSIVE
 ========================================== */
 
@@ -825,7 +800,7 @@
 
 @media (max-width: 480px) {
   .archive-page-title {
-    font-size: 22px;
+    font-size: var(--font-size-page-title);
   }
 
   .archive-tab span:not(.archive-tab-count) {

@@ -171,16 +171,12 @@
 }
 
 /* =========================================================
-   SIDEBAR STATE ADJUSTMENTS — uses CSS variable from layout
+   SIDEBAR STATE ADJUSTMENTS — content column stays fixed
    ========================================================= */
 
-.layout.sidebar-open .bulk-bar-overlay {
-  left: var(--sidebar-width, 240px);
-  right: 0;
-}
-
+.layout.sidebar-open .bulk-bar-overlay,
 .layout.sidebar-close .bulk-bar-overlay {
-  left: var(--sidebar-width, 78px);
+  left: var(--sidebar-column-width, 78px);
   right: 0;
 }
 

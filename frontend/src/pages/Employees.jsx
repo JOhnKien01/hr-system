@@ -840,6 +840,39 @@ export default function EmployeesPage() {
     });
   }, [filteredEmployees, sortConfig, dateAdded]);
 
+  const PAGE_SIZE = 10;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+    setLoadingMore(false);
+  }, [search, operatingUnit, status, placeOfAssignment, sex, suspension, serviceRecord, dateAdded, sortConfig]);
+
+  useEffect(() => {
+    setVisibleCount((count) => Math.min(Math.max(PAGE_SIZE, count), Math.max(PAGE_SIZE, sortedEmployees.length || PAGE_SIZE)));
+  }, [sortedEmployees.length]);
+
+  const visibleEmployees = useMemo(
+    () => sortedEmployees.slice(0, Math.min(visibleCount, sortedEmployees.length)),
+    [sortedEmployees, visibleCount],
+  );
+
+  const loadMoreEmployees = useCallback(() => {
+    if (loadingMore) return;
+    setVisibleCount((count) => {
+      if (count >= sortedEmployees.length) return count;
+      setLoadingMore(true);
+      return Math.min(count + PAGE_SIZE, sortedEmployees.length);
+    });
+  }, [loadingMore, sortedEmployees.length]);
+
+  useEffect(() => {
+    if (!loadingMore) return;
+    const id = window.requestAnimationFrame(() => setLoadingMore(false));
+    return () => window.cancelAnimationFrame(id);
+  }, [loadingMore, visibleCount]);
+
   // ==========================================
   // EXPORT (PDF / XLSX)
   // ==========================================
@@ -1515,7 +1548,7 @@ export default function EmployeesPage() {
             ) : (
               <EmployeeTable
                 columns={columns}
-                data={sortedEmployees}
+                data={visibleEmployees}
                 loading={loading}
                 sortConfig={sortConfig}
                 onSort={handleSort}
@@ -1532,6 +1565,9 @@ export default function EmployeesPage() {
                 selectedIds={selectedIds}
                 onToggleSelect={toggleSelect}
                 onToggleSelectAll={toggleSelectAll}
+                hasMore={visibleEmployees.length < sortedEmployees.length}
+                onLoadMore={loadMoreEmployees}
+                loadingMore={loadingMore}
               />
             )}
 
