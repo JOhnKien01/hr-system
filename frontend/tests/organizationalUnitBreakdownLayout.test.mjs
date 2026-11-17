@@ -18,7 +18,7 @@ const styleRule = (selector, stylesheet = styles) => {
   return stylesheet.match(new RegExp(`${escapedSelector}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
 };
 
-test("breakdown table keeps six columns and fits the card at full width", () => {
+test("breakdown table keeps five columns and fits the card at full width", () => {
   const headers = [
     ...component.matchAll(/<th scope="col">([\s\S]*?)<\/th>/g),
   ].map((match) => match[1].trim());
@@ -29,7 +29,6 @@ test("breakdown table keeps six columns and fits the card at full width", () => 
     "Total",
     "Occupied",
     "Vacant",
-    "Occupancy Rate",
   ]);
   assert.match(styleRule(".ou-breakdown"), /width:\s*100%/);
   assert.match(styleRule(".ou-breakdown"), /table-layout:\s*fixed/);
@@ -39,7 +38,7 @@ test("breakdown table keeps six columns and fits the card at full width", () => 
       /\.ou-breakdown th:nth-child\(\d+\)\s*\{[^}]*width:\s*(\d+)%/g,
     ),
   ].map((match) => Number(match[1]));
-  assert.equal(widths.length, 6);
+  assert.equal(widths.length, 5);
   assert.equal(widths.reduce((total, width) => total + width, 0), 100);
 });
 

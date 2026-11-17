@@ -316,7 +316,7 @@ test("the personal XLSX preview renders the supplied template letterhead", async
   assert.equal(preview.sheets[0].name, "Export-template-with-header");
   assert.equal(preview.sheets[0].startRow, 10);
   assert.deepEqual(preview.sheets[0].rows[0], ["PERSONAL INFORMATION", ""]);
-  assert.deepEqual(preview.sheets[0].rows[1], ["Full Name", "Dela Cruz Juan"]);
+  assert.deepEqual(preview.sheets[0].rows[1], ["Full Name", "Juan Dela Cruz"]);
   assert.ok(!preview.sheets[0].rows.some(([label]) => label === "Employee ID"));
   assert.ok(!preview.sheets[0].rows.some(([, value]) => value === EMPLOYEE.employee_id));
   assert.ok(
@@ -367,7 +367,7 @@ test("the personal XLSX download preserves template assets and writes employee c
   assert.equal(sheet.D10.v, "PERSONAL INFORMATION");
   assert.equal(sheet.G10, undefined);
   assert.equal(sheet.D11.v, "Full Name");
-  assert.equal(sheet.G11.v, "Dela Cruz Juan");
+  assert.equal(sheet.G11.v, "Juan Dela Cruz");
   assert.ok(
     !Object.values(sheet).some((cell) => cell?.v === EMPLOYEE.employee_id),
     "the workbook must omit the employee ID value"

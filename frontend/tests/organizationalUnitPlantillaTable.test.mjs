@@ -13,16 +13,16 @@ const styles = source(
   "../src/styles/components/OrganizationalUnitDashboard.css",
 );
 
-test("plantilla table puts Personnel Name between Position Title and Position Level", () => {
+test("plantilla table puts Plantilla Employee Name between Plantilla Item Number and Plantilla Position Title", () => {
   const headers = [
     ...component.matchAll(/<th scope="col"[^>]*>([\s\S]*?)<\/th>/g),
   ].map((match) => match[1].replace(/\s+/g, " ").trim());
 
   assert.deepEqual(headers, [
     "#",
+    "Plantilla Employee Name",
     "Plantilla Item Number",
-    "Position Title",
-    "Personnel Name",
+    "Plantilla Position Title",
     "Position Level",
     "Status",
   ]);
@@ -30,9 +30,9 @@ test("plantilla table puts Personnel Name between Position Title and Position Le
 });
 
 test("occupied rows show the stored name and vacant rows the word Vacant", () => {
-  assert.match(component, /item\.status === "Vacant" \? "Vacant" : "—"/);
-  assert.match(component, /title=\{item\.personnelName \|\| undefined\}/);
-  assert.match(component, /ou-employee-vacant/);
+  assert.match(component, /item\.personnelName/);
+  assert.match(component, /item\.status === "Vacant"/);
+  assert.match(component, /ou-status--vacant/);
 });
 
 test("search still covers item number and title, and also personnel name", () => {

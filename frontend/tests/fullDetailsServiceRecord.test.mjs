@@ -172,8 +172,8 @@ test("each employee's documents stay in the profile's order", async () => {
     firstSuspension < secondPersonal,
     "the next employee's documents start after the first employee's",
   );
-  assert.ok(pages[firstPersonal].includes("Dela Cruz Juan Santos"));
-  assert.ok(pages[secondPersonal].includes("Santos Ana Reyes"));
+  assert.ok(pages[firstPersonal].includes("Juan Santos Dela Cruz"));
+  assert.ok(pages[secondPersonal].includes("Ana Reyes Santos"));
 });
 
 test("each form prints only the entries of its own employee", async () => {
@@ -233,5 +233,5 @@ test("without service record histories the export still has all three documents"
   assert.equal(formPages(pages).length, 1, "the empty Service Record form is still appended");
   assert.equal(personalPages(pages).length, 1);
   assert.equal(suspensionPages(pages).length, 1);
-  assert.ok(pages[0].includes("Dela Cruz Juan Santos"));
+  assert.ok(pages[0].includes("Juan Santos Dela Cruz"));
 });

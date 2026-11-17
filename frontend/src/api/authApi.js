@@ -17,6 +17,7 @@ const RESEND_URL = `${API_URL}/auth/resend-verification`;
 const FORGOT_URL = `${API_URL}/auth/forgot-password`;
 const RESET_URL = `${API_URL}/auth/reset-password`;
 const VERIFY_PASSWORD_URL = `${API_URL}/auth/verify-password`;
+const GOOGLE_STATUS_URL = `${API_URL}/auth/google/status`;
 
 function jsonOptions(body, method = "POST") {
   return {
@@ -162,4 +163,51 @@ export async function resetPassword({ token, password, confirmPassword }) {
   const response = await fetchWithTimeout(RESET_URL, jsonOptions({ token, password, confirmPassword }));
   if (!response.ok) throw await readError(response, "Could not reset your password.");
   return response.json();
+}
+
+export async function getGoogleAuthStatus() {
+  if (!API_URL) return { enabled: false };
+  try {
+    const response = await fetchWithTimeout(GOOGLE_STATUS_URL, { credentials: "include" });
+    if (!response.ok) return { enabled: false };
+    return response.json();
+  } catch {
+    return { enabled: false };
+  }
+}
+
+function toAbsoluteApiUrl(pathOrUrl) {
+  if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
+  if (typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null") {
+    return new URL(pathOrUrl, window.location.origin).toString();
+  }
+  // Packaged Electron may load from file://; fall back to local backend in dev-like local setups.
+  return new URL(pathOrUrl, "http://localhost:5173").toString();
+}
+
+export function getGoogleAuthRedirectUri() {
+  // Backend callback URI must be registered in Google Cloud and allowed by backend config.
+  // Default to the backend API origin callback path in the current environment.
+  const envUri = (import.meta.env?.VITE_GOOGLE_REDIRECT_URI || "").trim();
+  if (envUri) return envUri;
+  const base = (import.meta.env?.VITE_API_URL || "").trim().replace(/\/+$/, "");
+  if (base && /^https?:\/\//i.test(base)) return `${base}/auth/google/callback`;
+  if (typeof window !== "undefined") {
+    // Works with Vite proxy (/api -> backend) and direct backend usage in dev.
+    return toAbsoluteApiUrl(`${API_URL}/auth/google/callback`);
+  }
+  return "";
+}
+
+export async function startGoogleAuth({ mode = "login", returnTo = "" } = {}) {
+  if (!API_URL) throw new Error("API URL is not configured.");
+  const redirectUri = getGoogleAuthRedirectUri();
+  const params = new URLSearchParams({ mode, redirect_uri: redirectUri });
+  if (returnTo) params.set("return_to", returnTo);
+  const relativeUrl = `${API_URL}/auth/google?${params.toString()}`;
+  if (typeof window !== "undefined" && window.desktopAPI?.openGoogleAuth) {
+    await window.desktopAPI.openGoogleAuth(toAbsoluteApiUrl(relativeUrl));
+    return;
+  }
+  window.location.assign(relativeUrl);
 }
