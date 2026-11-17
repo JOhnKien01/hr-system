@@ -103,6 +103,16 @@
     user-select: none;
 }
 
+.profile-summary-initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--on-accent);
+    font-size: 60px;
+    font-weight: 700;
+    line-height: 1;
+}
+
 .profile-summary-camera {
     position: absolute;
     bottom: 2px;
@@ -499,6 +509,10 @@
         width: 64px;
         height: 64px;
         margin: 0;
+    }
+
+    .profile-summary-initials {
+        font-size: 26px;
     }
 
     .profile-summary-name {

@@ -182,6 +182,7 @@
   align-items: center;
   margin-top: 18px;
   border-radius: 12px;
+  text-decoration: none;
 }
 
 .sb-pic {
@@ -216,6 +217,16 @@
   object-fit: contain;
   border-radius: 50%;
   box-sizing: border-box;
+}
+/* Initials stand in for a missing photo; scale with the avatar at every breakpoint. */
+.sb-pic__initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--avatar-initials);
+  font-size: calc(var(--pic) * 0.42);
+  font-weight: 700;
+  line-height: 1;
 }
 .sb-profile:hover .sb-pic__img {
   box-shadow:
