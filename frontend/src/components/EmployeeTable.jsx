@@ -1,12 +1,21 @@
 import { useNavigate, useLocation } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { Archive, Trash2, UserX, FileSignature, CheckSquare } from "lucide-react";
+import { Archive, Trash2, UserX, FileSignature, CheckSquare, ChevronLeft, ChevronRight } from "lucide-react";
 
 import EmployeeRow, { CheckboxCheckIcon } from "./EmployeeRow";
 
 import "../styles/components/Sorting.css";
+import "../styles/components/RecordAudit.css";
 import EmptyState from "./EmptyState";
 
+
+function pageWindow(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, total, current, current - 1, current + 1]);
+  return [...pages]
+    .filter((n) => n >= 1 && n <= total)
+    .sort((a, b) => a - b);
+}
 
 export default function EmployeeTable({
   columns = [],
@@ -29,6 +38,10 @@ export default function EmployeeTable({
   // Archive/Trash employee tables show the state date inside the Previous
   // Assignment cell, so the separate date column is optional there.
   showStateDate = true,
+  pagination = null,
+  hasMore = false,
+  onLoadMore = null,
+  loadingMore = false,
 }) {
 
   // Sorting is opt-in: only columns the page registered as sortable get
@@ -67,6 +80,34 @@ export default function EmployeeTable({
 
 
   const selectAllRef = useRef(null);
+
+  const tableWrapperRef = useRef(null);
+  const loadMoreSentinelRef = useRef(null);
+  const loadingMoreRef = useRef(false);
+
+  useEffect(() => {
+    loadingMoreRef.current = false;
+  }, [data.length, hasMore]);
+
+  useEffect(() => {
+    if (!hasMore || typeof onLoadMore !== "function") return;
+    const root = tableWrapperRef.current;
+    const target = loadMoreSentinelRef.current;
+    if (!root || !target || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && !loadingMoreRef.current) {
+          loadingMoreRef.current = true;
+          onLoadMore();
+        }
+      },
+      { root, rootMargin: "0px 0px 120px 0px", threshold: 0 },
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMore, onLoadMore, data.length]);
 
 
   // ==========================================
@@ -397,7 +438,7 @@ export default function EmployeeTable({
             : "employees-table-container"
       }>
 
-        <div className="employees-table-wrapper">
+        <div className="employees-table-wrapper" ref={tableWrapperRef}>
 
           <table className={isArchive || isTrash ? "employees-table" : "employees-table employee-list-table"}>
 
@@ -657,7 +698,75 @@ export default function EmployeeTable({
 
           </table>
 
+          {hasMore && typeof onLoadMore === "function" && (
+            <div ref={loadMoreSentinelRef} className="employees-load-more" aria-live="polite">
+              {loadingMore ? (
+                <>
+                  <span className="employees-load-more-spinner" aria-hidden="true"></span>
+                  <span>Loading more employees...</span>
+                </>
+              ) : (
+                <span className="employees-load-more-sentinel" aria-hidden="true"></span>
+              )}
+            </div>
+          )}
+
         </div>
+
+        {!onLoadMore && pagination && pagination.totalItems > 0 && (() => {
+          const { page, totalPages, totalItems, pageSize, onPageChange } = pagination;
+          const safePage = Math.min(Math.max(1, page), Math.max(1, totalPages));
+          const start = (safePage - 1) * pageSize + 1;
+          const end = Math.min(safePage * pageSize, totalItems);
+
+          return (
+            <div className="record-audit-pagination employees-table-pagination">
+              <span>
+                Showing {start}–{end} of {totalItems} employees
+              </span>
+
+              {totalPages > 1 && (
+                <div className="record-audit-pages">
+                  <button
+                    type="button"
+                    className="record-audit-page-btn"
+                    onClick={() => onPageChange(safePage - 1)}
+                    disabled={safePage === 1}
+                    aria-label="Previous page"
+                  >
+                    <ChevronLeft size={15} />
+                  </button>
+
+                  {pageWindow(safePage, totalPages).map((pageNumber, index, pages) => (
+                    <span className="record-audit-page-group" key={pageNumber}>
+                      {index > 0 && pageNumber - pages[index - 1] > 1 && (
+                        <span className="record-audit-page-ellipsis">…</span>
+                      )}
+                      <button
+                        type="button"
+                        className={`record-audit-page-btn${pageNumber === safePage ? " active" : ""}`}
+                        onClick={() => onPageChange(pageNumber)}
+                        aria-current={pageNumber === safePage ? "page" : undefined}
+                      >
+                        {pageNumber}
+                      </button>
+                    </span>
+                  ))}
+
+                  <button
+                    type="button"
+                    className="record-audit-page-btn"
+                    onClick={() => onPageChange(safePage + 1)}
+                    disabled={safePage === totalPages}
+                    aria-label="Next page"
+                  >
+                    <ChevronRight size={15} />
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
       </div>
 

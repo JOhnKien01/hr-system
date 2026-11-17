@@ -5,8 +5,6 @@ import {
   ArrowDown,
   ArrowUp,
   BriefcaseBusiness,
-
-  RefreshCw,
 } from "lucide-react";
 
 import EmptyState from "../components/EmptyState";
@@ -127,9 +125,7 @@ export default function PositionHistory() {
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
-  const [refreshKey, setRefreshKey] = useState(0);
 
   const [sort, setSort] = useState(() => {
     try {
@@ -178,7 +174,6 @@ export default function PositionHistory() {
       // Only the first load shows the full page loader; filter changes keep the
       // current table visible while the new result arrives.
       if (!data) setLoading(true);
-      else setRefreshing(true);
       setError(null);
 
       try {
@@ -189,7 +184,6 @@ export default function PositionHistory() {
       } finally {
         if (!cancelled) {
           setLoading(false);
-          setRefreshing(false);
         }
       }
     }
@@ -201,7 +195,7 @@ export default function PositionHistory() {
     // `data` only decides which spinner style is used; re-running on it would
     // loop forever.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, refreshKey]);
+  }, [filters]);
 
   const summary = data?.summary || { total: 0 };
   const positions = useMemo(() => data?.positions || [], [data]);
@@ -212,6 +206,68 @@ export default function PositionHistory() {
     const factor = sort.direction === "asc" ? 1 : -1;
     return [...positions].sort((a, b) => comparePositions(a, b, sort.key) * factor);
   }, [positions, sort]);
+
+  const PAGE_SIZE = 10;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const tableScrollRef = useRef(null);
+  const loadMoreSentinelRef = useRef(null);
+  const loadingMoreRef = useRef(false);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+    setLoadingMore(false);
+  }, [filters, sort.key, sort.direction, data]);
+
+  useEffect(() => {
+    setVisibleCount((count) =>
+      Math.min(Math.max(PAGE_SIZE, count), Math.max(PAGE_SIZE, sortedPositions.length || PAGE_SIZE)),
+    );
+  }, [sortedPositions.length]);
+
+  const visiblePositions = useMemo(
+    () => sortedPositions.slice(0, Math.min(visibleCount, sortedPositions.length)),
+    [sortedPositions, visibleCount],
+  );
+
+  const loadMorePositions = useCallback(() => {
+    if (loadingMore) return;
+    setVisibleCount((count) => {
+      if (count >= sortedPositions.length) return count;
+      setLoadingMore(true);
+      return Math.min(count + PAGE_SIZE, sortedPositions.length);
+    });
+  }, [loadingMore, sortedPositions.length]);
+
+  useEffect(() => {
+    if (!loadingMore) return;
+    const id = window.requestAnimationFrame(() => setLoadingMore(false));
+    return () => window.cancelAnimationFrame(id);
+  }, [loadingMore, visibleCount]);
+
+  useEffect(() => {
+    loadingMoreRef.current = false;
+  }, [visiblePositions.length]);
+
+  useEffect(() => {
+    if (visiblePositions.length >= sortedPositions.length || loading) return;
+    const root = tableScrollRef.current;
+    const target = loadMoreSentinelRef.current;
+    if (!root || !target || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && !loadingMoreRef.current) {
+          loadingMoreRef.current = true;
+          loadMorePositions();
+        }
+      },
+      { root, rootMargin: "0px 0px 120px 0px", threshold: 0 },
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [visiblePositions.length, sortedPositions.length, loadMorePositions, loading]);
 
   const setFilter = (key, value) => {
     setDraft((previous) => ({ ...previous, [key]: value }));
@@ -331,17 +387,6 @@ export default function PositionHistory() {
             <h1 className="ph-title">Position Title History</h1>
             <span className="contract-service-total-number">{positions.length}</span>
           </div>
-
-          <button
-            type="button"
-            className="ph-refresh"
-            onClick={() => setRefreshKey((key) => key + 1)}
-            disabled={loading || refreshing}
-            title="Reload the position history"
-          >
-            <RefreshCw size={14} className={loading || refreshing ? "ph-spin" : undefined} />
-            Refresh
-          </button>
         </header>
 
         <div className="contract-service-toolbar-wrapper">
@@ -500,7 +545,7 @@ export default function PositionHistory() {
           />
         ) : (
           <div className="ph-table-card">
-            <div className="ph-table-scroll">
+            <div className="ph-table-scroll" ref={tableScrollRef}>
               <table className="ph-table">
                 <colgroup>
                   <col className="ph-col-no" />
@@ -527,7 +572,7 @@ export default function PositionHistory() {
                 </thead>
 
                 <tbody>
-                  {sortedPositions.map((position, index) => (
+                  {visiblePositions.map((position, index) => (
                     <tr
                       key={position.plantillaId}
                       className="ph-row"
@@ -620,6 +665,19 @@ export default function PositionHistory() {
                   )}
                 </tbody>
               </table>
+
+              {visiblePositions.length < sortedPositions.length && !loading && (
+                <div ref={loadMoreSentinelRef} className="employees-load-more" aria-live="polite">
+                  {loadingMore ? (
+                    <>
+                      <span className="employees-load-more-spinner" aria-hidden="true"></span>
+                      <span>Loading more positions...</span>
+                    </>
+                  ) : (
+                    <span className="employees-load-more-sentinel" aria-hidden="true"></span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}

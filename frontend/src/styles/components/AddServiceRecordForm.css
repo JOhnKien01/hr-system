@@ -25,24 +25,6 @@
   color: var(--text-primary);
 }
 
-.previous-service-modal::-webkit-scrollbar {
-  width: 8px;
-}
-
-.previous-service-modal::-webkit-scrollbar-track {
-  background: var(--bg-tertiary);
-  border-radius: 999px;
-}
-
-.previous-service-modal::-webkit-scrollbar-thumb {
-  background: var(--border-color);
-  border-radius: 999px;
-}
-
-.previous-service-modal::-webkit-scrollbar-thumb:hover {
-  background: var(--text-muted);
-}
-
 .previous-service-header {
   position: sticky;
   top: 0;
@@ -712,19 +694,6 @@
 .previous-service-combo-dropdown li.combo-empty:hover {
   background: transparent;
   color: var(--text-muted);
-}
-
-.previous-service-combo-dropdown::-webkit-scrollbar {
-  width: 8px;
-}
-
-.previous-service-combo-dropdown::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  border-radius: 8px;
-}
-
-.previous-service-combo-dropdown::-webkit-scrollbar-track {
-  background: transparent;
 }
 
 /* Replace the DATE PICKER section with this */
