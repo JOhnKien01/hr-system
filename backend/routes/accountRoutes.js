@@ -21,6 +21,7 @@ const { logSystemEvent } = require('../utils/auditLogger');
 const { lanHost, refreshLanAddress } = require('../utils/appUrl');
 const { sendEmailChangeVerification } = require('../utils/mailer');
 const { destroyUserSessions } = require('../utils/sessionStore');
+const { resolveEffectivePicture } = require('../utils/avatar');
 const {
   validEmail,
   invalidPasswordReason,
@@ -272,6 +273,96 @@ router.get('/confirm-email-change', async (req, res, next) => {
     return next(err);
   } finally {
     if (connection) connection.release();
+  }
+});
+
+router.get('/linked-providers', requireSession, async (req, res, next) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT provider, provider_user_id, provider_email, provider_email_verified, provider_profile_picture_url, updated_at
+         FROM user_auth_providers
+        WHERE user_id = ?
+        ORDER BY provider ASC`,
+      [req.user.id]
+    );
+    return res.json({
+      providers: rows.map((row) => ({
+        provider: row.provider,
+        providerUserId: row.provider_user_id,
+        email: row.provider_email || null,
+        emailVerified: row.provider_email_verified === 1 || row.provider_email_verified === true,
+        pictureUrl: row.provider_profile_picture_url || null,
+        updatedAt: row.updated_at || null,
+      })),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/unlink-google', requireSession, async (req, res, next) => {
+  try {
+    if (!(await verifyCurrentPassword(req, res))) return undefined;
+
+    const [links] = await pool.execute(
+      `SELECT provider_user_id FROM user_auth_providers WHERE user_id = ? AND provider = 'google' LIMIT 1`,
+      [req.user.id]
+    );
+    if (!links.length) {
+      return res.status(404).json({ error: 'No Google account is linked to this account.' });
+    }
+
+    const hasPassword = Boolean(req.user.password_hash);
+    if (!hasPassword) {
+      return res.status(400).json({
+        error: 'Set a password for this account before unlinking Google so you can still sign in.',
+      });
+    }
+
+    await pool.execute(`DELETE FROM user_auth_providers WHERE user_id = ? AND provider = 'google'`, [req.user.id]);
+    await pool.execute(
+      `UPDATE users
+          SET google_id = NULL,
+              google_picture_url = NULL,
+              picture = CASE
+                WHEN custom_picture_url IS NOT NULL AND custom_picture_url <> '' THEN custom_picture_url
+                ELSE NULL
+              END,
+              updated_at = NOW()
+        WHERE id = ?`,
+      [req.user.id]
+    );
+
+    await logSystemEvent({
+      action: 'google_unlinked',
+      description: 'Google account unlinked from this account.',
+      actor: req.user.email,
+    });
+
+    const [rows] = await pool.execute('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    return res.json({ message: 'Google account unlinked.', user: sanitizeUser(rows[0]) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/custom-picture/remove', requireSession, async (req, res, next) => {
+  try {
+    await pool.execute(
+      `UPDATE users
+          SET custom_picture_url = NULL,
+              picture = CASE
+                WHEN google_picture_url IS NOT NULL AND google_picture_url <> '' THEN google_picture_url
+                ELSE NULL
+              END,
+              updated_at = NOW()
+        WHERE id = ?`,
+      [req.user.id]
+    );
+    const [rows] = await pool.execute('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    return res.json({ message: 'Custom profile picture removed.', user: sanitizeUser(rows[0]) });
+  } catch (err) {
+    return next(err);
   }
 });
 

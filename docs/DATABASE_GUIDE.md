@@ -45,7 +45,7 @@ Legend: FK = `FOREIGN KEY`; U = `UNIQUE`. The `users`, `audit_log`, `system_log`
 | Table | Responsibility | Notable structure |
 | --- | --- | --- |
 | `users` | Accounts | email UNIQUE-ish, bcrypt `password_hash`, `role` (always `'user'`; **no RBAC enforcement anywhere**), status active; `preferences` JSON; passcode columns (`security_passcode_hash`, `automatic_lock_enabled`, `automatic_lock_minutes`, plus lockout `security_passcode_failed_attempts`/`security_passcode_locked_until` — see migrate_passcode_lockout.js); `email_verified` |
-| `hris_sessions` | express-session store (auto-created at runtime by `utils/sessionStore.js`) | `session_id` PK, `data` MEDIUMTEXT, `expires` DATETIME + index; 15-min sweeper |
+| `hris_sessions` | express-session store (auto-created at runtime by `utils/sessionStore.js`) | `session_id` PK, `data` MEDIUMTEXT, `expires` DATETIME + index; 15-min sweeper (also stores short-lived OAuth state/nonce for Google sign-in/link flows) |
 | `pending_email_changes` | One-time email-change tokens (**no migration in repo** — assumed pre-existing) | user_id, new_email, token_hash, expires_at, ON DUPLICATE KEY UPDATE |
 | `audit_log` | Personnel change history (native app-writes via `utils/auditLogger.js`) | personnel FK, module/action/severity helpers exported for the History page |
 | `system_log` | System events written by server code via `utils/auditLogger.js` (e.g. the login row from `POST /auth/login`, email-change events, maintenance runs); no client-facing write endpoint | append-only |
