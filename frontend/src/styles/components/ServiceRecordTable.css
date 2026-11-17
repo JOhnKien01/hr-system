@@ -16,7 +16,6 @@
 
     max-width: 100%;
 
-    scrollbar-width: thin;
 }
 
 .service-table-titlebar {
@@ -962,29 +961,6 @@
     font-size: 13px;
 
     color: var(--text-primary);
-}
-
-
-/* ==========================================
-   SCROLLBAR
-========================================== */
-
-.service-table-wrapper::-webkit-scrollbar {
-    height: 7px;
-}
-
-.service-table-wrapper::-webkit-scrollbar-track {
-    background: var(--bg-tertiary);
-    border-radius: 10px;
-}
-
-.service-table-wrapper::-webkit-scrollbar-thumb {
-    background: var(--border-color);
-    border-radius: 10px;
-}
-
-.service-table-wrapper::-webkit-scrollbar-thumb:hover {
-    background: var(--text-muted);
 }
 
 

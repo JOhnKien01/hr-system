@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import DashboardLoader from "../components/DashboardLoader";
 import BirthdayCalendar from "../components/BirthdayCalendar";
 import RetirementMonitoringCard from "../components/RetirementMonitoringCard";
 import OrganizationalUnitDashboard from "../components/organizational-unit/OrganizationalUnitDashboard";
@@ -740,13 +739,6 @@ export default function Dashboard() {
           </button>
         </div>
 
-        {loading && (
-          <DashboardLoader
-            title="Loading Dashboard..."
-            message="Loading employee information..."
-          />
-        )}
-
         {!loading && error && (
           <LoadStateMessage
             variant="error"
@@ -755,56 +747,60 @@ export default function Dashboard() {
           />
         )}
 
-        {!loading && !error && (
+        {!error && (
           <>
             <div className="stats-grid">
               <button
                 type="button"
                 className="stat-card"
                 aria-haspopup="dialog"
-                aria-label={`Total Official Employees: ${statistics.totalEmployees}. Choose an employee directory.`}
+                aria-label={loading ? "Total Official Employees. Loading..." : `Total Official Employees: ${statistics.totalEmployees}. Choose an employee directory.`}
                 onClick={() => {
+                  if (loading) return;
                   setEmployeeDirectoryView(null);
                   setEmployeeDirectorySearch("");
                   setActiveDialog("employee-directories");
                 }}
+                disabled={loading}
               >
                 <span className="stat-icon blue">
                   <Users size={30} />
                 </span>
                 <span className="stat-card-copy">
                   <span>Total Official Employees</span>
-                  <span className="stat-value">{statistics.totalEmployees}</span>
+                  <span className={`stat-value${loading ? " stat-value--loading" : ""}`}>{loading ? "\u00A0" : statistics.totalEmployees}</span>
                 </span>
               </button>
 
               <button
                 type="button"
                 className="stat-card"
-                aria-label={`Permanent Employees: ${statistics.officialCount}. Open the official employee directory.`}
-                onClick={() => navigate("/employees")}
+                aria-label={loading ? "Plantilla Employees. Loading..." : `Permanent Employees: ${statistics.officialCount}. Open the official employee directory.`}
+                onClick={() => !loading && navigate("/employees")}
+                disabled={loading}
               >
                 <span className="stat-icon green">
                   <UserCheck size={30} />
                 </span>
                 <span className="stat-card-copy">
                   <span>Plantilla Employees</span>
-                  <span className="stat-value">{statistics.officialCount}</span>
+                  <span className={`stat-value${loading ? " stat-value--loading" : ""}`}>{loading ? "\u00A0" : statistics.officialCount}</span>
                 </span>
               </button>
 
               <button
                 type="button"
                 className="stat-card"
-                aria-label={`Contract Employees: ${statistics.contractCount}. Open the Contract of Service directory.`}
-                onClick={() => navigate("/contract-of-service")}
+                aria-label={loading ? "Contract of Service/Job Order Employees. Loading..." : `Contract Employees: ${statistics.contractCount}. Open the Contract of Service directory.`}
+                onClick={() => !loading && navigate("/contract-of-service")}
+                disabled={loading}
               >
                 <span className="stat-icon orange">
                   <Briefcase size={30} />
                 </span>
                 <span className="stat-card-copy">
                   <span>Contract of Service/Job Order Employees</span>
-                  <span className="stat-value">{statistics.contractCount}</span>
+                  <span className={`stat-value${loading ? " stat-value--loading" : ""}`}>{loading ? "\u00A0" : statistics.contractCount}</span>
                 </span>
               </button>
 
@@ -812,30 +808,32 @@ export default function Dashboard() {
                 type="button"
                 className="stat-card"
                 aria-haspopup="dialog"
-                aria-label={`Vacant Plantilla Positions: ${statistics.vacantPlantilla}. View available vacant plantilla positions.`}
-                onClick={openVacantPositions}
+                aria-label={loading ? "Vacant Plantilla Positions. Loading..." : `Vacant Plantilla Positions: ${statistics.vacantPlantilla}. View available vacant plantilla positions.`}
+                onClick={() => !loading && openVacantPositions()}
+                disabled={loading}
               >
                 <span className="stat-icon amber yellow">
                   <Briefcase size={30} />
                 </span>
                 <span className="stat-card-copy">
                   <span>Vacant Plantilla Positions</span>
-                  <span className="stat-value">{statistics.vacantPlantilla}</span>
+                  <span className={`stat-value${loading ? " stat-value--loading" : ""}`}>{loading ? "\u00A0" : statistics.vacantPlantilla}</span>
                 </span>
               </button>
 
               <button
                 type="button"
                 className="stat-card"
-                aria-label={`Promotions This Year: ${statistics.promotions}. Go to recent promotions.`}
-                onClick={focusRecentPromotions}
+                aria-label={loading ? "Promotions This Year. Loading..." : `Promotions This Year: ${statistics.promotions}. Go to recent promotions.`}
+                onClick={() => !loading && focusRecentPromotions()}
+                disabled={loading}
               >
                 <span className="stat-icon purple">
                   <TrendingUp size={30} />
                 </span>
                 <span className="stat-card-copy">
                   <span>Promotions This Year</span>
-                  <span className="stat-value">{statistics.promotions}</span>
+                  <span className={`stat-value${loading ? " stat-value--loading" : ""}`}>{loading ? "\u00A0" : statistics.promotions}</span>
                 </span>
               </button>
             </div>
