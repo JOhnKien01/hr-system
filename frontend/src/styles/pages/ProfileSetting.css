@@ -681,14 +681,77 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 4px 0 2px;
+    width: 100%;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    border-radius: 10px;
     color: var(--text-muted);
     font-family: var(--font-family-base);
     font-size: 13px;
+    line-height: 1.4;
+    box-sizing: border-box;
+    background: transparent;
 }
 
 .profile-setting-status--error {
     color: var(--danger-color);
+    background: transparent;
+}
+
+.profile-setting-status--success {
+    color: var(--success-color);
+    background: transparent;
+}
+
+.profile-google-linked-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 46px;
+    padding: 10px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--hover-bg, #f3f5f9);
+    box-sizing: border-box;
+}
+
+.profile-google-linked-email {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    color: var(--text-primary);
+    font-family: var(--font-family-base);
+    font-size: 14px;
+}
+
+.profile-google-linked-email span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.profile-google-linked-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    min-height: 24px;
+    padding: 4px 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--success-color);
+    font-family: var(--font-family-base);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.profile-google-not-linked {
+    color: var(--text-muted);
 }
 
 .profile-spin {

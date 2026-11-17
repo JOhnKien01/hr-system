@@ -207,8 +207,8 @@ test("the service form keeps each field's name under its value", async () => {
   assert.ok(merges.includes("B13:C13"));
   assert.ok(merges.includes("D13:F13"));
 
-  // The typography is the PDF form's: the value in bold Times New Roman 12,
-  // its field name under it in Times New Roman 8.
+  // The typography is the forced standard font: the value in bold Arial 12,
+  // its field name under it in Arial 8.
   const zip = await JSZip.loadAsync(bytes);
   const stylesXml = await zip.file("xl/styles.xml").async("string");
   const sheetXml = await zip.file("xl/worksheets/sheet1.xml").async("string");
@@ -241,7 +241,7 @@ test("the service form keeps each field's name under its value", async () => {
   };
 
   // The names: bold, on white space, their names under the one rule.
-  const names = { bold: true, size: 12, family: "Times New Roman", centered: false };
+  const names = { bold: true, size: 12, family: "Arial", centered: false };
   assert.deepEqual(look("B11"), {
     ...names,
     rule: false,
@@ -251,7 +251,7 @@ test("the service form keeps each field's name under its value", async () => {
   assert.deepEqual(look("B12"), {
     bold: false,
     size: 8,
-    family: "Times New Roman",
+    family: "Arial",
     centered: false,
     rule: true,
     underline: false,
@@ -269,7 +269,7 @@ test("the service form keeps each field's name under its value", async () => {
   assert.deepEqual(look("B14"), {
     bold: false,
     size: 8,
-    family: "Times New Roman",
+    family: "Arial",
     centered: true,
     rule: true,
     underline: false,
