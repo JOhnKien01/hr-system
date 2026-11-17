@@ -88,7 +88,7 @@
 
     color: var(--text-primary);
 
-    font-size: 30px;
+    font-size: var(--font-size-page-title);
 
     line-height: 1.2;
 
@@ -508,7 +508,7 @@
     }
 
     .support-header h1 {
-        font-size: 26px;
+        font-size: var(--font-size-page-title);
     }
 
     .support-header p {
@@ -525,7 +525,7 @@
     }
 
     .support-header h1 {
-        font-size: 23px;
+        font-size: var(--font-size-page-title);
     }
 
 }

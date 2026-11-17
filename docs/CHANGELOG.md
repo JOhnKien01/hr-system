@@ -2,6 +2,12 @@
 
 > Concise, chronological entries of **meaningful completed changes** — not a duplicate of `git log`. New entries go at the top. For known bugs/gaps see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md); current status lives in [CURRENT_STATE.md](CURRENT_STATE.md).
 
+## 2026-11-17 — Sidebar toggle shortcut changed to Ctrl+X
+
+- **Module:** frontend — `frontend/src/components/Sidebar.jsx`.
+- **Summary:** Sidebar expand/collapse no longer toggles on plain Tab; it now toggles on Ctrl+X (Windows/Linux) in non-editable contexts, with `aria-keyshortcuts` and the toggle button's `<kbd>` hint updated to match. Tab returns to normal focus navigation.
+- **Files:** `frontend/src/components/Sidebar.jsx`.
+- **Database changes:** none. **Breaking changes:** none.
 ﻿## 2026-11-17 - Google OAuth post-auth redirect base from allow-listed redirect URI (#38)
 
 - **Module:** backend - `backend/middleware/auth.js` (`safeFrontendRedirect`, `/google/callback`).

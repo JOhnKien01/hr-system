@@ -527,3 +527,12 @@
 .settings-preview-check { background: var(--bg-secondary, #ffffff); border: 1px solid var(--border-color, #e2e8f0); }
 .settings-check-icon { color: #16a34a; flex-shrink: 0; }
 @media (max-width: 768px) { .settings-retirement-grid { grid-template-columns: 1fr; } }
+
+
+.settings-page-header .page-title,
+.settings-page .page-title {
+    font-size: var(--font-size-page-title);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-tight);
+    margin: 0;
+}
