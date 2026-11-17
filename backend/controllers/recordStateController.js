@@ -6,6 +6,8 @@ const { findPlantillaOccupant, plantillaConflictMessage } = require('../utils/pl
 const { archivePersonnelRecord } = require('../utils/personnelArchive');
 const { resolveAuditActor } = require('../utils/auditActor');
 
+const { parsePagination } = require('../utils/pagination');
+
 const log = createLogger('records');
 
 // The employee SELECT used everywhere in this controller. Mirrors the shared
@@ -56,12 +58,26 @@ const employeeSelect = `
 // The Archive (and every "official employees" listing) shows only personnel
 // that actually hold an official_employment row — contract workers live on
 // their own page even when archived.
-function officialListQuery() {
+function officialListQuery(limit, offset) {
   return pool.query(
     `${employeeSelect}
      WHERE oe.official_employment_id IS NOT NULL
        AND p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL
-     ORDER BY p.archived_at DESC`
+     ORDER BY p.archived_at DESC
+     LIMIT ? OFFSET ?`,
+    [limit, offset]
+  );
+}
+
+// The Trash Bin list — official employees
+function trashListQuery(limit, offset) {
+  return pool.query(
+    `${employeeSelect}
+     WHERE oe.official_employment_id IS NOT NULL
+       AND p.trashed_at IS NOT NULL AND p.deleted_at IS NULL
+     ORDER BY p.trashed_at DESC
+     LIMIT ? OFFSET ?`,
+    [limit, offset]
   );
 }
 
@@ -114,9 +130,20 @@ function withPlantillaStatus(row) {
 
 exports.getArchivedEmployees = async (req, res) => {
   try {
-    const [rows] = await officialListQuery();
-    log.info('list_archived_employees', { count: rows.length });
-    res.json(rows.map(withPlantillaStatus));
+    const { limit, offset } = parsePagination(req.query);
+    const [rows] = await officialListQuery(limit, offset);
+    const [[{ total }]] = await pool.query(
+      `SELECT COUNT(*) as total FROM personnel p
+       JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+       WHERE p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL`
+    );
+    log.info('list_archived_employees', { count: rows.length, total, limit, offset });
+    res.json({
+      total,
+      limit,
+      offset,
+      data: rows.map(withPlantillaStatus)
+    });
   } catch (err) {
     log.error('list_archived_employees_failed', { error: formatError(err) });
     res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
@@ -129,15 +156,20 @@ exports.getArchivedEmployees = async (req, res) => {
 
 exports.getTrashedEmployees = async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      `${employeeSelect}
-       WHERE oe.official_employment_id IS NOT NULL
-         AND (p.trashed_at IS NOT NULL OR p.deleted_at IS NOT NULL)
-         AND p.archived_at IS NULL
-       ORDER BY COALESCE(p.trashed_at, p.deleted_at) DESC`
+    const { limit, offset } = parsePagination(req.query);
+    const [rows] = await trashListQuery(limit, offset);
+    const [[{ total }]] = await pool.query(
+      `SELECT COUNT(*) as total FROM personnel p
+       JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+       WHERE p.trashed_at IS NOT NULL AND p.deleted_at IS NULL`
     );
-    log.info('list_trashed_employees', { count: rows.length });
-    res.json(rows.map(withPlantillaStatus));
+    log.info('list_trashed_employees', { count: rows.length, total, limit, offset });
+    res.json({
+      total,
+      limit,
+      offset,
+      data: rows.map(withPlantillaStatus)
+    });
   } catch (err) {
     log.error('list_trashed_employees_failed', { error: formatError(err) });
     res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
@@ -1179,16 +1211,44 @@ exports.purgeTrash = async (req, res) => {
 // Contract of Service page exactly.
 // =========================================================================
 
+function contractArchivedListQuery(limit, offset) {
+  return pool.query(
+    `${contractQuery}
+     WHERE ce.contract_employment_id IS NOT NULL
+       AND p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL
+     ORDER BY p.archived_at DESC
+     LIMIT ? OFFSET ?`,
+    [limit, offset]
+  );
+}
+
+function contractTrashedListQuery(limit, offset) {
+  return pool.query(
+    `${contractQuery}
+     WHERE ce.contract_employment_id IS NOT NULL
+       AND p.trashed_at IS NOT NULL AND p.deleted_at IS NULL
+     ORDER BY p.trashed_at DESC
+     LIMIT ? OFFSET ?`,
+    [limit, offset]
+  );
+}
+
 exports.getArchivedContracts = async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      `${contractQuery}
-       WHERE ce.contract_employment_id IS NOT NULL
-         AND p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL
-       ORDER BY p.archived_at DESC`
+    const { limit, offset } = parsePagination(req.query);
+    const [rows] = await contractArchivedListQuery(limit, offset);
+    const [[{ total }]] = await pool.query(
+      `SELECT COUNT(*) as total FROM personnel p
+       JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
+       WHERE p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL`
     );
-    log.info('list_archived_contracts', { count: rows.length });
-    res.json(rows);
+    log.info('list_archived_contracts', { count: rows.length, total, limit, offset });
+    res.json({
+      total,
+      limit,
+      offset,
+      data: rows
+    });
   } catch (err) {
     log.error('list_archived_contracts_failed', { error: formatError(err) });
     res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
@@ -1197,15 +1257,20 @@ exports.getArchivedContracts = async (req, res) => {
 
 exports.getTrashedContracts = async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      `${contractQuery}
-       WHERE ce.contract_employment_id IS NOT NULL
-         AND (p.trashed_at IS NOT NULL OR p.deleted_at IS NOT NULL)
-         AND p.archived_at IS NULL
-       ORDER BY COALESCE(p.trashed_at, p.deleted_at) DESC`
+    const { limit, offset } = parsePagination(req.query);
+    const [rows] = await contractTrashedListQuery(limit, offset);
+    const [[{ total }]] = await pool.query(
+      `SELECT COUNT(*) as total FROM personnel p
+       JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
+       WHERE p.trashed_at IS NOT NULL AND p.deleted_at IS NULL`
     );
-    log.info('list_trashed_contracts', { count: rows.length });
-    res.json(rows);
+    log.info('list_trashed_contracts', { count: rows.length, total, limit, offset });
+    res.json({
+      total,
+      limit,
+      offset,
+      data: rows
+    });
   } catch (err) {
     log.error('list_trashed_contracts_failed', { error: formatError(err) });
     res.status(500).json({ error: 'Could not complete the record change. Please try again.' });
