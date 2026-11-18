@@ -1,7 +1,10 @@
 // Official personnel — automatic mandatory retirement tests.
 //
-// Mandatory retirement is confirmed only by personnel.mandatory_retirement_effective_date.
-// Date-of-birth monitoring and Optional Retirement are display-only and never trigger this job.
+// Mandatory retirement triggers for official personnel whose effective date is
+// due: an explicitly confirmed personnel.mandatory_retirement_effective_date
+// wins, and otherwise the recorded date of birth's 65th birthday is used.
+// Date-of-birth monitoring and Optional Retirement (60–64) never trigger this
+// job. Once processed, the retirement audit row is the one-shot marker.
 //
 // Run with:  node --test tests/mandatoryRetirement.test.js
 const assert = require('node:assert/strict');
@@ -27,6 +30,7 @@ function official(overrides = {}) {
     full_name: overrides.full_name || `Official Employee ${employeeId}`,
     employment_type: 'Official',
     mandatory_retirement_effective_date: '2026-08-27',
+    date_of_birth: null,
     archived_at: null,
     official_employment_id: 1000 + employeeId,
     plantilla_id: 5000 + employeeId,
@@ -36,6 +40,31 @@ function official(overrides = {}) {
     position_title: 'Plantilla Holder',
     ...overrides,
   };
+}
+
+function validDateOnly(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? '').trim());
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+    ? `${match[1]}-${match[2]}-${match[3]}`
+    : null;
+}
+
+// The job's rule in JS: the confirmed date when set, else the 65th birthday
+// (Feb 29 birth clamps to Feb 28, like DATE_ADD).
+function effectiveDateFor(row) {
+  const confirmed = validDateOnly(row.mandatory_retirement_effective_date);
+  if (confirmed) return confirmed;
+  const dob = validDateOnly(row.date_of_birth);
+  if (!dob) return null;
+  const [year, month, day] = dob.split('-').map(Number);
+  const retirementYear = year + 65;
+  const lastDay = new Date(Date.UTC(retirementYear, month, 0)).getUTCDate();
+  return `${retirementYear}-${String(month).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
 }
 
 function activeServiceRecord(employee, overrides = {}) {
@@ -128,7 +157,7 @@ function fakeDb(initialEmployees, initialServiceRecords = [], { failIds = [] } =
           !row.deleted_at;
         return [
           active
-            ? [{ ...row, retirement_effective_date: row.mandatory_retirement_effective_date }]
+            ? [{ ...row, retirement_effective_date: effectiveDateFor(row) }]
             : [],
           [],
         ];
@@ -210,23 +239,34 @@ function fakeDb(initialEmployees, initialServiceRecords = [], { failIds = [] } =
     rows,
     appointments,
     serviceRecords,
-    async query(sql) {
+    async query(sql, values = []) {
       const text = String(sql).replace(/\s+/g, ' ').trim();
 
-      if (text.includes('mandatory_retirement_effective_date <= ?')) {
-        const due = [...rows.values()].filter(
-          (row) =>
+      // Candidate sweep: due on the confirmed date or the 65th birthday,
+      // excluding records whose retirement audit row already exists.
+      if (text.includes('NOT EXISTS')) {
+        const cutoff = values[0];
+        const retiredIds = new Set(
+          state.audit
+            .filter((entry) => entry.action === values[1])
+            .map((entry) => entry.personnel_id),
+        );
+        const due = [...rows.values()].filter((row) => {
+          const effectiveDate = effectiveDateFor(row);
+          return (
             row.employment_type === 'Official' &&
             row.archived_at == null &&
             row.trashed_at == null &&
             row.deleted_at == null &&
-            row.mandatory_retirement_effective_date != null &&
-            String(row.mandatory_retirement_effective_date) <= TODAY,
-        );
+            effectiveDate !== null &&
+            effectiveDate <= cutoff &&
+            !retiredIds.has(row.employee_id)
+          );
+        });
         return [
           due.map((row) => ({
             ...row,
-            retirement_effective_date: row.mandatory_retirement_effective_date,
+            retirement_effective_date: effectiveDateFor(row),
           })),
           [],
         ];
@@ -405,7 +445,7 @@ test('previously closed service records remain unchanged', async () => {
   assert.equal(db.serviceRecords.get(11001).separation_cause, RETIREMENT_CAUSE);
 });
 
-test('missing or invalid mandatory retirement information is safely skipped', async () => {
+test('missing or invalid retirement information is safely skipped', async () => {
   const missing = official({ employee_id: 15, mandatory_retirement_effective_date: null });
   const invalid = official({ employee_id: 16, mandatory_retirement_effective_date: '2026-02-30' });
   const missingServiceRecord = official({ employee_id: 17, mandatory_retirement_effective_date: '2026-08-20' });
@@ -413,9 +453,11 @@ test('missing or invalid mandatory retirement information is safely skipped', as
 
   const summary = await processMandatoryRetirements({ db, now: NOW, logger: fakeLogger() });
 
-  assert.equal(summary.scanned, 2);
+  // No date of birth → no derivable 65th birthday, so the first two rows are
+  // not even candidates. The third is due but has no open service record.
+  assert.equal(summary.scanned, 1);
   assert.equal(summary.retired, 0);
-  assert.equal(summary.skipped, 2);
+  assert.equal(summary.skipped, 1);
   assert.equal(db.rows.get(15).archived_at, null);
   assert.equal(db.rows.get(16).archived_at, null);
   assert.equal(db.rows.get(17).archived_at, null);
@@ -514,6 +556,52 @@ test('repeated scheduler execution does not duplicate archive or audit entries',
   assert.equal(db.rows.get(22).mandatory_retirement_effective_date, null);
 });
 
+test('personnel without a confirmed date retire from their 65th birthday', async () => {
+  const retiree = official({
+    employee_id: 30,
+    mandatory_retirement_effective_date: null,
+    date_of_birth: '1961-08-27',
+  });
+  const stillWorking = official({
+    employee_id: 31,
+    mandatory_retirement_effective_date: null,
+    date_of_birth: '1961-08-28',
+  });
+  const confirmedOverride = official({
+    employee_id: 32,
+    mandatory_retirement_effective_date: '2026-08-27',
+    date_of_birth: '1990-01-01',
+  });
+  const db = fakeDb(
+    [retiree, stillWorking, confirmedOverride],
+    [
+      activeServiceRecord(retiree, { service_record_id: 37001 }),
+      activeServiceRecord(stillWorking, { service_record_id: 37002 }),
+      activeServiceRecord(confirmedOverride, { service_record_id: 37003 }),
+    ],
+  );
+
+  const summary = await processMandatoryRetirements({ db, now: NOW, logger: fakeLogger() });
+
+  assert.equal(summary.scanned, 2);
+  assert.equal(summary.retired, 2);
+  assert.ok(summary.employees.some((employee) => employee.employee_id === 30));
+  assert.ok(summary.employees.some((employee) => employee.employee_id === 32));
+  assert.equal(db.rows.get(30).archived_at, ARCHIVED_AT);
+  assert.equal(db.rows.get(30).mandatory_retirement_effective_date, null);
+  assert.equal(db.rows.get(31).archived_at, null);
+  assert.equal(db.rows.get(32).archived_at, ARCHIVED_AT);
+  assert.equal(db.rows.get(32).mandatory_retirement_effective_date, null);
+  assert.equal(db.serviceRecords.get(37001).separation_cause, RETIREMENT_CAUSE);
+  assert.equal(db.serviceRecords.get(37002).separation_cause, null);
+  assert.equal(db.serviceRecords.get(37003).separation_cause, RETIREMENT_CAUSE);
+
+  // Derived dates are not stored; the audit row is the one-shot marker, so a
+  // second sweep finds nobody.
+  const second = await processMandatoryRetirements({ db, now: NOW, logger: fakeLogger() });
+  assert.equal(second.scanned, 0);
+  assert.equal(db.state.audit.length, 2);
+});
 test('one failing employee does not roll back another employee', async () => {
   const good = official({ employee_id: 23, mandatory_retirement_effective_date: '2026-08-20' });
   const failing = official({ employee_id: 24, mandatory_retirement_effective_date: '2026-08-20' });

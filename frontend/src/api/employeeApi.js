@@ -35,16 +35,52 @@ async function extractError(response) {
 // }
 // origin_appointment is computed from the employee's earliest Service Record
 // (date_from ASC) — the Service Record is the source of truth.
-export async function getAllEmployees({ offset = 0, limit = 100 } = {}) {
-  const response = await apiFetch(`${API_URL}/employees?offset=${offset}&limit=${limit}`, { credentials: "include" });
+// `q` is the search term. The backend matches it against the whole official
+// population (name and plantilla item number), so searching is not limited to
+// the rows already downloaded by this browser.
+//
+// `filters` carries the Filters-panel facets (`operatingUnit`, `status`,
+// `placeOfAssignment`, `sex`, `suspension`, `serviceRecord`, `dateAdded`) and
+// is applied server-side for the same reason: the list is paginated, so
+// filtering in the browser would only filter the loaded page. Each value may
+// be a string or an array of strings; multi-selects are sent comma-joined.
+//
+// `sort` / `dir` order the whole filtered set in the database (`first_name`,
+// `last_name`, `plantilla_item_no`, `position_title`, `operating_unit_name`,
+// `place_name`, `sex`, `employment_status_name`, `newest`, `oldest`), so a
+// column sort is not limited to the rows already downloaded.
+export async function getAllEmployees({ offset = 0, limit = 100, q = "", filters = {}, sort = "", dir = "" } = {}) {
+  const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+
+  const search = String(q || "").trim();
+  if (search) params.set("q", search);
+
+  if (sort) {
+    params.set("sort", String(sort));
+    if (dir) params.set("dir", String(dir));
+  }
+
+  for (const [key, raw] of Object.entries(filters || {})) {
+    const values = (Array.isArray(raw) ? raw : [raw])
+      .map((value) => String(value ?? "").trim())
+      .filter(Boolean);
+    if (values.length) params.set(key, values.join(","));
+  }
+
+  const response = await apiFetch(`${API_URL}/employees?${params.toString()}`, {
+    credentials: "include",
+  });
   if (!response.ok) throw await extractError(response);
   const result = await response.json();
   // If the result is the new object shape, return the data part
   // and attach the total as a property to the array for legacy callers if needed,
-  // or return the data and let the page handle it.
+  // or return the data and let the page handle it. `stats` holds the
+  // population-wide counts (by sex / employment status) computed in the
+  // database, so the stat chips never count only the loaded page.
   if (result.data && Array.isArray(result.data)) {
     const data = result.data;
     data.total = result.total;
+    data.stats = result.stats;
     return data;
   }
   return result;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Briefcase, Building2, RotateCcw, Search, Sparkles, X, Trash2 } from "lucide-react";
 
@@ -29,11 +29,7 @@ import {
 import {
   getTrashedContracts,
 } from "../api/contractApi";
-import {
-  nextSortConfig,
-  sortDirectionConfig,
-  sortRecords,
-} from "../utils/tableSort";
+import { nextSortConfig, sortDirectionConfig } from "../utils/tableSort";
 import {
   TRASHED_CONTRACT_COLUMNS,
   TRASHED_EMPLOYEE_COLUMNS,
@@ -63,21 +59,10 @@ const EXPORT_SCOPES = {
   },
 };
 
-const filterRecords = (records = [], search = "") => {
-  const searchValue = search.toLowerCase().trim();
-
-  if (!searchValue) return records;
-
-  return records.filter(
-    (record) =>
-      record.full_name?.toLowerCase().includes(searchValue) ||
-      record.plantilla_item_no?.toLowerCase().includes(searchValue) ||
-      record.position_title?.toLowerCase().includes(searchValue),
-  );
-};
-
-const trashSortValue = (record, key) =>
-  key === "trashed_at" ? record.trashed_at || record.deleted_at : record[key];
+// Both lists are paged. The search box and the column sort are sent to the
+// server, which applies them to the whole trashed set — never to the rows
+// that happen to be loaded.
+const LIST_PAGE_SIZE = 50;
 
 const TABS = [
   {
@@ -156,11 +141,23 @@ export default function TrashBin() {
   const [employeeRecords, setEmployeeRecords] = useState([]);
   const [employeeLoading, setEmployeeLoading] = useState(true);
   const [employeeError, setEmployeeError] = useState(null);
+  const [employeeTotal, setEmployeeTotal] = useState(0);
+  const [employeeLoadingMore, setEmployeeLoadingMore] = useState(false);
 
   // ── DB-backed trashed contracts ──
   const [contractRecords, setContractRecords] = useState([]);
   const [contractLoading, setContractLoading] = useState(true);
   const [contractError, setContractError] = useState(null);
+  const [contractTotal, setContractTotal] = useState(0);
+  const [contractLoadingMore, setContractLoadingMore] = useState(false);
+
+  // The toolbar term is debounced before it reaches the server.
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const [recordToRestore, setRecordToRestore] = useState(null);
   const [restoring, setRestoring] = useState(false);
@@ -237,56 +234,108 @@ export default function TrashBin() {
 
   const hasSelection = selectedIds.size > 0;
 
-  // Load trashed employees from the database.
-  const loadTrashedEmployees = useCallback(async () => {
-    setEmployeeLoading(true);
+  // Responses can arrive out of order (a search change while "Load more" is in
+  // flight), so only the newest request may write to its list.
+  const employeeRequestSeq = useRef(0);
+  const contractRequestSeq = useRef(0);
 
-    try {
-      const data = await getTrashedEmployees();
-      setEmployeeRecords(data);
-      setEmployeeError(null);
-    } catch (err) {
-      setEmployeeError(err.message);
-    } finally {
-      setEmployeeLoading(false);
-    }
-  }, []);
+  // Load one page of trashed employees; `append` fetches the next one.
+  const fetchTrashedEmployees = useCallback(
+    async ({ offset, append }) => {
+      const seq = ++employeeRequestSeq.current;
+      if (append) setEmployeeLoadingMore(true);
+      else setEmployeeLoading(true);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadTrashedEmployees();
-  }, [loadTrashedEmployees, refreshKey]);
-
-  // Load trashed contracts from the database.
-  const loadTrashedContracts = useCallback(async () => {
-    setContractLoading(true);
-
-    try {
-      const data = await getTrashedContracts();
-      setContractRecords(data);
-      setContractError(null);
-    } catch (err) {
-      setContractError(err.message);
-    } finally {
-      setContractLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadTrashedContracts();
-  }, [loadTrashedContracts, refreshKey]);
-
-  // Each tab reads its own list; the count in the header follows.
-  const records = isEmployeeTab ? employeeRecords : contractRecords;
-
-  // The page already owns this manual memoization; keep it explicit while
-  // adding the independent sort memo below.
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization
-  const visibleRecords = useMemo(
-    () => filterRecords(records, search),
-    [records, search],
+      try {
+        const data = await getTrashedEmployees({
+          offset,
+          limit: LIST_PAGE_SIZE,
+          q: debouncedSearch,
+          sort: sortConfig.key,
+          dir: sortConfig.direction,
+        });
+        if (seq !== employeeRequestSeq.current) return;
+        setEmployeeRecords((current) => (append ? [...current, ...data] : data));
+        setEmployeeTotal(Number(data.total) || 0);
+        setEmployeeError(null);
+      } catch (err) {
+        // A stale failure must not replace the list a newer request filled.
+        if (seq !== employeeRequestSeq.current) return;
+        // A failed "Load more" must not wipe the rows already shown.
+        if (append) showWarning(err.message, { key: "trash-more" });
+        else setEmployeeError(err.message);
+      } finally {
+        if (seq === employeeRequestSeq.current) {
+          if (append) setEmployeeLoadingMore(false);
+          else setEmployeeLoading(false);
+        }
+      }
+    },
+    [debouncedSearch, sortConfig.key, sortConfig.direction],
   );
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchTrashedEmployees({ offset: 0, append: false });
+  }, [fetchTrashedEmployees, refreshKey]);
+
+  const loadMoreEmployees = () => {
+    if (employeeLoadingMore) return;
+    fetchTrashedEmployees({ offset: employeeRecords.length, append: true });
+  };
+
+  // Load one page of trashed contracts; `append` fetches the next one.
+  const fetchTrashedContracts = useCallback(
+    async ({ offset, append }) => {
+      const seq = ++contractRequestSeq.current;
+      if (append) setContractLoadingMore(true);
+      else setContractLoading(true);
+
+      try {
+        const data = await getTrashedContracts({
+          offset,
+          limit: LIST_PAGE_SIZE,
+          q: debouncedSearch,
+          sort: sortConfig.key,
+          dir: sortConfig.direction,
+        });
+        if (seq !== contractRequestSeq.current) return;
+        setContractRecords((current) => (append ? [...current, ...data] : data));
+        setContractTotal(Number(data.total) || 0);
+        setContractError(null);
+      } catch (err) {
+        if (seq !== contractRequestSeq.current) return;
+        if (append) showWarning(err.message, { key: "trash-more" });
+        else setContractError(err.message);
+      } finally {
+        if (seq === contractRequestSeq.current) {
+          if (append) setContractLoadingMore(false);
+          else setContractLoading(false);
+        }
+      }
+    },
+    [debouncedSearch, sortConfig.key, sortConfig.direction],
+  );
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchTrashedContracts({ offset: 0, append: false });
+  }, [fetchTrashedContracts, refreshKey]);
+
+  const loadMoreContracts = () => {
+    if (contractLoadingMore) return;
+    fetchTrashedContracts({ offset: contractRecords.length, append: true });
+  };
+
+  // Each tab reads its own list; the counts in the header follow.
+  const records = isEmployeeTab ? employeeRecords : contractRecords;
+  const total = isEmployeeTab ? employeeTotal : contractTotal;
+  const loadingMore = isEmployeeTab ? employeeLoadingMore : contractLoadingMore;
+  const hasMore = records.length < total;
+
+  // The server already applied the search and the ordering, so the tables
+  // render the response as-is.
+  const visibleRecords = records;
 
   const sortOptions = isEmployeeTab
     ? [
@@ -301,24 +350,14 @@ export default function TrashBin() {
         { value: "trashed_at", label: "Date Trashed" },
       ];
 
-  const sortedRecords = useMemo(
-    () => sortRecords(visibleRecords, sortConfig, trashSortValue),
-    [visibleRecords, sortConfig],
-  );
+  const sortedRecords = records;
 
   // ── EXPORT — the file covers the trashed employees, the trashed
   // contracts, or both, each list on its own page. ──
   const [exportPreview, setExportPreview] = useState(null);
 
-  const employeeExportRecords = useMemo(
-    () => filterRecords(employeeRecords, search),
-    [employeeRecords, search],
-  );
-
-  const contractExportRecords = useMemo(
-    () => filterRecords(contractRecords, search),
-    [contractRecords, search],
-  );
+  const employeeExportRecords = employeeRecords;
+  const contractExportRecords = contractRecords;
 
   const exportReports = useMemo(() => {
     if (!exportPreview) return [];
@@ -329,7 +368,7 @@ export default function TrashBin() {
       reports.push({
         title: "Trashed Employees",
         columns: TRASHED_EMPLOYEE_COLUMNS,
-        records: sortRecords(employeeExportRecords, sortConfig, trashSortValue),
+        records: employeeExportRecords,
       });
     }
 
@@ -337,13 +376,13 @@ export default function TrashBin() {
       reports.push({
         title: "Trashed Contract of Service / Job Order",
         columns: TRASHED_CONTRACT_COLUMNS,
-        records: sortRecords(contractExportRecords, sortConfig, trashSortValue),
+        records: contractExportRecords,
         pageBreakBefore: exportPreview.scope === "both",
       });
     }
 
     return reports;
-  }, [exportPreview, employeeExportRecords, contractExportRecords, sortConfig]);
+  }, [exportPreview, employeeExportRecords, contractExportRecords]);
 
   // The document is rebuilt when the records it prints change — not when the
   // page merely re-renders.
@@ -632,7 +671,7 @@ export default function TrashBin() {
             <span>Trash Bin</span>
 
             <span className="archive-total-number">
-              {employeeRecords.length + contractRecords.length}
+              {employeeTotal + contractTotal}
             </span>
           </h1>
 
@@ -664,8 +703,8 @@ export default function TrashBin() {
             const isActive = activeTab === tab.key;
             const count =
               tab.key === "employee"
-                ? employeeRecords.length
-                : contractRecords.length;
+                ? employeeTotal
+                : contractTotal;
 
             return (
               <button
@@ -789,13 +828,16 @@ export default function TrashBin() {
               title="Couldn't load trashed employees"
               detail={employeeError}
             />
-          ) : employeeLoading ? (
+          ) : employeeLoading && employeeRecords.length === 0 ? (
             <PageLoader message="Loading trash records..." />
           ) : (
             <EmployeeTable
               columns={trashColumns}
               data={sortedRecords}
               loading={employeeLoading}
+              hasMore={hasMore}
+              onLoadMore={loadMoreEmployees}
+              loadingMore={loadingMore}
               emptyMessage={
                 search
                   ? "No trashed records match your search."
@@ -819,12 +861,15 @@ export default function TrashBin() {
             title="Couldn't load trashed contracts"
             detail={contractError}
           />
-        ) : contractLoading ? (
+        ) : contractLoading && contractRecords.length === 0 ? (
           <PageLoader message="Loading trash records..." />
         ) : (
           <ContractServiceTable
-             data={sortedRecords}
+            data={sortedRecords}
             loading={contractLoading}
+            hasMore={hasMore}
+            onLoadMore={loadMoreContracts}
+            loadingMore={loadingMore}
             emptyMessage={
               search
                 ? "No trashed records match your search."

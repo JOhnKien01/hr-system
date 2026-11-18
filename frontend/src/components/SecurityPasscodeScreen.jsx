@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   Eye,
   EyeOff,
   Loader,
   Lock,
+  LogOut,
   Check,
   X,
 } from "lucide-react";
 
+import { logout } from "../api/authApi";
+
 import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
+import { useAccount, useAccountDisplay } from "../context/account";
 import {
   SECURITY_PASSCODE_MAX_LENGTH,
   securityPasscodeChecks,
@@ -142,6 +147,41 @@ function Branding({ title, description }) {
   );
 }
 
+// Whose session this passcode protects. Shown on the unlock card and on the
+// setup/created cards, since a passcode is per-account: on a shared workstation
+// it avoids "am I locking my own session?" doubts. Falls back to initials when
+// there is no photo.
+function AccountIdentity() {
+  const { account } = useAccount();
+  const { name, role, email, picture, initials } = useAccountDisplay();
+  const [failedSrc, setFailedSrc] = useState("");
+  // No profile loaded (failed request): show nothing rather than a "?" card.
+  if (!account) return null;
+  const showsInitials = !picture || failedSrc === picture;
+  const meta = role || email;
+
+  return (
+    <div className="security-passcode-identity">
+      <span
+        className={`security-passcode-avatar${showsInitials ? "" : " security-passcode-avatar-photo"}`}
+      >
+        {showsInitials ? (
+          <span className="security-passcode-avatar-initials">{initials || "?"}</span>
+        ) : (
+          <img src={picture} alt="" aria-hidden="true" onError={() => setFailedSrc(picture)} />
+        )}
+        <span className="security-passcode-avatar-lock" aria-hidden="true">
+          <Lock size={11} />
+        </span>
+      </span>
+      <div className="security-passcode-identity-text">
+        <p className="security-passcode-identity-name">{name}</p>
+        {meta && <p className="security-passcode-identity-meta">{meta}</p>}
+      </div>
+    </div>
+  );
+}
+
 function StatusScreen({ title, description, loading = false, onRetry }) {
   return (
     <div className="login-page security-passcode-page">
@@ -257,6 +297,9 @@ function SetupScreen({ registerPasscode, completeRegistration }) {
               title="Security Passcode Created"
               description="Your Security Passcode has been registered successfully."
             />
+
+            <AccountIdentity />
+
             <button
               ref={successRef}
               type="button"
@@ -279,6 +322,8 @@ function SetupScreen({ registerPasscode, completeRegistration }) {
             title="Set Up Your Security Passcode"
             description="Create a personal unlock passcode (8–32 letters and numbers) to protect HRIS whenever you leave your computer unattended. It is separate from your account password and required to access your session."
           />
+
+          <AccountIdentity />
 
           <div className="security-passcode-alert-slot">
             {error && (
@@ -346,6 +391,7 @@ function SetupScreen({ registerPasscode, completeRegistration }) {
 }
 
 function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
+  const navigate = useNavigate();
   const [value, setValue] = useState("");
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
@@ -362,6 +408,7 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
   const [showRecoveryConfirm, setShowRecoveryConfirm] = useState(false);
   const [recoveryError, setRecoveryError] = useState("");
   const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   // Local clock for the lockout countdown; the expiration itself always
   // comes from the server (context), never from this timer.
   const [now, setNow] = useState(() => Date.now());
@@ -388,6 +435,20 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
       refreshLockout?.();
     }
   }, [untilMs, now, refreshLockout]);
+
+  // Leaving the lock screen entirely: ends the server session (which also purges
+  // this account's local drafts, see api/authApi.logout) and returns to the
+  // login page. Same behaviour as the navbar's Sign out, no extra confirmation.
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await logout();
+    } catch {
+      /* backend down — the UI signs out regardless */
+    }
+    navigate("/");
+  };
 
   const handleRecoverySubmit = async (event) => {
     event.preventDefault();
@@ -458,6 +519,8 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
             title="Unlock HRIS"
             description="Enter your Security Passcode to continue."
           />
+
+          <AccountIdentity />
 
           <form className="security-passcode-unlock-form" onSubmit={handleSubmit} noValidate>
           <PasscodeField
@@ -607,6 +670,22 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
               </button>
             </form>
           )}
+
+          <div className="security-passcode-footer">
+            <button
+              type="button"
+              className="security-passcode-signout"
+              onClick={handleSignOut}
+              disabled={signingOut || recoveryBusy || checking}
+            >
+              {signingOut ? (
+                <Loader size={14} className="security-passcode-spin" aria-hidden="true" />
+              ) : (
+                <LogOut size={14} aria-hidden="true" />
+              )}
+              {signingOut ? "Signing out…" : "Sign out"}
+            </button>
+          </div>
 
         </div>
       </div>

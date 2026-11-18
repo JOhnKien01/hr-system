@@ -55,29 +55,147 @@ const employeeSelect = `
   LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
   LEFT JOIN contact_information ci ON ci.personnel_id = p.personnel_id`;
 
+// ── Paged lists: search and order in SQL ──────────────────────────────────
+// The Archive and Trash Bin lists are paged (`parsePagination`), so their
+// search box and column sort have to run in the database — filtering or
+// ordering only the rows already downloaded silently ignores later pages.
+const STATE_NAME_SQL =
+  "CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name)";
+const STATE_LISTED_NAME_SQL =
+  "CONCAT_WS(', ', p.last_name, CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, '')))";
+const STATE_ITEM_NUMBER_SQL =
+  "CONCAT_WS('-', pos.position_code, pl.item_number, pl.plantilla_year)";
+
+// Fields each list searches. The Archive employee list also matched the
+// employment status column; the Trash Bin list never did.
+const STATE_SEARCH_FIELDS = {
+  'employee-archived': [
+    STATE_NAME_SQL,
+    STATE_LISTED_NAME_SQL,
+    STATE_ITEM_NUMBER_SQL,
+    'pos.position_title',
+    'es.status_name',
+  ],
+  'employee-trash': [
+    STATE_NAME_SQL,
+    STATE_LISTED_NAME_SQL,
+    STATE_ITEM_NUMBER_SQL,
+    'pos.position_title',
+  ],
+  // contractQuery exposes `cinf.position`, not a position_title column.
+  contract: [STATE_NAME_SQL, STATE_LISTED_NAME_SQL],
+};
+
+function stateSearchClause(query, scope) {
+  const term = typeof query?.q === 'string' ? query.q.trim().slice(0, 100) : '';
+  if (!term) return { clause: '', params: [] };
+
+  // `%` and `_` are data here, not wildcards.
+  const like = `%${term.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+  const fields = STATE_SEARCH_FIELDS[scope] || STATE_SEARCH_FIELDS.contract;
+
+  return {
+    clause: `AND (${fields.map((field) => `${field} LIKE ?`).join(' OR ')})`,
+    params: fields.map(() => like),
+  };
+}
+
+// Whitelisted sort columns per list: the client sends a key, never SQL.
+const STATE_LIST_SORT = {
+  employee: {
+    full_name: ['p.last_name', 'p.first_name', 'p.middle_name'],
+    plantilla_item_no: [
+      'pos.position_code',
+      'CAST(pl.item_number AS UNSIGNED)',
+      'pl.item_number',
+      'pl.plantilla_year',
+    ],
+    position_title: ['pos.position_title'],
+    operating_unit_name: ['ou.operating_unit_name'],
+    place_name: ['pa.place_name'],
+    // Same order the page produced from the derived label:
+    // occupied → review required → vacant (reversed by `dir=desc`).
+    plantilla_status: [
+      'CASE WHEN plantilla_occupant_count > 0 THEN 1 WHEN pl.plantilla_id IS NULL THEN 2 ELSE 3 END',
+    ],
+    archived_at: ['p.archived_at'],
+    trashed_at: ['COALESCE(p.trashed_at, p.deleted_at)'],
+  },
+  contract: {
+    full_name: ['p.last_name', 'p.first_name', 'p.middle_name'],
+    employment_status_name: ['cet.type_name'],
+    engagement_date: ['cur.date_from'],
+    separation_date: ['cur.date_to'],
+    archived_at: ['p.archived_at'],
+    trashed_at: ['COALESCE(p.trashed_at, p.deleted_at)'],
+  },
+};
+
+// What the Trash Bin lists: a row moved to the bin carries trashed_at (and
+// deleted_at, which the trash actions also set), or -- for legacy rows -- only
+// the deleted_at soft-delete marker. Archived rows are never in the bin.
+// Every trash write, restore guard and list must agree on this one rule;
+// requiring deleted_at IS NULL here is what hid every trashed record.
+function trashedStateClause(alias = '') {
+  const a = alias ? `${alias}.` : '';
+  return `(${a}trashed_at IS NOT NULL OR ${a}deleted_at IS NOT NULL) AND ${a}archived_at IS NULL`;
+}
+
+// `p.personnel_id` always closes the ordering: LIMIT/OFFSET without a unique
+// tiebreaker lets tied rows repeat or vanish between pages.
+function stateOrderBy(scope, query, defaultOrder) {
+  const key = typeof query?.sort === 'string' ? query.sort.trim() : '';
+  const columns = STATE_LIST_SORT[scope]?.[key];
+  if (!columns) return `${defaultOrder}, p.personnel_id ASC`;
+
+  const dir = String(query?.dir || '').toLowerCase() === 'desc' ? 'DESC' : 'ASC';
+  return `ORDER BY ${columns.map((column) => `${column} ${dir}`).join(', ')}, p.personnel_id ASC`;
+}
+
 // The Archive (and every "official employees" listing) shows only personnel
 // that actually hold an official_employment row — contract workers live on
 // their own page even when archived.
-function officialListQuery(limit, offset) {
+function employeeStateListQuery(state, query, limit, offset) {
+  const isArchive = state === 'archived';
+  const search = stateSearchClause(query, isArchive ? 'employee-archived' : 'employee-trash');
+  const stateClause = isArchive
+    ? 'p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL'
+    : trashedStateClause('p');
+  const defaultOrder = isArchive
+    ? 'ORDER BY p.archived_at DESC'
+    : 'ORDER BY COALESCE(p.trashed_at, p.deleted_at) DESC';
+
   return pool.query(
     `${employeeSelect}
      WHERE oe.official_employment_id IS NOT NULL
-       AND p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL
-     ORDER BY p.archived_at DESC
+       AND ${stateClause}
+       ${search.clause}
+     ${stateOrderBy('employee', query, defaultOrder)}
      LIMIT ? OFFSET ?`,
-    [limit, offset]
+    [...search.params, limit, offset]
   );
 }
 
-// The Trash Bin list — official employees
-function trashListQuery(limit, offset) {
+// COUNT over the same scope and search, so `total` describes the matches
+// rather than the whole state.
+function employeeStateCount(state, query) {
+  const isArchive = state === 'archived';
+  const search = stateSearchClause(query, isArchive ? 'employee-archived' : 'employee-trash');
+  const stateClause = isArchive
+    ? 'p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL'
+    : trashedStateClause('p');
+
   return pool.query(
-    `${employeeSelect}
-     WHERE oe.official_employment_id IS NOT NULL
-       AND p.trashed_at IS NOT NULL AND p.deleted_at IS NULL
-     ORDER BY p.trashed_at DESC
-     LIMIT ? OFFSET ?`,
-    [limit, offset]
+    `SELECT COUNT(*) AS total
+     FROM personnel p
+     JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+     LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+     LEFT JOIN positions pos ON pos.position_id = pl.position_id
+     ${currentServiceRecordJoin}
+     LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
+     WHERE ${stateClause}
+       ${search.clause}`,
+    search.params
   );
 }
 
@@ -131,13 +249,16 @@ function withPlantillaStatus(row) {
 exports.getArchivedEmployees = async (req, res) => {
   try {
     const { limit, offset } = parsePagination(req.query);
-    const [rows] = await officialListQuery(limit, offset);
-    const [[{ total }]] = await pool.query(
-      `SELECT COUNT(*) as total FROM personnel p
-       JOIN official_employment oe ON oe.personnel_id = p.personnel_id
-       WHERE p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL`
-    );
-    log.info('list_archived_employees', { count: rows.length, total, limit, offset });
+    const [rows] = await employeeStateListQuery('archived', req.query, limit, offset);
+    const [[{ total }]] = await employeeStateCount('archived', req.query);
+    log.info('list_archived_employees', {
+      count: rows.length,
+      total,
+      limit,
+      offset,
+      searched: Boolean(req.query?.q),
+      sorted: req.query?.sort || null,
+    });
     res.json({
       total,
       limit,
@@ -157,13 +278,16 @@ exports.getArchivedEmployees = async (req, res) => {
 exports.getTrashedEmployees = async (req, res) => {
   try {
     const { limit, offset } = parsePagination(req.query);
-    const [rows] = await trashListQuery(limit, offset);
-    const [[{ total }]] = await pool.query(
-      `SELECT COUNT(*) as total FROM personnel p
-       JOIN official_employment oe ON oe.personnel_id = p.personnel_id
-       WHERE p.trashed_at IS NOT NULL AND p.deleted_at IS NULL`
-    );
-    log.info('list_trashed_employees', { count: rows.length, total, limit, offset });
+    const [rows] = await employeeStateListQuery('trashed', req.query, limit, offset);
+    const [[{ total }]] = await employeeStateCount('trashed', req.query);
+    log.info('list_trashed_employees', {
+      count: rows.length,
+      total,
+      limit,
+      offset,
+      searched: Boolean(req.query?.q),
+      sorted: req.query?.sort || null,
+    });
     res.json({
       total,
       limit,
@@ -184,6 +308,22 @@ exports.getTrashedEmployees = async (req, res) => {
 // unavailable, and an occupant count of zero is only called vacant when the
 // item itself still exists.
 // =========================================================================
+
+// Every audit action that leaves a record in the Archive or the Trash Bin,
+// including the automatic jobs; the banner names whoever/whatever wrote it.
+const STATE_ACTIONS = {
+  archived: [
+    'archived employee record',
+    'automatically archived due to mandatory retirement',
+    'automatically separated expired contract (Did Not Renew)',
+  ],
+  trashed: ['moved employee to trash bin', 'removed employee record'],
+};
+
+// An audit row describes THIS state change only when it was written next to the
+// state timestamp (same DB clock, same request/transaction). Matching on the
+// action alone credited an older trash event to a newer manual delete.
+const STATE_ACTOR_WINDOW_SECONDS = 300;
 
 exports.getEmployeeHistoricalRecord = async (req, res) => {
   try {
@@ -219,21 +359,34 @@ exports.getEmployeeHistoricalRecord = async (req, res) => {
         : 'active';
     const stateAt = record.trashed_at || record.deleted_at || record.archived_at || null;
 
-    // Who performed the state change — the audit_log write that accompanies
-    // archive/trash. Null when no audit row exists (never guessed).
-    const stateAction = state === 'trashed'
-      ? 'moved employee to trash bin'
-      : 'archived employee record';
-    const [auditRows] = await pool.query(
-      `SELECT performed_by, action, created_at
-       FROM audit_log
-       WHERE personnel_id = ? AND action = ?
-       ORDER BY created_at DESC, audit_log_id DESC
-       LIMIT 1`,
-      [employeeId, stateAction]
-    );
-    const actor = auditRows[0]?.performed_by || null;
-    const actorAt = auditRows[0]?.created_at || null;
+    // Who performed the state change — the audit_log row written by whichever
+    // path archived/trashed this record. Picked by nearest timestamp so a stale
+    // event from an earlier cycle is never shown; null when none matches
+    // (never guessed).
+    const stateActions = STATE_ACTIONS[state] || [];
+    let actor = null;
+    let actorAt = null;
+    if (stateActions.length && stateAt) {
+      const actionPlaceholders = stateActions.map(() => '?').join(', ');
+      const [auditRows] = await pool.query(
+        `SELECT performed_by, created_at
+         FROM audit_log
+         WHERE personnel_id = ?
+           AND action IN (${actionPlaceholders})
+           AND ABS(TIMESTAMPDIFF(SECOND, created_at, ?)) <= ?
+         ORDER BY ABS(TIMESTAMPDIFF(SECOND, created_at, ?)) ASC, audit_log_id DESC
+         LIMIT 1`,
+        [
+          employeeId,
+          ...stateActions,
+          stateAt,
+          STATE_ACTOR_WINDOW_SECONDS,
+          stateAt,
+        ]
+      );
+      actor = auditRows[0]?.performed_by || null;
+      actorAt = auditRows[0]?.created_at || null;
+    }
 
     // The plantilla row is the authoritative current assignment record. Its
     // absence means the historical item can no longer be verified.
@@ -899,8 +1052,9 @@ async function purgeOneEmployee(connection, employeeId) {
   await connection.query('DELETE FROM personnel WHERE personnel_id = ?', [employeeId]);
 }
 
-// The WHERE clause every trashed-employee query shares.
-const TRASHED_WHERE = `(trashed_at IS NOT NULL OR deleted_at IS NOT NULL) AND archived_at IS NULL`;
+// The WHERE clause every trashed-employee query shares (no alias — used on
+// `personnel` directly). Same rule as trashedStateClause above.
+const TRASHED_WHERE = trashedStateClause();
 
 // POST /employees/state/trash/purge-selected — permanently delete selected
 // trashed personnel as one transaction. Irreversible.
@@ -1211,38 +1365,57 @@ exports.purgeTrash = async (req, res) => {
 // Contract of Service page exactly.
 // =========================================================================
 
-function contractArchivedListQuery(limit, offset) {
+function contractStateListQuery(state, query, limit, offset) {
+  const isArchive = state === 'archived';
+  const search = stateSearchClause(query, 'contract');
+  const stateClause = isArchive
+    ? 'p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL'
+    : trashedStateClause('p');
+  const defaultOrder = isArchive
+    ? 'ORDER BY p.archived_at DESC'
+    : 'ORDER BY COALESCE(p.trashed_at, p.deleted_at) DESC';
+
   return pool.query(
     `${contractQuery}
      WHERE ce.contract_employment_id IS NOT NULL
-       AND p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL
-     ORDER BY p.archived_at DESC
+       AND ${stateClause}
+       ${search.clause}
+     ${stateOrderBy('contract', query, defaultOrder)}
      LIMIT ? OFFSET ?`,
-    [limit, offset]
+    [...search.params, limit, offset]
   );
 }
 
-function contractTrashedListQuery(limit, offset) {
+function contractStateCount(state, query) {
+  const isArchive = state === 'archived';
+  const search = stateSearchClause(query, 'contract');
+  const stateClause = isArchive
+    ? 'p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL'
+    : trashedStateClause('p');
+
   return pool.query(
-    `${contractQuery}
-     WHERE ce.contract_employment_id IS NOT NULL
-       AND p.trashed_at IS NOT NULL AND p.deleted_at IS NULL
-     ORDER BY p.trashed_at DESC
-     LIMIT ? OFFSET ?`,
-    [limit, offset]
+    `SELECT COUNT(*) AS total
+     FROM personnel p
+     JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
+     WHERE ${stateClause}
+       ${search.clause}`,
+    search.params
   );
 }
 
 exports.getArchivedContracts = async (req, res) => {
   try {
     const { limit, offset } = parsePagination(req.query);
-    const [rows] = await contractArchivedListQuery(limit, offset);
-    const [[{ total }]] = await pool.query(
-      `SELECT COUNT(*) as total FROM personnel p
-       JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
-       WHERE p.archived_at IS NOT NULL AND p.trashed_at IS NULL AND p.deleted_at IS NULL`
-    );
-    log.info('list_archived_contracts', { count: rows.length, total, limit, offset });
+    const [rows] = await contractStateListQuery('archived', req.query, limit, offset);
+    const [[{ total }]] = await contractStateCount('archived', req.query);
+    log.info('list_archived_contracts', {
+      count: rows.length,
+      total,
+      limit,
+      offset,
+      searched: Boolean(req.query?.q),
+      sorted: req.query?.sort || null,
+    });
     res.json({
       total,
       limit,
@@ -1258,13 +1431,16 @@ exports.getArchivedContracts = async (req, res) => {
 exports.getTrashedContracts = async (req, res) => {
   try {
     const { limit, offset } = parsePagination(req.query);
-    const [rows] = await contractTrashedListQuery(limit, offset);
-    const [[{ total }]] = await pool.query(
-      `SELECT COUNT(*) as total FROM personnel p
-       JOIN contract_employment ce ON ce.personnel_id = p.personnel_id
-       WHERE p.trashed_at IS NOT NULL AND p.deleted_at IS NULL`
-    );
-    log.info('list_trashed_contracts', { count: rows.length, total, limit, offset });
+    const [rows] = await contractStateListQuery('trashed', req.query, limit, offset);
+    const [[{ total }]] = await contractStateCount('trashed', req.query);
+    log.info('list_trashed_contracts', {
+      count: rows.length,
+      total,
+      limit,
+      offset,
+      searched: Boolean(req.query?.q),
+      sorted: req.query?.sort || null,
+    });
     res.json({
       total,
       limit,
