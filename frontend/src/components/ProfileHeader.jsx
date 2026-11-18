@@ -177,7 +177,7 @@ export default function ProfileHeader({
   };
 
   return (
-    <div className={`profile-header-card${underSuspension ? " profile-header-card--suspended" : ""}`}>
+    <div className={`profile-header-card profile-header-card--employee${underSuspension ? " profile-header-card--suspended" : ""}`}>
       {backToEmployees && (
         <button
           type="button"
@@ -201,41 +201,40 @@ export default function ProfileHeader({
           <div className="profile-details">
             <div className="profile-name-grid">
               {employee?.firstName && (
-                <span className="profile-name-part profile-name-part--green-underline">
-                  {employee.firstName}
+                <span className="profile-name-group">
+                  <span className="profile-name-part profile-name-part--green-underline">
+                    {employee.firstName}
+                  </span>
+                  <span className="profile-name-badge profile-name-badge--green">
+                    <span className="profile-name-dot profile-name-dot--green" />
+                    First Name
+                  </span>
                 </span>
               )}
               {employee?.middleName && (
-                <span className="profile-name-part profile-name-part--purple-underline">
-                  {employee.middleName}
+                <span className="profile-name-group">
+                  <span className="profile-name-part profile-name-part--purple-underline">
+                    {employee.middleName}
+                  </span>
+                  <span className="profile-name-badge profile-name-badge--purple">
+                    <span className="profile-name-dot profile-name-dot--purple" />
+                    Middle Name
+                  </span>
                 </span>
               )}
               {employee?.lastName && (
-                <span className="profile-name-part profile-name-part--green-underline">
-                  {employee.lastName}
+                <span className="profile-name-group">
+                  <span className="profile-name-part profile-name-part--blue-underline">
+                    {employee.lastName}
+                  </span>
+                  <span className="profile-name-badge profile-name-badge--blue">
+                    <span className="profile-name-dot profile-name-dot--blue" />
+                    Last Name
+                  </span>
                 </span>
               )}
               {!employee?.firstName && !employee?.middleName && !employee?.lastName && (
                 <span className="profile-name-part">{employee?.fullName}</span>
-              )}
-
-              {employee?.firstName && (
-                <span className="profile-name-badge profile-name-badge--green">
-                  <span className="profile-name-dot profile-name-dot--green" />
-                  First Name
-                </span>
-              )}
-              {employee?.middleName && (
-                <span className="profile-name-badge profile-name-badge--purple">
-                  <span className="profile-name-dot profile-name-dot--purple" />
-                  Middle Name
-                </span>
-              )}
-              {employee?.lastName && (
-                <span className="profile-name-badge profile-name-badge--green">
-                  <span className="profile-name-dot profile-name-dot--green" />
-                  Last Name
-                </span>
               )}
             </div>
 

@@ -24,6 +24,7 @@ import {
 } from "../utils/validation";
 import { showSuccess } from "../utils/toast";
 import { formatTinInput } from "../utils/tin";
+import { toUpperName, upperNameValue, upperNameFields } from "../utils/nameFormat";
 
 // PH-specific phone field: shows a fixed "+63" prefix and only accepts the
 // 10-digit subscriber number after it (starts with 9, e.g. 9171234567).
@@ -157,7 +158,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     formKey: "employee-add",
     loadDraftData: () => formDataRef.current,
     applyDraftData: (data) => {
-      formDataRef.current = { ...initialFormData, ...data };
+      formDataRef.current = { ...initialFormData, ...upperNameFields(data) };
       setFormData(formDataRef.current);
       if (data.maidenLastName || data.maidenFirstName || data.maidenMiddleName) {
         setMaidenExpanded(true);
@@ -203,7 +204,8 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
   };
 
   const handleChange = (e) => {
-    const { name, value } = e.target;
+    const { name } = e.target;
+    const value = upperNameValue(name, e.target.value);
     let next = { ...formDataRef.current, [name]: value };
     // Maiden First Name inherits the current First Name unless the user
     // has manually overridden it.
@@ -238,7 +240,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
       name === "civilStatus" ? val === "Married" : formDataRef.current.civilStatus === "Married";
     const nowFemale = name === "sex" ? val === "Female" : formDataRef.current.sex === "Female";
     if (nowMarried && nowFemale && !maidenFirstNameTouched && !(next.maidenFirstName || "").trim()) {
-      next = { ...next, maidenFirstName: next.firstName || "" };
+      next = { ...next, maidenFirstName: toUpperName(next.firstName) };
     }
     formDataRef.current = next;
     setFormData(next);

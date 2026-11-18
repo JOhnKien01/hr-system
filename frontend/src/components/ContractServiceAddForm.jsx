@@ -19,6 +19,7 @@ import {
 } from "../utils/contractValidation";
 import { mobileDigits, formatMobileSubscriber } from "../utils/validation";
 import { formatTinInput } from "../utils/tin";
+import { toUpperName, upperNameValue, upperNameFields } from "../utils/nameFormat";
 import { showSuccess, showWarning } from "../utils/toast";
 import { createEmployee } from "../api/employeeApi";
 import "../styles/components/ContractServiceAddForm.css";
@@ -139,7 +140,7 @@ export default function ContractServiceAddForm({
     formKey: "contract-add",
     loadDraftData: () => formDataRef.current,
     applyDraftData: (data) => {
-      formDataRef.current = { ...initialContractFormData, ...data };
+      formDataRef.current = { ...initialContractFormData, ...upperNameFields(data) };
       setFormData(formDataRef.current);
       if (data.maiden_first_name || data.maiden_middle_name || data.maiden_last_name) {
         setMaidenExpanded(true);
@@ -171,7 +172,8 @@ export default function ContractServiceAddForm({
   // NORMAL INPUT CHANGE
   // ============================================================
   const handleChange = (event) => {
-    const { name, value } = event.target;
+    const { name } = event.target;
+    const value = upperNameValue(name, event.target.value);
 
     let next = { ...formDataRef.current, [name]: value };
     if (name === "first_name" && !maidenFirstNameTouched) {
@@ -211,7 +213,7 @@ export default function ContractServiceAddForm({
     const nowMarried = name === "civil_status" ? value === "Married" : formDataRef.current.civil_status === "Married";
     const nowFemale = name === "sex" ? value === "Female" : formDataRef.current.sex === "Female";
     if (nowMarried && nowFemale && !maidenFirstNameTouched && !(next.maiden_first_name || "").trim()) {
-      next = { ...next, maiden_first_name: next.first_name || "" };
+      next = { ...next, maiden_first_name: toUpperName(next.first_name) };
     }
     formDataRef.current = next;
     setFormData(next);
