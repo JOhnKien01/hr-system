@@ -74,19 +74,32 @@ function unwrapList(result) {
   return result;
 }
 
+// Query string for a paginated list: page window plus the optional server-side
+// search (`q`) and ordering (`sort`/`dir`). The state lists are paged, so those
+// belong in SQL — filtering the loaded page in the browser would miss rows.
+function listParams({ offset = 0, limit = 100, q = "", sort = null, dir = "asc" } = {}) {
+  const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  if (q) params.set("q", q);
+  if (sort) {
+    params.set("sort", sort);
+    params.set("dir", dir === "desc" ? "desc" : "asc");
+  }
+  return params.toString();
+}
+
 // GET /employees/state/archived — employees archived for historical reference.
-export async function getArchivedEmployees({ offset = 0, limit = 100 } = {}) {
+export async function getArchivedEmployees(query = {}) {
   const response = await apiFetch(
-    `${API_URL}/employees/state/archived?offset=${offset}&limit=${limit}`,
+    `${API_URL}/employees/state/archived?${listParams(query)}`,
   );
   if (!response.ok) throw await extractError(response);
   return unwrapList(await response.json());
 }
 
 // GET /employees/state/trash — employees waiting in the Trash Bin.
-export async function getTrashedEmployees({ offset = 0, limit = 100 } = {}) {
+export async function getTrashedEmployees(query = {}) {
   const response = await apiFetch(
-    `${API_URL}/employees/state/trash?offset=${offset}&limit=${limit}`,
+    `${API_URL}/employees/state/trash?${listParams(query)}`,
   );
   if (!response.ok) throw await extractError(response);
   return unwrapList(await response.json());

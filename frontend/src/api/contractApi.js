@@ -122,19 +122,31 @@ function unwrapList(result) {
   return result;
 }
 
+// Query string for a paginated list: page window plus the optional server-side
+// search (`q`) and ordering (`sort`/`dir`), matching recordStateApi's lists.
+function listParams({ offset = 0, limit = 100, q = "", sort = null, dir = "asc" } = {}) {
+  const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  if (q) params.set("q", q);
+  if (sort) {
+    params.set("sort", sort);
+    params.set("dir", dir === "desc" ? "desc" : "asc");
+  }
+  return params.toString();
+}
+
 // GET /employees/state/contracts/archived — archived contracts (Archive tab).
-export async function getArchivedContracts({ offset = 0, limit = 100 } = {}) {
+export async function getArchivedContracts(query = {}) {
   const response = await apiFetch(
-    `${API_URL}/employees/state/contracts/archived?offset=${offset}&limit=${limit}`,
+    `${API_URL}/employees/state/contracts/archived?${listParams(query)}`,
   );
   if (!response.ok) throw await extractError(response);
   return unwrapList(await response.json());
 }
 
 // GET /employees/state/contracts/trash — trashed contracts (Trash Bin tab).
-export async function getTrashedContracts({ offset = 0, limit = 100 } = {}) {
+export async function getTrashedContracts(query = {}) {
   const response = await apiFetch(
-    `${API_URL}/employees/state/contracts/trash?offset=${offset}&limit=${limit}`,
+    `${API_URL}/employees/state/contracts/trash?${listParams(query)}`,
   );
   if (!response.ok) throw await extractError(response);
   return unwrapList(await response.json());
