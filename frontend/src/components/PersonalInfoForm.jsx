@@ -9,6 +9,7 @@ import {
 } from "../utils/profileOptions";
 import { formatTinInput, TIN_MAX_DIGITS } from "../utils/tin";
 import { formatMobileSubscriber, mobileDigits } from "../utils/validation";
+import { upperNameValue } from "../utils/nameFormat";
 import "../styles/components/PersonalInfoForm.css";
 
 /*
@@ -178,8 +179,8 @@ function FieldControl({ field, meta, value, error, onChange }) {
     <input
       type="text"
       name={field}
-      value={value}
-      onChange={(event) => onChange(field, event.target.value)}
+      value={upperNameValue(field, value)}
+      onChange={(event) => onChange(field, upperNameValue(field, event.target.value))}
       placeholder={`Enter ${meta.label.toLowerCase()}`}
       aria-label={meta.label}
       aria-invalid={Boolean(error)}

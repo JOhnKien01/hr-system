@@ -38,7 +38,7 @@ export default function ContractServiceProfileHeader({
   };
 
   return (
-    <div className="profile-header-card">
+    <div className="profile-header-card profile-header-card--contract">
       {onBack && (
         <button
           type="button"
@@ -62,41 +62,40 @@ export default function ContractServiceProfileHeader({
           <div className="profile-details">
             <div className="profile-name-grid">
               {firstName && (
-                <span className="profile-name-part profile-name-part--green-underline">
-                  {firstName}
+                <span className="profile-name-group">
+                  <span className="profile-name-part profile-name-part--green-underline">
+                    {firstName}
+                  </span>
+                  <span className="profile-name-badge profile-name-badge--green">
+                    <span className="profile-name-dot profile-name-dot--green" />
+                    First Name
+                  </span>
                 </span>
               )}
               {middleName && (
-                <span className="profile-name-part profile-name-part--purple-underline">
-                  {middleName}
+                <span className="profile-name-group">
+                  <span className="profile-name-part profile-name-part--purple-underline">
+                    {middleName}
+                  </span>
+                  <span className="profile-name-badge profile-name-badge--purple">
+                    <span className="profile-name-dot profile-name-dot--purple" />
+                    Middle Name
+                  </span>
                 </span>
               )}
               {lastName && (
-                <span className="profile-name-part profile-name-part--green-underline">
-                  {lastName}
+                <span className="profile-name-group">
+                  <span className="profile-name-part profile-name-part--blue-underline">
+                    {lastName}
+                  </span>
+                  <span className="profile-name-badge profile-name-badge--blue">
+                    <span className="profile-name-dot profile-name-dot--blue" />
+                    Last Name
+                  </span>
                 </span>
               )}
               {!firstName && !middleName && !lastName && (
                 <span className="profile-name-part">{fullName}</span>
-              )}
-
-              {firstName && (
-                <span className="profile-name-badge profile-name-badge--green">
-                  <span className="profile-name-dot profile-name-dot--green" />
-                  First Name
-                </span>
-              )}
-              {middleName && (
-                <span className="profile-name-badge profile-name-badge--purple">
-                  <span className="profile-name-dot profile-name-dot--purple" />
-                  Middle Name
-                </span>
-              )}
-              {lastName && (
-                <span className="profile-name-badge profile-name-badge--green">
-                  <span className="profile-name-dot profile-name-dot--green" />
-                  Last Name
-                </span>
               )}
             </div>
             <p className="profile-position">{statusText}</p>
