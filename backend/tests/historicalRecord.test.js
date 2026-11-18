@@ -8,6 +8,7 @@ const originalLoad = Module._load;
 
 let employeeRows = [];
 let auditRows = [];
+let auditQueries = [];
 let plantillaRows = [];
 let occupantRows = [];
 let currentOccupant = null;
@@ -17,7 +18,10 @@ let restoreRecord = null;
 const pool = {
   async query(sql, values = []) {
     const text = String(sql);
-    if (text.includes('FROM audit_log')) return [auditRows, []];
+    if (text.includes('FROM audit_log')) {
+      auditQueries.push({ sql: text, values });
+      return [auditRows, []];
+    }
     if (text.includes('FROM plantilla_information')) return [plantillaRows, []];
     if (text.includes('FROM official_employment occ_oe')) return [occupantRows, []];
     if (text.includes('FROM personnel p')) return [employeeRows, []];
@@ -122,6 +126,42 @@ function trashedRecord(overrides = {}) {
     ...overrides,
   };
 }
+
+test('the banner credits automatic archive paths too, and binds the state timestamp', async () => {
+  employeeRows = [
+    trashedRecord({
+      trashed_at: null,
+      deleted_at: null,
+      archived_at: '2026-08-27T00:00:00.000Z',
+    }),
+  ];
+  auditRows = [
+    {
+      performed_by: 'System (automatic)',
+      action: 'automatically archived due to mandatory retirement',
+      created_at: '2026-08-27T00:00:00.000Z',
+    },
+  ];
+  auditQueries = [];
+  plantillaRows = [];
+  occupantRows = [];
+
+  const res = mockRes();
+  await getEmployeeHistoricalRecord({ params: { id: '77' } }, res);
+
+  assert.equal(res.body.state, 'archived');
+  assert.equal(res.body.state_actor, 'System (automatic)');
+
+  // Every path that can leave a record archived/trashed must be matched, and
+  // the lookup is anchored to that record's own state timestamp so an older
+  // event cannot be credited to a newer one.
+  const { sql, values } = auditQueries[0];
+  assert.ok(values.includes('automatically archived due to mandatory retirement'));
+  assert.ok(values.includes('automatically separated expired contract (Did Not Renew)'));
+  assert.ok(values.includes('archived employee record'));
+  assert.match(sql, /TIMESTAMPDIFF\(SECOND, created_at, \?\)/);
+  assert.ok(values.some((value) => String(value).includes('2026-08-27')));
+});
 
 test('historical view reports an occupied former plantilla item with the occupant', async () => {
   employeeRows = [trashedRecord()];
