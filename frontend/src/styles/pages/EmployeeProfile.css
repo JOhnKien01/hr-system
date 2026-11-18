@@ -213,12 +213,11 @@
 }
 
 .profile-name-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, auto));
-    grid-auto-rows: auto;
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.3em 0.6em;
-    justify-content: start;
-    align-items: center;
+    justify-content: flex-start;
+    align-items: flex-start;
     margin: 0 0 6px;
 
     max-width: 100%;
@@ -243,11 +242,48 @@
     padding-bottom: 2px;
 }
 
-  .profile-name-segment {
-    display: inline-block;
-    vertical-align: top;
+.profile-name-part--blue-underline {
+    border-bottom: 3px solid #3b82f6;
+    padding-bottom: 2px;
+}
+
+.profile-name-group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: fit-content;
+    align-self: flex-start;
+}
+
+/* Scoped to the Plantilla header so the COS/JO header keeps its layout. The
+   name fills the group (its border-bottom is the underline) and centers its
+   text; the badge keeps its natural width and centers under the underline. */
+.profile-header-card--employee .profile-name-group {
+    align-items: stretch;
+}
+
+.profile-header-card--employee .profile-name-part {
     text-align: center;
-    margin-right: 0.4em;
+}
+
+.profile-header-card--employee .profile-name-badge {
+    align-self: center;
+    font-size: 9px;
+}
+
+/* Same per-group alignment for the COS/JO header: name fills the group (the
+   border-bottom is the underline), text centers on it, badge stays natural
+   width and centers underneath. Plantilla rules above stay untouched. */
+.profile-header-card--contract .profile-name-group {
+    align-items: stretch;
+}
+
+.profile-header-card--contract .profile-name-part {
+    text-align: center;
+}
+
+.profile-header-card--contract .profile-name-badge {
+    align-self: center;
 }
 
 .profile-name-badge {
@@ -274,6 +310,11 @@
     border: 1px solid rgba(168, 85, 247, 0.35);
 }
 
+.profile-name-badge--blue {
+    background: rgba(59, 130, 246, 0.08);
+    border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
 .profile-name-dot {
     width: 8px;
     height: 8px;
@@ -288,6 +329,10 @@
 
 .profile-name-dot--purple {
     background: #9333ea;
+}
+
+.profile-name-dot--blue {
+    background: #3b82f6;
 }
 
 .profile-position {
