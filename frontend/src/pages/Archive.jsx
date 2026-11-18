@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Briefcase, Building2, RotateCcw, Search, X, Trash2 } from "lucide-react";
 
@@ -18,11 +18,7 @@ import ExportPreviewModal from "../components/ExportPreviewModal";
 import { restoreErrorPayload, getArchivedEmployees, restoreEmployee, restoreArchivedBulk, trashEmployee, trashEmployeesBulk, friendlyTrashError } from "../api/recordStateApi";
 import { showSuccess, showWarning } from "../utils/toast";
 import { getArchivedContracts } from "../api/contractApi";
-import {
-  nextSortConfig,
-  sortDirectionConfig,
-  sortRecords,
-} from "../utils/tableSort";
+import { nextSortConfig, sortDirectionConfig } from "../utils/tableSort";
 import {
   ARCHIVED_CONTRACT_COLUMNS,
   ARCHIVED_EMPLOYEE_COLUMNS,
@@ -46,21 +42,10 @@ const TABS = [
   },
 ];
 
-// The fields the page's search reads. Both tabs are filtered by the same
-// search box, so one predicate serves the tables and the PDF export.
-const matchesSearch = (record, searchValue) =>
-  record.full_name?.toLowerCase().includes(searchValue) ||
-  record.plantilla_item_no?.toLowerCase().includes(searchValue) ||
-  record.position_title?.toLowerCase().includes(searchValue) ||
-  record.employment_status_name?.toLowerCase().includes(searchValue);
-
-const filterRecords = (records = [], search = "") => {
-  const searchValue = search.toLowerCase().trim();
-
-  if (!searchValue) return records;
-
-  return records.filter((record) => matchesSearch(record, searchValue));
-};
+// Both lists are paged. The search box and the column sort are sent to the
+// server, which applies them to the whole archived set — never to the rows
+// that happen to be loaded.
+const LIST_PAGE_SIZE = 50;
 
 // What the PDF export can cover: one archived list, or both in one file.
 const EXPORT_SCOPES = {
@@ -97,11 +82,23 @@ export default function ArchivePage() {
   const [dbEmployees, setDbEmployees] = useState([]);
   const [dbLoading, setDbLoading] = useState(true);
   const [dbError, setDbError] = useState(null);
+  const [employeeTotal, setEmployeeTotal] = useState(0);
+  const [employeeLoadingMore, setEmployeeLoadingMore] = useState(false);
 
   // ── DB-backed archived contracts ──
   const [dbContracts, setDbContracts] = useState([]);
   const [contractLoading, setContractLoading] = useState(true);
   const [contractError, setContractError] = useState(null);
+  const [contractTotal, setContractTotal] = useState(0);
+  const [contractLoadingMore, setContractLoadingMore] = useState(false);
+
+  // The toolbar term is debounced before it reaches the server.
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   // Single restore target
   const [recordToRestore, setRecordToRestore] = useState(null);
@@ -179,68 +176,124 @@ export default function ArchivePage() {
 
   const hasSelection = selectedIds.size > 0;
 
-  // Load archived employees from the database.
-  const loadArchivedEmployees = useCallback(async () => {
-    // Defer so setState isn't synchronous with the effect call stack.
-    await Promise.resolve();
+  // Responses can arrive out of order (a search change while "Load more" is in
+  // flight), so only the newest request may write to its list.
+  const employeeRequestSeq = useRef(0);
+  const contractRequestSeq = useRef(0);
 
-    setDbLoading(true);
+  // Load one page of archived employees; `append` fetches the next one.
+  const fetchArchivedEmployees = useCallback(
+    async ({ offset, append }) => {
+      // Defer so setState isn't synchronous with the effect call stack.
+      await Promise.resolve();
 
-    try {
-      const data = await getArchivedEmployees();
-      setDbEmployees(data);
-      setDbError(null);
-    } catch (err) {
-      setDbError(err.message);
-    } finally {
-      setDbLoading(false);
-    }
-  }, []);
+      const seq = ++employeeRequestSeq.current;
+      if (append) setEmployeeLoadingMore(true);
+      else setDbLoading(true);
+
+      try {
+        const data = await getArchivedEmployees({
+          offset,
+          limit: LIST_PAGE_SIZE,
+          q: debouncedSearch,
+          sort: sortConfig.key,
+          dir: sortConfig.direction,
+        });
+        if (seq !== employeeRequestSeq.current) return;
+        setDbEmployees((current) => (append ? [...current, ...data] : data));
+        setEmployeeTotal(Number(data.total) || 0);
+        setDbError(null);
+      } catch (err) {
+        // A stale failure must not replace the list a newer request filled.
+        if (seq !== employeeRequestSeq.current) return;
+        // A failed "Load more" must not wipe the rows already shown.
+        if (append) showWarning(err.message, { key: "archive-more" });
+        else setDbError(err.message);
+      } finally {
+        if (seq === employeeRequestSeq.current) {
+          if (append) setEmployeeLoadingMore(false);
+          else setDbLoading(false);
+        }
+      }
+    },
+    [debouncedSearch, sortConfig.key, sortConfig.direction],
+  );
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadArchivedEmployees();
-  }, [loadArchivedEmployees, refreshKey]);
+    fetchArchivedEmployees({ offset: 0, append: false });
+  }, [fetchArchivedEmployees, refreshKey]);
 
-  // Load archived contracts from the database.
-  const loadArchivedContracts = useCallback(async () => {
-    // Defer so setState isn't synchronous with the effect call stack.
-    await Promise.resolve();
-
-    setContractLoading(true);
-
-    try {
-      const data = await getArchivedContracts();
-      setDbContracts(data);
-      setContractError(null);
-    } catch (err) {
-      setContractError(err.message);
-    } finally {
-      setContractLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadArchivedContracts();
-  }, [loadArchivedContracts, refreshKey]);
-
-  // Each tab feeds its own table shape from its own endpoint.
-  const records = isEmployeeTab ? dbEmployees : dbContracts;
-  const loading = isEmployeeTab ? dbLoading : contractLoading;
-
-  const counts = {
-    employee: dbEmployees.length,
-    contract: dbContracts.length,
+  const loadMoreEmployees = () => {
+    if (employeeLoadingMore) return;
+    fetchArchivedEmployees({ offset: dbEmployees.length, append: true });
   };
 
-  // The page already owns this manual memoization; keep it explicit while
-  // adding the independent sort memo below.
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization
-  const visibleRecords = useMemo(
-    () => filterRecords(records, search),
-    [records, search],
+  // Load one page of archived contracts; `append` fetches the next one.
+  const fetchArchivedContracts = useCallback(
+    async ({ offset, append }) => {
+      // Defer so setState isn't synchronous with the effect call stack.
+      await Promise.resolve();
+
+      const seq = ++contractRequestSeq.current;
+      if (append) setContractLoadingMore(true);
+      else setContractLoading(true);
+
+      try {
+        const data = await getArchivedContracts({
+          offset,
+          limit: LIST_PAGE_SIZE,
+          q: debouncedSearch,
+          sort: sortConfig.key,
+          dir: sortConfig.direction,
+        });
+        if (seq !== contractRequestSeq.current) return;
+        setDbContracts((current) => (append ? [...current, ...data] : data));
+        setContractTotal(Number(data.total) || 0);
+        setContractError(null);
+      } catch (err) {
+        if (seq !== contractRequestSeq.current) return;
+        if (append) showWarning(err.message, { key: "archive-more" });
+        else setContractError(err.message);
+      } finally {
+        if (seq === contractRequestSeq.current) {
+          if (append) setContractLoadingMore(false);
+          else setContractLoading(false);
+        }
+      }
+    },
+    [debouncedSearch, sortConfig.key, sortConfig.direction],
   );
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchArchivedContracts({ offset: 0, append: false });
+  }, [fetchArchivedContracts, refreshKey]);
+
+  const loadMoreContracts = () => {
+    if (contractLoadingMore) return;
+    fetchArchivedContracts({ offset: dbContracts.length, append: true });
+  };
+
+  // Each tab feeds its own table shape, and its own page of rows, from its
+  // own endpoint.
+  const records = isEmployeeTab ? dbEmployees : dbContracts;
+  const loading = isEmployeeTab ? dbLoading : contractLoading;
+  const total = isEmployeeTab ? employeeTotal : contractTotal;
+  const loadingMore = isEmployeeTab ? employeeLoadingMore : contractLoadingMore;
+
+  // Counters are the server's totals, not the number of loaded rows.
+  const counts = {
+    employee: employeeTotal,
+    contract: contractTotal,
+  };
+
+  // The server already applied the search and the ordering, so the tables
+  // render the response as-is. `visibleRecords` keeps the selection helpers
+  // reading the same list the table shows.
+  const visibleRecords = records;
+  const sortedRecords = records;
+  const hasMore = records.length < total;
 
   // ── BATCH RESTORE — Archive → Active (multiple records, employee tab only) ──
   // Records whose plantilla item is already occupied are skipped by the backend.
@@ -492,25 +545,16 @@ export default function ArchivePage() {
         { value: "archived_at", label: "Date Archived" },
       ];
 
-  const sortedRecords = sortRecords(visibleRecords, sortConfig);
-
   // =======================================================
   // PDF EXPORT
   //
   // The export button offers the two archived lists separately or both in
   // one file. Either way the document follows the page's search and sort,
-  // so it prints exactly the records the tables show.
+  // so it prints the rows the tables currently hold.
   // =======================================================
 
-  const employeeExportRecords = useMemo(
-    () => filterRecords(dbEmployees, search),
-    [dbEmployees, search],
-  );
-
-  const contractExportRecords = useMemo(
-    () => filterRecords(dbContracts, search),
-    [dbContracts, search],
-  );
+  const employeeExportRecords = dbEmployees;
+  const contractExportRecords = dbContracts;
 
   const [exportPreview, setExportPreview] = useState(null);
 
@@ -524,7 +568,7 @@ export default function ArchivePage() {
       reports.push({
         title: "Archived Employees",
         columns: ARCHIVED_EMPLOYEE_COLUMNS,
-        records: sortRecords(employeeExportRecords, sortConfig),
+        records: employeeExportRecords,
       });
     }
 
@@ -532,19 +576,14 @@ export default function ArchivePage() {
       reports.push({
         title: "Archived Contract of Service / Job Order",
         columns: ARCHIVED_CONTRACT_COLUMNS,
-        records: sortRecords(contractExportRecords, sortConfig),
+        records: contractExportRecords,
         // Both lists in one file: the contracts start on their own page.
         pageBreakBefore: exportPreview.scope === "both",
       });
     }
 
     return reports;
-  }, [
-    exportPreview,
-    employeeExportRecords,
-    contractExportRecords,
-    sortConfig,
-  ]);
+  }, [exportPreview, employeeExportRecords, contractExportRecords]);
 
   // The document is rebuilt when the records it prints change — not when the
   // page merely re-renders.
@@ -785,13 +824,16 @@ export default function ArchivePage() {
               title="Couldn't load archived employees"
               detail={dbError}
             />
-          ) : dbLoading ? (
+          ) : dbLoading && dbEmployees.length === 0 ? (
             <PageLoader message="Loading archived records..." />
           ) : (
             <EmployeeTable
               columns={employeeColumns}
               data={sortedRecords}
               loading={dbLoading}
+              hasMore={hasMore}
+              onLoadMore={loadMoreEmployees}
+              loadingMore={loadingMore}
               emptyMessage={
                 search
                   ? "No archived records match your search."
@@ -815,12 +857,15 @@ export default function ArchivePage() {
             title="Couldn't load archived contracts"
             detail={contractError}
           />
-        ) : contractLoading ? (
+        ) : contractLoading && dbContracts.length === 0 ? (
           <PageLoader message="Loading archived records..." />
         ) : (
           <ContractServiceTable
             data={sortedRecords}
             loading={loading}
+            hasMore={hasMore}
+            onLoadMore={loadMoreContracts}
+            loadingMore={loadingMore}
             emptyMessage={
               search
                 ? "No archived records match your search."

@@ -62,7 +62,10 @@ const MARK = '__pop_test__';
     await getAllEmployees({}, listRes);
     assert.strictEqual(listRes.statusCode, 200, `expected 200, got ${listRes.statusCode}`);
 
-    const pageRows = listRes.body;
+    // The list is paginated: rows live in `data`, and `total` / `stats` are the
+    // population-wide aggregates the page header and stat chips show.
+    const page = listRes.body;
+    const pageRows = page.data || [];
     const gender = statsRes.body.gender || [];
     const countFor = (label) => gender.find((row) => row.label === label)?.count || 0;
     const total = gender.reduce((sum, row) => sum + row.count, 0);
@@ -75,25 +78,44 @@ const MARK = '__pop_test__';
       );
     });
 
-    await test('population total equals the Employees page list length', () => {
+    await test('population total equals the Employees page total', () => {
       assert.strictEqual(
         total,
-        pageRows.length,
-        `chart total ${total} != page length ${pageRows.length} (gender: ${JSON.stringify(gender)})`,
+        page.total,
+        `chart total ${total} != page total ${page.total} (gender: ${JSON.stringify(gender)})`,
       );
     });
 
-    await test('Male/Female counts match the Employees page chips', () => {
-      const bySex = pageRows.reduce(
-        (acc, row) => {
-          if (row.sex === 'Male') acc.Male += 1;
-          else if (row.sex === 'Female') acc.Female += 1;
-          return acc;
-        },
-        { Male: 0, Female: 0 },
+    await test('Male/Female chips match the dashboard population counts', () => {
+      assert.ok(page.stats && page.stats.bySex, 'response is missing stats.bySex');
+      assert.strictEqual(
+        page.stats.bySex.Male || 0,
+        countFor('Male'),
+        'Male chip differs from the dashboard population',
       );
-      assert.strictEqual(countFor('Male'), bySex.Male, 'Male count differs from the page');
-      assert.strictEqual(countFor('Female'), bySex.Female, 'Female count differs from the page');
+      assert.strictEqual(
+        page.stats.bySex.Female || 0,
+        countFor('Female'),
+        'Female chip differs from the dashboard population',
+      );
+    });
+
+    await test('chips count the database, not just the rows on this page', async () => {
+      // Ask for a single row: the population chips must still report everyone.
+      const oneRowRes = mockRes();
+      await getAllEmployees({ query: { limit: '1' } }, oneRowRes);
+      assert.strictEqual(oneRowRes.statusCode, 200, `expected 200, got ${oneRowRes.statusCode}`);
+      assert.strictEqual(oneRowRes.body.data.length, 1, 'limit=1 must return one row');
+      assert.strictEqual(
+        oneRowRes.body.stats.bySex.Male || 0,
+        countFor('Male'),
+        'chips shrank with the page size',
+      );
+      assert.strictEqual(
+        oneRowRes.body.stats.bySex.Female || 0,
+        countFor('Female'),
+        'chips shrank with the page size',
+      );
     });
 
     await test('the seeded official employee is counted', () => {
