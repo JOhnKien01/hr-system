@@ -21,7 +21,6 @@ import {
 } from "../utils/serviceRecord";
 import {
   cleanDisplayLabel,
-  compareEmployeeNames,
   formatEmployeeName,
   formatEmployeeNameByLastName,
 } from "../utils/display";
@@ -76,47 +75,9 @@ import "../styles/components/EmployeeCheckbox.css";
 import "../styles/pages/Employees.css";
 import "../styles/pages/Dashboard.css";
 
-function inTimeBucket(dateStr, bucket) {
-  if (!dateStr) return false;
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return false;
-  const now = new Date();
-  const startOfWeek = (date) => {
-    const x = new Date(date);
-    const day = x.getDay();
-    const diff = (day + 6) % 7; // Monday
-    x.setDate(x.getDate() - diff);
-    x.setHours(0, 0, 0, 0);
-    return x;
-  };
-
-  switch (bucket) {
-    case "this_week": {
-      const start = startOfWeek(now);
-      const end = new Date(start);
-      end.setDate(end.getDate() + 7);
-      return d >= start && d < end;
-    }
-    case "last_week": {
-      const thisStart = startOfWeek(now);
-      const lastStart = new Date(thisStart);
-      lastStart.setDate(lastStart.getDate() - 7);
-      return d >= lastStart && d < thisStart;
-    }
-    case "this_month":
-      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-    case "last_month": {
-      const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      return d.getFullYear() === lm.getFullYear() && d.getMonth() === lm.getMonth();
-    }
-    case "this_year":
-      return d.getFullYear() === now.getFullYear();
-    case "last_year":
-      return d.getFullYear() === now.getFullYear() - 1;
-    default:
-      return false;
-  }
-}
+// "Date Added" time buckets are evaluated in SQL (DATE_ADDED_BUCKET_SQL on the
+// backend) because the list is paginated — a bucket computed here would only
+// see the loaded page.
 
 function hasCurrentSuspension(employee) {
   const employmentStatus = String(employee.employment_status_name || "").toLowerCase();
@@ -179,6 +140,13 @@ export default function EmployeesPage() {
 
   const [search, setSearch] = useState(initialParams.get("q") || "");
 
+  // Search runs in the database, not over the rows this browser happens to
+  // hold, so it is debounced: one request per pause, passed to getAllEmployees
+  // as `q`. The Filters-panel facets travel the same way (see activeFilters).
+  const [debouncedSearch, setDebouncedSearch] = useState(
+    () => (initialParams.get("q") || "").trim(),
+  );
+
   const [operatingUnit, setOperatingUnit] = useState(() => readList("operatingUnit"));
   const [status, setStatus] = useState(() => readList("status"));
   const [placeOfAssignment, setPlaceOfAssignment] = useState(() => readList("placeOfAssignment"));
@@ -196,8 +164,27 @@ export default function EmployeesPage() {
     return { key: key || null, direction: direction === "desc" ? "desc" : "asc" };
   });
 
+  // The Filters panel runs in the database too (see employeeFilterClause on
+  // the backend). `newest`/`oldest` are ordering values, not buckets — they are
+  // sent as the sort (see listSort) instead of as a dateAdded filter.
+  const activeFilters = useMemo(
+    () => ({
+      operatingUnit,
+      status,
+      placeOfAssignment,
+      sex,
+      suspension,
+      serviceRecord,
+      dateAdded: dateAdded.filter((value) => value !== "newest" && value !== "oldest"),
+    }),
+    [operatingUnit, status, placeOfAssignment, sex, suspension, serviceRecord, dateAdded],
+  );
+
   const [employees, setEmployees] = useState([]);
   const [dbTotalCount, setDbTotalCount] = useState(0);
+  // Sex / employment-status counts for the stat chips, aggregated by the
+  // database over the whole population (null until the first load).
+  const [dbStats, setDbStats] = useState(null);
 
   const [loading, setLoading] = useState(true);
 
@@ -207,6 +194,16 @@ export default function EmployeesPage() {
   // Uses replace to avoid polluting browser history on every keystroke.
   // Also stash the full list URL in sessionStorage as a fallback for cases
   // where the query string is dropped during client-side navigation.
+  // Column sort / "Date Added" ordering, also evaluated by the database: the
+  // list is paginated, so sorting in the browser only reordered one page.
+  // "Date Added" wins over the column sort when it is set, as before.
+  const listSort = useMemo(() => {
+    if (dateAdded.includes("newest")) return { sort: "newest", dir: "desc" };
+    if (dateAdded.includes("oldest")) return { sort: "oldest", dir: "asc" };
+    if (!sortConfig.key) return null;
+    return { sort: sortConfig.key, dir: sortConfig.direction };
+  }, [dateAdded, sortConfig]);
+
   useEffect(() => {
     const params = new URLSearchParams();
     if (search) params.set("q", search);
@@ -227,6 +224,13 @@ export default function EmployeesPage() {
       /* ignore */
     }
   }, [search, operatingUnit, status, placeOfAssignment, sex, suspension, serviceRecord, dateAdded, sortConfig, setSearchParams]);
+
+  // Sort state as plain strings: the re-query effect below depends on the
+  // collapsed key (not a fresh object identity every render), and the loader
+  // and "Load more" read the two values directly.
+  const sortBy = listSort?.sort || "";
+  const sortDir = listSort?.dir || "";
+  const listSortKey = sortBy ? `${sortBy}:${sortDir}` : "";
 
   // Employee IDs currently being archived — lets the table/row disable or
   // gray itself out mid-request instead of the click feeling like a no-op.
@@ -290,7 +294,12 @@ export default function EmployeesPage() {
     if (!silent) setError(null);
 
     try {
-      const data = await getAllEmployees();
+      const data = await getAllEmployees({
+        q: debouncedSearch,
+        filters: activeFilters,
+        sort: sortBy,
+        dir: sortDir,
+      });
 
       // The backend already excludes archived and trashed employees from
       // the active list, so no client-side snapshot merging is needed —
@@ -306,9 +315,15 @@ export default function EmployeesPage() {
 
       if (!isCancelled()) {
         employeesWithSuspensions.total = data.total;
+        employeesWithSuspensions.stats = data.stats;
         setEmployees(employeesWithSuspensions);
         if (data.total !== undefined) {
           setDbTotalCount(data.total);
+        }
+        // Population-wide counts for the stat chips come from the server, so
+        // they stay correct once the list is paginated.
+        if (data.stats) {
+          setDbStats(data.stats);
         }
       }
     } catch (err) {
@@ -322,14 +337,63 @@ export default function EmployeesPage() {
     }
   };
 
+  // Latest loader on a ref: the search and refresh effects below must always
+  // call the current closure (and current debounced term) without re-running
+  // their effects on every render.
+  const fetchEmployeesRef = useRef(fetchEmployees);
+  useEffect(() => {
+    fetchEmployeesRef.current = fetchEmployees;
+  });
+
+  // ==========================================
+  // SEARCH (server-side, debounced)
+  // ==========================================
+
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (trimmed === debouncedSearch) return undefined;
+    const timer = window.setTimeout(() => setDebouncedSearch(trimmed), 300);
+    return () => window.clearTimeout(timer);
+  }, [search, debouncedSearch]);
+
+  // Re-query the server when the search term or any filter changes, so the
+  // result set (and its total) reflects the whole population. The first run is
+  // skipped: the initial-load effect below already fetches with these values.
+  const queryEffectMounted = useRef(false);
+  const filterKey = useMemo(
+    () =>
+      [
+        activeFilters.operatingUnit,
+        activeFilters.status,
+        activeFilters.placeOfAssignment,
+        activeFilters.sex,
+        activeFilters.suspension,
+        activeFilters.serviceRecord,
+        activeFilters.dateAdded,
+      ]
+        .map((values) => values.join("\u0001"))
+        .join("\u0002"),
+    [activeFilters],
+  );
+  useEffect(() => {
+    if (!queryEffectMounted.current) {
+      queryEffectMounted.current = true;
+      return undefined;
+    }
+    let cancelled = false;
+    fetchEmployeesRef.current(() => cancelled, { silent: true });
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearch, filterKey, listSortKey]);
+
   // ==========================================
   // INITIAL LOAD
   // ==========================================
 
   useEffect(() => {
     let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchEmployees(() => cancelled);
+    fetchEmployeesRef.current(() => cancelled);
 
     async function loadFilterOptions() {
       try {
@@ -358,11 +422,6 @@ export default function EmployeesPage() {
 
   // Auto-refresh in the background (30s) without flashing the loader or
   // replacing live data on a failed poll.
-  const fetchEmployeesRef = useRef(fetchEmployees);
-  useEffect(() => {
-    fetchEmployeesRef.current = fetchEmployees;
-  });
-
   useRegisterRefresh(
     "employees",
     useCallback(async ({ silent = false } = {}) => {
@@ -727,66 +786,23 @@ export default function EmployeesPage() {
   // FILTER EMPLOYEES
   // ==========================================
 
-  const filteredEmployees = employees.filter((employee) => {
-    const searchValue = search.toLowerCase();
-
-    const matchesSearch =
-      !search ||
-      employee.full_name?.toLowerCase().includes(searchValue) ||
-      formatEmployeeName(employee).toLowerCase().includes(searchValue) ||
-      employee.plantilla_item_no?.toLowerCase().includes(searchValue);
-
-    const matchesOperatingUnit =
-      operatingUnit.length === 0 || operatingUnit.includes(employee.operating_unit_name);
-
-    const matchesStatus = status.length === 0 || status.includes(employee.employment_status_name);
-
-    const matchesPlaceOfAssignment =
-      placeOfAssignment.length === 0 || placeOfAssignment.includes(employee.place_name);
-
-    const matchesSex = sex.length === 0 || sex.includes(employee.sex);
-
-    // Reuses the suspension status computed from the employee's DB-backed
-    // suspension record (is_currently_suspended) — no separate logic.
-    const matchesSuspension =
-      suspension.length === 0 ||
-      suspension.includes(
-        employee.is_currently_suspended ? "suspended" : "not_suspended",
-      );
-
-    const hasServiceRecord = !!employee.service_record_id;
-    const matchesServiceRecord =
-      serviceRecord.length === 0 ||
-      serviceRecord.includes(hasServiceRecord ? "with_service_record" : "no_service_record");
-
-    // "Date Added" time buckets filter by the employee's origin appointment.
-    const timeBuckets = dateAdded.filter((v) =>
-      ["this_week", "last_week", "this_month", "last_month", "this_year", "last_year"].includes(v),
-    );
-    const matchesDateAdded =
-      timeBuckets.length === 0 ||
-      timeBuckets.some((bucket) => inTimeBucket(employee.origin_appointment, bucket));
-
-    return (
-      matchesSearch &&
-      matchesOperatingUnit &&
-      matchesStatus &&
-      matchesPlaceOfAssignment &&
-      matchesSex &&
-      matchesSuspension &&
-      matchesServiceRecord &&
-      matchesDateAdded
-    );
-  });
+  // The search term and the Filters panel are NOT applied here: the API
+  // already returned only the matching employees (see fetchEmployees), so
+  // filtering again in the browser would only re-filter the loaded page — which
+  // is exactly the bug this replaced (a filter used to see just the first 100
+  // rows while the header counted the whole population).
+  const filteredEmployees = employees;
 
   // ==========================================
   // SORTING
   //
   // Clicking a column header cycles: ascending →
   // descending → back to the backend default order
-  // (surname, given name). Sorting is a stable
-  // locale-aware compare so numbers inside text
-  // (e.g. item numbers) order naturally.
+  // (surname, given name). The order is produced by
+  // the database (employeeSortClause), not here: the
+  // list is paginated, and sorting the loaded rows
+  // would (a) only sort one page and (b) disagree with
+  // the order of the pages loaded after it.
   // ==========================================
 
   const handleSort = (columnKey) => {
@@ -808,42 +824,11 @@ export default function EmployeesPage() {
     setSortConfig((previous) => sortDirectionConfig(previous, "plantilla_item_no"));
   };
 
-  const sortedEmployees = useMemo(() => {
-    // "Date Added" ordering from the Filters panel takes precedence over the
-    // column sort when it is set.
-    if (dateAdded.includes("newest") || dateAdded.includes("oldest")) {
-      const ordered = [...filteredEmployees].sort((a, b) => {
-        const diff = Number(a.employee_id) - Number(b.employee_id);
-        return dateAdded.includes("oldest") && !dateAdded.includes("newest")
-          ? diff
-          : -diff;
-      });
-      return ordered;
-    }
-
-    if (!sortConfig.key) {
-      return filteredEmployees;
-    }
-
-    const { key, direction } = sortConfig;
-    const factor = direction === "asc" ? 1 : -1;
-
-    return [...filteredEmployees].sort((a, b) => {
-      // First/Last Name modes compare the structured name fields; the name
-      // column keeps its surname → given → middle ordering.
-      if (key === "first_name" || key === "last_name") {
-        return compareEmployeeNames(a, b, key, direction);
-      }
-
-      const aValue = String(a[key] ?? "").trim().toLowerCase();
-      const bValue = String(b[key] ?? "").trim().toLowerCase();
-
-      return aValue.localeCompare(bValue, undefined, {
-        numeric: true,
-        sensitivity: "base",
-      }) * factor;
-    });
-  }, [filteredEmployees, sortConfig, dateAdded]);
+  // The rows arrive already ordered by the server (see listSort / the
+  // employeeSortClause whitelist), so there is no sort pass here: the order of
+  // a page of a sorted query cannot be reproduced locally, and re-sorting the
+  // loaded rows would put them out of step with the next page.
+  const sortedEmployees = filteredEmployees;
 
   const PAGE_SIZE = 10;
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -868,9 +853,20 @@ export default function EmployeesPage() {
     setLoadingMore(true);
     try {
       const currentOffset = employees.length;
-      const result = await getAllEmployees({ offset: currentOffset, limit: PAGE_SIZE });
+      const result = await getAllEmployees({
+        offset: currentOffset,
+        limit: PAGE_SIZE,
+        q: debouncedSearch,
+        filters: activeFilters,
+        sort: sortBy,
+        dir: sortDir,
+      });
       const data = result.data || result;
       const total = result.total || data.length;
+
+      // The chips are population-wide, so keep them in sync with this page too
+      // (they can change between loads when someone adds/archives personnel).
+      if (result.stats) setDbStats(result.stats);
 
       const newEmployeesWithSuspensions = data.map((employee) => ({
         ...employee,
@@ -894,7 +890,7 @@ export default function EmployeesPage() {
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, employees.length, dbTotalCount]);
+  }, [loadingMore, employees.length, dbTotalCount, debouncedSearch, activeFilters, sortBy, sortDir]);
 
   useEffect(() => {
     if (!loadingMore) return;
@@ -1330,11 +1326,16 @@ export default function EmployeesPage() {
   // ==========================================
   // SEX & STATUS BREAKDOWN
   //
-  // Also based on ALL employees, not the
-  // filtered result, same as totalEmployees.
+  // Counted by the DATABASE over the whole
+  // official population, not over the rows
+  // this browser happens to hold: the list is
+  // paginated, so counting rendered rows made
+  // every chip under-report. The loaded rows are
+  // only a fallback for an older backend that
+  // sends no `stats`.
   // ==========================================
 
-  const employeeStats = useMemo(() => {
+  const loadedEmployeeStats = useMemo(() => {
     const bySex = { Male: 0, Female: 0 };
 
     const byStatus = {};
@@ -1355,6 +1356,20 @@ export default function EmployeesPage() {
 
     return { bySex, byStatus };
   }, [employees]);
+
+  const employeeStats = useMemo(
+    () =>
+      dbStats
+        ? {
+            bySex: {
+              Male: dbStats.bySex?.Male || 0,
+              Female: dbStats.bySex?.Female || 0,
+            },
+            byStatus: dbStats.byStatus || {},
+          }
+        : loadedEmployeeStats,
+    [dbStats, loadedEmployeeStats],
+  );
 
   // ==========================================
   // STATUS BREAKDOWN, ORDERED

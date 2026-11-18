@@ -9,7 +9,7 @@
  * This mirrors the pattern used in notification routes and keeps all client
  * listers bounded regardless of their parameters.
  */
-function parsePagination(query) {
+function parsePagination(query = {}) {
   const rawLimit = Number(query.limit);
   const rawOffset = Number(query.offset);
 

@@ -413,6 +413,219 @@ function plantillaNumber(row) {
   return row.plantilla_id ? `${PLANTILLA_OFFICE_CODE}-${row.position_code}-${row.item_number}-${row.plantilla_year}` : '—';
 }
 
+// Free-text search for the Employees list (`?q=`).
+//
+// The page used to filter only the rows it had already downloaded, so anyone
+// beyond the loaded page was unreachable by search. The predicate covers the
+// same fields the client matched — the full name, the "Last, First Middle"
+// form and the plantilla item number — but runs in SQL over the whole table,
+// and the caller applies it to the COUNT query too so `total` describes the
+// matches, not the population.
+//
+// Returns { clause: '', params: [] } when there is no term, so callers can
+// splice it into any WHERE without branching.
+function employeeSearchClause(rawQuery) {
+  const term = typeof rawQuery === 'string' ? rawQuery.trim() : '';
+  if (!term) return { clause: '', params: [] };
+
+  // LIKE wildcards typed by the user are treated literally; the escaped
+  // term is also length-capped so a pathological query cannot hurt the scan.
+  const escaped = term.slice(0, 100).replace(/[\\%_]/g, (match) => `\\${match}`);
+  const like = `%${escaped}%`;
+
+  const fullName = "CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name)";
+  const listedName = "CONCAT_WS(', ', p.last_name, CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, '')))";
+  const itemNumber = `CONCAT_WS('-', '${PLANTILLA_OFFICE_CODE}', pos.position_code, pl.item_number, pl.plantilla_year)`;
+
+  return {
+    clause: `AND (${fullName} LIKE ? OR ${listedName} LIKE ? OR ${itemNumber} LIKE ?)`,
+    params: [like, like, like],
+  };
+}
+
+// ----------------------------------------------------------------
+// The Filters panel also runs server-side.
+//
+// The page used to filter the downloaded rows, which is the same bug the
+// search had: with a paginated list a filter selected "Permanent" only over
+// the first page, so the header showed the whole population and the table
+// showed a slice of it. Each facet is translated to SQL below, combined with
+// AND across facets and OR within one (multi-select), and applied to the page
+// query *and* its COUNT so `total`/"Load more" describe the filtered set.
+// ----------------------------------------------------------------
+
+// TRUE when the employee is currently suspended. Mirrors the client's
+// hasCurrentSuspension(): a suspension-ish current status, or a recorded
+// suspension whose range covers today.
+const SUSPENSION_FLAG_SQL = `(
+    es.status_name LIKE '%suspend%'
+    OR EXISTS (
+      SELECT 1 FROM personnel_suspension s
+      WHERE s.personnel_id = p.personnel_id
+        AND s.removed_at IS NULL
+        AND s.suspension_start <= CURDATE()
+        AND (s.suspension_end IS NULL OR s.suspension_end >= CURDATE())
+    )
+  )`;
+
+// "Date Added" is the employee's origin appointment: the flagged original
+// appointment if present, else the earliest non-voided service record — the
+// same expression employeeQuery selects as origin_appointment.
+const ORIGIN_APPOINTMENT_SQL = `COALESCE(
+    (
+      SELECT sr_oa.date_from FROM service_record sr_oa
+      WHERE sr_oa.official_employment_id = oe.official_employment_id
+        AND sr_oa.is_original_appointment = 1
+        AND sr_oa.voided_at IS NULL
+      LIMIT 1
+    ),
+    (
+      SELECT MIN(sr_orig.date_from) FROM service_record sr_orig
+      WHERE sr_orig.official_employment_id = oe.official_employment_id
+        AND sr_orig.voided_at IS NULL
+    )
+  )`;
+
+// Calendar buckets, Monday-start weeks to match the client's inTimeBucket().
+const DATE_ADDED_BUCKET_SQL = {
+  this_week: `YEARWEEK(${ORIGIN_APPOINTMENT_SQL}, 3) = YEARWEEK(CURDATE(), 3)`,
+  last_week: `YEARWEEK(${ORIGIN_APPOINTMENT_SQL}, 3) = YEARWEEK(CURDATE() - INTERVAL 1 WEEK, 3)`,
+  this_month: `DATE_FORMAT(${ORIGIN_APPOINTMENT_SQL}, '%Y-%m') = DATE_FORMAT(CURDATE(), '%Y-%m')`,
+  last_month: `DATE_FORMAT(${ORIGIN_APPOINTMENT_SQL}, '%Y-%m') = DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m')`,
+  this_year: `YEAR(${ORIGIN_APPOINTMENT_SQL}) = YEAR(CURDATE())`,
+  last_year: `YEAR(${ORIGIN_APPOINTMENT_SQL}) = YEAR(CURDATE()) - 1`,
+};
+
+// Reads a repeated/comma-joined query parameter into a clean list. Values are
+// only ever used as bound parameters (never interpolated), and are capped so
+// a hand-crafted URL cannot build a huge IN (...) list.
+function readListParam(value, { max = 40, maxLength = 120 } = {}) {
+  const groups = Array.isArray(value) ? value : [value];
+  const values = [];
+
+  for (const group of groups) {
+    if (typeof group !== 'string') continue;
+    for (const part of group.split(',')) {
+      const item = part.trim();
+      if (!item || item.length > maxLength || values.includes(item)) continue;
+      values.push(item);
+      if (values.length >= max) break;
+    }
+  }
+
+  return values;
+}
+
+function employeeFilterClause(rawQuery) {
+  const query = rawQuery || {};
+  const clauses = [];
+  const params = [];
+
+  const inList = (column, values) => {
+    if (!values.length) return;
+    clauses.push(`${column} IN (${values.map(() => '?').join(', ')})`);
+    params.push(...values);
+  };
+
+  inList('ou.operating_unit_name', readListParam(query.operatingUnit));
+  inList('es.status_name', readListParam(query.status));
+  inList('pa.place_name', readListParam(query.placeOfAssignment));
+  inList('p.sex', readListParam(query.sex, { max: 10, maxLength: 40 }));
+
+  // Suspension and service record are two-state toggles: picking both states
+  // is the same as picking neither, so no predicate is emitted.
+  const suspension = readListParam(query.suspension).filter(
+    (value) => value === 'suspended' || value === 'not_suspended'
+  );
+  if (suspension.length === 1) {
+    const flag = suspension[0] === 'suspended' ? 1 : 0;
+    clauses.push(`COALESCE(${SUSPENSION_FLAG_SQL}, 0) = ${flag}`);
+  }
+
+  const serviceRecord = readListParam(query.serviceRecord).filter(
+    (value) => value === 'with_service_record' || value === 'no_service_record'
+  );
+  if (serviceRecord.length === 1) {
+    clauses.push(
+      `sr.service_record_id IS ${serviceRecord[0] === 'with_service_record' ? 'NOT NULL' : 'NULL'}`
+    );
+  }
+
+  // "newest"/"oldest" are ordering values, not time buckets — they belong to
+  // the sort clause below, so they are ignored here.
+  const buckets = readListParam(query.dateAdded).filter(
+    (value) => DATE_ADDED_BUCKET_SQL[value]
+  );
+  if (buckets.length) {
+    clauses.push(
+      `(${buckets.map((bucket) => `(${DATE_ADDED_BUCKET_SQL[bucket]})`).join(' OR ')})`
+    );
+  }
+
+  return {
+    clause: clauses.length ? `AND ${clauses.join('\n           AND ')}` : '',
+    params,
+  };
+}
+
+// ----------------------------------------------------------------
+// ORDER BY for the Employees list (`?sort=<key>&dir=asc|desc`).
+//
+// Sorting had the same pagination problem as search and filters: ordering the
+// loaded rows only reorders one page. The key is looked up in this whitelist
+// (never used as SQL text), every expression resolves to a column the page
+// query already selects or joins, and each option ends with personnel_id so
+// consecutive pages cannot overlap when the sorted column has ties.
+// ----------------------------------------------------------------
+const EMPLOYEE_SORT_COLUMNS = {
+  first_name: ['p.first_name'],
+  last_name: ['p.last_name'],
+  // The column renders "OSEC-DOTrB-{position_code}-{item_number}-{year}", so
+  // order by those parts in order, with the item number compared numerically
+  // (text form as tiebreak). That is the order the old numeric collation over
+  // the rendered string produced, so rows stay where users expect them.
+  plantilla_item_no: [
+    'pos.position_code',
+    'CAST(pl.item_number AS UNSIGNED)',
+    'pl.item_number',
+    'pl.plantilla_year',
+  ],
+  position_title: ['pos.position_title'],
+  operating_unit_name: ['ou.operating_unit_name'],
+  place_name: ['pa.place_name'],
+  sex: ['p.sex'],
+  employment_status_name: ['es.status_name'],
+  // "Date Added" ordering from the Filters panel (newest record first / first
+  // on record first) — the sort that used to run in the browser.
+  newest: ['p.personnel_id'],
+  oldest: ['p.personnel_id'],
+};
+
+const EMPLOYEE_DEFAULT_ORDER = 'ORDER BY p.last_name, p.first_name, p.personnel_id';
+
+function employeeSortClause(rawQuery) {
+  const query = rawQuery || {};
+  const key = typeof query.sort === 'string' ? query.sort.trim().toLowerCase() : '';
+  const columns = EMPLOYEE_SORT_COLUMNS[key];
+  if (!columns) return EMPLOYEE_DEFAULT_ORDER;
+
+  const requested = String(query.dir || '').toLowerCase() === 'desc' ? 'DESC' : 'ASC';
+  // The two Date Added entries are a fixed pair of orderings, not directions.
+  const direction = key === 'newest' ? 'DESC' : key === 'oldest' ? 'ASC' : requested;
+
+  const ordered = columns.map((column) => `${column} ${direction}`).join(', ');
+  return `ORDER BY ${ordered}, p.last_name, p.first_name, p.personnel_id`;
+}
+
+// Joins the filter facets need. The page query already joins all of them; the
+// COUNT query is built on its own, so it must add the same tables or a filter
+// on operating unit / place / status / service record would error there.
+const employeeFilterJoins = `
+    LEFT JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id
+    LEFT JOIN place_assignment pa ON pa.place_assignment_id = pl.place_assignment_id
+    ${currentServiceRecordJoin}
+    LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id`;
+
 // The employeeQuery JSON_OBJECT subquery returns the latest suspension as a
 // JSON object (mysql2 may deliver it pre-parsed or as a JSON string depending
 // on driver settings). Normalizes it into the array shape the frontend
@@ -444,32 +657,113 @@ function normalizeSuspensionField(value) {
 exports.selectPromotionBaseline = selectPromotionBaseline;
 exports.deriveCurrentStep = deriveCurrentStep;
 
+// Population-wide aggregates for the Employees page stat chips (Male, Female,
+// Permanent, …). They are computed over the whole official population in the
+// database, not over the page of rows the browser happens to hold: the list is
+// paginated, so counting rendered rows under-reports every chip as soon as
+// there are more than `limit` employees. Scope and status source match
+// getAllEmployees exactly (official_employment row + current service record).
+const employeeSexStatsQuery = `
+  SELECT COALESCE(NULLIF(p.sex, ''), 'Unspecified') AS sex, COUNT(*) AS count
+  FROM personnel p
+  JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+  WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+  GROUP BY COALESCE(NULLIF(p.sex, ''), 'Unspecified')
+`;
+
+function employmentStatusStatsQuery() {
+  return `
+    SELECT es.status_name AS status_name, COUNT(*) AS count
+    FROM personnel p
+    JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+    ${currentServiceRecordJoin}
+    LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
+    WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+    GROUP BY es.status_name
+  `;
+}
+
+// Turns the two GROUP BY result sets into the keyed maps the page reads:
+// { bySex: { Male, Female, … }, byStatus: { 'Permanent': n, … } }.
+function toEmployeeStats(sexRows = [], statusRows = []) {
+  const bySex = {};
+  for (const row of sexRows) {
+    bySex[row.sex] = Number(row.count) || 0;
+  }
+
+  const byStatus = {};
+  for (const row of statusRows) {
+    if (!row.status_name) continue;
+    byStatus[row.status_name] = Number(row.count) || 0;
+  }
+
+  return { bySex, byStatus };
+}
+
 exports.getAllEmployees = async (req, res) => {
   try {
     // The Employees page shows OFFICIAL personnel exclusively — contract
     // workers have their own page and must never appear here.
     const { limit, offset } = parsePagination(req.query);
-    const [rows] = await pool.query(
-      `${employeeQuery}
-       WHERE oe.official_employment_id IS NOT NULL
-         AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
-       ORDER BY p.last_name, p.first_name
-       LIMIT ? OFFSET ?`,
-      [limit, offset]
-    );
+    // Server-side search: `q` narrows both the page and its total, so a name
+    // that falls beyond the loaded rows is still findable.
+    const search = employeeSearchClause(req.query && req.query.q);
+    // Filters panel facets (operating unit, status, place of assignment, sex,
+    // suspension, service record, date added) — also applied to the total.
+    const filters = employeeFilterClause(req.query);
+    // Sorting is server-side too, for the same pagination reason.
+    const sortClause = employeeSortClause(req.query);
+    const [
+      [rows],
+      [[{ total }]],
+      [sexRows],
+      [statusRows],
+    ] = await Promise.all([
+      pool.query(
+        `${employeeQuery}
+         WHERE oe.official_employment_id IS NOT NULL
+           AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+           ${search.clause}
+           ${filters.clause}
+         ${sortClause}
+         LIMIT ? OFFSET ?`,
+        [...search.params, ...filters.params, limit, offset]
+      ),
+      // Total count for pagination display and the page header. The same
+      // search and filter predicates (and the joins they need) apply here so
+      // "Load more" knows how many matches remain.
+      pool.query(
+        `SELECT COUNT(*) as total FROM personnel p
+         JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+         LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+         LEFT JOIN positions pos ON pos.position_id = pl.position_id
+         ${employeeFilterJoins}
+         WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL
+           ${search.clause}
+           ${filters.clause}`,
+        [...search.params, ...filters.params]
+      ),
+      pool.query(employeeSexStatsQuery),
+      pool.query(employmentStatusStatsQuery()),
+    ]);
 
-    // Get total count for pagination display
-    const [[{ total }]] = await pool.query(
-      `SELECT COUNT(*) as total FROM personnel p
-       JOIN official_employment oe ON oe.personnel_id = p.personnel_id
-       WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL`
-    );
+    const stats = toEmployeeStats(sexRows, statusRows);
 
-    log.info('list_employees', { count: rows.length, total, scope: 'official-page', limit, offset });
+    log.info('list_employees', {
+      count: rows.length,
+      total,
+      scope: 'official-page',
+      limit,
+      offset,
+      searched: Boolean(search.clause),
+      filtered: Boolean(filters.clause),
+      sorted: sortClause !== EMPLOYEE_DEFAULT_ORDER,
+    });
     res.json({
       total,
       limit,
       offset,
+      stats,
       data: rows.map((row) => ({
         ...row,
         suspension: normalizeSuspensionField(row.suspension),
