@@ -24,6 +24,7 @@ import ExportPreviewModal from "../components/ExportPreviewModal";
 import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, normalizeTin } from "../utils/tin";
 import { normalizeMobileNumber, formatMobileDisplay } from "../utils/validation";
+import { toUpperName, upperNameValue, upperNameFields } from "../utils/nameFormat";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
   contractExportRecord,
@@ -784,7 +785,7 @@ export default function ContractServiceProfile() {
         };
       }
 
-      await updateContractEmployee(employeeId, buildContractPayload(overrides));
+      await updateContractEmployee(employeeId, buildContractPayload(upperNameFields(overrides)));
       saved = true;
 
       const refreshed = await getContractEmployeeById(employeeId);
@@ -889,7 +890,7 @@ export default function ContractServiceProfile() {
             // stored in the canonical form (digits only).
             { [field]: field === "tin_id" ? normalizeTin(fieldDraft) : fieldDraft };
 
-      await updateContractEmployee(employeeId, editedValues);
+      await updateContractEmployee(employeeId, upperNameFields(editedValues));
       saved = true;
 
       // Re-fetch so the UI shows the stored (cleaned) values.
@@ -1016,11 +1017,12 @@ export default function ContractServiceProfile() {
       // accepts "Male"/"Female"); still editable in the modal.
       namePrefix: employee.sex === "Male" ? "Mr." : "Ms.",
 
-      fullName:
+      fullName: toUpperName(
         employee.full_name ||
-        [employee.first_name, employee.middle_name, employee.last_name]
-          .filter(Boolean)
-          .join(" "),
+          [employee.first_name, employee.middle_name, employee.last_name]
+            .filter(Boolean)
+            .join(" "),
+      ),
 
       // Position comes from the record's own Position field — still editable
       // in the modal.
@@ -1042,7 +1044,11 @@ export default function ContractServiceProfile() {
   };
 
   const fullName = employee
-    ? [employee.first_name, employee.middle_name, employee.last_name]
+    ? [
+        toUpperName(employee.first_name),
+        toUpperName(employee.middle_name),
+        toUpperName(employee.last_name),
+      ]
         .filter(Boolean)
         .join(" ")
     : "";
@@ -1182,7 +1188,7 @@ export default function ContractServiceProfile() {
       return formatMobileDisplay(value) || value;
     }
 
-    return value;
+    return upperNameValue(field, value);
   };
 
   const displayDate = (field) => {
@@ -1315,9 +1321,9 @@ export default function ContractServiceProfile() {
 
         <ContractServiceProfileHeader
           fullName={fullName}
-          firstName={employee?.first_name}
-          middleName={employee?.middle_name}
-          lastName={employee?.last_name}
+          firstName={toUpperName(employee?.first_name)}
+          middleName={toUpperName(employee?.middle_name)}
+          lastName={toUpperName(employee?.last_name)}
           statusText={employee.employment_status_name}
           hiredText={
             employee.engagement_date

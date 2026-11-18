@@ -37,6 +37,7 @@ import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serv
 import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
 import { normalizeMobileNumber, formatMobileDisplay } from "../utils/validation";
+import { toUpperName, upperNameFields } from "../utils/nameFormat";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
   exportEmployeePersonalPDF,
@@ -916,11 +917,11 @@ const [promoting, setPromoting] = useState(false);
 
       // Backend PUT overwrites every column from the body, so send the
       // full record with the edited box's fields overridden.
-      const payload = {
+      const payload = upperNameFields({
         ...personalData,
         ...contactData,
         ...editedValues,
-      };
+      });
 
       await editEmployee(id, payload);
       saved = true;
@@ -1281,11 +1282,11 @@ const [promoting, setPromoting] = useState(false);
   // =========================================================
 
   const fullName = [
-    personalData.first_name,
+    toUpperName(personalData.first_name),
 
-    personalData.middle_name,
+    toUpperName(personalData.middle_name),
 
-    personalData.last_name,
+    toUpperName(personalData.last_name),
   ]
 
     .filter(Boolean)
@@ -1344,11 +1345,11 @@ const [promoting, setPromoting] = useState(false);
 
     fullName,
 
-    firstName: personalData.first_name,
+    firstName: toUpperName(personalData.first_name),
 
-    middleName: personalData.middle_name,
+    middleName: toUpperName(personalData.middle_name),
 
-    lastName: personalData.last_name,
+    lastName: toUpperName(personalData.last_name),
 
     initials: `${(personalData.first_name || "").trim()[0] || ""}${(personalData.last_name || "").trim()[0] || ""}`.toUpperCase(),
 
@@ -1482,13 +1483,7 @@ const [promoting, setPromoting] = useState(false);
       // the backend's only accepted options); still editable in the modal.
       namePrefix: personalData.sex === "Male" ? "Mr." : "Ms.",
 
-      fullName: [
-        personalData.first_name,
-        personalData.middle_name,
-        personalData.last_name,
-      ]
-        .filter(Boolean)
-        .join(" "),
+      fullName,
 
       // Verify each source against the actual database fields.
       position:
@@ -1531,7 +1526,7 @@ const [promoting, setPromoting] = useState(false);
 
       // Dedicated surname column — compound surnames like "Dela Rosa"
       // stay intact (no whitespace splitting).
-      requester: personalData.last_name || "",
+      requester: toUpperName(personalData.last_name),
 
       issuedDate: new Date().toLocaleDateString("en-CA"),
 
@@ -1788,9 +1783,9 @@ const [promoting, setPromoting] = useState(false);
                       <input
                         name="first_name"
                         autoComplete="off"
-                        value={personalDraft.first_name}
+                        value={toUpperName(personalDraft.first_name)}
                         onChange={(e) =>
-                          setPersonalDraft((p) => ({ ...p, first_name: e.target.value }))
+                          setPersonalDraft((p) => ({ ...p, first_name: toUpperName(e.target.value) }))
                         }
                         aria-label="First name"
                       />
@@ -1800,9 +1795,9 @@ const [promoting, setPromoting] = useState(false);
                       <input
                         name="middle_name"
                         autoComplete="off"
-                        value={personalDraft.middle_name}
+                        value={toUpperName(personalDraft.middle_name)}
                         onChange={(e) =>
-                          setPersonalDraft((p) => ({ ...p, middle_name: e.target.value }))
+                          setPersonalDraft((p) => ({ ...p, middle_name: toUpperName(e.target.value) }))
                         }
                         aria-label="Middle name"
                       />
@@ -1812,9 +1807,9 @@ const [promoting, setPromoting] = useState(false);
                       <input
                         name="last_name"
                         autoComplete="off"
-                        value={personalDraft.last_name}
+                        value={toUpperName(personalDraft.last_name)}
                         onChange={(e) =>
-                          setPersonalDraft((p) => ({ ...p, last_name: e.target.value }))
+                          setPersonalDraft((p) => ({ ...p, last_name: toUpperName(e.target.value) }))
                         }
                         aria-label="Last name"
                       />
@@ -1889,7 +1884,7 @@ const [promoting, setPromoting] = useState(false);
               {personalData.civil_status_code === "Married" &&
                 personalData.sex === "Female" && (
                 <EditableRow readOnly label="Maiden Name" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                  {personalData.maiden_name || <NotSpecified />}
+                  {personalData.maiden_name ? toUpperName(personalData.maiden_name) : <NotSpecified />}
                 </EditableRow>
               )}
 

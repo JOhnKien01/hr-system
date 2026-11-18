@@ -19,6 +19,48 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-18 - Last Name badge and underline are blue on both profile headers
+
+- **Module:** frontend - `src/components/ProfileHeader.jsx`, `src/components/ContractServiceProfileHeader.jsx`, `src/styles/pages/EmployeeProfile.css`; test - `tests/profileNameUnderline.test.mjs`.
+- **Summary:** the Last Name badge, its dot and its underline now use new `--blue` modifiers (`#3b82f6`) on both the Plantilla and COS/JO profile headers. First/Middle Name badges, underlines, sizes and spacing unchanged.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 379/379; `npm run build` succeeds.
+
+## 2026-11-18 - COS/JO profile name groups get the same centered alignment
+
+- **Module:** frontend - `src/components/ContractServiceProfileHeader.jsx`, `src/styles/pages/EmployeeProfile.css`; test - `tests/profileNameUnderline.test.mjs`.
+- **Summary:** the COS/JO header root now carries `profile-header-card--contract`, and scoped rules mirror the Plantilla fix: name fills its group (border-bottom underline), text centers on the underline, badge keeps natural width and centers underneath. Plantilla rules are unchanged; COS/JO badge font size stays at the existing 10px. No layout, avatar, button or tab changes.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 377/377 (5 underline/alignment tests); `npm run build` succeeds.
+
+## 2026-11-18 - Plantilla profile name badge font set to 9px
+
+- **Module:** frontend - `src/styles/pages/EmployeeProfile.css` (scoped `.profile-header-card--employee .profile-name-badge`).
+- **Summary:** the First/Middle/Last Name badges on the Employee Profile Header now use `font-size: 9px`. Scoped through the existing Plantilla modifier class, so the COS/JO header badge stays at 10px; no other badge styling changed.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 376/376; `npm run build` succeeds.
+
+## 2026-11-18 - Plantilla name text and badges centered within each name group
+
+- **Module:** frontend - `src/styles/pages/EmployeeProfile.css`; test - `tests/profileNameUnderline.test.mjs`.
+- **Summary:** refined the scoped Plantilla header rules: the name element still fills the group so its `border-bottom` spans the badge-width underline, but `text-align: center` centers short names on that underline and `align-self: center` on the badge stops it stretching (the Last Name badge no longer grows with the group). Badge padding, radius, font and colors are unchanged; COS/JO header untouched.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 376/376 (3 underline/centering tests); `npm run build` succeeds.
+
+## 2026-11-18 - Plantilla header name underline now matches badge width
+
+- **Module:** frontend - `src/components/ProfileHeader.jsx`, `src/styles/pages/EmployeeProfile.css`; test - `tests/profileNameUnderline.test.mjs`.
+- **Summary:** the name underline is a `border-bottom` on the name element, so with `align-items: flex-start` it only covered the text and looked short next to the badge below. The Plantilla header root now carries `profile-header-card--employee`, and a scoped rule sets `align-items: stretch` on `.profile-name-group` so the name element and badge fill the same group width — the badge is the width reference and the underline reaches it for short names. Generic group styles are unchanged, so the COS/JO header is untouched. No font, color, spacing, avatar, button or layout changes.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 375/375 (2 new underline tests); `npm run build` succeeds. `npm run lint` still has 69 pre-existing errors in unrelated files.
+
+## 2026-11-18 - Employee names uppercase in forms and profile pages
+
+- **Module:** frontend - `src/utils/nameFormat.js` (new), `src/components/Addform.jsx`, `src/components/ContractServiceAddForm.jsx`, `src/components/PersonalInfoForm.jsx`, `src/pages/EmployeeProfile.jsx`, `src/pages/ContractServiceProfile.jsx`; test - `tests/nameFormat.test.mjs`.
+- **Summary:** name inputs now convert to uppercase as the user types (Plantilla + COS/JO Add forms, both profile edit forms). Saved drafts are uppercased on restore, and both profile save paths uppercase every name key in the payload so an untouched legacy name cannot be re-stored mixed-case. Profile display derives full name, header name parts and maiden name through the same helper, so lowercase DB values render uppercase without a migration. Non-name fields (email, address, position, eligibility, ...) pass through unchanged. No extension-name field exists in the schema, so none was added.
+- **Database changes:** none (UI-level only; no migration, no bulk update to existing rows). **Breaking changes:** none - stored values were already case-insensitive for search/sort; new saves write uppercase.
+- **Checks:** `npm test` 373/373 (includes 3 new `nameFormat` tests); `npm run build` succeeds. `npm run lint` still reports 69 pre-existing errors in unrelated files; none in the changed files.
+
 ## 2026-11-18 - Mandatory retirement now derives the effective date from date of birth
 
 - **Module:** backend - `backend/utils/mandatoryRetirementJob.js` (`EFFECTIVE_DATE_SQL`, `EFFECTIVE_DATE_ISO_SQL`, `NOT_ALREADY_RETIRED_SQL`, `retireOne`); tests - `backend/tests/mandatoryRetirement.test.js`.
