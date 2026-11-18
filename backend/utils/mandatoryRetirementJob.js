@@ -1,13 +1,17 @@
 // utils/mandatoryRetirementJob.js
 //
-// Automatic separation + archiving for confirmed mandatory retirements.
+// Automatic separation + archiving for mandatory retirees.
 //
-// Only an explicit mandatory_retirement_effective_date triggers this job.
-// Date-of-birth projections in the dashboard are display-only, and Optional
-// Retirement (60–64) never reaches this code. The column is a one-shot
-// instruction: a successful run clears it, so a later manual restore is never
-// undone by the next hourly sweep. The date itself remains on the closed
-// service record's separation_date and in audit_log.
+// The effective date is HR's explicitly confirmed
+// personnel.mandatory_retirement_effective_date when one is recorded; otherwise
+// it is derived from the recorded date of birth (65th birthday), so personnel
+// monitored on the Dashboard actually get archived without anyone writing the
+// column by hand. Optional Retirement (60–64) never reaches this code.
+//
+// Once processed, the record's retirement audit row is the one-shot marker: a
+// later manual restore is never undone by the next hourly sweep, and a
+// confirmed date is cleared as soon as it is used. The date itself remains on
+// the closed service record's separation_date and in audit_log.
 //
 // The date is interpreted as the day mandatory retirement takes effect. The
 // final day of service is the preceding calendar day:
@@ -78,13 +82,27 @@ function lastDayOfService(effectiveDate) {
     : new Date(effective - MS_PER_DAY).toISOString().slice(0, 10);
 }
 
-// Active official personnel with a confirmed mandatory retirement effective
-// date on or before the Philippine current date. Date-of-birth is not used.
+// Active official personnel whose mandatory retirement date is on or before
+// the Philippine current date. The confirmed column wins; without it the 65th
+// birthday is used (MySQL's DATE_ADD clamps a Feb 29 birth to Feb 28), and a
+// NULL date of birth simply never compares true, so the row is skipped.
+const MANDATORY_RETIREMENT_AGE = 65;
+const EFFECTIVE_DATE_SQL = `COALESCE(p.mandatory_retirement_effective_date, DATE_ADD(p.date_of_birth, INTERVAL ${MANDATORY_RETIREMENT_AGE} YEAR))`;
+const EFFECTIVE_DATE_ISO_SQL = `DATE_FORMAT(${EFFECTIVE_DATE_SQL}, '%Y-%m-%d')`;
+
+// The retirement audit row is the one-shot marker, so an already-retired (then
+// manually restored) record is not archived again by the next sweep.
+const NOT_ALREADY_RETIRED_SQL = `NOT EXISTS (
+    SELECT 1 FROM audit_log retired
+     WHERE retired.personnel_id = p.personnel_id
+       AND retired.action = ?
+  )`;
+
 const DUE_MANDATORY_RETIREMENTS_SQL = `
   SELECT p.personnel_id AS employee_id,
          p.first_name, p.middle_name, p.last_name,
          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
-         p.mandatory_retirement_effective_date AS retirement_effective_date,
+         ${EFFECTIVE_DATE_ISO_SQL} AS retirement_effective_date,
          oe.official_employment_id,
          oe.plantilla_id,
          pl.item_number, pl.plantilla_year,
@@ -97,9 +115,9 @@ const DUE_MANDATORY_RETIREMENTS_SQL = `
      AND p.archived_at IS NULL
      AND p.trashed_at IS NULL
      AND p.deleted_at IS NULL
-     AND p.mandatory_retirement_effective_date IS NOT NULL
-     AND p.mandatory_retirement_effective_date <= ?
-   ORDER BY p.mandatory_retirement_effective_date, p.personnel_id`;
+     AND ${EFFECTIVE_DATE_SQL} <= ?
+     AND ${NOT_ALREADY_RETIRED_SQL}
+   ORDER BY ${EFFECTIVE_DATE_SQL}, p.personnel_id`;
 
 function retirementDetail({ effectiveDate, lastDay, processedAt }) {
   return `Mandatory retirement · effective ${effectiveDate} · last day ${lastDay} · separation cause ${RETIREMENT_CAUSE} · processed ${processedAt} (Asia/Manila)`.slice(0, 255);
@@ -118,7 +136,8 @@ async function retireOne(db, employee, { today, processedAt }) {
               p.employment_type,
               p.first_name, p.middle_name, p.last_name,
               CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
-              p.mandatory_retirement_effective_date AS retirement_effective_date,
+              p.mandatory_retirement_effective_date,
+              ${EFFECTIVE_DATE_ISO_SQL} AS retirement_effective_date,
               p.archived_at, p.trashed_at, p.deleted_at,
               oe.official_employment_id,
               oe.plantilla_id,
@@ -200,16 +219,21 @@ async function retireOne(db, employee, { today, processedAt }) {
       return { status: 'already_inactive', reason: null };
     }
 
-    const [dateCleared] = await connection.query(
-      `UPDATE personnel
-          SET mandatory_retirement_effective_date = NULL
-        WHERE personnel_id = ?
-          AND mandatory_retirement_effective_date = ?`,
-      [record.employee_id, effectiveDate]
-    );
+    // A confirmed date is a one-shot instruction: clear it so a later manual
+    // restore is not undone by the next sweep. A derived (date-of-birth) date
+    // is never stored — its audit row above is what marks it processed.
+    if (record.mandatory_retirement_effective_date) {
+      const [dateCleared] = await connection.query(
+        `UPDATE personnel
+            SET mandatory_retirement_effective_date = NULL
+          WHERE personnel_id = ?
+            AND mandatory_retirement_effective_date = ?`,
+        [record.employee_id, effectiveDate]
+      );
 
-    if (Number(dateCleared?.affectedRows || 0) !== 1) {
-      throw new Error('Mandatory retirement trigger changed during retirement processing.');
+      if (Number(dateCleared?.affectedRows || 0) !== 1) {
+        throw new Error('Mandatory retirement trigger changed during retirement processing.');
+      }
     }
 
     const fullName = String(record.full_name || `Employee #${record.employee_id}`).slice(0, 255);
@@ -306,7 +330,7 @@ async function processMandatoryRetirements({ db = pool, now = new Date(), logger
   const cutoffMs = dateOnlyToUtcMs(today) - graceDays * MS_PER_DAY;
   const cutoffDate = new Date(cutoffMs).toISOString().slice(0, 10);
 
-  const [rows] = await db.query(DUE_MANDATORY_RETIREMENTS_SQL, [cutoffDate]);
+  const [rows] = await db.query(DUE_MANDATORY_RETIREMENTS_SQL, [cutoffDate, RETIREMENT_ACTION]);
   summary.scanned = rows.length;
 
   for (const employee of rows) {
