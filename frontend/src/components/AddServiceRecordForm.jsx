@@ -11,6 +11,8 @@ import DatePicker from "./DatePicker";
 import ServiceComboField from "./ServiceComboField";
 import ConfirmDialog from "./ConfirmDialog";
 import LoadStateMessage from "./LoadStateMessage";
+import ServiceRecordAuthDialog from "./ServiceRecordAuthDialog";
+import useServiceRecordAuth from "../hooks/useServiceRecordAuth";
 import "../styles/components/AddServiceRecordForm.css";
 
 let nextServiceRecordRowId = 1;
@@ -270,6 +272,10 @@ export default function PreviousServiceForm({
   const [savedSeparation, setSavedSeparation] = useState(null);
   const [removingSeparation, setRemovingSeparation] = useState(false);
   const [confirmRemoveSeparation, setConfirmRemoveSeparation] = useState(false);
+  // Removing saved end-of-service details requires the Application Lock
+  // credentials; the passcode is held only until the DELETE request runs.
+  const { authPrompt, requireAuth, finishAuth } = useServiceRecordAuth();
+  const removeSeparationPasscodeRef = useRef("");
 
   // Reopening the form loads any previously saved end-of-service details so
   // they can be edited. Fetch failure must not block the form itself.
@@ -837,7 +843,10 @@ export default function PreviousServiceForm({
     if (saved) {
       setRemovingSeparation(true);
       try {
-        await removeServiceRecordSeparation(employeeId);
+        await removeServiceRecordSeparation(
+          employeeId,
+          removeSeparationPasscodeRef.current,
+        );
         setSavedSeparation(null);
       } catch (err) {
         setSavedSeparation(saved);
@@ -848,6 +857,7 @@ export default function PreviousServiceForm({
         setShowSeparation(true);
         setError(err.message);
       } finally {
+        removeSeparationPasscodeRef.current = "";
         setRemovingSeparation(false);
       }
     }
@@ -1352,7 +1362,18 @@ export default function PreviousServiceForm({
                     <button
                       type="button"
                       className="previous-service-separation-remove"
-                      onClick={() => setConfirmRemoveSeparation(true)}
+                      onClick={async () => {
+                        // Unsaved details clear locally; only a saved record
+                        // hits the server, so only that path needs identity.
+                        if (savedSeparation) {
+                          const passcode = await requireAuth(
+                            "remove the end-of-service information",
+                          );
+                          if (!passcode) return;
+                          removeSeparationPasscodeRef.current = passcode;
+                        }
+                        setConfirmRemoveSeparation(true);
+                      }}
                       disabled={saving || removingSeparation}
                     >
                       <Trash2 size={14} />
@@ -1440,6 +1461,13 @@ export default function PreviousServiceForm({
           </div>
         </form>
 
+        <ServiceRecordAuthDialog
+          open={Boolean(authPrompt)}
+          action={authPrompt?.action}
+          onVerified={finishAuth}
+          onCancel={() => finishAuth(null)}
+        />
+
         <ConfirmDialog
           open={confirmRemoveSeparation}
           title="Remove separation details?"
@@ -1449,7 +1477,10 @@ export default function PreviousServiceForm({
           danger
           busy={removingSeparation}
           onConfirm={handleRemoveSeparationConfirmed}
-          onCancel={() => setConfirmRemoveSeparation(false)}
+          onCancel={() => {
+            removeSeparationPasscodeRef.current = "";
+            setConfirmRemoveSeparation(false);
+          }}
         />
       </div>
     </div>

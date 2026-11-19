@@ -106,7 +106,7 @@ Frontend (`frontend/`, ESM, Vite):
 - 🟠 New endpoints: add the route in the matching `routes/*.js` file with `requireSession` + validator chain, handler in the matching controller. Follow the existing error shapes and audit-logging calls (`utils/auditLogger.js`).
 - 🟠 Rate-limited, credential-adjacent endpoints get their own `express-rate-limit` instance (LAN shares one public IP — do not copy the per-IP buckets blindly; `securityPasscodeRoutes.js` shows the per-user `keyGenerator` pattern).
 - 🟠 Multi-write operations run inside a transaction and roll back on failure. One-row-per-plantilla occupancy is enforced by `utils/plantillaGuard.js` (`PlantillaConflictError`).
-- 🟠 Send mail only through `utils/mailer.js`; token/PIN plaintext never touches DB or logs (sha256 hashes only).
+- 🟠 Send mail only through `utils/mailer.js`; token/PIN plaintext never touches DB or logs (sha256 hashes for registration/reset, HMAC-SHA256 verifiers keyed by `SESSION_SECRET` for the password-change OTP and its auth token).
 - 🟡 Known dead code (do not build on it, cleaning it up is a separate approved task): `controllers/authsController.js`, the unrouted `deleteSuspension` export in `employeeController.js`.
 
 ## 8. Frontend development rules — see [FRONTEND_GUIDE.md](FRONTEND_GUIDE.md)
@@ -120,7 +120,7 @@ Frontend (`frontend/`, ESM, Vite):
 
 ## 9. Authentication and authorization requirements — see [SECURITY_RULES.md](SECURITY_RULES.md)
 
-🔴 Summarized here; full detail in the guide: session cookie via passport; `requireSession` on every non-public route; passwords bcrypt (≥8 chars, upper/lower/digit/special sets); email verification PIN and reset/change tokens are sha256 hashes (single-use, TTL-limited); rate limiters on credential routes; the security passcode is per-user bcrypt. Registration always writes `role='user'`. ⚠️ There is **no role-based middleware** (`admin` role exists in the schema but nothing enforces it) — do not invent `requireAdmin` semantics; treat authorization as session-presence and keep it that way unless the user requests real RBAC.
+🔴 Summarized here; full detail in the guide: session cookie via passport; `requireSession` on every non-public route; passwords bcrypt (≥8 chars, upper/lower/digit/special sets); email verification PIN and reset/change tokens are sha256 hashes (single-use, TTL-limited); the password-change OTP and its post-verification auth token are HMAC-SHA256 verifiers keyed by `SESSION_SECRET` (5-min TTL, single-use, session-bound); rate limiters on credential routes; the security passcode is per-user bcrypt. Registration always writes `role='user'`. ⚠️ There is **no role-based middleware** (`admin` role exists in the schema but nothing enforces it) — do not invent `requireAdmin` semantics; treat authorization as session-presence and keep it that way unless the user requests real RBAC.
 
 ## 10. Validation and error-handling conventions — see [BACKEND_GUIDE.md](BACKEND_GUIDE.md)
 

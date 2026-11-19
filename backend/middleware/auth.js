@@ -1206,6 +1206,7 @@ module.exports.validEmail = validEmail;
 module.exports.validPassword = validPassword;
 module.exports.invalidPasswordReason = invalidPasswordReason;
 module.exports.createToken = createToken;
+module.exports.createVerificationPin = createVerificationPin;
 module.exports.sanitizeUser = sanitizeUser;
 // Session guard, reused by the /api routes that serve employee data.
 module.exports.requireSession = requireSession;

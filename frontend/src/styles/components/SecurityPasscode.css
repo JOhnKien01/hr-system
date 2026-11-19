@@ -309,6 +309,16 @@
     flex-shrink: 0;
 }
 
+/* How many wrong attempts remain before the next lockout. Shown only after a
+   failure, so the normal unlock screen stays uncluttered. */
+.security-passcode-attempts-hint {
+    margin: 0;
+    color: var(--text-muted, #5d6b7e);
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: center;
+}
+
 .security-passcode-requirements {
     list-style: none;
     display: grid;
@@ -1066,4 +1076,190 @@
 
 .pin-input-group .security-passcode-input-icon {
   flex-shrink: 0;
+}
+
+/* Change Passcode modal: type choice first, then the passcode form. Reuses
+   .confirm-overlay/.confirm-modal from ConfirmDialog.css. This modal scrolls,
+   so every child must size itself inside its content box. */
+.confirm-modal.change-passcode-modal {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 460px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.change-passcode-modal form,
+.change-passcode-fields,
+.change-passcode-modal .security-passcode-field {
+  min-width: 0;
+}
+
+.change-passcode-modal .confirm-heading {
+  margin-bottom: 12px;
+}
+
+.change-passcode-modal .confirm-message {
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+.change-passcode-modal .settings-security-inline-error {
+  margin: 0 0 12px;
+}
+
+.change-passcode-types {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+}
+
+.change-passcode-legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.change-passcode-type-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 10px;
+  background: var(--bg-secondary, #fff);
+  cursor: pointer;
+}
+
+.change-passcode-type-option.is-selected {
+  border-color: var(--primary-color, #2563eb);
+  background: var(--bg-tertiary, #eef1f5);
+}
+
+.change-passcode-type-option input {
+  margin-top: 3px;
+  accent-color: var(--primary-color, #2563eb);
+}
+
+.change-passcode-type-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.change-passcode-type-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.change-passcode-type-hint {
+  font-size: 12px;
+  color: var(--text-secondary, #475569);
+}
+
+.change-passcode-current-badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary-light, #e8f0fe);
+  color: var(--primary-color, #2563eb);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.change-passcode-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0 0 14px;
+}
+
+/* PinInput's lock and eye are absolutely positioned. Give the segmented row a
+   positioning context so they anchor to it, not to the whole modal: the lock
+   is decorative and redundant here, and the eye becomes a trailing flex item
+   that reserves its own space instead of covering the last digit box. */
+.change-passcode-modal .pin-input-group {
+  position: relative;
+  min-width: 0;
+  gap: 0;
+}
+
+.change-passcode-modal .pin-input-group .security-passcode-input-icon {
+  display: none;
+}
+
+.change-passcode-modal .pin-boxes {
+  min-width: 0;
+  width: 100%;
+  gap: clamp(5px, 2vw, 8px);
+}
+
+/* Inputs default to a ~20-character min-content width; without min-width: 0
+   the six boxes cannot shrink and overflow the modal on narrow screens. */
+.change-passcode-modal .pin-box {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  max-width: 44px;
+  height: clamp(46px, 12vw, 52px);
+  font-size: clamp(18px, 5vw, 22px);
+}
+
+.change-passcode-modal .pin-input-group .security-passcode-toggle {
+  position: relative;
+  right: auto;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  margin-left: 6px;
+}
+
+.change-passcode-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.change-passcode-success-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.change-passcode-success h4 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-primary, #0f172a);
+}
+
+.change-passcode-success p {
+  margin: 0;
+  color: var(--text-secondary, #475569);
+  font-size: 13px;
+}
+
+@media (max-width: 560px) {
+  .change-passcode-type-option {
+    flex-wrap: wrap;
+  }
+
+  .change-passcode-actions {
+    flex-wrap: wrap;
+  }
 }
