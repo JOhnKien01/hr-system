@@ -1,5 +1,5 @@
 import { Archive, Check, FileText, RotateCcw, Trash2 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef } from "react";
 
 import NotSpecified from "./NotSpecified";
@@ -47,8 +47,10 @@ export default function ContractServiceTable({
     hasMore = false,
     onLoadMore = null,
     loadingMore = false,
+    listState = null,
 }) {
     const navigate = useNavigate();
+    const location = useLocation();
 
     const isArchive = variant === "archive";
     const isTrash = variant === "trash";
@@ -166,6 +168,13 @@ export default function ContractServiceTable({
         // The active list, Archive and Trash Bin share this profile route, so
         // tag the origin for the sidebar's parent-section highlight.
         const originSection = isTrash ? "trash-bin" : isArchive ? "archive" : "";
+        // The profile uses this to send Back to the section the row came from.
+        // The active list also keeps its current query string (search/filters).
+        const returnTo = isTrash
+            ? "/trash-bin"
+            : isArchive
+                ? "/archive"
+                : `/contract-of-service${location.search}`;
         navigate(
             `/contract-of-service/profile/${employee.employee_id}${
                 originSection ? `?from=${originSection}` : ""
@@ -173,6 +182,8 @@ export default function ContractServiceTable({
             {
                 state: {
                     employee,
+                    returnTo,
+                    listState,
                 },
             }
         );

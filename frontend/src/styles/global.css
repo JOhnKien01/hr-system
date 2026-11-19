@@ -41,6 +41,7 @@
     --font-size-control: 14px;
     --font-size-button: 14px;
     --font-size-small: 12px;
+    --font-size-badgestatus: 10px;
     --font-size-caption: 11px;
 
     --font-weight-regular: 400;
@@ -73,6 +74,9 @@
     --text-secondary: #475569;
 
     --text-muted: #5d6b7e;
+
+    /* Pure black for employee data rows on the profile pages. */
+    --text-black: #000000;
 
     /* Initials on the sidebar's light circular avatar. */
     --avatar-initials: #000000;

@@ -1618,7 +1618,7 @@
 
   border-radius: 999px;
 
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-badgestatus);
 
   font-weight: var(--font-weight-bold);
 
@@ -1713,4 +1713,15 @@ colgroup .col-status .employee-badge {
 @keyframes loaderSpin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
+}
+
+/* Plantilla table: employee data values render uppercase at display level so
+   legacy mixed-case rows match new ones. Headers, selection, actions, empty
+   states and the "Not specified" placeholder keep their existing casing. */
+.employees-table td:not(.employee-select-cell):not(.employee-action-cell):not(.no-data):not(.empty-state-cell) {
+    text-transform: uppercase;
+}
+
+.employees-table td .not-specified {
+    text-transform: none;
 }

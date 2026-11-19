@@ -1,7 +1,8 @@
 /*
- * Employee names are entered, stored and shown in uppercase. Keeping the field
- * list here lets Add, Edit, draft-restore and display formatting agree without
- * touching non-name fields (email, address, position, descriptions, ...).
+ * Employee data values are entered, stored and shown in uppercase. Free-text
+ * fields are uppercased at input, draft-restore and save; enum-like selections
+ * (sex, civil status, citizenship, employment status) keep their canonical
+ * stored values for backend validation and are uppercased only for display.
  */
 
 const NAME_FIELDS = new Set([
@@ -22,11 +23,28 @@ const NAME_FIELDS = new Set([
   "maiden_last_name",
 ]);
 
+// Free-text employee data with no backend enum allowlist, so it is safe to
+// store uppercase. Email, phone, TIN, dates, IDs and enum values stay canonical.
+const UPPER_TEXT_FIELDS = new Set([
+  ...NAME_FIELDS,
+  "birthplace",
+  "eligibility",
+  "position",
+  "positionTitle",
+  "residentialAddress",
+]);
+
 export const isNameField = (name) => NAME_FIELDS.has(name);
+export const isUpperTextField = (name) => UPPER_TEXT_FIELDS.has(name);
 
 // toUpperCase keeps spaces, hyphens, apostrophes and accents intact.
 export function toUpperName(value) {
   return value == null ? "" : String(value).toUpperCase();
+}
+
+// Display formatting for any employee data value (dates, status labels, ...).
+export function toUpperText(value) {
+  return toUpperName(value);
 }
 
 export function upperNameValue(name, value) {
@@ -38,5 +56,27 @@ export function upperNameFields(record) {
   if (!record || typeof record !== "object") return record;
   return Object.fromEntries(
     Object.entries(record).map(([key, value]) => [key, upperNameValue(key, value)]),
+  );
+}
+
+export function upperTextValue(name, value) {
+  return isUpperTextField(name) ? toUpperName(value) : value;
+}
+
+export function upperTextFields(record) {
+  if (!record || typeof record !== "object") return record;
+  return Object.fromEntries(
+    Object.entries(record).map(([key, value]) => [key, upperTextValue(key, value)]),
+  );
+}
+
+// Uppercase dropdown labels for display while leaving option values untouched,
+// so enum values sent to the API stay valid.
+export function upperOptions(options) {
+  if (!Array.isArray(options)) return options;
+  return options.map((option) =>
+    option && typeof option === "object" && "label" in option
+      ? { ...option, label: toUpperName(option.label) }
+      : option,
   );
 }
