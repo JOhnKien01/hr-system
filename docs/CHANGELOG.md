@@ -53,6 +53,61 @@
 - **Summary:** the profile derives designation/status/salary from the current Service Record but read position/office from `official_employment.plantilla_id`, which the promotion flow wrote and never recalculated. Voiding a promotion therefore left the employee pointing at a voided item. Added one `reconcileOfficialEmploymentFromServiceRecords(connection, oeId)` helper that reuses the same effective-date rule as `currentServiceRecordJoin` (open record covering today first, else latest started, voided excluded), restores the plantilla item from that record and derives the step with the shared `derivedStepSql`. It runs inside the caller's transaction on promotion/step-increment create, previous-record add, SR correction and SR void; a missing/occupied target plantilla aborts the whole mutation (409) and rolls back the audit row too. Legacy SRs with `plantilla_id = NULL` keep the employee's existing item rather than guessing from designation text. All four endpoints now `publish('employee.updated')` after commit so other sessions refetch profile + ledger through the existing REST/WebSocket refresh path without a manual reload. `getServiceRecordHistory` now joins plantilla on `COALESCE(sr.plantilla_id, oe.plantilla_id)` so each ledger row shows its own recorded item where present.
 - **Database changes:** none (no schema or migration; reconciliation only corrects existing FK/step values). **Breaking changes:** none; `DELETE /service-record/:srId` still returns 405 and there is no restore-voided endpoint, so those scenarios are not wired.
 - **Checks:** backend 55/55 test files (new 5-scenario DB-backed reconciliation suite), frontend 465/465, `npm run build` OK; `node docs/check-docs.mjs` and `git diff --check` clean. Known limits: step cannot be restored to a pre-promotion value when closing the baseline overwrote its step-action cause (the read side has the same ceiling); suspension mirror add/remove and contract paths do not call the helper; no browser click-through.
+## 2026-11-19 - Leave ledger loading uses the shared loader card
+
+- **Module:** frontend - `src/components/LeaveRecordsTab.jsx`; docs - `PROJECT_KNOWLEDGE`.
+- **Summary:** the Leave Records tab's loading branch now renders the shared `PageLoader` (white rounded card wrapping `LoadStateMessage`) with the same `Loading leave ledger...` message, instead of a bare `LoadStateMessage` on the page background. Error state, data fetching, year filter, ledger logic and tab layout are unchanged; no CSS added.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm run build` OK; `npm test` 464/465 (same pre-existing, unrelated `securityPasscodeProgressive.test.mjs` CRLF-regex failure). No browser check of the tab's loading state.
+
+## 2026-11-19 - Contract of Service signatory title wraps too
+
+- **Module:** frontend - `src/components/COSCertificateModal.jsx`; docs - `PROJECT_KNOWLEDGE`.
+- **Summary:** applied the same Signatory Position / Title treatment as the Generate Certificate form to the Contract of Service certificate modal: the single-line `<input>` became a controlled `<textarea class="signatory-position-input">` using the existing `values.signatoryPosition`, `handleChange` and submit payload. A `useEffect` on the value plus a `resize` listener grows the height from `scrollHeight` plus border; word wrapping and two-line spacing come from the shared `.signatory-position-input` CSS in `CertificateModal.css`, which this modal already imports. No other field, validation, PDF data or layout changed.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm run build` OK; `npm test` 464/465 (same pre-existing, unrelated `securityPasscodeProgressive.test.mjs` CRLF-regex failure). No browser check of long-title wrapping in the COS form.
+
+## 2026-11-19 - Signatory title textarea gets two-line spacing
+
+- **Module:** frontend - `src/styles/components/CertificateModal.css`; docs - `PROJECT_KNOWLEDGE`.
+- **Summary:** refined `.signatory-position-input` only: `min-height` 43px → 54px, padding `9px 11px` → `10px 14px`, explicit `box-sizing: border-box`, and `overflow-y: hidden` instead of `overflow: hidden`. The existing `height:auto` JS growth, word wrapping, border, background, radius, typography, field width and modal layout are unchanged; no JS or other field touched.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm run build` OK; `npm test` 464/465 (same pre-existing, unrelated `securityPasscodeProgressive.test.mjs` CRLF-regex failure). No browser check of the two-line spacing.
+
+## 2026-11-19 - Long signatory titles wrap in the Generate Certificate form
+
+- **Module:** frontend - `src/components/CertificateModal.jsx`, `src/styles/components/CertificateModal.css`; docs - `PROJECT_KNOWLEDGE`.
+- **Summary:** the Signatory Position / Title field was a single-line `<input>`, so long titles were clipped. It is now a controlled `<textarea>` using the same `values.signatoryPosition`, `handleChange` and submit payload. A `useEffect` on the value (plus a `resize` listener) grows its height from `scrollHeight` plus the border, so all wrapped lines stay visible and wrapping is recomputed when the pane width changes. CSS gives it the shared `.coe-field input` styling, `white-space: pre-wrap`, `overflow-wrap: break-word`, `word-break: normal`, `line-height:1.5`, `min-height:43px`, `resize:none` and `overflow:hidden`. No other field, validation rule, DB column or payload format changed.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm run build` OK; `npm test` 464/465 (same pre-existing, unrelated `securityPasscodeProgressive.test.mjs` CRLF-regex failure). No browser typing/long-title run.
+
+## 2026-11-19 - Certificate select menu no longer overflows its field
+
+- **Module:** frontend - `src/styles/components/CertificateModal.css`; docs - `PROJECT_KNOWLEDGE`.
+- **Summary:** the Generate Certificate dropdown panel reuses `.export-menu-panel` (`min-width:320px; right:0`), whose rule is bundled after `.coe-select-panel` and won at equal specificity, so the menu stretched past the ~290px form field and the modal edge. Scoped rules under `.coe-modal .coe-field` now name both classes and pin the panel to `left:0; right:auto; width:100%; min-width:0; max-width:100%; overflow-x:hidden`; the field wrapper gets `width:100%; min-width:0` and options wrap instead of widening the menu. Colors, radius, shadow, typography, animation and selection behavior are unchanged; no modal sizing or JS positioning changed. Both certificate modals that share this CSS are covered.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm run build` OK; `npm test` 464/465 (same pre-existing, unrelated `securityPasscodeProgressive.test.mjs` CRLF-regex failure). No browser reproduction of the screenshot was run.
+
+## 2026-11-19 - Promotion Summary arrow now points right
+
+- **Module:** frontend - `src/components/Promote.jsx`, `src/styles/components/Promote.css`; docs - `PROJECT_KNOWLEDGE`.
+- **Summary:** in the Promote Employee modal's Promotion Summary, the text `↓` between CURRENT and NEW was replaced with lucide `ArrowRight` (16px), so the flow reads CURRENT → NEW. The arrow keeps the shared `.promote-salary-arrow` vertical centering and muted color; a `.promote-summary-arrow` modifier centers the icon on both desktop and the stacked mobile layout and cancels the shared `rotate(90deg)` mobile rule. Card dimensions, spacing, borders, typography, calculations and form behavior are untouched; the step-flow arrow and other modal sections are unchanged.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm run build` OK; `npm test` 464/465 (same pre-existing, unrelated `securityPasscodeProgressive.test.mjs` CRLF-regex failure). No browser click-through.
+
+## 2026-11-19 - Office/Entity Division no longer auto-fills from the plantilla
+
+- **Module:** frontend - `src/components/Promote.jsx`; docs - `PROJECT_KNOWLEDGE`.
+- **Summary:** selecting a Plantilla Item Number in the Promote Employee modal no longer writes that item's `office_code` into the Office/Entity Division input. The field now starts and stays blank until the user types in it, and its submit-time error is no longer cleared by a plantilla selection. The value is still required at submit and still travels in the `officeEntityDivision` payload. No other field, modal or API path changed.
+- **Database changes:** none. **Breaking changes:** none to the API; user-facing behavior changed — HR must now enter Office/Entity Division manually after picking a plantilla item.
+- **Checks:** `npm run build` OK; `npm test` 464/465 (the one failure is the pre-existing, unrelated `securityPasscodeProgressive.test.mjs` CRLF-regex assertion). No browser click-through.
+
+## 2026-11-19 - Promote modal separates read-only and editable field colors
+
+- **Module:** frontend - `src/styles/components/Promote.css`; docs - `PROJECT_KNOWLEDGE`.
+- **Summary:** gray read-only surfaces in the Promote Employee modal are now white with a `#E2E8F0` border (employee strip, current-information cards, auto-filled Position Title / Salary Grade / Step blocks, step and salary preview cards, max-step notice); the auto-filled blocks use a solid border instead of dashed. All editable controls now use the Plantilla Item Number input's light-blue convention (`#F0F6FF` / `#D5E5FF` / `#1E293B`) — text inputs, New Salary, textarea, the shared ComboField input, and the shared DatePicker input scoped through `.promote-date-field`. Focus uses a stronger blue border and subtle ring without changing any dimensions. Colors live as local tokens on `.promote-overlay`, so no other modal or page is affected; markup, validation, state, API and layout are untouched.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm run build` passes; its CSS minify warning (`Unexpected "}"`) was reproduced unchanged on HEAD, so it is pre-existing. `npm test` 464/465 — the single failure (`securityPasscodeProgressive.test.mjs` context-attempt-state regex vs CRLF source) is pre-existing and unrelated. No browser click-through was run.
 
 ## 2026-11-19 - One authenticated WebSocket hub broadcasts post-commit mutations; clients refresh only affected data
 

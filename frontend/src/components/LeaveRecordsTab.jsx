@@ -13,6 +13,7 @@ import LeaveRecordDetails from "./LeaveRecordDetails";
 import LeaveChangeHistory from "./LeaveChangeHistory";
 import SelectDropdown from "./SelectDropdown";
 import LoadStateMessage from "./LoadStateMessage";
+import PageLoader from "./PageLoader";
 import { showError, showSuccess } from "../utils/toast";
 import { useRegisterRefresh } from "../contexts/RefreshContext";
 import "../styles/components/LeaveRecords.css";
@@ -125,7 +126,7 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
       </div>
 
       {loading && !visibleData ? (
-        <LoadStateMessage variant="loading" title="Loading leave ledger..." />
+        <PageLoader message="Loading leave ledger..." />
       ) : error ? (
         <LoadStateMessage
           variant="error"
