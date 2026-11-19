@@ -1104,16 +1104,18 @@
 }
 
 .change-passcode-modal .confirm-heading {
-  margin-bottom: 12px;
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
 .change-passcode-modal .confirm-message {
   max-width: 100%;
+  margin-bottom: 16px;
   overflow-wrap: break-word;
 }
 
 .change-passcode-modal .settings-security-inline-error {
-  margin: 0 0 12px;
+  margin: 0 0 16px;
 }
 
 .change-passcode-types {
@@ -1185,8 +1187,8 @@
 .change-passcode-fields {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  margin: 0 0 14px;
+  gap: 16px;
+  margin: 0 0 16px;
 }
 
 /* PinInput's lock and eye are absolutely positioned. Give the segmented row a
@@ -1229,6 +1231,19 @@
   margin-left: 6px;
 }
 
+/* Scope spacing to this modal: the shared validation list and action row are
+   reused elsewhere, so give them even rhythm here without touching those. */
+.change-passcode-modal .security-passcode-requirements {
+  gap: 8px;
+  padding: 12px;
+  margin: 0 0 16px;
+}
+
+.change-passcode-modal .confirm-actions {
+  align-items: center;
+  gap: 10px;
+}
+
 .change-passcode-success {
   display: flex;
   flex-direction: column;
@@ -1269,4 +1284,135 @@
   .change-passcode-actions {
     flex-wrap: wrap;
   }
+}
+
+/* Unlock HRIS screen: the shared PinInput icons are absolutely positioned, but
+   this card has no positioned ancestor, so they anchored to the viewport. Scope
+   every override to the unlock card so the modal and other screens keep theirs. */
+.security-passcode-unlock .pin-input-group {
+  position: relative;
+  min-width: 0;
+  gap: 8px;
+}
+
+.security-passcode-unlock .pin-input-group .security-passcode-input-icon {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  flex: none;
+}
+
+.security-passcode-unlock .pin-boxes {
+  min-width: 0;
+  width: 100%;
+  gap: clamp(5px, 2vw, 8px);
+  justify-content: center;
+}
+
+.security-passcode-unlock .pin-box {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  max-width: 44px;
+}
+
+.security-passcode-unlock .pin-input-group .security-passcode-toggle {
+  position: relative;
+  right: auto;
+  top: auto;
+  bottom: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin: 0;
+}
+
+.security-passcode-unlock .security-passcode-icon,
+.security-passcode-unlock .security-passcode-logo {
+  flex: none;
+}
+
+.security-passcode-unlock .security-passcode-logo {
+  display: block;
+}
+
+.security-passcode-unlock .security-passcode-avatar-lock svg {
+  display: block;
+}
+
+.security-passcode-unlock .security-passcode-primary svg,
+.security-passcode-unlock .security-passcode-signout svg {
+  flex: none;
+}
+
+.security-passcode-unlock .security-passcode-footer {
+  align-items: center;
+}
+
+/* Verify your identity dialog: .confirm-modal is positioned, so PinInput's
+   absolute lock/eye anchored to the whole dialog (lock beside the label, eye
+   over a digit). Scope by the dialog's existing aria-labelledby — no JSX change
+   and no effect on other confirm dialogs. */
+form.confirm-modal[aria-labelledby="service-record-auth-title"] .confirm-heading {
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+form.confirm-modal[aria-labelledby="service-record-auth-title"] .confirm-icon {
+  flex: none;
+}
+
+form.confirm-modal[aria-labelledby="service-record-auth-title"] .confirm-message {
+  margin-bottom: 16px;
+}
+
+form.confirm-modal[aria-labelledby="service-record-auth-title"] .confirm-field {
+  margin-bottom: 20px;
+}
+
+form.confirm-modal[aria-labelledby="service-record-auth-title"] .pin-input-group {
+  position: relative;
+  min-width: 0;
+  gap: 8px;
+}
+
+form.confirm-modal[aria-labelledby="service-record-auth-title"] .pin-input-group .security-passcode-input-icon {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  flex: none;
+}
+
+form.confirm-modal[aria-labelledby="service-record-auth-title"] .pin-boxes {
+  min-width: 0;
+  width: 100%;
+  gap: clamp(5px, 2vw, 8px);
+  justify-content: center;
+}
+
+form.confirm-modal[aria-labelledby="service-record-auth-title"] .pin-box {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  max-width: 44px;
+}
+
+form.confirm-modal[aria-labelledby="service-record-auth-title"] .pin-input-group .security-passcode-toggle {
+  position: relative;
+  right: auto;
+  top: auto;
+  bottom: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin: 0;
+}
+
+form.confirm-modal[aria-labelledby="service-record-auth-title"] .confirm-actions {
+  align-items: center;
+  gap: 10px;
 }

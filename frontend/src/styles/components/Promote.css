@@ -19,6 +19,15 @@
     -webkit-backdrop-filter: blur(3px);
 
     font-family: var(--font-family-base);
+
+    /* Field colors: read-only stays white, editable stays light blue. */
+    --promote-readonly-bg: #ffffff;
+    --promote-readonly-border: #e2e8f0;
+    --promote-editable-bg: #f0f6ff;
+    --promote-editable-border: #d5e5ff;
+    --promote-editable-text: #1e293b;
+    --promote-focus-border: #3b82f6;
+    --promote-focus-ring: rgba(59, 130, 246, 0.12);
 }
 
 
@@ -160,10 +169,10 @@
 
     padding: 10px 12px;
 
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--promote-readonly-border);
     border-radius: 10px;
 
-    background: var(--bg-tertiary);
+    background: var(--promote-readonly-bg);
 }
 
 
@@ -311,10 +320,10 @@
 
     padding: 8px 10px;
 
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--promote-readonly-border);
     border-radius: 8px;
 
-    background: var(--bg-tertiary);
+    background: var(--promote-readonly-bg);
 }
 
 
@@ -478,11 +487,11 @@
 
     padding: 0 9px;
 
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--promote-editable-border);
     border-radius: 8px;
 
-    background: var(--input-bg);
-    color: var(--text-primary);
+    background: var(--promote-editable-bg);
+    color: var(--promote-editable-text);
 
     font-family: var(--font-family-base);
 
@@ -499,10 +508,14 @@
 
 .promote-field input:focus,
 .promote-field select:focus {
-    border-color: var(--primary-color);
+    background-color: var(--promote-editable-bg);
+
+    border-color: var(--promote-focus-border);
 
     box-shadow:
-        0 0 0 3px rgba(37, 99, 235, 0.10);
+        0 0 0 3px var(--promote-focus-ring);
+
+    outline: none;
 }
 
 
@@ -521,11 +534,11 @@
     padding: 8px 9px;
     box-sizing: border-box;
 
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--promote-editable-border);
     border-radius: 8px;
 
-    background: var(--input-bg);
-    color: var(--text-primary);
+    background: var(--promote-editable-bg);
+    color: var(--promote-editable-text);
 
     font-family: var(--font-family-base);
     font-size: 12px;
@@ -536,10 +549,14 @@
 }
 
 .promote-field textarea:focus {
-    border-color: var(--primary-color);
+    background-color: var(--promote-editable-bg);
+
+    border-color: var(--promote-focus-border);
 
     box-shadow:
-        0 0 0 3px rgba(37, 99, 235, 0.10);
+        0 0 0 3px var(--promote-focus-ring);
+
+    outline: none;
 }
 
 
@@ -548,18 +565,18 @@
 ========================================================= */
 
 .promote-field input[readonly] {
-    background: var(--bg-tertiary);
+    border-color: var(--promote-readonly-border);
+
+    background: var(--promote-readonly-bg);
 
     color: var(--text-primary);
 
     cursor: not-allowed;
-
-    opacity: 0.9;
 }
 
 
 .promote-field input[readonly]:focus {
-    border-color: var(--border-color);
+    border-color: var(--promote-readonly-border);
 
     box-shadow: none;
 }
@@ -568,8 +585,8 @@
 /* =========================================================
    AUTO-FILLED (READ-ONLY) VALUES
    Plain value blocks — not inputs — so HR can tell editable
-   fields apart from auto-populated ones at a glance. The
-   dashed border reads as "locked to the Plantilla item".
+   fields apart from auto-populated ones at a glance. White
+   surface with a light gray border keeps them clearly read-only.
    ========================================================= */
 
 .promote-readonly-value {
@@ -583,10 +600,10 @@
 
     padding: 0 9px;
 
-    border: 1px dashed var(--border-color);
+    border: 1px solid var(--promote-readonly-border);
     border-radius: 8px;
 
-    background: var(--bg-tertiary);
+    background: var(--promote-readonly-bg);
     color: var(--text-primary);
 
     font-family: var(--font-family-base);
@@ -604,7 +621,7 @@
 
 
 /* "Auto-filled" badge next to a label — the same signal the
-   dashed border gives the value itself. */
+   white value block gives the field itself. */
 .promote-auto-badge {
     display: inline-block;
 
@@ -655,16 +672,28 @@
 
     padding: 0 30px 0 9px;
 
-    border-color: var(--input-border);
+    border-color: var(--promote-editable-border);
     border-radius: 8px;
 
-    background: var(--input-bg);
-    color: var(--text-primary);
+    background: var(--promote-editable-bg);
+    color: var(--promote-editable-text);
 
     font-family: var(--font-family-base);
     font-size: 12px;
 
     cursor: pointer;
+}
+
+
+.promote-field .combo-field input:focus {
+    background-color: var(--promote-editable-bg);
+
+    border-color: var(--promote-focus-border);
+
+    box-shadow:
+        0 0 0 3px var(--promote-focus-ring);
+
+    outline: none;
 }
 
 
@@ -801,11 +830,11 @@
 
     padding: 0 32px 0 9px;
 
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--promote-editable-border);
     border-radius: 8px;
 
-    background: var(--input-bg);
-    color: var(--text-primary);
+    background: var(--promote-editable-bg);
+    color: var(--promote-editable-text);
 
     font-family: var(--font-family-base);
     font-size: 12px;
@@ -835,10 +864,14 @@
 
 .promote-combo-input-wrap input:focus,
 .promote-combo-input-wrap select:focus {
-    border-color: var(--primary-color);
+    background-color: var(--promote-editable-bg);
+
+    border-color: var(--promote-focus-border);
 
     box-shadow:
-        0 0 0 3px rgba(37, 99, 235, 0.10);
+        0 0 0 3px var(--promote-focus-ring);
+
+    outline: none;
 }
 
 
@@ -846,6 +879,29 @@
 .promote-combo-input-wrap input[type="date"],
 .promote-combo-input-wrap input[type="text"] {
     padding-right: 11px;
+}
+
+
+/* The DatePicker is a shared component (DatePicker.css). Scope its
+   colors here so the promotion date reads like the other editable
+   fields without changing its size or behavior. */
+.promote-date-field .date-picker-input {
+    border-color: var(--promote-editable-border);
+
+    background-color: var(--promote-editable-bg);
+    color: var(--promote-editable-text);
+}
+
+
+.promote-date-field .date-picker-input:focus {
+    border-color: var(--promote-focus-border);
+
+    background-color: var(--promote-editable-bg);
+
+    box-shadow:
+        0 0 0 3px var(--promote-focus-ring);
+
+    outline: none;
 }
 
 
@@ -1250,10 +1306,10 @@
 
     padding: 10px 12px;
 
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--promote-readonly-border);
     border-radius: 10px;
 
-    background: var(--bg-tertiary);
+    background: var(--promote-readonly-bg);
 
     text-align: center;
 }
@@ -1329,10 +1385,10 @@
 
     padding: 10px 12px;
 
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--promote-readonly-border);
     border-radius: 10px;
 
-    background: var(--bg-tertiary);
+    background: var(--promote-readonly-bg);
 }
 
 
@@ -1413,6 +1469,20 @@
 }
 
 
+/* Promotion Summary: the lucide ArrowRight inherits the muted color and
+   stays centered in its own grid column in both layouts. */
+.promote-summary-arrow {
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+}
+
+.promote-summary-arrow svg {
+    display: block;
+}
+
+
 /* =========================================================
    STEP UP — MAX STEP REACHED
 ========================================================= */
@@ -1420,10 +1490,10 @@
 .promote-max-step {
     padding: 12px;
 
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--promote-readonly-border);
     border-radius: 10px;
 
-    background: var(--bg-tertiary);
+    background: var(--promote-readonly-bg);
 
     text-align: center;
 }
@@ -1633,6 +1703,11 @@
 
     .promote-salary-arrow {
         transform: rotate(90deg);
+    }
+
+    /* The summary arrow must keep pointing right when the cards stack. */
+    .promote-summary-arrow {
+        transform: none;
     }
 
     .promote-actions {
