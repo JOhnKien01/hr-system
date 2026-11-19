@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import useDropdown from "../hooks/useDropdown";
-import { X, UserRound, ArrowUp, ChevronDown } from "lucide-react";
+import { X, UserRound, ArrowUp, ArrowRight, ChevronDown } from "lucide-react";
 import { cleanDisplayLabel } from "../utils/display";
 import { formatDisplayDate } from "../utils/date";
 
@@ -900,20 +900,6 @@ export default function PromoteForm({
           selectedItem
         ),
     }));
-
-    // Office/Entity Division is normally the plantilla's office code — fill
-    // it in when still blank so HR doesn't retype plantilla data. Editable.
-    setOfficeEntityDivision((previous) =>
-      previous.trim()
-        ? previous
-        : getValue(selectedItem?.office_code, "")
-    );
-    setFieldErrors((previous) => {
-      if (!("officeEntityDivision" in previous)) return previous;
-      const next = { ...previous };
-      delete next.officeEntityDivision;
-      return next;
-    });
 
     setError(null);
     setFieldErrors((previous) => {
@@ -2173,10 +2159,10 @@ export default function PromoteForm({
                   </div>
 
                   <div
-                    className="promote-salary-arrow"
+                    className="promote-salary-arrow promote-summary-arrow"
                     aria-hidden="true"
                   >
-                    ↓
+                    <ArrowRight size={16} />
                   </div>
 
                   <div className="promote-salary-card promote-salary-card--new">
