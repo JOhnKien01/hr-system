@@ -22,11 +22,18 @@ const { rateLimit } = require('express-rate-limit');
 const { pool } = require('../config/db');
 const { createLogger } = require('../utils/logger');
 const { requireSession } = require('../middleware/auth');
+const { resolveAuditActor } = require('../utils/auditActor');
 const {
+  MAX_FAILED_ATTEMPTS,
   LOCKOUT_MESSAGE,
+  LOCKOUT_RESET_ASSIGNMENT,
   getLockoutInfo,
   countFailedAttempt,
+  durationForLevel,
+  passcodeRateLimitMessage,
+  clearExpiredLockout,
   recordFailedAttempt,
+  logPasscodeEvent,
 } = require('../utils/passcodeLockout');
 // Alphanumeric passcode policy (8–32 chars, letter + number, no trivial
 // values) — one definition, mirrored for UX in
@@ -79,7 +86,7 @@ function makePasscodeLimiter(limit) {
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     keyGenerator: (req) => String(req.user?.id ?? 'anonymous'),
-    message: { error: 'Too many Security Passcode attempts. Please wait 15 minutes and try again.' },
+    message: passcodeRateLimitMessage,
   });
 }
 const verifyLimiter = makePasscodeLimiter(20);
@@ -107,6 +114,8 @@ async function readPasscodeRow(userId) {
             security_passcode_updated_at,
             security_passcode_failed_attempts,
             security_passcode_locked_until,
+            security_passcode_lock_level,
+            security_passcode_last_lock_duration_seconds,
             automatic_lock_enabled,
             automatic_lock_minutes,
             security_passcode_type,
@@ -131,6 +140,22 @@ function normalizeState(row) {
     // per account, so it survives page refreshes and backend restarts.
     lockedUntil: lockout.lockedUntil ? lockout.lockedUntil.toISOString() : null,
     remainingSeconds: lockout.remainingSeconds,
+    failedAttempts: lockout.failedAttempts,
+    remainingAttempts: lockout.remainingAttempts,
+    lockLevel: lockout.level,
+    lockoutDurationSeconds: lockout.durationSeconds,
+  };
+}
+
+function lockResponse(lockout) {
+  return {
+    error: LOCKOUT_MESSAGE,
+    lockedUntil: lockout.lockedUntil ? lockout.lockedUntil.toISOString() : null,
+    remainingSeconds: lockout.remainingSeconds,
+    failedAttempts: lockout.failedAttempts,
+    remainingAttempts: lockout.remainingAttempts,
+    lockLevel: lockout.level,
+    lockoutDurationSeconds: lockout.durationSeconds,
   };
 }
 
@@ -142,6 +167,17 @@ router.get('/security-passcode', requireSession, async (req, res, next) => {
     // can't disable its controls.
     if (await isLockoutBypassed(req.user.id)) {
       row.security_passcode_locked_until = null;
+    } else {
+      const cleared = await clearExpiredLockout(
+        pool,
+        req.user.id,
+        row,
+        resolveAuditActor(req.user)
+      );
+      if (cleared) {
+        row.security_passcode_failed_attempts = 0;
+        row.security_passcode_locked_until = null;
+      }
     }
     return res.json(normalizeState(row));
   } catch (err) {
@@ -173,7 +209,8 @@ router.post('/security-passcode', requireSession, registerPasscodeLimiter, async
     // requests race: only the first one writes.
     const [result] = await pool.execute(
       `UPDATE users
-          SET security_passcode_hash = ?, security_passcode_type = ?, security_passcode_updated_at = NOW(), updated_at = NOW()
+          SET security_passcode_hash = ?, security_passcode_type = ?, security_passcode_updated_at = NOW(),
+              ${LOCKOUT_RESET_ASSIGNMENT}, updated_at = NOW()
         WHERE id = ? AND security_passcode_hash IS NULL`,
       [hash, type, req.user.id]
     );
@@ -191,12 +228,15 @@ router.post('/security-passcode', requireSession, registerPasscodeLimiter, async
 // Verifies the passcode for the session's own account. Used by the unlock
 // screen and by the destructive-action confirmation dialogs.
 //
-// Lockout policy: MAX_FAILED_ATTEMPTS wrong attempts lock the account for
-// LOCKOUT_MINUTES. While locked, requests are rejected BEFORE any passcode
-// check — they never count as new attempts and never extend the lockout.
+// Lockout policy: MAX_FAILED_ATTEMPTS consecutive wrong attempts start a
+// progressively longer lockout (30s → 1m → 5m → 15m → 30m). While locked,
+// requests are rejected BEFORE any passcode check — they never count as new
+// attempts and never extend the lockout. Expiry clears only the current cycle;
+// a successful verification clears the escalation history too.
 router.post('/security-passcode/verify', requireSession, verifyLimiter, async (req, res, next) => {
   try {
     const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode : '';
+    const actor = resolveAuditActor(req.user);
     if (!passcode) {
       return res.status(400).json({ error: 'Enter your Security Passcode.' });
     }
@@ -217,7 +257,7 @@ router.post('/security-passcode/verify', requireSession, verifyLimiter, async (r
         return res.status(401).json({ error: 'Incorrect Security Passcode. Please try again.' });
       }
       await pool.execute(
-        'UPDATE users SET security_passcode_failed_attempts = 0, security_passcode_locked_until = NULL WHERE id = ?',
+        `UPDATE users SET ${LOCKOUT_RESET_ASSIGNMENT} WHERE id = ?`,
         [req.user.id]
       );
       return res.json({ valid: true });
@@ -225,48 +265,54 @@ router.post('/security-passcode/verify', requireSession, verifyLimiter, async (r
 
     const lockout = getLockoutInfo(row);
     if (lockout.locked) {
-      return res.status(423).json({
-        error: LOCKOUT_MESSAGE,
-        lockedUntil: lockout.lockedUntil.toISOString(),
-        remainingSeconds: lockout.remainingSeconds,
-      });
-    }
-    // Expired lockout: clear it before verifying so attempts restart fresh.
-    if (row.security_passcode_locked_until) {
-      await pool.execute(
-        'UPDATE users SET security_passcode_failed_attempts = 0, security_passcode_locked_until = NULL WHERE id = ?',
-        [req.user.id]
+      await logPasscodeEvent(
+        'security_passcode_attempt_failed',
+        req.user.id,
+        actor,
+        'source=unlock; counted=false; locked=true'
       );
-      // The row snapshot still carries the pre-clear count; a wrong attempt
-      // from here must start from zero, not re-lock instantly.
-      row.security_passcode_failed_attempts = 0;
+      return res.status(423).json(lockResponse(lockout));
+    }
+    // Expired lockout: clear it before verifying so attempts restart fresh,
+    // but keep the escalation level so the next lockout is longer.
+    if (row.security_passcode_locked_until) {
+      const cleared = await clearExpiredLockout(pool, req.user.id, row, actor);
+      if (cleared) {
+        row.security_passcode_failed_attempts = 0;
+        row.security_passcode_locked_until = null;
+      }
     }
 
     const matches = await bcrypt.compare(passcode, row.security_passcode_hash);
     if (!matches) {
-      // Atomic increment + threshold decision in one statement: writing the
-      // count from this request's snapshot would let parallel guesses overwrite
-      // each other (a lost update outruns the 20-attempt lockout).
-      const { attempts, lockout: freshLockout } = await recordFailedAttempt(pool, req.user.id);
-      log.warn('security_passcode_rejected', { id: req.user.id, attempts });
+      // One conditional UPDATE increments, decides the threshold and escalates
+      // under the row's current values, so parallel guesses cannot lose counts
+      // or double-escalate the lockout.
+      const fresh = await recordFailedAttempt(pool, req.user.id, actor, 'unlock');
+      log.warn('security_passcode_rejected', { id: req.user.id, attempts: fresh.failedAttempts });
 
-      if (freshLockout.locked) {
-        return res.status(423).json({
-          error: LOCKOUT_MESSAGE,
-          lockedUntil: freshLockout.lockedUntil ? freshLockout.lockedUntil.toISOString() : null,
-          remainingSeconds: freshLockout.remainingSeconds,
-        });
-      }
+      if (fresh.locked) return res.status(423).json(lockResponse(fresh));
 
-      return res.status(401).json({ error: 'Incorrect Security Passcode. Please try again.' });
+      return res.status(401).json({
+        error: 'Incorrect Security Passcode. Please try again.',
+        failedAttempts: fresh.failedAttempts,
+        remainingAttempts: fresh.remainingAttempts,
+        lockLevel: fresh.level,
+      });
     }
 
-    // Success resets the failure counter and any expired lockout.
+    // Success resets the failure counter, the countdown AND the escalation level.
     await pool.execute(
-      'UPDATE users SET security_passcode_failed_attempts = 0, security_passcode_locked_until = NULL WHERE id = ?',
+      `UPDATE users SET ${LOCKOUT_RESET_ASSIGNMENT} WHERE id = ?`,
       [req.user.id]
     );
-    return res.json({ valid: true });
+    await logPasscodeEvent('security_passcode_unlock_succeeded', req.user.id, actor, 'source=unlock');
+    return res.json({
+      valid: true,
+      failedAttempts: 0,
+      remainingAttempts: MAX_FAILED_ATTEMPTS,
+      lockLevel: 0,
+    });
   } catch (err) {
     return next(err);
   }
@@ -276,11 +322,12 @@ router.post('/security-passcode/verify', requireSession, verifyLimiter, async (r
 // surface: it honours the same DB-backed lockout as /verify. A locked account
 // is rejected BEFORE the comparison and never extends the lockout; a wrong
 // current passcode counts toward the same counter; a successful change clears
-// the counter and any expired lockout.
+// the counter and the escalation history.
 router.put('/security-passcode', requireSession, changeLimiter, async (req, res, next) => {
   try {
     const currentPasscode = String(req.body?.currentPasscode ?? '');
     const newPasscode = String(req.body?.newPasscode ?? '');
+    const actor = resolveAuditActor(req.user);
 
     const row = await readPasscodeRow(req.user.id);
     if (!row?.security_passcode_hash) {
@@ -294,19 +341,22 @@ router.put('/security-passcode', requireSession, changeLimiter, async (req, res,
     if (!bypassLockout) {
       const lockout = getLockoutInfo(row);
       if (lockout.locked) {
-        return res.status(423).json({
-          error: LOCKOUT_MESSAGE,
-          lockedUntil: lockout.lockedUntil.toISOString(),
-          remainingSeconds: lockout.remainingSeconds,
-        });
-      }
-      // Expired lockout: clear it so this attempt starts from zero.
-      if (row.security_passcode_locked_until) {
-        await pool.execute(
-          'UPDATE users SET security_passcode_failed_attempts = 0, security_passcode_locked_until = NULL WHERE id = ?',
-          [req.user.id]
+        await logPasscodeEvent(
+          'security_passcode_attempt_failed',
+          req.user.id,
+          actor,
+          'source=change; counted=false; locked=true'
         );
-        row.security_passcode_failed_attempts = 0;
+        return res.status(423).json(lockResponse(lockout));
+      }
+      // Expired lockout: clear it so this attempt starts from zero, keeping the
+      // escalation level for the next lockout.
+      if (row.security_passcode_locked_until) {
+        const cleared = await clearExpiredLockout(pool, req.user.id, row, actor);
+        if (cleared) {
+          row.security_passcode_failed_attempts = 0;
+          row.security_passcode_locked_until = null;
+        }
       }
     }
 
@@ -319,20 +369,17 @@ router.put('/security-passcode', requireSession, changeLimiter, async (req, res,
         });
       }
 
-      const { attempts, lockout } = await recordFailedAttempt(pool, req.user.id);
-      log.warn('security_passcode_change_rejected', { id: req.user.id, attempts });
+      const fresh = await recordFailedAttempt(pool, req.user.id, actor, 'change');
+      log.warn('security_passcode_change_rejected', { id: req.user.id, attempts: fresh.failedAttempts });
 
-      if (lockout.locked) {
-        return res.status(423).json({
-          error: LOCKOUT_MESSAGE,
-          lockedUntil: lockout.lockedUntil.toISOString(),
-          remainingSeconds: lockout.remainingSeconds,
-        });
-      }
+      if (fresh.locked) return res.status(423).json(lockResponse(fresh));
 
       return res.status(401).json({
         error: 'Current Security Passcode is incorrect.',
         field: 'current',
+        failedAttempts: fresh.failedAttempts,
+        remainingAttempts: fresh.remainingAttempts,
+        lockLevel: fresh.level,
       });
     }
 
@@ -358,8 +405,7 @@ router.put('/security-passcode', requireSession, changeLimiter, async (req, res,
           SET security_passcode_hash = ?,
               security_passcode_type = ?,
               security_passcode_updated_at = NOW(),
-              security_passcode_failed_attempts = 0,
-              security_passcode_locked_until = NULL,
+              ${LOCKOUT_RESET_ASSIGNMENT},
               updated_at = NOW()
         WHERE id = ?`,
       [hash, type, req.user.id]
@@ -422,8 +468,7 @@ router.post('/security-passcode/reset', requireSession, resetLimiter, async (req
           SET security_passcode_hash = ?,
               security_passcode_type = ?,
               security_passcode_updated_at = NOW(),
-              security_passcode_failed_attempts = 0,
-              security_passcode_locked_until = NULL,
+              ${LOCKOUT_RESET_ASSIGNMENT},
               updated_at = NOW()
         WHERE id = ?`,
       [hash, type, req.user.id]
@@ -479,8 +524,7 @@ router.put('/security-passcode/type', requireSession, async (req, res, next) => 
           SET security_passcode_type = ?,
               security_passcode_hash = NULL,
               security_passcode_updated_at = NULL,
-              security_passcode_failed_attempts = 0,
-              security_passcode_locked_until = NULL,
+              ${LOCKOUT_RESET_ASSIGNMENT},
               updated_at = NOW()
         WHERE id = ?`,
       [type, req.user.id]
@@ -498,4 +542,5 @@ module.exports = router;
 // itself is unchanged for the app).
 module.exports.getLockoutInfo = getLockoutInfo;
 module.exports.countFailedAttempt = countFailedAttempt;
+module.exports.durationForLevel = durationForLevel;
 module.exports.invalidPasscodeReason = invalidPasscodeReason;

@@ -15,37 +15,18 @@ const Module = require('node:module');
 const bcrypt = require('bcryptjs');
 const express = require('express');
 
+const { makeFakePasscodeDb } = require('./helpers/fakePasscodeDb');
+
 const ACCOUNT_PASSWORD = 'AccountPass1';
 const OLD_PASSCODE = 'OldPasscode1';
 const NEW_PASSCODE = 'BrandNew2';
 
-let row;
+let db;
 let currentUserId = 1;
-
-function freshRow(overrides = {}) {
-  return {
-    security_passcode_hash: bcrypt.hashSync(OLD_PASSCODE, 4),
-    security_passcode_updated_at: null,
-    security_passcode_failed_attempts: 0,
-    security_passcode_locked_until: null,
-    automatic_lock_enabled: 1,
-    automatic_lock_minutes: 5,
-    password_hash: bcrypt.hashSync(ACCOUNT_PASSWORD, 4),
-    ...overrides,
-  };
-}
 
 const fakePool = {
   async execute(sql, params = []) {
-    if (sql.includes('SELECT security_passcode_hash')) return [[{ ...row }]];
-    if (sql.includes('security_passcode_hash = ?')) {
-      row.security_passcode_hash = params[0];
-      row.security_passcode_failed_attempts = 0;
-      row.security_passcode_locked_until = null;
-      return [{ affectedRows: 1 }];
-    }
-    if (sql.includes('SELECT email FROM users')) return [[{ email: 'user@example.test' }]];
-    return [{ affectedRows: 1 }];
+    return db.execute(sql, params);
   },
 };
 
@@ -73,9 +54,7 @@ let server;
 let baseUrl;
 
 test.before(async () => {
-  await new Promise((resolve) => {
-    server = app.listen(0, '127.0.0.1', resolve);
-  });
+  await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
   baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
 
@@ -84,8 +63,12 @@ test.after(async () => {
 });
 
 let nextUserId = 1;
-function reset(overrides) {
-  row = freshRow(overrides);
+function reset(overrides = {}) {
+  db = makeFakePasscodeDb({
+    hash: bcrypt.hashSync(OLD_PASSCODE, 4),
+    passwordHash: bcrypt.hashSync(ACCOUNT_PASSWORD, 4),
+    ...overrides,
+  });
   // A fresh user per test keeps the per-user reset limiter out of the way.
   currentUserId = nextUserId;
   nextUserId += 1;
@@ -106,40 +89,43 @@ async function recover({ password = ACCOUNT_PASSWORD, newPasscode = NEW_PASSCODE
 
 test('the account password resets the passcode and clears the lockout', async () => {
   reset({
-    security_passcode_failed_attempts: 20,
-    security_passcode_locked_until: new Date(Date.now() + 10 * 60 * 1000),
+    attempts: 5,
+    lockedUntil: new Date(Date.now() + 30 * 1000),
+    lockLevel: 1,
+    lastDuration: 30,
   });
 
   const { status, data } = await recover();
 
   assert.equal(status, 200);
   assert.match(data.message, /reset/i);
-  assert.equal(await bcrypt.compare(NEW_PASSCODE, row.security_passcode_hash), true);
-  assert.equal(row.security_passcode_failed_attempts, 0);
-  assert.equal(row.security_passcode_locked_until, null);
+  assert.equal(await bcrypt.compare(NEW_PASSCODE, db.row().security_passcode_hash), true);
+  assert.equal(db.row().security_passcode_failed_attempts, 0);
+  assert.equal(db.row().security_passcode_locked_until, null);
+  assert.equal(db.row().security_passcode_lock_level, 0);
 });
 
 test('the account password itself is never changed', async () => {
   reset();
-  const before = row.password_hash;
+  const before = db.row().password_hash;
 
   const { status } = await recover();
 
   assert.equal(status, 200);
-  assert.equal(row.password_hash, before);
-  assert.equal(await bcrypt.compare(ACCOUNT_PASSWORD, row.password_hash), true);
+  assert.equal(db.row().password_hash, before);
+  assert.equal(await bcrypt.compare(ACCOUNT_PASSWORD, db.row().password_hash), true);
 });
 
 test('a wrong account password is refused and leaves the passcode alone', async () => {
   reset();
-  const before = row.security_passcode_hash;
+  const before = db.row().security_passcode_hash;
 
   const { status, data } = await recover({ password: 'WrongPass1' });
 
   assert.equal(status, 401);
   assert.equal(data.field, 'password');
   assert.match(data.error, /incorrect account password/i);
-  assert.equal(row.security_passcode_hash, before);
+  assert.equal(db.row().security_passcode_hash, before);
 });
 
 test('a missing account password is refused', async () => {
@@ -152,23 +138,23 @@ test('a missing account password is refused', async () => {
 
 test('the new passcode must satisfy the passcode policy', async () => {
   reset();
-  const before = row.security_passcode_hash;
+  const before = db.row().security_passcode_hash;
 
   const { status, data } = await recover({ newPasscode: 'short' });
 
   assert.equal(status, 400);
   assert.equal(data.field, 'new');
-  assert.equal(row.security_passcode_hash, before);
+  assert.equal(db.row().security_passcode_hash, before);
 });
 
 test('the passcode may not be the account password', async () => {
   reset();
-  const before = row.security_passcode_hash;
+  const before = db.row().security_passcode_hash;
 
   const { status, data } = await recover({ newPasscode: ACCOUNT_PASSWORD });
 
   assert.equal(status, 400);
   assert.equal(data.field, 'new');
   assert.match(data.error, /different from your account password/i);
-  assert.equal(row.security_passcode_hash, before);
+  assert.equal(db.row().security_passcode_hash, before);
 });

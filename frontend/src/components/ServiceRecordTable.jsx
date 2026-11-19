@@ -7,6 +7,8 @@ import { formatDisplayDate } from "../utils/date";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import ConfirmDialog from "./ConfirmDialog";
 import NotSpecified from "./NotSpecified";
+import ServiceRecordAuthDialog from "./ServiceRecordAuthDialog";
+import useServiceRecordAuth from "../hooks/useServiceRecordAuth";
 import ServiceComboField from "./ServiceComboField";
 import { CheckboxCheckIcon } from "./EmployeeRow";
 import DatePicker from "./DatePicker";
@@ -86,6 +88,11 @@ export default function ServiceRecordTable({
   const [separationSelected, setSeparationSelected] = useState(false);
   const [separationDeleteOpen, setSeparationDeleteOpen] = useState(false);
   const [removingSeparation, setRemovingSeparation] = useState(false);
+  // Sensitive appointment actions (edit / save / void) require the user's
+  // Application Lock credentials first. The verified passcode is kept in a ref
+  // only until the pending request runs, then cleared.
+  const { authPrompt, requireAuth, finishAuth } = useServiceRecordAuth();
+  const actionPasscodeRef = useRef("");
   const contextMenuRef = useRef(null);
 
   // Reliable link, not text matching: the backend exposes
@@ -177,10 +184,13 @@ export default function ServiceRecordTable({
     }
   }, [contextMenu]);
 
-  // Saving an inline edit first asks for the correction reason; the API call
-  // happens only after the reason is confirmed.
-  const requestSaveEdit = () => {
+  // Saving an inline edit first verifies identity, then asks for the correction
+  // reason; the API call happens only after both are confirmed.
+  const requestSaveEdit = async () => {
     if (!editValues) return;
+    const passcode = await requireAuth("save your changes to this Service Record");
+    if (!passcode) return;
+    actionPasscodeRef.current = passcode;
     setCorrectionReason("");
     setCorrectionOpen(true);
   };
@@ -205,13 +215,21 @@ export default function ServiceRecordTable({
         // Original Appointment; the backend keeps exactly one flag.
         is_original_appointment: editValues.is_original_appointment || false,
         reason,
-      });
+      }, actionPasscodeRef.current);
+      actionPasscodeRef.current = "";
       setCorrectionOpen(false);
       setCorrectionReason("");
       cancelEdit();
       if (onUpdated) onUpdated();
       showSuccess("Service record corrected successfully.", { key: "service-record" });
     } catch (err) {
+      // A rejected passcode is not a reason/validation problem: drop it and
+      // close the dialog so the next Save asks for identity again.
+      if (err?.status === 401 || err?.status === 423) {
+        actionPasscodeRef.current = "";
+        setCorrectionOpen(false);
+        setCorrectionReason("");
+      }
       showError(err?.message || "Could not update the Service Record. Please try again.", {
         key: "service-record",
       });
@@ -231,7 +249,13 @@ export default function ServiceRecordTable({
     }
     setDeleting(true);
     try {
-      await voidServiceRecord(employeeId, deleteTarget.service_record_id, reason);
+      await voidServiceRecord(
+        employeeId,
+        deleteTarget.service_record_id,
+        reason,
+        actionPasscodeRef.current,
+      );
+      actionPasscodeRef.current = "";
       const voidedId = deleteTarget.service_record_id;
       setDeleteTarget(null);
       setVoidReason("");
@@ -243,6 +267,11 @@ export default function ServiceRecordTable({
       }
       showSuccess("Service record voided successfully.", { key: "service-record" });
     } catch (err) {
+      if (err?.status === 401 || err?.status === 423) {
+        actionPasscodeRef.current = "";
+        setDeleteTarget(null);
+        setVoidReason("");
+      }
       showError(err?.message || "Could not void the Service Record. Please try again.", {
         key: "service-record",
       });
@@ -274,7 +303,7 @@ export default function ServiceRecordTable({
   const confirmRemoveSeparation = async () => {
     setRemovingSeparation(true);
     try {
-      await removeServiceRecordSeparation(employeeId);
+      await removeServiceRecordSeparation(employeeId, actionPasscodeRef.current);
       setSeparationDeleteOpen(false);
       setSeparationSelected(false);
       onSeparationChanged?.();
@@ -282,6 +311,7 @@ export default function ServiceRecordTable({
       setSeparationDeleteOpen(false);
       showError(err.message, { key: "service-record" });
     } finally {
+      actionPasscodeRef.current = "";
       setRemovingSeparation(false);
     }
   };
@@ -304,13 +334,17 @@ export default function ServiceRecordTable({
       // (e.g. the protected last record becomes voidable once it is last).
       for (const id of selectedIds) {
         try {
-          await voidServiceRecord(employeeId, id, reason);
+          await voidServiceRecord(employeeId, id, reason, actionPasscodeRef.current);
           deletedIds.push(id);
         } catch (err) {
           lastError = err;
+          // A rejected passcode will reject every remaining request too;
+          // stop instead of burning attempts against the shared lockout.
+          if (err?.status === 401 || err?.status === 423) break;
         }
       }
     } finally {
+      actionPasscodeRef.current = "";
       setBulkDeleting(false);
       setBulkDeleteOpen(false);
       setBulkDeleteReason("");
@@ -460,7 +494,12 @@ export default function ServiceRecordTable({
               <button
                 type="button"
                 className="service-bulk-delete"
-                onClick={() => {
+                onClick={async () => {
+                  const passcode = await requireAuth(
+                    "void the selected Service Records",
+                  );
+                  if (!passcode) return;
+                  actionPasscodeRef.current = passcode;
                   setBulkDeleteReason("");
                   setBulkDeleteOpen(true);
                 }}
@@ -924,8 +963,13 @@ export default function ServiceRecordTable({
                 <button
                   type="button"
                   className="context-delete"
-                  onClick={() => {
+                  onClick={async () => {
                     setContextMenu(null);
+                    const passcode = await requireAuth(
+                      "remove the end-of-service information",
+                    );
+                    if (!passcode) return;
+                    actionPasscodeRef.current = passcode;
                     setSeparationDeleteOpen(true);
                   }}
                 >
@@ -939,13 +983,16 @@ export default function ServiceRecordTable({
               <>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (isSuspensionManaged(contextMenu.record)) {
-                      setManagedTarget(contextMenu.record);
-                    } else {
-                      startEdit(contextMenu.record);
-                    }
+                  onClick={async () => {
+                    const record = contextMenu.record;
                     setContextMenu(null);
+                    if (isSuspensionManaged(record)) {
+                      setManagedTarget(record);
+                      return;
+                    }
+                    const passcode = await requireAuth("edit this Service Record");
+                    if (!passcode) return;
+                    startEdit(record);
                   }}
                 >
                   <span className="context-menu-icon">
@@ -960,13 +1007,17 @@ export default function ServiceRecordTable({
                   disabled={
                     contextMenu.record.service_record_id === protectedRecordId
                   }
-                  onClick={() => {
-                    if (isSuspensionManaged(contextMenu.record)) {
-                      setManagedTarget(contextMenu.record);
-                    } else {
-                      setDeleteTarget(contextMenu.record);
-                    }
+                  onClick={async () => {
+                    const record = contextMenu.record;
                     setContextMenu(null);
+                    if (isSuspensionManaged(record)) {
+                      setManagedTarget(record);
+                      return;
+                    }
+                    const passcode = await requireAuth("void this Service Record");
+                    if (!passcode) return;
+                    actionPasscodeRef.current = passcode;
+                    setDeleteTarget(record);
                   }}
                 >
                   <span className="context-menu-icon">
@@ -980,6 +1031,13 @@ export default function ServiceRecordTable({
         )}
       </div>
 
+      <ServiceRecordAuthDialog
+        open={Boolean(authPrompt)}
+        action={authPrompt?.action}
+        onVerified={finishAuth}
+        onCancel={() => finishAuth(null)}
+      />
+
       <ConfirmDialog
         open={separationDeleteOpen}
         title="Remove the end-of-service information?"
@@ -990,7 +1048,10 @@ export default function ServiceRecordTable({
         danger
         busy={removingSeparation}
         onConfirm={confirmRemoveSeparation}
-        onCancel={() => setSeparationDeleteOpen(false)}
+        onCancel={() => {
+          actionPasscodeRef.current = "";
+          setSeparationDeleteOpen(false);
+        }}
       />
 
       <ConfirmDialog
@@ -1004,6 +1065,7 @@ export default function ServiceRecordTable({
         busy={deleting}
         onConfirm={confirmDelete}
         onCancel={() => {
+          actionPasscodeRef.current = "";
           setDeleteTarget(null);
           setVoidReason("");
         }}
@@ -1035,6 +1097,7 @@ export default function ServiceRecordTable({
         busy={saving}
         onConfirm={saveEdit}
         onCancel={() => {
+          actionPasscodeRef.current = "";
           setCorrectionOpen(false);
           setCorrectionReason("");
         }}
@@ -1084,6 +1147,7 @@ export default function ServiceRecordTable({
         busy={bulkDeleting}
         onConfirm={confirmBulkDelete}
         onCancel={() => {
+          actionPasscodeRef.current = "";
           setBulkDeleteOpen(false);
           setBulkDeleteReason("");
         }}
