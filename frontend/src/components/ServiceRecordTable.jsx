@@ -14,6 +14,9 @@ import { CheckboxCheckIcon } from "./EmployeeRow";
 import DatePicker from "./DatePicker";
 import EmptyState from "./EmptyState";
 
+// Short UI hint for the protected row; the backend keeps the full explanation.
+const ORIGINAL_APPOINTMENT_PROTECTED = "Protected — use Correct to fix.";
+
 function toDateValue(value) {
   if (!value) return "";
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
@@ -98,6 +101,7 @@ export default function ServiceRecordTable({
   // Reliable link, not text matching: the backend exposes
   // personnel_suspension.suspension_id on mirrored service-record rows.
   const isSuspensionManaged = (record) => Boolean(Number(record?.suspension_id));
+  const isOriginalAppointment = (record) => Number(record?.is_original_appointment) > 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -155,7 +159,7 @@ export default function ServiceRecordTable({
     setContextMenu((previous) =>
       previous
         ? null
-        : { record, x: rect.right - 140, y: rect.bottom + 4 }
+        : { record, right: Math.max(8, window.innerWidth - rect.right), y: rect.bottom + 4 }
     );
   };
 
@@ -167,7 +171,7 @@ export default function ServiceRecordTable({
     setContextMenu((previous) =>
       previous?.separation
         ? null
-        : { separation: true, x: rect.right - 140, y: rect.bottom + 4 }
+        : { separation: true, right: Math.max(8, window.innerWidth - rect.right), y: rect.bottom + 4 }
     );
   };
 
@@ -176,8 +180,8 @@ export default function ServiceRecordTable({
     const menu = contextMenuRef.current;
     const { innerWidth, innerHeight } = window;
     const rect = menu.getBoundingClientRect();
-    if (contextMenu.x + rect.width > innerWidth) {
-      setContextMenu((previous) => ({ ...previous, x: innerWidth - rect.width - 8 }));
+    if (rect.left < 8) {
+      setContextMenu((previous) => ({ ...previous, right: innerWidth - rect.width - 8 }));
     }
     if (contextMenu.y + rect.height > innerHeight) {
       setContextMenu((previous) => ({ ...previous, y: innerHeight - rect.height - 8 }));
@@ -329,9 +333,8 @@ export default function ServiceRecordTable({
     let lastError = null;
     const deletedIds = [];
     try {
-      // Sequential on purpose: the protection rule depends on how many active
-      // records remain, so voiding one at a time lets the backend re-evaluate
-      // (e.g. the protected last record becomes voidable once it is last).
+      // Sequential on purpose: the backend re-evaluates each record's dates
+      // against the current history before reconciling employment links.
       for (const id of selectedIds) {
         try {
           await voidServiceRecord(employeeId, id, reason, actionPasscodeRef.current);
@@ -409,14 +412,14 @@ export default function ServiceRecordTable({
       : <NotSpecified>Not Specified</NotSpecified>;
   };
 
-  // The OA-flagged row (or the earliest row when none is flagged) cannot be
-  // deleted while other records exist — the backend enforces the same rule.
-  // Once it is the last remaining record, deletion is allowed.
+  // The flagged Original Appointment is always protected, even when it is the
+  // only row. Legacy profiles with no flag keep the earliest-row fallback while
+  // other rows remain — the backend enforces the same rules.
   const findProtectedRecordId = () => {
+    const flagged = records.find(isOriginalAppointment);
+    if (flagged) return flagged.service_record_id;
     if (records.length <= 1) return null;
     const sorted = [...records].sort((a, b) => {
-      const oaDiff = Number(Boolean(Number(b.is_original_appointment))) - Number(Boolean(Number(a.is_original_appointment)));
-      if (oaDiff !== 0) return oaDiff;
       const byDate = recordTime(a.date_from) - recordTime(b.date_from);
       if (byDate !== 0) return byDate;
       return (Number(a.service_record_id) || 0) - (Number(b.service_record_id) || 0);
@@ -585,6 +588,7 @@ export default function ServiceRecordTable({
           <tbody>
             {records.map((record, recordIndex) => {
               const isEditing = editingId === record.service_record_id;
+              const originalAppointment = isOriginalAppointment(record);
               const isProtected =
                 record.service_record_id === protectedRecordId;
               const isManaged = isSuspensionManaged(record);
@@ -768,7 +772,9 @@ export default function ServiceRecordTable({
                                 isManaged
                                   ? "Managed by Suspension Records"
                                   : isProtected
-                                    ? "Protected record — void the other records first"
+                                    ? originalAppointment
+                                      ? ORIGINAL_APPOINTMENT_PROTECTED
+                                      : "This is the earliest record of a legacy profile with no flagged Original Appointment."
                                     : "Select for bulk void"
                               }
                               aria-label={`Select service record ${record.service_record_id}`}
@@ -823,6 +829,15 @@ export default function ServiceRecordTable({
                           <span
                             className="service-lock-badge"
                             title="This entry is managed by Suspension Records"
+                          >
+                            <Lock size={13} />
+                          </span>
+                        )}
+                        {originalAppointment && (
+                          <span
+                            className="service-lock-badge service-oa-protected"
+                            title={ORIGINAL_APPOINTMENT_PROTECTED}
+                            aria-label="Protected Original Appointment"
                           >
                             <Lock size={13} />
                           </span>
@@ -939,7 +954,7 @@ export default function ServiceRecordTable({
             className="employee-context-menu"
             style={{
               position: "fixed",
-              left: contextMenu.x,
+              right: contextMenu.right,
               top: contextMenu.y,
             }}
             onClick={(event) => event.stopPropagation()}
@@ -996,9 +1011,11 @@ export default function ServiceRecordTable({
                   }}
                 >
                   <span className="context-menu-icon">
-                    <Pencil size={15} />
+                    {isOriginalAppointment(contextMenu.record)
+                      ? <Lock size={15} />
+                      : <Pencil size={15} />}
                   </span>
-                  <span>Edit</span>
+                  <span>{isOriginalAppointment(contextMenu.record) ? "Correct" : "Edit"}</span>
                 </button>
                 <div className="context-menu-divider" />
                 <button
@@ -1006,6 +1023,11 @@ export default function ServiceRecordTable({
                   className="context-delete"
                   disabled={
                     contextMenu.record.service_record_id === protectedRecordId
+                  }
+                  title={
+                    isOriginalAppointment(contextMenu.record)
+                      ? ORIGINAL_APPOINTMENT_PROTECTED
+                      : undefined
                   }
                   onClick={async () => {
                     const record = contextMenu.record;
@@ -1089,7 +1111,11 @@ export default function ServiceRecordTable({
       <ConfirmDialog
         open={correctionOpen}
         title="Save this correction?"
-        message="Employment changes, promotions and renewals belong in a new service record. Use this edit only to correct a mistake; the before/after values, your account, the time and the reason are recorded."
+        message={
+          isOriginalAppointment(records.find((r) => r.service_record_id === editingId))
+            ? "This is the employee's Original Appointment. It cannot be voided or deleted; a correction keeps the audit trail and recalculates the current employment profile."
+            : "Employment changes, promotions and renewals belong in a new service record. Use this edit only to correct a mistake; the before/after values, your account, the time and the reason are recorded."
+        }
         confirmLabel="Save Correction"
         cancelLabel="Cancel"
         icon={Pencil}

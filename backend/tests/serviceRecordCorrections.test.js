@@ -86,6 +86,19 @@ connection = {
     if (sql.includes('SELECT service_record_id FROM service_record') && sql.includes('ORDER BY date_from DESC')) {
       return [[]];
     }
+    // Post-mutation employment reconciliation (same transaction).
+    if (sql.includes('FROM official_employment WHERE official_employment_id = ? FOR UPDATE')) {
+      return [[{ official_employment_id: 9, personnel_id: 5, plantilla_id: 7, step: 1 }]];
+    }
+    if (sql.includes('sr.service_record_id = COALESCE(')) {
+      return [[{ service_record_id: 41, plantilla_id: 7 }]];
+    }
+    if (sql.includes('step_val') && sql.includes('JOIN official_employment oe')) {
+      return [[{ step: 1 }]];
+    }
+    if (sql.includes('UPDATE official_employment SET plantilla_id')) {
+      return [{ affectedRows: 1 }];
+    }
     return [{ affectedRows: 1 }];
   },
 };
@@ -220,4 +233,21 @@ test('voiding without a reason is rejected before any write', async () => {
   assert.equal(res.statusCode, 400);
   assert.equal(updateCalls.length, 0);
   assert.equal(auditRows.length, 0);
+});
+
+test('the Original Appointment cannot be voided through the API', async () => {
+  record = baseRecord({ is_original_appointment: 1 });
+  const req = {
+    params: { id: '5', srId: '41' },
+    user: { name: 'Maria Santos', email: 'maria@example.gov' },
+    body: { reason: 'Trying to remove the initial appointment' },
+  };
+  const res = response();
+  await employeeController.voidServiceRecord(req, res);
+
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.error, /Original Appointment records are protected/);
+  assert.match(res.body.error, /authorized correction process/);
+  assert.equal(updateCalls.length, 0, 'no void write');
+  assert.equal(auditRows.length, 0, 'no audit row');
 });
