@@ -9,14 +9,8 @@ import DraftStatusIndicator from "./DraftStatusIndicator";
 import { useDraft } from "../hooks/useDraft";
 
 import Logo from "../assets/Dotr_logo.png";
-import { X, AlertCircle } from "lucide-react";
-import {
-  createEmployee,
-  getDropdownOptions,
-  getAllEmployees,
-  getEmployeeById,
-  getServiceRecordHistory,
-} from "../api/employeeApi";
+import { X, AlertCircle, Plus, Trash2 } from "lucide-react";
+import { createEmployee, getDropdownOptions } from "../api/employeeApi";
 import { formatToday } from "../utils/date";
 import { philippineToday } from "../utils/contractExpiration";
 import { Field, ComboField } from "./FormFields";
@@ -86,15 +80,31 @@ function PhoneField({ label, name, value, onChange, error, wrapperStyle }) {
   );
 }
 
+// One blank historical row; HR marks which real record is the Original
+// Appointment instead of the system inventing one dated today.
+const newHistoricalRecord = () => ({
+  key: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  dateFrom: "",
+  dateTo: "",
+  designation: "",
+  employmentStatusId: "",
+  salary: "",
+  station: "",
+  separationCause: "",
+  plantillaId: "",
+  isOriginalAppointment: false,
+});
+
 const initialFormData = {
-  // Plantilla Add-form registration type. New employees need an initial
-  // Original Appointment; existing employees inherit theirs from history.
+  // "new" = newly appointed after HRIS (one seeded Original Appointment).
+  // "existing" = previously employed before HRIS, not necessarily in HRIS yet;
+  // their real history is encoded below. Both create a new person.
   registrationType: "",
-  existingEmployeeId: "",
   appointmentDateFrom: "",
   initialDesignation: "",
   appointmentSalary: "",
   officeEntityDivision: "",
+  historicalRecords: [],
 
   lastName: "",
   firstName: "",
@@ -182,6 +192,66 @@ function validateAppointmentFields(data) {
   return fields;
 }
 
+function validateHistoricalRecords(records = []) {
+  if (!records.length) return { error: "Encode at least one historical Service Record." };
+  const flagged = records.filter((r) => r.isOriginalAppointment);
+  if (flagged.length !== 1) {
+    return { error: "Mark exactly one historical record as the Original Appointment." };
+  }
+  for (const [index, record] of records.entries()) {
+    const label = `Historical record ${index + 1}`;
+    if (!record.dateFrom) return { error: `${label}: date from is required.` };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(record.dateFrom)) {
+      return { error: `${label}: enter a valid date from.` };
+    }
+    if (record.dateTo && record.dateTo < record.dateFrom) {
+      return { error: `${label}: date to cannot be before date from.` };
+    }
+    if (!(record.designation || "").trim()) return { error: `${label}: designation is required.` };
+    if (!record.employmentStatusId) return { error: `${label}: employment status is required.` };
+    if (!(record.salary || "").trim()) return { error: `${label}: salary is required.` };
+    if (!Number.isFinite(Number(String(record.salary).replace(/,/g, "").trim()))) {
+      return { error: `${label}: salary must be a valid numeric value.` };
+    }
+  }
+  const today = philippineToday();
+  if (!records.some((r) => r.dateFrom <= today)) {
+    return { error: "At least one historical record must be effective on or before today." };
+  }
+  // A blank date-to means "Present" until the next record starts; HR encodes
+  // the ledger, so an overlapping history is rejected rather than repaired.
+  const ordered = records.slice().sort((a, b) => String(a.dateFrom).localeCompare(String(b.dateFrom)));
+  for (let i = 0; i < ordered.length - 1; i += 1) {
+    const end = ordered[i].dateTo || ordered[i + 1].dateFrom;
+    if (end > ordered[i + 1].dateFrom) {
+      return { error: "Historical records must be in chronological order without overlapping dates." };
+    }
+  }
+  const earliest = records.reduce((a, b) =>
+    String(a.dateFrom || "9999-12-31").localeCompare(String(b.dateFrom || "9999-12-31")) <= 0 ? a : b);
+  if (earliest !== flagged[0]) {
+    return { error: "The Original Appointment must be the earliest historical record." };
+  }
+  return {};
+}
+
+// Reuse the profile's effective-record rule by mapping the in-progress form
+// rows onto the shape it expects. This is the "current employment" shown to HR
+// before saving and is derived only from what they actually encoded.
+function latestEnteredRecord(records = []) {
+  return latestEffectiveServiceRecord(
+    records.map((r) => ({
+      date_from: r.dateFrom,
+      date_to: r.dateTo,
+      designation: r.designation,
+      status: r.employmentStatusId,
+      salary: r.salary,
+      station_name: r.station,
+      service_record_id: r.key,
+    })),
+  );
+}
+
 export default function AddForm({ onClose, onEmployeeAdded }) {
   const [formData, setFormData] = useState(initialFormData);
   const [dropdowns, setDropdowns] = useState(null);
@@ -192,15 +262,9 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
   const [attempted, setAttempted] = useState(false);
   const [maidenExpanded, setMaidenExpanded] = useState(false);
   const [maidenFirstNameTouched, setMaidenFirstNameTouched] = useState(false);
-  const [existingQuery, setExistingQuery] = useState("");
-  const [existingResults, setExistingResults] = useState([]);
-  const [existingLoading, setExistingLoading] = useState(false);
-  const [selectedExisting, setSelectedExisting] = useState(null);
   const [reviewing, setReviewing] = useState(false);
   const formDataRef = useRef(initialFormData);
-  const latestExistingRecord = selectedExisting
-    ? latestEffectiveServiceRecord(selectedExisting.serviceRecords)
-    : null;
+  const latestHistoricalRecord = latestEnteredRecord(formData.historicalRecords);
 
   useEffect(() => {
     formDataRef.current = formData;
@@ -361,12 +425,11 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     const next = {
       ...formDataRef.current,
       registrationType: value,
-      existingEmployeeId: "",
+      // Start with the row HR will fill from the actual Original Appointment.
+      historicalRecords: value === "existing" ? [newHistoricalRecord()] : [],
     };
     formDataRef.current = next;
     setFormData(next);
-    setSelectedExisting(null);
-    setExistingResults([]);
     setReviewing(false);
     setAttempted(false);
     setFieldErrors({});
@@ -374,73 +437,70 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     draft.scheduleSave();
   };
 
-  const searchExistingEmployees = async () => {
-    const q = existingQuery.trim();
-    if (!q) {
-      setError("Enter a name or plantilla item number to search.");
-      return;
-    }
-    setExistingLoading(true);
-    setError(null);
-    try {
-      const rows = await getAllEmployees({ q, limit: 20 });
-      setExistingResults(Array.isArray(rows) ? rows : []);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setExistingLoading(false);
-    }
+  const updateHistoricalRecord = (key, name, value) => {
+    const next = {
+      ...formDataRef.current,
+      historicalRecords: formDataRef.current.historicalRecords.map((record) =>
+        record.key === key ? { ...record, [name]: value } : record),
+    };
+    formDataRef.current = next;
+    setFormData(next);
+    draft.scheduleSave();
   };
 
-  const selectExistingEmployee = async (employee) => {
-    const employeeId = employee.employee_id;
-    setExistingLoading(true);
-    setError(null);
-    try {
-      const [profile, serviceRecords] = await Promise.all([
-        getEmployeeById(employeeId),
-        getServiceRecordHistory(employeeId),
-      ]);
-      setSelectedExisting({ employee: profile, serviceRecords });
-      const next = { ...formDataRef.current, existingEmployeeId: employeeId };
-      formDataRef.current = next;
-      setFormData(next);
-      draft.scheduleSave();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setExistingLoading(false);
-    }
+  const setHistoricalOriginal = (key) => {
+    const next = {
+      ...formDataRef.current,
+      historicalRecords: formDataRef.current.historicalRecords.map((record) => ({
+        ...record,
+        isOriginalAppointment: record.key === key,
+      })),
+    };
+    formDataRef.current = next;
+    setFormData(next);
+    draft.scheduleSave();
+  };
+
+  const addHistoricalRecord = () => {
+    const next = {
+      ...formDataRef.current,
+      historicalRecords: [...formDataRef.current.historicalRecords, newHistoricalRecord()],
+    };
+    formDataRef.current = next;
+    setFormData(next);
+    draft.scheduleSave();
+  };
+
+  const removeHistoricalRecord = (key) => {
+    const next = {
+      ...formDataRef.current,
+      historicalRecords: formDataRef.current.historicalRecords.filter((record) => record.key !== key),
+    };
+    formDataRef.current = next;
+    setFormData(next);
+    draft.scheduleSave();
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
 
     if (!formDataRef.current.registrationType) {
-      setError("Choose Existing Employee or New Employee to continue.");
+      setError("Choose Previously Employed Employee or Newly Appointed Employee to continue.");
       return;
     }
 
-    if (formDataRef.current.registrationType === "existing") {
-      if (!selectedExisting) {
-        setError("Search for and select an existing employee.");
-        return;
-      }
-      if (!latestExistingRecord) {
-        setError("The selected employee has no valid Service Record. Have HR resolve their history first.");
-        return;
-      }
-    } else {
-      const { fields, isValid } = validateForm(formDataRef.current, { dropdowns });
-      const appointmentFields = validateAppointmentFields(formDataRef.current);
-      const allFields = { ...fields, ...appointmentFields };
-      if (!isValid || Object.keys(appointmentFields).length) {
-        setAttempted(true);
-        setFieldErrors(allFields);
-        setError("Please fix the highlighted fields below.");
-        focusFirstError(Object.keys(allFields));
-        return;
-      }
+    const { fields, isValid } = validateForm(formDataRef.current, { dropdowns });
+    const extra = formDataRef.current.registrationType === "new"
+      ? validateAppointmentFields(formDataRef.current)
+      : validateHistoricalRecords(formDataRef.current.historicalRecords);
+    const { error: historyError, ...extraFields } = extra;
+    const allFields = { ...fields, ...extraFields };
+    if (!isValid || historyError || Object.keys(extraFields).length) {
+      setAttempted(true);
+      setFieldErrors(allFields);
+      setError(historyError || "Please fix the highlighted fields below.");
+      focusFirstError(Object.keys(allFields));
+      return;
     }
 
     setError(null);
@@ -453,26 +513,38 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     setError(null);
     try {
       const isExisting = formDataRef.current.registrationType === "existing";
-      const payload = isExisting
-        ? {
-            registrationType: "existing",
-            existingEmployeeId: Number(formDataRef.current.existingEmployeeId),
-            employmentType: "Official",
-          }
-        : buildPayload(formDataRef.current, {
-            registrationType: "new",
-            employmentType: "Official",
-            // The status combo keeps the form's existing key; the OA insert
-            // reads the explicit appointment key.
-            appointmentEmploymentStatusId: formDataRef.current.employmentStatusId,
-          });
-
+      const payload = buildPayload(formDataRef.current, {
+        registrationType: formDataRef.current.registrationType,
+        employmentType: "Official",
+        ...(isExisting
+          ? {
+              // Encoded history only — never a record dated at registration.
+              historicalRecords: formDataRef.current.historicalRecords.map((record) => ({
+                dateFrom: record.dateFrom,
+                dateTo: record.dateTo,
+                designation: record.designation,
+                employmentStatusId: record.employmentStatusId,
+                salary: record.salary,
+                station: record.station,
+                separationCause: record.separationCause,
+                plantillaId: record.plantillaId,
+                isOriginalAppointment: record.isOriginalAppointment,
+              })),
+            }
+          : {
+              // The status combo keeps the form's existing key; the OA insert
+              // reads the explicit appointment key.
+              appointmentEmploymentStatusId: formDataRef.current.employmentStatusId,
+            }),
+      });
       const savedEmployee = await createEmployee(payload);
       // The backend confirmed the registration - reload the list and show a
       // compact toast. The draft's job is done either way.
       await draft.clear();
       showSuccess(
-        isExisting ? "Existing employee registration confirmed." : "Employee added with Original Appointment.",
+        isExisting
+          ? "Previously employed employee registered with historical service records."
+          : "Employee added with Original Appointment.",
         { key: "employee-add" },
       );
       if (onEmployeeAdded) onEmployeeAdded(savedEmployee);
@@ -619,9 +691,9 @@ const today = formatToday();
                 aria-pressed={formData.registrationType === "existing"}
                 onClick={() => handleRegistrationType("existing")}
               >
-                <span className="registration-type-name">Existing Employee</span>
+                <span className="registration-type-name">Previously Employed Employee</span>
                 <span className="registration-type-description">
-                  Register an existing agency employee using their recorded employment history.
+                  Register an employee who was already working in the agency before HRIS implementation. Encode their existing employment history.
                 </span>
               </button>
               <button
@@ -630,90 +702,15 @@ const today = formatToday();
                 aria-pressed={formData.registrationType === "new"}
                 onClick={() => handleRegistrationType("new")}
               >
-                <span className="registration-type-name">New Employee</span>
+                <span className="registration-type-name">Newly Appointed Employee</span>
                 <span className="registration-type-description">
-                  Register a newly appointed employee and record their initial appointment details.
+                  Register an employee receiving their first appointment in the agency. Record their initial appointment details.
                 </span>
               </button>
             </div>
           </section>
 
-          {formData.registrationType === "existing" && (
-            <section className="form-section">
-              <h3>Find Existing Employee</h3>
-              <div className="existing-search">
-                <input
-                  type="search"
-                  value={existingQuery}
-                  onChange={(event) => setExistingQuery(event.target.value)}
-                  placeholder="Search name or plantilla item no."
-                  aria-label="Search existing employee"
-                />
-                <button
-                  type="button"
-                  className="existing-search-btn"
-                  onClick={searchExistingEmployees}
-                  disabled={existingLoading}
-                >
-                  {existingLoading ? "Searching…" : "Search"}
-                </button>
-              </div>
-
-              {existingResults.length > 0 && (
-                <div className="existing-results">
-                  {existingResults.map((employee) => (
-                    <button
-                      type="button"
-                      key={employee.employee_id}
-                      className={`existing-result${selectedExisting?.employee?.employee_id === employee.employee_id ? " selected" : ""}`}
-                      onClick={() => selectExistingEmployee(employee)}
-                    >
-                      <span className="existing-result-name">{employee.full_name}</span>
-                      <span className="existing-result-meta">
-                        {[employee.plantilla_item_no, employee.designation].filter(Boolean).join(" · ")}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {existingResults.length === 0 && !existingLoading && (
-                <p className="existing-empty">No matching active employee found.</p>
-              )}
-
-              {selectedExisting && (
-                <div className="employment-summary">
-                  <h4 className="form-subheading">Employee Verification</h4>
-                  <div className="review-grid">
-                    <div><span>Employee</span><strong>{selectedExisting.employee.full_name}</strong></div>
-                    <div><span>TIN</span><strong>{selectedExisting.employee.tin || "—"}</strong></div>
-                    <div><span>Plantilla Item</span><strong>{selectedExisting.employee.plantilla_item_no || "—"}</strong></div>
-                    <div><span>Position</span><strong>{selectedExisting.employee.position_title || "—"}</strong></div>
-                  </div>
-
-                  <h4 className="form-subheading">Latest Valid Service Record</h4>
-                  {latestExistingRecord ? (
-                    <div className="review-grid">
-                      <div><span>Date From</span><strong>{latestExistingRecord.date_from || "—"}</strong></div>
-                      <div><span>Designation</span><strong>{latestExistingRecord.designation || "—"}</strong></div>
-                      <div><span>Employment Status</span><strong>{latestExistingRecord.status || "—"}</strong></div>
-                      <div><span>Salary</span><strong>{latestExistingRecord.salary ?? "—"}</strong></div>
-                      <div><span>Step</span><strong>{selectedExisting.employee.step ?? "—"}</strong></div>
-                      <div><span>Office / Station</span><strong>{latestExistingRecord.station_name || "—"}</strong></div>
-                    </div>
-                  ) : (
-                    <p className="existing-warning">
-                      This employee has no valid Service Record. Have HR resolve their employment history before registering them here.
-                    </p>
-                  )}
-                  <p className="registration-note">
-                    No new Original Appointment will be created — employment is inherited from the records above.
-                  </p>
-                </div>
-              )}
-            </section>
-          )}
-
-          {formData.registrationType === "new" && (
+          {formData.registrationType && (
           <>
           <section className="form-section">
             <h3>Personal Information</h3>
@@ -1035,6 +1032,7 @@ const today = formatToday();
             </div>
           </section>
 
+          {formData.registrationType === "new" && (
           <section className="form-section initial-appointment-section">
             <h3>Initial Appointment Information</h3>
             <p className="registration-note">
@@ -1095,6 +1093,140 @@ const today = formatToday();
               />
             </div>
           </section>
+          )}
+
+          {formData.registrationType === "existing" && (
+          <section className="form-section historical-records-section">
+            <h3>Historical Service Records</h3>
+            <p className="registration-note">
+              Encode the employee&apos;s real employment history from their documents. These are historical
+              records, not newly generated appointments — the system will not create an Original
+              Appointment dated today.
+            </p>
+
+            {formData.historicalRecords.map((record, index) => (
+              <div className="historical-record" key={record.key}>
+                <div className="historical-record-head">
+                  <strong>Record {index + 1}</strong>
+                  <label className="historical-oa-toggle">
+                    <input
+                      type="radio"
+                      name="historical-original"
+                      checked={record.isOriginalAppointment}
+                      onChange={() => setHistoricalOriginal(record.key)}
+                    />
+                    Actual Original Appointment
+                  </label>
+                  <button
+                    type="button"
+                    className="historical-remove"
+                    onClick={() => removeHistoricalRecord(record.key)}
+                    aria-label={`Remove historical record ${index + 1}`}
+                    disabled={formData.historicalRecords.length === 1}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+                <div className="form-row">
+                  <DatePicker
+                    label="Date From"
+                    type="date"
+                    name={`historical-dateFrom-${record.key}`}
+                    value={record.dateFrom}
+                    onChange={(e) => updateHistoricalRecord(record.key, "dateFrom", e.target.value)}
+                    allowClear
+                  />
+                  <DatePicker
+                    label="Date To (blank = Present)"
+                    type="date"
+                    name={`historical-dateTo-${record.key}`}
+                    value={record.dateTo}
+                    onChange={(e) => updateHistoricalRecord(record.key, "dateTo", e.target.value)}
+                    allowClear
+                  />
+                </div>
+                <div className="form-row">
+                  <Field
+                    label="Position / Designation"
+                    name={`historical-designation-${record.key}`}
+                    value={record.designation}
+                    onChange={(e) => updateHistoricalRecord(record.key, "designation", e.target.value)}
+                    maxLength={255}
+                  />
+                  <ComboField
+                    label="Employment Status"
+                    name={`historical-status-${record.key}`}
+                    value={record.employmentStatusId}
+                    onSelect={(name, value) => updateHistoricalRecord(record.key, "employmentStatusId", value)}
+                    options={upperOptions(dropdowns.employmentStatuses.map((s) => ({
+                      value: s.employment_status_id,
+                      label: s.employment_status_name,
+                    })))}
+                  />
+                </div>
+                <div className="form-row">
+                  <Field
+                    label="Salary"
+                    name={`historical-salary-${record.key}`}
+                    value={record.salary}
+                    onChange={(e) => updateHistoricalRecord(record.key, "salary", e.target.value)}
+                    inputMode="decimal"
+                  />
+                  <Field
+                    label="Office / Station"
+                    name={`historical-station-${record.key}`}
+                    value={record.station}
+                    onChange={(e) => updateHistoricalRecord(record.key, "station", e.target.value)}
+                    maxLength={255}
+                  />
+                </div>
+                <div className="form-row">
+                  <Field
+                    label="Cause / Transaction (e.g. Promotion, Transfer, Step Increment)"
+                    name={`historical-cause-${record.key}`}
+                    value={record.separationCause}
+                    onChange={(e) => updateHistoricalRecord(record.key, "separationCause", e.target.value)}
+                    maxLength={255}
+                  />
+                  <PlantillaComboField
+                    label="Plantilla Item (optional)"
+                    name={`historical-plantilla-${record.key}`}
+                    value={record.plantillaId}
+                    onSelect={(name, value) => updateHistoricalRecord(record.key, "plantillaId", value)}
+                    options={upperOptions((dropdowns.vacantPlantillaItems || []).map((v) => ({
+                      value: v.plantilla_id,
+                      label: `${v.office_code}-${v.position_code}-${v.item_number}-${v.plantilla_year}`,
+                    })))}
+                  />
+                </div>
+              </div>
+            ))}
+
+            <button type="button" className="historical-add" onClick={addHistoricalRecord}>
+              <Plus size={15} /> Add Historical Record
+            </button>
+
+            <h4 className="form-subheading">Current Employment Information</h4>
+            <p className="registration-note">
+              Derived from the latest valid record you encoded above — this becomes the employee&apos;s
+              current employment, not a value entered at registration.
+            </p>
+            {latestHistoricalRecord ? (
+              <div className="review-grid">
+                <div><span>Date From</span><strong>{latestHistoricalRecord.date_from || "—"}</strong></div>
+                <div><span>Designation</span><strong>{latestHistoricalRecord.designation || "—"}</strong></div>
+                <div><span>Employment Status</span><strong>{dropdowns.employmentStatuses.find((s) => String(s.employment_status_id) === String(latestHistoricalRecord.status))?.employment_status_name || "—"}</strong></div>
+                <div><span>Salary</span><strong>{latestHistoricalRecord.salary || "—"}</strong></div>
+                <div><span>Office / Station</span><strong>{latestHistoricalRecord.station_name || "—"}</strong></div>
+              </div>
+            ) : (
+              <p className="existing-warning">
+                Encode at least one historical record with a date on or before today to establish the current employment.
+              </p>
+            )}
+          </section>
+          )}
+
           </>
           )}
 
@@ -1105,35 +1237,46 @@ const today = formatToday();
             <section className="form-section review-section">
               <h3>Review Registration</h3>
               <p className="review-type">
-                Registration type: <strong>{formData.registrationType === "existing" ? "Existing Employee" : "New Employee"}</strong>
+                Registration type: <strong>{formData.registrationType === "existing" ? "Previously Employed Employee" : "Newly Appointed Employee"}</strong>
               </p>
 
               {formData.registrationType === "existing" ? (
                 <>
-                  <h4 className="form-subheading">Selected Employee</h4>
+                  <h4 className="form-subheading">Personal Information</h4>
                   <div className="review-grid">
-                    <div><span>Employee</span><strong>{selectedExisting.employee.full_name}</strong></div>
-                    <div><span>Plantilla Item</span><strong>{selectedExisting.employee.plantilla_item_no || "—"}</strong></div>
+                    <div><span>Name</span><strong>{[formData.lastName, formData.firstName, formData.middleName].filter(Boolean).join(", ")}</strong></div>
+                    <div><span>TIN</span><strong>{formData.tin || "—"}</strong></div>
+                    <div><span>Sex</span><strong>{formData.sex || "—"}</strong></div>
+                    <div><span>Citizenship</span><strong>{formData.citizenship || "—"}</strong></div>
                   </div>
-                  <h4 className="form-subheading">Existing Employment Information</h4>
+                  <h4 className="form-subheading">Encoded Historical Service Records ({formData.historicalRecords.length})</h4>
                   <div className="review-grid">
-                    <div><span>Designation</span><strong>{latestExistingRecord?.designation || "—"}</strong></div>
-                    <div><span>Employment Status</span><strong>{latestExistingRecord?.status || "—"}</strong></div>
-                    <div><span>Salary</span><strong>{latestExistingRecord?.salary ?? "—"}</strong></div>
-                    <div><span>Step</span><strong>{selectedExisting.employee.step ?? "—"}</strong></div>
+                    <div>
+                      <span>Actual Original Appointment</span>
+                      <strong>
+                        {(() => {
+                          const oa = formData.historicalRecords.find((r) => r.isOriginalAppointment);
+                          return oa ? `${oa.dateFrom || "—"} · ${oa.designation || "—"}` : "—";
+                        })()}
+                      </strong>
+                    </div>
+                    <div><span>Records</span><strong>{formData.historicalRecords.map((r) => r.dateFrom || "undated").join(" → ")}</strong></div>
                   </div>
-                  <h4 className="form-subheading">Latest Valid Service Record</h4>
+                  <h4 className="form-subheading">Current Employment (derived from latest encoded record)</h4>
                   <div className="review-grid">
-                    <div><span>Date From</span><strong>{latestExistingRecord?.date_from || "—"}</strong></div>
-                    <div><span>Service Record ID</span><strong>{latestExistingRecord?.service_record_id || "—"}</strong></div>
+                    <div><span>Designation</span><strong>{latestHistoricalRecord?.designation || "—"}</strong></div>
+                    <div><span>Date From</span><strong>{latestHistoricalRecord?.date_from || "—"}</strong></div>
+                    <div><span>Salary</span><strong>{latestHistoricalRecord?.salary || "—"}</strong></div>
+                    <div><span>Office / Station</span><strong>{latestHistoricalRecord?.station_name || "—"}</strong></div>
                   </div>
                   <h4 className="form-subheading">Plantilla Assignment</h4>
                   <div className="review-grid">
-                    <div><span>Item</span><strong>{selectedExisting.employee.plantilla_item_no || "—"}</strong></div>
-                    <div><span>Position</span><strong>{selectedExisting.employee.position_title || "—"}</strong></div>
+                    <div><span>Item</span><strong>{selectedItem?.item_number || "—"}</strong></div>
+                    <div><span>Position</span><strong>{selectedItem?.position_title || "—"}</strong></div>
                   </div>
-                  <p className="registration-note">
-                    No new Original Appointment or Service Record will be created.
+                  <p className="registration-note review-notice">
+                    No new Original Appointment will be created — the flagged record above is the actual
+                    Original Appointment encoded from the employee&apos;s documents.
                   </p>
                 </>
               ) : (
