@@ -642,6 +642,7 @@ export default function ContractServiceAddForm({
                   value={formData.date_of_birth}
                   onChange={handleChange}
                   error={fieldErrors.date_of_birth}
+                  showClearIcon
                 />
               </div>
 

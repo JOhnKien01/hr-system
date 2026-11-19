@@ -19,6 +19,55 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-19 - Employee and COS/JO toolbars and stats render uppercase
+
+- **Module:** frontend - `src/styles/components/EmployeeToolbar.css`, `src/styles/components/ContractServiceToolbar.css`, `src/styles/pages/Employees.css`, `src/styles/pages/ContractofService.css`; test - `tests/toolbarStatsUppercase.test.mjs`.
+- **Summary:** scoped `text-transform: uppercase` on both lists' toolbar buttons, active-filter chips, advanced-filter labels/buttons, and every dropdown trigger and option in those toolbars. Both stats rows (including the sort dropdown) are uppercase through a row-level rule. Search inputs and other pages' dropdowns are untouched — no JS, filter values or API behavior changed.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 411/411 (3 new tests); `npm run build` succeeds.
+
+## 2026-11-19 - Date of Birth date fits beside the clear icon
+
+- **Module:** frontend - `src/styles/components/DatePicker.css`; test - `tests/datePickerDateFit.test.mjs`.
+- **Summary:** added a scoped `:has(.date-picker-icon[aria-label="Clear date"])` rule that renders the value at 13px with -0.2px letter spacing in fields showing the X icon, so a full uppercase date (e.g. SEPTEMBER 30, 1998) fits the half-width input without clipping. Icon padding, input height/radius, floating label, format and clear behavior are unchanged; other date pickers are untouched. No truncation or `overflow: hidden` added.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 408/408 (2 new tests); `npm run build` succeeds.
+
+## 2026-11-19 - Date of Birth trailing icon becomes a clear button
+
+- **Module:** frontend - `src/components/DatePicker.jsx`, `src/components/Addform.jsx`, `src/components/ContractServiceAddForm.jsx`, `src/components/PersonalInfoForm.jsx`; test - `tests/datePickerIconSwap.test.mjs`.
+- **Summary:** added an opt-in `showClearIcon` prop to `DatePicker`. When on and the displayed date is non-empty, the trailing slot renders the existing X clear control instead of the calendar icon; the old side clear button is suppressed so only one icon shows. Clearing reuses `clearDate()` (which emits an empty value to the parent) and the calendar icon returns. Enabled only on the three Date of Birth pickers; all other date pickers keep their current icons. No CSS, popup, formatting, or selection-logic changes.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 406/406 (4 new tests); `npm run build` succeeds.
+
+## 2026-11-19 - Selected date text is explicit pure white
+
+- **Module:** frontend - `src/styles/components/DatePicker.css`; test - `tests/datePickerColors.test.mjs`.
+- **Summary:** `.date-picker-roller button.selected` now sets `color: #FFFFFF` instead of the `var(--on-accent)` token, and an explicit `:hover`/`:focus`/`:active` rule keeps it white if a theme adds a competing hover rule. Dimensions and the 13px mobile `font-size` stay on the base `.selected` rule so the state rule cannot override layout. Blue highlight, unselected black text and all picker logic are unchanged.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 402/402 (assertion updated); `npm run build` succeeds.
+
+## 2026-11-19 - Date picker roller colors and hover corrected
+
+- **Module:** frontend - `src/styles/components/DatePicker.css`; test - `tests/datePickerColors.test.mjs`.
+- **Summary:** unselected Month/Day/Year roller values now use `var(--text-black)` instead of the gray `--text-secondary`; the `opacity: 0.95` fade and the `:not(.selected):hover` blue recolor were removed. The blue centre highlight, its border radius/dimensions and the selected value's `var(--on-accent)` white text are untouched. No JS or layout changes — scrolling, arrows and buttons are unaffected.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 402/402 (3 new tests); `npm run build` succeeds.
+
+## 2026-11-19 - Date picker text standardized to uppercase
+
+- **Module:** frontend - `src/styles/components/DatePicker.css`; test - `tests/datePickerUppercase.test.mjs`.
+- **Summary:** the custom `DatePicker` now renders its selected date, month names and Today/Cancel/Done buttons in uppercase through display-level `text-transform` on `.date-picker-input`, `.date-picker-roller button` and the three action buttons. Stored values stay `YYYY-MM-DD`; parsing, validation and payloads are untouched. Field labels and placeholders keep their own styling.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 399/399 (3 new tests); `npm run build` succeeds.
+
+## 2026-11-19 - Fix COS/JO Back losing the active tab
+
+- **Module:** frontend - `src/pages/ContractServiceProfile.jsx`; test - `tests/cosProfileBackNavigation.test.mjs`.
+- **Summary:** Back passed the list-state object as the whole destination state (`{ state: listState }`), but Archive, Trash Bin and the COS list all restore from `location.state.listState`. The nested key was missing, so `restored` was empty and the pages fell back to the default Plantilla tab. Back now passes `{ state: { listState } }`, restoring the COS/JO tab, search, filters and sort on return. Direct links/refresh still use the `?from=`/list fallback. Plantilla navigation is untouched.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 396/396 (1 new regression test); `npm run build` succeeds.
+
 ## 2026-11-18 - COS/JO profile Back returns to the originating section
 
 - **Module:** frontend - `src/components/ContractofServiceTable.jsx`, `src/pages/ContractServiceProfile.jsx`, `src/components/ContractServiceProfileHeader.jsx`, `src/pages/ContractofService.jsx`, `src/pages/Archive.jsx`, `src/pages/TrashBin.jsx`; test - `tests/cosProfileBackNavigation.test.mjs`.

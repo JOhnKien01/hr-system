@@ -172,6 +172,9 @@ export default function DatePicker({
     // auto-fills the default date the moment it is opened, so a blank value
     // (e.g. "Present" for an open service record) is unreachable.
     allowClear = false,
+    // Date of Birth fields swap the trailing calendar for a clear icon once
+    // a value is present. Other date pickers keep their existing icons.
+    showClearIcon = false,
     showErrorTooltip = true,
 }) {
     const inputId = useId();
@@ -881,30 +884,46 @@ useEffect(() => {
                     </label>
                 )}
 
-                <button
-                    type="button"
-                    className="date-picker-icon"
-                    onClick={() => {
-                        if (isOpen) {
-                            closePicker();
-                        } else {
-                            const opened = openPicker();
-                            if (
-                                opened &&
-                                !inputValue &&
-                                !allowClear &&
-                                !userClearedDateRef.current
-                            ) {
-                                handleSelectDefault();
+                {showClearIcon && inputValue ? (
+                    <button
+                        type="button"
+                        className="date-picker-icon"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            clearDate();
+                        }}
+                        aria-label="Clear date"
+                        title="Clear date"
+                    >
+                        <X size={18} />
+                    </button>
+                ) : (
+                    <button
+                        type="button"
+                        className="date-picker-icon"
+                        onClick={() => {
+                            if (isOpen) {
+                                closePicker();
+                            } else {
+                                const opened = openPicker();
+                                if (
+                                    opened &&
+                                    !inputValue &&
+                                    !allowClear &&
+                                    !userClearedDateRef.current
+                                ) {
+                                    handleSelectDefault();
+                                }
                             }
-                        }
-                    }}
-                    aria-label="Open date picker"
-                >
-                    <CalendarDays size={18} />
-                </button>
+                        }}
+                        aria-label="Open date picker"
+                    >
+                        <CalendarDays size={18} />
+                    </button>
+                )}
 
-                {allowClear && inputValue && (
+                {allowClear && !showClearIcon && inputValue && (
                     <button
                         type="button"
                         className="date-picker-clear"

@@ -26,6 +26,8 @@
 ========================================================= */
 
 .date-picker-input {
+  text-transform: uppercase;
+
   width: 100%;
   height: 56px;
 
@@ -68,6 +70,14 @@
 
 .date-picker-input::placeholder {
   color: var(--input-placeholder);
+}
+
+/* Date of Birth swaps its trailing icon for an X. The date keeps the icon's
+   reserved padding; a slightly smaller, tighter uppercase value fits the
+   half-width field without truncation. Other date pickers are untouched. */
+.date-picker-field:has(.date-picker-icon[aria-label="Clear date"]) .date-picker-input {
+  font-size: 13px;
+  letter-spacing: -0.2px;
 }
 
 /* =========================================================
@@ -288,6 +298,8 @@
 ========================================================= */
 
 .date-picker-today {
+  text-transform: uppercase;
+
   flex-shrink: 0;
 
   padding: 7px 13px;
@@ -507,6 +519,8 @@
 ========================================================= */
 
 .date-picker-roller button {
+  text-transform: uppercase;
+
   position: relative;
 
   z-index: 1;
@@ -522,7 +536,7 @@
 
   background: transparent;
 
-  color: var(--text-secondary);
+  color: var(--text-black);
 
   font-family: var(--font-family-base);
 
@@ -546,23 +560,21 @@
 .date-picker-roller button.selected {
   height: 36px;
 
-  color: var(--on-accent);
+  color: #FFFFFF;
 
   font-size: 14px;
   font-weight: 700;
 }
 
-/* =========================================================
-   OUTER VALUES
-========================================================= */
-
-.date-picker-roller button:not(.selected) {
-  opacity: 0.95;
+/* Explicit states keep the selected text white if a theme adds hover rules. */
+.date-picker-roller button.selected:hover,
+.date-picker-roller button.selected:focus,
+.date-picker-roller button.selected:active {
+  color: #FFFFFF;
 }
 
-.date-picker-roller button:not(.selected):hover {
-  color: var(--primary-color);
-}
+/* Roller values have no fade or hover state. The centre highlight is the
+   only selection indicator, so hovering never recolours a value. */
 
 /* =========================================================
    ACTIONS
@@ -590,6 +602,8 @@
 ========================================================= */
 
 .date-picker-cancel {
+  text-transform: uppercase;
+
   min-width: 82px;
 
   padding: 8px 17px;
@@ -628,6 +642,8 @@
 ========================================================= */
 
 .date-picker-done {
+  text-transform: uppercase;
+
   min-width: 82px;
 
   padding: 8px 17px;
