@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
+  Clock,
   Eye,
   EyeOff,
   Loader,
@@ -24,6 +25,7 @@ import {
   validateSecurityPasscodeConfirmation,
   formatLockoutCountdown,
 } from "../utils/securityPasscode";
+import { createSubmitLock } from "../utils/submitLock";
 
 import dotrLogo from "../assets/Dotr_logo.png";
 
@@ -464,6 +466,7 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
+  const [rateLimited, setRateLimited] = useState(false);
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   // Forgotten-passcode recovery: the account password proves identity, then a
   // new passcode replaces the old one. No email link — the session already
@@ -482,10 +485,22 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
   // comes from the server (context), never from this timer.
   const [now, setNow] = useState(() => Date.now());
   const inputRef = useRef(null);
+  const submitLock = useRef(createSubmitLock()).current;
+  const refocusAfterAttemptRef = useRef(false);
 
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  // Focus after React has re-enabled the input. A direct focus in the async
+  // submit handler would hit a still-disabled box.
+  useEffect(() => {
+    if (!checking && refocusAfterAttemptRef.current) {
+      refocusAfterAttemptRef.current = false;
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [checking]);
 
   const untilMs = lockoutUntil ? new Date(lockoutUntil).getTime() : 0;
   const locked = untilMs > now;
@@ -558,32 +573,44 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
     // On success the gate unmounts this screen.
   };
 
-  const handleSubmit = async (event) => {
+  // The button and PIN auto-submit share this one path: same lockout check,
+  // same synchronous submit lock, same API call, same feedback.
+  const submitCode = async (code) => {
+    // A completed PIN and a fast click can arrive in the same tick, before
+    // React re-renders the disabled controls. The lock decides synchronously.
+    if (locked || !code || !submitLock.start()) return;
+    setChecking(true);
+    setError("");
+    setRateLimited(false);
+    try {
+      const result = await unlock(code);
+      if (!result.ok) {
+        setRateLimited(Boolean(result.rateLimited));
+        if (!result.locked) {
+          setError(result.message || "Incorrect Security Passcode. Please try again.");
+        }
+        // Clearing local input never touches the server's attempt counters.
+        if (passcodeType === "pin") setValue("");
+        refocusAfterAttemptRef.current = true;
+        setChecking(false);
+      }
+      // On success the gate unmounts this screen and renders the previous page.
+    } finally {
+      submitLock.finish();
+    }
+  };
+
+  const handleSubmit = (event) => {
     event.preventDefault();
-    // Locked (or already verifying): Enter/click/speed-clicks must never
-    // reach the server — the backend rejects these without counting an
-    // attempt, and the controls stay disabled regardless.
-    if (checking || locked) return;
     if (!value) {
       setError("Enter your Security Passcode.");
       return;
     }
+    submitCode(value);
+  };
 
-    setChecking(true);
-    setError("");
-    const result = await unlock(value);
-    if (!result.ok) {
-      if (!result.locked) {
-        setError(result.message || "Incorrect Security Passcode. Please try again.");
-      }
-      setChecking(false);
-      if (!result.locked) {
-        inputRef.current?.focus();
-        inputRef.current?.select();
-      }
-      return;
-    }
-    // The gate unmounts this screen and renders the previous page.
+  const handlePinComplete = (code) => {
+    if (passcodeType === "pin") submitCode(code);
   };
 
   return (
@@ -607,6 +634,8 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
                 setValue(nextValue);
                 setError("");
               }}
+              onComplete={handlePinComplete}
+              inputRef={inputRef}
               disabled={checking || locked}
               autoFocus
             />
@@ -642,7 +671,12 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
           </button>
 
           <div className="security-passcode-alert-slot" aria-live="polite">
-            {locked ? (
+            {rateLimited ? (
+              <p className="security-passcode-alert security-passcode-alert-rate" role="status">
+                <Clock size={15} aria-hidden="true" />
+                <span>{error}</span>
+              </p>
+            ) : locked ? (
               <p className="security-passcode-alert" role="alert">
                 <AlertCircle size={15} aria-hidden="true" />
                 <span>{`Too many incorrect attempts. This account is temporarily locked; try again in ${formatLockoutCountdown(remainingSeconds)}.`}</span>

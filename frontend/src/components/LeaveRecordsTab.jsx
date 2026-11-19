@@ -14,6 +14,7 @@ import LeaveChangeHistory from "./LeaveChangeHistory";
 import SelectDropdown from "./SelectDropdown";
 import LoadStateMessage from "./LoadStateMessage";
 import { showError, showSuccess } from "../utils/toast";
+import { useRegisterRefresh } from "../contexts/RefreshContext";
 import "../styles/components/LeaveRecords.css";
 
 export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
@@ -51,6 +52,9 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- ledger fetch for the active employee/year
     loadLedger(employeeId, selectedYear);
   }, [employeeId, selectedYear, refresh, loadLedger]);
+
+  // A leave event for the currently open employee re-runs this loader only.
+  useRegisterRefresh("leave", useCallback(() => setRefresh((n) => n + 1), []));
 
   // Data from the previously opened employee must never be shown while the
   // new employee's ledger is loading.
