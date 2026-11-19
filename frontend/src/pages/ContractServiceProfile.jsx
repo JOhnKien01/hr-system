@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { ArrowLeft, Award, Check, Ellipsis, History, Pencil, Trash2, User, X } from "lucide-react";
 
@@ -24,7 +24,7 @@ import ExportPreviewModal from "../components/ExportPreviewModal";
 import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, normalizeTin } from "../utils/tin";
 import { normalizeMobileNumber, formatMobileDisplay } from "../utils/validation";
-import { toUpperName, upperNameValue, upperNameFields } from "../utils/nameFormat";
+import { toUpperName, upperNameValue, upperTextFields } from "../utils/nameFormat";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
   contractExportRecord,
@@ -141,9 +141,40 @@ function formatMobileNumber(value) {
   return `+63 ${subscriber.slice(0, 3)} ${subscriber.slice(3, 6)} ${subscriber.slice(6, 10)}`;
 }
 
+// Only these destinations are trusted from navigation state — a direct link
+// or a stale/foreign state must never redirect somewhere unexpected.
+const isCosReturnRoute = (route) =>
+  typeof route === "string" &&
+  (route === "/archive" ||
+    route === "/trash-bin" ||
+    route === "/contract-of-service" ||
+    route.startsWith("/contract-of-service?"));
+
 export default function ContractServiceProfile() {
   const navigate = useNavigate();
   const { employeeId } = useParams();
+  const location = useLocation();
+
+  // Back returns to the section the profile was opened from. State wins;
+  // ?from= (already used by the sidebar) is the next best hint; the COS list
+  // is the safe fallback for a direct link or a refresh (state is lost then).
+  const fromQuery = new URLSearchParams(location.search).get("from");
+  const fallbackReturnTo =
+    fromQuery === "archive"
+      ? "/archive"
+      : fromQuery === "trash-bin"
+        ? "/trash-bin"
+        : "/contract-of-service";
+  const stateReturnTo = location.state?.returnTo;
+  const returnTo = isCosReturnRoute(stateReturnTo) ? stateReturnTo : fallbackReturnTo;
+  const listState = location.state?.listState || null;
+  const backLabel =
+    returnTo === "/archive"
+      ? "Back to Archive"
+      : returnTo === "/trash-bin"
+        ? "Back to Trash Bin"
+        : "Back to Contract of Service";
+  const goBack = () => navigate(returnTo, listState ? { state: listState } : undefined);
 
   /*
   =========================================================
@@ -785,7 +816,7 @@ export default function ContractServiceProfile() {
         };
       }
 
-      await updateContractEmployee(employeeId, buildContractPayload(upperNameFields(overrides)));
+      await updateContractEmployee(employeeId, buildContractPayload(upperTextFields(overrides)));
       saved = true;
 
       const refreshed = await getContractEmployeeById(employeeId);
@@ -890,7 +921,7 @@ export default function ContractServiceProfile() {
             // stored in the canonical form (digits only).
             { [field]: field === "tin_id" ? normalizeTin(fieldDraft) : fieldDraft };
 
-      await updateContractEmployee(employeeId, upperNameFields(editedValues));
+      await updateContractEmployee(employeeId, upperTextFields(editedValues));
       saved = true;
 
       // Re-fetch so the UI shows the stored (cleaned) values.
@@ -1246,7 +1277,8 @@ export default function ContractServiceProfile() {
           onManageContract={() => {}}
           onArchive={() => {}}
           onDelete={() => {}}
-          onBack={() => navigate("/contract-of-service")}
+          onBack={goBack}
+          backLabel={backLabel}
         />
 
         <ProfileTabs
@@ -1271,10 +1303,10 @@ export default function ContractServiceProfile() {
         <button
           type="button"
           className="profile-back-button"
-          onClick={() => navigate("/contract-of-service")}
+          onClick={goBack}
         >
           <ArrowLeft size={22} />
-          Back to Contract of Service
+          {backLabel}
         </button>
 
         <LoadStateMessage
@@ -1337,7 +1369,8 @@ export default function ContractServiceProfile() {
           onManageContract={() => setShowManageContract(true)}
           onArchive={handleArchive}
           onDelete={handleDelete}
-          onBack={() => navigate("/contract-of-service")}
+          onBack={goBack}
+          backLabel={backLabel}
         />
 
         {/* =================================================
@@ -1517,7 +1550,7 @@ export default function ContractServiceProfile() {
               ) : (
                 <>
                   <EditableRow readOnly label="Email" hideActions active={isBoxEditing("contact")} saving={savingBox}>
-                    {displayValue("email")}
+                    <span className="plain-case">{displayValue("email")}</span>
                   </EditableRow>
 
                   <EditableRow readOnly label="Phone Number" hideActions active={isBoxEditing("contact")} saving={savingBox}>

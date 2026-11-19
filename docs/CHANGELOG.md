@@ -19,6 +19,49 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-18 - COS/JO profile Back returns to the originating section
+
+- **Module:** frontend - `src/components/ContractofServiceTable.jsx`, `src/pages/ContractServiceProfile.jsx`, `src/components/ContractServiceProfileHeader.jsx`, `src/pages/ContractofService.jsx`, `src/pages/Archive.jsx`, `src/pages/TrashBin.jsx`; test - `tests/cosProfileBackNavigation.test.mjs`.
+- **Summary:** the COS table now puts `returnTo` (`/archive`, `/trash-bin`, or `/contract-of-service` plus the live query string) and the list's `listState` into navigation state when opening a profile. The profile reads `location.state.returnTo` (validated against known routes), falls back to `?from=` and finally `/contract-of-service`, and uses it for the loading, error and main Back buttons; the header label matches the destination. Returning navigates with the saved list state so the originating tab, search, filters and sort are restored. Plantilla navigation is untouched.
+- **Database changes:** none. **Breaking changes:** none - direct links/refresh still work via the `?from=`/list fallback.
+- **Checks:** `npm test` 395/395 (5 new navigation tests); `npm run build` succeeds.
+- **Residual limit:** "Load more" visible count is not persisted (the list's own effect resets it on fetch); it is not part of the carried state.
+
+## 2026-11-18 - Plantilla list column spacing tuned for sex and status
+
+- **Module:** frontend - `src/styles/pages/Employees.css`; test - `tests/employeeTableLayout.test.mjs`.
+- **Summary:** active Plantilla list columns were briefly rebalanced (Sex 50→60px, Status 60→74px, Operating Unit 118→108px, Place of Assignment 130→116px) but the width change was reverted in the working tree; the active list is back to 118/130/50/60px for Operating Unit / Place / Sex / Status and the layout test expects those values again. Archive/Trash variants were never changed.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 390/390; `npm run build` succeeds.
+
+## 2026-11-18 - Employee table header labels centered
+
+- **Module:** frontend - `src/styles/components/Sorting.css` (`.employee-th-content`).
+- **Summary:** the shared header-label wrapper used by both the Plantilla and COS/JO tables is now a full-width flex box with `justify-content: center`, so `.employee-th-label` sits centered in its column. Sorting, column widths, padding and header styling are unchanged.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 390/390; `npm run build` succeeds.
+
+## 2026-11-18 - Plantilla and COS/JO table data renders uppercase
+
+- **Module:** frontend - `src/styles/pages/Employees.css`, `src/styles/components/ContractServiceTable.css`; test - `tests/employeeTableUppercase.test.mjs`.
+- **Summary:** display-level `text-transform: uppercase` now applies to every employee data cell in both tables (names, item numbers, positions, units, assignments, sex, status/contract badges, dates), so legacy mixed-case rows match newly added/edited ones. Selection cells, action cells, sort headers, empty states and the "Not specified" placeholder opt out. Sorting, searching, filtering, pagination and selection are untouched because the underlying strings are unchanged; badge colors and table layout are unchanged.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 390/390 (3 new table tests); `npm run build` succeeds.
+
+## 2026-11-18 - Profile info labels and values are black on both profile pages
+
+- **Module:** frontend - `src/styles/global.css`, `src/styles/components/InfoRow.css`; test - `tests/profileInfoTextColor.test.mjs`.
+- **Summary:** added a semantic `--text-black: #000000` token to the global TEXT palette and applied it to `.info-label` and `.info-value` scoped to `.employee-profile`, so the Plantilla and COS/JO profile info cards render labels and data values in pure black. Existing font sizes, weights, uppercase display, placeholders and email opt-outs are unchanged; other pages using InfoRow are untouched.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 387/387; `npm run build` succeeds.
+
+## 2026-11-18 - Employee and COS/JO information standardized to uppercase
+
+- **Module:** frontend - `src/utils/nameFormat.js`, `src/components/Addform.jsx`, `src/components/ContractServiceAddForm.jsx`, `src/components/PersonalInfoForm.jsx`, `src/components/SexRadio.jsx`, `src/pages/EmployeeProfile.jsx`, `src/pages/ContractServiceProfile.jsx`, `src/styles/components/InfoRow.css`, `src/styles/pages/EmployeeProfile.css`; test - `tests/employeeUppercase.test.mjs`.
+- **Summary:** free-text employee data (names, birthplace, eligibility, position, residential address) is uppercased in Add/Edit input handlers, draft restore and save payloads through `upperTextValue`/`upperTextFields`. Dropdown labels (civil status, citizenship, sex, employment status, plantilla items) display uppercase via `upperOptions`; option **values** and enum selections (`Female`/`Married`/`Filipino`, `Job Order`/`Contract of Service`) stay canonical so backend validation and IDs are untouched. Profile cards and header data lines render uppercase through scoped CSS on `.employee-profile .info-value` and the two header modifiers; "Not specified" placeholders and email values opt out. No migration — mixed-case stored rows render uppercase.
+- **Database changes:** none. **Breaking changes:** none - enum values sent to the API keep their original casing.
+- **Checks:** `npm test` 386/386 (7 new uppercase tests); `npm run build` succeeds.
+
 ## 2026-11-18 - Last Name badge and underline are blue on both profile headers
 
 - **Module:** frontend - `src/components/ProfileHeader.jsx`, `src/components/ContractServiceProfileHeader.jsx`, `src/styles/pages/EmployeeProfile.css`; test - `tests/profileNameUnderline.test.mjs`.

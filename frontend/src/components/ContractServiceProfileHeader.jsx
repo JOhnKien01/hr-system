@@ -27,6 +27,7 @@ export default function ContractServiceProfileHeader({
   onArchive,
   onDelete,
   onBack,
+  backLabel = "Back to Contract of Service",
   // Archived/trashed contract records only offer read-only actions.
   historical = false,
 }) {
@@ -47,7 +48,7 @@ export default function ContractServiceProfileHeader({
         >
           <FolderOpen size={15} />
           <ArrowLeft size={14} />
-          <span>Back to Contract of Service</span>
+          <span>{backLabel}</span>
         </button>
       )}
 

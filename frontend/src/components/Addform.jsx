@@ -24,7 +24,13 @@ import {
 } from "../utils/validation";
 import { showSuccess } from "../utils/toast";
 import { formatTinInput } from "../utils/tin";
-import { toUpperName, upperNameValue, upperNameFields } from "../utils/nameFormat";
+import {
+  toUpperName,
+  toUpperText,
+  upperOptions,
+  upperTextFields,
+  upperTextValue,
+} from "../utils/nameFormat";
 
 // PH-specific phone field: shows a fixed "+63" prefix and only accepts the
 // 10-digit subscriber number after it (starts with 9, e.g. 9171234567).
@@ -158,7 +164,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     formKey: "employee-add",
     loadDraftData: () => formDataRef.current,
     applyDraftData: (data) => {
-      formDataRef.current = { ...initialFormData, ...upperNameFields(data) };
+      formDataRef.current = { ...initialFormData, ...upperTextFields(data) };
       setFormData(formDataRef.current);
       if (data.maidenLastName || data.maidenFirstName || data.maidenMiddleName) {
         setMaidenExpanded(true);
@@ -205,7 +211,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
   const handleChange = (e) => {
     const { name } = e.target;
-    const value = upperNameValue(name, e.target.value);
+    const value = upperTextValue(name, e.target.value);
     let next = { ...formDataRef.current, [name]: value };
     // Maiden First Name inherits the current First Name unless the user
     // has manually overridden it.
@@ -556,13 +562,13 @@ const today = formatToday();
                 value={formData.civilStatus}
                 onSelect={handleComboSelect}
                 error={fieldErrors.civilStatus}
-                options={[
+                options={upperOptions([
                   { value: "Single", label: "Single" },
                   { value: "Married", label: "Married" },
                   { value: "Widowed", label: "Widowed" },
                   { value: "Separated", label: "Separated" },
                   { value: "Divorced", label: "Divorced" },
-                ]}
+                ])}
               />
               <ComboField
                 label="Citizenship"
@@ -570,11 +576,11 @@ const today = formatToday();
                 value={formData.citizenship}
                 onSelect={handleComboSelect}
                 error={fieldErrors.citizenship}
-                options={[
+                options={upperOptions([
                   { value: "Filipino", label: "Filipino" },
                   { value: "Dual Citizenship", label: "Dual Citizenship" },
                   { value: "Foreign National", label: "Foreign National" },
-                ]}
+                ])}
               />
             </div>
   
@@ -665,10 +671,10 @@ const today = formatToday();
                 onSelect={handleComboSelect}
                 error={fieldErrors.employmentStatusId}
                 wrapperStyle={{ flex: "0 1 260px" }}
-                options={dropdowns.employmentStatuses.map((s) => ({
+                options={upperOptions(dropdowns.employmentStatuses.map((s) => ({
                   value: s.employment_status_id,
                   label: s.employment_status_name,
-                }))}
+                })))}
               />
             </div>
           </section>
@@ -686,10 +692,10 @@ const today = formatToday();
                 value={formData.plantillaId}
                 onSelect={handlePlantillaSelect}
                 error={fieldErrors.plantillaId}
-                options={(dropdowns.vacantPlantillaItems || []).map((v) => ({
+                options={upperOptions((dropdowns.vacantPlantillaItems || []).map((v) => ({
                   value: v.plantilla_id,
                   label: `${v.office_code}-${v.position_code}-${v.item_number}-${v.plantilla_year}`,
-                }))}
+                })))}
               />
             </div>
 
@@ -697,7 +703,7 @@ const today = formatToday();
               <Field
                 label="Position Title"
                 name="positionTitle"
-                value={selectedItem ? ` ${selectedItem.position_title}` : ""}
+                value={selectedItem ? ` ${toUpperText(selectedItem.position_title)}` : ""}
                 readOnly
                 disabled
               />
@@ -729,7 +735,7 @@ const today = formatToday();
               <Field
                 label="Area Type"
                 name="areaTypeDisplay"
-                value={selectedItem?.area_type_name ?? ""}
+                value={toUpperText(selectedItem?.area_type_name) ?? ""}
                 readOnly
                 disabled
               />
@@ -738,7 +744,7 @@ const today = formatToday();
               <Field
                 label="Position Level"
                 name="positionLevelDisplay"
-                value={selectedItem ? selectedItem.position_level_name : ""}
+                value={selectedItem ? toUpperText(selectedItem.position_level_name) : ""}
                 readOnly
                 disabled
               />
@@ -749,7 +755,7 @@ const today = formatToday();
               <Field
                 label="P/P/A Attribute"
                 name="ppaAttribution"
-                value={selectedItem?.p_pa_attribute ?? ""}
+                value={toUpperText(selectedItem?.p_pa_attribute) ?? ""}
                 readOnly
                 disabled
                 error={fieldErrors.ppaAttribution}
@@ -757,7 +763,7 @@ const today = formatToday();
               <Field
                 label="Operating Unit"
                 name="operatingUnit"
-                value={selectedItem?.operating_unit_name ?? ""}
+                value={toUpperText(selectedItem?.operating_unit_name) ?? ""}
                 readOnly
                 disabled
                 error={fieldErrors.operatingUnit}
@@ -767,7 +773,7 @@ const today = formatToday();
               <Field
                 label="Place of Assignment"
                 name="placeOfAssignmentId"
-                value={selectedItem?.plantilla_place_name ?? ""}
+                value={toUpperText(selectedItem?.plantilla_place_name) ?? ""}
                 readOnly
                 disabled
                 error={fieldErrors.placeOfAssignment}

@@ -37,7 +37,7 @@ import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serv
 import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
 import { normalizeMobileNumber, formatMobileDisplay } from "../utils/validation";
-import { toUpperName, upperNameFields } from "../utils/nameFormat";
+import { toUpperName, upperTextFields } from "../utils/nameFormat";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
   exportEmployeePersonalPDF,
@@ -917,7 +917,7 @@ const [promoting, setPromoting] = useState(false);
 
       // Backend PUT overwrites every column from the body, so send the
       // full record with the edited box's fields overridden.
-      const payload = upperNameFields({
+      const payload = upperTextFields({
         ...personalData,
         ...contactData,
         ...editedValues,
@@ -2044,7 +2044,7 @@ const [promoting, setPromoting] = useState(false);
               ) : (
                 <>
                   <EditableRow readOnly label="Email Address" hideActions active={isBoxEditing("contact")} saving={savingBox}>
-                    {employee.email}
+                    <span className="plain-case">{employee.email}</span>
                   </EditableRow>
 
                   <EditableRow readOnly label="Mobile Number" hideActions active={isBoxEditing("contact")} saving={savingBox}>

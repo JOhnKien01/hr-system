@@ -59,6 +59,22 @@
     word-break: break-word;
 }
 
+/* Employee + COS/JO profile cards show labels and values in black, with
+   stored data values uppercase. Placeholders and emails keep their casing. */
+.employee-profile .info-label,
+.employee-profile .info-value {
+    color: var(--text-black);
+}
+
+.employee-profile .info-value {
+    text-transform: uppercase;
+}
+
+.employee-profile .info-value .not-specified,
+.employee-profile .info-value .plain-case {
+    text-transform: none;
+}
+
 
 /* =========================================================
    INPUT

@@ -19,7 +19,12 @@ import {
 } from "../utils/contractValidation";
 import { mobileDigits, formatMobileSubscriber } from "../utils/validation";
 import { formatTinInput } from "../utils/tin";
-import { toUpperName, upperNameValue, upperNameFields } from "../utils/nameFormat";
+import {
+  toUpperName,
+  upperOptions,
+  upperTextFields,
+  upperTextValue,
+} from "../utils/nameFormat";
 import { showSuccess, showWarning } from "../utils/toast";
 import { createEmployee } from "../api/employeeApi";
 import "../styles/components/ContractServiceAddForm.css";
@@ -140,7 +145,7 @@ export default function ContractServiceAddForm({
     formKey: "contract-add",
     loadDraftData: () => formDataRef.current,
     applyDraftData: (data) => {
-      formDataRef.current = { ...initialContractFormData, ...upperNameFields(data) };
+      formDataRef.current = { ...initialContractFormData, ...upperTextFields(data) };
       setFormData(formDataRef.current);
       if (data.maiden_first_name || data.maiden_middle_name || data.maiden_last_name) {
         setMaidenExpanded(true);
@@ -173,7 +178,7 @@ export default function ContractServiceAddForm({
   // ============================================================
   const handleChange = (event) => {
     const { name } = event.target;
-    const value = upperNameValue(name, event.target.value);
+    const value = upperTextValue(name, event.target.value);
 
     let next = { ...formDataRef.current, [name]: value };
     if (name === "first_name" && !maidenFirstNameTouched) {
@@ -598,13 +603,13 @@ export default function ContractServiceAddForm({
                 value={formData.civil_status}
                 onSelect={handleComboSelect}
                 error={fieldErrors.civil_status}
-                options={[
+                options={upperOptions([
       { value: "Single", label: "Single" },
       { value: "Married", label: "Married" },
       { value: "Widowed", label: "Widowed" },
       { value: "Separated", label: "Separated" },
       { value: "Divorced", label: "Divorced" },
-    ]}
+    ])}
   />
 
   {/* CITIZENSHIP */}              <ComboField
@@ -613,11 +618,11 @@ export default function ContractServiceAddForm({
                 value={formData.citizenship}
                 onSelect={handleComboSelect}
                 error={fieldErrors.citizenship}
-                options={[
+                options={upperOptions([
       { value: "Filipino", label: "Filipino" },
       { value: "Dual Citizenship", label: "Dual Citizenship" },
       { value: "Foreign National", label: "Foreign National" },
-    ]}
+    ])}
   />
 
 </div>
@@ -777,10 +782,10 @@ export default function ContractServiceAddForm({
                 value={formData.employment_status_name}
                 onSelect={handleComboSelect}
                 error={fieldErrors.employment_status_name}
-                options={[
+                options={upperOptions([
                   { value: "Job Order", label: "Job Order" },
                   { value: "Contract of Service", label: "Contract of Service" },
-                ]}
+                ])}
               />
 
             </div>

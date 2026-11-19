@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { Plus, Trash2, Archive, FileClock } from "lucide-react";
 
@@ -100,6 +101,10 @@ function inTimeBucket(dateStr, bucket) {
 }
 
 export default function ContractOfService() {
+  const location = useLocation();
+  // Returning from a profile restores the prior filters instead of resetting them.
+  const restored = location.state?.listState || {};
+
   // ── DATA ──
   const [contracts, setContracts] = useState([]);
   const [dbTotalCount, setDbTotalCount] = useState(0);
@@ -379,27 +384,26 @@ export default function ContractOfService() {
   // SEARCH AND FILTERS
   // =======================================================
 
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [sex, setSex] = useState("");
+  const [search, setSearch] = useState(restored.search ?? "");
+  const [status, setStatus] = useState(restored.status ?? "");
+  const [sex, setSex] = useState(restored.sex ?? "");
 
   // "" = all contracts; otherwise one of EXPIRATION_FILTER (expiring today,
   // within 3 days, expired, not expiring soon). Applied together with every
   // other filter below.
-  const [expiration, setExpiration] = useState("");
+  const [expiration, setExpiration] = useState(restored.expiration ?? "");
 
   // "Date Added" filter (same as Plantilla page): sort + time buckets based
   // on the contract's engagement date.
-  const [dateAdded, setDateAdded] = useState([]);
+  const [dateAdded, setDateAdded] = useState(restored.dateAdded ?? []);
 
   // Today's Philippine calendar date, kept current while the page is open so
   // the expiration warnings roll over at midnight without a re-fetch.
   const today = usePhilippineToday();
 
-  const [sortConfig, setSortConfig] = useState({
-    key: null,
-    direction: "asc",
-  });
+  const [sortConfig, setSortConfig] = useState(
+    restored.sortConfig ?? { key: null, direction: "asc" },
+  );
 
   // Name sorting mirrors the Plantilla Employees page: the structured first
   // or last name is compared, and the direction button supplies A–Z / Z–A.
@@ -975,6 +979,7 @@ export default function ContractOfService() {
             hasMore={contracts.length < (dbTotalCount || contracts.length)}
             onLoadMore={loadMoreContracts}
             loadingMore={loadingMore}
+            listState={{ search, status, sex, expiration, dateAdded, sortConfig }}
           />
         )}
 
