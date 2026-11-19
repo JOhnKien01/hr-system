@@ -2,10 +2,11 @@
 //
 //   node scripts/resetPasscodeLockout.js <email>
 //
-// Clears security_passcode_failed_attempts and security_passcode_locked_until
-// so the unlock screen can be tested again without waiting out the 15-minute
-// lock. Touches only that user's lockout columns — the passcode hash, session
-// state, and every other record are left alone. This is a local CLI utility
+// Clears security_passcode_failed_attempts, security_passcode_locked_until and
+// the escalation history so the unlock screen can be tested again without
+// waiting out the 30-second-to-30-minute lockout. Touches only that user's
+// lockout columns — the passcode hash, session state, and every other record
+// are left alone. This is a local CLI utility
 // (requires database access); there is deliberately no HTTP endpoint for it.
 const { pool } = require('../config/db');
 
@@ -36,7 +37,12 @@ const email = process.argv[2]?.trim();
     );
 
     await pool.execute(
-      'UPDATE users SET security_passcode_failed_attempts = 0, security_passcode_locked_until = NULL WHERE id = ?',
+      `UPDATE users
+          SET security_passcode_failed_attempts = 0,
+              security_passcode_locked_until = NULL,
+              security_passcode_lock_level = 0,
+              security_passcode_last_lock_duration_seconds = NULL
+        WHERE id = ?`,
       [user.id]
     );
 

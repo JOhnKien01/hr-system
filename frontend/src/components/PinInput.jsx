@@ -90,6 +90,7 @@ export default function PinInput({
             <input
               key={index}
               ref={(el) => (inputsRef.current[index] = el)}
+              id={index === 0 ? id : undefined}
               type={visible || flashIndex === index ? "text" : "password"}
               inputMode="numeric"
               pattern="[0-9]*"

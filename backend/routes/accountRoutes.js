@@ -3,13 +3,20 @@
 // Account Settings endpoints that the frontend already calls
 // (frontend/src/api/accountApi.js and loginEmailApi.js):
 //
-//   POST /api/account/update-profile        profile fields + currentPassword
-//   POST /api/account/change-password       currentPassword + newPassword
-//   POST /api/account/request-email-change  newEmail  -> 202, verification sent
-//   GET  /api/account/confirm-email-change  ?token=... -> applies the change
+//   POST /api/account/update-profile         profile fields + currentPassword
+//   POST /api/account/request-password-otp    currentPassword -> email OTP sent
+//   POST /api/account/verify-password-otp     otp -> single-use authToken (consumes code)
+//   POST /api/account/change-password         currentPassword + authToken + newPassword
+//   POST /api/account/request-email-change    newEmail  -> 202, verification sent
+//   GET  /api/account/confirm-email-change    ?token=... -> applies the change
 //
 // The login email is an authentication identity, so it never travels through
-// update-profile — see docs/login-email-change-contract.md.
+// update-profile — see docs/login-email-change-contract.md. A password change
+// is a second-factor flow: the OTP is mailed to the account's own verified
+// address and is checked server-side in the same request that stores the new
+// hash. Verify consumes the code and returns a short-lived single-use token
+// bound to the session; the final change-password requires that token plus the
+// current password. The Security Passcode is not involved in this workflow.
 
 const express = require('express');
 const crypto = require('node:crypto');
@@ -19,7 +26,7 @@ const { pool } = require('../config/db');
 const { createLogger } = require('../utils/logger');
 const { logSystemEvent } = require('../utils/auditLogger');
 const { lanHost, refreshLanAddress } = require('../utils/appUrl');
-const { sendEmailChangeVerification } = require('../utils/mailer');
+const { sendEmailChangeVerification, sendPasswordChangeOtp } = require('../utils/mailer');
 const { destroyUserSessions } = require('../utils/sessionStore');
 const { resolveEffectivePicture } = require('../utils/avatar');
 const {
@@ -35,6 +42,63 @@ const router = express.Router();
 const log = createLogger('account');
 
 const EMAIL_CHANGE_TTL_MINUTES = 60;
+const PASSWORD_OTP_TTL_MINUTES = 5;
+const PASSWORD_AUTH_TTL_MINUTES = 5;
+const PASSWORD_OTP_RESEND_SECONDS = 60;
+const PASSWORD_OTP_MAX_ATTEMPTS = 5;
+const PASSWORD_OTP_LOCK_MINUTES = 15;
+const PASSWORD_OTP_MAX_PER_HOUR = 5;
+
+// A 6-digit code is trivially brute-forced from a plain SHA-256 digest, so both
+// verifiers are keyed HMACs using the same mandatory secret that signs sessions.
+// The auth token is also bound to the issuing session so a leaked token cannot
+// be replayed from another browser.
+const OTP_HASH_KEY = process.env.SESSION_SECRET;
+if (!OTP_HASH_KEY) {
+  throw new Error('SESSION_SECRET is required for password-change OTP hashing.');
+}
+function otpDigest(code) {
+  return crypto.createHmac('sha256', OTP_HASH_KEY).update(`pwotp:${code}`).digest('hex');
+}
+function authDigest(token, sessionId) {
+  return crypto.createHmac('sha256', OTP_HASH_KEY)
+    .update(`pwauth:${token}:${sessionId || ''}`)
+    .digest('hex');
+}
+function safeEqual(a, b) {
+  const left = Buffer.from(String(a || ''));
+  const right = Buffer.from(String(b || ''));
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
+
+// Per-user buckets: coworkers share one office IP, so a per-IP limiter would
+// either throttle the whole LAN or be useless. requireSession runs first, so
+// req.user.id is always available to key the bucket. The in-memory bucket is a
+// brake; the 5/hour generation budget and 60s cooldown live on the user row so
+// they survive restarts and multiple sessions.
+function makeUserLimiter(limit, message, windowMs = 15 * 60 * 1000) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: (req) => `user:${req.user?.id || 'unknown'}`,
+    message: { error: message },
+  });
+}
+const passwordOtpRequestLimiter = makeUserLimiter(
+  PASSWORD_OTP_MAX_PER_HOUR,
+  'Too many verification codes requested. Try again later.',
+  60 * 60 * 1000
+);
+const verifyPasswordOtpLimiter = makeUserLimiter(
+  10,
+  'Too many verification attempts. Try again later.'
+);
+const changePasswordLimiter = makeUserLimiter(
+  10,
+  'Too many password change attempts. Try again later.'
+);
 
 const emailChangeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -57,6 +121,62 @@ async function verifyCurrentPassword(req, res) {
     return false;
   }
   return true;
+}
+
+// The OTP always goes to the address on the authenticated user's own row —
+// never to an address supplied by the request body.
+async function passwordOtpUser(userId) {
+  const [rows] = await pool.execute(
+    `SELECT email, email_verified FROM users WHERE id = ?`,
+    [userId]
+  );
+  return rows[0];
+}
+
+// Shared by the verify step and the final change. The caller owns the
+// transaction. A *wrong* code commits only the attempt counter (and sets the
+// lock at the cap); a correct code is not consumed here — /verify consumes it
+// and issues a single-use token that /change-password then consumes.
+async function checkPasswordOtp(connection, userId, otp) {
+  const [rows] = await connection.execute(
+    `SELECT password_change_otp_hash, password_change_otp_attempts,
+            password_change_otp_locked_until > NOW() AS otp_locked,
+            (password_change_otp_expires_at > NOW()) AS otp_fresh
+       FROM users WHERE id = ? FOR UPDATE`,
+    [userId]
+  );
+  const otpRow = rows[0];
+  if (otpRow?.otp_locked) {
+    return { ok: false, status: 429, error: 'Too many incorrect codes. Try again later.' };
+  }
+  if (!otpRow?.password_change_otp_hash) {
+    return { ok: false, status: 400, error: 'Request a verification code first.' };
+  }
+  if (otpRow.password_change_otp_attempts >= PASSWORD_OTP_MAX_ATTEMPTS) {
+    return { ok: false, status: 429, error: 'Too many incorrect codes. Request a new one.' };
+  }
+  if (!otpRow.otp_fresh) {
+    return { ok: false, status: 400, error: 'Verification code expired. Request a new one.' };
+  }
+  if (!safeEqual(otpDigest(otp), otpRow.password_change_otp_hash)) {
+    const attempts = otpRow.password_change_otp_attempts + 1;
+    const lockSql = attempts >= PASSWORD_OTP_MAX_ATTEMPTS
+      ? `, password_change_otp_locked_until = DATE_ADD(NOW(), INTERVAL ${PASSWORD_OTP_LOCK_MINUTES} MINUTE)`
+      : '';
+    await connection.execute(
+      `UPDATE users SET password_change_otp_attempts = ?${lockSql} WHERE id = ?`,
+      [attempts, userId]
+    );
+    return {
+      ok: false,
+      status: attempts >= PASSWORD_OTP_MAX_ATTEMPTS ? 429 : 400,
+      error: attempts >= PASSWORD_OTP_MAX_ATTEMPTS
+        ? 'Too many incorrect codes. Try again later.'
+        : 'Incorrect verification code.',
+      increment: true,
+    };
+  }
+  return { ok: true };
 }
 
 router.post('/update-profile', requireSession, async (req, res, next) => {
@@ -129,7 +249,131 @@ router.put('/preferences', requireSession, async (req, res, next) => {
   }
 });
 
-router.post('/change-password', requireSession, async (req, res, next) => {
+// Step 1 of the password change: re-prove the account password, then email a
+// short-lived code to the address on the user's own row. It never accepts an
+// email from the client, so an attacker cannot redirect the second factor.
+router.post('/request-password-otp', requireSession, passwordOtpRequestLimiter, async (req, res, next) => {
+  try {
+    if (!(await verifyCurrentPassword(req, res))) return undefined;
+
+    const user = await passwordOtpUser(req.user.id);
+    if (!user?.email || user.email_verified !== 1) {
+      return res.status(403).json({
+        error: 'A verified email address is required to change your password.',
+      });
+    }
+
+    const raw = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    const hash = otpDigest(raw);
+    // Cooldown, 5/hour budget and invalidation of any previous challenge are
+    // all part of one conditional UPDATE, so parallel requests or extra browser
+    // sessions cannot each issue a live code. The counter is DB-backed, not an
+    // in-memory bucket that a server restart or a new session would reset.
+    const windowReset = `(password_change_otp_request_window_start IS NULL
+        OR password_change_otp_request_window_start < DATE_SUB(NOW(), INTERVAL 1 HOUR))`;
+    const [issued] = await pool.execute(
+      `UPDATE users
+          SET password_change_otp_hash = ?,
+              password_change_otp_expires_at = DATE_ADD(NOW(), INTERVAL ${PASSWORD_OTP_TTL_MINUTES} MINUTE),
+              password_change_otp_attempts = 0,
+              password_change_otp_locked_until = NULL,
+              password_change_otp_last_sent_at = NOW(),
+              password_change_auth_hash = NULL,
+              password_change_auth_expires_at = NULL,
+              password_change_otp_request_count = IF(${windowReset}, 1, password_change_otp_request_count + 1),
+              password_change_otp_request_window_start = IF(${windowReset}, NOW(), password_change_otp_request_window_start)
+        WHERE id = ?
+          AND (password_change_otp_last_sent_at IS NULL
+               OR password_change_otp_last_sent_at < DATE_SUB(NOW(), INTERVAL ${PASSWORD_OTP_RESEND_SECONDS} SECOND))
+          AND (${windowReset} OR password_change_otp_request_count < ${PASSWORD_OTP_MAX_PER_HOUR})`,
+      [hash, req.user.id]
+    );
+    if (!issued.affectedRows) {
+      const [state] = await pool.execute(
+        `SELECT (password_change_otp_last_sent_at > DATE_SUB(NOW(), INTERVAL ${PASSWORD_OTP_RESEND_SECONDS} SECOND)) AS cooling,
+                (NOT ${windowReset} AND password_change_otp_request_count >= ${PASSWORD_OTP_MAX_PER_HOUR}) AS budget_exhausted
+           FROM users WHERE id = ?`,
+        [req.user.id]
+      );
+      return res.status(429).json({
+        error: state[0]?.budget_exhausted
+          ? 'Too many verification codes requested. Try again later.'
+          : 'A verification code was just sent. Please wait before requesting another.',
+      });
+    }
+
+    const mailed = await sendPasswordChangeOtp({
+      to: user.email,
+      code: raw,
+      expiresInMinutes: PASSWORD_OTP_TTL_MINUTES,
+    });
+    if (!mailed.sent) {
+      // Do not leave a usable code behind when delivery failed.
+      await pool.execute(
+        `UPDATE users SET password_change_otp_hash = NULL, password_change_otp_expires_at = NULL,
+             password_change_auth_hash = NULL, password_change_auth_expires_at = NULL,
+             password_change_otp_last_sent_at = NULL
+          WHERE id = ?`,
+        [req.user.id]
+      );
+      return res.status(503).json({ error: 'Could not send the verification email. Try again later.' });
+    }
+
+    log.info('password_change_otp_sent', { id: req.user.id });
+    return res.json({
+      message: 'Verification code sent to your registered email.',
+      expiresInMinutes: PASSWORD_OTP_TTL_MINUTES,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Step 2: prove the emailed code works, then consume it in the same transaction
+// and issue a short-lived, single-use authorization token bound to this user and
+// session. The new-password form must present that token; the code itself cannot
+// be replayed and the token cannot be used from another browser.
+router.post('/verify-password-otp', requireSession, verifyPasswordOtpLimiter, async (req, res, next) => {
+  let connection;
+  try {
+    const otp = String(req.body?.otp || '').trim();
+    if (!/^\d{6}$/.test(otp)) {
+      return res.status(400).json({ error: 'Enter the 6-digit code sent to your email.' });
+    }
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const check = await checkPasswordOtp(connection, req.user.id, otp);
+    if (!check.ok) {
+      if (check.increment) await connection.commit(); else await connection.rollback();
+      return res.status(check.status).json({ error: check.error });
+    }
+    const authToken = crypto.randomBytes(32).toString('hex');
+    await connection.execute(
+      `UPDATE users
+          SET password_change_otp_hash = NULL, password_change_otp_expires_at = NULL,
+              password_change_otp_attempts = 0, password_change_otp_locked_until = NULL,
+              password_change_otp_last_sent_at = NULL,
+              password_change_auth_hash = ?,
+              password_change_auth_expires_at = DATE_ADD(NOW(), INTERVAL ${PASSWORD_AUTH_TTL_MINUTES} MINUTE)
+        WHERE id = ?`,
+      [authDigest(authToken, req.sessionID), req.user.id]
+    );
+    await connection.commit();
+    return res.json({
+      message: 'Verification code confirmed.',
+      authToken,
+      expiresInMinutes: PASSWORD_AUTH_TTL_MINUTES,
+    });
+  } catch (err) {
+    if (connection) await connection.rollback().catch(() => {});
+    return next(err);
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+router.post('/change-password', requireSession, changePasswordLimiter, async (req, res, next) => {
+  let connection;
   try {
     const newPassword = String(req.body?.newPassword || '');
     const reason = invalidPasswordReason(newPassword);
@@ -139,21 +383,53 @@ router.post('/change-password', requireSession, async (req, res, next) => {
       return res.status(400).json({ error: 'New password must be different.' });
     }
 
-    const hash = await bcrypt.hash(newPassword, 10);
-    await pool.execute(
-      'UPDATE users SET password_hash = ?, updated_at = NOW() WHERE id = ?',
-      [hash, req.user.id]
+    // The emailed code was consumed by /verify-password-otp. This endpoint
+    // accepts only the short-lived token that call issued, bound to this user
+    // and session; a client "verified" flag or a raw OTP is never enough.
+    const authToken = String(req.body?.authToken || '');
+    if (!/^[a-f0-9]{64}$/.test(authToken)) {
+      return res.status(400).json({ error: 'Verify the code sent to your email first.' });
+    }
+    const newHash = await bcrypt.hash(newPassword, 10);
+
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const [authRows] = await connection.execute(
+      `SELECT password_change_auth_hash,
+              (password_change_auth_expires_at > NOW()) AS auth_fresh
+         FROM users WHERE id = ? FOR UPDATE`,
+      [req.user.id]
     );
+    const auth = authRows[0];
+    if (!auth?.password_change_auth_hash || !auth.auth_fresh
+      || !safeEqual(authDigest(authToken, req.sessionID), auth.password_change_auth_hash)) {
+      await connection.rollback();
+      return res.status(400).json({ error: 'Verification expired. Request a new code.' });
+    }
+
+    // Row lock is still held: consume the token in the same transaction so a
+    // parallel replay cannot reuse it while this one is writing the hash.
+    await connection.execute(
+      `UPDATE users
+          SET password_hash = ?, password_change_auth_hash = NULL,
+              password_change_auth_expires_at = NULL, updated_at = NOW()
+        WHERE id = ?`,
+      [newHash, req.user.id]
+    );
+    await connection.commit();
 
     // A new password invalidates every session established with the old one.
     // The caller's own browser stays signed in; every other device must sign
     // in again (otherwise a stolen session survives the password change).
     const revoked = await destroyUserSessions(req.user.id, { exceptSessionId: req.sessionID });
 
-    log.info('password_changed', { id: req.user.id, sessionsRevoked: revoked });
+    log.info('password_changed', { id: req.user.id, otpVerified: true, sessionsRevoked: revoked });
     return res.json({ message: 'Password updated. Other devices have been signed out.' });
   } catch (err) {
+    if (connection) await connection.rollback().catch(() => {});
     return next(err);
+  } finally {
+    if (connection) connection.release();
   }
 });
 

@@ -235,20 +235,25 @@ export async function getServiceRecordSeparation(employeeId) {
 }
 
 // DELETE /employees/:id/service-record/separation — discard saved details
-export async function removeServiceRecordSeparation(employeeId) {
+// `passcode` is re-verified by the server before the details are removed.
+export async function removeServiceRecordSeparation(employeeId, passcode) {
   const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/separation`, {
     credentials: "include",
     method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ passcode }),
   });
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
 
 // PUT /employees/:id/service-record/:srId — update one service record entry
-export async function updateServiceRecord(employeeId, srId, recordData) {
+// `passcode` is re-verified by the server before the correction is written.
+export async function updateServiceRecord(employeeId, srId, recordData, passcode) {
   const payload = {
     ...recordData,
     salary: normalizeSalaryValue(recordData.salary),
+    passcode,
   };
   const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/${srId}`, { credentials: "include",
     method: "PUT",
@@ -323,11 +328,11 @@ export async function removeSuspension(employeeId, suspensionId, reason = "") {
 // POST /employees/:id/service-record/:srId/void — void one service record
 // entry. Records are never physically deleted; the reason and before/after
 // values are kept in the service_record_audit trail.
-export async function voidServiceRecord(employeeId, srId, reason) {
+export async function voidServiceRecord(employeeId, srId, reason, passcode) {
   const response = await apiFetch(`${API_URL}/employees/${employeeId}/service-record/${srId}/void`, { credentials: "include",
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reason }),
+    body: JSON.stringify({ reason, passcode }),
   });
   if (!response.ok) throw await extractError(response);
   return response.json();

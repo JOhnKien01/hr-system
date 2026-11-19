@@ -15,6 +15,8 @@ import NotSpecified from "../components/NotSpecified";
 import LoadStateMessage from "../components/LoadStateMessage";
 import PageLoader from "../components/PageLoader";
 import ConfirmDialog from "../components/ConfirmDialog";
+import ServiceRecordAuthDialog from "../components/ServiceRecordAuthDialog";
+import useServiceRecordAuth from "../hooks/useServiceRecordAuth";
 import HistoricalRecordBanner from "../components/HistoricalRecordBanner";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import CheckboxCheckIcon from "../components/CheckboxCheckIcon";
@@ -210,6 +212,10 @@ export default function ContractServiceProfile() {
   const [historyEditValues, setHistoryEditValues] = useState(null);
   const [savingHistory, setSavingHistory] = useState(false);
   const historyMenuRef = useRef(null);
+  // Contract-record writes require the Application Lock credentials first.
+  // The passcode is held only while a delete confirmation is pending.
+  const { authPrompt, requireAuth, finishAuth } = useServiceRecordAuth();
+  const historyPasscodeRef = useRef("");
 
   // "personal" | "history" | "certificates" — only the selected tab's
   // section is rendered; the fetched record itself is never touched.
@@ -360,11 +366,17 @@ export default function ContractServiceProfile() {
       return;
     }
 
+    const passcode = await requireAuth("save your changes to this contract record");
+    if (!passcode) return;
+
     setSavingHistory(true);
     try {
-      await updateContractServiceRecord(employeeId, editingHistoryId, {
-        separation_cause: remarks || null,
-      });
+      await updateContractServiceRecord(
+        employeeId,
+        editingHistoryId,
+        { separation_cause: remarks || null },
+        passcode,
+      );
       cancelHistoryEdit();
 
       // Re-read the list so the remark (Original / Renewed / Current) reflects
@@ -430,17 +442,17 @@ export default function ContractServiceProfile() {
   const confirmDeleteHistoryRow = async () => {
     if (!historyRowDeleteTarget || deletingHistory) return;
     const recordId = historyRowDeleteTarget.record_id;
-    await deleteHistoryRecords([recordId]);
+    await deleteHistoryRecords([recordId], historyPasscodeRef.current);
     setHistoryRowDeleteTarget(null);
   };
 
   const confirmDeleteHistory = async () => {
     if (selectedHistoryIds.length === 0 || deletingHistory) return;
-    await deleteHistoryRecords([...selectedHistoryIds]);
+    await deleteHistoryRecords([...selectedHistoryIds], historyPasscodeRef.current);
     setHistoryDeleteOpen(false);
   };
 
-  const deleteHistoryRecords = async (idsToDelete) => {
+  const deleteHistoryRecords = async (idsToDelete, passcode) => {
     setDeletingHistory(true);
     let lastError = null;
     let refreshError = null;
@@ -449,10 +461,13 @@ export default function ContractServiceProfile() {
     try {
       for (const recordId of idsToDelete) {
         try {
-          await deleteContractServiceRecord(employeeId, recordId);
+          await deleteContractServiceRecord(employeeId, recordId, passcode);
           deletedIds.push(recordId);
         } catch (err) {
           lastError = err;
+          // A rejected passcode will reject every remaining request too;
+          // stop instead of burning attempts against the shared lockout.
+          if (err?.status === 401 || err?.status === 423) break;
         }
       }
 
@@ -492,6 +507,7 @@ export default function ContractServiceProfile() {
         );
       }
     } finally {
+      historyPasscodeRef.current = "";
       setDeletingHistory(false);
     }
   };
@@ -1611,7 +1627,14 @@ export default function ContractServiceProfile() {
                         <button
                           type="button"
                           className="service-bulk-delete"
-                          onClick={() => setHistoryDeleteOpen(true)}
+                          onClick={async () => {
+                            const passcode = await requireAuth(
+                              "delete the selected contract records",
+                            );
+                            if (!passcode) return;
+                            historyPasscodeRef.current = passcode;
+                            setHistoryDeleteOpen(true);
+                          }}
                           disabled={deletingHistory}
                         >
                           <Trash2 size={15} />
@@ -1841,9 +1864,12 @@ export default function ContractServiceProfile() {
 <button
   type="button"
   role="menuitem"
-  onClick={() => {
-    startHistoryEdit(historyMenu.record);
+  onClick={async () => {
+    const record = historyMenu.record;
     setHistoryMenu(null);
+    const passcode = await requireAuth("edit this contract record");
+    if (!passcode) return;
+    startHistoryEdit(record);
   }}
 >
   <span className="context-menu-icon">
@@ -1856,9 +1882,15 @@ export default function ContractServiceProfile() {
                         type="button"
                         role="menuitem"
                         className="context-delete"
-                        onClick={() => {
-                          setHistoryRowDeleteTarget(historyMenu.record);
+                        onClick={async () => {
+                          const record = historyMenu.record;
                           setHistoryMenu(null);
+                          const passcode = await requireAuth(
+                            "delete this contract record",
+                          );
+                          if (!passcode) return;
+                          historyPasscodeRef.current = passcode;
+                          setHistoryRowDeleteTarget(record);
                         }}
                       >
                         <span className="context-menu-icon">
@@ -1941,6 +1973,13 @@ export default function ContractServiceProfile() {
         onCancel={() => setShowArchiveConfirm(false)}
       />
 
+      <ServiceRecordAuthDialog
+        open={Boolean(authPrompt)}
+        action={authPrompt?.action}
+        onVerified={finishAuth}
+        onCancel={() => finishAuth(null)}
+      />
+
       <ConfirmDialog
         open={Boolean(historyRowDeleteTarget)}
         title="Delete this contract record?"
@@ -1952,6 +1991,7 @@ export default function ContractServiceProfile() {
         busy={deletingHistory}
         onConfirm={confirmDeleteHistoryRow}
         onCancel={() => {
+          historyPasscodeRef.current = "";
           if (!deletingHistory) setHistoryRowDeleteTarget(null);
         }}
       />
@@ -1972,6 +2012,7 @@ export default function ContractServiceProfile() {
         busy={deletingHistory}
         onConfirm={confirmDeleteHistory}
         onCancel={() => {
+          historyPasscodeRef.current = "";
           if (!deletingHistory) setHistoryDeleteOpen(false);
         }}
       />

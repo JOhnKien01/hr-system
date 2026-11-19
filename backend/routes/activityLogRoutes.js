@@ -4,6 +4,7 @@ const router = express.Router();
 const activityLogController = require('../controllers/activityLogController');
 const { requireSession } = require('../middleware/auth');
 const { requirePasscodeForDestructiveAction } = require('../middleware/requirePasscode');
+const { passcodeRateLimitMessage } = require('../utils/passcodeLockout');
 
 // The History page reads the audit trail (who changed what) — signed-in only.
 router.use(requireSession);
@@ -17,7 +18,7 @@ const purgePasscodeLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   keyGenerator: (req) => String(req.user?.id ?? 'anonymous'),
-  message: { error: 'Too many Security Passcode attempts. Please wait 15 minutes and try again.' },
+  message: passcodeRateLimitMessage,
 });
 
 // History page feed (merged audit_log + system_log events).

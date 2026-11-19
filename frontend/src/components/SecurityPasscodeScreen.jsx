@@ -19,6 +19,7 @@ import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 import { useAccount, useAccountDisplay } from "../context/account";
 import {
   SECURITY_PASSCODE_MAX_LENGTH,
+  SECURITY_PASSCODE_MAX_ATTEMPTS,
   securityPasscodeChecks,
   validateSecurityPasscodeConfirmation,
   formatLockoutCountdown,
@@ -251,6 +252,7 @@ export default function SecurityPasscodeScreen() {
     completeRegistration,
     unlock,
     lockoutUntil,
+    remainingAttempts,
     refreshLockout,
     resetPasscode,
     passcodeType,
@@ -283,6 +285,7 @@ export default function SecurityPasscodeScreen() {
     <UnlockScreen
       unlock={unlock}
       lockoutUntil={lockoutUntil}
+      remainingAttempts={remainingAttempts}
       refreshLockout={refreshLockout}
       resetPasscode={resetPasscode}
       passcodeType={passcodeType}
@@ -384,7 +387,6 @@ function SetupScreen({ registerPasscode, completeRegistration, passcodeType = "a
                 setError("");
               }}
               autoFocus
-              error={error}
             />
           ) : (
             <PasscodeField
@@ -456,7 +458,7 @@ function SetupScreen({ registerPasscode, completeRegistration, passcodeType = "a
   );
 }
 
-function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode, passcodeType = "alphanumeric" }) {
+function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout, resetPasscode, passcodeType = "alphanumeric" }) {
   const navigate = useNavigate();
   const [value, setValue] = useState("");
   const [visible, setVisible] = useState(false);
@@ -607,7 +609,6 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode, pas
               }}
               disabled={checking || locked}
               autoFocus
-              error={error}
             />
           ) : (
             <PasscodeField
@@ -644,7 +645,7 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode, pas
             {locked ? (
               <p className="security-passcode-alert" role="alert">
                 <AlertCircle size={15} aria-hidden="true" />
-                <span>{`Too many incorrect attempts. Try again in ${formatLockoutCountdown(remainingSeconds)}.`}</span>
+                <span>{`Too many incorrect attempts. This account is temporarily locked; try again in ${formatLockoutCountdown(remainingSeconds)}.`}</span>
               </p>
             ) : (
               error && (
@@ -655,6 +656,12 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode, pas
               )
             )}
           </div>
+
+          {!locked && Number.isFinite(remainingAttempts) && remainingAttempts > 0 && remainingAttempts < SECURITY_PASSCODE_MAX_ATTEMPTS && (
+            <p className="security-passcode-attempts-hint">
+              {remainingAttempts} {remainingAttempts === 1 ? "attempt" : "attempts"} remaining before a temporary lockout.
+            </p>
+          )}
           </form>
 
           <button

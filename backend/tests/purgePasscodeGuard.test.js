@@ -4,66 +4,43 @@
 // These tests use a stub database (no real connection) and a real bcrypt hash,
 // so they cover the enforcement — not just the shape — of the guard:
 //   missing passcode → 400, no passcode registered → 409,
-//   wrong passcode → 401 and one atomic increment,
-//   the 20th wrong attempt → 423 with the server lockout,
+//   wrong passcode → 401 and one counted increment,
+//   the fifth wrong attempt → 423 with the server lockout,
 //   an already-locked account → 423 without another comparison,
-//   correct passcode → ok and a counter reset.
+//   correct passcode → ok and a full counter/level reset.
 //
 // Run with:  node tests/purgePasscodeGuard.test.js
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const bcrypt = require('bcryptjs');
+const Module = require('node:module');
 
-const { verifySessionPasscode } = require('../utils/passcodeGuard');
-const { requirePasscodeForDestructiveAction } = require('../middleware/requirePasscode');
-const { MAX_FAILED_ATTEMPTS, LOCKOUT_MINUTES } = require('../utils/passcodeLockout');
+const { makeFakePasscodeDb } = require('./helpers/fakePasscodeDb');
 
 const PASSCODE = 'Secret123';
-const HASH = bcrypt.hashSync(PASSCODE, 4);
+let db;
 
-// Minimal stand-in for the mysql2 pool/connection `execute()` contract.
-// `lockOnIncrement` simulates the SQL threshold tipping into a lockout.
-function fakeDb({ hash = HASH, attempts = 0, lockedUntil = null, lockOnIncrement = false } = {}) {
-  let row = {
-    security_passcode_hash: hash,
-    security_passcode_failed_attempts: attempts,
-    security_passcode_locked_until: lockedUntil,
-  };
-  const calls = [];
-
-  return {
-    calls,
-    row: () => row,
-    async execute(sql, params = []) {
-      calls.push({ sql, params });
-
-      if (sql.includes('SELECT security_passcode_hash')) {
-        return [[{ ...row }]];
-      }
-      if (sql.includes('security_passcode_failed_attempts = security_passcode_failed_attempts + 1')) {
-        row = {
-          ...row,
-          security_passcode_failed_attempts: row.security_passcode_failed_attempts + 1,
-          security_passcode_locked_until: lockOnIncrement
-            ? new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000)
-            : row.security_passcode_locked_until,
-        };
-        return [{ affectedRows: 1 }];
-      }
-      if (sql.includes('SELECT security_passcode_failed_attempts')) {
-        return [[{ ...row }]];
-      }
-      if (sql.includes('security_passcode_failed_attempts = 0')) {
-        row = { ...row, security_passcode_failed_attempts: 0, security_passcode_locked_until: null };
-        return [{ affectedRows: 1 }];
-      }
-      return [{ affectedRows: 1 }];
-    },
-  };
-}
+// The guard writes audit rows through the shared pool even when a fake db is
+// injected for the user row; stub the module so no real MySQL connection opens.
+const fakePool = {
+  async execute(sql, params = []) {
+    return db.execute(sql, params);
+  },
+  async query() {
+    return [{ affectedRows: 1 }];
+  },
+};
+const originalLoad = Module._load;
+Module._load = function patchedLoad(request, parent, isMain) {
+  if (request === '../config/db') return { pool: fakePool };
+  return originalLoad.call(this, request, parent, isMain);
+};
+const { verifySessionPasscode } = require('../utils/passcodeGuard');
+const { requirePasscodeForDestructiveAction } = require('../middleware/requirePasscode');
+const { MAX_FAILED_ATTEMPTS } = require('../utils/passcodeLockout');
+Module._load = originalLoad;
 
 test('missing passcode is rejected before touching the database', async () => {
-  const db = fakeDb();
+  db = makeFakePasscodeDb();
   const result = await verifySessionPasscode(7, '', db);
 
   assert.equal(result.ok, false);
@@ -73,7 +50,7 @@ test('missing passcode is rejected before touching the database', async () => {
 });
 
 test('an account without a registered passcode cannot purge', async () => {
-  const db = fakeDb({ hash: null });
+  db = makeFakePasscodeDb({ hash: null });
   const result = await verifySessionPasscode(7, PASSCODE, db);
 
   assert.equal(result.ok, false);
@@ -81,35 +58,36 @@ test('an account without a registered passcode cannot purge', async () => {
   assert.match(result.error, /No Security Passcode is registered/i);
 });
 
-test('a wrong passcode is rejected and counted with one atomic increment', async () => {
-  const db = fakeDb({ attempts: 3 });
+test('a wrong passcode is rejected and counted once in SQL', async () => {
+  db = makeFakePasscodeDb({ attempts: 3 });
   const result = await verifySessionPasscode(7, 'Wrong123', db);
 
   assert.equal(result.ok, false);
   assert.equal(result.status, 401);
+  assert.equal(result.remainingAttempts, 1);
   assert.match(result.error, /Incorrect Security Passcode/i);
 
-  const increment = db.calls.find((call) =>
-    call.sql.includes('security_passcode_failed_attempts = security_passcode_failed_attempts + 1')
-  );
+  const increment = db.calls.find((call) => call.sql.includes('JOIN (SELECT'));
   assert.ok(increment, 'the attempt must be counted in SQL, not computed in JS');
-  assert.deepEqual(increment.params, [MAX_FAILED_ATTEMPTS, LOCKOUT_MINUTES, 7]);
+  assert.equal(increment.params[1], MAX_FAILED_ATTEMPTS);
   assert.equal(db.row().security_passcode_failed_attempts, 4);
 });
 
 test('the attempt that reaches the threshold returns the server lockout', async () => {
-  const db = fakeDb({ attempts: MAX_FAILED_ATTEMPTS - 1, lockOnIncrement: true });
+  db = makeFakePasscodeDb({ attempts: MAX_FAILED_ATTEMPTS - 1 });
   const result = await verifySessionPasscode(7, 'Wrong123', db);
 
   assert.equal(result.ok, false);
   assert.equal(result.status, 423);
   assert.ok(result.lockedUntil, 'the lockout expiration must be returned');
   assert.ok(result.remainingSeconds > 0);
-  assert.match(result.error, /Too many Security Passcode attempts/i);
+  assert.equal(result.lockLevel, 1);
+  assert.equal(result.lockoutDurationSeconds, 30);
+  assert.match(result.error, /Too many incorrect Security Passcode attempts/i);
 });
 
 test('a locked account is rejected before the passcode is compared', async () => {
-  const db = fakeDb({ lockedUntil: new Date(Date.now() + 10 * 60 * 1000) });
+  db = makeFakePasscodeDb({ lockedUntil: new Date(Date.now() + 30 * 1000) });
   const result = await verifySessionPasscode(7, PASSCODE, db);
 
   assert.equal(result.ok, false);
@@ -119,13 +97,15 @@ test('a locked account is rejected before the passcode is compared', async () =>
   assert.equal(db.calls.length, 1);
 });
 
-test('the correct passcode authorises the action and resets the counter', async () => {
-  const db = fakeDb({ attempts: 2 });
+test('the correct passcode authorises the action and resets the counter and level', async () => {
+  db = makeFakePasscodeDb({ attempts: 2, lockLevel: 3, lastDuration: 300 });
   const result = await verifySessionPasscode(7, PASSCODE, db);
 
   assert.deepEqual(result, { ok: true });
   assert.equal(db.row().security_passcode_failed_attempts, 0);
   assert.equal(db.row().security_passcode_locked_until, null);
+  assert.equal(db.row().security_passcode_lock_level, 0);
+  assert.equal(db.row().security_passcode_last_lock_duration_seconds, null);
 });
 
 test('the route guard answers 400 instead of deleting when the passcode is absent', async () => {
