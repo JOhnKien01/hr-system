@@ -10,9 +10,11 @@
 // per-account lockout, not forced symbols, is what makes guessing impractical.
 const MIN_LENGTH = 8;
 const MAX_LENGTH = 32;
+const PIN_LENGTH = 6;
 
 export const SECURITY_PASSCODE_MIN_LENGTH = MIN_LENGTH;
 export const SECURITY_PASSCODE_MAX_LENGTH = MAX_LENGTH;
+export const SECURITY_PASSCODE_PIN_LENGTH = PIN_LENGTH;
 
 const ALPHANUMERIC = /^[A-Za-z0-9]+$/;
 
@@ -67,8 +69,22 @@ export function weakPasscodeReason(value) {
   return "";
 }
 
-export function securityPasscodeChecks(value) {
+export function securityPasscodeChecks(value, type = "alphanumeric") {
   const passcode = String(value ?? "");
+
+  if (type === "pin") {
+    return [
+      {
+        label: `Exactly ${PIN_LENGTH} digits`,
+        met: /^[0-9]{6}$/.test(passcode),
+      },
+      {
+        label: "Digits only",
+        met: passcode.length > 0 && /^[0-9]+$/.test(passcode),
+      },
+    ];
+  }
+
   const weak = weakPasscodeReason(passcode);
 
   return [
@@ -95,8 +111,16 @@ export function securityPasscodeChecks(value) {
   ];
 }
 
-export function validateSecurityPasscode(value) {
+export function validateSecurityPasscode(value, type = "alphanumeric") {
   const passcode = String(value ?? "");
+
+  if (type === "pin") {
+    if (!passcode) return "Enter a Security Passcode.";
+    if (!/^[0-9]{6}$/.test(passcode)) {
+      return "Security Passcode must be exactly 6 digits.";
+    }
+    return "";
+  }
 
   if (!passcode) return "Enter a Security Passcode.";
   if (passcode.length < MIN_LENGTH) {
@@ -118,8 +142,8 @@ export function validateSecurityPasscode(value) {
   return "";
 }
 
-export function validateSecurityPasscodeConfirmation(value, confirmation) {
-  const passcodeError = validateSecurityPasscode(value);
+export function validateSecurityPasscodeConfirmation(value, confirmation, type = "alphanumeric") {
+  const passcodeError = validateSecurityPasscode(value, type);
   if (passcodeError) return passcodeError;
   if (String(value) !== String(confirmation)) {
     return "Confirmation does not match the Security Passcode.";

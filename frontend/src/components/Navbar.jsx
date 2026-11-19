@@ -38,8 +38,38 @@ export default function Navbar() {
   } = useAccountDisplay();
 
   const [failedAvatarSrc, setFailedAvatarSrc] = useState("");
-  const avatarSrc = accountPicture || "";
-  const avatarShowsInitials = !avatarSrc || failedAvatarSrc === avatarSrc;
+  const [avatarRetry, setAvatarRetry] = useState(0);
+  const [hasRetried, setHasRetried] = useState(false);
+  const avatarSrc = avatarRetry > 0 && accountPicture
+    ? `${accountPicture}${accountPicture.includes("?") ? "&" : "?"}r=${avatarRetry}`
+    : (accountPicture || "");
+  const avatarShowsInitials = !accountPicture || failedAvatarSrc === accountPicture;
+
+  useEffect(() => {
+    setFailedAvatarSrc("");
+    setAvatarRetry(0);
+    setHasRetried(false);
+  }, [accountPicture]);
+
+  useEffect(() => {
+    const retry = () => {
+      setFailedAvatarSrc("");
+      setAvatarRetry((n) => n + 1);
+    };
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, []);
+
+  // Retry the avatar after a network hiccup instead of staying on initials.
+  useEffect(() => {
+    setFailedAvatarSrc("");
+  }, [avatarSrc]);
+
+  useEffect(() => {
+    const retry = () => setFailedAvatarSrc("");
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, []);
 
   // =========================================================
   // PROFILE DROPDOWN
@@ -316,15 +346,25 @@ export default function Navbar() {
               aria-haspopup="menu"
             >
 
-              <span className={`profile-av${!avatarShowsInitials ? " profile-av-photo" : ""}`}>
-                {avatarShowsInitials ? (
-                  <span className="profile-initials">{accountInitials || "?"}</span>
-                ) : (
+              <span className="profile-av profile-av-photo">
+                <span className="profile-initials">{accountInitials || "?"}</span>
+                {accountPicture && (
                   <img
                     src={avatarSrc}
                     alt=""
                     aria-hidden
-                    onError={() => setFailedAvatarSrc(avatarSrc)}
+                    style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover", borderRadius:"50%", opacity: avatarShowsInitials ? 0 : 1, transition:"opacity 150ms ease" }}
+                    onLoad={() => setFailedAvatarSrc("")}
+                    onError={() => {
+                      setFailedAvatarSrc(accountPicture);
+                      if (!hasRetried) {
+                        setHasRetried(true);
+                        window.setTimeout(() => {
+                          setFailedAvatarSrc("");
+                          setAvatarRetry((n) => n + 1);
+                        }, 2000);
+                      }
+                    }}
                   />
                 )}
               </span>
@@ -361,18 +401,28 @@ export default function Navbar() {
 
                 <div className="profile-dropdown-header">
 
-                  <div className={`profile-dropdown-avatar${!avatarShowsInitials ? " profile-av-photo" : ""}`}>
-                    {avatarShowsInitials ? (
-                      <span className="profile-initials">{accountInitials || "?"}</span>
-                    ) : (
-                      <img
-                        src={avatarSrc}
-                        alt=""
-                        aria-hidden
-                        onError={() => setFailedAvatarSrc(avatarSrc)}
-                      />
-                    )}
-                  </div>
+                   <div className="profile-dropdown-avatar profile-av-photo">
+                     <span className="profile-initials">{accountInitials || "?"}</span>
+                     {accountPicture && (
+                       <img
+                         src={avatarSrc}
+                         alt=""
+                         aria-hidden
+                         style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover", borderRadius:"50%", opacity: avatarShowsInitials ? 0 : 1, transition:"opacity 150ms ease" }}
+                         onLoad={() => setFailedAvatarSrc("")}
+                         onError={() => {
+                           setFailedAvatarSrc(accountPicture);
+                           if (!hasRetried) {
+                             setHasRetried(true);
+                             window.setTimeout(() => {
+                               setFailedAvatarSrc("");
+                               setAvatarRetry((n) => n + 1);
+                             }, 2000);
+                           }
+                         }}
+                       />
+                     )}
+                   </div>
 
                   <h4>
                     {accountName}

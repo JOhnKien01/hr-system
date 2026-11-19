@@ -109,6 +109,7 @@ async function readPasscodeRow(userId) {
             security_passcode_locked_until,
             automatic_lock_enabled,
             automatic_lock_minutes,
+            security_passcode_type,
             password_hash
        FROM users
       WHERE id = ?`,
@@ -122,6 +123,7 @@ function normalizeState(row) {
   const lockout = getLockoutInfo(row);
   return {
     hasPasscode: Boolean(row?.security_passcode_hash),
+    passcodeType: row?.security_passcode_type || 'alphanumeric',
     automaticLockEnabled: row ? row.automatic_lock_enabled === 1 || row.automatic_lock_enabled === true : true,
     automaticLockMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : DEFAULT_AUTO_LOCK_MINUTES,
     updatedAt: row?.security_passcode_updated_at || null,
@@ -149,7 +151,8 @@ router.get('/security-passcode', requireSession, async (req, res, next) => {
 
 router.post('/security-passcode', requireSession, registerPasscodeLimiter, async (req, res, next) => {
   try {
-    const reason = invalidPasscodeReason(req.body?.passcode);
+    const type = req.body?.type === 'pin' ? 'pin' : 'alphanumeric';
+    const reason = invalidPasscodeReason(req.body?.passcode, type);
     if (reason) return res.status(400).json({ error: reason });
 
     const row = await readPasscodeRow(req.user.id);
@@ -170,9 +173,9 @@ router.post('/security-passcode', requireSession, registerPasscodeLimiter, async
     // requests race: only the first one writes.
     const [result] = await pool.execute(
       `UPDATE users
-          SET security_passcode_hash = ?, security_passcode_updated_at = NOW(), updated_at = NOW()
+          SET security_passcode_hash = ?, security_passcode_type = ?, security_passcode_updated_at = NOW(), updated_at = NOW()
         WHERE id = ? AND security_passcode_hash IS NULL`,
-      [hash, req.user.id]
+      [hash, type, req.user.id]
     );
     if (result.affectedRows === 0) {
       return res.status(409).json({ error: 'A Security Passcode is already registered for this account.' });
@@ -333,7 +336,8 @@ router.put('/security-passcode', requireSession, changeLimiter, async (req, res,
       });
     }
 
-    const reason = invalidPasscodeReason(newPasscode);
+    const type = req.body?.type === 'pin' ? 'pin' : req.body?.type === 'alphanumeric' ? 'alphanumeric' : (row.security_passcode_type || 'alphanumeric');
+    const reason = invalidPasscodeReason(newPasscode, type);
     if (reason) return res.status(400).json({ error: reason, field: 'new' });
     if (currentPasscode === newPasscode) {
       return res.status(400).json({
@@ -352,12 +356,13 @@ router.put('/security-passcode', requireSession, changeLimiter, async (req, res,
     await pool.execute(
       `UPDATE users
           SET security_passcode_hash = ?,
+              security_passcode_type = ?,
               security_passcode_updated_at = NOW(),
               security_passcode_failed_attempts = 0,
               security_passcode_locked_until = NULL,
               updated_at = NOW()
         WHERE id = ?`,
-      [hash, req.user.id]
+      [hash, type, req.user.id]
     );
 
     log.info('security_passcode_changed', { id: req.user.id });
@@ -398,7 +403,8 @@ router.post('/security-passcode/reset', requireSession, resetLimiter, async (req
       return res.status(401).json({ error: 'Incorrect account password.', field: 'password' });
     }
 
-    const reason = invalidPasscodeReason(newPasscode);
+    const type = req.body?.type === 'pin' ? 'pin' : req.body?.type === 'alphanumeric' ? 'alphanumeric' : (row.security_passcode_type || 'alphanumeric');
+    const reason = invalidPasscodeReason(newPasscode, type);
     if (reason) return res.status(400).json({ error: reason, field: 'new' });
 
     // The two credentials stay separate: a passcode equal to the login
@@ -414,12 +420,13 @@ router.post('/security-passcode/reset', requireSession, resetLimiter, async (req
     await pool.execute(
       `UPDATE users
           SET security_passcode_hash = ?,
+              security_passcode_type = ?,
               security_passcode_updated_at = NOW(),
               security_passcode_failed_attempts = 0,
               security_passcode_locked_until = NULL,
               updated_at = NOW()
         WHERE id = ?`,
-      [hash, req.user.id]
+      [hash, type, req.user.id]
     );
 
     log.info('security_passcode_reset', { id: req.user.id });
@@ -457,6 +464,29 @@ router.put('/security-settings', requireSession, async (req, res, next) => {
       automaticLockEnabled: enabled,
       automaticLockMinutes: rounded,
     });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Change the active lock type. Switching type clears any existing passcode
+// (the two types have incompatible validation), so the user re-registers.
+router.put('/security-passcode/type', requireSession, async (req, res, next) => {
+  try {
+    const type = req.body?.type === 'pin' ? 'pin' : 'alphanumeric';
+    await pool.execute(
+      `UPDATE users
+          SET security_passcode_type = ?,
+              security_passcode_hash = NULL,
+              security_passcode_updated_at = NULL,
+              security_passcode_failed_attempts = 0,
+              security_passcode_locked_until = NULL,
+              updated_at = NOW()
+        WHERE id = ?`,
+      [type, req.user.id]
+    );
+    log.info('security_passcode_type_changed', { id: req.user.id, type });
+    return res.json({ message: 'Lock type updated.', passcodeType: type, hasPasscode: false });
   } catch (err) {
     return next(err);
   }

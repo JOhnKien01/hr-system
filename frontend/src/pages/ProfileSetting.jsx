@@ -49,9 +49,28 @@ export default function ProfileSetting() {
   const account = loadedAccount || EMPTY_PROFILE;
 
   const [failedAvatarSrc, setFailedAvatarSrc] = useState("");
+  const [avatarRetry, setAvatarRetry] = useState(0);
   const effectivePicture = effectiveAvatarUrl(account);
+
+  useEffect(() => {
+    setFailedAvatarSrc("");
+    setAvatarRetry(0);
+  }, [effectivePicture]);
+
+  useEffect(() => {
+    const retry = () => {
+      setFailedAvatarSrc("");
+      setAvatarRetry((n) => n + 1);
+    };
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, []);
   const summaryAvatarSrc =
-    effectivePicture && effectivePicture !== failedAvatarSrc ? effectivePicture : "";
+    effectivePicture && effectivePicture !== failedAvatarSrc
+      ? (avatarRetry > 0
+          ? `${effectivePicture}${effectivePicture.includes("?") ? "&" : "?"}r=${avatarRetry}`
+          : effectivePicture)
+      : "";
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleMessage, setGoogleMessage] = useState(null);
@@ -263,6 +282,8 @@ export default function ProfileSetting() {
                 src={summaryAvatarSrc}
                 alt="Account profile"
                 className="profile-summary-logo"
+                style={{ opacity: 0, transition: "opacity 150ms ease" }}
+                onLoad={(e) => { e.currentTarget.style.opacity = "1"; setFailedAvatarSrc(""); }}
                 onError={() => setFailedAvatarSrc(effectivePicture || "")}
               />
             ) : (
