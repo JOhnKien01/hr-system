@@ -315,6 +315,8 @@ const SERVER_FIELD_ALIASES = {
   tinNumber: "tin_id",
   tin_number: "tin_id",
   tin_id: "tin_id",
+  residentialAddress: "residential_address",
+  residential_address: "residential_address",
   emailAddress: "email",
   email_address: "email",
   email: "email",

@@ -31,7 +31,9 @@ const UPPER_TEXT_FIELDS = new Set([
   "eligibility",
   "position",
   "positionTitle",
+  // Add forms use camelCase; profile drafts and payloads use snake_case.
   "residentialAddress",
+  "residential_address",
 ]);
 
 export const isNameField = (name) => NAME_FIELDS.has(name);

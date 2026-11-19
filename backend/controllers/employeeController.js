@@ -788,6 +788,7 @@ const contractQuery = `
     p.maiden_last_name, p.maiden_first_name, p.maiden_middle_name,
     p.tin_number AS tin_id, p.deleted_at, p.archived_at, p.trashed_at,
     ci.email_address AS email, ci.mobile_number AS contact_number,
+    ci.address AS residential_address,
     cet.type_name AS employment_status_name,
     cinf.contract_information_id,
     cur.date_from AS engagement_date,
@@ -1014,6 +1015,7 @@ exports.updateContractEmployee = async (req, res) => {
     const contactFields = [
       { key: 'email', column: 'email_address' },
       { key: 'contact_number', column: 'mobile_number' },
+      { key: 'residential_address', column: 'address' },
     ].filter((field) => hasBodyField(b, field.key));
 
     if (contactFields.length) {
@@ -1876,6 +1878,7 @@ exports.createEmployee = async (req, res) => {
     if (b.tin_id && !b.tinNumber && !b.tin) b.tinNumber = b.tin_id;
     if (b.email && !b.emailAddress) b.emailAddress = b.email;
     if (b.contact_number && !b.mobileNumber) b.mobileNumber = b.contact_number;
+    if (b.residential_address && !b.residentialAddress) b.residentialAddress = b.residential_address;
     if (b.maiden_first_name && !b.maidenFirstName) b.maidenFirstName = b.maiden_first_name;
     if (b.maiden_middle_name && !b.maidenMiddleName) b.maidenMiddleName = b.maiden_middle_name;
     if (b.maiden_last_name && !b.maidenLastName) b.maidenLastName = b.maiden_last_name;

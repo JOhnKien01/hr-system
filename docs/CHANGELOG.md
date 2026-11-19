@@ -19,6 +19,41 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-19 - COS residential address create path normalized
+
+- **Module:** backend - `controllers/employeeController.js`; tests - `tests/contractCreateAddress.test.js`, `tests/contractProfileSave.test.js`.
+- **Summary:** `createEmployee` maps snake_case form keys to the canonical camelCase payload for every other field but was missing `residential_address`, so a snake_case create dropped the value and inserted `NULL` into `contact_information.address`. Added the mapping. Verified both directions offline: create writes the address on INSERT, and the partial contract PUT writes `address` on edit. The frontend already sends `residentialAddress` on create and `residential_address` on edit.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --test tests/contractCreateAddress.test.js tests/contractProfileSave.test.js` 14/14.
+
+## 2026-11-19 - Maiden Name moved below Full Name on both profiles
+
+- **Module:** frontend - `src/pages/EmployeeProfile.jsx`, `src/pages/ContractServiceProfile.jsx`; test - `tests/personalInfoMaidenName.test.mjs`.
+- **Summary:** in both profile edit forms the maiden fields now follow `last_name` in the personal fields list, and the view-mode Maiden Name row sits directly below Full Name instead of Civil Status. The Married + Female condition and stored values are unchanged; visibility, validation and save payloads are untouched.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 419/419 (assertion updated); `npm run build` succeeds.
+
+## 2026-11-19 - Residential Address added to COS/JO add form and profile
+
+- **Module:** frontend - `src/components/ContractServiceAddForm.jsx`, `src/utils/contractValidation.js`, `src/pages/ContractServiceProfile.jsx`; backend - `controllers/employeeController.js`, `middleware/validators.js`; test - `tests/cosResidentialAddress.test.mjs`.
+- **Summary:** COS/JO add form now collects `residential_address` (uppercase on input, optional, max 255) and sends it as `residentialAddress` on create — the existing `createEmployee` path already writes it to `contact_information.address`. The COS/JO profile contact card shows the value, edits it through the shared `PersonalInfoForm` textarea, includes it in dirty-check/draft/save, and sends it through the partial contract PUT. `contractQuery` selects `ci.address AS residential_address`, the PUT writes `address` when the key is present, and `updateContractEmployeeRules` validates it with the shared address rule. No schema change — the column already exists.
+- **Database changes:** none. **Breaking changes:** none — the new key is optional and omitted keys leave stored addresses untouched.
+- **Checks:** frontend `npm test` 419/419 + `npm run build`; backend `node tests/contractProfileSave.test.js` 12/12 and `node tests/tinCivilStatusValidation.test.js` 38/38.
+
+## 2026-11-19 - Profile Residential Address input now uppercases
+
+- **Module:** frontend - `src/utils/nameFormat.js`; test - `tests/employeeUppercase.test.mjs`.
+- **Summary:** `UPPER_TEXT_FIELDS` listed only the camelCase `residentialAddress` key used by Add forms. Profile edit forms (`PersonalInfoForm` on both profile pages) and profile save payloads use snake_case `residential_address`, so input and saves kept the typed case while Eligibility/Birthplace worked. Added the snake_case key so input, draft restore and save payloads all uppercase; enum, email, phone and TIN fields are untouched.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 416/416 (1 new test); `npm run build` succeeds.
+
+## 2026-11-19 - Employee multiline fields grow and shrink with content
+
+- **Module:** frontend - `src/components/AutoGrowTextarea.jsx`, `src/styles/components/AutoGrowTextarea.css`, `src/styles/components/EditableRow.css`; test - `tests/autoGrowTextarea.test.mjs`.
+- **Summary:** the shared `AutoGrowTextarea` now resets its height before measuring `scrollHeight` and has no height cap or internal scroll, so Eligibility/Address editors expand while typing and collapse when text is removed. Added component CSS with `resize: none`, `white-space: pre-wrap`, `overflow-wrap: anywhere`, `word-break: normal` and `box-sizing: border-box`; aligned the editable-row textarea wrapping rules. Used by both profile edit forms via `PersonalInfoForm` and the EmployeeProfile eligibility editor. No validation, payload or layout changes.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` 415/415 (4 new tests); `npm run build` succeeds.
+
 ## 2026-11-19 - Progressive Security Passcode lockout with server-enforced escalation
 
 - **Module:** backend - `utils/passcodeLockout.js`, `routes/securityPasscodeRoutes.js`, `utils/passcodeGuard.js`, `middleware/requirePasscode.js`, `scripts/resetPasscodeLockout.js`, `migrations/migrate_passcode_progressive_lockout.js` (new), `tests/passcode*.test.js`, `tests/purgePasscodeGuard.test.js`, `tests/historyPurgeGuard.test.js`, `tests/helpers/fakePasscodeDb.js` (new); frontend - `src/utils/securityPasscode.js`, `src/api/securityPasscodeApi.js`, `src/context/SecurityPasscodeContext.jsx`, `src/components/SecurityPasscodeScreen.jsx`, `src/styles/components/SecurityPasscode.css`, `tests/securityPasscodeProgressive.test.mjs` (new); docs - `DATABASE_GUIDE.md`, `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `SECURITY_RULES.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
