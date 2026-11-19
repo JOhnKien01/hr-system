@@ -15,6 +15,7 @@ import {
   registerSecurityPasscode,
   resetSecurityPasscode,
   updateSecurityLockSettings,
+  updateSecurityPasscodeType,
   verifySecurityPasscode,
 } from "../api/securityPasscodeApi";
 
@@ -38,10 +39,12 @@ export function SecurityPasscodeProvider({ children }) {
   const [lockoutUntil, setLockoutUntil] = useState(null);
   const [automaticLockEnabled, setAutomaticLockEnabled] = useState(true);
   const [automaticLockMinutes, setAutomaticLockMinutesState] = useState(DEFAULT_AUTO_LOCK_MINUTES);
+  const [passcodeType, setPasscodeType] = useState("alphanumeric");
   const lockRef = useRef(null);
 
   const applyLoadedState = useCallback((state) => {
     setHasPasscode(Boolean(state?.hasPasscode));
+    setPasscodeType(state?.passcodeType || "alphanumeric");
     setAutomaticLockEnabled(state?.automaticLockEnabled !== false);
     setAutomaticLockMinutesState(
       Number.isFinite(Number(state?.automaticLockMinutes)) && Number(state.automaticLockMinutes) > 0
@@ -88,13 +91,14 @@ export function SecurityPasscodeProvider({ children }) {
     }
   }, [applyLoadedState]);
 
-  const registerPasscode = useCallback(async (value) => {
-    const error = validateSecurityPasscode(value);
+  const registerPasscode = useCallback(async (value, type = passcodeType) => {
+    const error = validateSecurityPasscode(value, type);
     if (error) return { ok: false, message: error };
 
     try {
-      await registerSecurityPasscode(value);
+      await registerSecurityPasscode(value, type);
       setHasPasscode(true);
+      setPasscodeType(type);
       // Keep the setup screen's success confirmation visible until the user
       // acknowledges it; only then does the gate open.
       setRegistrationPending(true);
@@ -163,6 +167,22 @@ export function SecurityPasscodeProvider({ children }) {
     };
   }, []);
 
+  const savePasscodeType = useCallback(async (type) => {
+    const t = type === "pin" ? "pin" : "alphanumeric";
+    try {
+      await updateSecurityPasscodeType(t);
+      setPasscodeType(t);
+      setHasPasscode(false);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const setPasscodeTypeLocal = useCallback((type) => {
+    setPasscodeType(type === "pin" ? "pin" : "alphanumeric");
+  }, []);
+
   const lock = useCallback(() => setLocked(true), []);
 
   const saveAutomaticLockSettings = useCallback(async ({ enabled, minutes } = {}) => {
@@ -187,8 +207,9 @@ export function SecurityPasscodeProvider({ children }) {
     }
   }, []);
 
-  const changePasscode = useCallback(async (currentPasscode, newPasscode) => {
-    const error = validateSecurityPasscode(newPasscode);
+  const changePasscode = useCallback(async (currentPasscode, newPasscode, type) => {
+    const t = type || passcodeType;
+    const error = validateSecurityPasscode(newPasscode, t);
     if (error) return { ok: false, field: "new", message: error };
     if (String(currentPasscode) === String(newPasscode)) {
       return {
@@ -199,7 +220,8 @@ export function SecurityPasscodeProvider({ children }) {
     }
 
     try {
-      await changeSecurityPasscode({ currentPasscode, newPasscode });
+      await changeSecurityPasscode({ currentPasscode, newPasscode, type: t });
+      setPasscodeType(t);
       return { ok: true };
     } catch (err) {
       return {
@@ -213,16 +235,18 @@ export function SecurityPasscodeProvider({ children }) {
   // Forgotten passcode: the account password is the identity proof, then the
   // new passcode is stored server-side. On success `hasPasscode` is already
   // true, and the lock screen verifies the new passcode to open the app.
-  const resetPasscode = useCallback(async (password, newPasscode) => {
+  const resetPasscode = useCallback(async (password, newPasscode, type) => {
+    const t = type || passcodeType;
     if (!String(password)) {
       return { ok: false, field: "password", message: "Enter your account password." };
     }
-    const error = validateSecurityPasscode(newPasscode);
+    const error = validateSecurityPasscode(newPasscode, t);
     if (error) return { ok: false, field: "new", message: error };
 
     try {
-      await resetSecurityPasscode({ password, newPasscode });
+      await resetSecurityPasscode({ password, newPasscode, type: t });
       setHasPasscode(true);
+      setPasscodeType(t);
       // A successful reset clears the server lockout; drop the countdown.
       setLockoutUntil(null);
       return { ok: true };
@@ -288,6 +312,9 @@ export function SecurityPasscodeProvider({ children }) {
     refreshLockout,
     automaticLockEnabled,
     automaticLockMinutes,
+    passcodeType,
+    savePasscodeType,
+    setPasscodeTypeLocal,
     saveAutomaticLockSettings,
     status,
     refreshState,
@@ -307,6 +334,9 @@ export function SecurityPasscodeProvider({ children }) {
     refreshLockout,
     automaticLockEnabled,
     automaticLockMinutes,
+    passcodeType,
+    savePasscodeType,
+    setPasscodeTypeLocal,
     saveAutomaticLockSettings,
     status,
     refreshState,

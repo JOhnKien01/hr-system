@@ -1001,3 +1001,69 @@
         flex-direction: column-reverse;
     }
 }
+
+.security-passcode-input--pin {
+  max-width: 260px;
+  text-align: center;
+  letter-spacing: 0.6em;
+  padding-left: 12px;
+  padding-right: 12px;
+  margin: 0 auto;
+  display: block;
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      transparent 0,
+      transparent calc(100% / 6 - 2px),
+      var(--border-color, #d8dee8) calc(100% / 6 - 2px),
+      var(--border-color, #d8dee8) calc(100% / 6)
+    );
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  border-radius: 12px;
+}
+
+
+.pin-input-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.pin-boxes {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+  justify-content: center;
+}
+
+.pin-box {
+  width: 44px;
+  height: 52px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  border: 1px solid var(--border-color, #d8dee8);
+  border-radius: 12px;
+  background: var(--bg-secondary, #fff);
+  color: var(--text-primary, #0f172a);
+  outline: none;
+  padding: 0;
+  caret-color: var(--primary-color, #2563eb);
+}
+
+.pin-box:focus {
+  border-color: var(--primary-color, #2563eb);
+  box-shadow: 0 0 0 3px var(--primary-soft, #e8f0fe);
+}
+
+.pin-box:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pin-input-group .security-passcode-input-icon {
+  flex-shrink: 0;
+}

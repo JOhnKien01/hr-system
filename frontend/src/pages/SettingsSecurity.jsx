@@ -10,6 +10,7 @@ import {
 
 import SaveButton from "../components/SaveButton";
 import AccountSecurity from "../components/AccountSecurity";
+import PinInput from "../components/PinInput";
 
 import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 import {
@@ -72,6 +73,9 @@ export default function SettingsSecurity() {
     changePasscode,
     automaticLockEnabled,
     automaticLockMinutes,
+    passcodeType,
+    savePasscodeType,
+    setPasscodeTypeLocal,
     saveAutomaticLockSettings,
     lock,
   } = useSecurityPasscode();
@@ -96,6 +100,11 @@ export default function SettingsSecurity() {
   const [lockSaveFailed, setLockSaveFailed] = useState(false);
   const [lockSaving, setLockSaving] = useState(false);
   const [passcodeSaving, setPasscodeSaving] = useState(false);
+  const [passcodeTypeDraft, setPasscodeTypeDraft] = useState(null);
+  const [typeSaving, setTypeSaving] = useState(false);
+  const [typeSaveFailed, setTypeSaveFailed] = useState(false);
+  const [typeConfirmOpen, setTypeConfirmOpen] = useState(false);
+  const passcodeTypeValue = passcodeTypeDraft ?? passcodeType;
   const lockEnabledDraft = lockDraft?.enabled ?? automaticLockEnabled;
   const lockMinutesDraft = lockDraft?.minutes ?? automaticLockMinutes;
   const customMinutes = customMinutesDraft ?? String(lockMinutesDraft);
@@ -103,6 +112,31 @@ export default function SettingsSecurity() {
     lockEnabledDraft !== automaticLockEnabled || lockMinutesDraft !== automaticLockMinutes;
 
 
+
+  const handleSavePasscodeType = async () => {
+    if (typeSaving) return;
+    if (passcodeTypeValue === passcodeType) return;
+    if (!hasPasscode) {
+      // No passcode yet — just save the type preference.
+      setTypeSaving(true);
+      const saved = await savePasscodeType(passcodeTypeValue);
+      setTypeSaving(false);
+      if (saved) setPasscodeTypeDraft(null);
+      return;
+    }
+    // Open the change form so the user sets a new passcode of the new type.
+    // Cancel reverts everything.
+    setEditing(true);
+    setPasscodeTypeDraft(passcodeTypeValue);
+    setSuccess("");
+    setFormError("");
+    setFieldError("");
+  };
+
+  const handleCancelPasscodeType = () => {
+    setPasscodeTypeDraft(null);
+    setTypeSaveFailed(false);
+  };
 
   const resetForm = () => {
     setCurrent("");
@@ -127,14 +161,15 @@ export default function SettingsSecurity() {
       return;
     }
 
-    const validationError = validateSecurityPasscodeConfirmation(next, confirm);
+    const activeType = passcodeTypeDraft || passcodeType;
+    const validationError = validateSecurityPasscodeConfirmation(next, confirm, activeType);
     if (validationError) {
       setFormError(validationError);
       return;
     }
 
     setPasscodeSaving(true);
-    const result = await changePasscode(current, next);
+    const result = await changePasscode(current, next, activeType);
     setPasscodeSaving(false);
 
     if (!result.ok) {
@@ -144,6 +179,12 @@ export default function SettingsSecurity() {
     }
 
     resetForm();
+    if (passcodeTypeDraft) {
+      // Type was changed along with the passcode; sync the context (passcode
+      // already updated by changePasscode, so don't clear it).
+      setPasscodeTypeLocal(passcodeTypeDraft);
+      setPasscodeTypeDraft(null);
+    }
     setEditing(false);
     setSuccess("Security Passcode changed successfully.");
   };
@@ -199,10 +240,12 @@ export default function SettingsSecurity() {
     }
   };
 
-  const requirementChecks = securityPasscodeChecks(next);
+  const activeType = passcodeTypeDraft || passcodeType;
+  const requirementChecks = securityPasscodeChecks(next, activeType);
   const confirmationMet = next.length > 0 && next === confirm;
 
   return (
+    <>
     <div className="settings-content-card">
       <div className="settings-content-header">
         <h2 className="settings-content-title">Security</h2>
@@ -268,6 +311,56 @@ export default function SettingsSecurity() {
       </div>
 
       <section className="settings-security-card settings-security-application-lock">
+        <h3 className="settings-retirement-section-title">Lock Type</h3>
+        <p className="settings-retirement-section-desc">
+          Choose how you unlock HRIS. Only one type can be active at a time. Switching type requires setting a new passcode of that type; cancel to keep the current one.
+        </p>
+        <div className="settings-security-option-row">
+          <label>
+            <input
+              type="radio"
+              name="passcode-type"
+              value="alphanumeric"
+              checked={passcodeTypeValue === "alphanumeric"}
+              onChange={() => { setPasscodeTypeDraft("alphanumeric"); setTypeSaveFailed(false); }}
+            />{" "}
+            Alphanumeric (8–32 letters &amp; numbers)
+          </label>
+        </div>
+        <div className="settings-security-option-row">
+          <label>
+            <input
+              type="radio"
+              name="passcode-type"
+              value="pin"
+              checked={passcodeTypeValue === "pin"}
+              onChange={() => { setPasscodeTypeDraft("pin"); setTypeSaveFailed(false); }}
+            />{" "}
+            PIN (6 digits)
+          </label>
+        </div>
+        <div className="settings-security-save-row">
+          {passcodeTypeDraft !== null && passcodeTypeValue !== passcodeType && (
+            <button
+              type="button"
+              className="settings-security-secondary-btn"
+              onClick={handleCancelPasscodeType}
+              disabled={typeSaving}
+            >
+              Cancel
+            </button>
+          )}
+          <SaveButton
+            onClick={handleSavePasscodeType}
+            disabled={passcodeTypeValue === passcodeType && !passcodeTypeDraft}
+            dirty={passcodeTypeDraft !== null && passcodeTypeValue !== passcodeType}
+            busy={typeSaving}
+            failed={typeSaveFailed}
+            showStatus
+          >
+            Save Lock Type
+          </SaveButton>
+        </div>
         <h3 className="settings-retirement-section-title">Application Lock Settings</h3>
         <p className="settings-retirement-section-desc">
           Lock an unattended HRIS session without signing you out. Your account password and authenticated session remain intact.
@@ -390,48 +483,85 @@ export default function SettingsSecurity() {
             <p className="settings-security-inline-error" role="alert">{formError}</p>
           )}
 
-          <PasscodeField
-            id="current-security-passcode"
-            label="Current Security Passcode"
-            value={current}
-            onChange={(value) => {
-              setCurrent(value);
-              setFormError("");
-              setFieldError("");
-            }}
-            visible={showCurrent}
-            onToggle={() => setShowCurrent((value) => !value)}
-            autoComplete="current-password"
-          />
+          {activeType === "pin" ? (
+            <PinInput
+              id="current-security-passcode"
+              label="Current PIN"
+              value={current}
+              onChange={(value) => {
+                setCurrent(value);
+                setFormError("");
+                setFieldError("");
+              }}
+            />
+          ) : (
+            <PasscodeField
+              id="current-security-passcode"
+              label="Current Security Passcode"
+              value={current}
+              onChange={(value) => {
+                setCurrent(value);
+                setFormError("");
+                setFieldError("");
+              }}
+              visible={showCurrent}
+              onToggle={() => setShowCurrent((value) => !value)}
+              autoComplete="current-password"
+            />
+          )}
           {fieldError === "current" && (
             <p className="security-passcode-field-error" role="alert">Current Security Passcode is incorrect.</p>
           )}
 
-          <PasscodeField
-            id="new-security-passcode-settings"
-            label="New Security Passcode"
-            value={next}
-            onChange={(value) => {
-              setNext(value);
-              setFormError("");
-            }}
-            visible={showNext}
-            onToggle={() => setShowNext((value) => !value)}
-            autoComplete="new-password"
-          />
+          {activeType === "pin" ? (
+            <PinInput
+              id="new-security-passcode-settings"
+              label="New PIN"
+              value={next}
+              onChange={(value) => {
+                setNext(value);
+                setFormError("");
+              }}
+            />
+          ) : (
+            <PasscodeField
+              id="new-security-passcode-settings"
+              label="New Security Passcode"
+              value={next}
+              onChange={(value) => {
+                setNext(value);
+                setFormError("");
+              }}
+              visible={showNext}
+              onToggle={() => setShowNext((value) => !value)}
+              autoComplete="new-password"
+            />
+          )}
 
-          <PasscodeField
-            id="confirm-security-passcode-settings"
-            label="Confirm New Security Passcode"
-            value={confirm}
-            onChange={(value) => {
-              setConfirm(value);
-              setFormError("");
-            }}
-            visible={showConfirm}
-            onToggle={() => setShowConfirm((value) => !value)}
-            autoComplete="new-password"
-          />
+          {activeType === "pin" ? (
+            <PinInput
+              id="confirm-security-passcode-settings"
+              label="Confirm PIN"
+              value={confirm}
+              onChange={(value) => {
+                setConfirm(value);
+                setFormError("");
+              }}
+            />
+          ) : (
+            <PasscodeField
+              id="confirm-security-passcode-settings"
+              label="Confirm New Security Passcode"
+              value={confirm}
+              onChange={(value) => {
+                setConfirm(value);
+                setFormError("");
+              }}
+              visible={showConfirm}
+              onToggle={() => setShowConfirm((value) => !value)}
+              autoComplete="new-password"
+            />
+          )}
 
           <ul className="security-passcode-requirements" aria-label="New Security Passcode requirements">
             {requirementChecks.map((item) => (
@@ -452,6 +582,7 @@ export default function SettingsSecurity() {
               className="settings-security-secondary-btn"
               onClick={() => {
                 resetForm();
+                setPasscodeTypeDraft(null);
                 setEditing(false);
               }}
             >
@@ -470,5 +601,7 @@ export default function SettingsSecurity() {
       )}
       </div>
     </div>
+    {/* type change is now applied together with the new passcode; no separate confirm needed */}
+    </>
   );
 }
