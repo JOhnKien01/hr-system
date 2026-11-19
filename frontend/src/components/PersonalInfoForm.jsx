@@ -102,6 +102,7 @@ function FieldControl({ field, meta, value, error, onChange }) {
         value={dateInputValue(value)}
         onChange={(event) => onChange(field, event.target.value ?? "")}
         allowClear
+        showClearIcon
         placeholder={`Select ${meta.label.toLowerCase()}`}
       />
     );
