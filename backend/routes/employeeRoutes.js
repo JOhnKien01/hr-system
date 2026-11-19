@@ -32,6 +32,7 @@ const {
 const recordStateController = require('../controllers/recordStateController');
 const { requireSession } = require('../middleware/auth');
 const { requirePasscodeForDestructiveAction } = require('../middleware/requirePasscode');
+const { passcodeRateLimitMessage } = require('../utils/passcodeLockout');
 
 // Permanent deletion re-verifies the Security Passcode server-side. A wrong
 // passcode here is a real guess, so these routes share a per-user bucket
@@ -43,7 +44,20 @@ const purgePasscodeLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   keyGenerator: (req) => String(req.user?.id ?? 'anonymous'),
-  message: { error: 'Too many Security Passcode attempts. Please wait 15 minutes and try again.' },
+  message: passcodeRateLimitMessage,
+});
+
+// Record corrections/deletions (Service Records and COS/JO contract records)
+// also re-verify the passcode. A larger bucket than purge because a legitimate
+// correction session (or a bulk action) is several requests, while the shared
+// 20-attempt lockout is what stops guessing.
+const recordWritePasscodeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => String(req.user?.id ?? 'anonymous'),
+  message: passcodeRateLimitMessage,
 });
 
 // Every route below serves employee data (names, TINs, emails, phone numbers,
@@ -120,8 +134,24 @@ router.post('/employees/contract/:id/decision', employeeIdParams, handleValidati
 router.get('/employees/contract/:id/history', employeeIdParams, handleValidationErrors, employeeController.getContractHistory);
 // Contract History tab — EVERY contract period held by this personnel.
 router.get('/employees/contract/:id/service-records', employeeIdParams, handleValidationErrors, employeeController.getContractServiceRecords);
-router.put('/employees/contract/:id/service-records/:recordId', contractServiceRecordParams, handleValidationErrors, employeeController.updateContractServiceRecord);
-router.delete('/employees/contract/:id/service-records/:recordId', contractServiceRecordParams, handleValidationErrors, employeeController.deleteContractServiceRecord);
+// COS/JO contract records are corrected/deleted like Service Records: the
+// request carries the signed-in user's Security Passcode, re-verified here.
+router.put(
+  '/employees/contract/:id/service-records/:recordId',
+  contractServiceRecordParams,
+  handleValidationErrors,
+  recordWritePasscodeLimiter,
+  requirePasscodeForDestructiveAction,
+  employeeController.updateContractServiceRecord
+);
+router.delete(
+  '/employees/contract/:id/service-records/:recordId',
+  contractServiceRecordParams,
+  handleValidationErrors,
+  recordWritePasscodeLimiter,
+  requirePasscodeForDestructiveAction,
+  employeeController.deleteContractServiceRecord
+);
 router.get('/employees', employeeController.getAllEmployees);
 router.post('/employees', createEmployeeRules, handleValidationErrors, employeeController.createEmployee);
 router.post('/employees/bulk', bulkCreateEmployeesRules, handleValidationErrors, employeeController.bulkCreateEmployees);
@@ -134,11 +164,35 @@ router.get('/employees/:id/service-record', employeeIdParams, handleValidationEr
 router.post('/employees/:id/service-record', appendServiceRecordRules, handleValidationErrors, employeeController.appendServiceRecord);
 router.post('/employees/:id/service-record/previous', addPreviousServiceRecordsRules, handleValidationErrors, employeeController.addPreviousServiceRecord);
 router.get('/employees/:id/service-record/separation', employeeIdParams, handleValidationErrors, employeeController.getServiceRecordSeparation);
-router.delete('/employees/:id/service-record/separation', employeeIdParams, handleValidationErrors, employeeController.removeServiceRecordSeparation);
-router.put('/employees/:id/service-record/:srId', updateServiceRecordRules, handleValidationErrors, employeeController.updateServiceRecord);
+router.delete(
+  '/employees/:id/service-record/separation',
+  employeeIdParams,
+  handleValidationErrors,
+  recordWritePasscodeLimiter,
+  requirePasscodeForDestructiveAction,
+  employeeController.removeServiceRecordSeparation
+);
+// Corrections and voids are sensitive: the request must carry the signed-in
+// user's Security Passcode (body.passcode), re-verified server-side. The
+// frontend dialog's verify call is immediate feedback only.
+router.put(
+  '/employees/:id/service-record/:srId',
+  updateServiceRecordRules,
+  handleValidationErrors,
+  recordWritePasscodeLimiter,
+  requirePasscodeForDestructiveAction,
+  employeeController.updateServiceRecord
+);
 // Erroneous/duplicate entries are voided, never physically deleted: the row,
 // its values and the correction trail stay queryable for audit.
-router.post('/employees/:id/service-record/:srId/void', voidServiceRecordRules, handleValidationErrors, employeeController.voidServiceRecord);
+router.post(
+  '/employees/:id/service-record/:srId/void',
+  voidServiceRecordRules,
+  handleValidationErrors,
+  recordWritePasscodeLimiter,
+  requirePasscodeForDestructiveAction,
+  employeeController.voidServiceRecord
+);
 router.delete('/employees/:id/service-record/:srId', serviceRecordParams, handleValidationErrors, (req, res) => {
   res.status(405).json({ error: 'Service records cannot be deleted. Void the entry instead.' });
 });

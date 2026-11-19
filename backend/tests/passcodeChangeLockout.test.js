@@ -1,10 +1,8 @@
-// The change-passcode endpoint honours the passcode lockout.
+// The change-passcode endpoint honours the progressive passcode lockout.
 //
 // PUT /api/account/security-passcode bcrypt-compares the CURRENT passcode, so
-// before 2026-11 it was an unthrottled guessing surface that ignored
-// security_passcode_locked_until: a locked-out attacker could keep trying at
-// 10 requests / 15 minutes. It now shares /verify's DB-backed lockout and its
-// atomic failure counter.
+// it is another guessing surface: it shares /verify's DB-backed counter and
+// lockout, and a successful change clears the escalation history.
 //
 // The real router runs inside a real Express app; only the pool and session
 // guard are stubbed (no database, no files).
@@ -16,62 +14,17 @@ const Module = require('node:module');
 const bcrypt = require('bcryptjs');
 const express = require('express');
 
+const { makeFakePasscodeDb } = require('./helpers/fakePasscodeDb');
+
 const CURRENT = 'CurrentPass1';
 const NEW = 'BrandNew2';
-const MAX = 20;
+const MAX = 5;
 
-let row;
-let updateCalls = [];
-
-function freshRow(overrides = {}) {
-  return {
-    security_passcode_hash: bcrypt.hashSync(CURRENT, 4),
-    security_passcode_updated_at: null,
-    security_passcode_failed_attempts: 0,
-    security_passcode_locked_until: null,
-    automatic_lock_enabled: 1,
-    automatic_lock_minutes: 5,
-    ...overrides,
-  };
-}
+let db;
 
 const fakePool = {
   async execute(sql, params = []) {
-    if (sql.includes('SELECT security_passcode_hash')) return [[{ ...row }]];
-
-    if (sql.includes('security_passcode_failed_attempts = security_passcode_failed_attempts + 1')) {
-      row.security_passcode_failed_attempts += 1;
-      if (row.security_passcode_failed_attempts >= MAX) {
-        row.security_passcode_locked_until = new Date(Date.now() + 15 * 60 * 1000);
-      }
-      updateCalls.push('increment');
-      return [{ affectedRows: 1 }];
-    }
-
-    if (sql.includes('SELECT security_passcode_failed_attempts, security_passcode_locked_until')) {
-      return [[{
-        security_passcode_failed_attempts: row.security_passcode_failed_attempts,
-        security_passcode_locked_until: row.security_passcode_locked_until,
-      }]];
-    }
-
-    if (sql.includes('security_passcode_hash = ?')) {
-      row.security_passcode_hash = params[0];
-      row.security_passcode_failed_attempts = 0;
-      row.security_passcode_locked_until = null;
-      updateCalls.push('changed');
-      return [{ affectedRows: 1 }];
-    }
-
-    if (sql.includes('security_passcode_failed_attempts = 0')) {
-      row.security_passcode_failed_attempts = 0;
-      row.security_passcode_locked_until = null;
-      updateCalls.push('reset');
-      return [{ affectedRows: 1 }];
-    }
-
-    updateCalls.push('other');
-    return [{ affectedRows: 1 }];
+    return db.execute(sql, params);
   },
 };
 
@@ -102,9 +55,8 @@ test.after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-function reset(overrides) {
-  row = freshRow(overrides);
-  updateCalls = [];
+function reset(overrides = {}) {
+  db = makeFakePasscodeDb({ hash: bcrypt.hashSync(CURRENT, 4), ...overrides });
 }
 
 async function changePasscode(currentPasscode, newPasscode = NEW) {
@@ -118,74 +70,87 @@ async function changePasscode(currentPasscode, newPasscode = NEW) {
 
 test('a locked account is rejected before any comparison and is not counted again', async () => {
   reset({
-    security_passcode_failed_attempts: MAX,
-    security_passcode_locked_until: new Date(Date.now() + 10 * 60 * 1000),
+    attempts: MAX,
+    lockedUntil: new Date(Date.now() + 30 * 1000),
+    lockLevel: 1,
+    lastDuration: 30,
   });
+  const before = db.calls.length;
 
   const { status, data } = await changePasscode(CURRENT);
 
   assert.equal(status, 423);
   assert.ok(data.remainingSeconds > 0);
   assert.ok(data.lockedUntil);
-  assert.equal(row.security_passcode_failed_attempts, MAX, 'locked request must not add an attempt');
-  assert.equal(row.security_passcode_locked_until !== null, true);
-  assert.deepEqual(updateCalls, [], 'no UPDATE may run while locked');
+  assert.equal(db.row().security_passcode_failed_attempts, MAX, 'locked request must not add an attempt');
+  assert.equal(
+    db.calls.slice(before).some((call) => call.sql.includes('JOIN (SELECT')),
+    false,
+    'no UPDATE may run while locked',
+  );
 });
 
 test('a wrong current passcode below the threshold is counted', async () => {
-  reset({ security_passcode_failed_attempts: 3 });
+  reset({ attempts: 3 });
 
   const { status, data } = await changePasscode('WrongPass1');
 
   assert.equal(status, 401);
   assert.equal(data.field, 'current');
-  assert.equal(row.security_passcode_failed_attempts, 4);
-  assert.equal(row.security_passcode_locked_until, null);
+  assert.equal(data.remainingAttempts, 1);
+  assert.equal(db.row().security_passcode_failed_attempts, 4);
+  assert.equal(db.row().security_passcode_locked_until, null);
 });
 
-test('the 20th wrong current passcode locks the account', async () => {
-  reset({ security_passcode_failed_attempts: MAX - 1 });
+test('the fifth wrong current passcode locks the account for 30 seconds', async () => {
+  reset({ attempts: MAX - 1 });
 
   const { status, data } = await changePasscode('WrongPass1');
 
   assert.equal(status, 423);
   assert.ok(data.remainingSeconds > 0);
-  assert.equal(row.security_passcode_failed_attempts, MAX);
-  assert.ok(row.security_passcode_locked_until instanceof Date);
+  assert.equal(data.lockLevel, 1);
+  assert.equal(data.lockoutDurationSeconds, 30);
+  assert.equal(db.row().security_passcode_failed_attempts, MAX);
+  assert.ok(db.row().security_passcode_locked_until instanceof Date);
 });
 
-test('an expired lockout is cleared and the attempt starts from zero', async () => {
+test('an expired lockout can be changed successfully and clears all state', async () => {
   reset({
-    security_passcode_failed_attempts: MAX,
-    security_passcode_locked_until: new Date(Date.now() - 60 * 1000),
+    attempts: MAX,
+    lockedUntil: new Date(Date.now() - 60 * 1000),
+    lockLevel: 2,
+    lastDuration: 60,
   });
 
   const { status } = await changePasscode(CURRENT);
 
   assert.equal(status, 200);
-  assert.equal(row.security_passcode_failed_attempts, 0);
-  assert.equal(row.security_passcode_locked_until, null);
-  assert.equal(await bcrypt.compare(NEW, row.security_passcode_hash), true);
+  assert.equal(db.row().security_passcode_failed_attempts, 0);
+  assert.equal(db.row().security_passcode_locked_until, null);
+  assert.equal(db.row().security_passcode_lock_level, 0, 'successful change clears the escalation level');
+  assert.equal(await bcrypt.compare(NEW, db.row().security_passcode_hash), true);
 });
 
 test('a correct current passcode changes the hash and clears the counter', async () => {
-  reset({ security_passcode_failed_attempts: 5 });
+  reset({ attempts: 5, lockLevel: 2, lastDuration: 60 });
 
   const { status } = await changePasscode(CURRENT);
 
   assert.equal(status, 200);
-  assert.equal(await bcrypt.compare(NEW, row.security_passcode_hash), true);
-  assert.equal(row.security_passcode_failed_attempts, 0);
-  assert.equal(updateCalls.includes('changed'), true);
+  assert.equal(await bcrypt.compare(NEW, db.row().security_passcode_hash), true);
+  assert.equal(db.row().security_passcode_failed_attempts, 0);
+  assert.equal(db.row().security_passcode_lock_level, 0);
+  assert.equal(db.row().security_passcode_last_lock_duration_seconds, null);
 });
 
 test('an invalid new passcode is refused without changing the hash', async () => {
   reset();
-  const before = row.security_passcode_hash;
+  const before = db.row().security_passcode_hash;
 
   const { status, data } = await changePasscode(CURRENT, 'short');
 
   assert.equal(status, 400);
   assert.equal(data.field, 'new');
-  assert.equal(row.security_passcode_hash, before);
+  assert.equal(db.row().security_passcode_hash, before);
 });
