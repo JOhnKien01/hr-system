@@ -75,7 +75,7 @@ export default function SexRadio({
           aria-pressed={value === "Male"}
         >
           <span className="sex-toggle-text">
-            Male
+            MALE
           </span>
         </button>
 
@@ -89,7 +89,7 @@ export default function SexRadio({
           aria-pressed={value === "Female"}
         >
           <span className="sex-toggle-text">
-            Female
+            FEMALE
           </span>
         </button>
 

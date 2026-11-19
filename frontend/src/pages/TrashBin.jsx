@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { Briefcase, Building2, RotateCcw, Search, Sparkles, X, Trash2 } from "lucide-react";
 
@@ -126,13 +127,16 @@ const trashColumns = [
 ];
 
 export default function TrashBin() {
-  const [activeTab, setActiveTab] = useState("employee");
+  const location = useLocation();
+  // Returning from a contract profile restores this tab and list state.
+  const restored = location.state?.listState || {};
 
-  const [search, setSearch] = useState("");
-  const [sortConfig, setSortConfig] = useState({
-    key: null,
-    direction: "asc",
-  });
+  const [activeTab, setActiveTab] = useState(restored.activeTab ?? "employee");
+
+  const [search, setSearch] = useState(restored.search ?? "");
+  const [sortConfig, setSortConfig] = useState(
+    restored.sortConfig ?? { key: null, direction: "asc" },
+  );
 
   // Bump to re-fetch both lists from the server (after restore/purge).
   const [refreshKey, setRefreshKey] = useState(0);
@@ -883,6 +887,7 @@ export default function TrashBin() {
              onDelete={(record) => setRecordToPurge(record)}
              sortConfig={sortConfig}
              onSort={handleSort}
+             listState={{ activeTab, search, sortConfig }}
           />
         )}
       </div>

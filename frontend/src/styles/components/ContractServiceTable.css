@@ -1290,3 +1290,13 @@
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+/* COS/JO table: same display-level uppercase for data cells only; headers,
+   selection, actions, empty states and placeholders are unchanged. */
+.contract-service-table td:not(.employee-select-cell):not(.contract-service-action-col):not(.no-data) {
+    text-transform: uppercase;
+}
+
+.contract-service-table td .not-specified {
+    text-transform: none;
+}

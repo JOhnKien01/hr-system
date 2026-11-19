@@ -9,7 +9,7 @@ import {
 } from "../utils/profileOptions";
 import { formatTinInput, TIN_MAX_DIGITS } from "../utils/tin";
 import { formatMobileSubscriber, mobileDigits } from "../utils/validation";
-import { upperNameValue } from "../utils/nameFormat";
+import { upperOptions, upperTextValue } from "../utils/nameFormat";
 import "../styles/components/PersonalInfoForm.css";
 
 /*
@@ -33,12 +33,12 @@ const FIELD_META = {
   civil_status: {
     label: "Civil Status",
     control: "combo",
-    options: CIVIL_STATUS_OPTIONS,
+    options: upperOptions(CIVIL_STATUS_OPTIONS),
   },
   civil_status_code: {
     label: "Civil Status",
     control: "combo",
-    options: CIVIL_STATUS_OPTIONS,
+    options: upperOptions(CIVIL_STATUS_OPTIONS),
   },
   maiden_name: { label: "Maiden Name", control: "text" },
   maiden_first_name: { label: "Maiden First Name", control: "text" },
@@ -47,12 +47,12 @@ const FIELD_META = {
   citizenship: {
     label: "Citizenship",
     control: "combo",
-    options: CITIZENSHIP_OPTIONS,
+    options: upperOptions(CITIZENSHIP_OPTIONS),
   },
   citizenship_code: {
     label: "Citizenship",
     control: "combo",
-    options: CITIZENSHIP_OPTIONS,
+    options: upperOptions(CITIZENSHIP_OPTIONS),
   },
   tin: { label: "TIN Number", control: "tin" },
   tin_id: { label: "TIN ID", control: "tin" },
@@ -166,8 +166,8 @@ function FieldControl({ field, meta, value, error, onChange }) {
     return (
       <AutoGrowTextarea
         name={field}
-        value={value}
-        onChange={(event) => onChange(field, event.target.value)}
+        value={upperTextValue(field, value)}
+        onChange={(event) => onChange(field, upperTextValue(field, event.target.value))}
         placeholder={`Enter ${meta.label.toLowerCase()}`}
         aria-label={meta.label}
         aria-invalid={Boolean(error)}
@@ -179,8 +179,8 @@ function FieldControl({ field, meta, value, error, onChange }) {
     <input
       type="text"
       name={field}
-      value={upperNameValue(field, value)}
-      onChange={(event) => onChange(field, upperNameValue(field, event.target.value))}
+      value={upperTextValue(field, value)}
+      onChange={(event) => onChange(field, upperTextValue(field, event.target.value))}
       placeholder={`Enter ${meta.label.toLowerCase()}`}
       aria-label={meta.label}
       aria-invalid={Boolean(error)}

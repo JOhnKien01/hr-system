@@ -344,6 +344,14 @@
     font-weight: 500;
 }
 
+/* Header position/status and plantilla/hired lines are employee data. */
+.profile-header-card--employee .profile-position,
+.profile-header-card--employee .profile-meta span,
+.profile-header-card--contract .profile-position,
+.profile-header-card--contract .profile-meta span {
+    text-transform: uppercase;
+}
+
 .profile-meta {
     display: flex;
     flex-direction: column;
