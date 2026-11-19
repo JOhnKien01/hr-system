@@ -176,7 +176,11 @@ export default function ContractServiceProfile() {
       : returnTo === "/trash-bin"
         ? "Back to Trash Bin"
         : "Back to Contract of Service";
-  const goBack = () => navigate(returnTo, listState ? { state: listState } : undefined);
+  // List pages restore from location.state.listState, so nest it under that
+  // key — passing the bare object loses activeTab and drops the user on the
+  // default Plantilla tab.
+  const goBack = () =>
+    navigate(returnTo, listState ? { state: { listState } } : undefined);
 
   /*
   =========================================================

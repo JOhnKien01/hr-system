@@ -181,6 +181,9 @@
     gap: 8px;
 
     margin: 0 0 5px;
+
+    /* Stat chips and the sort dropdown share this row. */
+    text-transform: uppercase;
 }
 
 
