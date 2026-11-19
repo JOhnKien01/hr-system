@@ -69,10 +69,23 @@ function weakPasscodeReason(value) {
   return '';
 }
 
+const PIN_LENGTH = 6;
+const PIN_TYPE = 'pin';
+const ALPHA_TYPE = 'alphanumeric';
+
 // null when the passcode is acceptable, otherwise the message to return to the
-// client (same wording as the frontend validator).
-function invalidPasscodeReason(value) {
+// client (same wording as the frontend validator). `type` selects the policy:
+// 'pin' = exactly 6 digits; 'alphanumeric' = the classic 8-32 char rules.
+function invalidPasscodeReason(value, type = ALPHA_TYPE) {
   const passcode = String(value ?? '');
+
+  if (type === PIN_TYPE) {
+    if (!passcode) return 'Enter a Security Passcode.';
+    if (!/^[0-9]{6}$/.test(passcode)) {
+      return 'Security Passcode must be exactly 6 digits.';
+    }
+    return null;
+  }
 
   if (!passcode) return 'Enter a Security Passcode.';
   if (passcode.length < MIN_LENGTH) {
@@ -97,6 +110,9 @@ function invalidPasscodeReason(value) {
 module.exports = {
   MIN_LENGTH,
   MAX_LENGTH,
+  PIN_LENGTH,
+  PIN_TYPE,
+  ALPHA_TYPE,
   weakPasscodeReason,
   invalidPasscodeReason,
 };
