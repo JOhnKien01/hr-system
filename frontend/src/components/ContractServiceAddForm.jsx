@@ -95,6 +95,7 @@ const initialContractFormData = {
 
   email: "",
   contact_number: "",
+  residential_address: "",
 
   contract_start: "",
   contract_end: "",
@@ -274,6 +275,7 @@ export default function ContractServiceAddForm({
         tinNumber: payload.tin_id,
         emailAddress: payload.email || undefined,
         mobileNumber: payload.contact_number || undefined,
+        residentialAddress: payload.residential_address || undefined,
         employmentType: "Contract",
         engagementDate: payload.contract_start,
         separationDate: payload.contract_end,
@@ -732,6 +734,35 @@ export default function ContractServiceAddForm({
                 />
               </div>
 
+            </div>
+
+            <div className="contract-service-form-row">
+              <div className={`contract-service-field${
+                fieldErrors.residential_address ? " field-invalid" : ""
+              }`}>
+                <input
+                  type="text"
+                  name="residential_address"
+                  value={formData.residential_address}
+                  onChange={handleChange}
+                  autoComplete="off"
+                  maxLength={255}
+                  placeholder=" "
+                />
+
+                <span className="contract-service-field-label">
+                  Residential Address (optional)
+                </span>
+
+                {fieldErrors.residential_address && (
+                  <span className="field-error-icon" tabIndex={0}>
+                    <AlertCircle size={16} />
+                    <span className="field-error-tooltip">
+                      {fieldErrors.residential_address}
+                    </span>
+                  </span>
+                )}
+              </div>
             </div>
           </section>
 

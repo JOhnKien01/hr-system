@@ -163,9 +163,9 @@
 .editable-row-editor textarea {
     width: 100%;
 
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
 
-    word-break: break-word;
+    word-break: normal;
 
     white-space: pre-wrap;
 }
