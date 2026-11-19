@@ -167,7 +167,8 @@
     font-weight: var(--font-weight-semibold);
 }
 
-.coe-field input {
+.coe-field input,
+.coe-field textarea {
     width: 100%;
 
     padding: 9px 11px;
@@ -185,10 +186,33 @@
     outline: none;
 }
 
-.coe-field input:focus {
+.coe-field input:focus,
+.coe-field textarea:focus {
     border-color: var(--primary-color);
 
     box-shadow: 0 0 0 2px var(--primary-light);
+}
+
+/* Signatory Position / Title: wrap long titles and grow with the content.
+   JS sets the exact height; these rules keep the box word-wrapping and
+   non-resizable, with the same field styling as the inputs above. */
+.signatory-position-input {
+    min-height: 54px;
+
+    height: auto;
+
+    box-sizing: border-box;
+
+    padding: 10px 14px;
+
+    line-height: 1.5;
+
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    word-break: normal;
+
+    resize: none;
+    overflow-y: hidden;
 }
 
 /* =========================================================
@@ -283,6 +307,31 @@
     align-self: stretch;
 
     margin-top: 6px;
+}
+
+/* The panel reuses .export-menu-panel, whose own rule (min-width:320px;
+   right:0) is bundled AFTER this file and wins at equal specificity. That
+   forced the menu wider than the field and past the modal edge. Scope the
+   correction to certificate fields and name both classes so it beats the
+   shared rule without touching any other modal's menu. */
+.coe-modal .coe-field .coe-select {
+    width: 100%;
+    min-width: 0;
+}
+
+.coe-modal .coe-field .export-menu-panel.coe-select-panel {
+    left: 0;
+    right: auto;
+
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+
+    overflow-x: hidden;
+}
+
+.coe-modal .coe-field .coe-select-option {
+    overflow-wrap: anywhere;
 }
 
 .coe-select-option {
