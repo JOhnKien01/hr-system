@@ -1,6 +1,9 @@
-// Plantilla Add-form registration types: the New path must seed exactly one
-// Original Appointment in the same transaction, and the Existing path must
-// verify history without writing a duplicate person, OA or audit row.
+// Plantilla Add-form registration types:
+//   new      = newly appointed -> one flagged Original Appointment in the
+//              same transaction as the person.
+//   existing = previously employed BEFORE HRIS -> a new person is created and
+//              their REAL history is encoded (no appointment dated today).
+// Both must create exactly one person and preserve history integrity.
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const path = require('node:path');
@@ -13,27 +16,9 @@ let commits = 0;
 let rollbacks = 0;
 let published = [];
 let audits = [];
-let validCount = 1;
-let effectiveRecordId = 25;
+let effectiveCount = 1;
 let failServiceRecordInsert = false;
-
-const employeeRow = {
-  employee_id: 5,
-  first_name: 'JUAN',
-  last_name: 'DOSAL',
-  full_name: 'JUAN DOSAL',
-  official_employment_id: 15,
-  plantilla_id: 9,
-  position_code: 'DOTrB',
-  item_number: '001',
-  plantilla_year: 2026,
-  service_record_id: 25,
-  designation: 'ENGINEER III',
-  salary: 32000,
-  employment_status_name: 'Permanent',
-  step: 3,
-  origin_appointment: '2020-01-01',
-};
+let nextServiceRecordId = 77;
 
 const connection = {
   async beginTransaction() {},
@@ -45,31 +30,25 @@ const connection = {
     calls.push([text, values]);
 
     if (/^\s*SELECT/i.test(text)) {
-      if (text.includes('COUNT(*) AS total FROM service_record')) {
-        return [[{ total: validCount }], []];
-      }
-      if (text.includes('FROM personnel p')) {
-        return [[{ ...employeeRow, service_record_id: effectiveRecordId }], []];
-      }
+      if (text.includes('COUNT(*) AS total')) return [[{ total: effectiveCount }], []];
       if (text.includes('FROM official_employment WHERE official_employment_id = ? FOR UPDATE')) {
         return [[{ official_employment_id: 15, personnel_id: 42, plantilla_id: 9, step: 1 }], []];
       }
       if (text.includes('FROM official_employment WHERE personnel_id = ?')) {
         return [[{ official_employment_id: 15 }], []];
       }
-      if (text.includes('FROM plantilla_information WHERE plantilla_id = ?')) {
-        return [[{ plantilla_id: 9 }], []];
-      }
       if (text.includes('sr.service_record_id, sr.plantilla_id')) {
-        return [[{ service_record_id: 77, plantilla_id: 9 }], []];
+        return [[{ service_record_id: nextServiceRecordId - 1, plantilla_id: 9 }], []];
       }
       if (text.includes('AS step FROM service_record sr')) return [[{ step: 1 }], []];
       return [[], []];
     }
 
     if (text.includes('INSERT INTO service_record')) {
-      if (failServiceRecordInsert) throw new Error('simulated OA insert failure');
-      return [{ affectedRows: 1, insertId: 77 }, []];
+      if (failServiceRecordInsert) throw new Error('simulated service record insert failure');
+      const insertId = nextServiceRecordId;
+      nextServiceRecordId += 1;
+      return [{ affectedRows: 1, insertId }, []];
     }
     if (text.includes('INSERT INTO personnel ')) return [{ affectedRows: 1, insertId: 42 }, []];
     return [{ affectedRows: 1, insertId: 1 }, []];
@@ -129,13 +108,12 @@ function reset() {
   rollbacks = 0;
   published = [];
   audits = [];
-  validCount = 1;
-  effectiveRecordId = 25;
+  effectiveCount = 1;
   failServiceRecordInsert = false;
+  nextServiceRecordId = 77;
 }
 
-const newEmployeeBody = {
-  registrationType: 'new',
+const personFields = {
   employmentType: 'Official',
   firstName: 'JUAN',
   lastName: 'DOSAL',
@@ -145,12 +123,35 @@ const newEmployeeBody = {
   tin: '123456789012',
   eligibility: 'CIVIL SERVICE ELIGIBILITY',
   plantillaId: 9,
+};
+
+const newEmployeeBody = {
+  ...personFields,
+  registrationType: 'new',
   step: 3,
   appointmentDateFrom: '2026-01-01',
   initialDesignation: 'ENGINEER III',
   appointmentEmploymentStatusId: 2,
   appointmentSalary: '32000.00',
   officeEntityDivision: 'OFFICE OF THE SECRETARY',
+};
+
+const historicalBody = {
+  ...personFields,
+  registrationType: 'existing',
+  historicalRecords: [
+    {
+      dateFrom: '2015-06-01', dateTo: '2019-03-31', designation: 'ENGINEER I',
+      employmentStatusId: 2, salary: '22000', station: 'REGION VI',
+      separationCause: 'Promotion', isOriginalAppointment: true,
+    },
+    {
+      dateFrom: '2019-04-01', dateTo: '', designation: 'ENGINEER III',
+      employmentStatusId: 2, salary: '32000', station: 'REGION VI',
+      separationCause: '', isOriginalAppointment: false,
+      plantillaId: 9,
+    },
+  ],
 };
 
 test('new registration creates one flagged Original Appointment and reconciles in the same transaction', async () => {
@@ -163,14 +164,13 @@ test('new registration creates one flagged Original Appointment and reconciles i
   assert.equal(commits, 1);
   assert.equal(rollbacks, 0);
 
-  const oaInsert = calls.find(([sql]) => sql.includes('INSERT INTO service_record'));
-  assert.ok(oaInsert, 'the new-employee path inserts a service record');
-  assert.match(oaInsert[0], /is_original_appointment/);
-  assert.match(oaInsert[0], /personnel_action_type/);
-  assert.equal(oaInsert[1][1], '2026-01-01');
-  assert.equal(oaInsert[1][2], 'ENGINEER III');
-  assert.equal(oaInsert[1][5], 'OFFICE OF THE SECRETARY');
-  assert.equal(oaInsert[1][6], 9);
+  const srInserts = calls.filter(([sql]) => sql.includes('INSERT INTO service_record'));
+  assert.equal(srInserts.length, 1, 'exactly one service record for a newly appointed employee');
+  assert.match(srInserts[0][0], /is_original_appointment/);
+  assert.match(srInserts[0][0], /personnel_action_type/);
+  assert.equal(srInserts[0][1][1], '2026-01-01');
+  assert.equal(srInserts[0][1][2], 'ENGINEER III');
+  assert.equal(srInserts[0][1][5], 'OFFICE OF THE SECRETARY');
 
   assert.ok(calls.some(([sql]) => sql.includes('FROM official_employment WHERE official_employment_id = ? FOR UPDATE')), 'reconciliation ran');
   assert.ok(calls.some(([sql, values]) =>
@@ -178,7 +178,7 @@ test('new registration creates one flagged Original Appointment and reconciles i
   assert.deepEqual(published, [['employee.created', { id: 42 }]]);
 });
 
-test('a failed Original Appointment insert rolls back the whole registration', async () => {
+test('a failed service record insert rolls back the whole registration', async () => {
   reset();
   failServiceRecordInsert = true;
   const res = mockRes();
@@ -190,56 +190,55 @@ test('a failed Original Appointment insert rolls back the whole registration', a
   assert.deepEqual(published, []);
 });
 
-test('existing registration verifies history without inserting a person, OA or audit row', async () => {
+test('previously employed registration creates a new person and encodes the real history', async () => {
   reset();
   const res = mockRes();
-  await createEmployee({
-    params: {}, headers: {}, user: {},
-    body: { registrationType: 'existing', existingEmployeeId: 5 },
-  }, res);
+  await createEmployee({ params: {}, headers: {}, user: {}, body: historicalBody }, res);
 
-  assert.equal(res.statusCode, 200);
-  assert.equal(res.body.registrationType, 'existing');
-  assert.equal(res.body.personnelId, 5);
-  assert.equal(res.body.currentEmployment.designation, 'ENGINEER III');
-  assert.equal(res.body.currentEmployment.serviceRecordId, 25);
+  assert.equal(res.statusCode, 201);
+  assert.deepEqual(res.body.serviceRecordIds, [77, 78]);
+  assert.equal(res.body.personnelId, 42);
   assert.equal(commits, 1);
   assert.equal(rollbacks, 0);
-  assert.equal(calls.filter(([sql]) => /^\s*INSERT/i.test(sql)).length, 0, 'no writes for an existing employee');
-  assert.equal(audits.length, 0, 'no misleading "added employee" audit row');
+
+  assert.ok(calls.some(([sql]) => sql.includes('INSERT INTO personnel ')), 'the previously employed person is created');
+  const srInserts = calls.filter(([sql]) => sql.includes('INSERT INTO service_record'));
+  assert.equal(srInserts.length, 2, 'both historical records are encoded');
+  assert.equal(srInserts[0][1][1], '2015-06-01', 'the real appointment date is preserved, not the registration date');
+  assert.equal(srInserts[0][1][7], 'Promotion', 'the transaction cause is preserved');
+  assert.equal(srInserts[0][1][9], 'APPOINTMENT', 'the encoded OA is an appointment');
+  assert.equal(srInserts[0][1][10], 1, 'the encoded record carries the Original Appointment flag');
+  assert.equal(srInserts[1][1][10], 0, 'only one record is flagged');
+  assert.equal(srInserts[1][1][8], 9, 'historical plantilla item is preserved');
+
+  assert.ok(calls.some(([sql]) => sql.includes('FROM official_employment WHERE official_employment_id = ? FOR UPDATE')), 'reconciliation derived current employment');
+  assert.deepEqual(published, [['employee.created', { id: 42 }]]);
+  assert.equal(audits.length, 1, 'the create is audited');
+});
+
+test('a previously employed history with no effective record is rejected before commit', async () => {
+  reset();
+  effectiveCount = 0;
+  const res = mockRes();
+  await createEmployee({ params: {}, headers: {}, user: {}, body: historicalBody }, res);
+
+  assert.equal(res.statusCode, 422);
+  assert.match(res.body.error, /effective on or before today/);
+  assert.equal(commits, 0);
+  assert.equal(rollbacks, 1);
   assert.deepEqual(published, []);
 });
 
-test('existing registration with no valid service record is rejected before any write', async () => {
+test('an insert failure rolls back both the person and the encoded history', async () => {
   reset();
-  validCount = 0;
+  failServiceRecordInsert = true;
   const res = mockRes();
-  await createEmployee({
-    params: {}, headers: {}, user: {},
-    body: { registrationType: 'existing', existingEmployeeId: 5 },
-  }, res);
+  await createEmployee({ params: {}, headers: {}, user: {}, body: historicalBody }, res);
 
-  assert.equal(res.statusCode, 422);
-  assert.match(res.body.error, /no valid Service Records/);
+  assert.equal(res.statusCode, 500);
   assert.equal(commits, 0);
   assert.equal(rollbacks, 1);
-  assert.equal(calls.filter(([sql]) => /^\s*INSERT/i.test(sql)).length, 0);
-});
-
-test('existing registration with no current effective record is rejected before any write', async () => {
-  reset();
-  effectiveRecordId = null;
-  const res = mockRes();
-  await createEmployee({
-    params: {}, headers: {}, user: {},
-    body: { registrationType: 'existing', existingEmployeeId: 5 },
-  }, res);
-
-  assert.equal(res.statusCode, 422);
-  assert.match(res.body.error, /no current effective Service Record/);
-  assert.equal(commits, 0);
-  assert.equal(rollbacks, 1);
-  assert.equal(calls.filter(([sql]) => /^\s*INSERT/i.test(sql)).length, 0);
+  assert.deepEqual(published, []);
 });
 
 // ── Request validation ────────────────────────────────────────────────────────
@@ -270,6 +269,48 @@ test('new registration requires the initial appointment details', async () => {
   assert.match(errors.officeEntityDivision, /required/);
 });
 
-test('existing registration only needs the selected employee id', async () => {
-  assert.deepEqual(await runCreateRules({ registrationType: 'existing', existingEmployeeId: 5 }), {});
+test('previously employed registration requires personal fields and encoded history', async () => {
+  const { historicalRecords: _records, ...noHistory } = historicalBody;
+  const errors = await runCreateRules(noHistory);
+  assert.match(errors.historicalRecords, /at least one historical/i);
+
+  const { firstName: _first, ...noName } = historicalBody;
+  assert.match((await runCreateRules(noName)).firstName, /required/);
+});
+
+test('history must mark exactly one Original Appointment that is the earliest record', async () => {
+  const twoFlags = {
+    ...historicalBody,
+    historicalRecords: historicalBody.historicalRecords.map((r) => ({ ...r, isOriginalAppointment: true })),
+  };
+  assert.match((await runCreateRules(twoFlags)).historicalRecords, /exactly one/);
+
+  const lateFlag = {
+    ...historicalBody,
+    historicalRecords: historicalBody.historicalRecords.map((r, i) => ({ ...r, isOriginalAppointment: i === 1 })),
+  };
+  assert.match((await runCreateRules(lateFlag)).historicalRecords, /earliest/);
+});
+
+test('a record cannot end before it starts', async () => {
+  const reversed = {
+    ...historicalBody,
+    historicalRecords: [{
+      ...historicalBody.historicalRecords[0],
+      dateFrom: '2019-01-01',
+      dateTo: '2018-01-01',
+    }],
+  };
+  assert.match((await runCreateRules(reversed)).historicalRecords, /cannot end before/);
+});
+
+test('historical records cannot overlap a later transaction', async () => {
+  const overlapping = {
+    ...historicalBody,
+    historicalRecords: [historicalBody.historicalRecords[0], {
+      ...historicalBody.historicalRecords[1],
+      dateFrom: '2019-01-01',
+    }],
+  };
+  assert.match((await runCreateRules(overlapping)).historicalRecords, /chronological order/);
 });

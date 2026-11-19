@@ -10,24 +10,46 @@ const form = read("../src/components/Addform.jsx");
 const controller = read("../../backend/controllers/employeeController.js");
 const validators = read("../../backend/middleware/validators.js");
 
-test("the Add form opens with two distinct employee types and their descriptions", () => {
+test("the Add form opens with the two correctly described employee types", () => {
   assert.match(form, /registrationType:\s*""/);
-  assert.match(form, />Existing Employee</);
-  assert.match(form, /Register an existing agency employee using their recorded employment history\./);
-  assert.match(form, />New Employee</);
-  assert.match(form, /Register a newly appointed employee and record their initial appointment details\./);
+  assert.match(form, />Previously Employed Employee</);
+  assert.match(
+    form,
+    /Register an employee who was already working in the agency before HRIS implementation\. Encode their existing employment history\./,
+  );
+  assert.match(form, />Newly Appointed Employee</);
+  assert.match(
+    form,
+    /Register an employee receiving their first appointment in the agency\. Record their initial appointment details\./,
+  );
 });
 
-test("existing employees are searched and verified without personal fields", () => {
-  assert.match(form, /getAllEmployees\(\{ q, limit: 20 \}\)/);
-  assert.match(form, /getEmployeeById\(employeeId\)/);
-  assert.match(form, /getServiceRecordHistory\(employeeId\)/);
-  assert.match(form, /latestEffectiveServiceRecord/);
-  assert.match(form, /registrationType:\s*"existing"/);
-  assert.doesNotMatch(form, /buildPayload\(formDataRef\.current, \{\s*registrationType:\s*"existing"/);
+test("there is no 'search an HRIS employee' workflow left in the Add form", () => {
+  assert.doesNotMatch(form, /Find Existing Employee/);
+  assert.doesNotMatch(form, /getAllEmployees/);
+  assert.doesNotMatch(form, /getEmployeeById/);
+  assert.doesNotMatch(form, /getServiceRecordHistory/);
+  assert.doesNotMatch(form, /existingEmployeeId/);
+  assert.doesNotMatch(form, /selectedExisting/);
 });
 
-test("new employees carry the initial appointment fields into the create payload", () => {
+test("previously employed hires encode real history instead of a generated appointment", () => {
+  assert.match(form, /historicalRecords:\s*\[\]/);
+  assert.match(form, /newHistoricalRecord/);
+  assert.match(form, /historical-records-section/);
+  assert.match(form, /Add Historical Record/);
+  assert.match(form, /Actual Original Appointment/);
+  assert.match(form, /setHistoricalOriginal/);
+  assert.match(form, /validateHistoricalRecords/);
+  assert.match(form, /effective on or before today/);
+  assert.match(form, /chronological order without overlapping dates/);
+  assert.match(form, /latestEnteredRecord/);
+  assert.match(form, /historicalRecords:\s*formDataRef\.current\.historicalRecords\.map/);
+  assert.doesNotMatch(form, /registrationType:\s*"existing",[\s\S]{0,80}existingEmployeeId/);
+  assert.match(form, /buildPayload\(formDataRef\.current, \{\s*registrationType:\s*formDataRef\.current\.registrationType/);
+});
+
+test("newly appointed hires carry the initial appointment fields into the create payload", () => {
   for (const key of [
     "appointmentDateFrom",
     "initialDesignation",
@@ -37,22 +59,26 @@ test("new employees carry the initial appointment fields into the create payload
   ]) {
     assert.match(form, new RegExp(`${key}:\\s*""`), `${key} is in form state`);
   }
-  assert.match(form, /registrationType:\s*"new"/);
-  assert.match(form, /buildPayload\(formDataRef\.current, \{\s*registrationType:\s*"new"/);
+  assert.match(form, /registrationType:\s*formDataRef\.current\.registrationType/);
   assert.match(form, /appointmentEmploymentStatusId:\s*formDataRef\.current\.employmentStatusId/);
 });
 
 test("the review step states exactly what happens to the Original Appointment", () => {
   assert.match(form, /A new Original Appointment Service Record will be created for this employee\./);
-  assert.match(form, /No new Original Appointment or Service Record will be created\./);
+  assert.match(
+    form,
+    /No new Original Appointment will be created — the flagged record above is the actual\s+Original Appointment encoded from the employee/,
+  );
   assert.match(form, /Confirm & Save/);
 });
 
-test("the backend enforces the discriminator and seeds one flagged OA transactionally", () => {
+test("the backend creates a person for both types and seeds one flagged OA only for new hires", () => {
   assert.match(validators, /registrationType'\)\s*\.optional[\s\S]*isIn\(\['new', 'existing'\]\)/);
-  assert.match(validators, /body\('existingEmployeeId'\)/);
-  assert.match(controller, /verifyExistingEmployeeRegistration/);
-  assert.match(controller, /insertInitialOriginalAppointment/);
-  assert.match(controller, /VALUES \(\?, \?, \?, \?, \?, \?, \?, 'APPOINTMENT', 1\)/);
+  assert.match(validators, /body\('historicalRecords'\)/);
+  assert.doesNotMatch(validators, /body\('existingEmployeeId'\)/);
+  assert.match(controller, /insertHistoricalServiceRecords/);
+  assert.match(controller, /normalizeHistoricalRecords/);
+  assert.match(controller, /registrationType === 'existing'/);
+  assert.match(controller, /VALUES \(\?, \?, \?, \?, \?, \?, \?, \?, \?, \?, \?\)/);
   assert.match(controller, /reconcileOfficialEmploymentFromServiceRecords\(connection, employment\.official_employment_id\)/);
 });

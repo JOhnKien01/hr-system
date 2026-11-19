@@ -19,6 +19,13 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-19 - Previously employed and newly appointed registration corrected
+
+- **Module:** backend - `controllers/employeeController.js`, `middleware/validators.js`; frontend - `components/Addform.jsx`, `styles/components/Addform.css`; tests - `backend/tests/plantillaRegistrationTypes.test.js`, `frontend/tests/plantillaRegistrationTypes.test.mjs`; docs - `BACKEND_GUIDE`, `FRONTEND_GUIDE`, `PROJECT_KNOWLEDGE`, `CURRENT_STATE`.
+- **Summary:** supersedes the earlier read-only "Existing Employee" registration. The Add form now offers **Previously Employed Employee** and **Newly Appointed Employee**. Both create a new person: previously employed staff encode their real Service Records (actual OA date/designation/status/salary/station/cause/item, multiple transactions, exactly one flagged Original Appointment, chronological and effective-date checks), while newly appointed staff get exactly one seeded OA. The HRIS employee search/verification and `existingEmployeeId` payload are gone; the current-employment card is derived from encoded history, and the review step states whether an OA is created or merely encoded. No appointment dated at registration is fabricated. The backend still guards duplicate TINs, duplicate OAs and plantilla occupancy, and reuses transactional reconciliation and the existing OA protection/correction rules.
+- **Database changes:** none (reuses existing `service_record` columns and `official_employment.step`/`plantilla_id`). **Breaking changes:** `registrationType: "existing"` now requires personal fields plus `historicalRecords` instead of `existingEmployeeId`, and returns 201 with a real create; callers using the removed verification contract must migrate.
+- **Checks:** backend 303/303 with `--test-concurrency=1`, frontend 479/479, `npm run build` OK (pre-existing `Settings.css` brace warning and chunk warning), `node docs/check-docs.mjs` and `git diff --check` clean. No browser click-through.
+
 ## 2026-11-19 - Plantilla Add form separates existing and new employee registration
 
 - **Module:** backend - `controllers/employeeController.js`, `middleware/validators.js`; frontend - `components/Addform.jsx`, `styles/components/Addform.css`, `utils/nameFormat.js`; tests - `backend/tests/plantillaRegistrationTypes.test.js`, `frontend/tests/plantillaRegistrationTypes.test.mjs`; docs - `BACKEND_GUIDE`, `FRONTEND_GUIDE`, `PROJECT_KNOWLEDGE`, `CURRENT_STATE`.
