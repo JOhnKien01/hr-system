@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 
 import { logout } from "../api/authApi";
+import ConfirmDialog from "./ConfirmDialog";
+import PinInput from "./PinInput";
 
 import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 import { useAccount, useAccountDisplay } from "../context/account";
@@ -40,6 +42,8 @@ function PasscodeField({
   autoFocus = false,
   showCounter = false,
   placeholder,
+  maxLength,
+  inputMode,
 }) {
   // The passcode is case-sensitive and alphanumeric, so a Caps Lock warning is
   // far more useful here than on a numeric PIN field.
@@ -56,7 +60,7 @@ function PasscodeField({
         <label htmlFor={id}>{label}</label>
         {showCounter && (
           <span className="security-passcode-counter" aria-hidden="true">
-            {value.length}/{SECURITY_PASSCODE_MAX_LENGTH}
+            {value.length}/{maxLength || SECURITY_PASSCODE_MAX_LENGTH}
           </span>
         )}
       </div>
@@ -74,7 +78,8 @@ function PasscodeField({
           autoCorrect="off"
           spellCheck={false}
           inputMode="text"
-          maxLength={SECURITY_PASSCODE_MAX_LENGTH}
+          maxLength={maxLength || SECURITY_PASSCODE_MAX_LENGTH}
+           inputMode={inputMode || "text"}
           placeholder={placeholder}
           disabled={disabled}
           onChange={(event) => {
@@ -85,7 +90,7 @@ function PasscodeField({
           onBlur={() => setCapsLock(false)}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
-          className="security-passcode-input"
+          className={`security-passcode-input ${maxLength && maxLength <= 6 ? "security-passcode-input--pin" : ""}`}
         />
         <button
           type="button"
@@ -113,8 +118,8 @@ function PasscodeField({
   );
 }
 
-function RequirementList({ passcode, confirmation, showConfirmation }) {
-  const checks = securityPasscodeChecks(passcode);
+function RequirementList({ passcode, confirmation, showConfirmation, type = "alphanumeric" }) {
+  const checks = securityPasscodeChecks(passcode, type);
   const confirmationMet = passcode.length > 0 && passcode === confirmation;
 
   return (
@@ -155,6 +160,25 @@ function AccountIdentity() {
   const { account } = useAccount();
   const { name, role, email, picture, initials } = useAccountDisplay();
   const [failedSrc, setFailedSrc] = useState("");
+  const [avatarRetry, setAvatarRetry] = useState(0);
+  const [hasRetried, setHasRetried] = useState(false);
+
+  // Retry the avatar after a network hiccup instead of staying on initials.
+  useEffect(() => {
+    setFailedSrc("");
+    setAvatarRetry(0);
+    setHasRetried(false);
+  }, [picture]);
+
+  useEffect(() => {
+    const retry = () => {
+      setFailedSrc("");
+      setAvatarRetry((n) => n + 1);
+    };
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, []);
+
   // No profile loaded (failed request): show nothing rather than a "?" card.
   if (!account) return null;
   const showsInitials = !picture || failedSrc === picture;
@@ -168,7 +192,21 @@ function AccountIdentity() {
         {showsInitials ? (
           <span className="security-passcode-avatar-initials">{initials || "?"}</span>
         ) : (
-          <img src={picture} alt="" aria-hidden="true" onError={() => setFailedSrc(picture)} />
+          <img
+            src={avatarRetry > 0 && picture ? `${picture}${picture.includes("?") ? "&" : "?"}r=${avatarRetry}` : picture}
+            alt=""
+            aria-hidden="true"
+            onError={() => {
+              setFailedSrc(picture);
+              if (!hasRetried) {
+                setHasRetried(true);
+                window.setTimeout(() => {
+                  setFailedSrc("");
+                  setAvatarRetry((n) => n + 1);
+                }, 2000);
+              }
+            }}
+          />
         )}
         <span className="security-passcode-avatar-lock" aria-hidden="true">
           <Lock size={11} />
@@ -215,6 +253,7 @@ export default function SecurityPasscodeScreen() {
     lockoutUntil,
     refreshLockout,
     resetPasscode,
+    passcodeType,
   } = useSecurityPasscode();
 
   if (status === "loading") {
@@ -238,7 +277,7 @@ export default function SecurityPasscodeScreen() {
   }
 
   if (status === "registration") {
-    return <SetupScreen registerPasscode={registerPasscode} completeRegistration={completeRegistration} />;
+    return <SetupScreen registerPasscode={registerPasscode} completeRegistration={completeRegistration} passcodeType={passcodeType} />;
   }
   return (
     <UnlockScreen
@@ -246,11 +285,12 @@ export default function SecurityPasscodeScreen() {
       lockoutUntil={lockoutUntil}
       refreshLockout={refreshLockout}
       resetPasscode={resetPasscode}
+      passcodeType={passcodeType}
     />
   );
 }
 
-function SetupScreen({ registerPasscode, completeRegistration }) {
+function SetupScreen({ registerPasscode, completeRegistration, passcodeType = "alphanumeric" }) {
   const [newPasscode, setNewPasscode] = useState("");
   const [confirmPasscode, setConfirmPasscode] = useState("");
   const [showPasscode, setShowPasscode] = useState(false);
@@ -270,14 +310,14 @@ function SetupScreen({ registerPasscode, completeRegistration }) {
     event.preventDefault();
     if (submitting) return;
 
-    const validationError = validateSecurityPasscodeConfirmation(newPasscode, confirmPasscode);
+    const validationError = validateSecurityPasscodeConfirmation(newPasscode, confirmPasscode, passcodeType);
     if (validationError) {
       setError(validationError);
       return;
     }
 
     setSubmitting(true);
-    const result = await registerPasscode(newPasscode);
+    const result = await registerPasscode(newPasscode, passcodeType);
     setSubmitting(false);
     if (!result.ok) {
       setError(result.message);
@@ -334,37 +374,63 @@ function SetupScreen({ registerPasscode, completeRegistration }) {
             )}
           </div>
 
-          <PasscodeField
-            id="new-security-passcode"
-            label="New Passcode"
-            value={newPasscode}
-            onChange={(value) => {
-              setNewPasscode(value);
-              setError("");
-            }}
-            visible={showPasscode}
-            onToggleVisible={() => setShowPasscode((value) => !value)}
-            autoComplete="new-password"
-            inputRef={newPasscodeRef}
-            autoFocus
-            showCounter
-            placeholder="Letters and numbers"
-          />
+          {passcodeType === "pin" ? (
+            <PinInput
+              id="new-security-passcode"
+              label="New PIN"
+              value={newPasscode}
+              onChange={(value) => {
+                setNewPasscode(value);
+                setError("");
+              }}
+              autoFocus
+              error={error}
+            />
+          ) : (
+            <PasscodeField
+              id="new-security-passcode"
+              label="New Passcode"
+              value={newPasscode}
+              onChange={(value) => {
+                setNewPasscode(value);
+                setError("");
+              }}
+              visible={showPasscode}
+              onToggleVisible={() => setShowPasscode((value) => !value)}
+              autoComplete="new-password"
+              inputRef={newPasscodeRef}
+              autoFocus
+              showCounter
+              placeholder="Letters and numbers"
+            />
+          )}
 
-          <PasscodeField
-            id="confirm-security-passcode"
-            label="Confirm Passcode"
-            value={confirmPasscode}
-            onChange={(value) => {
-              setConfirmPasscode(value);
-              setError("");
-            }}
-            visible={showConfirmation}
-            onToggleVisible={() => setShowConfirmation((value) => !value)}
-            autoComplete="new-password"
-          />
+          {passcodeType === "pin" ? (
+            <PinInput
+              id="confirm-security-passcode"
+              label="Confirm PIN"
+              value={confirmPasscode}
+              onChange={(value) => {
+                setConfirmPasscode(value);
+                setError("");
+              }}
+            />
+          ) : (
+            <PasscodeField
+              id="confirm-security-passcode"
+              label="Confirm Passcode"
+              value={confirmPasscode}
+              onChange={(value) => {
+                setConfirmPasscode(value);
+                setError("");
+              }}
+              visible={showConfirmation}
+              onToggleVisible={() => setShowConfirmation((value) => !value)}
+              autoComplete="new-password"
+            />
+          )}
 
-          <RequirementList passcode={newPasscode} confirmation={confirmPasscode} showConfirmation />
+          <RequirementList passcode={newPasscode} confirmation={confirmPasscode} showConfirmation type={passcodeType} />
 
           <button
             type="submit"
@@ -390,7 +456,7 @@ function SetupScreen({ registerPasscode, completeRegistration }) {
   );
 }
 
-function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
+function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode, passcodeType = "alphanumeric" }) {
   const navigate = useNavigate();
   const [value, setValue] = useState("");
   const [visible, setVisible] = useState(false);
@@ -409,6 +475,7 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
   const [recoveryError, setRecoveryError] = useState("");
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   // Local clock for the lockout countdown; the expiration itself always
   // comes from the server (context), never from this timer.
   const [now, setNow] = useState(() => Date.now());
@@ -438,8 +505,14 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
 
   // Leaving the lock screen entirely: ends the server session (which also purges
   // this account's local drafts, see api/authApi.logout) and returns to the
-  // login page. Same behaviour as the navbar's Sign out, no extra confirmation.
-  const handleSignOut = async () => {
+  // login page. Same behaviour as the navbar's Sign out, but gated by a
+  // confirmation so a stray click can't drop the session.
+  const handleSignOut = () => {
+    if (signingOut) return;
+    setSignOutConfirmOpen(true);
+  };
+
+  const confirmSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
     try {
@@ -459,14 +532,14 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
       setRecoveryError("Enter your account password.");
       return;
     }
-    const validationError = validateSecurityPasscodeConfirmation(recoveryNew, recoveryConfirm);
+    const validationError = validateSecurityPasscodeConfirmation(recoveryNew, recoveryConfirm, passcodeType);
     if (validationError) {
       setRecoveryError(validationError);
       return;
     }
 
     setRecoveryBusy(true);
-    const result = await resetPasscode(recoveryPassword, recoveryNew);
+    const result = await resetPasscode(recoveryPassword, recoveryNew, passcodeType);
     if (!result.ok) {
       setRecoveryBusy(false);
       setRecoveryError(result.message);
@@ -523,21 +596,36 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
           <AccountIdentity />
 
           <form className="security-passcode-unlock-form" onSubmit={handleSubmit} noValidate>
-          <PasscodeField
-            id="unlock-security-passcode"
-            label="Security Passcode"
-            value={value}
-            onChange={(nextValue) => {
-              setValue(nextValue);
-              setError("");
-            }}
-            visible={visible}
-            onToggleVisible={() => setVisible((current) => !current)}
-            autoComplete="current-password"
-            disabled={checking || locked}
-            inputRef={inputRef}
-            autoFocus
-          />
+          {passcodeType === "pin" ? (
+            <PinInput
+              id="unlock-security-passcode"
+              label="PIN"
+              value={value}
+              onChange={(nextValue) => {
+                setValue(nextValue);
+                setError("");
+              }}
+              disabled={checking || locked}
+              autoFocus
+              error={error}
+            />
+          ) : (
+            <PasscodeField
+              id="unlock-security-passcode"
+              label="Security Passcode"
+              value={value}
+              onChange={(nextValue) => {
+                setValue(nextValue);
+                setError("");
+              }}
+              visible={visible}
+              onToggleVisible={() => setVisible((current) => !current)}
+              autoComplete="current-password"
+              disabled={checking || locked}
+              inputRef={inputRef}
+              autoFocus
+            />
+          )}
 
           <button type="submit" className="security-passcode-primary" disabled={checking || !value || locked}>
             {checking ? (
@@ -606,40 +694,67 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
                 disabled={recoveryBusy}
               />
 
-              <PasscodeField
-                id="recovery-new-passcode"
-                label="New Security Passcode"
-                value={recoveryNew}
-                onChange={(nextValue) => {
-                  setRecoveryNew(nextValue);
-                  setRecoveryError("");
-                }}
-                visible={showRecoveryNew}
-                onToggleVisible={() => setShowRecoveryNew((current) => !current)}
-                autoComplete="new-password"
-                disabled={recoveryBusy}
-                showCounter
-                placeholder="Letters and numbers"
-              />
+              {passcodeType === "pin" ? (
+                <PinInput
+                  id="recovery-new-passcode"
+                  label="New PIN"
+                  value={recoveryNew}
+                  onChange={(nextValue) => {
+                    setRecoveryNew(nextValue);
+                    setRecoveryError("");
+                  }}
+                  disabled={recoveryBusy}
+                />
+              ) : (
+                <PasscodeField
+                  id="recovery-new-passcode"
+                  label="New Security Passcode"
+                  value={recoveryNew}
+                  onChange={(nextValue) => {
+                    setRecoveryNew(nextValue);
+                    setRecoveryError("");
+                  }}
+                  visible={showRecoveryNew}
+                  onToggleVisible={() => setShowRecoveryNew((current) => !current)}
+                  autoComplete="new-password"
+                  disabled={recoveryBusy}
+                  showCounter
+                  placeholder="Letters and numbers"
+                />
+              )}
 
-              <PasscodeField
-                id="recovery-confirm-passcode"
-                label="Confirm New Security Passcode"
-                value={recoveryConfirm}
-                onChange={(nextValue) => {
-                  setRecoveryConfirm(nextValue);
-                  setRecoveryError("");
-                }}
-                visible={showRecoveryConfirm}
-                onToggleVisible={() => setShowRecoveryConfirm((current) => !current)}
-                autoComplete="new-password"
-                disabled={recoveryBusy}
-              />
+              {passcodeType === "pin" ? (
+                <PinInput
+                  id="recovery-confirm-passcode"
+                  label="Confirm PIN"
+                  value={recoveryConfirm}
+                  onChange={(nextValue) => {
+                    setRecoveryConfirm(nextValue);
+                    setRecoveryError("");
+                  }}
+                  disabled={recoveryBusy}
+                />
+              ) : (
+                <PasscodeField
+                  id="recovery-confirm-passcode"
+                  label="Confirm New Security Passcode"
+                  value={recoveryConfirm}
+                  onChange={(nextValue) => {
+                    setRecoveryConfirm(nextValue);
+                    setRecoveryError("");
+                  }}
+                  visible={showRecoveryConfirm}
+                  onToggleVisible={() => setShowRecoveryConfirm((current) => !current)}
+                  autoComplete="new-password"
+                  disabled={recoveryBusy}
+                />
+              )}
 
               <RequirementList
                 passcode={recoveryNew}
                 confirmation={recoveryConfirm}
                 showConfirmation
+                type={passcodeType}
               />
 
               {recoveryError && (
@@ -686,9 +801,23 @@ function UnlockScreen({ unlock, lockoutUntil, refreshLockout, resetPasscode }) {
               {signingOut ? "Signing out…" : "Sign out"}
             </button>
           </div>
-
+ 
         </div>
       </div>
+      <ConfirmDialog
+        open={signOutConfirmOpen}
+        title="Sign out?"
+        message="You will be signed out of HRIS and returned to the login page."
+        confirmLabel="Sign out"
+        cancelLabel="Cancel"
+        danger
+        busy={signingOut}
+        onConfirm={async () => {
+          setSignOutConfirmOpen(false);
+          await confirmSignOut();
+        }}
+        onCancel={() => setSignOutConfirmOpen(false)}
+      />
     </div>
   );
 }

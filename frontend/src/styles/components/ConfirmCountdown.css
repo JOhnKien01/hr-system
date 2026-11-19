@@ -16,7 +16,10 @@
   height: 100%;
   background: var(--confirm-countdown-accent, var(--primary-color));
   transform-origin: left center;
-  animation: confirm-countdown var(--confirm-countdown-duration, 3s) linear forwards;
+  will-change: transform;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+  animation: confirm-countdown var(--confirm-countdown-duration, 3s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes confirm-countdown {

@@ -29,6 +29,16 @@ export function AccountProvider({ children }) {
     reload();
   }, [reload]);
 
+  // Re-fetch the account (and its Google picture URL) after a network drop so a
+  // stale/failed avatar gets a fresh chance to load on reconnect.
+  useEffect(() => {
+    const retry = () => {
+      reload();
+    };
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [reload]);
+
   return (
     <AccountContext.Provider value={{ account, loading, error, reload }}>
       {children}

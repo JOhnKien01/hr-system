@@ -20,11 +20,11 @@ export async function getSecurityPasscodeState() {
   return response.json();
 }
 
-export async function registerSecurityPasscode(passcode) {
+export async function registerSecurityPasscode(passcode, type = "alphanumeric") {
   const response = await apiFetch(`${API_URL}/account/security-passcode`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ passcode }),
+    body: JSON.stringify({ passcode, type }),
   });
   if (!response.ok) throw await extractError(response);
   return response.json();
@@ -59,11 +59,11 @@ export async function verifySecurityPasscode(passcode) {
   throw error;
 }
 
-export async function changeSecurityPasscode({ currentPasscode, newPasscode }) {
+export async function changeSecurityPasscode({ currentPasscode, newPasscode, type }) {
   const response = await apiFetch(`${API_URL}/account/security-passcode`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ currentPasscode, newPasscode }),
+    body: JSON.stringify({ currentPasscode, newPasscode, type }),
   });
   if (!response.ok) throw await extractError(response);
   return response.json();
@@ -72,11 +72,21 @@ export async function changeSecurityPasscode({ currentPasscode, newPasscode }) {
 // Recovering a forgotten passcode: the signed-in user proves identity with the
 // account password, then the passcode hash is replaced. No email link — the
 // session already exists.
-export async function resetSecurityPasscode({ password, newPasscode }) {
+export async function resetSecurityPasscode({ password, newPasscode, type }) {
   const response = await apiFetch(`${API_URL}/account/security-passcode/reset`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password, newPasscode }),
+    body: JSON.stringify({ password, newPasscode, type }),
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+export async function updateSecurityPasscodeType(type) {
+  const response = await apiFetch(`${API_URL}/account/security-passcode/type`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type }),
   });
   if (!response.ok) throw await extractError(response);
   return response.json();

@@ -86,7 +86,29 @@ export default function Sidebar({ isOpen, onToggle }) {
   const { name: displayName, picture, initials } = useAccountDisplay();
   const [hoverId, setHoverId] = useState(null);
   const [tip, setTip] = useState({ label: "", y: 0, visible: false });
-  const [failedSidebarAvatar, setFailedSidebarAvatar] = useState("");
+  const [avatarLoaded, setAvatarLoaded] = useState(false);
+  const [avatarRetry, setAvatarRetry] = useState(0);
+  const [hasRetried, setHasRetried] = useState(false);
+  const avatarSrc = avatarRetry > 0 && picture
+    ? `${picture}${picture.includes("?") ? "&" : "?"}r=${avatarRetry}`
+    : picture;
+
+  // Reset load state whenever the picture URL changes.
+  useEffect(() => {
+    setAvatarLoaded(false);
+    setAvatarRetry(0);
+    setHasRetried(false);
+  }, [picture]);
+
+  // Retry once on reconnect.
+  useEffect(() => {
+    const retry = () => {
+      setAvatarLoaded(false);
+      setAvatarRetry((n) => n + 1);
+    };
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, []);
 
   // Ctrl+X toggles sidebar.
   useEffect(() => {
@@ -243,13 +265,28 @@ export default function Sidebar({ isOpen, onToggle }) {
             onBlur={() => onHoverChange(null)}
           >
             <span className="sb-pic">
-              <span className="sb-pic__img">
-                {picture && failedSidebarAvatar !== picture ? (
-                  <img src={picture} alt="" aria-hidden onError={() => setFailedSidebarAvatar(picture)} />
-                ) : (
-                  <span className="sb-pic__initials" aria-hidden>{initials || "?"}</span>
-                )}
-              </span>
+               <span className="sb-pic__img">
+                 <span className="sb-pic__initials" aria-hidden>{initials || "?"}</span>
+                 {picture && (
+                   <img
+                     src={avatarSrc}
+                     alt=""
+                     aria-hidden
+                     style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover", borderRadius:"50%", opacity: avatarLoaded ? 1 : 0, transition:"opacity 150ms ease" }}
+                     onLoad={() => setAvatarLoaded(true)}
+                     onError={() => {
+                       setAvatarLoaded(false);
+                       if (!hasRetried) {
+                         setHasRetried(true);
+                         window.setTimeout(() => {
+                           setAvatarLoaded(false);
+                           setAvatarRetry((n) => n + 1);
+                         }, 2000);
+                       }
+                     }}
+                   />
+                 )}
+               </span>
             </span>
             <span className="sb-profile__name sb-fade">{displayName}</span>
           </NavLink>

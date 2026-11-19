@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export const CONFIRM_COUNTDOWN_MS = 3000;
+export const CONFIRM_COUNTDOWN_MS = 2000;
 
 export default function useConfirmCountdown(open) {
   const [ready, setReady] = useState(false);
