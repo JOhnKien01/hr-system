@@ -33,6 +33,7 @@ import EmptyStateLabel from "../components/EmptyStateLabel";
 import NotFound from "../pages/NotFound";
 import LoadStateMessage from "../components/LoadStateMessage";
 import PageLoader from "../components/PageLoader";
+import { useRegisterRefresh } from "../contexts/RefreshContext";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
@@ -485,6 +486,9 @@ const [promoting, setPromoting] = useState(false);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadEmployeeData();
   }, [loadEmployeeData]);
+
+  // Employee/leave events re-fetch this detail view without a page reload.
+  useRegisterRefresh("employee-detail", useCallback(() => setRefreshKey((n) => n + 1), []));
 
   // =========================================================
   // LOAD SERVICE RECORDS

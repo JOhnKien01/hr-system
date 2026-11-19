@@ -46,6 +46,13 @@ export default defineConfig(({ mode }) => {
           target: apiProxyTarget,
           changeOrigin: true,
         },
+        // One authenticated WebSocket endpoint, same origin as /api so the
+        // httpOnly session cookie is sent on the upgrade handshake.
+        '/ws': {
+          target: apiProxyTarget,
+          changeOrigin: true,
+          ws: true,
+        },
       },
     },
     build: {

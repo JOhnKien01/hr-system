@@ -125,7 +125,7 @@ assert.strictEqual(formatRetryAfter(900), '15m');
   const req = { rateLimit: { resetTime: new Date(Date.now() + 125_000) } };
   assert.match(
     passcodeRateLimitMessage(req).error,
-    /Too many Security Passcode attempts\. Please try again in 2m [45]s\./,
+    /Too many Security Passcode requests\. Please wait 2m [45]s before trying again\./,
   );
 }
 

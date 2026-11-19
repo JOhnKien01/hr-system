@@ -19,38 +19,14 @@ const auditHistoryRoutes = require('./routes/auditHistoryRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const positionHistoryRoutes = require('./routes/positionHistoryRoutes');
 const requestLogger = require('./middleware/requestLogger');
+const { isAllowedOrigin } = require('./utils/origins');
 const errorHandler = requestLogger.errorHandler;
 
 const app = express();
 
-// Extra origins can be injected at runtime via CORS_ORIGINS (comma-separated),
-// so deployments no longer need to edit this file every time an IP changes.
-const extraOrigins = String(process.env.CORS_ORIGINS || '')
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
-
-// Accept localhost/LAN origins on any port plus any explicit CORS_ORIGINS —
-// Vite can pick arbitrary ports, and devs frequently switch LAN IPs. The
-// private ranges cover 192.168/16, 10/8 and 172.16–31/12.
-const PRIVATE_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/;
-const corsOriginCheck = (origin, callback) => {
-  if (!origin) return callback(null, true);
-  if (extraOrigins.length > 0) {
-    // Explicit allow-list mode: only the configured origins are accepted,
-    // so a deployment that sets CORS_ORIGINS is not also open to every
-    // localhost/LAN address (audit #30).
-    return extraOrigins.includes(origin)
-      ? callback(null, true)
-      : callback(null, false);
-  }
-  // Dev-friendly mode: accept localhost/LAN origins on any port.
-  if (PRIVATE_ORIGIN.test(origin)) return callback(null, true);
-  return callback(null, false);
-};
-
+// Origin policy (CORS + WebSocket) lives in utils/origins.js so both stay in sync.
 app.use(cors({
-  origin: corsOriginCheck,
+  origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true
 }));

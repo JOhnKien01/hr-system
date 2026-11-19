@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRegisterRefresh } from "../contexts/RefreshContext";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -487,6 +488,16 @@ export default function Dashboard() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadBirthdays();
   }, [loadBirthdays]);
+
+  // WebSocket events re-run only these dashboard counters, not every query.
+  useRegisterRefresh(
+    "dashboard",
+    useCallback(() => Promise.allSettled([
+      loadDashboard({ silent: true }),
+      loadPromotions({ silent: true }),
+      loadBirthdays({ silent: true }),
+    ]), [loadDashboard, loadPromotions, loadBirthdays]),
+  );
 
   // Auto-refresh in the background (30s) without flashing the loader. Both
   // polls run together: the 30s tick also re-evaluates the promotions and

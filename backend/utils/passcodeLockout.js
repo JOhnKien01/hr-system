@@ -52,7 +52,7 @@ function passcodeRateLimitMessage(req) {
   const seconds = resetTime instanceof Date
     ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
     : 15 * 60;
-  return { error: `Too many Security Passcode attempts. Please try again in ${formatRetryAfter(seconds)}.` };
+  return { error: `Too many Security Passcode requests. Please wait ${formatRetryAfter(seconds)} before trying again.` };
 }
 
 function failedAttemptInfo(row) {
