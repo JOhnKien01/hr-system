@@ -26,6 +26,13 @@
 - **Database changes:** none (reuses existing `service_record` columns and `official_employment.step`/`plantilla_id`). **Breaking changes:** `registrationType: "existing"` now requires personal fields plus `historicalRecords` instead of `existingEmployeeId`, and returns 201 with a real create; callers using the removed verification contract must migrate.
 - **Checks:** backend 303/303 with `--test-concurrency=1`, frontend 479/479, `npm run build` OK (pre-existing `Settings.css` brace warning and chunk warning), `node docs/check-docs.mjs` and `git diff --check` clean. No browser click-through.
 
+## 2026-11-19 - Promotion cause shown as a Service Record badge
+
+- **Module:** frontend - `components/ServiceRecordTable.jsx`, `styles/components/ServiceRecordTable.css`; tests - `frontend/tests/serviceRecordPromotionBadge.test.mjs`; docs - `FRONTEND_GUIDE`, `PROJECT_KNOWLEDGE`, `CURRENT_STATE`.
+- **Summary:** the Service Record Date / Cause column now renders a closing cause of `Promotion` as a pill badge like the Original Appointment badge (green, `TrendingUp` icon) instead of plain text. The OA badge is checked first, so a flagged Original Appointment keeps its protected presentation; the promotion badge changes display only and has no effect on editing, voiding or backend rules.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** frontend 478/478 and `npm run build` OK (pre-existing chunk warning); `node docs/check-docs.mjs` and `git diff --check` clean. No browser click-through.
+
 ## 2026-11-19 - Plantilla Add form separates existing and new employee registration
 
 - **Module:** backend - `controllers/employeeController.js`, `middleware/validators.js`; frontend - `components/Addform.jsx`, `styles/components/Addform.css`, `utils/nameFormat.js`; tests - `backend/tests/plantillaRegistrationTypes.test.js`, `frontend/tests/plantillaRegistrationTypes.test.mjs`; docs - `BACKEND_GUIDE`, `FRONTEND_GUIDE`, `PROJECT_KNOWLEDGE`, `CURRENT_STATE`.
