@@ -405,9 +405,11 @@ exports.updateContractEmployeeRules = [
   optionalOptionRule('civil_status', 'Civil status', CIVIL_STATUS_OPTIONS),
   optionalOptionRule('citizenship', 'Citizenship', CITIZENSHIP_OPTIONS),
   tinRule('tin_id'),
-  // contact_information: email_address varchar(254), mobile_number varchar(20).
+  // contact_information: email_address varchar(254), mobile_number varchar(20),
+  // address varchar(255) exposed as residential_address.
   emailRule('email'),
   mobileRule('contact_number'),
+  addressRule('residential_address'),
   // Current contract period (contract_service_record DATE columns). The
   // start/end ordering is checked in the controller, where the stored side of
   // a partial update is available.

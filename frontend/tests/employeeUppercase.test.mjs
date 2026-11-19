@@ -33,6 +33,21 @@ test("upperTextValue only transforms free-text employee data", () => {
   assert.equal(upperTextValue("date_of_birth", "2002-03-18"), "2002-03-18");
 });
 
+test("residential_address is uppercased in profile drafts and payloads", () => {
+  assert.equal(
+    upperTextValue("residential_address", "123 main street"),
+    "123 MAIN STREET",
+  );
+  assert.equal(
+    upperTextFields({ residential_address: "123 main street" }).residential_address,
+    "123 MAIN STREET",
+  );
+  assert.equal(
+    upperTextValue("residentialAddress", "123 main street"),
+    "123 MAIN STREET",
+  );
+});
+
 test("upperTextFields normalizes a whole record without touching enums", () => {
   assert.deepEqual(
     upperTextFields({

@@ -288,6 +288,19 @@ test('an unknown employment status fails instead of reporting success', async ()
   assert.ok(calls.some(([kind]) => kind === 'rollback'));
 });
 
+test('saving just the Residential Address writes the contact address column', async () => {
+  resetScenario();
+
+  const res = await save({ residential_address: '123 MAIN STREET' });
+
+  assert.equal(res.statusCode, 200);
+  const updates = executed('UPDATE contact_information SET');
+  assert.equal(updates.length, 1);
+  assert.match(updates[0][1], /SET address = \?/);
+  assert.deepEqual(updates[0][2], ['123 MAIN STREET', '5']);
+  assert.equal(executed('UPDATE personnel').length, 0);
+});
+
 test('editing email creates the missing contact row instead of dropping it', async () => {
   resetScenario({ contactRow: false });
 
