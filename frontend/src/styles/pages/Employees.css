@@ -1404,6 +1404,9 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 5px;
+
+  /* Stat chips and the sort dropdown share this row. */
+  text-transform: uppercase;
 }
 
 .stat-chip {
