@@ -84,11 +84,17 @@ export async function getContractServiceRecords(employeeId) {
 }
 
 // DELETE /employees/contract/:id/service-records/:recordId — remove one
-// contract period from this employee's history.
-export async function deleteContractServiceRecord(employeeId, recordId) {
+// contract period from this employee's history. `passcode` is re-verified by
+// the server before the period is removed.
+export async function deleteContractServiceRecord(employeeId, recordId, passcode) {
   const response = await apiFetch(
     `${API_URL}/employees/contract/${employeeId}/service-records/${recordId}`,
-    { method: "DELETE", credentials: "include" },
+    {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ passcode }),
+      credentials: "include",
+    },
   );
   if (!response.ok) throw await extractError(response);
   return response.json();
@@ -96,13 +102,14 @@ export async function deleteContractServiceRecord(employeeId, recordId) {
 
 // PUT /employees/contract/:id/service-records/:recordId — correct an existing
 // contract period (historical edit), without creating a new record.
-export async function updateContractServiceRecord(employeeId, recordId, data) {
+// `passcode` is re-verified by the server before the correction is written.
+export async function updateContractServiceRecord(employeeId, recordId, data, passcode) {
   const response = await apiFetch(
     `${API_URL}/employees/contract/${employeeId}/service-records/${recordId}`,
     {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
+      body: JSON.stringify({ ...data, passcode }),
       credentials: "include",
     },
   );
