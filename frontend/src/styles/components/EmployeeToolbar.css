@@ -426,3 +426,22 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   UPPERCASE TOOLBAR TEXT
+   Buttons, chips, advanced-filter labels and both the trigger
+   and options of every dropdown. Search inputs stay as typed.
+========================================================= */
+
+.employees-toolbar-wrapper .filter-dropdown-trigger,
+.employees-toolbar-wrapper .filter-dropdown-option,
+.employees-toolbar-wrapper .employees-filters-btn,
+.employees-toolbar-wrapper .employees-chip,
+.employees-toolbar-wrapper .employees-clear-all,
+.employees-toolbar-wrapper .employees-advanced-header h4,
+.employees-toolbar-wrapper .employees-advanced-option,
+.employees-toolbar-wrapper .employees-advanced-checkbox-label,
+.employees-toolbar-wrapper .employees-advanced-reset,
+.employees-toolbar-wrapper .employees-advanced-apply {
+    text-transform: uppercase;
+}

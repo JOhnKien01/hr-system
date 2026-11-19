@@ -43,6 +43,15 @@ test("COS list pages send their state and restore it on return", () => {
   }
 });
 
+test("COS profile sends list state under the key the list pages read", () => {
+  // List pages restore with location.state?.listState, so Back must pass
+  // { listState } — passing the bare object loses activeTab on return.
+  assert.match(
+    profile,
+    /navigate\(returnTo,\s*listState\s*\?\s*\{\s*state:\s*\{\s*listState\s*\}\s*\}\s*:\s*undefined\)/,
+  );
+});
+
 test("Plantilla profile keeps its own origin-aware back logic", () => {
   const plantilla = read("../src/pages/EmployeeProfile.jsx");
   assert.match(plantilla, /location\.state\?\.returnTo/);
