@@ -48,7 +48,7 @@ async function main() {
     );
     for (const row of removedLinked) {
       const [[target]] = await connection.query(
-        'SELECT service_record_id FROM service_record WHERE service_record_id = ?',
+        'SELECT service_record_id, is_original_appointment FROM service_record WHERE service_record_id = ?',
         [row.service_record_id]
       );
       console.log(`[repair] suspension #${row.suspension_id} (employee ${row.personnel_id}, ` +
@@ -57,7 +57,10 @@ async function main() {
       if (APPLY) {
         await connection.beginTransaction();
         try {
-          if (target) {
+          // An Original Appointment is never deleted: a suspension may have
+          // adopted an existing OA row, which is the employee's history.
+          const protectedOA = target && Number(target.is_original_appointment);
+          if (target && !protectedOA) {
             await connection.query(
               'DELETE FROM service_record WHERE service_record_id = ?',
               [row.service_record_id]
@@ -69,7 +72,9 @@ async function main() {
           );
           await connection.commit();
           repaired += 1;
-          console.log(`         → mirror deleted, link cleared`);
+          console.log(protectedOA
+            ? `         → Original Appointment preserved, link cleared`
+            : `         → mirror deleted, link cleared`);
         } catch (err) {
           await connection.rollback();
           console.log(`         → FAILED, rolled back: ${err.message}`);

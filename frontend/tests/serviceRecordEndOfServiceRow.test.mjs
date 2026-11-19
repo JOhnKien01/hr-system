@@ -57,6 +57,12 @@ test("the row reuses the three-dot action menu of the appointment rows", () => {
   assert.doesNotMatch(rowSource, /service-action-edit|service-action-delete/);
 });
 
+test("the shared action menu is right-anchored to its button, not a fixed left offset", () => {
+  assert.match(tableSource, /right: Math\.max\(8, window\.innerWidth - rect\.right\)/);
+  assert.match(tableSource, /right: contextMenu\.right/);
+  assert.doesNotMatch(tableSource, /rect\.right - 140/);
+});
+
 test("the end-of-service menu offers Edit and Delete in the shared popup", () => {
   assert.match(tableSource, /openSeparationActionMenu/);
   assert.match(tableSource, /className="employee-context-menu"/);
