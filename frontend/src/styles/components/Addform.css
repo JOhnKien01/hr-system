@@ -627,3 +627,190 @@ input:-webkit-autofill:active {
 
   transition: background-color 9999s ease-in-out 0s;
 }
+
+/* ---------- Employee type + registration review ---------- */
+.registration-type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.registration-type-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  padding: 14px 16px;
+  border: 1.5px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.registration-type-option:hover {
+  border-color: var(--primary-color);
+  background: var(--hover-bg);
+}
+
+.registration-type-option.selected {
+  border-color: var(--primary-color);
+  background: var(--primary-light);
+  box-shadow: 0 0 0 2px var(--primary-light);
+}
+
+.registration-type-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.registration-type-description {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.existing-search {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.existing-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.existing-search-btn {
+  padding: 0 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary-color);
+  color: var(--on-accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.existing-search-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.existing-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+  margin-bottom: 14px;
+}
+
+.existing-result {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.existing-result:hover,
+.existing-result.selected {
+  border-color: var(--primary-color);
+  background: var(--primary-light);
+}
+
+.existing-result-name {
+  font-weight: 650;
+}
+
+.existing-result-meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.existing-empty,
+.existing-warning {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.existing-warning {
+  color: var(--danger-color);
+  font-weight: 600;
+}
+
+.registration-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin: 8px 0 0;
+}
+
+.review-notice {
+  color: var(--primary-color);
+  font-weight: 600;
+}
+
+.review-type {
+  font-size: 14px;
+  margin: 0 0 14px;
+}
+
+.review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.review-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.review-grid span {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+}
+
+.review-grid strong {
+  font-size: 13px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 780px) {
+  .modal {
+    width: calc(100% - 24px);
+  }
+
+  .registration-type-grid,
+  .review-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .existing-search {
+    flex-wrap: wrap;
+  }
+
+  .existing-search-btn {
+    width: 100%;
+    padding: 10px 16px;
+  }
+}

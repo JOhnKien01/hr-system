@@ -53,6 +53,21 @@ function safeBulkRowMessage(err) {
   return 'Could not save this row. Check the values and try again.';
 }
 
+// An Original Appointment is the record that establishes the employee's
+// history: it can be corrected, but never voided, deleted or replaced.
+const ORIGINAL_APPOINTMENT_PROTECTED_ERROR =
+  "Original Appointment records are protected because they establish the employee's initial employment history. Use the authorized correction process if this record contains incorrect information.";
+
+// Reconciliation can fail the plantilla vacancy rule when a void would return
+// an employee to an item someone else now holds. Keep that a client-visible
+// 409; every other reconciliation failure stays a generic 500 from the caller.
+function reconciliationConflict(res, err) {
+  if (err instanceof PlantillaConflictError || err?.status === 409) {
+    return res.status(409).json({ error: err.message });
+  }
+  return null;
+}
+
 // Normalizes a TIN to its canonical stored form: digits only
 // ("123-456-789" → "123456789"). Mirrors the frontend's normalizeTin() so a
 // TIN entered with dashes can never collide with the same TIN entered
@@ -140,6 +155,16 @@ class DuplicateTinError extends Error {
   constructor(message) {
     super(message);
     this.name = 'DuplicateTinError';
+  }
+}
+
+// Existing-employee registration is rejected (not silently repaired) when the
+// selected person has no valid Service Record to inherit employment from.
+class RegistrationValidationError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'RegistrationValidationError';
+    this.status = 422;
   }
 }
 
@@ -657,6 +682,7 @@ function normalizeSuspensionField(value) {
 
 exports.selectPromotionBaseline = selectPromotionBaseline;
 exports.deriveCurrentStep = deriveCurrentStep;
+exports.reconcileOfficialEmploymentFromServiceRecords = reconcileOfficialEmploymentFromServiceRecords;
 
 // Population-wide aggregates for the Employees page stat chips (Male, Female,
 // Permanent, …). They are computed over the whole official population in the
@@ -1864,6 +1890,69 @@ async function createOneEmployee(connection, b) {
   return personnelId;
 }
 
+// Existing-employee registration is deliberately a verification, not a write:
+// the person and their Service Records already exist. We only confirm that a
+// current, valid record and a usable plantilla assignment are in place.
+async function verifyExistingEmployeeRegistration(connection, personnelId) {
+  const [[employee]] = await connection.query(
+    `${employeeQuery}
+     WHERE p.personnel_id = ? AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL`,
+    [personnelId]
+  );
+  if (!employee) {
+    throw new RegistrationValidationError('The selected employee was not found or is no longer active.');
+  }
+  if (!employee.official_employment_id || !employee.plantilla_id) {
+    throw new RegistrationValidationError('The selected employee has no plantilla assignment to verify.');
+  }
+  // employeeQuery's current-service-record join is empty when the history is
+  // voided or entirely future-dated — a non-empty count alone is not enough.
+  if (!employee.service_record_id) {
+    throw new RegistrationValidationError(
+      'The selected employee has no current effective Service Record. Have HR resolve their history before registering them here.'
+    );
+  }
+
+  const [[valid]] = await connection.query(
+    'SELECT COUNT(*) AS total FROM service_record WHERE official_employment_id = ? AND voided_at IS NULL',
+    [employee.official_employment_id]
+  );
+  if (!valid?.total) {
+    throw new RegistrationValidationError(
+      'The selected employee has no valid Service Records. Have HR resolve the employment history before registering them here.'
+    );
+  }
+
+  const [[plantilla]] = await connection.query(
+    'SELECT plantilla_id FROM plantilla_information WHERE plantilla_id = ?',
+    [employee.plantilla_id]
+  );
+  if (!plantilla) {
+    throw new RegistrationValidationError('The selected employee’s current plantilla item no longer exists. Have HR correct the assignment first.');
+  }
+  const occupant = await findPlantillaOccupant(connection, employee.plantilla_id, personnelId);
+  if (occupant) {
+    throw new PlantillaConflictError(plantillaConflictMessage(occupant, occupant.full_name, 'assigned'));
+  }
+  return employee;
+}
+
+// The New Employee path seeds the first (and only) Original Appointment in
+// the same transaction as the person. Reusing the reconciliation helper keeps
+// the persisted plantilla/step in step with the SR that was just created.
+async function insertInitialOriginalAppointment(connection, officialEmploymentId, b) {
+  const [result] = await connection.query(
+    `INSERT INTO service_record
+       (official_employment_id, date_from, designation, employment_status_id, salary,
+        station_name, plantilla_id, personnel_action_type, is_original_appointment)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'APPOINTMENT', 1)`,
+    [officialEmploymentId, b.appointmentDateFrom, b.initialDesignation,
+     b.appointmentEmploymentStatusId, nullableSalary(b.appointmentSalary),
+     b.officeEntityDivision || null, b.plantillaId]
+  );
+  return result.insertId;
+}
+
 exports.createEmployee = async (req, res) => {
   const connection = await pool.getConnection();
   try {
@@ -1887,33 +1976,100 @@ exports.createEmployee = async (req, res) => {
     // Contract position (the role the holder was hired for).
     if (b.position_title && !b.position) b.position = b.position_title;
 
+    const registrationType = b.registrationType || 'legacy';
     await connection.beginTransaction();
     log.debug('create_employee_start', {
       employmentType: b.employmentType || 'Official',
+      registrationType,
       fields: Object.keys(b).filter((k) => !/pass|token|secret/i.test(k)),
     });
 
-    const personnelId = await createOneEmployee(connection, b);
+    let personnelId;
+    let serviceRecordId = null;
+    let currentEmployment = null;
+    if (registrationType === 'existing') {
+      // No INSERT: the person, their history and their plantilla link are the
+      // source of truth. Blank form values must never overwrite them.
+      currentEmployment = await verifyExistingEmployeeRegistration(connection, b.existingEmployeeId);
+      personnelId = Number(b.existingEmployeeId);
+    } else {
+      personnelId = await createOneEmployee(connection, b);
+      if (registrationType === 'new') {
+        // createOneEmployee seeds Step 1 for legacy callers. The Add form
+        // collects an explicit starting step, so keep it before reconciliation
+        // derives/persists the final value from the new appointment row.
+        if (b.step && Number(b.step) !== 1) {
+          await connection.query(
+            'UPDATE official_employment SET step = ? WHERE personnel_id = ?',
+            [b.step, personnelId]
+          );
+        }
+        const [[employment]] = await connection.query(
+          'SELECT official_employment_id FROM official_employment WHERE personnel_id = ?',
+          [personnelId]
+        );
+        if (!employment) throw new Error('Official employment was not created for the new employee.');
+        serviceRecordId = await insertInitialOriginalAppointment(connection, employment.official_employment_id, b);
+        await reconcileOfficialEmploymentFromServiceRecords(connection, employment.official_employment_id);
+      }
+    }
 
     await connection.commit();
-    publish('employee.created', { id: personnelId });
-    log.info('create_employee_ok', { personnelId, employmentType: b.employmentType || 'Official' });
-    res.status(201).json({ message: 'Employee created successfully', personnelId });
-
-    // Audit trail (fire-and-forget): recorded AFTER the response is sent so
-    // a slow/failed audit insert never delays or breaks the create itself.
-    const actor = resolveAuditActor(req.user);
-    const employeeName = [b.firstName, b.lastName].filter(Boolean).join(' ');
-    logEmployeeEvent({
+    if (registrationType !== 'existing') publish('employee.created', { id: personnelId });
+    log.info('create_employee_ok', {
       personnelId,
-      employeeName,
-      action: b.employmentType === 'Contract' ? 'added contract of service' : 'added employee record',
-      category: b.employmentType === 'Contract' ? MODULES.contract : MODULES.employee,
-      newValue: employeeName,
-      actor,
+      registrationType,
+      employmentType: b.employmentType || 'Official',
+      serviceRecordId,
     });
+
+    const response = {
+      message: registrationType === 'existing'
+        ? 'Existing employee registration confirmed.'
+        : 'Employee created successfully',
+      personnelId,
+    };
+    if (registrationType === 'new') {
+      response.registrationType = 'new';
+      response.serviceRecordId = serviceRecordId;
+    }
+    if (registrationType === 'existing') {
+      response.registrationType = 'existing';
+      response.currentEmployment = {
+        serviceRecordId: currentEmployment.service_record_id,
+        designation: currentEmployment.designation,
+        salary: currentEmployment.salary,
+        employmentStatus: currentEmployment.employment_status_name,
+        plantillaId: currentEmployment.plantilla_id,
+        itemNumber: plantillaNumber(currentEmployment),
+        step: currentEmployment.step,
+        originAppointment: currentEmployment.origin_appointment,
+      };
+    }
+    res.status(registrationType === 'existing' ? 200 : 201).json(response);
+
+    // An existing-employee confirmation creates no history, so it must not
+    // write a misleading "added employee record" audit row either.
+    if (registrationType !== 'existing') {
+      // Audit trail (fire-and-forget): recorded AFTER the response is sent so
+      // a slow/failed audit insert never delays or breaks the create itself.
+      const actor = resolveAuditActor(req.user);
+      const employeeName = [b.firstName, b.lastName].filter(Boolean).join(' ');
+      logEmployeeEvent({
+        personnelId,
+        employeeName,
+        action: b.employmentType === 'Contract' ? 'added contract of service' : 'added employee record',
+        category: b.employmentType === 'Contract' ? MODULES.contract : MODULES.employee,
+        newValue: employeeName,
+        actor,
+      });
+    }
   } catch (err) {
     await connection.rollback();
+    if (err instanceof RegistrationValidationError) {
+      log.warn('create_employee_registration_rejected', { reason: err.message });
+      return res.status(err.status).json({ error: err.message });
+    }
     // Duplicate TIN → 409 with a field error the form can show inline on the
     // TIN input, consistent with handleValidationErrors' { error, fields } shape.
     if (err instanceof PlantillaConflictError) {
@@ -2381,7 +2537,7 @@ exports.getServiceRecordHistory = async (req, res) => {
       FROM service_record sr
       JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
       LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
-      LEFT JOIN plantilla_information pl ON pl.plantilla_id = oe.plantilla_id
+      LEFT JOIN plantilla_information pl ON pl.plantilla_id = COALESCE(sr.plantilla_id, oe.plantilla_id)
       LEFT JOIN positions pos ON pos.position_id = pl.position_id
       LEFT JOIN (
         SELECT service_record_id, MIN(suspension_id) AS suspension_id
@@ -2678,8 +2834,23 @@ exports.appendServiceRecord = async (req, res) => {
     );
 
     // The Original Appointment is an explicit flag: when the new record is
-    // flagged, move the one-per-employee flag onto it.
+    // flagged, move the one-per-employee flag onto it. Never move an existing
+    // flag through this unauthenticated append path — the audited correction
+    // endpoint owns that move, so an API caller cannot strip the protection
+    // off the original record and then void it.
     if (b.isOriginalAppointment) {
+      const [[existingOriginal]] = await connection.query(
+        'SELECT service_record_id FROM service_record WHERE official_employment_id = ? AND is_original_appointment = 1 AND voided_at IS NULL LIMIT 1',
+        [employment.official_employment_id]
+      );
+      if (existingOriginal) {
+        await connection.rollback();
+        log.warn('append_service_record_original_appointment_protected', {
+          employeeId: req.params.id,
+          existingOriginalRecordId: existingOriginal.service_record_id,
+        });
+        return res.status(409).json({ error: ORIGINAL_APPOINTMENT_PROTECTED_ERROR });
+      }
       await connection.query(
         'UPDATE service_record SET is_original_appointment = 0 WHERE official_employment_id = ? AND service_record_id <> ?',
         [employment.official_employment_id, newRecord.insertId]
@@ -2690,7 +2861,12 @@ exports.appendServiceRecord = async (req, res) => {
       );
     }
 
+    // The new record is now authoritative; recalculate the persisted links in
+    // this transaction so a later void/edit can reconstruct the same state.
+    await reconcileOfficialEmploymentFromServiceRecords(connection, employment.official_employment_id);
+
     await connection.commit();
+    publish('employee.updated', { id: req.params.id });
     log.info('append_service_record_ok', {
       employeeId: req.params.id,
       officialEmploymentId: employment.official_employment_id,
@@ -2723,7 +2899,8 @@ exports.appendServiceRecord = async (req, res) => {
       error: formatError(err),
     });
     if (!res.headersSent) {
-      res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
+      reconciliationConflict(res, err) ||
+        res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
     }
   } finally {
     connection.release();
@@ -2877,7 +3054,12 @@ exports.addPreviousServiceRecord = async (req, res) => {
       );
     }
 
+    // A newly added historical row can become the effective current record;
+    // use the same reconciliation as promotions/voids before committing.
+    await reconcileOfficialEmploymentFromServiceRecords(connection, employment.official_employment_id);
+
     await connection.commit();
+    publish('employee.updated', { id: req.params.id });
     log.info('add_previous_records_ok', {
       employeeId: req.params.id,
       recordsInserted: insertedIds.length,
@@ -2891,7 +3073,8 @@ exports.addPreviousServiceRecord = async (req, res) => {
       employeeId: req.params.id,
       error: formatError(err),
     });
-    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
+    reconciliationConflict(res, err) ||
+      res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   } finally {
     connection.release();
   }
@@ -3055,6 +3238,89 @@ async function reopenLatestServiceRecord(connection, officialEmploymentId) {
   return true;
 }
 
+// Single source of truth for an employee's current employment links after ANY
+// service-record mutation. employeeQuery already reads designation, status,
+// salary, office/entity and station from the current Service Record; the only
+// persisted values the appointment/promotion flow writes are the official
+// employment's plantilla item and step. Those must be recalculated from the
+// latest VALID effective record, never from MAX(service_record_id) or a voided
+// row, so voiding a promotion returns the employee to the record that was
+// actually in force before it. Historical rows predate service_record
+// .plantilla_id, so when the authoritative record has no explicit link the
+// employee's current item is kept instead of guessed from designation text.
+async function reconcileOfficialEmploymentFromServiceRecords(connection, officialEmploymentId) {
+  const [[employment]] = await connection.query(
+    `SELECT official_employment_id, personnel_id, plantilla_id, step
+     FROM official_employment WHERE official_employment_id = ? FOR UPDATE`,
+    [officialEmploymentId]
+  );
+  if (!employment) throw new Error(`Official employment ${officialEmploymentId} not found`);
+
+  // Same effective-date choice as currentServiceRecordJoin: a record covering
+  // today (open first) wins; otherwise the latest record that has started.
+  // Voided rows are excluded, so a voided promotion can never stay current.
+  const [currentRows] = await connection.query(
+    `SELECT sr.service_record_id, sr.plantilla_id
+     FROM service_record sr
+     WHERE sr.service_record_id = COALESCE(
+       (
+         SELECT service_record_id FROM service_record
+         WHERE official_employment_id = ? AND voided_at IS NULL
+           AND date_from <= CURDATE() AND (date_to IS NULL OR date_to >= CURDATE())
+         ORDER BY (date_to IS NULL) DESC, date_from DESC, service_record_id DESC
+         LIMIT 1
+       ),
+       (
+         SELECT service_record_id FROM service_record
+         WHERE official_employment_id = ? AND voided_at IS NULL
+           AND date_from <= CURDATE()
+         ORDER BY date_from DESC, service_record_id DESC
+         LIMIT 1
+       )
+     )`,
+    [officialEmploymentId, officialEmploymentId]
+  );
+  const current = currentRows[0] || null;
+  if (!current) return { changed: false, officialEmploymentId };
+
+  const plantillaId = current.plantilla_id ?? employment.plantilla_id ?? null;
+  if (plantillaId && String(plantillaId) !== String(employment.plantilla_id ?? '')) {
+    const [[plantilla]] = await connection.query(
+      'SELECT plantilla_id FROM plantilla_information WHERE plantilla_id = ?',
+      [plantillaId]
+    );
+    if (!plantilla) throw new Error('The current Service Record points to a missing plantilla item.');
+    const occupant = await findPlantillaOccupant(connection, plantillaId, employment.personnel_id);
+    if (occupant) {
+      throw new PlantillaConflictError(
+        plantillaConflictMessage(occupant, occupant.full_name, 'updated')
+      );
+    }
+  }
+
+  // Derive the step with the exact same expression the profile read uses, so
+  // the persisted counter can never contradict what is displayed (when no
+  // action is recorded derivedStepSql falls back to the existing oe.step).
+  const [[stepRow]] = await connection.query(
+    `SELECT ${derivedStepSql}
+     FROM service_record sr
+     JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+     WHERE sr.service_record_id = ?`,
+    [current.service_record_id]
+  );
+  const nextStep = stepRow?.step ?? employment.step;
+  const changed =
+    String(plantillaId ?? '') !== String(employment.plantilla_id ?? '') ||
+    String(nextStep ?? '') !== String(employment.step ?? '');
+  if (changed) {
+    await connection.query(
+      'UPDATE official_employment SET plantilla_id = ?, step = ? WHERE official_employment_id = ?',
+      [plantillaId, nextStep, officialEmploymentId]
+    );
+  }
+  return { changed, officialEmploymentId, plantillaId, step: nextStep, serviceRecordId: current.service_record_id };
+}
+
 // =========================================================================
 // SERVICE RECORD — UPDATE ONE ENTRY (correction, audited)
 // =========================================================================
@@ -3199,7 +3465,12 @@ exports.updateServiceRecord = async (req, res) => {
       actor: resolveAuditActor(req.user),
     });
 
+    // A correction can move the effective dates that decide which row is
+    // current, so the persisted employment links are recalculated here too.
+    await reconcileOfficialEmploymentFromServiceRecords(connection, existing.official_employment_id);
+
     await connection.commit();
+    publish('employee.updated', { id: req.params.id });
     log.info('update_service_record_ok', {
       employeeId: req.params.id,
       serviceRecordId: req.params.srId,
@@ -3214,7 +3485,8 @@ exports.updateServiceRecord = async (req, res) => {
       serviceRecordId: req.params.srId,
       error: formatError(err),
     });
-    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
+    reconciliationConflict(res, err) ||
+      res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   } finally {
     connection.release();
   }
@@ -3260,9 +3532,9 @@ exports.voidServiceRecord = async (req, res) => {
       });
     }
 
-    // The flagged Original Appointment stays protected while other active
-    // records exist, so an employee never silently loses it. Once it is the
-    // last active entry, voiding is allowed.
+    // The flagged Original Appointment can never be voided, even when it is
+    // the only active row. Employees with legacy data and no flag keep the
+    // fallback protection on their earliest row while other rows remain.
     const [[protectedRecord]] = await connection.query(
       `SELECT sr.service_record_id, sr.is_original_appointment,
               (SELECT COUNT(*) FROM service_record sr2
@@ -3275,18 +3547,19 @@ exports.voidServiceRecord = async (req, res) => {
        LIMIT 1`,
       [req.params.id, req.params.id]
     );
+    const isOriginalAppointment = Boolean(protectedRecord?.is_original_appointment);
     const isLastRecord = protectedRecord && Number(protectedRecord.total_records) <= 1;
-    if (protectedRecord && !isLastRecord && String(protectedRecord.service_record_id) === String(req.params.srId)) {
+    if (protectedRecord && (isOriginalAppointment || !isLastRecord) && String(protectedRecord.service_record_id) === String(req.params.srId)) {
       await connection.rollback();
       log.warn('void_service_record_protected', {
         employeeId: req.params.id,
         serviceRecordId: req.params.srId,
-        isOriginalAppointment: Boolean(protectedRecord.is_original_appointment),
+        isOriginalAppointment,
         totalRecords: protectedRecord.total_records,
       });
       return res.status(400).json({
-        error: protectedRecord.is_original_appointment
-          ? "This record is the employee's Original Appointment. Void the other records first, or mark a different record as the Original Appointment."
+        error: isOriginalAppointment
+          ? ORIGINAL_APPOINTMENT_PROTECTED_ERROR
           : "The earliest service record is protected because the employee has no flagged Original Appointment. Void the other records first.",
       });
     }
@@ -3315,6 +3588,17 @@ exports.voidServiceRecord = async (req, res) => {
       });
       return res.status(409).json({ error: 'This Service Record entry has already been voided.' });
     }
+    // Authoritative guard: the locked target decides, so a direct request
+    // cannot void an Original Appointment even if legacy data carries more
+    // than one flag or the ordering above selected a different row.
+    if (target.is_original_appointment) {
+      await connection.rollback();
+      log.warn('void_service_record_original_appointment', {
+        employeeId: req.params.id,
+        serviceRecordId: req.params.srId,
+      });
+      return res.status(400).json({ error: ORIGINAL_APPOINTMENT_PROTECTED_ERROR });
+    }
 
     const actor = resolveAuditActor(req.user);
     const [result] = await connection.query(
@@ -3328,23 +3612,8 @@ exports.voidServiceRecord = async (req, res) => {
       return res.status(409).json({ error: 'This Service Record entry has already been voided.' });
     }
 
-    // Move the Original Appointment flag to the earliest remaining active row.
-    if (target.is_original_appointment) {
-      const [[nextFlag]] = await connection.query(
-        `SELECT service_record_id FROM service_record
-         WHERE official_employment_id = ? AND voided_at IS NULL
-         ORDER BY date_from ASC, service_record_id ASC
-         LIMIT 1`,
-        [target.official_employment_id]
-      );
-      if (nextFlag) {
-        await connection.query(
-          'UPDATE service_record SET is_original_appointment = 1 WHERE service_record_id = ?',
-          [nextFlag.service_record_id]
-        );
-      }
-    }
-
+    // Voiding never creates a replacement Original Appointment: the flag is
+    // only moved by the audited correction path, never by a void.
     const reopened = await reopenLatestServiceRecord(connection, target.official_employment_id);
 
     const newValues = {
@@ -3362,7 +3631,12 @@ exports.voidServiceRecord = async (req, res) => {
       actor,
     });
 
+    // Voiding removes the row from the authoritative history; restore the
+    // employment links from whichever valid record is effective now.
+    await reconcileOfficialEmploymentFromServiceRecords(connection, target.official_employment_id);
+
     await connection.commit();
+    publish('employee.updated', { id: req.params.id });
     log.info('void_service_record_ok', {
       employeeId: req.params.id,
       serviceRecordId: req.params.srId,
@@ -3376,7 +3650,8 @@ exports.voidServiceRecord = async (req, res) => {
       serviceRecordId: req.params.srId,
       error: formatError(err),
     });
-    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
+    reconciliationConflict(res, err) ||
+      res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   } finally {
     connection.release();
   }
@@ -4067,32 +4342,36 @@ exports.removeSuspension = async (req, res) => {
     // or text. Other service-record rows are untouched. If the deleted row
     // happened to be the ledger's open ("Present") row (possible only for an
     // adopted legacy entry), the latest remaining record is promoted back to
-    // Present, mirroring voidServiceRecord's backlog rule.
+    // Present, mirroring voidServiceRecord's backlog rule. An adopted Original
+    // Appointment is never dropped: removing a suspension must not destroy the
+    // record that establishes the employee's employment history.
     let mirrorRemoved = null;
     if (removed.service_record_id) {
       const [[mirrorRow]] = await connection.query(
-        'SELECT official_employment_id, date_to FROM service_record WHERE service_record_id = ?',
+        'SELECT official_employment_id, date_to, is_original_appointment FROM service_record WHERE service_record_id = ?',
         [removed.service_record_id]
       );
-      const [mirrorRes] = await connection.query(
-        'DELETE FROM service_record WHERE service_record_id = ?',
-        [removed.service_record_id]
-      );
-      if (mirrorRes.affectedRows) {
-        mirrorRemoved = removed.service_record_id;
-        if (mirrorRow && mirrorRow.date_to === null) {
-          const [[latest]] = await connection.query(
-            `SELECT service_record_id FROM service_record
-             WHERE official_employment_id = ?
-             ORDER BY date_from DESC, service_record_id DESC
-             LIMIT 1`,
-            [mirrorRow.official_employment_id]
-          );
-          if (latest) {
-            await connection.query(
-              'UPDATE service_record SET date_to = NULL WHERE service_record_id = ?',
-              [latest.service_record_id]
+      if (mirrorRow && !mirrorRow.is_original_appointment) {
+        const [mirrorRes] = await connection.query(
+          'DELETE FROM service_record WHERE service_record_id = ?',
+          [removed.service_record_id]
+        );
+        if (mirrorRes.affectedRows) {
+          mirrorRemoved = removed.service_record_id;
+          if (mirrorRow.date_to === null) {
+            const [[latest]] = await connection.query(
+              `SELECT service_record_id FROM service_record
+               WHERE official_employment_id = ?
+               ORDER BY date_from DESC, service_record_id DESC
+               LIMIT 1`,
+              [mirrorRow.official_employment_id]
             );
+            if (latest) {
+              await connection.query(
+                'UPDATE service_record SET date_to = NULL WHERE service_record_id = ?',
+                [latest.service_record_id]
+              );
+            }
           }
         }
       }

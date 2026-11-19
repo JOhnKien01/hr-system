@@ -444,6 +444,12 @@
     cursor: help;
 }
 
+/* Original Appointment: protected, not suspension-managed — keep its own colour */
+.service-oa-protected {
+    background: var(--primary-light);
+    color: var(--primary-color);
+}
+
 .service-table tbody tr:hover .service-row-actions {
     opacity: 1;
 }
