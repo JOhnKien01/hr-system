@@ -308,6 +308,37 @@ async function test(name, fn) {
       assert.deepStrictEqual(after, before, 'no rows changed');
     });
 
+    // ── 14. adopted Original Appointment survives suspension removal ──────
+    await test('removing a suspension never deletes an adopted Original Appointment', async () => {
+      const [legacy] = await pool.query(
+        `INSERT INTO service_record
+           (official_employment_id, date_from, date_to, designation, salary, station_name, leave_without_pay, is_original_appointment)
+         VALUES (?, '2025-01-10', '2025-01-12', 'Legacy Suspension', 30000, 'Main Office', 'None', 1)`,
+        [officialEmploymentId]
+      );
+      const created = await call(createSuspension, params(), body({
+        suspension_start: '2025-01-10', suspension_end: '2025-01-12', remarks: 'Adopted suspension',
+      }));
+      assert.strictEqual(created.statusCode, 201, `got ${created.statusCode}: ${JSON.stringify(created.body)}`);
+      const adopted = (await getSuspensionRows()).find((r) => r.start_date === '2025-01-10');
+      assert.ok(adopted, 'the suspension was created');
+      assert.strictEqual(String(adopted.service_record_id), String(legacy.insertId), 'it adopted the legacy row');
+      assert.strictEqual(adopted.mirror_created, 0, 'the row was not created by the sync');
+
+      const removed = await call(
+        removeSuspension,
+        { id: String(personnelId), suspensionId: String(adopted.suspension_id) },
+        { reason: 'Removed from suspension records' }
+      );
+      assert.strictEqual(removed.statusCode, 200, `got ${removed.statusCode}: ${JSON.stringify(removed.body)}`);
+      const [after] = await pool.query(
+        'SELECT is_original_appointment FROM service_record WHERE service_record_id = ?',
+        [legacy.insertId]
+      );
+      assert.strictEqual(after.length, 1, 'the Original Appointment still exists');
+      assert.ok(Number(after[0].is_original_appointment), 'it is still flagged as the Original Appointment');
+    });
+
     console.log(`\n${passed} tests passed`);
   } finally {
     if (personnelId) {

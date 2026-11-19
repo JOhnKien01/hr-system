@@ -129,11 +129,14 @@ const optionalNameRule = (field, label) =>
     .matches(NAME_PATTERN).withMessage(`${label} can only contain letters, spaces, hyphens, and apostrophes`);
 
 // Required value that must belong to an allowlist (sex, civil status, ...).
-const optionRule = (field, label, options) =>
-  body(field)
+const optionRule = (field, label, options, when) => {
+  const chain = body(field);
+  if (when) chain.if(when);
+  return chain
     .trim()
     .notEmpty().withMessage(`${label} is required`).bail()
     .isIn(options).withMessage(`Please choose a valid ${label.toLowerCase()}.`);
+};
 
 // Optional value that must belong to an allowlist when provided (civil status).
 const optionalOptionRule = (field, label, options) =>
@@ -154,12 +157,15 @@ function isPlausibleBirthDate(value) {
 }
 
 // Required YYYY-MM-DD date of birth.
-const dateOfBirthRule = (field, label = 'Date of birth') =>
-  body(field)
+const dateOfBirthRule = (field, label = 'Date of birth', when) => {
+  const chain = body(field);
+  if (when) chain.if(when);
+  return chain
     .trim()
     .notEmpty().withMessage(`${label} is required`).bail()
     .custom(isValidDateString).withMessage('Enter a valid date of birth.').bail()
     .custom(isPlausibleBirthDate).withMessage('Date of birth looks invalid or is in the future.');
+};
 
 // Optional variant for partial updates: an empty/omitted value is left alone.
 const optionalDateOfBirthRule = (field, label = 'Date of birth') =>
@@ -230,19 +236,37 @@ const suspensionParams = [
 
 // ── Composed validation chains ────────────────────────────────────────────────
 
+// The Plantilla Add form sends a registration discriminator. Existing-employee
+// registration only carries an employee id — personal/appointment fields must
+// not be required (or written) for it. Absent discriminator keeps the legacy
+// create path used by COS/JO and the bulk seed tool.
+const whenNewRegistration = (value, { req }) => req.body.registrationType === 'new';
+const notExistingRegistration = (value, { req }) => req.body.registrationType !== 'existing';
+const newOfficialRegistration = (value, { req }) =>
+  req.body.registrationType === 'new' && (req.body.employmentType || 'Official') === 'Official';
+
 // POST /employees
 exports.createEmployeeRules = [
-  nameRule('firstName', 'First name'),
+  body('registrationType')
+    .optional({ values: 'falsy' })
+    .isIn(['new', 'existing'])
+    .withMessage('Please choose a valid employee registration type.'),
+  body('existingEmployeeId')
+    .if((value, { req }) => req.body.registrationType === 'existing')
+    .custom(isTrimmedNonEmpty).withMessage('Select an existing employee.').bail()
+    .toInt()
+    .isInt({ min: 1 }).withMessage('Select a valid existing employee.'),
+  nameRule('firstName', 'First name', notExistingRegistration),
   optionalNameRule('middleName', 'Middle name'),
   optionalNameRule('maidenLastName', 'Maiden last name'),
   optionalNameRule('maidenFirstName', 'Maiden first name'),
   optionalNameRule('maidenMiddleName', 'Maiden middle name'),
-  nameRule('lastName', 'Last name'),
-  optionRule('sex', 'Sex', SEX_OPTIONS),
+  nameRule('lastName', 'Last name', notExistingRegistration),
+  optionRule('sex', 'Sex', SEX_OPTIONS, notExistingRegistration),
   // Civil status is optional (the personnel column is nullable).
   optionalOptionRule('civilStatus', 'Civil status', CIVIL_STATUS_OPTIONS),
-  optionRule('citizenship', 'Citizenship', CITIZENSHIP_OPTIONS),
-  dateOfBirthRule('dateOfBirth'),
+  optionRule('citizenship', 'Citizenship', CITIZENSHIP_OPTIONS, notExistingRegistration),
+  dateOfBirthRule('dateOfBirth', 'Date of birth', notExistingRegistration),
   optionalTextRule('birthplace', 'Birthplace (Optional)', 255),
   tinRule('tin'),
   tinRule('tinNumber'),
@@ -255,14 +279,43 @@ exports.createEmployeeRules = [
     .trim()
     .isIn(EMPLOYMENT_TYPE_OPTIONS)
     .withMessage('Please choose a valid employment type.'),
-  // Plantilla item is required for Official hires (the default) and
-  // ignored entirely for Contract hires.
+  // Plantilla item is required for a new Official hire (the default) and
+  // ignored for Contract hires. Existing employees keep their recorded item.
   body('plantillaId')
-    .if((value, { req }) => (req.body.employmentType || 'Official') === 'Official')
+    .if(newOfficialRegistration)
     .custom(isTrimmedNonEmpty).withMessage('Plantilla item is required').bail()
     .toInt()
     .isInt().withMessage('Please choose a valid plantilla item.'),
   stepRule('step'),
+  // New employees carry the first (Original Appointment) details here. They
+  // are flat to match the Add form state and the rest of the create payload.
+  body('appointmentDateFrom')
+    .if(whenNewRegistration)
+    .trim()
+    .custom(isValidDateString).withMessage('Enter a valid original appointment date.'),
+  body('initialDesignation')
+    .if(whenNewRegistration)
+    .trim()
+    .custom(isTrimmedNonEmpty).withMessage('Initial designation is required').bail()
+    .isLength({ max: NAME_MAX }).withMessage(`Initial designation must be ${NAME_MAX} characters or fewer`),
+  body('appointmentEmploymentStatusId')
+    .if(whenNewRegistration)
+    .custom(isTrimmedNonEmpty).withMessage('Employment status is required').bail()
+    .toInt()
+    .isInt({ min: 1 }).withMessage('Please choose a valid employment status.'),
+  body('appointmentSalary')
+    .if(whenNewRegistration)
+    .custom(isNumericLike).withMessage('Salary must be a valid numeric value').bail()
+    .custom((value) => {
+      const number = Number(String(value).replace(/,/g, '').trim());
+      return number >= 0 && number <= 99999999.99;
+    })
+    .withMessage('Salary must be between 0 and 99,999,999.99'),
+  body('officeEntityDivision')
+    .if(whenNewRegistration)
+    .trim()
+    .custom(isTrimmedNonEmpty).withMessage('Office/Entity/Division is required').bail()
+    .isLength({ max: 255 }).withMessage('Office/Entity/Division must be 255 characters or fewer'),
   isoDateRule('dateHired', 'date hired'),
   isoDateRule('engagementDate', 'contract start date'),
   isoDateRule('separationDate', 'contract end date'),
@@ -301,6 +354,9 @@ exports.createEmployeeRules = [
     const type = value || 'Official';
     const contractOnly = ['engagementDate', 'separationDate', 'statusName', 'contractEmploymentTypeId', 'dateHired', 'contract_start', 'contract_end'];
     const officialOnly = ['plantillaId'];
+    if (req.body.registrationType === 'existing' && (type === 'Contract' || contractOnly.some((k) => req.body[k]))) {
+      throw new Error('Existing employee registration cannot create a contract record.');
+    }
     if (type === 'Contract' && officialOnly.some((k) => req.body[k])) {
       throw new Error('Contract personnel cannot have a plantilla assignment — use an Official employee for that.');
     }
