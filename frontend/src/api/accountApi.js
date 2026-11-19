@@ -12,6 +12,8 @@ import API_URL from "./apiBase.js";
 const ME_URL = `${API_URL}/auth/me`;
 const UPDATE_URL = `${API_URL}/account/update-profile`;
 const CHANGE_PASSWORD_URL = `${API_URL}/account/change-password`;
+const REQUEST_PASSWORD_OTP_URL = `${API_URL}/account/request-password-otp`;
+const VERIFY_PASSWORD_OTP_URL = `${API_URL}/account/verify-password-otp`;
 const LOCAL_PROFILE_KEY = "hris_account_profile";
 
 const DEFAULT_PROFILE = {
@@ -201,7 +203,60 @@ export async function updateAccount(payload) {
   return saved;
 }
 
-export async function changePassword({ currentPassword, newPassword }) {
+// Step 1: the server re-checks currentPassword and mails a code to the user's
+// own verified address. No email is accepted from the browser.
+export async function requestPasswordChangeOtp({ currentPassword }) {
+  if (!API_URL) {
+    const err = new Error("Password change endpoint is not configured.");
+    err.code = "missing_endpoint";
+    throw err;
+  }
+  try {
+    const response = await apiFetch(REQUEST_PASSWORD_OTP_URL, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ currentPassword }),
+    });
+    if (response.ok) return response.json();
+    const data = await response.json().catch(() => ({}));
+    const err = new Error(data.error || data.message || "Could not send the verification code.");
+    err.code = response.status === 401 ? "auth_error" : "api_error";
+    err.status = response.status;
+    throw err;
+  } catch (err) {
+    if (err instanceof Error && err.code) throw err;
+    throw err;
+  }
+}
+
+// Gate the password form on a real server-side check. The backend consumes the
+// code here and returns a short-lived, single-use authToken bound to the session;
+// the final change-password call must present that token.
+export async function verifyPasswordChangeOtp({ otp }) {
+  if (!API_URL) {
+    const err = new Error("Password change endpoint is not configured.");
+    err.code = "missing_endpoint";
+    throw err;
+  }
+  const response = await apiFetch(VERIFY_PASSWORD_OTP_URL, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify({ otp }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (response.ok) return data;
+  const err = new Error(data.error || data.message || "Could not verify the code.");
+  err.code = response.status === 401 ? "auth_error" : "api_error";
+  err.status = response.status;
+  throw err;
+}
+
+// Final step: the server re-checks the current password and requires the
+// single-use authToken issued by a successful verify. Omitting it cannot change
+// a password, even if the UI previously showed the password form.
+export async function changePassword({ currentPassword, authToken, newPassword }) {
   if (!API_URL) {
     const err = new Error("Password change endpoint is not configured.");
     err.code = "missing_endpoint";
@@ -212,7 +267,7 @@ export async function changePassword({ currentPassword, newPassword }) {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json", ...authHeaders() },
-      body: JSON.stringify({ currentPassword, newPassword }),
+      body: JSON.stringify({ currentPassword, authToken, newPassword }),
     });
     if (response.ok) {
       return response.json();

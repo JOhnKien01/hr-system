@@ -140,5 +140,36 @@ function sendEmailChangeVerification({ to, link, expiresInMinutes = 60 }) {
   });
 }
 
-module.exports = { sendVerificationPin, sendResetEmail, sendEmailChangeVerification, isConfigured };
+// Second-factor code for an account password change. Same shape as the
+// registration PIN but with wording that makes the purpose unambiguous.
+function sendPasswordChangeOtp({ to, code, expiresInMinutes = 5 }) {
+  const text = [
+    'A password change was requested for your DOTr HRIS account.',
+    '',
+    'Your 6-digit verification code is:',
+    '',
+    code,
+    '',
+    `This code expires in ${expiresInMinutes} minutes and can be used once.`,
+    'If you did not request this, ignore this email — your password stays unchanged.',
+  ].join('\n');
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;">
+      <h2 style="color:#1a3a6b;">Confirm your DOTr HRIS password change</h2>
+      <p>A password change was requested for your DOTr HRIS account.</p>
+      <p>Your 6-digit verification code is:</p>
+      <div style="font-size:32px;font-weight:bold;letter-spacing:8px;text-align:center;padding:16px;background:#f4f6fa;border-radius:8px;margin:16px 0;">${code}</div>
+      <p>This code expires in ${expiresInMinutes} minutes and can be used once.</p>
+      <p style="color:#666;font-size:12px;">If you did not request this, ignore this email — your password stays unchanged.</p>
+    </div>
+  `;
+  return sendMail({
+    to,
+    subject: 'Confirm your DOTr HRIS password change',
+    text,
+    html,
+  });
+}
+
+module.exports = { sendVerificationPin, sendPasswordChangeOtp, sendResetEmail, sendEmailChangeVerification, isConfigured };
 

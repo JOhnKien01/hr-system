@@ -41,9 +41,17 @@ export async function verifySecurityPasscode(passcode) {
     body: JSON.stringify({ passcode }),
   });
 
-  if (response.ok) return { ok: true };
+  if (response.ok) return { ok: true, ...(await response.json().catch(() => ({}))) };
 
   const error = await extractError(response);
+  const attemptFields = {
+    failedAttempts: Number(error.data?.failedAttempts) || 0,
+    remainingAttempts: Number.isFinite(Number(error.data?.remainingAttempts))
+      ? Number(error.data.remainingAttempts)
+      : null,
+    lockLevel: Number(error.data?.lockLevel) || 0,
+    lockoutDurationSeconds: Number(error.data?.lockoutDurationSeconds) || 0,
+  };
   if (response.status === 423) {
     return {
       ok: false,
@@ -51,10 +59,11 @@ export async function verifySecurityPasscode(passcode) {
       message: error.message,
       lockedUntil: error.data?.lockedUntil || null,
       remainingSeconds: Number(error.data?.remainingSeconds) || 0,
+      ...attemptFields,
     };
   }
   if (response.status === 401 || response.status === 409) {
-    return { ok: false, message: error.message };
+    return { ok: false, message: error.message, ...attemptFields };
   }
   throw error;
 }

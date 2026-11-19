@@ -16,44 +16,18 @@ const Module = require('node:module');
 const bcrypt = require('bcryptjs');
 const express = require('express');
 
+const { makeFakePasscodeDb } = require('./helpers/fakePasscodeDb');
+
 const PASSCODE = 'Secret123';
 
-let passcodeRow;
+let passcodeDb;
 let events;
 let state;
 let connectionEvents;
 
-function freshPasscodeRow(overrides = {}) {
-  return {
-    security_passcode_hash: bcrypt.hashSync(PASSCODE, 4),
-    security_passcode_failed_attempts: 0,
-    security_passcode_locked_until: null,
-    ...overrides,
-  };
-}
-
 const fakePool = {
-  async execute(sql) {
-    if (sql.includes('SELECT security_passcode_hash')) return [[{ ...passcodeRow }]];
-    if (sql.includes('security_passcode_failed_attempts = security_passcode_failed_attempts + 1')) {
-      passcodeRow.security_passcode_failed_attempts += 1;
-      if (passcodeRow.security_passcode_failed_attempts >= 20) {
-        passcodeRow.security_passcode_locked_until = new Date(Date.now() + 15 * 60 * 1000);
-      }
-      return [{ affectedRows: 1 }];
-    }
-    if (sql.includes('SELECT security_passcode_failed_attempts')) {
-      return [[{
-        security_passcode_failed_attempts: passcodeRow.security_passcode_failed_attempts,
-        security_passcode_locked_until: passcodeRow.security_passcode_locked_until,
-      }]];
-    }
-    if (sql.includes('security_passcode_failed_attempts = 0')) {
-      passcodeRow.security_passcode_failed_attempts = 0;
-      passcodeRow.security_passcode_locked_until = null;
-      return [{ affectedRows: 1 }];
-    }
-    return [{ affectedRows: 1 }];
+  async execute(sql, params = []) {
+    return passcodeDb.execute(sql, params);
   },
   async query() {
     return [[]];
@@ -114,15 +88,15 @@ test.after(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-function reset(overrides) {
-  passcodeRow = freshPasscodeRow(
-    overrides?.passcodeRow
-      ? {
-          security_passcode_failed_attempts: overrides.passcodeRow.failed ?? 0,
-          security_passcode_locked_until: overrides.passcodeRow.locked ?? null,
-        }
-      : {},
-  );
+function reset(overrides = {}) {
+  const passcode = overrides.passcodeRow || {};
+  passcodeDb = makeFakePasscodeDb({
+    hash: bcrypt.hashSync(PASSCODE, 4),
+    attempts: passcode.failed ?? 0,
+    lockedUntil: passcode.locked ?? null,
+    lockLevel: passcode.level ?? 0,
+    lastDuration: passcode.duration ?? null,
+  });
   state = { failCommit: false, ...overrides };
   events = [];
   connectionEvents = [];
@@ -153,7 +127,7 @@ test('a wrong passcode is rejected and counted by the shared lockout', async () 
   const { status } = await purge({ scope: 'all', passcode: 'Wrong123' });
 
   assert.equal(status, 401);
-  assert.equal(passcodeRow.security_passcode_failed_attempts, 1);
+  assert.equal(passcodeDb.row().security_passcode_failed_attempts, 1);
   assert.deepEqual(connectionEvents, []);
 });
 
@@ -196,7 +170,7 @@ test('a failed commit rolls back and never leaks the SQL error', async () => {
 });
 
 test('a locked account gets 423 before any delete runs', async () => {
-  reset({ passcodeRow: { failed: 20, locked: new Date(Date.now() + 10 * 60 * 1000) } });
+  reset({ passcodeRow: { failed: 5, locked: new Date(Date.now() + 30 * 1000), level: 1, duration: 30 } });
 
   const { status, data } = await purge({ scope: 'all', passcode: PASSCODE });
 

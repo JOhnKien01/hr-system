@@ -15,6 +15,9 @@ const PIN_LENGTH = 6;
 export const SECURITY_PASSCODE_MIN_LENGTH = MIN_LENGTH;
 export const SECURITY_PASSCODE_MAX_LENGTH = MAX_LENGTH;
 export const SECURITY_PASSCODE_PIN_LENGTH = PIN_LENGTH;
+// Mirrors MAX_FAILED_ATTEMPTS in backend/utils/passcodeLockout.js. The server
+// remains authoritative; this is only used for the initial UI copy.
+export const SECURITY_PASSCODE_MAX_ATTEMPTS = 5;
 
 const ALPHANUMERIC = /^[A-Za-z0-9]+$/;
 

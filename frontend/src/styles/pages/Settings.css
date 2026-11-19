@@ -536,3 +536,101 @@
     line-height: var(--line-height-tight);
     margin: 0;
 }
+
+/* Password-change modal: step indicator, masked email and six OTP boxes. */
+.profile-step-indicator {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    color: var(--text-muted, #5d6b7e);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.profile-step-pips {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.profile-step-pip {
+    width: 16px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-color, #e2e8f0);
+}
+
+.profile-step-pip.is-current {
+    background: var(--primary-color, #2563eb);
+}
+
+.profile-masked-email {
+    color: var(--text-primary, #0f172a);
+    word-break: break-all;
+}
+
+.profile-otp-boxes {
+    display: flex;
+    gap: 8px;
+}
+
+.profile-otp-box {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 48px;
+    padding: 0;
+    border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 8px;
+    background: var(--bg-secondary, #ffffff);
+    color: var(--text-primary, #0f172a);
+    font-family: inherit;
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.profile-otp-box:focus {
+    outline: none;
+    border-color: var(--primary-color, #2563eb);
+    box-shadow: 0 0 0 3px var(--primary-light, #dbeafe);
+}
+
+.profile-otp-boxes.is-invalid .profile-otp-box {
+    border-color: var(--danger-color, #dc2626);
+}
+
+.profile-otp-box:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.profile-otp-boxes + .profile-field-error {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+@media (max-width: 420px) {
+    .profile-otp-boxes { gap: 5px; }
+    .profile-otp-box { height: 44px; font-size: 16px; }
+}
+
+.profile-resend-btn {
+    align-self: flex-start;
+    margin-top: 6px;
+    padding: 4px 2px;
+    border: none;
+    background: transparent;
+    color: var(--primary-color, #2563eb);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.profile-resend-btn:disabled {
+    color: var(--text-muted, #5d6b7e);
+    cursor: not-allowed;
+}

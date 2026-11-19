@@ -6,36 +6,45 @@
 // re-verifies the passcode here, against the bcrypt hash on the user's row.
 //
 // Failure accounting is shared with the unlock screen (same counter, same
-// lockout): a wrong passcode on a destructive action counts exactly like a
-// wrong passcode on the lock screen, and a locked account cannot verify
+// progressive lockout): a wrong passcode on a destructive action counts exactly
+// like a wrong passcode on the lock screen, and a locked account cannot verify
 // anywhere.
 //
 // Returns { ok: true } or { ok: false, status, error, lockedUntil?,
-// remainingSeconds? } so callers can answer without throwing.
+// remainingSeconds?, ... } so callers can answer without throwing.
 
 const bcrypt = require('bcryptjs');
 const { pool } = require('../config/db');
-const { createLogger } = require('./logger');
 const {
-  MAX_FAILED_ATTEMPTS,
-  LOCKOUT_MINUTES,
   LOCKOUT_MESSAGE,
+  LOCKOUT_RESET_ASSIGNMENT,
   getLockoutInfo,
+  clearExpiredLockout,
+  recordFailedAttempt,
+  logPasscodeEvent,
 } = require('./passcodeLockout');
 
-const log = createLogger('passcode_guard');
+function lockFields(lockout) {
+  return {
+    lockedUntil: lockout.lockedUntil ? lockout.lockedUntil.toISOString() : null,
+    remainingSeconds: lockout.remainingSeconds,
+    failedAttempts: lockout.failedAttempts,
+    remainingAttempts: lockout.remainingAttempts,
+    lockLevel: lockout.level,
+    lockoutDurationSeconds: lockout.durationSeconds,
+  };
+}
 
 function lockedResult(lockout) {
   return {
     ok: false,
     status: 423,
     error: LOCKOUT_MESSAGE,
-    lockedUntil: lockout.lockedUntil ? lockout.lockedUntil.toISOString() : null,
-    remainingSeconds: lockout.remainingSeconds,
+    ...lockFields(lockout),
   };
 }
 
-async function verifySessionPasscode(userId, passcode, db = pool) {
+async function verifySessionPasscode(userId, passcode, db = pool, actor = 'System') {
   const value = typeof passcode === 'string' ? passcode : '';
   if (!value) {
     return { ok: false, status: 400, error: 'Enter your Security Passcode.' };
@@ -44,7 +53,9 @@ async function verifySessionPasscode(userId, passcode, db = pool) {
   const [rows] = await db.execute(
     `SELECT security_passcode_hash,
             security_passcode_failed_attempts,
-            security_passcode_locked_until
+            security_passcode_locked_until,
+            security_passcode_lock_level,
+            security_passcode_last_lock_duration_seconds
        FROM users
       WHERE id = ?`,
     [userId]
@@ -59,51 +70,41 @@ async function verifySessionPasscode(userId, passcode, db = pool) {
   }
 
   const lockout = getLockoutInfo(row);
-  if (lockout.locked) return lockedResult(lockout);
-
-  // Expired lockout: clear it before verifying so attempts restart fresh.
-  if (row.security_passcode_locked_until) {
-    await db.execute(
-      'UPDATE users SET security_passcode_failed_attempts = 0, security_passcode_locked_until = NULL WHERE id = ?',
-      [userId]
+  if (lockout.locked) {
+    await logPasscodeEvent(
+      'security_passcode_attempt_failed',
+      userId,
+      actor,
+      'source=action; counted=false; locked=true'
     );
+    return lockedResult(lockout);
+  }
+
+  // Expired lockout: the escalation level stays, only this cycle's attempts and
+  // stale timestamp are cleared.
+  if (row.security_passcode_locked_until) {
+    await clearExpiredLockout(db, userId, row, actor);
+    row.security_passcode_failed_attempts = 0;
+    row.security_passcode_locked_until = null;
   }
 
   const matches = await bcrypt.compare(value, row.security_passcode_hash);
   if (!matches) {
-    // One statement does the increment AND the threshold decision, so parallel
-    // wrong attempts cannot overwrite each other's count (a lost update would
-    // let an attacker outrun the 20-attempt lockout).
-    await db.execute(
-      `UPDATE users
-          SET security_passcode_failed_attempts = security_passcode_failed_attempts + 1,
-              security_passcode_locked_until = IF(
-                security_passcode_failed_attempts + 1 >= ?,
-                NOW() + INTERVAL ? MINUTE,
-                security_passcode_locked_until
-              )
-        WHERE id = ?`,
-      [MAX_FAILED_ATTEMPTS, LOCKOUT_MINUTES, userId]
-    );
-
-    const [fresh] = await db.execute(
-      `SELECT security_passcode_failed_attempts, security_passcode_locked_until
-         FROM users WHERE id = ?`,
-      [userId]
-    );
-    const freshLockout = getLockoutInfo(fresh[0]);
-    if (freshLockout.locked) {
-      log.warn('passcode_action_locked', { userId });
-      return lockedResult(freshLockout);
-    }
-    log.warn('passcode_action_rejected', { userId });
-    return { ok: false, status: 401, error: 'Incorrect Security Passcode.' };
+    const fresh = await recordFailedAttempt(db, userId, actor, 'action');
+    if (fresh.locked) return lockedResult(fresh);
+    return {
+      ok: false,
+      status: 401,
+      error: 'Incorrect Security Passcode.',
+      ...lockFields(fresh),
+    };
   }
 
   await db.execute(
-    'UPDATE users SET security_passcode_failed_attempts = 0, security_passcode_locked_until = NULL WHERE id = ?',
+    `UPDATE users SET ${LOCKOUT_RESET_ASSIGNMENT} WHERE id = ?`,
     [userId]
   );
+  await logPasscodeEvent('security_passcode_unlock_succeeded', userId, actor, 'source=action');
   return { ok: true };
 }
 

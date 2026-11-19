@@ -8,7 +8,10 @@ import {
   useState,
 } from "react";
 
-import { validateSecurityPasscode } from "../utils/securityPasscode";
+import {
+  SECURITY_PASSCODE_MAX_ATTEMPTS,
+  validateSecurityPasscode,
+} from "../utils/securityPasscode";
 import {
   changeSecurityPasscode,
   getSecurityPasscodeState,
@@ -37,10 +40,32 @@ export function SecurityPasscodeProvider({ children }) {
   // on mount it is reloaded from the server state, so a refresh keeps the
   // countdown honest without a frontend-only timer.
   const [lockoutUntil, setLockoutUntil] = useState(null);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [remainingAttempts, setRemainingAttempts] = useState(SECURITY_PASSCODE_MAX_ATTEMPTS);
+  const [lockLevel, setLockLevel] = useState(0);
+  const [lockoutDurationSeconds, setLockoutDurationSeconds] = useState(0);
   const [automaticLockEnabled, setAutomaticLockEnabled] = useState(true);
   const [automaticLockMinutes, setAutomaticLockMinutesState] = useState(DEFAULT_AUTO_LOCK_MINUTES);
   const [passcodeType, setPasscodeType] = useState("alphanumeric");
   const lockRef = useRef(null);
+
+  // Server-provided attempt state. Undefined fields are left alone so a dialog
+  // result does not blank values loaded by the status endpoint.
+  const applyAttemptState = useCallback((state) => {
+    if (!state) return;
+    if (Number.isFinite(Number(state.failedAttempts))) {
+      setFailedAttempts(Number(state.failedAttempts));
+    }
+    if (Number.isFinite(Number(state.remainingAttempts))) {
+      setRemainingAttempts(Number(state.remainingAttempts));
+    }
+    if (Number.isFinite(Number(state.lockLevel))) {
+      setLockLevel(Number(state.lockLevel));
+    }
+    if (Number.isFinite(Number(state.lockoutDurationSeconds))) {
+      setLockoutDurationSeconds(Number(state.lockoutDurationSeconds));
+    }
+  }, []);
 
   const applyLoadedState = useCallback((state) => {
     setHasPasscode(Boolean(state?.hasPasscode));
@@ -53,6 +78,14 @@ export function SecurityPasscodeProvider({ children }) {
     );
     const until = state?.lockedUntil ? new Date(state.lockedUntil) : null;
     setLockoutUntil(until && until.getTime() > Date.now() ? until.toISOString() : null);
+    setFailedAttempts(Number(state?.failedAttempts) || 0);
+    setRemainingAttempts(
+      Number.isFinite(Number(state?.remainingAttempts))
+        ? Number(state.remainingAttempts)
+        : SECURITY_PASSCODE_MAX_ATTEMPTS
+    );
+    setLockLevel(Number(state?.lockLevel) || 0);
+    setLockoutDurationSeconds(Number(state?.lockoutDurationSeconds) || 0);
     setRegistrationPending(false);
     setLocked(true);
     setLoadError("");
@@ -125,18 +158,23 @@ export function SecurityPasscodeProvider({ children }) {
     verifyingRef.current = true;
     try {
       const result = await verifySecurityPasscode(value);
+      applyAttemptState(result);
       if (!result.ok) {
         if (result.locked) setLockoutUntil(result.lockedUntil || null);
         return result;
       }
+      setFailedAttempts(0);
+      setRemainingAttempts(SECURITY_PASSCODE_MAX_ATTEMPTS);
+      setLockLevel(0);
+      setLockoutDurationSeconds(0);
       setLocked(false);
-      return { ok: true };
+      return result;
     } catch (err) {
       return { ok: false, message: err?.message || "Could not verify the Security Passcode." };
     } finally {
       verifyingRef.current = false;
     }
-  }, []);
+  }, [applyAttemptState]);
 
   // Re-checks the server lockout (e.g. when the local countdown hits zero)
   // instead of trusting the frontend timer alone. Returns true if the
@@ -144,6 +182,7 @@ export function SecurityPasscodeProvider({ children }) {
   const refreshLockout = useCallback(async () => {
     try {
       const state = await getSecurityPasscodeState();
+      applyAttemptState(state);
       const until = state?.lockedUntil ? new Date(state.lockedUntil) : null;
       const stillLocked = Boolean(until && until.getTime() > Date.now());
       setLockoutUntil(stillLocked ? until.toISOString() : null);
@@ -151,7 +190,7 @@ export function SecurityPasscodeProvider({ children }) {
     } catch {
       return false;
     }
-  }, []);
+  }, [applyAttemptState]);
 
   // Verification for confirmation dialogs (permanent delete, cleanup). The
   // whole result is returned — not just a boolean — so a dialog can show the
@@ -159,13 +198,14 @@ export function SecurityPasscodeProvider({ children }) {
   // A server/network problem throws so the dialog can show the actual reason.
   const verifyPasscode = useCallback(async (value) => {
     const result = await verifySecurityPasscode(value);
+    applyAttemptState(result);
     if (result.locked) setLockoutUntil(result.lockedUntil || null);
     return {
       ok: Boolean(result.ok),
       locked: Boolean(result.locked),
       lockedUntil: result.lockedUntil || null,
     };
-  }, []);
+  }, [applyAttemptState]);
 
   const savePasscodeType = useCallback(async (type) => {
     const t = type === "pin" ? "pin" : "alphanumeric";
@@ -309,6 +349,10 @@ export function SecurityPasscodeProvider({ children }) {
     hasPasscode,
     locked,
     lockoutUntil,
+    failedAttempts,
+    remainingAttempts,
+    lockLevel,
+    lockoutDurationSeconds,
     refreshLockout,
     automaticLockEnabled,
     automaticLockMinutes,
@@ -331,6 +375,10 @@ export function SecurityPasscodeProvider({ children }) {
     hasPasscode,
     locked,
     lockoutUntil,
+    failedAttempts,
+    remainingAttempts,
+    lockLevel,
+    lockoutDurationSeconds,
     refreshLockout,
     automaticLockEnabled,
     automaticLockMinutes,
