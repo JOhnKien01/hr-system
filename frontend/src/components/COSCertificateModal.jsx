@@ -56,6 +56,7 @@ export default function COSCertificateModal({ employeeId, initialValues, onClose
   // a retried submit cannot create a duplicate history row.
   const submitLock = useRef(createSubmitLock()).current;
   const requestKey = useRef(createRequestKey("cos")).current;
+  const signatoryPositionRef = useRef(null);
 
   // Live preview: rebuild the PDF when the form changes (debounced).
   useEffect(() => {
@@ -103,6 +104,22 @@ export default function COSCertificateModal({ employeeId, initialValues, onClose
     setValues((previous) => ({ ...previous, [key]: event.target.value }));
     setPreviewError("");
   };
+
+  // Long signatory titles wrap, so grow the field with its content instead of
+  // clipping it. Re-run on value changes and on resize, when wrapping shifts.
+  useEffect(() => {
+    const field = signatoryPositionRef.current;
+    if (!field) return;
+
+    const resize = () => {
+      field.style.height = "auto";
+      field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
+    };
+
+    resize();
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, [values.signatoryPosition]);
 
   const handleDownload = async () => {
     if (!submitLock.start()) return;
@@ -288,9 +305,10 @@ export default function COSCertificateModal({ employeeId, initialValues, onClose
               <label htmlFor="cos-signatoryPosition">
                 Signatory Position / Title
               </label>
-              <input
+              <textarea
                 id="cos-signatoryPosition"
-                type="text"
+                ref={signatoryPositionRef}
+                className="signatory-position-input"
                 value={values.signatoryPosition}
                 onChange={handleChange("signatoryPosition")}
               />
