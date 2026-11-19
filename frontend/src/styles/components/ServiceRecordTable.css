@@ -396,7 +396,8 @@
     100% { transform: scale(1); }
 }
 
-.service-oa-remark {
+.service-oa-remark,
+.service-promotion-remark {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -410,6 +411,11 @@
     font-weight: 600;
     letter-spacing: 0.2px;
     white-space: nowrap;
+}
+
+.service-promotion-remark {
+    background: var(--success-bg);
+    color: var(--success-color);
 }
 
 .service-record-actions {

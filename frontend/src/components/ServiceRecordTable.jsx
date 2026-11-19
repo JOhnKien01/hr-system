@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Flag, Ellipsis, Lock, Pencil, Plus, ScrollText, Trash2, X } from "lucide-react";
+import { Check, Flag, Ellipsis, Lock, Pencil, Plus, ScrollText, Trash2, TrendingUp, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import "../styles/pages/Employees.css";
 import { getDropdownOptions, removeServiceRecordSeparation, updateServiceRecord, voidServiceRecord } from "../api/employeeApi";
@@ -102,6 +102,9 @@ export default function ServiceRecordTable({
   // personnel_suspension.suspension_id on mirrored service-record rows.
   const isSuspensionManaged = (record) => Boolean(Number(record?.suspension_id));
   const isOriginalAppointment = (record) => Number(record?.is_original_appointment) > 0;
+  // The closing record's "Promotion" cause is a plain text value, not a flag.
+  const isPromotionCause = (record) =>
+    String(record?.separation_cause || "").trim().toLowerCase() === "promotion";
 
   useEffect(() => {
     let cancelled = false;
@@ -443,6 +446,14 @@ export default function ServiceRecordTable({
         <span className="service-oa-remark" title="Original Appointment">
           <Flag size={11} fill="currentColor" />
           Original Appointment
+        </span>
+      );
+    }
+    if (isPromotionCause(record)) {
+      return (
+        <span className="service-promotion-remark" title="Promotion">
+          <TrendingUp size={11} />
+          Promotion
         </span>
       );
     }
