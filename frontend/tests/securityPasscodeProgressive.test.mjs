@@ -55,3 +55,28 @@ test("the unlock screen shows a PIN error once", () => {
   assert.doesNotMatch(block, /error=\{error\}/, "the shared alert already renders the error");
   assert.match(screen, /security-passcode-alert-slot/);
 });
+
+test("a genuine 429 is returned as a separate rate-limit result, not a passcode failure", () => {
+  assert.match(api, /if \(response\.status === 429\) \{/);
+  assert.match(api, /return \{ ok: false, rateLimited: true, message: error\.message \};/);
+  assert.match(context, /if \(!result\.rateLimited\) applyAttemptState\(result\)/);
+  assert.match(screen, /setRateLimited\(Boolean\(result\.rateLimited\)\)/);
+  assert.match(screen, /security-passcode-alert-rate/);
+  assert.match(css, /\.security-passcode-alert-rate \{/);
+});
+
+test("no layer calls a rate-limit response a lockout", () => {
+  const sources = [api, context, screen, css];
+  for (const source of sources) {
+    assert.doesNotMatch(source, /request limit, not a lockout/);
+  }
+});
+
+test("PIN and Alphanumeric share the same attempt hint and lockout banner", () => {
+  const field = screen.indexOf('id="unlock-security-passcode"');
+  const button = screen.indexOf("security-passcode-primary", field);
+  const alert = screen.indexOf("security-passcode-alert-slot", button);
+  const hint = screen.indexOf("security-passcode-attempts-hint", alert);
+  assert.ok(field > 0 && button > field && alert > button && hint > alert,
+    "feedback must be rendered after the type ternary, not inside it");
+});

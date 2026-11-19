@@ -10,6 +10,8 @@ export default function PinInput({
   label,
   value,
   onChange,
+  onComplete,
+  inputRef,
   disabled = false,
   autoFocus = false,
   error,
@@ -52,6 +54,9 @@ export default function PinInput({
       if (index < PIN_LENGTH - 1) {
         focusIndex(index + 1);
       }
+      // Caller decides whether a completed PIN should auto-submit; PinInput
+      // only reports that all six boxes are filled.
+      if (next.every(Boolean)) onComplete?.(joined);
     }
   };
 
@@ -76,6 +81,7 @@ export default function PinInput({
     if (pasted) {
       onChange(pasted);
       focusIndex(Math.min(pasted.length, PIN_LENGTH - 1));
+      if (pasted.length === PIN_LENGTH) onComplete?.(pasted);
       e.preventDefault();
     }
   };
@@ -89,7 +95,10 @@ export default function PinInput({
           {Array.from({ length: PIN_LENGTH }).map((_, index) => (
             <input
               key={index}
-              ref={(el) => (inputsRef.current[index] = el)}
+              ref={(el) => {
+                inputsRef.current[index] = el;
+                if (index === 0 && inputRef) inputRef.current = el;
+              }}
               id={index === 0 ? id : undefined}
               type={visible || flashIndex === index ? "text" : "password"}
               inputMode="numeric"

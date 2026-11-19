@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { useRegisterRefresh } from "../contexts/RefreshContext";
 import { Helmet } from "react-helmet-async";
 import { Briefcase, Building2, RotateCcw, Search, Sparkles, X, Trash2 } from "lucide-react";
 
@@ -325,6 +326,8 @@ export default function TrashBin() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchTrashedContracts({ offset: 0, append: false });
   }, [fetchTrashedContracts, refreshKey]);
+
+  useRegisterRefresh("trash", useCallback(() => setRefreshKey((n) => n + 1), []));
 
   const loadMoreContracts = () => {
     if (contractLoadingMore) return;

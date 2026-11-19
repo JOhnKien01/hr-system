@@ -50,36 +50,16 @@ const DEFAULT_AUTO_LOCK_MINUTES = 5;
 // utils/passcodeLockout.js — the same policy also protects destructive
 // endpoints (utils/passcodeGuard.js), so both paths must agree.
 
-// DEV ONLY: one account whose passcode attempts never lock out, so the App
-// Lock UI can be tested with wrong passcodes. Off unless the env var is set
-// (it is not set in .env.example beyond the commented template, and must
-// never be set in a deployed environment). Gated on NODE_ENV !== 'production':
-// outside dev the value is ignored, and setting it is a fatal startup error.
-const rawBypassEmail = String(process.env.PASSCODE_LOCKOUT_BYPASS_EMAIL || '')
-  .trim()
-  .toLowerCase();
-if (rawBypassEmail && process.env.NODE_ENV === 'production') {
-  throw new Error(
-    'PASSCODE_LOCKOUT_BYPASS_EMAIL must not be set when NODE_ENV is "production". Remove it from the environment before starting.'
-  );
-}
-const LOCKOUT_BYPASS_EMAIL = process.env.NODE_ENV === 'production' ? '' : rawBypassEmail;
-if (LOCKOUT_BYPASS_EMAIL) {
-  log.warn('passcode_lockout_bypass_enabled', {
-    note: 'DEV ONLY — remove PASSCODE_LOCKOUT_BYPASS_EMAIL before deploying',
-  });
-}
-
-async function isLockoutBypassed(userId) {
-  if (!LOCKOUT_BYPASS_EMAIL) return false;
-  const [rows] = await pool.execute('SELECT email FROM users WHERE id = ?', [userId]);
-  return String(rows[0]?.email || '').trim().toLowerCase() === LOCKOUT_BYPASS_EMAIL;
-}
+// No account is exempt from the passcode lockout: one shared service
+// (utils/passcodeLockout.js) owns the counter for every user and both input
+// types. A former dev-only email bypass let its account guess without limit
+// and return 401s with no attempt fields; it was removed, not hidden behind
+// an env flag that can be set by mistake.
 
 // Per-account buckets (not per-IP): coworkers behind one office router share a
 // public address, so an IP bucket would let one person's wrong attempts lock
 // out everyone else. Each request here is already tied to a session user.
-function makePasscodeLimiter(limit) {
+function makePasscodeLimiter(limit, options = {}) {
   return rateLimit({
     windowMs: 15 * 60 * 1000,
     limit,
@@ -87,9 +67,22 @@ function makePasscodeLimiter(limit) {
     legacyHeaders: false,
     keyGenerator: (req) => String(req.user?.id ?? 'anonymous'),
     message: passcodeRateLimitMessage,
+    ...options,
   });
 }
-const verifyLimiter = makePasscodeLimiter(20);
+
+// Two independent controls: the DB lockout answers "wrong passcode", this
+// bucket answers "too many requests". The lockout must win — while an account
+// is locked, verification returns its 423 countdown even if the request bucket
+// is exhausted, and those rejected requests must not consume the bucket. The
+// row is cached on req so the handler does not read it twice.
+const verifyLimiter = makePasscodeLimiter(60, {
+  skip: async (req) => {
+    const row = await readPasscodeRow(req.user.id);
+    req.passcodeRow = row;
+    return Boolean(row && getLockoutInfo(row).locked);
+  },
+});
 const changeLimiter = makePasscodeLimiter(10);
 // Recovery compares the ACCOUNT PASSWORD, so it is a password-guessing surface
 // on an already-authenticated session: a tight per-user bucket, and no email
@@ -163,21 +156,15 @@ router.get('/security-passcode', requireSession, async (req, res, next) => {
   try {
     const row = await readPasscodeRow(req.user.id);
     if (!row) return res.status(404).json({ error: 'Account not found.' });
-    // A bypassed dev account never reports a lockout, so the countdown UI
-    // can't disable its controls.
-    if (await isLockoutBypassed(req.user.id)) {
+    const cleared = await clearExpiredLockout(
+      pool,
+      req.user.id,
+      row,
+      resolveAuditActor(req.user)
+    );
+    if (cleared) {
+      row.security_passcode_failed_attempts = 0;
       row.security_passcode_locked_until = null;
-    } else {
-      const cleared = await clearExpiredLockout(
-        pool,
-        req.user.id,
-        row,
-        resolveAuditActor(req.user)
-      );
-      if (cleared) {
-        row.security_passcode_failed_attempts = 0;
-        row.security_passcode_locked_until = null;
-      }
     }
     return res.json(normalizeState(row));
   } catch (err) {
@@ -241,26 +228,9 @@ router.post('/security-passcode/verify', requireSession, verifyLimiter, async (r
       return res.status(400).json({ error: 'Enter your Security Passcode.' });
     }
 
-    const row = await readPasscodeRow(req.user.id);
+    const row = req.passcodeRow ?? (await readPasscodeRow(req.user.id));
     if (!row?.security_passcode_hash) {
       return res.status(409).json({ error: 'No Security Passcode is registered for this account.' });
-    }
-
-    // Dev-only bypass (PASSCODE_LOCKOUT_BYPASS_EMAIL): this account never
-    // accumulates failures or locks out. The passcode itself is still
-    // compared — only the lockout accounting is skipped. Any lockout recorded
-    // before the bypass was enabled is cleared so it can't reappear if the
-    // env var is ever removed.
-    if (await isLockoutBypassed(req.user.id)) {
-      const bypassMatches = await bcrypt.compare(passcode, row.security_passcode_hash);
-      if (!bypassMatches) {
-        return res.status(401).json({ error: 'Incorrect Security Passcode. Please try again.' });
-      }
-      await pool.execute(
-        `UPDATE users SET ${LOCKOUT_RESET_ASSIGNMENT} WHERE id = ?`,
-        [req.user.id]
-      );
-      return res.json({ valid: true });
     }
 
     const lockout = getLockoutInfo(row);
@@ -334,41 +304,28 @@ router.put('/security-passcode', requireSession, changeLimiter, async (req, res,
       return res.status(409).json({ error: 'No Security Passcode is registered for this account.' });
     }
 
-    // Same dev-only bypass as /verify: the passcode is still compared, only
-    // the lockout accounting is skipped.
-    const bypassLockout = await isLockoutBypassed(req.user.id);
-
-    if (!bypassLockout) {
-      const lockout = getLockoutInfo(row);
-      if (lockout.locked) {
-        await logPasscodeEvent(
-          'security_passcode_attempt_failed',
-          req.user.id,
-          actor,
-          'source=change; counted=false; locked=true'
-        );
-        return res.status(423).json(lockResponse(lockout));
-      }
-      // Expired lockout: clear it so this attempt starts from zero, keeping the
-      // escalation level for the next lockout.
-      if (row.security_passcode_locked_until) {
-        const cleared = await clearExpiredLockout(pool, req.user.id, row, actor);
-        if (cleared) {
-          row.security_passcode_failed_attempts = 0;
-          row.security_passcode_locked_until = null;
-        }
+    const lockout = getLockoutInfo(row);
+    if (lockout.locked) {
+      await logPasscodeEvent(
+        'security_passcode_attempt_failed',
+        req.user.id,
+        actor,
+        'source=change; counted=false; locked=true'
+      );
+      return res.status(423).json(lockResponse(lockout));
+    }
+    // Expired lockout: clear it so this attempt starts from zero, keeping the
+    // escalation level for the next lockout.
+    if (row.security_passcode_locked_until) {
+      const cleared = await clearExpiredLockout(pool, req.user.id, row, actor);
+      if (cleared) {
+        row.security_passcode_failed_attempts = 0;
+        row.security_passcode_locked_until = null;
       }
     }
 
     const currentMatches = await bcrypt.compare(currentPasscode, row.security_passcode_hash);
     if (!currentMatches) {
-      if (bypassLockout) {
-        return res.status(401).json({
-          error: 'Current Security Passcode is incorrect.',
-          field: 'current',
-        });
-      }
-
       const fresh = await recordFailedAttempt(pool, req.user.id, actor, 'change');
       log.warn('security_passcode_change_rejected', { id: req.user.id, attempts: fresh.failedAttempts });
 

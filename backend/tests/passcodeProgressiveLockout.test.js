@@ -263,4 +263,25 @@ test('passcode rate-limit messages never advertise the removed fixed lockout', (
     assert.doesNotMatch(source, /Too many Security Passcode attempts\. Please wait 15 minutes/);
     assert.match(source, /message: passcodeRateLimitMessage/);
   }
+
+  // The request cap must not fire before the five-attempt lockout can report
+  // its attempt state to the unlock screen.
+  const verifySource = fs.readFileSync(
+    path.join(__dirname, '..', 'routes', 'securityPasscodeRoutes.js'),
+    'utf8'
+  );
+  assert.match(verifySource, /const verifyLimiter = makePasscodeLimiter\(60, \{/);
+  assert.doesNotMatch(verifySource, /request limit, not a lockout/);
+});
+
+test('a locked account keeps its 423 countdown even when the request bucket is exhausted', async () => {
+  reset({ lockedUntil: new Date(Date.now() + 10 * 60 * 1000) });
+
+  // 70 requests exceed the 60/15 min bucket. Because verification while locked
+  // is governed by the progressive lockout alone, none may become a 429.
+  const results = await Promise.all(Array.from({ length: 70 }, () => verify(WRONG)));
+
+  assert.ok(results.every(({ status }) => status === 423), 'locked requests must never hit the request cap');
+  assert.ok(results.every(({ data }) => data.remainingSeconds > 0));
+  assert.equal(db.row().security_passcode_failed_attempts, 0, 'locked requests never count as attempts');
 });

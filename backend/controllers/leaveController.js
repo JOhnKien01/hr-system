@@ -3,6 +3,7 @@ const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
 const { resolveAuditActor } = require('../utils/auditActor');
 const { logEmployeeEvent } = require('../utils/auditLogger');
+const { publish } = require('../utils/realtime');
 const {
   LEAVE_TYPES,
   MONTHLY_ACCRUAL,
@@ -372,6 +373,7 @@ exports.createLeaveLedgerEntry = async (req, res) => {
 
     const balance = await balanceForAccount(connection, leaveAccountId);
     await connection.commit();
+    publish('leave.created', { id: result.insertId, userId: employee.personnel_id });
 
     writeLeaveAudit(req, employee, entry);
     log.info('create_leave_ledger_entry', {
@@ -541,6 +543,7 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
     if (!leaveAccountId) throw fail(400, 'This employee has no leave account for that leave type.');
     const balance = await balanceForAccount(connection, leaveAccountId);
     await connection.commit();
+    publish('leave.updated', { id: req.params.id, userId: employee.personnel_id });
 
     writeLeaveAudit(req, employee, {
       leaveType,
@@ -673,6 +676,7 @@ exports.createEmployeeLeaveAccrual = async (req, res) => {
       actor: resolveAuditActor(req.user),
     });
     await connection.commit();
+    if (result.created) publish('leave.updated', { id: employee.personnel_id });
 
     log.info('create_leave_accrual', {
       employeeId: employee.personnel_id,

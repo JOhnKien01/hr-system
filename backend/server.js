@@ -17,7 +17,8 @@ if (process.env.FORCE_PUBLIC_DNS === '1') {
 }
 
 testConnection();
-const server = require('./app');
+const app = require('./app');
+const { attachRealtime } = require('./utils/realtime');
 const { startContractSeparationScheduler } = require('./utils/contractSeparationJob');
 const { startMandatoryRetirementScheduler } = require('./utils/mandatoryRetirementJob');
 const { startBirthdayReminderScheduler } = require('./utils/birthdayNotificationJob');
@@ -41,7 +42,9 @@ process.on('unhandledRejection', (reason) => {
   process.exit(1);
 });
 
-server.listen(PORT, "0.0.0.0", () => {
+// The returned value is the real HTTP server. One WebSocket hub attaches to
+// it here — no module starts its own server or connection.
+const httpServer = app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server is Online and listening on port ${PORT}`);
 
     // Server-side separation handlers run on startup (catching up after a
@@ -64,3 +67,4 @@ server.listen(PORT, "0.0.0.0", () => {
       console.error('Startup maintenance check failed:', err);
     });
 });
+attachRealtime(httpServer);

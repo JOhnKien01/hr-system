@@ -7,6 +7,7 @@ import SecurityPasscodeGate from "../components/SecurityPasscodeGate";
 import { AccountProvider } from "../context/AccountContext";
 import { ThemeProvider } from "../context/ThemeContext";
 import { SecurityPasscodeProvider } from "../context/SecurityPasscodeContext";
+import { RealtimeProvider } from "../contexts/RealtimeProvider";
 
 import "../styles/layout/mainlayout.css";
 
@@ -20,30 +21,34 @@ export default function MainLayout() {
   return (
     <ThemeProvider>
       <AccountProvider>
-        <SecurityPasscodeProvider>
-          <SecurityPasscodeGate>
-            <div
-              className={`layout ${
-                isSidebarOpen ? "sidebar-open" : "sidebar-close"
-              }`}
-            >
-              {/* Navbar */}
-              <header className="layout-navbar">
-                <Navbar />
-              </header>
+        {/* One app-wide socket; it starts only for a signed-in account and is
+            torn down on logout when MainLayout unmounts. */}
+        <RealtimeProvider>
+          <SecurityPasscodeProvider>
+            <SecurityPasscodeGate>
+              <div
+                className={`layout ${
+                  isSidebarOpen ? "sidebar-open" : "sidebar-close"
+                }`}
+              >
+                {/* Navbar */}
+                <header className="layout-navbar">
+                  <Navbar />
+                </header>
 
-              {/* Sidebar */}
-              <aside className="layout-sidebar">
-                <Sidebar isOpen={isSidebarOpen} onToggle={toggleSidebar} />
-              </aside>
+                {/* Sidebar */}
+                <aside className="layout-sidebar">
+                  <Sidebar isOpen={isSidebarOpen} onToggle={toggleSidebar} />
+                </aside>
 
-              {/* Main Content */}
-              <main className="layout-content">
-                <Outlet />
-              </main>
-            </div>
-          </SecurityPasscodeGate>
-        </SecurityPasscodeProvider>
+                {/* Main Content */}
+                <main className="layout-content">
+                  <Outlet />
+                </main>
+              </div>
+            </SecurityPasscodeGate>
+          </SecurityPasscodeProvider>
+        </RealtimeProvider>
       </AccountProvider>
     </ThemeProvider>
   );
