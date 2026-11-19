@@ -1,0 +1,15 @@
+/* Shared multiline employee field: content drives the height, so the
+   manual drag handle must stay off and long text wraps inside the box. */
+.auto-grow-textarea {
+    box-sizing: border-box;
+
+    resize: none;
+
+    white-space: pre-wrap;
+
+    overflow-wrap: anywhere;
+
+    word-break: normal;
+
+    overflow-y: hidden;
+}

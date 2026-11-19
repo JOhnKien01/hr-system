@@ -21,23 +21,24 @@ test("PersonalInfoForm renders maiden_name only when civil status is Married", (
   );
 });
 
-test("Maiden Name sits below Civil Status in both profile pages", () => {
+test("Maiden Name sits below Full Name in both profile pages", () => {
   for (const page of ["EmployeeProfile.jsx", "ContractServiceProfile.jsx"]) {
     const source = read(`../src/pages/${page}`);
 
-    // The edit form list carries the field right after the civil status key.
+    // The edit form list carries maiden fields right after the name fields.
     assert.match(
       source,
-      /"civil_status(_code)?",\s*\n\s*"maiden_(first_name|middle_name|last_name)",\s*\n/,
-      `${page}: maiden_name missing from the personal fields list`,
+      /"last_name",\s*\n\s*"maiden_(first_name|middle_name|last_name)",\s*\n/,
+      `${page}: maiden fields not directly below the name fields`,
     );
 
-    // The view-mode row renders only for Married civil status.
-    assert.match(
-      source,
-      /<EditableRow readOnly label="Maiden Name"/,
-      `${page}: Maiden Name view row missing or unconditioned`,
-    );
+    // The view-mode row renders only for Married civil status, right below
+    // Full Name.
+    const fullNameIndex = source.indexOf('label="Full Name"');
+    const maidenIndex = source.indexOf('label="Maiden Name"');
+    assert.notEqual(fullNameIndex, -1, `${page}: Full Name view row missing`);
+    assert.notEqual(maidenIndex, -1, `${page}: Maiden Name view row missing`);
+    assert.ok(maidenIndex > fullNameIndex, `${page}: Maiden Name is not below Full Name`);
   }
 });
 

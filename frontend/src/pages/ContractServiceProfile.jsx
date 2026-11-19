@@ -62,19 +62,19 @@ const CONTRACT_PERSONAL_FIELDS = [
   "first_name",
   "middle_name",
   "last_name",
+  "maiden_last_name",
+  "maiden_first_name",
+  "maiden_middle_name",
   "sex",
   "date_of_birth",
   "birthplace",
   "civil_status",
-  "maiden_last_name",
-  "maiden_first_name",
-  "maiden_middle_name",
   "citizenship",
   "tin_id",
   "eligibility",
 ];
 
-const CONTRACT_CONTACT_FIELDS = ["email", "contact_number"];
+const CONTRACT_CONTACT_FIELDS = ["email", "contact_number", "residential_address"];
 
 // Server field names → this form's draft keys, so a validation failure lands
 // beside the input that caused it.
@@ -94,6 +94,8 @@ const CONTRACT_SERVER_FIELD_MAP = {
   tin_id: "tin_id",
   tin_number: "tin_id",
   eligibility: "eligibility",
+  residential_address: "residential_address",
+  residentialAddress: "residential_address",
 };
 
 function mapContractServerErrors(fields = {}) {
@@ -123,6 +125,7 @@ const FIELD_ERROR_LABELS = {
   citizenship: "Citizenship",
   tin_id: "TIN ID",
   eligibility: "Eligibility",
+  residential_address: "Residential Address",
   engagement_date: "Date hired",
   separation_date: "Date of separation",
 };
@@ -665,6 +668,7 @@ export default function ContractServiceProfile() {
       const orig = {
         email: employee.email || "",
         contact_number: employee.contact_number || "",
+        residential_address: employee.residential_address || "",
       };
       return JSON.stringify(contactDraft) !== JSON.stringify(orig);
     }
@@ -705,6 +709,7 @@ export default function ContractServiceProfile() {
       setContactDraft({
         email: employee.email || "",
         contact_number: employee.contact_number || "",
+        residential_address: employee.residential_address || "",
       });
     }
     setEditingBox(box);
@@ -817,6 +822,7 @@ export default function ContractServiceProfile() {
         overrides = {
           email: contactDraft.email,
           contact_number: normalizeMobileNumber(contactDraft.contact_number),
+          residential_address: contactDraft.residential_address,
         };
       }
 
@@ -1435,6 +1441,15 @@ export default function ContractServiceProfile() {
                     {fullName || <NotSpecified />}
                   </EditableRow>
 
+                  {/* Maiden Name shows only for married employees; hiding the
+                      row never deletes the stored value. */}
+                  {employee.civil_status === "Married" &&
+                    employee.sex === "Female" && (
+                    <EditableRow readOnly label="Maiden Name">
+                      {displayValue("maiden_name")}
+                    </EditableRow>
+                  )}
+
                   <EditableRow readOnly label="Sex">
                     {displayValue("sex")}
                   </EditableRow>
@@ -1450,15 +1465,6 @@ export default function ContractServiceProfile() {
                   <EditableRow readOnly label="Civil Status">
                     {displayValue("civil_status")}
                   </EditableRow>
-
-                  {/* Maiden Name shows only for married employees; hiding the
-                      row never deletes the stored value. */}
-                  {employee.civil_status === "Married" &&
-                    employee.sex === "Female" && (
-                    <EditableRow readOnly label="Maiden Name">
-                      {displayValue("maiden_name")}
-                    </EditableRow>
-                  )}
 
                   <EditableRow readOnly label="Citizenship">
                     {displayValue("citizenship")}
@@ -1559,6 +1565,10 @@ export default function ContractServiceProfile() {
 
                   <EditableRow readOnly label="Phone Number" hideActions active={isBoxEditing("contact")} saving={savingBox}>
                     {displayValue("contact_number")}
+                  </EditableRow>
+
+                  <EditableRow readOnly label="Residential Address" hideActions active={isBoxEditing("contact")} saving={savingBox}>
+                    {displayValue("residential_address")}
                   </EditableRow>
                 </>
               )}

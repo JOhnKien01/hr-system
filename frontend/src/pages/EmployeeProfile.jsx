@@ -85,13 +85,13 @@ const EMPLOYEE_PERSONAL_FIELDS = [
   "first_name",
   "middle_name",
   "last_name",
+  "maiden_last_name",
+  "maiden_first_name",
+  "maiden_middle_name",
   "sex",
   "date_of_birth",
   "birthplace",
   "civil_status_code",
-  "maiden_last_name",
-  "maiden_first_name",
-  "maiden_middle_name",
   "citizenship_code",
   "tin",
   "eligibility",
@@ -1820,6 +1820,13 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
+              {personalData.civil_status_code === "Married" &&
+                personalData.sex === "Female" && (
+                <EditableRow readOnly label="Maiden Name" hideActions active={isBoxEditing("personal")} saving={savingBox}>
+                  {personalData.maiden_name ? toUpperName(personalData.maiden_name) : <NotSpecified />}
+                </EditableRow>
+              )}
+
               <EditableRow readOnly label="Sex" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
                   <SexRadio
@@ -1880,13 +1887,6 @@ const [promoting, setPromoting] = useState(false);
                   employee.civilStatus
                 )}
               </EditableRow>
-
-              {personalData.civil_status_code === "Married" &&
-                personalData.sex === "Female" && (
-                <EditableRow readOnly label="Maiden Name" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                  {personalData.maiden_name ? toUpperName(personalData.maiden_name) : <NotSpecified />}
-                </EditableRow>
-              )}
 
               <EditableRow readOnly label="Citizenship" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                 {isBoxEditing("personal") && personalDraft ? (
