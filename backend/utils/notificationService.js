@@ -1,5 +1,6 @@
 const { pool } = require('../config/db');
 const { createLogger, formatError } = require('./logger');
+const { publish } = require('./realtime');
 
 const log = createLogger('notifications');
 
@@ -89,6 +90,8 @@ async function createNotification({
       }
     }
 
+    // Auto-committed INSERT above; a duplicate-key no-op never reaches here.
+    publish('notification.created', { id: result.insertId });
     return { notification_id: result.insertId };
   } catch (err) {
     // Safety: a unique dedup_key guarantees a notification fires only once

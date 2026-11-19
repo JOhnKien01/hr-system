@@ -62,6 +62,12 @@ export async function verifySecurityPasscode(passcode) {
       ...attemptFields,
     };
   }
+  // A 429 is a request-volume cap, never a wrong passcode. Return it without
+  // attempt fields so the client does not overwrite the server's real counter
+  // or mistake it for a lockout.
+  if (response.status === 429) {
+    return { ok: false, rateLimited: true, message: error.message };
+  }
   if (response.status === 401 || response.status === 409) {
     return { ok: false, message: error.message, ...attemptFields };
   }

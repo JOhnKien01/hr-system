@@ -2,6 +2,13 @@
 
 > Verified against the codebase (2026-11-07). For setup/run commands see the [README](../README.md); for module rules see the [AI Guidebook](AI_GUIDEBOOK.md).
 
+## Real-time synchronization (2026-11-19)
+
+- The authoritative store is **MySQL 8** (the request's "PostgreSQL" label does not match this codebase). REST remains the only CRUD path. One `ws` hub (`backend/utils/realtime.js`) attaches to the HTTP server returned by `app.listen()` in `backend/server.js`; no module starts its own server or socket.
+- Events are small hints — `{type, payload:{id…}, timestamp, eventId}` — never database rows. Event types are fixed: employee/leave/client (types registered, no client entity exists yet)/notification. Broadcasts happen only after the DB commits; controller rollbacks and duplicate-key notification no-ops emit nothing.
+- Clients keep **one** connection (`frontend/src/api/realtimeClient.js`) started by `RealtimeProvider` under `AccountProvider` in `MainLayout`. It maps an event to specific `RefreshContext` keys (`employees`, `contracts`, `dashboard`, `employee-detail`, `leave`, `archive`, `trash`) and reuses the existing `notifications-changed` bus; it does not refetch every query. Reconnect re-runs all mounted loaders because missed events cannot be replayed. There is no durable outbox: delivery is at-most-once, and REST re-fetch is the recovery mechanism.
+- Vite proxies `/ws` with `ws: true` so the browser uses the same origin and the httpOnly session cookie; see `docs/BACKEND_GUIDE.md` and `docs/SECURITY_RULES.md`.
+
 ## System architecture
 
 ```

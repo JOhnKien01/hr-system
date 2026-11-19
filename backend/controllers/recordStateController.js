@@ -7,6 +7,7 @@ const { archivePersonnelRecord } = require('../utils/personnelArchive');
 const { resolveAuditActor } = require('../utils/auditActor');
 
 const { parsePagination } = require('../utils/pagination');
+const { publish } = require('../utils/realtime');
 
 const log = createLogger('records');
 
@@ -627,6 +628,7 @@ exports.archiveEmployee = async (req, res) => {
     const row = rows[0];
     const employeeName = row ? shortName(`${row.first_name} ${row.last_name}`) : `Employee #${req.params.id}`;
 
+    publish('employee.updated', { id: req.params.id });
     log.info('archive_employee_ok', { employeeId: req.params.id });
     res.json({ message: 'Employee archived successfully' });
 
@@ -729,6 +731,7 @@ exports.restoreEmployee = async (req, res) => {
       [req.params.id]
     );
     await connection.commit();
+    publish('employee.updated', { id: req.params.id });
 
     const employeeName = record.full_name || `Employee #${req.params.id}`;
 
@@ -983,6 +986,7 @@ exports.trashEmployee = async (req, res) => {
     const row = rows[0];
     const employeeName = row ? shortName(`${row.first_name} ${row.last_name}`) : `Employee #${req.params.id}`;
 
+    publish('employee.deleted', { id: req.params.id });
     log.info('trash_employee_ok', { employeeId: req.params.id });
     res.json({ message: 'Employee moved to Trash Bin' });
 
@@ -1207,6 +1211,7 @@ exports.purgeEmployee = async (req, res) => {
     await purgeOneEmployee(connection, employeeId);
 
     await connection.commit();
+    publish('employee.deleted', { id: employeeId });
     log.info('purge_employee_ok', { employeeId, removed: 1 });
     res.json({ message: 'Employee permanently deleted' });
 
@@ -1335,6 +1340,7 @@ exports.purgeTrash = async (req, res) => {
     }
 
     await connection.commit();
+    if (victims.length) publish('employee.deleted', { id: victims[0].personnel_id });
     log.info('purge_trash_ok', { scope: filter.scope, purged: victims.length });
     res.json({
       message: `Permanently deleted ${victims.length} record(s) from the Trash Bin`,

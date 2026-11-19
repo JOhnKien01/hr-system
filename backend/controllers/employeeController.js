@@ -6,6 +6,7 @@ const { LATEST_CSR_JOIN } = require('../utils/contractServiceRecord');
 const { resolveAuditActor } = require('../utils/auditActor');
 const { ensureLeaveAccounts } = require('../utils/leaveLedger');
 const { parsePagination } = require('../utils/pagination');
+const { publish } = require('../utils/realtime');
 
 const log = createLogger('employee');
 
@@ -1120,6 +1121,7 @@ exports.updateContractEmployee = async (req, res) => {
     }
 
     await connection.commit();
+    publish('employee.updated', { id: req.params.id });
     log.info('update_contract_employee_ok', { employeeId: req.params.id });
     res.json({ message: 'Contract employee updated successfully' });
 
@@ -1894,6 +1896,7 @@ exports.createEmployee = async (req, res) => {
     const personnelId = await createOneEmployee(connection, b);
 
     await connection.commit();
+    publish('employee.created', { id: personnelId });
     log.info('create_employee_ok', { personnelId, employmentType: b.employmentType || 'Official' });
     res.status(201).json({ message: 'Employee created successfully', personnelId });
 
@@ -1988,6 +1991,10 @@ exports.bulkCreateEmployees = async (req, res) => {
       description: `Imported ${created.length} of ${employees.length} employee(s)`,
       actor: bulkActor,
     });
+
+    // One hint for the whole committed batch — clients re-fetch the list
+    // anyway, so N events would only cause N identical refreshes.
+    if (created.length) publish('employee.created', { id: created[0] });
 
     log.info('bulk_create_employees_ok', {
       requested: employees.length,
@@ -2101,6 +2108,7 @@ exports.deleteEmployee = async (req, res) => {
       log.warn('delete_employee_not_found', { employeeId: req.params.id });
       return res.status(404).json({ error: 'Employee not found' });
     }
+    publish('employee.deleted', { id: req.params.id });
     log.info('delete_employee_ok', { employeeId: req.params.id, softDelete: true });
     res.json({ message: 'Employee deleted successfully' });
 
@@ -2295,6 +2303,7 @@ exports.updateEmployee = async (req, res) => {
     }
 
     await connection.commit();
+    publish('employee.updated', { id: req.params.id });
 
     log.info('update_employee_ok', { employeeId: req.params.id, plantillaReassigned: Boolean(b.plantillaId) });
     res.json({ message: 'Employee updated successfully' });
@@ -4100,6 +4109,7 @@ exports.removeSuspension = async (req, res) => {
       return res.status(404).json({ error: 'Suspension record not found (or already removed)' });
     }
     await connection.commit();
+    publish('employee.updated', { id: req.params.id, recordId: req.params.suspensionId });
     log.info('remove_suspension_ok', {
       employeeId: req.params.id,
       suspensionId: req.params.suspensionId,
@@ -4165,6 +4175,7 @@ exports.createSuspension = async (req, res) => {
     const created = rows[0] || null;
     const response = { message: 'Suspension added successfully', suspension: created };
     if (idempotencyId) suspensionIdempotencyCache.set(idempotencyId, { response });
+    publish('employee.updated', { id: req.params.id, recordId: result.insertId });
     log.info('create_suspension_ok', { employeeId: req.params.id, suspensionId: result.insertId });
     res.status(201).json(response);
     // Fire-and-forget: the audit insert must not delay the response. It
@@ -4230,6 +4241,7 @@ exports.updateSuspension = async (req, res) => {
     await connection.commit();
     const [rows] = await connection.query(suspensionRowSelect, [before.suspension_id]);
     const updated = rows[0] || null;
+    publish('employee.updated', { id: req.params.id, recordId: before.suspension_id });
     log.info('update_suspension_ok', { employeeId: req.params.id, suspensionId: before.suspension_id });
     res.json({ message: 'Suspension updated successfully', suspension: updated });
     logEmployeeEvent({
@@ -4289,6 +4301,7 @@ exports.deleteSuspension = async (req, res) => {
       [req.params.suspensionId, req.params.id]
     );
     await connection.commit();
+    publish('employee.updated', { id: req.params.id, recordId: req.params.suspensionId });
     log.info('delete_suspension_ok', { employeeId: req.params.id, suspensionId: req.params.suspensionId });
     res.json({ message: 'Suspension removed successfully' });
     logEmployeeEvent({

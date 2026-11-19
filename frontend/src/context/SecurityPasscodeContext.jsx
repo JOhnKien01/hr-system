@@ -158,7 +158,7 @@ export function SecurityPasscodeProvider({ children }) {
     verifyingRef.current = true;
     try {
       const result = await verifySecurityPasscode(value);
-      applyAttemptState(result);
+      if (!result.rateLimited) applyAttemptState(result);
       if (!result.ok) {
         if (result.locked) setLockoutUntil(result.lockedUntil || null);
         return result;
@@ -198,12 +198,13 @@ export function SecurityPasscodeProvider({ children }) {
   // A server/network problem throws so the dialog can show the actual reason.
   const verifyPasscode = useCallback(async (value) => {
     const result = await verifySecurityPasscode(value);
-    applyAttemptState(result);
+    if (!result.rateLimited) applyAttemptState(result);
     if (result.locked) setLockoutUntil(result.lockedUntil || null);
     return {
       ok: Boolean(result.ok),
       locked: Boolean(result.locked),
       lockedUntil: result.lockedUntil || null,
+      rateLimited: Boolean(result.rateLimited),
     };
   }, [applyAttemptState]);
 

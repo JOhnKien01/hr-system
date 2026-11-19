@@ -6,7 +6,7 @@
     "npm": "@ai-sdk/openai-compatible",
     "name": "FreeLLMAPI",
     "options": {
-      "baseURL": "http://localhost:3001/v1",
+      "baseURL": "http://127.0.0.1:31415/v1",
       "apiKey": "freellmapi-bda4734c34ad65e2627be0ae62240717dc9c1aba07dadf3b"
     },
     "models": {

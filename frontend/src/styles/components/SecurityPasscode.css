@@ -309,6 +309,13 @@
     flex-shrink: 0;
 }
 
+/* Request-volume cap: informational, not a failed-passcode lockout. */
+.security-passcode-alert-rate {
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #92400e;
+}
+
 /* How many wrong attempts remain before the next lockout. Shown only after a
    failure, so the normal unlock screen stays uncluttered. */
 .security-passcode-attempts-hint {
