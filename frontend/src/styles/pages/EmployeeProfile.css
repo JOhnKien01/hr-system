@@ -2280,74 +2280,20 @@
 /* =========================================================
    SERVICE RECORD TAB (inside the profile)
 
-   Change --service-record-card-height below to adjust the
-   length of the service record card shown in this tab.
-   - Any px/% value  -> fixed maximum length (table scrolls inside)
-   - none            -> let it grow with its content (no inner scroll)
+   The tab now uses the same panel + header band as the other
+   profile tabs. On the profile the page itself (.layout-content)
+   is the scroll container, so the panel and the table wrapper
+   must not clip: the table header stays sticky while the
+   records scroll.
 ========================================================= */
 
-.employee-profile {
-    --service-record-card-height: none;
-
-    /* Height of the sticky titlebar (30px button + 10px padding);
-       the thead pins right below it */
-    --sr-titlebar-height: 60px;
-}
-
-.employee-profile .page-shell.service-record-page-shell {
-    height: auto;
-    max-height: var(--service-record-card-height);
-
-    /* Breathing room below the service record card */
-    padding-bottom: 30px;
-}
-
-.employee-profile .page-shell.service-record-page-shell .service-record-card {
-    /* Extra space inside the card, below the table */
-    padding-bottom: 25px;
-}
-
-/* ---------------------------------------------------------
-   STICKY TITLEBAR + TABLE HEADER
-
-   On the profile the page itself (.layout-content) is the
-   scroll container, so the shell/card/wrapper must NOT clip
-   (overflow: hidden/auto would trap the sticky elements).
-   With those neutralized, the titlebar and the thead pin to
-   the top of the content area while scrolling.
---------------------------------------------------------- */
-
-.employee-profile .page-shell.service-record-page-shell,
-.employee-profile .page-shell.service-record-page-shell .service-record-card,
-.employee-profile .service-record-page-shell .service-table-wrapper {
+.employee-profile .service-record-panel,
+.employee-profile .service-record-panel .service-table-wrapper {
     overflow: visible;
 }
 
-.employee-profile .service-record-page-shell .service-table-titlebar {
-    position: sticky;
+.employee-profile .service-record-panel .service-table thead {
     top: 0;
-    z-index: 3;
-
-    height: var(--sr-titlebar-height);
-    box-sizing: border-box;
-
-    /* Opaque backing so rows slide underneath invisibly */
-    background: var(--bg-secondary);
-}
-
-.employee-profile .service-record-page-shell .service-table thead {
-    top: var(--sr-titlebar-height);
-}
-
-@media (max-width: 768px) {
-    .employee-profile .service-record-page-shell .service-table-titlebar {
-        position: static;
-        height: auto;
-    }
-
-    .employee-profile .service-record-page-shell .service-table thead {
-        top: 0;
-    }
 }
 
 

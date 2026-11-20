@@ -19,16 +19,6 @@
         color 0.3s ease;
 }
 
-.page-shell.service-record-page-shell {
-    height: calc(100vh - 70px);
-    min-height: 0;
-    padding: 5px 0;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-}
-
-
 /* ==========================================
    PAGE HEADER
 ========================================== */
@@ -502,24 +492,25 @@
    MAIN SERVICE RECORD CARD
 ========================================== */
 
-.service-record-card {
+/* Same white panel + gradient header band as the Certificate History,
+   Suspension and Leave tabs. The padding is a variable so the band's
+   negative margins follow it at every breakpoint. */
+.service-record-tab {
     width: 100%;
-    flex: 1;
-    min-height: 0;
+}
 
+.service-record-panel {
+    --sr-panel-pad: 20px;
+
+    width: 100%;
     box-sizing: border-box;
 
+    padding: var(--sr-panel-pad);
+
     background: var(--bg-secondary);
-
+    border: 1px solid var(--border-color);
     border-radius: 12px;
-
-    padding: 24px;
-
-    box-shadow:
-        0 2px 10px var(--card-shadow);
-
-    border:
-        1px solid var(--border-color);
+    box-shadow: 0 2px 8px var(--card-shadow);
 
     color: var(--text-primary);
 
@@ -530,15 +521,10 @@
         box-shadow 0.3s ease;
 }
 
-.page-shell.service-record-page-shell .service-record-card {
-    padding: 1px 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
-.service-record-page-shell .service-table-wrapper {
-    margin-top: 8px;
+.service-record-panel .service-table-wrapper {
+    margin-top: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
 }
 
 
@@ -553,43 +539,48 @@
 
     align-items: center;
 
-    margin-bottom: 20px;
-
     gap: 15px;
+
+    margin:
+        calc(var(--sr-panel-pad) * -1)
+        calc(var(--sr-panel-pad) * -1)
+        16px;
+
+    padding: 14px 20px;
+
+    background: linear-gradient(
+        90deg,
+        rgba(37, 99, 235, 0.14),
+        rgba(37, 99, 235, 0.03)
+    );
+
+    border-bottom: 2px solid var(--primary-color);
+    border-radius: 11px 11px 0 0;
 }
 
+.service-record-heading {
+    min-width: 0;
+}
 
-/* ==========================================
-   SERVICE RECORD TITLE
-========================================== */
+.service-record-header h3 {
+    margin: 0 0 5px;
 
-.service-record-title {
-    font-size: 22px;
+    color: var(--primary-color);
 
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
 
-    color: var(--text-primary);
-
+.service-record-header p {
     margin: 0;
-
-    transition:
-        color 0.3s ease;
-}
-
-
-/* ==========================================
-   SERVICE RECORD SUBTITLE
-========================================== */
-
-.service-record-subtitle {
-    font-size: 12px;
+    max-width: 70ch;
 
     color: var(--text-muted);
 
-    margin: 0;
-
-    transition:
-        color 0.3s ease;
+    font-size: 12px;
+    line-height: 1.5;
 }
 
 
@@ -602,11 +593,6 @@
     .page-shell {
         padding: 18px;
     }
-
-    .page-shell.service-record-page-shell {
-        height: calc(100vh - 95px);
-    }
-
 
     .page-header {
         align-items: flex-start;
@@ -645,8 +631,8 @@
     }
 
 
-    .service-record-card {
-        padding: 18px;
+    .service-record-panel {
+        --sr-panel-pad: 18px;
     }
 
 
@@ -669,9 +655,6 @@
     }
 
 
-    .service-record-title {
-        font-size: 20px;
-    }
 }
 
 
@@ -691,8 +674,8 @@
     }
 
 
-    .service-record-card {
-        padding: 15px;
+    .service-record-panel {
+        --sr-panel-pad: 15px;
 
         border-radius: 10px;
     }
@@ -700,16 +683,6 @@
 
     .page-title {
         font-size: var(--font-size-page-title);
-    }
-
-
-    .service-record-title {
-        font-size: 18px;
-    }
-
-
-    .service-record-subtitle {
-        font-size: 13px;
     }
 
 

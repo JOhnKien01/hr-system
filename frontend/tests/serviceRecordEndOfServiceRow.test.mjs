@@ -10,6 +10,7 @@ const source = (relativePath) =>
 
 const tableSource = source("../src/components/ServiceRecordTable.jsx");
 const pageSource = source("../src/pages/ServiceRecord.jsx");
+const serviceRecordCss = source("../src/styles/pages/ServiceRecord.css");
 
 // The end-of-service row and its cells.
 const rowStart = tableSource.indexOf('<tr className="service-end-of-service-row">');
@@ -84,6 +85,19 @@ test("removing the details goes through the shared confirmation dialog", () => {
   assert.match(tableSource, /open=\{separationDeleteOpen\}/);
   assert.match(tableSource, /confirmRemoveSeparation/);
   assert.match(tableSource, /removeServiceRecordSeparation\(employeeId, actionPasscodeRef\.current\)/);
+});
+
+test("the tab uses the same panel and header band as the other profile tabs", () => {
+  assert.match(pageSource, /className="service-record-tab"/);
+  assert.match(pageSource, /className="service-record-panel"/);
+  assert.match(pageSource, /className="service-record-header"/);
+  assert.match(pageSource, /<h3>Service Record<\/h3>/);
+  assert.match(pageSource, /service-record-add-button/);
+  assert.match(serviceRecordCss, /\.service-record-panel \{[^}]*border-radius: 12px;/);
+  assert.match(serviceRecordCss, /\.service-record-header \{[^}]*border-bottom: 2px solid var\(--primary-color\);/);
+  // The titlebar moved into the page; it must not come back inside the table.
+  assert.doesNotMatch(tableSource, /service-table-titlebar/);
+  assert.doesNotMatch(serviceRecordCss, /service-record-page-shell/);
 });
 
 test("the service record page hands the details to the table instead of rendering a card", () => {

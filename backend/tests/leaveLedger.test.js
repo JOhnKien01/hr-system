@@ -167,6 +167,60 @@ function call(controller, { params, query = {}, body = {}, user = { first_name: 
       assert.strictEqual(res.body.balance, -1.25);
     });
 
+    await test('posts a VL and an SL line from one grouped inline entry', async () => {
+      const before = await call(leaveController.getEmployeeLeaveLedger, {
+        params: { id: String(ids.B) },
+        query: { year: '2025' },
+      });
+
+      const res = await call(leaveController.createLeaveLedgerEntry, {
+        params: { id: String(ids.B) },
+        body: {
+          effectiveDate: '2025-06-15',
+          particulars: 'Mid-year leave credit',
+          referenceNumber: 'INLINE-2025-001',
+          reason: 'Mid-year credit granted',
+          vlFlDays: 1.5,
+          slDays: 0.5,
+          splDays: 0,
+          wlDays: null,
+          othersDays: null,
+          lines: [
+            { leaveType: 'VL', earned: 1.5, absenceWithPay: 0, absenceWithoutPay: 0 },
+            { leaveType: 'SL', earned: 0.5, absenceWithPay: 0, absenceWithoutPay: 0 },
+          ],
+        },
+      });
+      assert.strictEqual(res.statusCode, 201, JSON.stringify(res.body));
+      assert.strictEqual(res.body.leaveLedgerIds.length, 2);
+      assert.strictEqual(
+        res.body.balances.vl,
+        Number((before.body.summary.vl + 1.5).toFixed(3))
+      );
+      assert.strictEqual(
+        res.body.balances.sl,
+        Number((before.body.summary.sl + 0.5).toFixed(3))
+      );
+
+      const ledger = await call(leaveController.getEmployeeLeaveLedger, {
+        params: { id: String(ids.B) },
+        query: { year: '2025' },
+      });
+      const grouped = ledger.body.records.find(
+        (record) => record.particulars === 'Mid-year leave credit'
+      );
+      assert.ok(grouped, 'the grouped entry must appear in the ledger');
+      assert.strictEqual(grouped.transactions.length, 2);
+      assert.strictEqual(grouped.vlEarned, 1.5);
+      assert.strictEqual(grouped.slEarned, 0.5);
+      // The PARTICULARS day counts are informational and shared by the group.
+      assert.strictEqual(grouped.vlFlDays, 1.5);
+      assert.strictEqual(grouped.slDays, 0.5);
+      assert.strictEqual(grouped.splDays, 0);
+      assert.strictEqual(grouped.wlDays, null);
+      assert.strictEqual(grouped.othersDays, null);
+    });
+
     await test('rejects duplicate monthly accrual even through the controller', async () => {
       await ensureAccrualsForEmployee(pool, ids.A, { throughPeriod: '2025-04' });
       const res = await call(leaveController.createEmployeeLeaveAccrual, {
