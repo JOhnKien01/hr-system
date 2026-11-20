@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Flag, Ellipsis, Lock, Pencil, Plus, ScrollText, Trash2, X } from "lucide-react";
+import { Check, Flag, Ellipsis, Lock, Pencil, ScrollText, Trash2, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import "../styles/pages/Employees.css";
 import { getDropdownOptions, removeServiceRecordSeparation, updateServiceRecord, voidServiceRecord } from "../api/employeeApi";
@@ -464,20 +464,6 @@ export default function ServiceRecordTable({
   return (
     <>
       <div className="service-table-wrapper">
-        <div className="service-table-titlebar">
-          <h1 className="page-title">Service Record</h1>
-          {!readOnly && (
-            <button
-              type="button"
-              className="service-record-add-button"
-              onClick={onAdd}
-            >
-              <Plus size={17} />
-              Add Service Record
-            </button>
-          )}
-        </div>
-
         {!readOnly && selectedIds.length > 0 && (
           <div className="service-bulk-bar">
             <span className="service-bulk-count">

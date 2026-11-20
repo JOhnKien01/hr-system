@@ -18,26 +18,6 @@
 
 }
 
-.service-table-titlebar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 0 0 10px;
-}
-
-.service-table-titlebar .page-title {
-    margin: 0;
-    padding-left: 16px;
-
-    color: var(--primary-color);
-}
-
-.service-table-titlebar .service-record-add-button {
-    margin-right: 16px;
-}
-
-
 /* ==========================================
    SERVICE TABLE
 ========================================== */
