@@ -1742,3 +1742,126 @@ item number or unit name must not be allowed to widen the page. */
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+/* ── MANUALLY ENTERED PREVIOUS HOLDERS ──────────────────── */
+
+.ph-add-manual {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.ph-holder-label-manual {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid var(--primary-color);
+  border-radius: 999px;
+  background: var(--primary-light);
+  color: var(--primary-color);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ph-holder-manual {
+  border-left: 3px solid var(--primary-color);
+}
+
+.ph-holder-remarks {
+  margin: 10px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ph-manual-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ph-manual-delete:hover {
+  border-color: var(--ph-red);
+  color: var(--ph-red);
+}
+
+.ph-manual-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.ph-manual-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ph-manual-field--wide {
+  grid-column: 1 / -1;
+}
+
+.ph-manual-field > span {
+  color: var(--ph-ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ph-required {
+  margin-left: 3px;
+  color: var(--ph-red);
+  font-style: normal;
+}
+
+.ph-manual-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--ph-border);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ph-ink);
+  font-family: var(--font-family-base);
+  font-size: 13px;
+  outline: none;
+  resize: vertical;
+}
+
+.ph-manual-input:focus {
+  border-color: var(--ph-blue);
+  box-shadow: 0 0 0 2px var(--ph-blue-soft);
+}
+
+.ph-manual-input.ph-invalid {
+  border-color: var(--ph-red);
+  background: var(--ph-red-soft);
+}
+
+.ph-field-error {
+  color: var(--ph-red);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.ph-drawer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--ph-border);
+  background: #ffffff;
+}
+
+@media (max-width: 700px) {
+  .ph-manual-form {
+    grid-template-columns: 1fr;
+  }
+
+  .ph-section-tools {
+    width: 100%;
+  }
+}

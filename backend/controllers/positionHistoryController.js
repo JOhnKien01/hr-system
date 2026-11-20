@@ -1,5 +1,6 @@
 const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
+const { resolveAuditActor } = require('../utils/auditActor');
 const {
   analyzeTitle,
   formatPlantillaNumber,
@@ -731,7 +732,7 @@ exports.getPositionHistoryDetail = async (req, res) => {
       occupantsByPersonnel,
     );
 
-    const holders = [
+    const detectedHolders = [
       ...(history.currentHolder ? [history.currentHolder] : []),
       ...history.previousHolders,
       ...history.potentialHolders,
@@ -740,7 +741,16 @@ exports.getPositionHistoryDetail = async (req, res) => {
       // The archived/trahsed flag is about the employee record, not the
       // historical appointment; it is surfaced only as a note.
       employeeId: holder.personnelId,
+      source: 'system',
+      canEdit: false,
     }));
+
+    // Manual records are additional previous holders only. They are appended
+    // after the detected ones and can never become the current holder.
+    const manualHolders = (await loadManualHolders(plantillaId)).map(
+      serializeManualHolder
+    );
+    const holders = [...detectedHolders, ...manualHolders];
 
     const occupant = occupantsByPlantilla.get(String(plantillaId)) || null;
 
@@ -766,6 +776,13 @@ exports.getPositionHistoryDetail = async (req, res) => {
         `${who}${names.length === 1 ? ' has' : ' have'} service records that overlap the current ` +
           `holder's recorded dates, so ${names.length === 1 ? 'it is' : 'they are'} not counted as ` +
           'a previous holder.',
+      );
+    }
+    if (manualHolders.length > 0) {
+      notes.push(
+        `${manualHolders.length} previous holder${manualHolders.length === 1 ? '' : 's'} ` +
+          'were entered manually because no employee record exists for them. They are never ' +
+          'used to determine the current holder.',
       );
     }
     if (!history.previousCount) {
@@ -803,10 +820,12 @@ exports.getPositionHistoryDetail = async (req, res) => {
         totalHolders:
           (history.currentHolder ? 1 : 0) +
           history.previousCount +
-          history.potentialCount,
+          history.potentialCount +
+          manualHolders.length,
         currentHolders: history.currentHolder ? 1 : 0,
         previousHolders: history.previousCount,
         potentialHolders: history.potentialCount,
+        manualHolders: manualHolders.length,
       },
       notes,
       matching: { limitation: POSITION_HISTORY_LIMITATION },
@@ -817,5 +836,309 @@ exports.getPositionHistoryDetail = async (req, res) => {
       error: formatError(err),
     });
     res.status(500).json({ error: 'Could not load this position history. Please try again.' });
+  }
+};
+
+// ── MANUALLY ENTERED PREVIOUS HOLDERS ───────────────────────────────────────
+//
+// These rows are stored separately from personnel/service_record on purpose.
+// They are past holders whose information is not in the employee database, so
+// they are never used to decide who currently occupies the plantilla item.
+
+async function loadManualHolders(plantillaId) {
+  const [rows] = await pool.query(
+    `SELECT manual_holder_id, plantilla_id, holder_name, position_title,
+            plantilla_item_number, position_id, office_assignment,
+            appointment_period, start_date, end_date, remarks, created_by,
+            created_at, updated_at
+       FROM position_history_manual
+      WHERE plantilla_id = ? AND deleted_at IS NULL
+      ORDER BY COALESCE(end_date, start_date) DESC, manual_holder_id DESC`,
+    [plantillaId]
+  );
+  return rows;
+}
+
+function serializeManualHolder(row) {
+  const startDate = row.start_date || null;
+  const endDate = row.end_date || null;
+  return {
+    manualHolderId: row.manual_holder_id,
+    plantillaId: row.plantilla_id,
+    employeeName: row.holder_name,
+    personnelId: null,
+    employeeId: null,
+    isCurrent: false,
+    confidence: 'manual',
+    matchBasis: 'Manually entered historical record',
+    source: 'manual',
+    canEdit: true,
+    designation: row.position_title || null,
+    positionTitle: row.position_title || null,
+    plantillaItemNumber: row.plantilla_item_number || null,
+    positionId: row.position_id || null,
+    officeAssignment: row.office_assignment || null,
+    appointmentPeriod: row.appointment_period || null,
+    employmentStatus: null,
+    appointmentType: row.appointment_period || null,
+    inclusiveFrom: startDate,
+    inclusiveTo: endDate,
+    separationDate: endDate,
+    separationCause: null,
+    isOngoing: !endDate,
+    salary: null,
+    remarks: row.remarks || null,
+    createdBy: row.created_by || null,
+    periods: [],
+  };
+}
+
+function normalizeHolderName(value) {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function periodsOverlap(leftStart, leftEnd, rightStart, rightEnd) {
+  const left = leftStart || '0000-00-00';
+  const right = rightStart || '0000-00-00';
+  return (
+    (!leftEnd || !rightStart || leftEnd >= rightStart) &&
+    (!rightEnd || !leftStart || rightEnd >= leftStart)
+  );
+}
+
+function manualPayload(req) {
+  const b = req.body || {};
+  const text = (key) => (b[key] === undefined || b[key] === null ? null : String(b[key]).trim() || null);
+  return {
+    holderName: text('holderName'),
+    positionTitle: text('positionTitle'),
+    plantillaItemNumber: text('plantillaItemNumber'),
+    positionId: text('positionId'),
+    officeAssignment: text('officeAssignment'),
+    appointmentPeriod: text('appointmentPeriod'),
+    startDate: text('startDate'),
+    endDate: text('endDate'),
+    remarks: text('remarks'),
+  };
+}
+
+function invalidDateRange(payload) {
+  return Boolean(
+    payload.startDate && payload.endDate && payload.endDate < payload.startDate
+  );
+}
+
+async function dateRangeConflict(connection, plantillaId, payload, excludeId = null) {
+  const [manualRows] = await connection.query(
+    `SELECT manual_holder_id, holder_name, start_date, end_date
+       FROM position_history_manual
+      WHERE plantilla_id = ? AND deleted_at IS NULL`,
+    [plantillaId]
+  );
+  const name = normalizeHolderName(payload.holderName);
+  const manualConflict = manualRows.some(
+    (row) =>
+      row.manual_holder_id !== excludeId &&
+      normalizeHolderName(row.holder_name) === name &&
+      periodsOverlap(
+        row.start_date ? String(row.start_date).slice(0, 10) : null,
+        row.end_date ? String(row.end_date).slice(0, 10) : null,
+        payload.startDate,
+        payload.endDate
+      )
+  );
+  if (manualConflict) return true;
+
+  // An employee with the same name already assigned to this item is already
+  // represented by automatic detection; do not add a second manual copy.
+  const [detectedRows] = await connection.query(
+    `SELECT p.first_name, p.middle_name, p.last_name, sr.date_from, sr.date_to
+       FROM service_record sr
+       JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+       JOIN personnel p ON p.personnel_id = oe.personnel_id
+      WHERE oe.plantilla_id = ? AND sr.voided_at IS NULL AND p.deleted_at IS NULL`,
+    [plantillaId]
+  );
+  return detectedRows.some((row) => {
+    const detectedName = normalizeHolderName(
+      [row.first_name, row.middle_name, row.last_name].filter(Boolean).join(' ')
+    );
+    return (
+      detectedName === name &&
+      periodsOverlap(
+        row.date_from ? String(row.date_from).slice(0, 10) : null,
+        row.date_to ? String(row.date_to).slice(0, 10) : null,
+        payload.startDate,
+        payload.endDate
+      )
+    );
+  });
+}
+
+exports.createManualHolder = async (req, res) => {
+  const payload = manualPayload(req);
+  const plantillaId = Number(req.params.plantillaId);
+  if (invalidDateRange(payload)) {
+    return res.status(400).json({
+      error: 'End date cannot be earlier than the start date.',
+      fields: { endDate: 'End date cannot be earlier than the start date.' },
+    });
+  }
+
+  const connection = await pool.getConnection();
+  try {
+    const [positions] = await connection.query(
+      'SELECT plantilla_id FROM plantilla_information WHERE plantilla_id = ?',
+      [plantillaId]
+    );
+    if (!positions.length) {
+      return res.status(404).json({ error: 'Plantilla position not found.' });
+    }
+    await connection.beginTransaction();
+    if (await dateRangeConflict(connection, plantillaId, payload)) {
+      await connection.rollback();
+      return res.status(409).json({
+        error: 'This holder already has a manual or system-detected record overlapping that period.',
+      });
+    }
+
+    const [result] = await connection.query(
+      `INSERT INTO position_history_manual
+        (plantilla_id, holder_name, position_title, plantilla_item_number,
+         position_id, office_assignment, appointment_period, start_date,
+         end_date, remarks, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        plantillaId,
+        payload.holderName,
+        payload.positionTitle,
+        payload.plantillaItemNumber,
+        payload.positionId,
+        payload.officeAssignment,
+        payload.appointmentPeriod,
+        payload.startDate,
+        payload.endDate,
+        payload.remarks,
+        resolveAuditActor(req.user),
+      ]
+    );
+    await connection.commit();
+    const [rows] = await pool.query(
+      'SELECT * FROM position_history_manual WHERE manual_holder_id = ?',
+      [result.insertId]
+    );
+    res.status(201).json({
+      message: 'Previous position holder added.',
+      manualHolder: serializeManualHolder(rows[0]),
+    });
+  } catch (err) {
+    await connection.rollback().catch(() => {});
+    log.error('create_manual_holder_failed', {
+      plantillaId,
+      error: formatError(err),
+    });
+    res.status(500).json({ error: 'Could not add the previous position holder.' });
+  } finally {
+    connection.release();
+  }
+};
+
+exports.updateManualHolder = async (req, res) => {
+  const payload = manualPayload(req);
+  const plantillaId = Number(req.params.plantillaId);
+  const manualId = Number(req.params.manualId);
+  if (invalidDateRange(payload)) {
+    return res.status(400).json({
+      error: 'End date cannot be earlier than the start date.',
+      fields: { endDate: 'End date cannot be earlier than the start date.' },
+    });
+  }
+
+  const connection = await pool.getConnection();
+  try {
+    const [existing] = await connection.query(
+      `SELECT manual_holder_id FROM position_history_manual
+        WHERE manual_holder_id = ? AND plantilla_id = ? AND deleted_at IS NULL`,
+      [manualId, plantillaId]
+    );
+    if (!existing.length) {
+      return res.status(404).json({ error: 'Manual position holder not found.' });
+    }
+    await connection.beginTransaction();
+    if (await dateRangeConflict(connection, plantillaId, payload, manualId)) {
+      await connection.rollback();
+      return res.status(409).json({
+        error: 'This holder already has a manual or system-detected record overlapping that period.',
+      });
+    }
+
+    await connection.query(
+      `UPDATE position_history_manual
+          SET holder_name = ?, position_title = ?, plantilla_item_number = ?,
+              position_id = ?, office_assignment = ?, appointment_period = ?,
+              start_date = ?, end_date = ?, remarks = ?
+        WHERE manual_holder_id = ? AND plantilla_id = ? AND deleted_at IS NULL`,
+      [
+        payload.holderName,
+        payload.positionTitle,
+        payload.plantillaItemNumber,
+        payload.positionId,
+        payload.officeAssignment,
+        payload.appointmentPeriod,
+        payload.startDate,
+        payload.endDate,
+        payload.remarks,
+        manualId,
+        plantillaId,
+      ]
+    );
+    await connection.commit();
+    const [rows] = await pool.query(
+      'SELECT * FROM position_history_manual WHERE manual_holder_id = ?',
+      [manualId]
+    );
+    res.json({
+      message: 'Previous position holder updated.',
+      manualHolder: serializeManualHolder(rows[0]),
+    });
+  } catch (err) {
+    await connection.rollback().catch(() => {});
+    log.error('update_manual_holder_failed', {
+      plantillaId,
+      manualId,
+      error: formatError(err),
+    });
+    res.status(500).json({ error: 'Could not update the previous position holder.' });
+  } finally {
+    connection.release();
+  }
+};
+
+exports.deleteManualHolder = async (req, res) => {
+  const plantillaId = Number(req.params.plantillaId);
+  const manualId = Number(req.params.manualId);
+  try {
+    const [result] = await pool.query(
+      `UPDATE position_history_manual
+          SET deleted_at = NOW()
+        WHERE manual_holder_id = ? AND plantilla_id = ? AND deleted_at IS NULL`,
+      [manualId, plantillaId]
+    );
+    if (!result.affectedRows) {
+      return res.status(404).json({ error: 'Manual position holder not found.' });
+    }
+    res.json({ message: 'Previous position holder removed.' });
+  } catch (err) {
+    log.error('delete_manual_holder_failed', {
+      plantillaId,
+      manualId,
+      error: formatError(err),
+    });
+    res.status(500).json({ error: 'Could not remove the previous position holder.' });
   }
 };
