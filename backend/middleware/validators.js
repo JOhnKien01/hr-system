@@ -728,6 +728,35 @@ exports.positionHistoryQueryRules = [
     .withMessage('Occupancy must be either occupied or vacant'),
 ];
 
+// POST/PUT/DELETE /positions/history/:plantillaId/manual-holders — manually
+// entered previous holders. Dates are optional but must be real calendar dates;
+// the end-before-start rule is enforced in the controller (it spans two fields).
+exports.manualHolderIdParams = [
+  param('manualId').isInt({ min: 1 }).withMessage('Invalid manual holder id'),
+];
+
+exports.positionManualHolderRules = [
+  ...exports.plantillaIdParams,
+  body('holderName').trim().notEmpty().withMessage('Holder name is required').bail()
+    .isLength({ max: 200 }).withMessage('Holder name must be 200 characters or fewer'),
+  body('positionTitle').optional({ values: 'falsy' }).trim()
+    .isLength({ max: 200 }).withMessage('Position title must be 200 characters or fewer'),
+  body('plantillaItemNumber').optional({ values: 'falsy' }).trim()
+    .isLength({ max: 60 }).withMessage('Plantilla item number must be 60 characters or fewer'),
+  body('positionId').optional({ values: 'falsy' }).trim()
+    .isLength({ max: 60 }).withMessage('Position id must be 60 characters or fewer'),
+  body('officeAssignment').optional({ values: 'falsy' }).trim()
+    .isLength({ max: 255 }).withMessage('Office / place of assignment must be 255 characters or fewer'),
+  body('appointmentPeriod').optional({ values: 'falsy' }).trim()
+    .isLength({ max: 100 }).withMessage('Appointment period must be 100 characters or fewer'),
+  body('startDate').optional({ values: 'falsy' }).trim()
+    .custom(isValidDateString).withMessage('Enter a valid start date'),
+  body('endDate').optional({ values: 'falsy' }).trim()
+    .custom(isValidDateString).withMessage('Enter a valid end date'),
+  body('remarks').optional({ values: 'falsy' }).trim()
+    .isLength({ max: 2000 }).withMessage('Remarks must be 2000 characters or fewer'),
+];
+
 exports.serviceRecordParams = serviceRecordParams;
 exports.contractServiceRecordParams = contractServiceRecordParams;
 exports.suspensionParams = suspensionParams;
@@ -796,6 +825,9 @@ exports.editLeaveEntryRules = [
     .matches(/^[A-Za-z0-9-]{1,64}$/)
     .withMessage('Invalid leave ledger entry id'),
   body('leaveType').optional({ values: 'falsy' }).isIn(LEAVE_TYPE_OPTIONS).withMessage('Select a valid leave type (VL or SL)'),
+  body('ledgerId')
+    .optional({ values: 'falsy' })
+    .isInt({ min: 1 }).withMessage('Invalid leave ledger line id'),
   body('effectiveDate')
     .optional({ values: 'falsy' })
     .trim()
