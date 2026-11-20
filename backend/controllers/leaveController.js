@@ -425,14 +425,21 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       return res.status(400).json({ error: 'A reason is required to edit a leave ledger entry.' });
     }
 
+    // A UI entry can hold both a VL and an SL line under one group id. The
+    // optional ledgerId targets one of those lines; the group id still scopes
+    // the query to this employee's entry, so it cannot reach another record.
+    const ledgerId = Number(b.ledgerId);
+    const targetLine = Number.isInteger(ledgerId) && ledgerId > 0;
     await connection.beginTransaction();
     const [originals] = await connection.query(
       `SELECT l.*, ela.personnel_id
          FROM employee_leave_ledger l
          JOIN employee_leave_accounts ela ON ela.leave_account_id = l.leave_account_id
-        WHERE ela.personnel_id = ? AND l.entry_group_id = ?
+        WHERE ela.personnel_id = ? AND l.entry_group_id = ?${targetLine ? ' AND l.leave_ledger_id = ?' : ''}
         FOR UPDATE`,
-      [employee.personnel_id, req.params.entryId]
+      targetLine
+        ? [employee.personnel_id, req.params.entryId, ledgerId]
+        : [employee.personnel_id, req.params.entryId]
     );
 
     if (!originals.length) throw fail(404, 'Leave ledger entry not found.');

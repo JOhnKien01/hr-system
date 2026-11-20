@@ -17,8 +17,12 @@
 .leave-summary-card__value { font-size: 24px; font-weight: 700; color: var(--text-primary); }
 .leave-summary-card__sub { font-size: 12px; color: var(--text-muted); }
 
-.leave-ledger-wrap { overflow-x: auto; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-secondary); }
-.leave-ledger { width: 100%; font-size: 12px; }
+.leave-ledger-wrap,
+.leave-ledger-wrapper { overflow-x: auto; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-secondary); }
+/* The shared .service-table-wrapper clips overflow; the ledger must scroll
+   instead so its fixed columns keep their widths. */
+.leave-ledger-wrapper.service-table-wrapper { overflow-x: auto; }
+.leave-ledger { width: 100%; min-width: 1086px; font-size: 12px; }
 .leave-ledger th { background: var(--bg-tertiary); font-weight: 600; color: var(--text-primary); }
 .leave-ledger th.leave-colgroup { text-align: center; }
 .leave-ledger th.leave-colgroup--vl { background: #dbeafe; }
@@ -28,8 +32,11 @@
 .leave-ledger .leave-balance--vl { background: #dbeafe; color: #1e40af; }
 .leave-ledger .leave-balance--sl { background: #dcfce7; color: #15803d; }
 .leave-ledger tbody tr { height: auto; }
+.leave-ledger tbody td { vertical-align: middle; overflow-wrap: anywhere; }
 .leave-ledger tbody td.leave-particulars { text-align: left; white-space: normal; word-break: break-word; overflow-wrap: anywhere; }
 .leave-ledger tbody td:nth-child(n) { box-sizing: border-box; }
+/* Only the numeric columns stay on one line. Dates and references wrap so a
+   long value cannot push past its column into the next one. */
 .leave-ledger tbody td:nth-child(3),
 .leave-ledger tbody td:nth-child(4),
 .leave-ledger tbody td:nth-child(5),
@@ -37,21 +44,91 @@
 .leave-ledger tbody td:nth-child(7),
 .leave-ledger tbody td:nth-child(8),
 .leave-ledger tbody td:nth-child(9),
-.leave-ledger tbody td:nth-child(10),
-.leave-ledger tbody td:nth-child(11) { white-space: nowrap; }
-.leave-col-period { width: 90px; }
-.leave-col-particulars { width: 180px; }
-.leave-col-vl-earned { width: 70px; }
-.leave-col-vl-abs-w-pay { width: 80px; }
-.leave-col-vl-balance { width: 80px; }
-.leave-col-vl-abs-w-o-pay { width: 90px; }
-.leave-col-sl-earned { width: 70px; }
-.leave-col-sl-abs-w-pay { width: 80px; }
-.leave-col-sl-balance { width: 80px; }
-.leave-col-sl-abs-w-o-pay { width: 90px; }
-.leave-col-daction-date { width: 90px; }
-.leave-col-daction-action { width: 90px; }
-.service-col-actions { width: 40px; }
+.leave-ledger tbody td:nth-child(10) { white-space: nowrap; }
+.leave-col-period { width: 84px; }
+.leave-col-particulars { width: 150px; }
+.leave-col-vl-earned { width: 66px; }
+.leave-col-vl-abs-w-pay { width: 72px; }
+.leave-col-vl-balance { width: 72px; }
+.leave-col-vl-abs-w-o-pay { width: 74px; }
+.leave-col-sl-earned { width: 66px; }
+.leave-col-sl-abs-w-pay { width: 72px; }
+.leave-col-sl-balance { width: 72px; }
+.leave-col-sl-abs-w-o-pay { width: 74px; }
+.leave-col-daction-date { width: 108px; }
+.leave-col-daction-action { width: 100px; }
+.service-col-actions { width: 76px; }
+
+/* Inline row editing — mirrors the Service Record table's editing row. */
+.leave-ledger .service-record-editing td { background: var(--primary-light); }
+.leave-inline-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.leave-inline-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 1px solid var(--input-border);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-table);
+  line-height: 1.3;
+}
+.leave-inline-input:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px var(--primary-light);
+}
+.leave-inline-input--invalid { border-color: var(--danger-color); background: var(--danger-bg); }
+.leave-inline-error { color: var(--danger-color); font-size: 10px; line-height: 1.2; text-align: left; }
+.leave-ledger .service-record-editing .date-picker-field { width: 100%; }
+.leave-ledger .service-record-editing .date-picker-input {
+  height: 30px;
+  min-height: 30px;
+  padding: 4px 24px 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  text-transform: none;
+}
+.leave-ledger .service-record-editing .date-picker-label { display: none; }
+
+.leave-ledger .service-record-edit-actions { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.leave-ledger .service-action-save,
+.leave-ledger .service-action-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.leave-ledger .service-action-save:hover { color: var(--primary-color); border-color: var(--primary-color); background: var(--primary-light); }
+.leave-ledger .service-action-cancel:hover { color: var(--danger-color); border-color: var(--danger-color); background: var(--danger-bg); }
+.leave-ledger .service-action-save:disabled,
+.leave-ledger .service-action-cancel:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.leave-inline-edit-details > td { padding: 8px 10px !important; background: var(--bg-tertiary); text-align: left; }
+.leave-inline-details { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.leave-inline-field { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
+.leave-inline-field--reason { flex: 1 1 260px; }
+.leave-inline-field > span { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+.leave-inline-field select {
+  padding: 4px 6px;
+  border: 1px solid var(--input-border);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: var(--font-family-base);
+  font-size: 12px;
+}
+.leave-inline-field textarea { min-height: 48px; resize: vertical; }
+.leave-inline-note { margin: 0; align-self: center; color: var(--text-muted); font-size: 11px; }
 
 .leave-empty { text-align: center; padding: 16px; color: var(--text-muted); }
 
