@@ -89,6 +89,31 @@ export async function getLeaveLedgerSummary(year) {
   return response.json();
 }
 
+// GET /employees/leave-entitlements — annual allowances for the categories
+// that have no ledger account (FL/ML, SPL, Wellness).
+export async function getLeaveEntitlements() {
+  const response = await apiFetch(`${API_URL}/employees/leave-entitlements`, {
+    credentials: "include",
+  });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// PUT /employees/leave-entitlements/:code
+export async function updateLeaveEntitlement(code, annualDays) {
+  const response = await apiFetch(
+    `${API_URL}/employees/leave-entitlements/${encodeURIComponent(code)}`,
+    {
+      credentials: "include",
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ annualDays }),
+    },
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 // POST /employees/:id/leave-accrual
 export async function createEmployeeLeaveAccrual(employeeId, period) {
   const response = await apiFetch(

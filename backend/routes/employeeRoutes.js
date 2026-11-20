@@ -75,6 +75,11 @@ router.get('/employees/dashboard/recent-promotions', employeeController.getRecen
 router.get('/employees/leave-ledger/summary', leaveYearQueryRules, handleValidationErrors, leaveController.getLeaveLedgerSummary);
 router.post('/employees/leave-accruals', leaveBatchAccrualRules, handleValidationErrors, leaveController.generateLeaveAccruals);
 
+// Annual leave entitlements (FL/ML, SPL, Wellness). Static paths, registered
+// before /employees/:id so they are not captured by the generic route.
+router.get('/employees/leave-entitlements', leaveController.getLeaveEntitlements);
+router.put('/employees/leave-entitlements/:code', leaveController.updateLeaveEntitlement);
+
 // Dashboard — Organizational Overview: units + their plantilla items, read
 // from organizational_units / plantilla_information.
 router.get(
