@@ -1,38 +1,40 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
-  Building2,
   CalendarDays,
   ChevronRight,
   History,
+  Pencil,
+  Plus,
+  Trash2,
   UserCheck,
   UserX,
+  X,
 } from "lucide-react";
 
+import ConfirmDialog from "../components/ConfirmDialog";
+import DatePicker from "../components/DatePicker";
 import EmptyState from "../components/EmptyState";
 import LoadStateMessage from "../components/LoadStateMessage";
 import PageLoader from "../components/PageLoader";
-import { getPositionHistoryDetail } from "../api/positionHistoryApi";
+import {
+  createManualHolder,
+  deleteManualHolder,
+  getPositionHistoryDetail,
+  updateManualHolder,
+} from "../api/positionHistoryApi";
+import { showError, showSuccess } from "../utils/toast";
 import { useAutoRefresh } from "../utils/useAutoRefresh";
 import { formatDisplayDate } from "../utils/date";
 
 import "../styles/pages/PositionHistory.css";
 
 const HISTORY_STORAGE_KEY = "positionHistory:listUrl";
-
-function formatSalary(value) {
-  if (value === null || value === undefined || String(value).trim() === "") return null;
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) return String(value);
-  return `₱${amount.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 function holderDateLabel(value) {
   return value ? formatDisplayDate(value) : "Not recorded";
@@ -42,18 +44,23 @@ function HolderBadge({ holder }) {
   if (holder.isCurrent) {
     return <span className="ph-holder-label ph-holder-label-current">Current Holder</span>;
   }
+  if (holder.source === "manual") {
+    return <span className="ph-holder-label ph-holder-label-manual">Manual Record</span>;
+  }
   if (holder.confidence === "confirmed") {
     return <span className="ph-holder-label ph-holder-label-previous">Previous Holder</span>;
   }
   return <span className="ph-holder-label ph-holder-label-potential">Potential Holder</span>;
 }
 
-function HolderCard({ holder, returnTo }) {
-  const salary = formatSalary(holder.salary);
+function HolderCard({ holder, returnTo, onEdit, onDelete }) {
+  const isManual = holder.source === "manual";
 
   return (
     <article
-      className={`ph-holder-card ph-detail-card${holder.isCurrent ? " is-current" : ""}`}
+      className={`ph-holder-card ph-detail-card${holder.isCurrent ? " is-current" : ""}${
+        isManual ? " ph-holder-manual" : ""
+      }`}
     >
       <div className="ph-holder-head">
         <div className="ph-holder-name-wrap">
@@ -75,19 +82,13 @@ function HolderCard({ holder, returnTo }) {
           <h3 className="ph-card-section-title">Appointment Information</h3>
           <dl className="ph-card-fields">
             <div className="ph-field">
-              <dt>Designation</dt>
+              <dt>Position Title</dt>
               <dd>{holder.designation || <span className="ph-missing">Not recorded</span>}</dd>
             </div>
             <div className="ph-field">
               <dt>Employment Status</dt>
               <dd>
                 {holder.employmentStatus || <span className="ph-missing">Not recorded</span>}
-              </dd>
-            </div>
-            <div className="ph-field">
-              <dt>Appointment Type</dt>
-              <dd>
-                {holder.appointmentType || <span className="ph-missing">Not recorded</span>}
               </dd>
             </div>
           </dl>
@@ -109,10 +110,6 @@ function HolderCard({ holder, returnTo }) {
                     ? formatDisplayDate(holder.inclusiveTo)
                     : <span className="ph-missing">Not recorded</span>}
               </dd>
-            </div>
-            <div className="ph-field">
-              <dt>Salary</dt>
-              <dd>{salary || <span className="ph-missing">Not recorded</span>}</dd>
             </div>
             {!holder.isCurrent && (
               <div className="ph-field">
@@ -147,7 +144,7 @@ function HolderCard({ holder, returnTo }) {
                   {period.endIsInferred && <em className="ph-inferred">inferred</em>}
                 </span>
                 <span className="ph-period-meta">
-                  {[period.designation, period.employmentStatus, formatSalary(period.salary)]
+                  {[period.designation, period.employmentStatus]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
@@ -157,17 +154,43 @@ function HolderCard({ holder, returnTo }) {
         </details>
       )}
 
+      {isManual && holder.remarks && (
+        <p className="ph-holder-remarks">{holder.remarks}</p>
+      )}
+
       <p className="ph-holder-basis">{holder.matchBasis}</p>
 
       <div className="ph-holder-actions">
-        <Link
-          className="ph-text-link"
-          to={`/employee/${holder.personnelId}`}
-          state={{ tab: "history", returnTo }}
-        >
-          View Service Records
-          <ChevronRight size={13} aria-hidden="true" />
-        </Link>
+        {holder.personnelId ? (
+          <Link
+            className="ph-text-link"
+            to={`/employee/${holder.personnelId}`}
+            state={{ tab: "history", returnTo }}
+          >
+            View Service Records
+            <ChevronRight size={13} aria-hidden="true" />
+          </Link>
+        ) : (
+          <span className="ph-holder-basis">
+            No employee record — entered as a historical position holder.
+          </span>
+        )}
+        {isManual && (
+          <span className="ph-manual-actions">
+            <button type="button" className="ph-order-btn" onClick={() => onEdit?.(holder)}>
+              <Pencil size={13} aria-hidden="true" />
+              Edit
+            </button>
+            <button
+              type="button"
+              className="ph-order-btn ph-manual-delete"
+              onClick={() => onDelete?.(holder)}
+            >
+              <Trash2 size={13} aria-hidden="true" />
+              Delete
+            </button>
+          </span>
+        )}
       </div>
     </article>
   );
@@ -182,6 +205,12 @@ export default function PositionHistoryDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [order, setOrder] = useState("recent");
+  const [form, setForm] = useState(null);
+  const [editingManual, setEditingManual] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   // The detail URL carries the listing's query string, so a fresh load (or a
   // direct link) can still return to the exact filtered listing.
@@ -220,6 +249,149 @@ export default function PositionHistoryDetail() {
   }, [loadDetail]);
 
   useAutoRefresh(() => loadDetail({ silent: true }));
+
+  const openCreateForm = () => {
+    const position = data?.position;
+    setEditingManual(null);
+    setForm({
+      holderName: "",
+      positionTitle: position?.positionTitle || "",
+      plantillaItemNumber: position?.itemNumber || "",
+      positionId: "",
+      officeAssignment: position?.operatingUnit || "",
+      appointmentPeriod: "",
+      startDate: "",
+      endDate: "",
+      remarks: "",
+    });
+    setFieldErrors({});
+  };
+
+  const openEditForm = (holder) => {
+    setEditingManual(holder);
+    setForm({
+      holderName: holder.employeeName || "",
+      positionTitle: holder.designation || "",
+      plantillaItemNumber: holder.plantillaItemNumber || "",
+      positionId: holder.positionId || "",
+      officeAssignment: holder.officeAssignment || "",
+      appointmentPeriod: holder.appointmentPeriod || "",
+      startDate: holder.inclusiveFrom || "",
+      endDate: holder.inclusiveTo || "",
+      remarks: holder.remarks || "",
+    });
+    setFieldErrors({});
+  };
+
+  const closeForm = () => {
+    if (saving) return;
+    setForm(null);
+    setEditingManual(null);
+    setFieldErrors({});
+  };
+
+  const updateFormField = (key, value) => {
+    setForm((previous) => ({ ...previous, [key]: value }));
+    setFieldErrors((previous) => {
+      if (!previous[key]) return previous;
+      const next = { ...previous };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const handleFormSave = async () => {
+    if (!form || saving) return;
+    const nextErrors = {};
+    if (!form.holderName.trim()) {
+      nextErrors.holderName = "Holder name is required.";
+    }
+    if (form.startDate && form.endDate && form.endDate < form.startDate) {
+      nextErrors.endDate = "End date cannot be earlier than the start date.";
+    }
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    setSaving(true);
+    try {
+      const payload = Object.fromEntries(
+        Object.entries(form).map(([key, value]) => [
+          key,
+          typeof value === "string" ? value.trim() : value,
+        ])
+      );
+      if (editingManual) {
+        await updateManualHolder(plantillaId, editingManual.manualHolderId, payload);
+        showSuccess("Previous position holder updated.", { key: "position-history" });
+      } else {
+        await createManualHolder(plantillaId, payload);
+        showSuccess("Previous position holder added.", { key: "position-history" });
+      }
+      closeFormWhenSaved();
+      await loadDetail({ silent: true });
+    } catch (err) {
+      showError(err?.message || "Could not save the previous position holder.", {
+        key: "position-history",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const closeFormWhenSaved = () => {
+    setForm(null);
+    setEditingManual(null);
+    setFieldErrors({});
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await deleteManualHolder(plantillaId, deleteTarget.manualHolderId);
+      showSuccess("Previous position holder removed.", { key: "position-history" });
+      setDeleteTarget(null);
+      await loadDetail({ silent: true });
+    } catch (err) {
+      showError(err?.message || "Could not remove the previous position holder.", {
+        key: "position-history",
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const textField = (key, label, required = false, placeholder = "") => (
+    <label className="ph-manual-field">
+      <span>
+        {label}
+        {required && <em className="ph-required">*</em>}
+      </span>
+      <input
+        type="text"
+        value={form[key] || ""}
+        placeholder={placeholder}
+        className={fieldErrors[key] ? "ph-manual-input ph-invalid" : "ph-manual-input"}
+        onChange={(event) => updateFormField(key, event.target.value)}
+      />
+      {fieldErrors[key] && <small className="ph-field-error">{fieldErrors[key]}</small>}
+    </label>
+  );
+
+  const dateField = (key, label) => (
+    <label className="ph-manual-field">
+      <span>{label}</span>
+      <DatePicker
+        name={key}
+        value={form[key] || ""}
+        placeholder={label}
+        allowClear
+        error={fieldErrors[key]}
+        onChange={(event) => updateFormField(key, event.target.value)}
+      />
+      {fieldErrors[key] && <small className="ph-field-error">{fieldErrors[key]}</small>}
+    </label>
+  );
 
   const holders = useMemo(() => data?.holders || [], [data]);
 
@@ -410,22 +582,38 @@ export default function PositionHistoryDetail() {
                         <span className="ph-history-count-label">potential</span>
                       </li>
                     )}
+                    {counts.manualHolders > 0 && (
+                      <li>
+                        <span className="ph-history-count-value">{counts.manualHolders}</span>
+                        <span className="ph-history-count-label">manual</span>
+                      </li>
+                    )}
                   </ul>
                 </div>
 
-                <button
-                  type="button"
-                  className="ph-order-btn"
-                  onClick={() =>
-                    setOrder((current) => (current === "recent" ? "oldest" : "recent"))
-                  }
-                  aria-label={`Sort personnel history: ${
-                    order === "recent" ? "most recent first" : "oldest first"
-                  }. Click to switch.`}
-                >
-                  {order === "recent" ? <ArrowDown size={13} /> : <ArrowUp size={13} />}
-                  {order === "recent" ? "Most recent first" : "Oldest first"}
-                </button>
+                <div className="ph-section-tools">
+                  <button
+                    type="button"
+                    className="ph-order-btn ph-add-manual"
+                    onClick={openCreateForm}
+                  >
+                    <Plus size={13} aria-hidden="true" />
+                    Add Previous Position Holder
+                  </button>
+                  <button
+                    type="button"
+                    className="ph-order-btn"
+                    onClick={() =>
+                      setOrder((current) => (current === "recent" ? "oldest" : "recent"))
+                    }
+                    aria-label={`Sort personnel history: ${
+                      order === "recent" ? "most recent first" : "oldest first"
+                    }. Click to switch.`}
+                  >
+                    {order === "recent" ? <ArrowDown size={13} /> : <ArrowUp size={13} />}
+                    {order === "recent" ? "Most recent first" : "Oldest first"}
+                  </button>
+                </div>
               </div>
 
               {!position.currentEmployee && (
@@ -444,7 +632,9 @@ export default function PositionHistoryDetail() {
                 <ol className="ph-timeline">
                   {orderedHolders.map((holder) => (
                     <li
-                      key={`${holder.personnelId}-${holder.inclusiveFrom || "unknown"}`}
+                      key={`${holder.source || "system"}-${
+                        holder.manualHolderId || holder.personnelId || "unknown"
+                      }-${holder.inclusiveFrom || "unknown"}`}
                       className="ph-timeline-item"
                     >
                       <span
@@ -453,7 +643,12 @@ export default function PositionHistoryDetail() {
                       >
                         {holder.isCurrent ? <UserCheck size={13} /> : <History size={13} />}
                       </span>
-                      <HolderCard holder={holder} returnTo={listUrl} />
+                      <HolderCard
+                        holder={holder}
+                        returnTo={listUrl}
+                        onEdit={openEditForm}
+                        onDelete={setDeleteTarget}
+                      />
                     </li>
                   ))}
                 </ol>
@@ -466,6 +661,111 @@ export default function PositionHistoryDetail() {
               )}
             </section>
 
+            {form &&
+              createPortal(
+                <div
+                  className="ph-overlay force-light-theme"
+                  onMouseDown={(event) => {
+                    if (event.target === event.currentTarget) closeForm();
+                  }}
+                >
+                  <div
+                    className="ph-drawer"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={
+                      editingManual
+                        ? "Edit Previous Position Holder"
+                        : "Add Previous Position Holder"
+                    }
+                  >
+                    <div className="ph-drawer-head">
+                      <div className="ph-drawer-heading">
+                        <p className="ph-drawer-kicker">Position Title History</p>
+                        <h2>
+                          {editingManual
+                            ? "Edit Previous Position Holder"
+                            : "Add Previous Position Holder"}
+                        </h2>
+                        <p className="ph-drawer-sub">
+                          For people who held this position but have no employee record in the
+                          system. This never changes the current holder, which is detected from
+                          employee and appointment data.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="ph-drawer-close"
+                        onClick={closeForm}
+                        aria-label="Close"
+                      >
+                        <X size={20} />
+                      </button>
+                    </div>
+
+                    <div className="ph-drawer-body">
+                      <div className="ph-section">
+                        <div className="ph-section-head">
+                          <h3>Holder information</h3>
+                          <span className="ph-section-meta">* Required</span>
+                        </div>
+                        <div className="ph-manual-form">
+                          {textField("holderName", "Full Name", true, "e.g. Juan D. Cruz")}
+                          {textField("positionTitle", "Position Title")}
+                          {textField("plantillaItemNumber", "Plantilla Item Number (if available)")}
+                          {textField("positionId", "Position ID (if applicable)")}
+                          {textField("officeAssignment", "Office / Place of Assignment")}
+                          {textField("appointmentPeriod", "Employment / Appointment Period")}
+                          {dateField("startDate", "Start Date / Assumption Date")}
+                          {dateField("endDate", "End Date / Separation Date")}
+                          <label className="ph-manual-field ph-manual-field--wide">
+                            <span>Remarks / Historical Notes</span>
+                            <textarea
+                              rows={3}
+                              value={form.remarks || ""}
+                              className="ph-manual-input"
+                              placeholder="Optional context for this historical holder"
+                              onChange={(event) => updateFormField("remarks", event.target.value)}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="ph-drawer-footer">
+                      <button
+                        type="button"
+                        className="confirm-cancel-btn"
+                        onClick={closeForm}
+                        disabled={saving}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="confirm-primary-btn"
+                        onClick={handleFormSave}
+                        disabled={saving}
+                      >
+                        {saving ? "Saving..." : editingManual ? "Save Changes" : "Add Holder"}
+                      </button>
+                    </div>
+                  </div>
+                </div>,
+                document.body,
+              )}
+
+            <ConfirmDialog
+              open={Boolean(deleteTarget)}
+              title="Remove this previous position holder?"
+              message="This removes only the manually entered historical record. Employee records and system-detected holders are not affected."
+              subject={deleteTarget?.employeeName}
+              confirmLabel="Remove Holder"
+              danger
+              busy={deleting}
+              onConfirm={handleDeleteConfirm}
+              onCancel={() => setDeleteTarget(null)}
+            />
           </>
         ) : null}
       </div>

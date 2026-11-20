@@ -5,6 +5,8 @@ const handleValidationErrors = require('../middleware/validate');
 const {
   plantillaIdParams,
   positionHistoryQueryRules,
+  manualHolderIdParams,
+  positionManualHolderRules,
 } = require('../middleware/validators');
 const { requireSession } = require('../middleware/auth');
 
@@ -27,6 +29,29 @@ router.get(
   plantillaIdParams,
   handleValidationErrors,
   positionHistoryController.getPositionHistoryDetail
+);
+
+// Manually entered PREVIOUS holders only. These routes can never touch an
+// employee, a service record, or the automatically detected current holder.
+router.post(
+  '/positions/history/:plantillaId/manual-holders',
+  positionManualHolderRules,
+  handleValidationErrors,
+  positionHistoryController.createManualHolder
+);
+
+router.put(
+  '/positions/history/:plantillaId/manual-holders/:manualId',
+  [...positionManualHolderRules, ...manualHolderIdParams],
+  handleValidationErrors,
+  positionHistoryController.updateManualHolder
+);
+
+router.delete(
+  '/positions/history/:plantillaId/manual-holders/:manualId',
+  [...plantillaIdParams, ...manualHolderIdParams],
+  handleValidationErrors,
+  positionHistoryController.deleteManualHolder
 );
 
 module.exports = router;
