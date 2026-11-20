@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { Helmet } from "react-helmet-async";
+import { Plus } from "lucide-react";
 
 import "../styles/pages/ServiceRecord.css";
 
@@ -108,9 +109,24 @@ export default function ServiceRecord({
         </title>
       </Helmet>
 
-      <div className="page-shell service-record-page-shell">
-
-        <div className="service-record-card">
+      <div className="service-record-tab">
+        <div className="service-record-panel">
+          <div className="service-record-header">
+            <div className="service-record-heading">
+              <h3>Service Record</h3>
+              <p>Appointments, promotions, salary and station changes in one audited history.</p>
+            </div>
+            {!readOnly && (
+              <button
+                type="button"
+                className="service-record-add-button"
+                onClick={() => setShowPreviousServiceForm(true)}
+              >
+                <Plus size={17} />
+                Add Service Record
+              </button>
+            )}
+          </div>
 
           {loading ? (
             <LoadStateMessage
@@ -137,9 +153,7 @@ export default function ServiceRecord({
               readOnly={readOnly}
             />
           )}
-
         </div>
-
       </div>
 
       {showPreviousServiceForm && !readOnly && (

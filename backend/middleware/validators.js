@@ -766,6 +766,8 @@ exports.suspensionParams = suspensionParams;
 const LEAVE_TYPE_OPTIONS = ['VL', 'SL'];
 const LEAVE_TRANSACTION_OPTIONS = ['LEAVE_DEDUCTION', 'ADJUSTMENT'];
 
+// Works for both top-level fields ('earned') and wildcard paths
+// ('lines.*.earned').
 const leaveAmountRule = (field, label) =>
   body(field)
     .optional({ values: 'null' })
@@ -790,10 +792,35 @@ exports.leaveEntryParams = [
 
 exports.createLeaveEntryRules = [
   ...employeeIdParams,
-  body('leaveType').isIn(LEAVE_TYPE_OPTIONS).withMessage('Select a valid leave type (VL or SL)'),
+  // A new entry can be posted as one line (leaveType) or as up to two lines
+  // (lines: [{ leaveType, earned, ... }]) that share one entry group - what
+  // the inline ledger row sends when both VL and SL are filled in.
+  body('leaveType')
+    .optional({ values: 'falsy' })
+    .isIn(LEAVE_TYPE_OPTIONS).withMessage('Select a valid leave type (VL or SL)'),
   body('transactionType')
+    .optional({ values: 'falsy' })
     .isIn(LEAVE_TRANSACTION_OPTIONS)
     .withMessage('Transaction type must be LEAVE_DEDUCTION or ADJUSTMENT'),
+  body('lines')
+    .optional()
+    .isArray({ min: 1, max: 2 })
+    .withMessage('A leave entry holds at most one VL line and one SL line'),
+  body('lines.*.leaveType')
+    .isIn(LEAVE_TYPE_OPTIONS).withMessage('Select a valid leave type (VL or SL)'),
+  leaveAmountRule('lines.*.earned', 'Earned credits'),
+  leaveAmountRule('lines.*.absenceWithPay', 'Absence with pay'),
+  leaveAmountRule('lines.*.absenceWithoutPay', 'Absence without pay'),
+  leaveAmountRule('vlFlDays', 'VL/FL days'),
+  leaveAmountRule('slDays', 'SL days'),
+  leaveAmountRule('splDays', 'SPL days'),
+  leaveAmountRule('wlDays', 'WL days'),
+  leaveAmountRule('othersDays', 'Others days'),
+  body()
+    .custom((value) =>
+      (Array.isArray(value.lines) && value.lines.length > 0) || Boolean(value.leaveType)
+    )
+    .withMessage('Select a leave type or add a leave line'),
   body('effectiveDate')
     .trim()
     .notEmpty().withMessage('Effective date is required').bail()
@@ -835,6 +862,11 @@ exports.editLeaveEntryRules = [
   leaveAmountRule('earned', 'Earned credits'),
   leaveAmountRule('absenceWithPay', 'Absence with pay'),
   leaveAmountRule('absenceWithoutPay', 'Absence without pay'),
+  leaveAmountRule('vlFlDays', 'VL/FL days'),
+  leaveAmountRule('slDays', 'SL days'),
+  leaveAmountRule('splDays', 'SPL days'),
+  leaveAmountRule('wlDays', 'WL days'),
+  leaveAmountRule('othersDays', 'Others days'),
   body('particulars')
     .optional({ values: 'falsy' })
     .trim()
