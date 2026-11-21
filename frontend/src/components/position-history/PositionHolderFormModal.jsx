@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 import DatePicker from "../DatePicker";
+import AutoGrowTextarea from "../AutoGrowTextarea";
 import SelectDropdown from "../SelectDropdown";
 import { EMPLOYMENT_STATUS_OPTIONS } from "../../data/positionHistoryDetail";
 import { validateHolderForm } from "../../utils/positionHistory";
@@ -158,7 +159,7 @@ export default function PositionHolderFormModal({
 
             <label className="phd-field is-wide" htmlFor="phd-holder-remarks">
               <span>Remarks</span>
-              <textarea
+              <AutoGrowTextarea
                 id="phd-holder-remarks"
                 rows={3}
                 className="phd-input"

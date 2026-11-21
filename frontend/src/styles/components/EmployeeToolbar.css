@@ -14,6 +14,14 @@
   position: relative;
   flex: 1;
   min-width: 200px;
+
+  /* Both host pages clip overflow on their content container (`.employees-page`
+     and `.contract-service-content` are `overflow: hidden`), and the search sits
+     flush against that box's left edge. A few pixels of inset keep the 20px pill
+     border and the 3px focus ring fully visible instead of being cut off. The
+     wrapper is a flex item, so this shifts the field right without changing the
+     toolbar gap or the dropdown alignment. */
+  margin-left: 4px;
 }
 
 .employees-search-wrap .employees-search {
