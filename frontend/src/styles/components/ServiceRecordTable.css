@@ -299,6 +299,21 @@
     width: 10%;
 }
 
+/* Status column: appointment status plus, for a suspension-mirrored entry,
+   the suspension's own status pill (same pill as the Suspension tab). */
+.service-status-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+
+    min-width: 0;
+}
+
+.service-status-cell .service-suspension-status {
+    max-width: 100%;
+}
+
 .service-col-salary {
     width: 9%;
 }
@@ -881,7 +896,7 @@
 .service-table tbody tr.service-end-of-service-row td.service-end-of-service-cell {
     padding: 0;
 
-    text-align: left;
+    text-align: center;
     vertical-align: top;
 }
 

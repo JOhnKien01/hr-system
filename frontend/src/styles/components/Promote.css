@@ -548,6 +548,91 @@
     resize: vertical;
 }
 
+/* Shared AutoGrowTextarea (suspension Remarks): the field sizes itself, so
+   the drag handle is removed. The scoped selector outranks the rule above,
+   and overflow stays hidden so no inner scrollbar appears. */
+.promote-field textarea.auto-grow-textarea {
+    resize: none;
+
+    overflow-y: hidden;
+}
+
+
+/* =========================================================
+   REMOVE SUSPENSION — first-row field alignment
+   Removal Date and Action share the 2-column promote grid.
+   The shared DatePicker is a 56px field with label spacing,
+   and SelectDropdown ships a 13px / 9px-padding trigger, so
+   both are scoped to this modal's compact 34px / 12px form
+   fields. Same border, radius, background and focus ring as
+   the promote inputs; the select's own label uses the same
+   typography as .promote-field label.
+========================================================= */
+
+.remove-suspension-field .coe-field {
+    gap: 6px;
+}
+
+.remove-suspension-field .coe-field > label {
+    color: var(--text-secondary);
+
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-semibold);
+}
+
+.remove-suspension-field .coe-field .coe-select-trigger {
+    height: 34px;
+
+    padding: 0 9px;
+
+    border: 1px solid var(--promote-editable-border);
+    border-radius: 8px;
+
+    background: var(--promote-editable-bg);
+    color: var(--promote-editable-text);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+}
+
+.remove-suspension-field .coe-field .coe-select-trigger:focus {
+    border-color: var(--promote-focus-border);
+
+    box-shadow:
+        0 0 0 3px var(--promote-focus-ring);
+}
+
+.remove-suspension-field .date-picker-input {
+    height: 34px;
+
+    padding: 0 34px 0 9px;
+
+    border: 1px solid var(--promote-editable-border);
+    border-radius: 8px;
+
+    background: var(--promote-editable-bg);
+    color: var(--promote-editable-text);
+
+    font-family: var(--font-family-base);
+    font-size: 12px;
+}
+
+.remove-suspension-field .date-picker-input:focus {
+    border-color: var(--promote-focus-border);
+
+    background: var(--promote-editable-bg);
+
+    box-shadow:
+        0 0 0 3px var(--promote-focus-ring);
+}
+
+.remove-suspension-field .date-picker-icon {
+    right: 2px;
+
+    width: 30px;
+    height: 30px;
+}
+
 .promote-field textarea:focus {
     background-color: var(--promote-editable-bg);
 

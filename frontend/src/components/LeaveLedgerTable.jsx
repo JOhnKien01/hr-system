@@ -3,6 +3,7 @@ import { Check, Ellipsis, Eye, History, Loader2, Pencil, X } from "lucide-react"
 import { formatDisplayDate } from "../utils/date";
 import { dateInputValue } from "../utils/dateInput";
 import { showError } from "../utils/toast";
+import AutoGrowTextarea from "./AutoGrowTextarea";
 
 function toNum(value) {
   const number = parseFloat(value);
@@ -942,7 +943,7 @@ export default function LeaveLedgerTable({
 
                         <label className="leave-inline-field leave-inline-field--reason">
                           <span>Reason for this change</span>
-                          <textarea
+                          <AutoGrowTextarea
                             rows={2}
                             value={draft.reason}
                             disabled={saving}

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Flag, Ellipsis, Lock, Pencil, ScrollText, Trash2, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import "../styles/pages/Employees.css";
+import "../styles/components/Suspension.css";
+import { suspensionStatusClass } from "../utils/suspensionStatus";
 import { getDropdownOptions, removeServiceRecordSeparation, updateServiceRecord, voidServiceRecord } from "../api/employeeApi";
 import { formatDisplayDate } from "../utils/date";
 import { showError, showSuccess, showWarning } from "../utils/toast";
@@ -12,6 +14,7 @@ import useServiceRecordAuth from "../hooks/useServiceRecordAuth";
 import ServiceComboField from "./ServiceComboField";
 import { CheckboxCheckIcon } from "./EmployeeRow";
 import DatePicker from "./DatePicker";
+import AutoGrowTextarea from "./AutoGrowTextarea";
 import EmptyState from "./EmptyState";
 
 // Short UI hint for the protected row; the backend keeps the full explanation.
@@ -58,6 +61,10 @@ export default function ServiceRecordTable({
   // End-of-service details (display model from utils/separationDetails) —
   // rendered as the table's concluding row, never as an appointment.
   separationDetails = null,
+  // Suspension status keyed by service_record_id (utils/suspensionStatus).
+  // Only suspension-linked entries read it, so an appointment status is never
+  // relabelled and the suspension's own state stays visible after it ends.
+  suspensionStatusByRecordId = {},
   // Called after the end-of-service details are changed or removed, so the
   // page can re-read them (the row is not an appointment record).
   onSeparationChanged,
@@ -578,6 +585,9 @@ export default function ServiceRecordTable({
               const isProtected =
                 record.service_record_id === protectedRecordId;
               const isManaged = isSuspensionManaged(record);
+              const suspensionStatus = isManaged
+                ? suspensionStatusByRecordId[String(record.service_record_id)]
+                : "";
               const statusOptions = (dropdowns?.employmentStatuses || []).map(
                 (s) => ({
                   value: s.employment_status_id,
@@ -778,7 +788,21 @@ export default function ServiceRecordTable({
                       <td>{formatDate(record.date_from)}</td>
                       <td>{formatDateTo(record)}</td>
                       <td>{renderValue(record.designation)}</td>
-                      <td>{renderValue(record.status)}</td>
+                      <td>
+                        <div className="service-status-cell">
+                          <span>{renderValue(record.status)}</span>
+                          {suspensionStatus ? (
+                            <span
+                              className={`service-suspension-status suspension-status suspension-status-${suspensionStatusClass(
+                                suspensionStatus,
+                              )}`}
+                              title={`This entry mirrors a suspension that is ${suspensionStatus}. Manage it from Suspension Records.`}
+                            >
+                              {suspensionStatus}
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
                       <td>{formatSalary(record.salary)}</td>
                       <td>{renderValue(record.station)}</td>
                       <td>{renderValue(record.leave_without_pay)}</td>
@@ -1082,7 +1106,7 @@ export default function ServiceRecordTable({
           <span>
             Reason for voiding <em>(required)</em>
           </span>
-          <textarea
+          <AutoGrowTextarea
             className="confirm-textarea"
             rows={3}
             maxLength={255}
@@ -1118,7 +1142,7 @@ export default function ServiceRecordTable({
           <span>
             Correction reason <em>(required)</em>
           </span>
-          <textarea
+          <AutoGrowTextarea
             className="confirm-textarea"
             rows={3}
             maxLength={255}
@@ -1168,7 +1192,7 @@ export default function ServiceRecordTable({
           <span>
             Reason for voiding <em>(required)</em>
           </span>
-          <textarea
+          <AutoGrowTextarea
             className="confirm-textarea"
             rows={3}
             maxLength={255}
