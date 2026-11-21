@@ -19,6 +19,70 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-21 — Plantilla/COS search left edge no longer clipped
+
+- **Module:** frontend — `styles/components/EmployeeToolbar.css` (`.employees-search-wrap`, shared by the Plantilla Employees toolbar and the COS/Position History search wrap).
+- **Cause:** both host pages clip overflow on their content container (`.employees-page` and `.contract-service-content` are `overflow: hidden`) and the search field sat flush on the left content edge, so the 20px pill border and the 3px focus ring were cut at the clip boundary. The input's own padding could not fix this because the box itself touched the edge.
+- **Summary:** the search wrapper (a flex item) now has a 4px left inset, moving the field just inside the clip boundary. Width, gap to the filter dropdowns, input height/typography, uppercase text, pill radius, blue focus ring and clear button stay as they were. No negative margins and no backend/logic change.
+- **Checks:** `npm run build` OK (existing chunk-size warning only).
+
+## 2026-11-21 — Plantilla and Contract of Service search fields
+
+- **Module:** frontend — `styles/pages/Employees.css` (`.employees-search`), `styles/components/ContractServiceToolbar.css` (`.contract-service-search-input`).
+- **Summary:** typed and placeholder text in both pill search fields now renders uppercase (`text-transform: uppercase`) and the left padding is 18px instead of 14px, so the first character no longer touches/cuts into the 20px rounded edge. Width, right padding (including the Plantilla clear-button inset), border, focus ring and search/filter behaviour are unchanged; the Position Title History search shares the contract-service class and gets the same treatment.
+- **Checks:** `npm run build` OK (existing chunk-size warning only).
+
+## 2026-11-21 — Service Record table content centered
+
+- **Module:** frontend — `styles/components/ServiceRecordTable.css` only.
+- **Summary:** table cells already declared `text-align: center`; the remaining left-aligned content was the stacked Status column (`align-items: flex-start`) and the end-of-service spanning cell (`text-align: left`). Both are now centered, so appointment values, stacked status/suspension pills and the end-of-service block sit on the same axis as their header labels. The centered checkbox + row number, editing inputs (text stays left-aligned inside inputs) and all borders/padding are unchanged.
+- **Checks:** `npm run build` OK (existing chunk-size warning only).
+
+## 2026-11-21 — Suspension history table centered
+
+- **Module:** frontend — `styles/components/Suspension.css` only.
+- **Summary:** the suspension history table's column labels (`th`) and every content cell (`td`) are now horizontally centered, matching the centered status/action content. Padding, borders, hover, removed-row strikethrough and the remarks column's wrapping/max-width are unchanged. No markup, data or behaviour change.
+- **Checks:** `npm run build` OK (existing chunk-size warning only).
+
+## 2026-11-21 — System-wide auto-growing textareas
+
+- **Module:** frontend — `components/AutoGrowTextarea.jsx` plus every multiline field: Previous Service Record table text field and paste box, Certificate/COS signatory title, Edit Contract Record remarks, Add/Remove Suspension remarks, Employee Profile suspension removal reason, Service Record void/correction/bulk-void reasons, Leave Ledger change reason, Position Holder remarks, Contact IT Support message. No backend, API, schema, migration or validation change.
+- **Summary:** `AutoGrowTextarea` is now the single multiline implementation: it resets height to `auto` then applies `scrollHeight`, accepts `minHeight`/`maxHeight` (default cap 320px) with internal vertical scrolling once capped, forces `resize: none` inline so the per-form `resize: vertical` rules cannot restore a drag handle, and merges the caller's `onInput`. It re-measures on mount and on every value change, so prefilled edits, restored drafts, pasted text and deletions all size correctly. The two certificate modals' duplicated `scrollHeight` effects and refs were deleted in favour of the shared component. All controlled `value`/`onChange`, props, validation, state and submit handlers were kept as they were. One-line controls built on a textarea (service-combo search, salary cell) keep their existing single-line height logic and already had `resize: none`.
+- **Checks:** targeted ESLint, `npm run build`, full frontend suite 523/524 — only the documented pre-existing `securityPasscodeProgressive` CRLF failure. Unverified: no browser click-through of every affected form.
+
+## 2026-11-21 — Remove Suspension modal: one Action label, aligned first row
+
+- **Module:** frontend — `components/RemoveSuspensionForm.jsx`, `styles/components/Promote.css`; docs — `CHANGELOG`, `PROJECT_KNOWLEDGE`. No backend or database change.
+- **Summary:** the duplicated Action text is gone — the form drew its own `Action *` label and `SelectDropdown` rendered a second one, so the outer label was removed and the required mark is passed into the dropdown's single label. Removal Date and Action now render as one compact row: the shared `DatePicker` (56px, label spacing) and `SelectDropdown` trigger (13px, 9px padding) are scoped under `.remove-suspension-field` to the modal's 34px / 12px fields with the promote border, radius, background and focus ring, and the select label uses the promote label typography. Remarks stays full width below and now uses the shared `AutoGrowTextarea` (grows vertically, shrinks on deletion, no resize handle). Grid, section padding, footer buttons and responsive single-column fallback are unchanged; date picker, options/selection, validation and submission logic were not touched.
+- **Checks:** targeted ESLint clean, `npm run build` OK, full frontend suite 523/524 with only the documented pre-existing `securityPasscodeProgressive` CRLF failure. Unverified: no browser screenshot of the modal.
+
+## 2026-11-21 — Add Suspension Remarks grows with its content
+
+- **Module:** frontend — `components/SuspensionForm.jsx`, `styles/components/Promote.css`; docs — `CHANGELOG`, `PROJECT_KNOWLEDGE`. No backend, validation, or database change.
+- **Summary:** the Add Suspension modal's Remarks control now uses the shared `AutoGrowTextarea` (the same field already used by `PersonalInfoForm`): its height is recalculated from `scrollHeight` on mount, on typing and on programmatic value changes, so it grows vertically with the text and shrinks when text is deleted. The manual drag handle is gone (`resize: none`) and the inner scrollbar is hidden. Width, padding, border, radius, font, background, the 76px minimum height, focus ring, dirty tracking, 255-character limit and submit behaviour are unchanged; the field would also size a prefilled/edit value because the effect depends on `value`. COS/JO wording, `RemoveSuspensionForm` and the Promote modal's own textareas are untouched.
+- **Checks:** targeted ESLint clean, `npm run build` OK. Unverified in a browser (no typing/growing check).
+
+## 2026-11-21 — Plantilla Item Number stays in sync after a promotion
+
+- **Module:** frontend — `utils/employeeRecord.js`, `pages/EmployeeProfile.jsx`, `components/ProfileHeader.jsx`, `tests/profilePlantillaRefresh.test.mjs` (new); docs — `CHANGELOG`, `PROJECT_KNOWLEDGE`. No backend, endpoint, or database change.
+- **Summary:** the profile header reads `employeeData.plantilla_item_no`, and the post-mutation refresh had two stale-state holes. (1) It rebuilt the employee row but copied only `step` into the plantilla draft, so `plantillaId`, position title, salary grade, area, area type, position level, P/P/A, operating unit and place stayed on the previous assignment — and the Place of Assignment fallback resolves through that stale `plantillaId`. (2) Detail fetches had no shared ordering guard: the initial load, a box-save refresh and the refreshKey effect could each answer with an older employee row and overwrite the row saved by the promotion; refresh failures were also swallowed. Now one mapper (`plantillaFromEmployee`) rebuilds the entire plantilla draft from the same fresh row used by the initial load, box save and refresh; every detail fetch takes a monotonic sequence and only the newest response is applied. A successful promotion **awaits one fresh `GET /employees/:id`** before announcing success and marks the following `refreshKey` bump as consumed, so the effect does not issue a duplicate GET (the ledger/tables still refresh). If that one refresh fails, the promotion still succeeds and a warning toast tells the user to reload. `ProfileHeader` renders an em dash when the item number is missing. COS/JO profiles use `ContractServiceProfileHeader` and are untouched.
+- **Checks:** `node --test tests/profilePlantillaRefresh.test.mjs` 5/5 (24/24 with the related profile suites), full frontend suite 523/524 — the only failure is the pre-existing `securityPasscodeProgressive` CRLF-regex test on an untouched file; targeted ESLint clean; `npm run build` OK. Unverified: no browser run of an actual promotion (promotion → header item number), so Scenarios 1–4 remain manual.
+
+## 2026-11-21 — Suspension status rendering and Service Record synchronization
+
+- **Module:** frontend — `utils/suspensionStatus.js` (new), `components/Suspension.jsx`, `components/ServiceRecordTable.jsx`, `pages/ServiceRecord.jsx`, `pages/EmployeeProfile.jsx`, `styles/components/Suspension.css`, `styles/components/ServiceRecordTable.css`, `tests/suspensionStatus.test.mjs` (new); docs — `CHANGELOG`, `PROJECT_KNOWLEDGE`, `FRONTEND_GUIDE`. No backend, route, validator, or database change.
+- **Summary:** suspension status now comes from one shared derivation (`utils/suspensionStatus.js`), used by both the Suspension tab and the Service Record table. It follows the backend's actual data — `removed_at` ⇒ **Removed**, future start ⇒ **Upcoming** (even with no end date, which previously produced "Ongoing"), start passed with no end / end today-or-later ⇒ **Ongoing**, end passed ⇒ **Completed**; a missing start date stays **No Record**. The Suspension table no longer offers Delete on service-record-derived rows (no `suspension_id`) or already-removed rows, so the dialog can no longer call the API with a non-existent id; derived rows keep their "(from service record)" note and stable keys use `suspension_id` / `service_record_id` rather than array index.
+- **Service Record sync:** the Service Record tab now reads `GET /employees/:id/suspensions` (existing endpoint) alongside its records and maps each suspension to the entry it mirrors by the backend's stored `service_record_id` link — never by name or date. Suspension-linked rows show the suspension's own status pill below the appointment status in the Status column, so a **Completed** suspension stays visible after it ends. Multiple suspensions are preserved (one key per suspension) and loaded records are de-duplicated by `service_record_id`, so refreshes cannot double-render entries. `refreshSuspensions` in the profile bumps `refreshKey`, so a suspension action refreshes the Service Record tab too.
+- **Styling:** `.suspension-status` keeps its existing colours and now uses the Service Record module's status-pill metrics (999px radius, 10px bold caps, 5px/12px padding, line-height 1.2); the Service Record Status cell stacks the pill under the appointment status and wraps instead of widening the table.
+- **Checks:** `node --test tests/suspensionStatus.test.mjs` 9/9 (27/27 with the three related Service Record suites), targeted ESLint clean apart from the two `set-state-in-effect` errors that already exist in `ServiceRecord.jsx` at `HEAD` (verified against a baseline copy), `npm run build` OK. Unverified: no browser click-through of the Suspension / Service Record tabs.
+
+## 2026-11-21 — Employee Profile: Assignment card merged into Plantilla Information
+
+- **Module:** frontend — `pages/EmployeeProfile.jsx`; docs — `CHANGELOG`, `PROJECT_KNOWLEDGE`. CSS, backend and database untouched.
+- **Summary:** the separate **Assignment** card was removed from the Employee Profile Overview tab. **P/P/A Attribution** now renders inside **Plantilla Information** on the same read-only `InfoRow` styling, after Position Level and before Operating Unit / Place of Assignment. The card order is now Plantilla Item No. → Position Title → Salary Grade → **Step** (moved up from below Position Level) → Area → Area Type → Position Level → P/P/A Attribution → Operating Unit → Place of Assignment (long values wrap via the existing `.info-value { word-break: break-word }`). Place of Assignment and Operating Unit remain visible in the Plantilla card, so no displayed field was lost. The remaining four cards (Personal, Plantilla, Appointment, Contact) flow through the unchanged `.profile-grid` `auto-fit / minmax(340px, 1fr)` grid, which redistributes them evenly and collapses to fewer columns on narrow screens, so no CSS change was needed.
+- **Data/API:** `employee.attribution` is still read from the same employee payload; no backend, field or database change. Edit Information (Personal and Contact boxes) is unaffected.
+- **Checks:** targeted ESLint clean, `npm run build` OK.
+
 ## 2026-11-20 — Annual Leave Overview on the Leave Ledger
 
 - **Module:** database — `migrations/migrate_leave_entitlements.js` (new); backend — `utils/leaveEntitlements.js` (new), `controllers/leaveController.js`, `routes/employeeRoutes.js`, `tests/leaveEntitlements.test.js` (new); frontend — `components/LeaveSummaryCards.jsx`, `components/LeaveRecordsTab.jsx`, `api/leaveApi.js`, `pages/SettingsLeaveEntitlements.jsx` (new), `pages/SettingsPage.jsx`, `routes/index.jsx`, `styles/components/LeaveRecords.css`, `tests/annualLeaveOverview.test.mjs` (new); docs — `DATABASE_GUIDE`, `FRONTEND_GUIDE`, `CHANGELOG`, `PROJECT_KNOWLEDGE`.

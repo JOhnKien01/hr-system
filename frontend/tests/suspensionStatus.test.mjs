@@ -1,0 +1,97 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  getSuspensionStatus,
+  suspensionStatusByServiceRecord,
+  suspensionStatusClass,
+} from "../src/utils/suspensionStatus.js";
+
+const testDirectory = path.dirname(fileURLToPath(import.meta.url));
+const source = (relativePath) =>
+  fs.readFileSync(path.resolve(testDirectory, relativePath), "utf8");
+
+const TODAY = "2026-11-21";
+
+test("a soft-removed suspension is Removed, whatever its dates say", () => {
+  assert.equal(
+    getSuspensionStatus(
+      { start_date: "2026-12-01", end_date: "2026-12-31", removed_at: "2026-11-20T00:00:00Z" },
+      TODAY,
+    ),
+    "Removed",
+  );
+});
+
+test("a row without a start date is No Record instead of a guessed status", () => {
+  assert.equal(getSuspensionStatus({ start_date: null, end_date: null }, TODAY), "No Record");
+});
+
+test("a future open-ended suspension is Upcoming, not Ongoing", () => {
+  // Ordering matters: the old check treated a missing end date as Ongoing
+  // before looking at the start date.
+  assert.equal(getSuspensionStatus({ start_date: "2026-12-01", end_date: null }, TODAY), "Upcoming");
+  assert.equal(
+    getSuspensionStatus({ start_date: "2026-12-01", end_date: "2026-12-10" }, TODAY),
+    "Upcoming",
+  );
+});
+
+test("a started suspension without an end date is ongoing until one is recorded", () => {
+  assert.equal(getSuspensionStatus({ start_date: "2026-11-01", end_date: null }, TODAY), "Ongoing");
+});
+
+test("the end date is inclusive: ending today is still Ongoing", () => {
+  assert.equal(
+    getSuspensionStatus({ start_date: "2026-11-01", end_date: TODAY }, TODAY),
+    "Ongoing",
+  );
+});
+
+test("only a passed end date makes the suspension Completed", () => {
+  assert.equal(
+    getSuspensionStatus({ start_date: "2026-10-01", end_date: "2026-11-20" }, TODAY),
+    "Completed",
+  );
+});
+
+test("status classes are kebab-cased slugs", () => {
+  assert.equal(suspensionStatusClass("No Record"), "no-record");
+  assert.equal(suspensionStatusClass("Completed"), "completed");
+});
+
+test("statuses map to service-record entries by the stored record id only", () => {
+  const map = suspensionStatusByServiceRecord(
+    [
+      { suspension_id: 1, service_record_id: 41, start_date: "2026-10-01", end_date: "2026-10-05" },
+      { suspension_id: 2, service_record_id: 42, start_date: "2026-11-01", end_date: null },
+      { suspension_id: 3, service_record_id: null, start_date: "2026-10-01", end_date: "2026-10-05" },
+      null,
+    ],
+    TODAY,
+  );
+
+  assert.deepEqual(map, { 41: "Completed", 42: "Ongoing" });
+  assert.equal(Object.keys(map).length, 2, "rows without a link are skipped");
+});
+
+test("both views share the derivation and the mirrored row shows the pill", () => {
+  const suspensionSource = source("../src/components/Suspension.jsx");
+  const tableSource = source("../src/components/ServiceRecordTable.jsx");
+  const pageSource = source("../src/pages/ServiceRecord.jsx");
+  const css = source("../src/styles/components/Suspension.css");
+
+  assert.match(suspensionSource, /getSuspensionStatus/);
+  assert.doesNotMatch(suspensionSource, /if \(!end\) \{[\s\S]*return "Ongoing"/);
+  assert.match(suspensionSource, /canDelete/);
+  assert.match(tableSource, /suspensionStatusByRecordId/);
+  assert.match(tableSource, /service-suspension-status/);
+  assert.match(pageSource, /getSuspensions/);
+  assert.match(pageSource, /suspensionStatusByServiceRecord/);
+  // Pill metrics match the Service Record module's status badges.
+  assert.match(css, /padding: 5px 12px;/);
+  assert.match(css, /border-radius: 999px;/);
+});

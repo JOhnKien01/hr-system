@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 
 import dotrLogo from "../assets/Dotr_logo.png";
+import AutoGrowTextarea from "../components/AutoGrowTextarea";
 import "../styles/pages/ContactItSupport.css";
 
 export default function ContactItSupport() {
@@ -219,7 +220,7 @@ export default function ContactItSupport() {
                   Concern / Message
                 </label>
 
-                <textarea
+                <AutoGrowTextarea
                   id="message"
                   name="message"
                   value={formData.message}
