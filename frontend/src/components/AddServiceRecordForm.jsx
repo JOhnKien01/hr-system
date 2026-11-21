@@ -8,6 +8,7 @@ import {
 } from "../api/employeeApi";
 import { parseServiceRecordText } from "../utils/serviceRecordImport";
 import DatePicker from "./DatePicker";
+import AutoGrowTextarea from "./AutoGrowTextarea";
 import ServiceComboField from "./ServiceComboField";
 import ConfirmDialog from "./ConfirmDialog";
 import LoadStateMessage from "./LoadStateMessage";
@@ -185,19 +186,10 @@ function SalaryField({ value, onChange, ariaLabel, invalid, title }) {
 }
 
 function ServiceTextField({ value, onChange, ariaLabel, placeholder, invalid, title }) {
-  const textareaRef = useRef(null);
-
-  useLayoutEffect(() => {
-    if (!textareaRef.current) return;
-
-    textareaRef.current.style.height = "34px";
-    textareaRef.current.style.height = `${Math.max(34, textareaRef.current.scrollHeight)}px`;
-  }, [value]);
-
   return (
-    <textarea
-      ref={textareaRef}
+    <AutoGrowTextarea
       rows={1}
+      maxHeight={120}
       className={`previous-service-text-field${invalid ? " previous-service-required-field" : ""}`}
       value={value}
       onChange={onChange}
@@ -984,13 +976,14 @@ export default function PreviousServiceForm({
 
           {showPasteBox && (
             <div className="previous-service-pastebox">
-              <textarea
+              <AutoGrowTextarea
                 value={pasteText}
                 onChange={(event) =>
                   setPasteText(event.target.value)
                 }
                 placeholder="Paste the copied table here (header row + record rows), then click Import."
                 rows={5}
+                maxHeight={280}
               />
 
               <div className="previous-service-pastebox-actions">

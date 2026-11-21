@@ -6,6 +6,7 @@ import { updateContractServiceRecord } from "../api/contractApi";
 import { formatDisplayDate } from "../utils/date";
 import ServiceRecordAuthDialog from "./ServiceRecordAuthDialog";
 import useServiceRecordAuth from "../hooks/useServiceRecordAuth";
+import AutoGrowTextarea from "./AutoGrowTextarea";
 
 // Contract record editor — Remarks-only: Date Hired, End of Contract and
 // the record identity are read-only display values and can never change
@@ -84,7 +85,7 @@ export default function EditContractRecordModal({ record, employeeId, onClose, o
               </div>
               <div className="manage-contract-field manage-contract-full">
                 <label>Reason / Remarks</label>
-                <textarea className="manage-contract-textarea" value={reason} onChange={(e) => { setReason(e.target.value); setErrors((p) => ({ ...p, reason: "" })); }} />
+                <AutoGrowTextarea maxHeight={240} className="manage-contract-textarea" value={reason} onChange={(e) => { setReason(e.target.value); setErrors((p) => ({ ...p, reason: "" })); }} />
                 {errors.reason && <p className="manage-contract-error">{errors.reason}</p>}
               </div>
             </div>

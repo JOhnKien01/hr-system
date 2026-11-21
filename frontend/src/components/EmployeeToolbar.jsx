@@ -316,7 +316,7 @@ export default function EmployeeToolbar({
           <input
             type="text"
             className="employees-search"
-            placeholder="Search by name or item number"
+            placeholder="Search by name or  plantilla item number"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />

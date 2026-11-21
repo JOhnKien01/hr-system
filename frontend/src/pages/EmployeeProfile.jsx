@@ -24,6 +24,7 @@ import EditableRow from "../components/EditableRow";
 import AutoGrowTextarea from "../components/AutoGrowTextarea";
 import ServiceRecord from "./ServiceRecord";
 import { philippineToday } from "../utils/contractExpiration";
+import { plantillaFromEmployee } from "../utils/employeeRecord";
 import LeaveRecordsTab from "../components/LeaveRecordsTab";
 import Promote from "../components/Promote";
 import SuspensionForm from "../components/SuspensionForm";
@@ -338,6 +339,13 @@ const [promoting, setPromoting] = useState(false);
   // Monotonic token so a slow response from a previous employee (or a
   // duplicate in-flight request) can never overwrite the current one.
   const requestIdRef = useRef(0);
+  // Shared sequence for every employee-detail fetch (initial load, box save,
+  // post-mutation refresh) so a slower OLDER response can never overwrite a
+  // newer employee row — the stale Plantilla Item Number failure mode.
+  const detailSeqRef = useRef(0);
+  // Set when a mutation already awaited the fresh row; the refreshKey effect
+  // consumes it so the profile is not fetched twice for the same change.
+  const detailAlreadyFreshRef = useRef(false);
 
   const loadEmployeeData = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -438,18 +446,9 @@ const [promoting, setPromoting] = useState(false);
           eligibility: data.eligibility || "",
         });
 
-        setPlantillaData({
-          plantillaId: data.plantilla_id || "",
-          step: data.step || "",
-          positionTitle: data.position_title || "",
-          salaryGrade: data.salary_grade || "",
-          area: data.area_name || "",
-          areaType: data.area_type_name || "",
-          positionLevel: data.position_level_name || "",
-          ppaAttribution: data.p_pa_attribute || "",
-          operatingUnit: data.operating_unit_name || "",
-          placeOfAssignment: data.place_name || "",
-        });
+        // One mapper for every detail row: the Plantilla card and the
+        // promotion baseline always read the same fresh assignment.
+        setPlantillaData(plantillaFromEmployee(data));
 
         // -----------------------------------------
         // CONTACT INFORMATION
@@ -487,6 +486,25 @@ const [promoting, setPromoting] = useState(false);
     loadEmployeeData();
   }, [loadEmployeeData]);
 
+  // Applies one employee detail row to every view that reads it. The
+  // Plantilla draft is rebuilt in full (not just Step) from the same row, so
+  // a promotion can never mix the new appointment with the old assignment.
+  const applyEmployeeDetail = useCallback((data) => {
+    if (!data) return;
+    setEmployeeData({ ...data, suspension: data.suspension || [] });
+    setPlantillaData(plantillaFromEmployee(data));
+  }, []);
+
+  // The single post-mutation profile refresh: one request, applied only when
+  // it is still the newest detail response.
+  const refreshEmployeeDetail = useCallback(async () => {
+    const seq = ++detailSeqRef.current;
+    const data = await getEmployeeById(id);
+    if (seq !== detailSeqRef.current) return null;
+    applyEmployeeDetail(data);
+    return data;
+  }, [id, applyEmployeeDetail]);
+
   // Employee/leave events re-fetch this detail view without a page reload.
   useRegisterRefresh("employee-detail", useCallback(() => setRefreshKey((n) => n + 1), []));
 
@@ -514,34 +532,26 @@ const [promoting, setPromoting] = useState(false);
   }, [id, refreshKey]);
 
   // Any service-record change (promote, add, edit, delete) can move the
-  // employee's CURRENT appointment details (position, salary grade, step,
-  // status, place, operating unit — all read from the employee row), so the
-  // Personal Information cards are re-fetched with the history. refreshKey
-  // starts at 0 and only grows, so the initial mount is skipped: that load
-  // happens in loadEmployeeData above.
+  // employee's CURRENT appointment details (item number, position, salary
+  // grade, step, status, place, operating unit — all read from the employee
+  // row), so the profile is re-fetched with the history. refreshKey starts at
+  // 0 and only grows, so the initial mount is skipped: that load happens in
+  // loadEmployeeData above. A promotion that already awaited the fresh row
+  // marks the bump as consumed so the same change is not fetched twice.
   useEffect(() => {
     if (refreshKey === 0) return undefined;
 
-    let cancelled = false;
-    getEmployeeById(id)
-      .then((refreshed) => {
-        if (cancelled) return;
-        setEmployeeData(refreshed);
-        // The Plantilla card's "Step" row reads from plantillaData — a step
-        // increment or promotion moves official_employment.step.
-        setPlantillaData((previous) => ({
-          ...previous,
-          step: refreshed.step || "",
-        }));
-      })
-      .catch(() => {
-        // Non-critical sync — keep showing the last values on failure.
-      });
+    if (detailAlreadyFreshRef.current) {
+      detailAlreadyFreshRef.current = false;
+      return undefined;
+    }
 
-    return () => {
-      cancelled = true;
-    };
-  }, [id, refreshKey]);
+    refreshEmployeeDetail().catch(() => {
+      // Non-critical sync — keep showing the last values on failure.
+    });
+
+    return undefined;
+  }, [id, refreshKey, refreshEmployeeDetail]);
 
   // Switching employees must never carry the previous employee's draft
   // or dialog state into the new profile.
@@ -569,6 +579,10 @@ const [promoting, setPromoting] = useState(false);
   const refreshSuspensions = async () => {
     const rows = await getSuspensions(id);
     applySuspensionState(normalizeSuspensionHistory(rows));
+    // The Service Record table reads the suspension's status through this same
+    // data and fetches on refreshKey — bump it so a deletion made from the
+    // Suspension tab never leaves a stale status/entry behind on that tab.
+    setRefreshKey((k) => k + 1);
   };
 
   // Soft-remove: the latest active record is stamped removed_at in the DB
@@ -932,6 +946,7 @@ const [promoting, setPromoting] = useState(false);
 
       const refreshed = await getEmployeeById(id);
       setEmployeeData(refreshed);
+      setPlantillaData(plantillaFromEmployee(refreshed));
       try {
         const ledger = await getSuspensions(id);
         setSuspensionHistory(normalizeSuspensionHistory(ledger));
@@ -1101,10 +1116,30 @@ const [promoting, setPromoting] = useState(false);
       setShowPromoteConfirm(false);
       setShowPromoteForm(false);
 
-      // The refreshKey effect re-fetches the employee row and the service
-      // record history, so the Personal Information cards and both tables
-      // show the new appointment without a manual page refresh.
+      // Read the saved row once, right now, and apply it before announcing
+      // success: the header's Plantilla Item Number, the Position Title,
+      // Salary Grade and Step all come from this row. A failed refresh keeps
+      // the previous values but never blocks the saved promotion.
+      let detailRefreshed = true;
+      try {
+        await refreshEmployeeDetail();
+      } catch {
+        detailRefreshed = false;
+      }
+
+      // The service-record history and both tables read from refreshKey-driven
+      // fetches, so bump it for them. When the detail row was already applied
+      // above, the refreshKey effect consumes the flag and skips its own
+      // duplicate GET for this same change.
+      detailAlreadyFreshRef.current = detailRefreshed;
       setRefreshKey((k) => k + 1);
+
+      if (!detailRefreshed) {
+        showWarning(
+          "Promotion was saved, but the profile could not be refreshed. Reload the page to see the new assignment.",
+          { key: "promotion-refresh" },
+        );
+      }
 
       showSuccess(
         pendingPromotionData.isSamePosition
@@ -1954,10 +1989,11 @@ const [promoting, setPromoting] = useState(false);
               <InfoRow label="Plantilla Item No." value={employee.plantillaNo} />
               <InfoRow label="Position Title" value={employee.position} />
               <InfoRow label="Salary Grade" value={employee.salaryGrade} />
+              <InfoRow label="Step" value={employee.step} />
               <InfoRow label="Area" value={employeeData.area_name} />
               <InfoRow label="Area Type" value={employee.type} />
               <InfoRow label="Position Level" value={employee.level} />
-              <InfoRow label="Step" value={employee.step} />
+              <InfoRow label="P/P/A Attribution" value={employee.attribution} />
               <InfoRow label="Operating Unit" value={employee.operatingUnit} />
               <InfoRow label="Place of Assignment" value={employee.assignment} />
             </InfoCard>
@@ -1981,21 +2017,6 @@ const [promoting, setPromoting] = useState(false);
               />
 
            </InfoCard>
-            {/* =================================================
-                ASSIGNMENT
-                READ ONLY
-            ================================================= */}
-
-            <InfoCard title="Assignment">
-              <InfoRow
-                label="Place of Assignment"
-                value={employee.assignment}
-              />
-
-              <InfoRow label="Operating Unit" value={employee.operatingUnit} />
-
-              <InfoRow label="P/P/A Attribution" value={employee.attribution} />
-            </InfoCard>
 
             {/* =================================================
                 CONTACT INFORMATION
@@ -2162,7 +2183,7 @@ const [promoting, setPromoting] = useState(false);
           <span>
             Reason for removal <em>(required)</em>
           </span>
-          <textarea
+          <AutoGrowTextarea
             className="confirm-textarea"
             rows={3}
             maxLength={255}
