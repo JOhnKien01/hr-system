@@ -129,14 +129,11 @@ const optionalNameRule = (field, label) =>
     .matches(NAME_PATTERN).withMessage(`${label} can only contain letters, spaces, hyphens, and apostrophes`);
 
 // Required value that must belong to an allowlist (sex, civil status, ...).
-const optionRule = (field, label, options, when) => {
-  const chain = body(field);
-  if (when) chain.if(when);
-  return chain
+const optionRule = (field, label, options) =>
+  body(field)
     .trim()
     .notEmpty().withMessage(`${label} is required`).bail()
     .isIn(options).withMessage(`Please choose a valid ${label.toLowerCase()}.`);
-};
 
 // Optional value that must belong to an allowlist when provided (civil status).
 const optionalOptionRule = (field, label, options) =>
@@ -157,15 +154,12 @@ function isPlausibleBirthDate(value) {
 }
 
 // Required YYYY-MM-DD date of birth.
-const dateOfBirthRule = (field, label = 'Date of birth', when) => {
-  const chain = body(field);
-  if (when) chain.if(when);
-  return chain
+const dateOfBirthRule = (field, label = 'Date of birth') =>
+  body(field)
     .trim()
     .notEmpty().withMessage(`${label} is required`).bail()
     .custom(isValidDateString).withMessage('Enter a valid date of birth.').bail()
     .custom(isPlausibleBirthDate).withMessage('Date of birth looks invalid or is in the future.');
-};
 
 // Optional variant for partial updates: an empty/omitted value is left alone.
 const optionalDateOfBirthRule = (field, label = 'Date of birth') =>
@@ -236,25 +230,8 @@ const suspensionParams = [
 
 // ── Composed validation chains ────────────────────────────────────────────────
 
-// The Plantilla Add form sends a registration discriminator:
-//   new      = newly appointed after HRIS; seeded from one initial appointment.
-//   existing = previously employed BEFORE HRIS (possibly not yet in HRIS); the
-//              person is created and their real history is encoded as records.
-// Absent discriminator keeps the legacy create path used by COS/JO and the
-// bulk seed tool. Both registration types create a new person; there is no
-// "look up an employee already in HRIS" path.
-const whenNewRegistration = (value, { req }) => req.body.registrationType === 'new';
-const whenExistingRegistration = (value, { req }) => req.body.registrationType === 'existing';
-const plantillaRegistration = (value, { req }) =>
-  (req.body.registrationType === 'new' || req.body.registrationType === 'existing') &&
-  (req.body.employmentType || 'Official') === 'Official';
-
 // POST /employees
 exports.createEmployeeRules = [
-  body('registrationType')
-    .optional({ values: 'falsy' })
-    .isIn(['new', 'existing'])
-    .withMessage('Please choose a valid employee registration type.'),
   nameRule('firstName', 'First name'),
   optionalNameRule('middleName', 'Middle name'),
   optionalNameRule('maidenLastName', 'Maiden last name'),
@@ -265,7 +242,7 @@ exports.createEmployeeRules = [
   // Civil status is optional (the personnel column is nullable).
   optionalOptionRule('civilStatus', 'Civil status', CIVIL_STATUS_OPTIONS),
   optionRule('citizenship', 'Citizenship', CITIZENSHIP_OPTIONS),
-  dateOfBirthRule('dateOfBirth', 'Date of birth'),
+  dateOfBirthRule('dateOfBirth'),
   optionalTextRule('birthplace', 'Birthplace (Optional)', 255),
   tinRule('tin'),
   tinRule('tinNumber'),
@@ -278,126 +255,14 @@ exports.createEmployeeRules = [
     .trim()
     .isIn(EMPLOYMENT_TYPE_OPTIONS)
     .withMessage('Please choose a valid employment type.'),
-  // Plantilla item is required for both Official registration types (the
-  // default) and ignored for Contract hires.
+  // Plantilla item is required for Official hires (the default) and
+  // ignored entirely for Contract hires.
   body('plantillaId')
-    .if(plantillaRegistration)
+    .if((value, { req }) => (req.body.employmentType || 'Official') === 'Official')
     .custom(isTrimmedNonEmpty).withMessage('Plantilla item is required').bail()
     .toInt()
     .isInt().withMessage('Please choose a valid plantilla item.'),
   stepRule('step'),
-  // New employees carry the first (Original Appointment) details here. They
-  // are flat to match the Add form state and the rest of the create payload.
-  body('appointmentDateFrom')
-    .if(whenNewRegistration)
-    .trim()
-    .custom(isValidDateString).withMessage('Enter a valid original appointment date.'),
-  body('initialDesignation')
-    .if(whenNewRegistration)
-    .trim()
-    .custom(isTrimmedNonEmpty).withMessage('Initial designation is required').bail()
-    .isLength({ max: NAME_MAX }).withMessage(`Initial designation must be ${NAME_MAX} characters or fewer`),
-  body('appointmentEmploymentStatusId')
-    .if(whenNewRegistration)
-    .custom(isTrimmedNonEmpty).withMessage('Employment status is required').bail()
-    .toInt()
-    .isInt({ min: 1 }).withMessage('Please choose a valid employment status.'),
-  body('appointmentSalary')
-    .if(whenNewRegistration)
-    .custom(isNumericLike).withMessage('Salary must be a valid numeric value').bail()
-    .custom((value) => {
-      const number = Number(String(value).replace(/,/g, '').trim());
-      return number >= 0 && number <= 99999999.99;
-    })
-    .withMessage('Salary must be between 0 and 99,999,999.99'),
-  body('officeEntityDivision')
-    .if(whenNewRegistration)
-    .trim()
-    .custom(isTrimmedNonEmpty).withMessage('Office/Entity/Division is required').bail()
-    .isLength({ max: 255 }).withMessage('Office/Entity/Division must be 255 characters or fewer'),
-  // Previously employed hires encode their REAL history instead of receiving
-  // an appointment dated today. Exactly one record must carry the actual
-  // Original Appointment; everything else is a later transaction.
-  body('historicalRecords')
-    .if(whenExistingRegistration)
-    .isArray({ min: 1 }).withMessage('Encode at least one historical Service Record.').bail(),
-  body('historicalRecords.*.dateFrom')
-    .if(whenExistingRegistration)
-    .trim()
-    .custom(isValidDateString).withMessage('Enter a valid date from.'),
-  body('historicalRecords.*.dateTo')
-    .if(whenExistingRegistration)
-    .optional({ values: 'falsy' })
-    .trim()
-    .custom(isValidDateString).withMessage('Enter a valid date to.'),
-  body('historicalRecords.*.designation')
-    .if(whenExistingRegistration)
-    .trim()
-    .custom(isTrimmedNonEmpty).withMessage('Designation is required.').bail()
-    .isLength({ max: NAME_MAX }).withMessage(`Designation must be ${NAME_MAX} characters or fewer`),
-  body('historicalRecords.*.employmentStatusId')
-    .if(whenExistingRegistration)
-    .custom(isTrimmedNonEmpty).withMessage('Employment status is required.').bail()
-    .toInt()
-    .isInt({ min: 1 }).withMessage('Choose a valid employment status.'),
-  body('historicalRecords.*.salary')
-    .if(whenExistingRegistration)
-    .custom(isNumericLike).withMessage('Salary must be a valid numeric value').bail()
-    .custom((value) => {
-      const number = Number(String(value).replace(/,/g, '').trim());
-      return number >= 0 && number <= 99999999.99;
-    })
-    .withMessage('Salary must be between 0 and 99,999,999.99'),
-  body('historicalRecords.*.station')
-    .if(whenExistingRegistration)
-    .optional({ values: 'falsy' })
-    .trim()
-    .isLength({ max: NAME_MAX }).withMessage(`Office / station must be ${NAME_MAX} characters or fewer`),
-  body('historicalRecords.*.separationCause')
-    .if(whenExistingRegistration)
-    .optional({ values: 'falsy' })
-    .trim()
-    .isLength({ max: NAME_MAX }).withMessage(`Cause must be ${NAME_MAX} characters or fewer`),
-  body('historicalRecords.*.plantillaId')
-    .if(whenExistingRegistration)
-    .optional({ values: 'falsy' })
-    .toInt()
-    .isInt({ min: 1 }).withMessage('Choose a valid plantilla item.'),
-  body('historicalRecords.*.isOriginalAppointment')
-    .if(whenExistingRegistration)
-    .optional({ values: 'falsy' })
-    .isBoolean().withMessage('Original appointment flag must be true or false'),
-  body('historicalRecords')
-    .if(whenExistingRegistration)
-    .custom((records) => {
-      if (!Array.isArray(records) || records.length === 0) return true; // reported above
-      const isFlagged = (r) => r && (r.isOriginalAppointment === true || String(r.isOriginalAppointment).toLowerCase() === 'true');
-      const flagged = records.filter(isFlagged);
-      if (flagged.length !== 1) {
-        throw new Error('Mark exactly one historical record as the Original Appointment.');
-      }
-      for (const record of records) {
-        if (record?.dateFrom && record?.dateTo && record.dateTo < record.dateFrom) {
-          throw new Error('A historical record cannot end before it starts.');
-        }
-      }
-      // A blank date-to means "Present" until the next record starts; an
-      // explicit end must not run into a later transaction.
-      const ordered = records.slice().sort((a, b) =>
-        String(a.dateFrom || '').localeCompare(String(b.dateFrom || '')));
-      for (let i = 0; i < ordered.length - 1; i += 1) {
-        const end = ordered[i].dateTo || ordered[i + 1].dateFrom;
-        if (end > ordered[i + 1].dateFrom) {
-          throw new Error('Historical records must be in chronological order without overlapping dates.');
-        }
-      }
-      const earliest = records.reduce((a, b) =>
-        String(a.dateFrom || '9999-12-31').localeCompare(String(b.dateFrom || '9999-12-31')) <= 0 ? a : b);
-      if (earliest !== flagged[0]) {
-        throw new Error('The Original Appointment must be the earliest historical record.');
-      }
-      return true;
-    }),
   isoDateRule('dateHired', 'date hired'),
   isoDateRule('engagementDate', 'contract start date'),
   isoDateRule('separationDate', 'contract end date'),
@@ -436,9 +301,6 @@ exports.createEmployeeRules = [
     const type = value || 'Official';
     const contractOnly = ['engagementDate', 'separationDate', 'statusName', 'contractEmploymentTypeId', 'dateHired', 'contract_start', 'contract_end'];
     const officialOnly = ['plantillaId'];
-    if (req.body.registrationType === 'existing' && (type === 'Contract' || contractOnly.some((k) => req.body[k]))) {
-      throw new Error('Previously employed registration cannot create a contract record.');
-    }
     if (type === 'Contract' && officialOnly.some((k) => req.body[k])) {
       throw new Error('Contract personnel cannot have a plantilla assignment — use an Official employee for that.');
     }

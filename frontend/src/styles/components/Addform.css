@@ -628,116 +628,7 @@ input:-webkit-autofill:active {
   transition: background-color 9999s ease-in-out 0s;
 }
 
-/* ---------- Employee type + registration review ---------- */
-.registration-type-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.registration-type-option {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-align: left;
-  padding: 14px 16px;
-  border: 1.5px solid var(--border-color);
-  border-radius: 10px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
-}
-
-.registration-type-option:hover {
-  border-color: var(--primary-color);
-  background: var(--hover-bg);
-}
-
-.registration-type-option.selected {
-  border-color: var(--primary-color);
-  background: var(--primary-light);
-  box-shadow: 0 0 0 2px var(--primary-light);
-}
-
-.registration-type-name {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.registration-type-description {
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--text-secondary);
-}
-
-.historical-record {
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-  background: var(--bg-secondary);
-  padding: 12px 14px 4px;
-  margin-bottom: 12px;
-}
-
-.historical-record-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.historical-record-head strong {
-  font-size: 13px;
-}
-
-.historical-oa-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--primary-color);
-  cursor: pointer;
-}
-
-.historical-remove {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--danger-color);
-  cursor: pointer;
-}
-
-.historical-remove:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.historical-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border: 1px dashed var(--primary-color);
-  border-radius: 8px;
-  background: var(--primary-light);
-  color: var(--primary-color);
-  font-weight: 600;
-  cursor: pointer;
-  margin-bottom: 16px;
-}
-
-.existing-warning {
-  font-size: 13px;
-  color: var(--danger-color);
-  font-weight: 600;
-}
-
+/* ---------- Registration review ---------- */
 .registration-note {
   font-size: 12px;
   line-height: 1.5;
@@ -748,11 +639,6 @@ input:-webkit-autofill:active {
 .review-notice {
   color: var(--primary-color);
   font-weight: 600;
-}
-
-.review-type {
-  font-size: 14px;
-  margin: 0 0 14px;
 }
 
 .review-grid {
@@ -786,7 +672,6 @@ input:-webkit-autofill:active {
     width: calc(100% - 24px);
   }
 
-  .registration-type-grid,
   .review-grid {
     grid-template-columns: minmax(0, 1fr);
   }

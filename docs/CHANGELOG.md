@@ -19,6 +19,13 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-19 - Plantilla registration no longer creates employment history
+
+- **Module:** backend - `controllers/employeeController.js`, `middleware/validators.js`; frontend - `components/Addform.jsx`, `styles/components/Addform.css`, `utils/nameFormat.js`; tests - `backend/tests/plantillaRegistrationTypes.test.js`, `frontend/tests/plantillaRegistrationTypes.test.mjs`; docs - `BACKEND_GUIDE`, `FRONTEND_GUIDE`, `PROJECT_KNOWLEDGE`, `CURRENT_STATE`.
+- **Summary:** supersedes the two 2026-11-19 registration-type entries below. The Plantilla Add form again registers only the person and assigns the chosen plantilla item: Employee Type, Initial Appointment, Historical Service Records, Add Historical Record, the derived Current Employment preview and the appointment/history payloads are gone. `POST /api/employees` has no `registrationType`, OA insert, history insert or reconciliation; stale values from older clients are ignored. HR records the real Original Appointment and every later transaction in the existing Service Records module after registration. Duplicate-TIN/plantilla-occupancy guards, personal validation, plantilla selection and the review step are unchanged.
+- **Database changes:** none. **Breaking changes:** the removed registration-type payload fields no longer produce an OA/history; clients must use Service Records for those writes.
+- **Checks:** backend 298/298 with `--test-concurrency=1`, frontend 477/477, `npm run build` OK (pre-existing `Settings.css` brace and chunk warnings), `node docs/check-docs.mjs` and `git diff --check` clean. No browser click-through.
+
 ## 2026-11-19 - Previously employed and newly appointed registration corrected
 
 - **Module:** backend - `controllers/employeeController.js`, `middleware/validators.js`; frontend - `components/Addform.jsx`, `styles/components/Addform.css`; tests - `backend/tests/plantillaRegistrationTypes.test.js`, `frontend/tests/plantillaRegistrationTypes.test.mjs`; docs - `BACKEND_GUIDE`, `FRONTEND_GUIDE`, `PROJECT_KNOWLEDGE`, `CURRENT_STATE`.
