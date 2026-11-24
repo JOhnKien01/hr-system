@@ -7,52 +7,50 @@ const read = (relPath) =>
   readFileSync(fileURLToPath(new URL(relPath, import.meta.url)), "utf8");
 
 const form = read("../src/components/Addform.jsx");
-const controller = read("../../backend/controllers/employeeController.js");
-const validators = read("../../backend/middleware/validators.js");
+const css = read("../src/styles/components/Addform.css");
+const serviceRecordForm = read("../src/components/AddServiceRecordForm.jsx");
 
-test("the Add form opens with two distinct employee types and their descriptions", () => {
-  assert.match(form, /registrationType:\s*""/);
-  assert.match(form, />Existing Employee</);
-  assert.match(form, /Register an existing agency employee using their recorded employment history\./);
-  assert.match(form, />New Employee</);
-  assert.match(form, /Register a newly appointed employee and record their initial appointment details\./);
+test("the Add form only collects personal information and plantilla assignment", () => {
+  assert.match(form, /<h3>Personal Information<\/h3>/);
+  assert.match(form, /<h3>Plantilla Information<\/h3>/);
+  assert.match(form, /label="Employment Status"/);
+  assert.match(form, /buildPayload\(formDataRef\.current, \{ employmentType: "Official" \}\)/);
+  assert.match(form, /Confirm &amp; Save|Confirm & Save/);
 });
 
-test("existing employees are searched and verified without personal fields", () => {
-  assert.match(form, /getAllEmployees\(\{ q, limit: 20 \}\)/);
-  assert.match(form, /getEmployeeById\(employeeId\)/);
-  assert.match(form, /getServiceRecordHistory\(employeeId\)/);
-  assert.match(form, /latestEffectiveServiceRecord/);
-  assert.match(form, /registrationType:\s*"existing"/);
-  assert.doesNotMatch(form, /buildPayload\(formDataRef\.current, \{\s*registrationType:\s*"existing"/);
-});
-
-test("new employees carry the initial appointment fields into the create payload", () => {
-  for (const key of [
+test("employment history editors are gone from the Add form", () => {
+  for (const removed of [
+    "registrationType",
+    "historicalRecords",
+    "Historical Service Records",
+    "Add Historical Record",
+    "Actual Original Appointment",
+    "Current Employment Information",
+    "Initial Appointment Information",
     "appointmentDateFrom",
     "initialDesignation",
     "appointmentSalary",
     "officeEntityDivision",
-    "employmentStatusId",
+    "appointmentEmploymentStatusId",
   ]) {
-    assert.match(form, new RegExp(`${key}:\\s*""`), `${key} is in form state`);
+    assert.doesNotMatch(form, new RegExp(removed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${removed} is absent`);
   }
-  assert.match(form, /registrationType:\s*"new"/);
-  assert.match(form, /buildPayload\(formDataRef\.current, \{\s*registrationType:\s*"new"/);
-  assert.match(form, /appointmentEmploymentStatusId:\s*formDataRef\.current\.employmentStatusId/);
+  assert.doesNotMatch(css, /registration-type-|historical-|existing-warning/);
 });
 
-test("the review step states exactly what happens to the Original Appointment", () => {
-  assert.match(form, /A new Original Appointment Service Record will be created for this employee\./);
-  assert.match(form, /No new Original Appointment or Service Record will be created\./);
-  assert.match(form, /Confirm & Save/);
+test("the review step says Service Records owns history after registration", () => {
+  assert.match(form, /<h3>Review Registration<\/h3>/);
+  assert.match(
+    form,
+    /Employment history and the Original Appointment are recorded in the employee&apos;s Service Records after registration\./,
+  );
 });
 
-test("the backend enforces the discriminator and seeds one flagged OA transactionally", () => {
-  assert.match(validators, /registrationType'\)\s*\.optional[\s\S]*isIn\(\['new', 'existing'\]\)/);
-  assert.match(validators, /body\('existingEmployeeId'\)/);
-  assert.match(controller, /verifyExistingEmployeeRegistration/);
-  assert.match(controller, /insertInitialOriginalAppointment/);
-  assert.match(controller, /VALUES \(\?, \?, \?, \?, \?, \?, \?, 'APPOINTMENT', 1\)/);
-  assert.match(controller, /reconcileOfficialEmploymentFromServiceRecords\(connection, employment\.official_employment_id\)/);
+test("the existing Service Records form remains the place to encode history", () => {
+  assert.match(serviceRecordForm, /isOriginalAppointment/);
+  assert.match(serviceRecordForm, /Mark as Original Appointment/);
+  assert.match(
+    serviceRecordForm,
+    /already has an Original Appointment\. Edit the flagged record and move the flag there instead\./,
+  );
 });

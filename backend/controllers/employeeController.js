@@ -158,16 +158,6 @@ class DuplicateTinError extends Error {
   }
 }
 
-// Existing-employee registration is rejected (not silently repaired) when the
-// selected person has no valid Service Record to inherit employment from.
-class RegistrationValidationError extends Error {
-  constructor(message) {
-    super(message);
-    this.name = 'RegistrationValidationError';
-    this.status = 422;
-  }
-}
-
 // Service-record join that selects the employee's CURRENT appointment row:
 // the still-open record ("Present") first, else the most recent record by
 // its effective dates. Mirrors selectPromotionBaseline above — MAX(service_
@@ -1890,69 +1880,6 @@ async function createOneEmployee(connection, b) {
   return personnelId;
 }
 
-// Existing-employee registration is deliberately a verification, not a write:
-// the person and their Service Records already exist. We only confirm that a
-// current, valid record and a usable plantilla assignment are in place.
-async function verifyExistingEmployeeRegistration(connection, personnelId) {
-  const [[employee]] = await connection.query(
-    `${employeeQuery}
-     WHERE p.personnel_id = ? AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.trashed_at IS NULL`,
-    [personnelId]
-  );
-  if (!employee) {
-    throw new RegistrationValidationError('The selected employee was not found or is no longer active.');
-  }
-  if (!employee.official_employment_id || !employee.plantilla_id) {
-    throw new RegistrationValidationError('The selected employee has no plantilla assignment to verify.');
-  }
-  // employeeQuery's current-service-record join is empty when the history is
-  // voided or entirely future-dated — a non-empty count alone is not enough.
-  if (!employee.service_record_id) {
-    throw new RegistrationValidationError(
-      'The selected employee has no current effective Service Record. Have HR resolve their history before registering them here.'
-    );
-  }
-
-  const [[valid]] = await connection.query(
-    'SELECT COUNT(*) AS total FROM service_record WHERE official_employment_id = ? AND voided_at IS NULL',
-    [employee.official_employment_id]
-  );
-  if (!valid?.total) {
-    throw new RegistrationValidationError(
-      'The selected employee has no valid Service Records. Have HR resolve the employment history before registering them here.'
-    );
-  }
-
-  const [[plantilla]] = await connection.query(
-    'SELECT plantilla_id FROM plantilla_information WHERE plantilla_id = ?',
-    [employee.plantilla_id]
-  );
-  if (!plantilla) {
-    throw new RegistrationValidationError('The selected employee’s current plantilla item no longer exists. Have HR correct the assignment first.');
-  }
-  const occupant = await findPlantillaOccupant(connection, employee.plantilla_id, personnelId);
-  if (occupant) {
-    throw new PlantillaConflictError(plantillaConflictMessage(occupant, occupant.full_name, 'assigned'));
-  }
-  return employee;
-}
-
-// The New Employee path seeds the first (and only) Original Appointment in
-// the same transaction as the person. Reusing the reconciliation helper keeps
-// the persisted plantilla/step in step with the SR that was just created.
-async function insertInitialOriginalAppointment(connection, officialEmploymentId, b) {
-  const [result] = await connection.query(
-    `INSERT INTO service_record
-       (official_employment_id, date_from, designation, employment_status_id, salary,
-        station_name, plantilla_id, personnel_action_type, is_original_appointment)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'APPOINTMENT', 1)`,
-    [officialEmploymentId, b.appointmentDateFrom, b.initialDesignation,
-     b.appointmentEmploymentStatusId, nullableSalary(b.appointmentSalary),
-     b.officeEntityDivision || null, b.plantillaId]
-  );
-  return result.insertId;
-}
-
 exports.createEmployee = async (req, res) => {
   const connection = await pool.getConnection();
   try {
@@ -1976,100 +1903,41 @@ exports.createEmployee = async (req, res) => {
     // Contract position (the role the holder was hired for).
     if (b.position_title && !b.position) b.position = b.position_title;
 
-    const registrationType = b.registrationType || 'legacy';
     await connection.beginTransaction();
     log.debug('create_employee_start', {
       employmentType: b.employmentType || 'Official',
-      registrationType,
       fields: Object.keys(b).filter((k) => !/pass|token|secret/i.test(k)),
     });
 
-    let personnelId;
-    let serviceRecordId = null;
-    let currentEmployment = null;
-    if (registrationType === 'existing') {
-      // No INSERT: the person, their history and their plantilla link are the
-      // source of truth. Blank form values must never overwrite them.
-      currentEmployment = await verifyExistingEmployeeRegistration(connection, b.existingEmployeeId);
-      personnelId = Number(b.existingEmployeeId);
-    } else {
-      personnelId = await createOneEmployee(connection, b);
-      if (registrationType === 'new') {
-        // createOneEmployee seeds Step 1 for legacy callers. The Add form
-        // collects an explicit starting step, so keep it before reconciliation
-        // derives/persists the final value from the new appointment row.
-        if (b.step && Number(b.step) !== 1) {
-          await connection.query(
-            'UPDATE official_employment SET step = ? WHERE personnel_id = ?',
-            [b.step, personnelId]
-          );
-        }
-        const [[employment]] = await connection.query(
-          'SELECT official_employment_id FROM official_employment WHERE personnel_id = ?',
-          [personnelId]
-        );
-        if (!employment) throw new Error('Official employment was not created for the new employee.');
-        serviceRecordId = await insertInitialOriginalAppointment(connection, employment.official_employment_id, b);
-        await reconcileOfficialEmploymentFromServiceRecords(connection, employment.official_employment_id);
-      }
-    }
+    // Registration only creates the person and, for Official hires, the
+    // plantilla assignment. Employment history belongs to the Service Records
+    // module, so no service record (including an Original Appointment) is
+    // seeded here.
+    const personnelId = await createOneEmployee(connection, b);
 
     await connection.commit();
-    if (registrationType !== 'existing') publish('employee.created', { id: personnelId });
+    publish('employee.created', { id: personnelId });
     log.info('create_employee_ok', {
       personnelId,
-      registrationType,
       employmentType: b.employmentType || 'Official',
-      serviceRecordId,
     });
 
-    const response = {
-      message: registrationType === 'existing'
-        ? 'Existing employee registration confirmed.'
-        : 'Employee created successfully',
-      personnelId,
-    };
-    if (registrationType === 'new') {
-      response.registrationType = 'new';
-      response.serviceRecordId = serviceRecordId;
-    }
-    if (registrationType === 'existing') {
-      response.registrationType = 'existing';
-      response.currentEmployment = {
-        serviceRecordId: currentEmployment.service_record_id,
-        designation: currentEmployment.designation,
-        salary: currentEmployment.salary,
-        employmentStatus: currentEmployment.employment_status_name,
-        plantillaId: currentEmployment.plantilla_id,
-        itemNumber: plantillaNumber(currentEmployment),
-        step: currentEmployment.step,
-        originAppointment: currentEmployment.origin_appointment,
-      };
-    }
-    res.status(registrationType === 'existing' ? 200 : 201).json(response);
+    res.status(201).json({ message: 'Employee created successfully', personnelId });
 
-    // An existing-employee confirmation creates no history, so it must not
-    // write a misleading "added employee record" audit row either.
-    if (registrationType !== 'existing') {
-      // Audit trail (fire-and-forget): recorded AFTER the response is sent so
-      // a slow/failed audit insert never delays or breaks the create itself.
-      const actor = resolveAuditActor(req.user);
-      const employeeName = [b.firstName, b.lastName].filter(Boolean).join(' ');
-      logEmployeeEvent({
-        personnelId,
-        employeeName,
-        action: b.employmentType === 'Contract' ? 'added contract of service' : 'added employee record',
-        category: b.employmentType === 'Contract' ? MODULES.contract : MODULES.employee,
-        newValue: employeeName,
-        actor,
-      });
-    }
+    // Audit trail (fire-and-forget): recorded AFTER the response is sent so a
+    // slow/failed audit insert never delays or breaks the create itself.
+    const actor = resolveAuditActor(req.user);
+    const employeeName = [b.firstName, b.lastName].filter(Boolean).join(' ');
+    logEmployeeEvent({
+      personnelId,
+      employeeName,
+      action: b.employmentType === 'Contract' ? 'added contract of service' : 'added employee record',
+      category: b.employmentType === 'Contract' ? MODULES.contract : MODULES.employee,
+      newValue: employeeName,
+      actor,
+    });
   } catch (err) {
     await connection.rollback();
-    if (err instanceof RegistrationValidationError) {
-      log.warn('create_employee_registration_rejected', { reason: err.message });
-      return res.status(err.status).json({ error: err.message });
-    }
     // Duplicate TIN → 409 with a field error the form can show inline on the
     // TIN input, consistent with handleValidationErrors' { error, fields } shape.
     if (err instanceof PlantillaConflictError) {
