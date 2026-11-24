@@ -427,7 +427,7 @@
     letter-spacing: 0.05em;
     text-transform: uppercase;
 
-    text-align: left;
+    text-align: center;
 
     border-bottom: 1px solid var(--border-color);
 
@@ -445,6 +445,8 @@
     color: var(--text-primary);
 
     font-size: 13px;
+
+    text-align: center;
 
     border-bottom: 1px solid var(--border-color);
 
@@ -483,23 +485,41 @@
     white-space: nowrap;
 }
 
+/* Placeholder in the Action column for rows this module cannot delete
+   (service-record-derived or already removed suspensions). */
+.suspension-history-action-note {
+    display: inline-flex;
+    justify-content: center;
+
+    width: 32px;
+
+    color: var(--text-muted);
+    font-size: 13px;
+
+    cursor: help;
+}
+
 
 /* =========================================================
    STATUS BADGES
    ========================================================= */
 
+/* Same status-pill metrics as the app.tables' status badges
+   (.employee-badge, loaded by the Service Record module): 999px radius,
+   10px caps, bold weight and 5px/12px padding. Only the colours differ. */
 .suspension-status {
     display: inline-flex;
 
     align-items: center;
     justify-content: center;
 
-    padding: 5px 10px;
+    padding: 5px 12px;
 
     border-radius: 999px;
 
-    font-size: 10px;
-    font-weight: 700;
+    font-size: var(--font-size-badgestatus, 10px);
+    font-weight: var(--font-weight-bold, 700);
+    line-height: 1.2;
 
     text-transform: uppercase;
 

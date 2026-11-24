@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { Helmet } from "react-helmet-async";
+import { Plus } from "lucide-react";
 
 import "../styles/pages/ServiceRecord.css";
 
@@ -10,8 +11,10 @@ import {
   addPreviousServiceRecord,
   getServiceRecordHistory,
   getServiceRecordSeparation,
+  getSuspensions,
 } from "../api/employeeApi";
 import { buildSeparationDetails } from "../utils/separationDetails";
+import { suspensionStatusByServiceRecord } from "../utils/suspensionStatus";
 
 export default function ServiceRecord({
   employeeId,
@@ -30,13 +33,31 @@ export default function ServiceRecord({
   const [showPreviousServiceForm, setShowPreviousServiceForm] = useState(false);
   // End-of-service details saved by the Add Service Record form (null = none).
   const [separation, setSeparation] = useState(null);
+  // suspension status keyed by service_record_id — the mirrored entry carries
+  // the suspension's `suspension_id`, so the row can show whether that
+  // suspension is Upcoming / Ongoing / Completed from the same data the
+  // Suspension tab reads. A failure here never blocks the record table.
+  const [suspensionStatuses, setSuspensionStatuses] = useState({});
 
   const loadRecords = useCallback(async (id) => {
     setLoading(true);
     setError(null);
     try {
       const data = await getServiceRecordHistory(id);
-      setRecords(data);
+      const rows = Array.isArray(data) ? data : [];
+      // Defensive de-duplication by the stable service_record_id: the table
+      // never shows/appends the same entry twice, while multiple legitimate
+      // records (including several suspensions) keep their own ids.
+      const seen = new Set();
+      setRecords(
+        rows.filter((record) => {
+          const key = record?.service_record_id;
+          if (key === null || key === undefined) return true;
+          if (seen.has(String(key))) return false;
+          seen.add(String(key));
+          return true;
+        }),
+      );
     } catch (err) {
       setError(err.message);
     } finally {
@@ -54,13 +75,28 @@ export default function ServiceRecord({
     }
   }, []);
 
+  // Supplementary fetch: the Service Record status pill for suspension-linked
+  // entries. Keyed by the backend's service_record_id link, never by names or
+  // dates; a missing row simply means no pill.
+  const loadSuspensionStatuses = useCallback(async (id) => {
+    try {
+      const rows = await getSuspensions(id);
+      setSuspensionStatuses(suspensionStatusByServiceRecord(rows));
+    } catch {
+      setSuspensionStatuses({});
+    }
+  }, []);
+
   useEffect(() => {
     if (!employeeId) return;
     // Switching employees must not show the previous employee's details.
     setSeparation(null);
     loadRecords(employeeId);
     loadSeparation(employeeId);
-  }, [employeeId, refreshKey, loadRecords, loadSeparation]);
+    // refreshKey is bumped after suspension actions, so a completed suspension
+    // updates this table without a manual reload.
+    loadSuspensionStatuses(employeeId);
+  }, [employeeId, refreshKey, loadRecords, loadSeparation, loadSuspensionStatuses]);
 
   useEffect(() => {
     if (openAdd && !readOnly) {
@@ -108,9 +144,24 @@ export default function ServiceRecord({
         </title>
       </Helmet>
 
-      <div className="page-shell service-record-page-shell">
-
-        <div className="service-record-card">
+      <div className="service-record-tab">
+        <div className="service-record-panel">
+          <div className="service-record-header">
+            <div className="service-record-heading">
+              <h3>Service Record</h3>
+              <p>Appointments, promotions, salary and station changes in one audited history.</p>
+            </div>
+            {!readOnly && (
+              <button
+                type="button"
+                className="service-record-add-button"
+                onClick={() => setShowPreviousServiceForm(true)}
+              >
+                <Plus size={17} />
+                Add Service Record
+              </button>
+            )}
+          </div>
 
           {loading ? (
             <LoadStateMessage
@@ -128,6 +179,7 @@ export default function ServiceRecord({
               records={records}
               employeeId={employeeId}
               separationDetails={separationDisplay}
+              suspensionStatusByRecordId={suspensionStatuses}
               onSeparationChanged={() => loadSeparation(employeeId)}
               onUpdated={handleRecordsUpdated}
               onDeleted={handleRecordDeleted}
@@ -137,9 +189,7 @@ export default function ServiceRecord({
               readOnly={readOnly}
             />
           )}
-
         </div>
-
       </div>
 
       {showPreviousServiceForm && !readOnly && (

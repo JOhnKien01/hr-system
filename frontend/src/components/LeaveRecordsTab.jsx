@@ -8,7 +8,6 @@ import {
 import LeaveSummaryCards from "./LeaveSummaryCards";
 import LeaveLedgerTable from "./LeaveLedgerTable";
 import LeaveYearSection from "./LeaveYearSection";
-import LeaveEntryModal from "./LeaveEntryModal";
 import LeaveRecordDetails from "./LeaveRecordDetails";
 import LeaveChangeHistory from "./LeaveChangeHistory";
 import SelectDropdown from "./SelectDropdown";
@@ -19,11 +18,13 @@ import { useRegisterRefresh } from "../contexts/RefreshContext";
 import "../styles/components/LeaveRecords.css";
 
 export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
-  const [data, setData] = useState(null);  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [refresh, setRefresh] = useState(0);
   const [selectedYear, setSelectedYear] = useState(null);
-  const [addOpen, setAddOpen] = useState(false);
+  // Each click of Add increments this; the table opens a blank row for it.
+  const [newRowRequest, setNewRowRequest] = useState(0);
   const [viewRecord, setViewRecord] = useState(null);
   const [historyRecord, setHistoryRecord] = useState(null);
   const requestId = useRef(0);
@@ -73,12 +74,20 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
   const caption = activeYear && currentYear && Number(activeYear) < Number(currentYear)
     ? `Balance as of ${activeYear}`
     : "Current available balance";
+  // A new row opens on the month being viewed: the current month for the
+  // current year, January for a past year.
+  const defaultPeriod = activeYear
+    ? String(activeYear) === String(visibleData?.currentPeriod?.slice(0, 4))
+      ? visibleData.currentPeriod
+      : `${activeYear}-01`
+    : new Date().toISOString().slice(0, 7);
 
   const reload = useCallback(() => setRefresh((value) => value + 1), []);
 
+  // Called by the table after the inline row passes its own validation; the
+  // server remains the authority on amounts, period and balances.
   const handleCreate = async (payload) => {
     await createLeaveLedgerEntry(employeeId, payload);
-    setAddOpen(false);
     showSuccess("Leave ledger entry saved.");
     reload();
   };
@@ -99,84 +108,84 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
       showError("The leave ledger is still loading. Please try again.");
       return;
     }
-    setAddOpen(true);
+    setNewRowRequest((value) => value + 1);
   };
 
   return (
     <div className="leave-records-tab">
-      <div className="leave-records-header">
-        <h3 className="page-title">Leave Ledger</h3>
-        <div className="leave-records-actions">
-          <div className="leave-year-filter">
-            <SelectDropdown
-              id="leave-year-select"
-              label="Year"
-              value={String(activeYear || "")}
-              options={years.map((year) => ({ value: String(year), label: String(year) }))}
-              onChange={setSelectedYear}
-            />
+      <div className="leave-ledger-panel">
+        <div className="leave-ledger-header">
+          <div className="leave-ledger-heading">
+            <h3>Leave Ledger</h3>
+            <p>Vacation and sick leave credits, absences and running balances.</p>
           </div>
-          {!readOnly && (
-            <button type="button" className="service-record-add-button" onClick={openAdd}>
-              <Plus size={17} />
-              Add Leave Ledger Entry
-            </button>
-          )}
+          <div className="leave-records-actions">
+            <div className="leave-year-filter">
+              <SelectDropdown
+                id="leave-year-select"
+                label="Year"
+                value={String(activeYear || "")}
+                options={years.map((year) => ({ value: String(year), label: String(year) }))}
+                onChange={setSelectedYear}
+              />
+            </div>
+            {!readOnly && (
+              <button type="button" className="service-record-add-button" onClick={openAdd}>
+                <Plus size={17} />
+                Add Leave Ledger Entry
+              </button>
+            )}
+          </div>
         </div>
+
+        {loading && !visibleData ? (
+          <PageLoader message="Loading leave ledger..." />
+        ) : error ? (
+          <LoadStateMessage
+            variant="error"
+            title="Couldn't load the leave ledger"
+            detail={error}
+          />
+        ) : (
+          <>
+            <LeaveSummaryCards
+              vlBalance={summary.vl}
+              slBalance={summary.sl}
+              caption={caption}
+              annualOverview={visibleData?.annualOverview}
+            />
+
+            <LeaveLedgerTable
+              records={records}
+              summary={summary}
+              newRowRequest={newRowRequest}
+              defaultPeriod={defaultPeriod}
+              onCreate={handleCreate}
+              onRowAction={handleRowAction}
+              onSaveEdit={handleSaveEdit}
+              readOnly={readOnly}
+            />
+
+            {otherYears.length > 0 && (
+              <div className="leave-history-years">
+                <h4>Historical Years</h4>
+                {otherYears.map((year) => (
+                  <LeaveYearSection
+                    key={year}
+                    year={year}
+                    records={recordsByYear[year] || []}
+                    onRowAction={handleRowAction}
+                    onSaveEdit={handleSaveEdit}
+                    readOnly={readOnly}
+                    defaultOpen={false}
+                  />
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
-      {loading && !visibleData ? (
-        <PageLoader message="Loading leave ledger..." />
-      ) : error ? (
-        <LoadStateMessage
-          variant="error"
-          title="Couldn't load the leave ledger"
-          detail={error}
-        />
-      ) : (
-        <>
-          <LeaveSummaryCards
-            vlBalance={summary.vl}
-            slBalance={summary.sl}
-            caption={caption}
-          />
-
-          <LeaveLedgerTable
-            records={records}
-            onRowAction={handleRowAction}
-            onSaveEdit={handleSaveEdit}
-            readOnly={readOnly}
-          />
-
-          {otherYears.length > 0 && (
-            <div className="leave-history-years">
-              <h4>Historical Years</h4>
-              {otherYears.map((year) => (
-                <LeaveYearSection
-                  key={year}
-                  year={year}
-                  records={recordsByYear[year] || []}
-                  onRowAction={handleRowAction}
-                  onSaveEdit={handleSaveEdit}
-                  readOnly={readOnly}
-                  defaultOpen={false}
-                />
-              ))}
-            </div>
-          )}
-        </>
-      )}
-
-      {addOpen && (
-        <LeaveEntryModal
-          employeeId={employeeId}
-          employeeName={visibleData?.employeeName}
-          reportingYear={visibleData?.year || activeYear}
-          projected={summary}
-          onClose={() => setAddOpen(false)}
-          onSave={handleCreate}
-        />
-      )}
       {viewRecord && (
         <LeaveRecordDetails record={viewRecord} onClose={() => setViewRecord(null)} />
       )}

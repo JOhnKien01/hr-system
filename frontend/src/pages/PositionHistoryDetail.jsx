@@ -1,187 +1,75 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { useCallback, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+import { ArrowLeft, History, Layers, Plus, Users } from "lucide-react";
+
+import ConfirmDialog from "../components/ConfirmDialog";
+import ExportMenu from "../components/ExportMenu";
+import PositionHistoryOverview from "../components/position-history/PositionHistoryOverview";
+import PositionHistorySortMenu from "../components/position-history/PositionHistorySortMenu";
+import PositionHistoryTable from "../components/position-history/PositionHistoryTable";
+import PositionHolderFormModal from "../components/position-history/PositionHolderFormModal";
+import PositionHolderViewModal from "../components/position-history/PositionHolderViewModal";
+import { MOCK_POSITION_HISTORY } from "../data/positionHistoryDetail";
+import { toUpperName } from "../utils/nameFormat";
+import { showSuccess, showToast } from "../utils/toast";
 import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowUp,
-  Building2,
-  CalendarDays,
-  ChevronRight,
-  History,
-  UserCheck,
-  UserX,
-} from "lucide-react";
+  SORT_DIRECTION,
+  isManualHolder,
+  sortHolders,
+  summarizeHolders,
+} from "../utils/positionHistory";
+import {
+  exportPositionHistoryPDF,
+  exportPositionHistoryXLSX,
+} from "../utils/positionHistoryExport";
 
-import EmptyState from "../components/EmptyState";
-import LoadStateMessage from "../components/LoadStateMessage";
-import PageLoader from "../components/PageLoader";
-import { getPositionHistoryDetail } from "../api/positionHistoryApi";
-import { useAutoRefresh } from "../utils/useAutoRefresh";
-import { formatDisplayDate } from "../utils/date";
+import "../styles/pages/PositionHistoryDetail.css";
 
-import "../styles/pages/PositionHistory.css";
-
+// The listing URL (filters included) is remembered so the back action restores
+// the exact view even after a browser refresh.
 const HISTORY_STORAGE_KEY = "positionHistory:listUrl";
 
-function formatSalary(value) {
-  if (value === null || value === undefined || String(value).trim() === "") return null;
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) return String(value);
-  return `₱${amount.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
+const POSITION = MOCK_POSITION_HISTORY.position;
+
+const EXPORT_ERROR = "Could not export the Position History. Please try again.";
+
+function createEmptyForm() {
+  return {
+    fullName: "",
+    positionTitle: POSITION.positionTitle,
+    employmentStatus: POSITION.employmentStatus,
+    startDate: "",
+    endDate: "",
+    remarks: "",
+  };
 }
 
-function holderDateLabel(value) {
-  return value ? formatDisplayDate(value) : "Not recorded";
-}
-
-function HolderBadge({ holder }) {
-  if (holder.isCurrent) {
-    return <span className="ph-holder-label ph-holder-label-current">Current Holder</span>;
-  }
-  if (holder.confidence === "confirmed") {
-    return <span className="ph-holder-label ph-holder-label-previous">Previous Holder</span>;
-  }
-  return <span className="ph-holder-label ph-holder-label-potential">Potential Holder</span>;
-}
-
-function HolderCard({ holder, returnTo }) {
-  const salary = formatSalary(holder.salary);
-
-  return (
-    <article
-      className={`ph-holder-card ph-detail-card${holder.isCurrent ? " is-current" : ""}`}
-    >
-      <div className="ph-holder-head">
-        <div className="ph-holder-name-wrap">
-          <span className="ph-holder-name">{holder.employeeName || "Unnamed employee"}</span>
-        </div>
-
-        <div className="ph-holder-tags">
-          <HolderBadge holder={holder} />
-          {holder.archived && (
-            <span className="ph-meta-badge" title="This employee record is archived.">
-              Archived record
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="ph-card-sections">
-        <section className="ph-card-section">
-          <h3 className="ph-card-section-title">Appointment Information</h3>
-          <dl className="ph-card-fields">
-            <div className="ph-field">
-              <dt>Designation</dt>
-              <dd>{holder.designation || <span className="ph-missing">Not recorded</span>}</dd>
-            </div>
-            <div className="ph-field">
-              <dt>Employment Status</dt>
-              <dd>
-                {holder.employmentStatus || <span className="ph-missing">Not recorded</span>}
-              </dd>
-            </div>
-            <div className="ph-field">
-              <dt>Appointment Type</dt>
-              <dd>
-                {holder.appointmentType || <span className="ph-missing">Not recorded</span>}
-              </dd>
-            </div>
-          </dl>
-        </section>
-
-        <section className="ph-card-section">
-          <h3 className="ph-card-section-title">Service Information</h3>
-          <dl className="ph-card-fields">
-            <div className="ph-field">
-              <dt>{holder.isCurrent ? "Assigned" : "From"}</dt>
-              <dd>{holderDateLabel(holder.inclusiveFrom)}</dd>
-            </div>
-            <div className="ph-field">
-              <dt>To</dt>
-              <dd>
-                {holder.isCurrent
-                  ? "Present"
-                  : holder.inclusiveTo
-                    ? formatDisplayDate(holder.inclusiveTo)
-                    : <span className="ph-missing">Not recorded</span>}
-              </dd>
-            </div>
-            <div className="ph-field">
-              <dt>Salary</dt>
-              <dd>{salary || <span className="ph-missing">Not recorded</span>}</dd>
-            </div>
-            {!holder.isCurrent && (
-              <div className="ph-field">
-                <dt>Separation</dt>
-                <dd>
-                  {holder.separationDate ? (
-                    formatDisplayDate(holder.separationDate)
-                  ) : (
-                    <span className="ph-missing">Date not recorded</span>
-                  )}
-                  {holder.separationCause && (
-                    <span className="ph-field-sub">{holder.separationCause}</span>
-                  )}
-                </dd>
-              </div>
-            )}
-          </dl>
-        </section>
-      </div>
-
-      {holder.periods?.length > 1 && (
-        <details className="ph-periods">
-          <summary>
-            All recorded periods for this position ({holder.periods.length})
-          </summary>
-          <ul>
-            {holder.periods.map((period, index) => (
-              <li key={`${period.from || "unknown"}-${index}`}>
-                <span>
-                  {period.from ? formatDisplayDate(period.from) : "Date not recorded"} —{" "}
-                  {period.to ? formatDisplayDate(period.to) : "Present"}
-                  {period.endIsInferred && <em className="ph-inferred">inferred</em>}
-                </span>
-                <span className="ph-period-meta">
-                  {[period.designation, period.employmentStatus, formatSalary(period.salary)]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      <p className="ph-holder-basis">{holder.matchBasis}</p>
-
-      <div className="ph-holder-actions">
-        <Link
-          className="ph-text-link"
-          to={`/employee/${holder.personnelId}`}
-          state={{ tab: "history", returnTo }}
-        >
-          View Service Records
-          <ChevronRight size={13} aria-hidden="true" />
-        </Link>
-      </div>
-    </article>
-  );
+function holderToForm(holder) {
+  return {
+    fullName: holder.fullName || "",
+    positionTitle: holder.positionTitle || "",
+    employmentStatus: holder.employmentStatus || "",
+    startDate: holder.startDate || "",
+    endDate: holder.endDate || "",
+    remarks: holder.remarks || "",
+  };
 }
 
 export default function PositionHistoryDetail() {
-  const { plantillaId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [order, setOrder] = useState("recent");
+  // Local, frontend-only records seeded from the isolated mock module. Nothing
+  // is written to the backend from this page.
+  const [holders, setHolders] = useState(() =>
+    MOCK_POSITION_HISTORY.holders.map((holder) => ({ ...holder })),
+  );
+  const [sortDirection, setSortDirection] = useState(SORT_DIRECTION.recent);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingRecord, setEditingRecord] = useState(null);
+  const [viewingRecord, setViewingRecord] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   // The detail URL carries the listing's query string, so a fresh load (or a
   // direct link) can still return to the exact filtered listing.
@@ -191,284 +79,218 @@ export default function PositionHistoryDetail() {
       const stored = sessionStorage.getItem(HISTORY_STORAGE_KEY);
       if (stored) return stored;
     } catch {
-      // Ignore storage failures — the query string below is enough.
+      // Storage is a convenience only; the query string below is enough.
     }
     return `/position-history${location.search || ""}`;
   }, [location.state, location.search]);
 
-  const loadDetail = useCallback(
-    async ({ silent = false } = {}) => {
-      if (!silent) {
-        setLoading(true);
-        setError(null);
-      }
-      try {
-        const result = await getPositionHistoryDetail(plantillaId);
-        setData(result);
-        if (!silent) setError(null);
-      } catch (err) {
-        if (!silent) setError(err.message);
-      } finally {
-        if (!silent) setLoading(false);
-      }
-    },
-    [plantillaId],
+  const orderedHolders = useMemo(
+    () => sortHolders(holders, sortDirection),
+    [holders, sortDirection],
   );
+  const summary = useMemo(() => summarizeHolders(holders), [holders]);
 
-  useEffect(() => {
-    loadDetail();
-  }, [loadDetail]);
-
-  useAutoRefresh(() => loadDetail({ silent: true }));
-
-  const holders = useMemo(() => data?.holders || [], [data]);
-
-  const orderedHolders = useMemo(() => {
-    const copy = [...holders];
-    copy.sort((a, b) => {
-      const left = a.inclusiveFrom || "";
-      const right = b.inclusiveFrom || "";
-      if (!left && !right) {
-        return String(a.employeeName || "").localeCompare(String(b.employeeName || ""));
-      }
-      if (!left) return 1;
-      if (!right) return -1;
-      return order === "recent" ? right.localeCompare(left) : left.localeCompare(right);
-    });
-    return copy;
-  }, [holders, order]);
-
-  const counts = data?.counts || {
-    totalHolders: 0,
-    currentHolders: 0,
-    previousHolders: 0,
-    potentialHolders: 0,
+  const openAddForm = () => {
+    setEditingRecord(null);
+    setFormOpen(true);
   };
-  const position = data?.position;
-  // One string child: react-helmet-async flattens a single value reliably, while
-  // a multi-child <title> (expression + literal text) ends up as an empty tab title.
-  const pageTitle = `${
-    position ? `${position.positionTitle} — Position History` : "Position History"
-  } | DOTr Human Resource Information System`;
+
+  const openEditForm = (holder) => {
+    if (!isManualHolder(holder)) return;
+    setEditingRecord(holder);
+    setFormOpen(true);
+  };
+
+  const closeForm = useCallback(() => {
+    setFormOpen(false);
+    setEditingRecord(null);
+  }, []);
+
+  const handleFormSubmit = (values) => {
+    const normalized = {
+      ...values,
+      fullName: toUpperName(values.fullName),
+      positionTitle: toUpperName(values.positionTitle),
+    };
+
+    if (editingRecord) {
+      setHolders((previous) =>
+        previous.map((holder) =>
+          holder.id === editingRecord.id ? { ...holder, ...normalized } : holder,
+        ),
+      );
+      showSuccess("Previous position holder updated.", { key: "position-history" });
+    } else {
+      setHolders((previous) => [
+        ...previous,
+        {
+          id: `manual-${Date.now()}`,
+          ...normalized,
+          type: "previous",
+          source: "Manual / Historical Record",
+        },
+      ]);
+      showSuccess("Previous position holder added.", { key: "position-history" });
+    }
+
+    closeForm();
+  };
+
+  const handleDeleteConfirm = () => {
+    // The automatically detected current holder can never be removed here.
+    if (!deleteTarget || !isManualHolder(deleteTarget)) {
+      setDeleteTarget(null);
+      return;
+    }
+
+    setHolders((previous) => previous.filter((holder) => holder.id !== deleteTarget.id));
+    setDeleteTarget(null);
+    showSuccess("Previous position holder removed.", { key: "position-history" });
+  };
+
+  const sortNote =
+    sortDirection === SORT_DIRECTION.recent
+      ? "Records are automatically arranged by service period (newest to oldest)."
+      : "Records are automatically arranged by service period (oldest to newest).";
+
+  // The exported file carries exactly the rows on screen (sorting included).
+  const runExport = async (exporter, label) => {
+    try {
+      const result = await exporter();
+      // A dismissed save dialog writes nothing, so it must not report success.
+      if (result === null || result === "canceled" || result === "failed") return;
+      showSuccess(`${label} exported successfully.`, { key: "position-history-export" });
+    } catch (error) {
+      console.error("Position history export failed:", error);
+      showToast(EXPORT_ERROR, { type: "error", key: "position-history-export" });
+    }
+  };
+
+  const exportCategories = [
+    {
+      id: "xlsx",
+      label: "Excel (.xlsx)",
+      description: `${orderedHolders.length} holder row${
+        orderedHolders.length === 1 ? "" : "s"
+      } in view`,
+      disabled: orderedHolders.length === 0,
+      onClick: () =>
+        runExport(() => exportPositionHistoryXLSX(orderedHolders, POSITION), "Excel file"),
+    },
+    {
+      id: "pdf",
+      label: "PDF (.pdf)",
+      description: "Print-ready table on the official letterhead",
+      disabled: orderedHolders.length === 0,
+      onClick: () =>
+        runExport(() => exportPositionHistoryPDF(orderedHolders, POSITION), "PDF"),
+    },
+  ];
 
   return (
     <>
       <Helmet>
-        <title>{pageTitle}</title>
+        <title>{`${POSITION.positionTitle} — Position History | DOTr Human Resource Information System`}</title>
       </Helmet>
 
-      <div className="ph-page ph-detail-page">
-        {loading ? (
-          <PageLoader message="Loading position history..." />
-        ) : error ? (
-          <>
-            <button
-              type="button"
-              className="ph-back"
-              onClick={() => navigate(listUrl)}
-            >
-              <ArrowLeft size={14} aria-hidden="true" />
-              Back to Position Title History
-            </button>
-            <LoadStateMessage
-              variant="error"
-              title="Couldn't load this position history"
-              detail={error}
-            />
-          </>
-        ) : position ? (
-          <>
-            <div className="ph-detail-nav">
-              <p className="ph-kicker">
-                Position Title History
+      <div className="phd-page">
+        <header className="phd-header">
+          <div className="phd-header-title">
+            <span className="phd-header-icon" aria-hidden="true">
+              <Layers size={20} />
+            </span>
+            <div className="phd-header-text">
+              <h1>Position Title History</h1>
+              <p className="phd-header-sub">
+                Detailed history of position holders for a specific plantilla position.
               </p>
+            </div>
+          </div>
 
-              <button type="button" className="ph-back" onClick={() => navigate(listUrl)}>
-                <ArrowLeft size={14} aria-hidden="true" />
-                Back to Position Title History
-              </button>
+          <button type="button" className="phd-back-btn" onClick={() => navigate(listUrl)}>
+            <ArrowLeft size={15} aria-hidden="true" />
+            Back to Plantilla Positions
+          </button>
+        </header>
+
+        <PositionHistoryOverview position={POSITION} />
+
+        <section className="phd-history" aria-labelledby="phd-history-heading">
+          <div className="phd-history-head">
+            <div className="phd-history-heading">
+              <span className="phd-section-icon" aria-hidden="true">
+                <History size={18} />
+              </span>
+              <div className="phd-history-heading-text">
+                <h2 id="phd-history-heading">Position History</h2>
+                <p className="phd-history-sub">
+                  Chronological list of position holders for this plantilla position.
+                </p>
+              </div>
             </div>
 
-            <header className="ph-detail-head">
-              <div className="ph-detail-title-row">
-                <h1 className="ph-title">{position.positionTitle}</h1>
-                <span
-                  className={`ph-status ph-status-${position.positionStatus.toLowerCase()}`}
-                >
-                  {position.positionStatus}
-                </span>
-              </div>
+            <div className="phd-tools">
+              <button type="button" className="phd-add-btn" onClick={openAddForm}>
+                <Plus size={15} aria-hidden="true" />
+                Add Previous Position Holder
+              </button>
 
-              <div className="ph-detail-sub">
-                <span className="ph-detail-item">{position.itemNumber}</span>
-                {position.operatingUnit && (
-                  <span className="ph-detail-unit">{position.operatingUnit}</span>
-                )}
-              </div>
-            </header>
+              <PositionHistorySortMenu value={sortDirection} onChange={setSortDirection} />
 
-            <section className="ph-summary" aria-label="Position summary">
-              <div className="ph-summary-block">
-                <h2 className="ph-summary-title">Position Information</h2>
-                <dl className="ph-summary-grid">
-                  <div className="ph-summary-cell">
-                    <dt>Plantilla Item Number</dt>
-                    <dd>{position.itemNumber}</dd>
-                  </div>
-                  <div className="ph-summary-cell">
-                    <dt>Position Title</dt>
-                    <dd>{position.positionTitle}</dd>
-                  </div>
-                  <div className="ph-summary-cell">
-                    <dt>Salary Grade</dt>
-                    <dd>
-                      {position.salaryGrade !== null && position.salaryGrade !== undefined
-                        ? position.salaryGrade
-                        : <span className="ph-missing">Not recorded</span>}
-                    </dd>
-                  </div>
-                  <div className="ph-summary-cell">
-                    <dt>Operating Unit</dt>
-                    <dd>
-                      {position.operatingUnit || (
-                        <span className="ph-missing">Not recorded</span>
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
+              <ExportMenu label="Export" categories={exportCategories} />
+            </div>
+          </div>
 
-              <div className="ph-summary-block ph-summary-occupancy">
-                <h2 className="ph-summary-title">Current Occupancy Information</h2>
-                <dl
-                  className={`ph-summary-grid ${
-                    position.currentEmployee ? "" : "ph-summary-grid-2"
-                  }`}
-                >
-                  <div className="ph-summary-cell">
-                    <dt>Current Employee</dt>
-                    <dd>
-                      {position.currentEmployee ? (
-                        <Link
-                          className="ph-person-link"
-                          to={`/employee/${position.currentEmployee.personnelId}`}
-                          state={{ returnTo: listUrl }}
-                        >
-                          {position.currentEmployee.fullName}
-                        </Link>
-                      ) : (
-                        <span className="ph-missing">No current occupant</span>
-                      )}
-                    </dd>
-                  </div>
-                  <div className="ph-summary-cell">
-                    <dt>Position Status</dt>
-                    <dd>{position.positionStatus}</dd>
-                  </div>
-                  {position.currentEmployee && (
-                    <>
-                      <div className="ph-summary-cell">
-                        <dt>Assignment Status</dt>
-                        <dd>{position.assignmentStatus || <span className="ph-missing">Not recorded</span>}</dd>
-                      </div>
-                      <div className="ph-summary-cell">
-                        <dt>Date Assigned to Position</dt>
-                        <dd>
-                          {position.dateAssigned
-                            ? formatDisplayDate(position.dateAssigned)
-                            : <span className="ph-missing">Not recorded</span>}
-                        </dd>
-                      </div>
-                    </>
-                  )}
-                </dl>
-              </div>
-            </section>
+          <div className="phd-summary-row">
+            <span className="phd-pill is-blue">
+              <Users size={14} aria-hidden="true" />
+              <strong>{summary.total}</strong> Total Holders
+            </span>
 
-            <section className="ph-history" aria-labelledby="ph-history-heading">
-              <div className="ph-section-head ph-history-head">
-                <div className="ph-history-heading">
-                  <h2 id="ph-history-heading">Personnel History</h2>
-                  <ul className="ph-history-counts">
-                    <li>
-                      <span className="ph-history-count-value">{counts.totalHolders}</span>
-                      <span className="ph-history-count-label">
-                        {counts.totalHolders === 1 ? "holder" : "holders"}
-                      </span>
-                    </li>
-                    <li>
-                      <span className="ph-history-count-value">{counts.currentHolders}</span>
-                      <span className="ph-history-count-label">current</span>
-                    </li>
-                    <li>
-                      <span className="ph-history-count-value">{counts.previousHolders}</span>
-                      <span className="ph-history-count-label">previous</span>
-                    </li>
-                    {counts.potentialHolders > 0 && (
-                      <li>
-                        <span className="ph-history-count-value">{counts.potentialHolders}</span>
-                        <span className="ph-history-count-label">potential</span>
-                      </li>
-                    )}
-                  </ul>
-                </div>
+            <span className="phd-pill">
+              <History size={14} aria-hidden="true" />
+              <strong>{summary.previous}</strong>{" "}
+              {summary.previous === 1 ? "Previous Holder" : "Previous Holders"}
+            </span>
 
-                <button
-                  type="button"
-                  className="ph-order-btn"
-                  onClick={() =>
-                    setOrder((current) => (current === "recent" ? "oldest" : "recent"))
-                  }
-                  aria-label={`Sort personnel history: ${
-                    order === "recent" ? "most recent first" : "oldest first"
-                  }. Click to switch.`}
-                >
-                  {order === "recent" ? <ArrowDown size={13} /> : <ArrowUp size={13} />}
-                  {order === "recent" ? "Most recent first" : "Oldest first"}
-                </button>
-              </div>
+            <p className="phd-sort-note">{sortNote}</p>
+          </div>
 
-              {!position.currentEmployee && (
-                <div className="ph-vacancy-banner">
-                  <UserX size={16} aria-hidden="true" />
-                  <div>
-                    <p className="ph-vacancy-title">This position is currently vacant.</p>
-                    <p className="ph-vacancy-detail">
-                      Previous holders are listed below from the service records on file.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {orderedHolders.length > 0 ? (
-                <ol className="ph-timeline">
-                  {orderedHolders.map((holder) => (
-                    <li
-                      key={`${holder.personnelId}-${holder.inclusiveFrom || "unknown"}`}
-                      className="ph-timeline-item"
-                    >
-                      <span
-                        className={`ph-timeline-dot${holder.isCurrent ? " is-current" : ""}`}
-                        aria-hidden="true"
-                      >
-                        {holder.isCurrent ? <UserCheck size={13} /> : <History size={13} />}
-                      </span>
-                      <HolderCard holder={holder} returnTo={listUrl} />
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <EmptyState
-                  icon={CalendarDays}
-                  title="No personnel history recorded"
-                  description="The service records on file do not identify a current or previous holder for this plantilla item."
-                />
-              )}
-            </section>
-
-          </>
-        ) : null}
+          <PositionHistoryTable
+            holders={orderedHolders}
+            onView={setViewingRecord}
+            onEdit={openEditForm}
+            onDelete={setDeleteTarget}
+          />
+        </section>
       </div>
+
+      {formOpen && (
+        <PositionHolderFormModal
+          mode={editingRecord ? "edit" : "add"}
+          initialValues={editingRecord ? holderToForm(editingRecord) : createEmptyForm()}
+          onClose={closeForm}
+          onSubmit={handleFormSubmit}
+        />
+      )}
+
+      {viewingRecord && (
+        <PositionHolderViewModal
+          holder={viewingRecord}
+          onClose={() => setViewingRecord(null)}
+        />
+      )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Remove this previous position holder?"
+        message="This removes only the manually entered historical record. The current holder and employee records are not affected."
+        subject={deleteTarget?.fullName}
+        confirmLabel="Remove Holder"
+        danger
+        onConfirm={handleDeleteConfirm}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </>
   );
 }

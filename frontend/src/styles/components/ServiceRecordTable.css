@@ -18,26 +18,6 @@
 
 }
 
-.service-table-titlebar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 0 0 10px;
-}
-
-.service-table-titlebar .page-title {
-    margin: 0;
-    padding-left: 16px;
-
-    color: var(--primary-color);
-}
-
-.service-table-titlebar .service-record-add-button {
-    margin-right: 16px;
-}
-
-
 /* ==========================================
    SERVICE TABLE
 ========================================== */
@@ -319,6 +299,21 @@
     width: 10%;
 }
 
+/* Status column: appointment status plus, for a suspension-mirrored entry,
+   the suspension's own status pill (same pill as the Suspension tab). */
+.service-status-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+
+    min-width: 0;
+}
+
+.service-status-cell .service-suspension-status {
+    max-width: 100%;
+}
+
 .service-col-salary {
     width: 9%;
 }
@@ -396,8 +391,7 @@
     100% { transform: scale(1); }
 }
 
-.service-oa-remark,
-.service-promotion-remark {
+.service-oa-remark {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -411,11 +405,6 @@
     font-weight: 600;
     letter-spacing: 0.2px;
     white-space: nowrap;
-}
-
-.service-promotion-remark {
-    background: var(--success-bg);
-    color: var(--success-color);
 }
 
 .service-record-actions {
@@ -907,7 +896,7 @@
 .service-table tbody tr.service-end-of-service-row td.service-end-of-service-cell {
     padding: 0;
 
-    text-align: left;
+    text-align: center;
     vertical-align: top;
 }
 

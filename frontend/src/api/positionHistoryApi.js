@@ -18,6 +18,7 @@ async function extractError(response) {
 }
 
 const FILTER_KEYS = [
+  "search",
   "title",
   "item",
   "employee",
@@ -55,6 +56,51 @@ export async function getPositionHistoryDetail(plantillaId) {
     `${API_URL}/positions/history/${encodeURIComponent(plantillaId)}`,
     { credentials: "include" },
   );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// Manually maintained PREVIOUS holders. These endpoints never touch employee
+// records or the automatically detected current holder.
+function manualHolderUrl(plantillaId, manualId) {
+  const base = `${API_URL}/positions/history/${encodeURIComponent(plantillaId)}/manual-holders`;
+  return manualId === undefined
+    ? base
+    : `${base}/${encodeURIComponent(manualId)}`;
+}
+
+function writeOptions(method, payload) {
+  return {
+    credentials: "include",
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  };
+}
+
+export async function createManualHolder(plantillaId, payload) {
+  const response = await apiFetch(
+    manualHolderUrl(plantillaId),
+    writeOptions("POST", payload),
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+export async function updateManualHolder(plantillaId, manualId, payload) {
+  const response = await apiFetch(
+    manualHolderUrl(plantillaId, manualId),
+    writeOptions("PUT", payload),
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+export async function deleteManualHolder(plantillaId, manualId) {
+  const response = await apiFetch(manualHolderUrl(plantillaId, manualId), {
+    credentials: "include",
+    method: "DELETE",
+  });
   if (!response.ok) throw await extractError(response);
   return response.json();
 }

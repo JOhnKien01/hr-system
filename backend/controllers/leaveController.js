@@ -16,11 +16,48 @@ const {
   ensureAllLeaveLedger,
   buildLedgerView,
 } = require('../utils/leaveLedger');
+const {
+  MAX_ENTITLEMENT_DAYS,
+  loadEntitlements,
+  annualLeaveOverview,
+} = require('../utils/leaveEntitlements');
 
 const log = createLogger('leave');
 
 const TRANSACTION_TYPES = ['LEAVE_DEDUCTION', 'ADJUSTMENT'];
 const MAX_AMOUNT = 9999999.999;
+
+// The PARTICULARS block is split into these five leave-type day columns.
+// They are informational: balances still come from earned - absence_with_pay.
+const PARTICULARS_DAYS = [
+  ['vlFlDays', 'vl_fl_days'],
+  ['slDays', 'sl_days'],
+  ['splDays', 'spl_days'],
+  ['wlDays', 'wl_days'],
+  ['othersDays', 'others_days'],
+];
+
+function nullableAmount(value) {
+  return value === null || value === undefined ? null : Number(value);
+}
+
+// undefined = the caller did not send the field (keep the stored value on an
+// edit); null = clear it; otherwise a validated three-decimal number.
+function optionalDays(body, camel, snake) {
+  const provided =
+    Object.prototype.hasOwnProperty.call(body, camel) ||
+    Object.prototype.hasOwnProperty.call(body, snake);
+  if (!provided) return undefined;
+  const raw = body[camel] ?? body[snake];
+  if (raw === undefined || raw === null || raw === '') return null;
+  const value = amount(raw);
+  if (value === null) throw fail(400, 'Leave-type days must be valid numbers.');
+  if (value < 0) throw fail(400, 'Leave-type days must not be negative.');
+  if (Math.abs(value) > MAX_AMOUNT) {
+    throw fail(400, 'Leave-type days are out of the allowed range.');
+  }
+  return Number(value.toFixed(3));
+}
 
 function amount(value) {
   const number = Number(value);
@@ -44,6 +81,7 @@ const ledgerSelect = `
          l.period, l.particulars, l.earned, l.absence_with_pay,
          l.absence_without_pay, l.date_taken, l.reference_number,
          l.corrects_ledger_id, l.created_by,
+         l.vl_fl_days, l.sl_days, l.spl_days, l.wl_days, l.others_days,
          DATE_FORMAT(l.created_at, '%Y-%m-%d %H:%i:%s') AS created_at,
          DATE_FORMAT(l.updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at,
          ela.personnel_id
@@ -195,6 +233,11 @@ function normalizeEntryPayload(body, { requireReason = false } = {}) {
     throw fail(400, 'Reference number must be 100 characters or fewer.');
   }
 
+  const days = {};
+  for (const [camel, column] of PARTICULARS_DAYS) {
+    days[camel] = optionalDays(body, camel, column) ?? null;
+  }
+
   return {
     leaveType,
     transactionType,
@@ -206,6 +249,7 @@ function normalizeEntryPayload(body, { requireReason = false } = {}) {
     particulars,
     referenceNumber: referenceNumber || null,
     reason,
+    ...days,
   };
 }
 
@@ -246,6 +290,56 @@ async function currentAccountBalances(db, personnelId) {
     balances[row.leave_type.toLowerCase()] = Number(Number(row.balance).toFixed(3));
   }
   return balances;
+}
+
+// A grouped inline entry can carry a VL line and an SL line. Each line is
+// normalized with the shared fields (date, particulars, reference, reason) and
+// its own transaction type: absences make it a deduction, credits alone an
+// adjustment. A single-line payload keeps working exactly as before.
+function deriveTransactionType(line) {
+  const absences =
+    amount(line.absenceWithPay ?? line.absence_with_pay ?? 0) +
+    amount(line.absenceWithoutPay ?? line.absence_without_pay ?? 0);
+  return absences > 0 ? 'LEAVE_DEDUCTION' : 'ADJUSTMENT';
+}
+
+function normalizeEntryLines(body) {
+  const lines = Array.isArray(body.lines) ? body.lines : null;
+  if (!lines) {
+    const transactionType = String(
+      body.transactionType || body.transaction_type || ''
+    ).toUpperCase();
+    return [
+      normalizeEntryPayload(body, { requireReason: transactionType === 'ADJUSTMENT' }),
+    ];
+  }
+
+  if (!lines.length) throw fail(400, 'Add at least one leave line.');
+  if (lines.length > LEAVE_TYPES.length) {
+    throw fail(400, 'A leave entry can hold one VL and one SL line.');
+  }
+
+  const prepared = lines.map((line) => ({
+    ...body,
+    ...line,
+    transactionType:
+      String(line.transactionType || line.transaction_type || '').toUpperCase() ||
+      deriveTransactionType(line),
+  }));
+
+  const seen = new Set();
+  for (const line of prepared) {
+    const leaveType = String(line.leaveType || line.leave_type || '').toUpperCase();
+    if (seen.has(leaveType)) {
+      throw fail(400, 'Each leave type can appear only once in an entry.');
+    }
+    seen.add(leaveType);
+  }
+
+  const requireReason = prepared.some(
+    (line) => String(line.transactionType).toUpperCase() === 'ADJUSTMENT'
+  );
+  return prepared.map((line) => normalizeEntryPayload(line, { requireReason }));
 }
 
 function writeLeaveAudit(req, employee, record) {
@@ -304,6 +398,9 @@ exports.getEmployeeLeaveLedger = async (req, res) => {
       records: view.records,
       recordsByYear,
       summary: view.summary,
+      // Separate from the VL/SL balances: configured annual allowances and the
+      // days recorded against them for this year.
+      annualOverview: await annualLeaveOverview(pool, req.params.id, year),
       accounts: await accountsWithBalances(pool, req.params.id, cutoffForYear(year, todayPeriod)),
     });
   } catch (err) {
@@ -335,59 +432,118 @@ exports.getEmployeeLeaveBalance = async (req, res) => {
 };
 
 // =========================================================================
+// GET /employees/leave-entitlements
+// PUT /employees/leave-entitlements/:code
+//
+// The yearly allowances behind the Annual Leave Overview. Values are
+// maintained in Settings; the ledger reads them through annualOverview.
+// =========================================================================
+exports.getLeaveEntitlements = async (req, res) => {
+  try {
+    res.json({ entitlements: await loadEntitlements(pool) });
+  } catch (err) {
+    log.error('get_leave_entitlements_failed', { error: formatError(err) });
+    res.status(500).json({ error: 'Could not load leave entitlements.' });
+  }
+};
+
+exports.updateLeaveEntitlement = async (req, res) => {
+  const code = String(req.params.code || '').toUpperCase();
+  const raw = req.body.annualDays ?? req.body.annual_days;
+  const days = Number(raw);
+  if (raw === undefined || raw === null || raw === '' || !Number.isFinite(days)) {
+    return res.status(400).json({ error: 'Enter a valid annual entitlement.' });
+  }
+  if (days < 0 || days > MAX_ENTITLEMENT_DAYS) {
+    return res.status(400).json({ error: 'Annual entitlement is out of the allowed range.' });
+  }
+
+  try {
+    const [result] = await pool.query(
+      `UPDATE leave_type_entitlements
+          SET annual_days = ?, updated_by = ?
+        WHERE leave_code = ?`,
+      [Number(days.toFixed(3)), resolveAuditActor(req.user), code]
+    );
+    if (!result.affectedRows) {
+      return res.status(404).json({ error: 'Leave category not found.' });
+    }
+    const entitlement = (await loadEntitlements(pool)).find((row) => row.code === code);
+    res.json({ message: 'Leave entitlement saved.', entitlement });
+  } catch (err) {
+    log.error('update_leave_entitlement_failed', { code, error: formatError(err) });
+    res.status(500).json({ error: 'Could not save the leave entitlement.' });
+  }
+};
+
+// =========================================================================
 // POST /employees/:id/leave-ledger
 // =========================================================================
 exports.createLeaveLedgerEntry = async (req, res) => {
   const connection = await pool.getConnection();
   try {
     const employee = await requireEligibleEmployee(connection, req.params.id);
-    const entry = normalizeEntryPayload(req.body, {
-      requireReason: String(req.body.transactionType || req.body.transaction_type || '').toUpperCase() === 'ADJUSTMENT',
-    });
+    const entries = normalizeEntryLines(req.body);
 
     await connection.beginTransaction();
-    const leaveAccountId = await lockAccount(connection, employee.personnel_id, entry.leaveType);
-    if (!leaveAccountId) throw fail(400, 'This employee has no leave account for that leave type.');
+    // One entry group keeps the VL and SL lines of the same inline row on one
+    // table row; a single-line entry gets its own group id exactly as before.
+    const groupId = crypto.randomUUID();
+    const inserted = [];
+    for (const entry of entries) {
+      const leaveAccountId = await lockAccount(connection, employee.personnel_id, entry.leaveType);
+      if (!leaveAccountId) throw fail(400, 'This employee has no leave account for that leave type.');
 
-    const [result] = await connection.query(
-      `INSERT INTO employee_leave_ledger
-         (leave_account_id, leave_type, transaction_type, entry_group_id, period,
-          particulars, earned, absence_with_pay, absence_without_pay,
-          date_taken, reference_number, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        leaveAccountId,
-        entry.leaveType,
-        entry.transactionType,
-        crypto.randomUUID(),
-        entry.period,
-        entry.particulars,
-        entry.earned,
-        entry.absenceWithPay,
-        entry.absenceWithoutPay,
-        entry.effectiveDate,
-        entry.referenceNumber,
-        resolveAuditActor(req.user),
-      ]
-    );
+      const [result] = await connection.query(
+        `INSERT INTO employee_leave_ledger
+           (leave_account_id, leave_type, transaction_type, entry_group_id, period,
+            particulars, earned, absence_with_pay, absence_without_pay,
+            date_taken, reference_number, created_by,
+            vl_fl_days, sl_days, spl_days, wl_days, others_days)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          leaveAccountId,
+          entry.leaveType,
+          entry.transactionType,
+          groupId,
+          entry.period,
+          entry.particulars,
+          entry.earned,
+          entry.absenceWithPay,
+          entry.absenceWithoutPay,
+          entry.effectiveDate,
+          entry.referenceNumber,
+          resolveAuditActor(req.user),
+          entry.vlFlDays,
+          entry.slDays,
+          entry.splDays,
+          entry.wlDays,
+          entry.othersDays,
+        ]
+      );
+      inserted.push({ ...entry, leaveLedgerId: result.insertId });
+    }
 
-    const balance = await balanceForAccount(connection, leaveAccountId);
+    const balances = await currentAccountBalances(connection, employee.personnel_id);
     await connection.commit();
-    publish('leave.created', { id: result.insertId, userId: employee.personnel_id });
+    publish('leave.created', { id: inserted[0].leaveLedgerId, userId: employee.personnel_id });
 
-    writeLeaveAudit(req, employee, entry);
+    for (const entry of inserted) writeLeaveAudit(req, employee, entry);
     log.info('create_leave_ledger_entry', {
       employeeId: employee.personnel_id,
-      leaveType: entry.leaveType,
-      transactionType: entry.transactionType,
-      period: entry.period,
+      lines: inserted.length,
+      leaveTypes: inserted.map((entry) => entry.leaveType),
+      period: inserted[0].period,
     });
 
     res.status(201).json({
       message: 'Leave ledger entry saved.',
-      leaveLedgerId: result.insertId,
-      balance,
-      entry,
+      leaveLedgerId: inserted[0].leaveLedgerId,
+      leaveLedgerIds: inserted.map((entry) => entry.leaveLedgerId),
+      balance: balances[inserted[0].leaveType.toLowerCase()],
+      balances,
+      entry: inserted[0],
+      entries: inserted,
     });
   } catch (err) {
     await connection.rollback().catch(() => {});
@@ -425,14 +581,21 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       return res.status(400).json({ error: 'A reason is required to edit a leave ledger entry.' });
     }
 
+    // A UI entry can hold both a VL and an SL line under one group id. The
+    // optional ledgerId targets one of those lines; the group id still scopes
+    // the query to this employee's entry, so it cannot reach another record.
+    const ledgerId = Number(b.ledgerId);
+    const targetLine = Number.isInteger(ledgerId) && ledgerId > 0;
     await connection.beginTransaction();
     const [originals] = await connection.query(
       `SELECT l.*, ela.personnel_id
          FROM employee_leave_ledger l
          JOIN employee_leave_accounts ela ON ela.leave_account_id = l.leave_account_id
-        WHERE ela.personnel_id = ? AND l.entry_group_id = ?
+        WHERE ela.personnel_id = ? AND l.entry_group_id = ?${targetLine ? ' AND l.leave_ledger_id = ?' : ''}
         FOR UPDATE`,
-      [employee.personnel_id, req.params.entryId]
+      targetLine
+        ? [employee.personnel_id, req.params.entryId, ledgerId]
+        : [employee.personnel_id, req.params.entryId]
     );
 
     if (!originals.length) throw fail(404, 'Leave ledger entry not found.');
@@ -485,6 +648,14 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       throw fail(400, 'Reference number must be 100 characters or fewer.');
     }
 
+    // undefined means "not sent", so an edit that only touches the line keeps
+    // the stored PARTICULARS day counts.
+    const days = {};
+    for (const [camel, column] of PARTICULARS_DAYS) {
+      const parsed = optionalDays(b, camel, column);
+      days[camel] = parsed === undefined ? nullableAmount(original[column]) : parsed;
+    }
+
     const oldValues = {
       period: original.period,
       particulars: original.particulars,
@@ -493,6 +664,11 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       earned: Number(original.earned),
       absenceWithPay: Number(original.absence_with_pay),
       absenceWithoutPay: Number(original.absence_without_pay),
+      vlFlDays: nullableAmount(original.vl_fl_days),
+      slDays: nullableAmount(original.sl_days),
+      splDays: nullableAmount(original.spl_days),
+      wlDays: nullableAmount(original.wl_days),
+      othersDays: nullableAmount(original.others_days),
     };
     const newValues = {
       period,
@@ -502,6 +678,7 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       earned: Number(earned.toFixed(3)),
       absenceWithPay: Number(absenceWithPay.toFixed(3)),
       absenceWithoutPay: Number(absenceWithoutPay.toFixed(3)),
+      ...days,
     };
     if (JSON.stringify(oldValues) === JSON.stringify(newValues)) {
       throw fail(400, 'No change was entered for this edit.');
@@ -510,7 +687,8 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
     await connection.query(
       `UPDATE employee_leave_ledger
           SET period = ?, particulars = ?, date_taken = ?, reference_number = ?,
-              earned = ?, absence_with_pay = ?, absence_without_pay = ?
+              earned = ?, absence_with_pay = ?, absence_without_pay = ?,
+              vl_fl_days = ?, sl_days = ?, spl_days = ?, wl_days = ?, others_days = ?
         WHERE leave_ledger_id = ?`,
       [
         newValues.period,
@@ -520,7 +698,28 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
         newValues.earned,
         newValues.absenceWithPay,
         newValues.absenceWithoutPay,
+        days.vlFlDays,
+        days.slDays,
+        days.splDays,
+        days.wlDays,
+        days.othersDays,
         original.leave_ledger_id,
+      ]
+    );
+
+    // A grouped VL+SL row shows one PARTICULARS block, so its five day counts
+    // are kept identical on every line of the entry.
+    await connection.query(
+      `UPDATE employee_leave_ledger
+          SET vl_fl_days = ?, sl_days = ?, spl_days = ?, wl_days = ?, others_days = ?
+        WHERE entry_group_id = ?`,
+      [
+        days.vlFlDays,
+        days.slDays,
+        days.splDays,
+        days.wlDays,
+        days.othersDays,
+        req.params.entryId,
       ]
     );
 

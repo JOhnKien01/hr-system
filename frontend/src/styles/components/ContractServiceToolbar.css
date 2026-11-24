@@ -47,7 +47,11 @@
 .contract-service-search-input {
     width: 100%;
 
-    padding: 10px 14px;
+    /* Extra left inset keeps the first character clear of the 20px pill curve,
+       and typed/placeholder text is shown in capitals. */
+    padding: 10px 14px 10px 18px;
+
+    text-transform: uppercase;
 
     border: 1px solid var(--border-color);
     border-radius: 20px;
