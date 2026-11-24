@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { X } from "lucide-react";
 import DatePicker from "./DatePicker";
 import ConfirmDialog from "./ConfirmDialog";
+import AutoGrowTextarea from "./AutoGrowTextarea";
 import "../styles/components/Promote.css";
 
 export default function SuspensionForm({ employee, onClose, onSubmit, saving = false }) {
@@ -145,7 +146,11 @@ export default function SuspensionForm({ employee, onClose, onSubmit, saving = f
 
                   <div className="promote-field promote-full-width">
                     <label>Remarks</label>
-                    <textarea
+                    {/* Shared auto-grow field: the height follows the remarks
+                        (grows while typing, shrinks when text is deleted) and
+                        the manual drag handle is off. Styling, padding and
+                        validation are unchanged. */}
+                    <AutoGrowTextarea
                       value={remarks}
                       onChange={(e) => {
                         markDirty();

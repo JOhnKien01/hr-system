@@ -6,7 +6,13 @@ import ConfirmDialog from "./ConfirmDialog";
 import SecurityPasscodeField from "./SecurityPasscodeField";
 import { removeSuspension } from "../api/employeeApi";
 import { showSuccess } from "../utils/toast";
-import { philippineToday } from "../utils/contractExpiration";
+import {
+  getSuspensionEnd,
+  getSuspensionStart,
+  getSuspensionStatus,
+  isSuspensionRemoved,
+  suspensionStatusClass,
+} from "../utils/suspensionStatus";
 import "../styles/components/Suspension.css";
 import "../styles/components/ConfirmDialog.css";
 import "../styles/components/SecurityPasscodeField.css";
@@ -22,19 +28,8 @@ export default function Suspension({
    * ----------------------------------------------------
    */
 
-  const getStartDate = (item) =>
-    item?.start_date ||
-    item?.startDate ||
-    item?.from_date ||
-    item?.fromDate ||
-    "";
-
-  const getEndDate = (item) =>
-    item?.end_date ||
-    item?.endDate ||
-    item?.to_date ||
-    item?.toDate ||
-    "";
+  const getStartDate = getSuspensionStart;
+  const getEndDate = getSuspensionEnd;
 
   const getRemarks = (item) =>
     item?.remarks ||
@@ -44,7 +39,7 @@ export default function Suspension({
   // Soft-removed records: stamped by the backend when a suspension is
   // removed from the profile. They stay in the history ledger (struck
   // through) but are never treated as the current suspension.
-  const isRemoved = (item) => Boolean(item?.removed_at);
+  const isRemoved = isSuspensionRemoved;
 
   /*
    * ----------------------------------------------------
@@ -106,38 +101,11 @@ export default function Suspension({
     return dateB - dateA;
   });
 
-  /*
-   * ----------------------------------------------------
-   * STATUS
-   * ----------------------------------------------------
-   */
-
-  const getSuspensionStatus = (item) => {
-    if (isRemoved(item)) return "Removed";
-
-    const start = getStartDate(item);
-    const end = getEndDate(item);
-
-    if (!start) {
-      return "No Record";
-    }
-
-    if (!end) {
-      return "Ongoing";
-    }
-
-    const todayKey = philippineToday();
-
-    if (start > todayKey) {
-      return "Upcoming";
-    }
-
-    if (todayKey <= end) {
-      return "Ongoing";
-    }
-
-    return "Completed";
-  };
+  // Status is derived by the shared helper (utils/suspensionStatus) so this
+  // table and the Service Record table always agree on Upcoming / Ongoing /
+  // Completed / Removed. No backend field is assumed beyond removed_at +
+  // the start/end dates.
+  const statusFor = (item) => getSuspensionStatus(item);
 
   return (
     <div className="suspension-records-wrapper">
@@ -210,12 +178,25 @@ export default function Suspension({
                   const itemRemarks =
                     getRemarks(item);
 
-                  const status =
-                    getSuspensionStatus(item);
+                  const status = statusFor(item);
+
+                  // Only a live DB suspension row can be removed here: a
+                  // derived row belongs to the service history (no
+                  // suspension_id) and an already removed row is archived in
+                  // the ledger. Rendering the action for those would call the
+                  // API with an id that does not exist.
+                  const canDelete =
+                    Boolean(item.suspension_id) && !isRemoved(item);
+
+                  const rowKey = item.suspension_id
+                    ? `suspension-${item.suspension_id}`
+                    : item.service_record_id
+                      ? `service-record-${item.service_record_id}`
+                      : `row-${index}`;
 
                   return (
                     <tr
-                      key={item.id || item.suspension_id || index}
+                      key={rowKey}
                       className={isRemoved(item) ? "suspension-history-row-removed" : ""}
                     >
 
@@ -250,25 +231,38 @@ export default function Suspension({
 
                       <td>
                         <span
-                          className={`suspension-status suspension-status-${status
-                            .toLowerCase()
-                            .replace(/\s+/g, "-")}`}
+                          className={`suspension-status suspension-status-${suspensionStatusClass(
+                            status,
+                          )}`}
                         >
                           {status}
                         </span>
                       </td>
 
                       <td>
-                        <button
-                          type="button"
-                          className="suspension-history-delete-btn"
-                          onClick={() => openDeleteConfirmation(item)}
-                          disabled={deleting}
-                          title="Delete Suspension Record"
-                          aria-label={`Delete suspension record for ${item.start_date || ""}`}
-                        >
-                          <Trash2 size={15} />
-                        </button>
+                        {canDelete ? (
+                          <button
+                            type="button"
+                            className="suspension-history-delete-btn"
+                            onClick={() => openDeleteConfirmation(item)}
+                            disabled={deleting}
+                            title="Delete Suspension Record"
+                            aria-label={`Delete suspension record starting ${itemStartDate || "unknown date"}`}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        ) : (
+                          <span
+                            className="suspension-history-action-note"
+                            title={
+                              isRemoved(item)
+                                ? "Removed suspensions stay in the history ledger."
+                                : "This entry comes from the Service Record and is managed there."
+                            }
+                          >
+                            —
+                          </span>
+                        )}
                       </td>
 
                     </tr>

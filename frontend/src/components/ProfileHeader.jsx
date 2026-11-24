@@ -241,7 +241,9 @@ export default function ProfileHeader({
             <p className="profile-position">{employee?.position}</p>
 
             <div className="profile-meta">
-              <span>{employee?.plantillaNo}</span>
+              {/* Always the latest employee row's item number; a missing
+                  number gets the app's placeholder instead of an empty line. */}
+              <span>{employee?.plantillaNo || "—"}</span>
             </div>
           </div>
         </div>

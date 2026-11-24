@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import DatePicker from "./DatePicker";
 import SelectDropdown from "./SelectDropdown";
 import ConfirmDialog from "./ConfirmDialog";
+import AutoGrowTextarea from "./AutoGrowTextarea";
 import "../styles/components/Promote.css";
 
 const ACTIONS = [
@@ -95,7 +96,7 @@ export default function RemoveSuspensionForm({ employee, suspensionId, onClose, 
                 </div>
 
                 <div className="promote-grid">
-                  <div className="promote-field">
+                  <div className="promote-field remove-suspension-field">
                     <label>
                       Removal Date <span className="promote-required-mark">*</span>
                     </label>
@@ -113,13 +114,16 @@ export default function RemoveSuspensionForm({ employee, suspensionId, onClose, 
                     )}
                   </div>
 
-                  <div className="promote-field">
-                    <label>
-                      Action <span className="promote-required-mark">*</span>
-                    </label>
+                  <div className="promote-field remove-suspension-field">
+                    {/* SelectDropdown renders its own label, so the required
+                        mark is passed into it — one "Action *" label only. */}
                     <SelectDropdown
                       id="remove-suspension-action"
-                      label="Action"
+                      label={
+                        <>
+                          Action <span className="promote-required-mark">*</span>
+                        </>
+                      }
                       value={action}
                       options={ACTIONS}
                       onChange={(value) => {
@@ -135,7 +139,10 @@ export default function RemoveSuspensionForm({ employee, suspensionId, onClose, 
 
                   <div className="promote-field promote-full-width">
                     <label>Remarks</label>
-                    <textarea
+                    {/* Same auto-grow Remarks field as Add Suspension: grows
+                        vertically with the text, shrinks on deletion, never
+                        horizontally, and shows no manual resize handle. */}
+                    <AutoGrowTextarea
                       value={remarks}
                       onChange={(e) => {
                         markDirty();

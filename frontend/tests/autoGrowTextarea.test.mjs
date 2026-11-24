@@ -14,14 +14,16 @@ test("the shared textarea resets its height before measuring scrollHeight", () =
   assert.match(component, /useEffect\(\(\) => \{\s*resize\(\);/);
 });
 
-test("the shared textarea has no fixed height cap or internal scroll", () => {
-  assert.doesNotMatch(component, /maxHeight/);
-  assert.doesNotMatch(component, /overflowY/);
+test("the shared textarea caps growth and scrolls internally past the cap", () => {
+  assert.match(component, /maxHeight = \d+/);
+  assert.match(component, /Math\.min\(height, max\)/);
+  assert.match(component, /style\.overflowY\s*=\s*[^;]*"auto"/);
 });
 
 test("the shared textarea disables manual resize and wraps long text", () => {
   const styles = read("../src/styles/components/AutoGrowTextarea.css");
   assert.match(component, /AutoGrowTextarea\.css/);
+  assert.match(component, /resize: "none"/);
   for (const property of [
     "resize: none",
     "white-space: pre-wrap",

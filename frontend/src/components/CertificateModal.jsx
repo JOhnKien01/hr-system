@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Award, CalendarDays, X } from "lucide-react";
+import AutoGrowTextarea from "./AutoGrowTextarea";
 import {
   buildCOE,
   downloadCOE,
@@ -77,7 +78,6 @@ export default function CertificateModal({
   // create a duplicate history row.
   const submitLock = useRef(createSubmitLock()).current;
   const requestKey = useRef(createRequestKey("coe")).current;
-  const signatoryPositionRef = useRef(null);
 
   // Live preview: rebuild the PDF when the form changes (debounced, since
   // pdf-lib regenerates fast for this single-page template).
@@ -138,22 +138,6 @@ export default function CertificateModal({
     setValues((previous) => ({ ...previous, [key]: value }));
     setPreviewError("");
   };
-
-  // Long signatory titles wrap, so grow the field with its content instead of
-  // clipping it. Re-run on value changes and on resize, when wrapping shifts.
-  useEffect(() => {
-    const field = signatoryPositionRef.current;
-    if (!field) return;
-
-    const resize = () => {
-      field.style.height = "auto";
-      field.style.height = `${field.scrollHeight + field.offsetHeight - field.clientHeight}px`;
-    };
-
-    resize();
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, [values.signatoryPosition]);
 
   const selectPrefix = (prefix) => {
     setValues((previous) => ({ ...previous, namePrefix: prefix }));
@@ -345,12 +329,12 @@ export default function CertificateModal({
               <label htmlFor="coe-signatoryPosition">
                 Signatory Position / Title
               </label>
-              <textarea
+              <AutoGrowTextarea
                 id="coe-signatoryPosition"
-                ref={signatoryPositionRef}
                 className="signatory-position-input"
                 value={values.signatoryPosition}
                 onChange={handleChange("signatoryPosition")}
+                maxHeight={220}
               />
             </div>
           </form>
