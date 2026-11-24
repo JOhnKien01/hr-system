@@ -34,9 +34,6 @@ const UPPER_TEXT_FIELDS = new Set([
   // Add forms use camelCase; profile drafts and payloads use snake_case.
   "residentialAddress",
   "residential_address",
-  // Plantilla initial-appointment fields entered on the Add form.
-  "initialDesignation",
-  "officeEntityDivision",
 ]);
 
 export const isNameField = (name) => NAME_FIELDS.has(name);
