@@ -484,6 +484,31 @@ const SUSPENSION_FLAG_SQL = `(
     )
   )`;
 
+const SUSPENSION_WRITE_BLOCKED_ERROR =
+  'Service records cannot be added while this employee is under suspension. Update the suspension record first.';
+
+// Same rule as the Employees "suspended" filter, now on the write side: no
+// appointment, promotion or historical entry while the employee is suspended.
+// Deliberately not used by the suspension sync — that module owns the mirror
+// rows and must keep writing them for an active suspension.
+async function rejectSuspendedWrite(res, personnelId, connection = pool) {
+  const [rows] = await connection.query(
+    `SELECT 1 AS suspended
+       FROM personnel p
+       JOIN official_employment oe ON oe.personnel_id = p.personnel_id
+       ${currentServiceRecordJoin}
+       LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
+      WHERE p.personnel_id = ?
+        AND COALESCE(${SUSPENSION_FLAG_SQL}, 0) = 1
+      LIMIT 1`,
+    [personnelId]
+  );
+  if (!rows.length) return false;
+  log.warn('service_record_write_suspended', { employeeId: personnelId });
+  res.status(409).json({ error: SUSPENSION_WRITE_BLOCKED_ERROR });
+  return true;
+}
+
 // "Date Added" is the employee's origin appointment: the flagged original
 // appointment if present, else the earliest non-voided service record — the
 // same expression employeeQuery selects as origin_appointment.
@@ -2431,6 +2456,7 @@ exports.appendServiceRecord = async (req, res) => {
   const connection = await pool.getConnection();
   try {
     if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
+    if (await rejectSuspendedWrite(res, req.params.id, connection)) return;
     const b = req.body;
     const dateFrom = b.dateFrom && String(b.dateFrom).trim();
 
@@ -2795,6 +2821,7 @@ exports.addPreviousServiceRecord = async (req, res) => {
   let transactionStarted = false;
   try {
     if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
+    if (await rejectSuspendedWrite(res, req.params.id, connection)) return;
     const records = Array.isArray(req.body.records) ? req.body.records : [];
     log.debug('add_previous_records_start', {
       employeeId: req.params.id,
@@ -4425,11 +4452,10 @@ exports.updateSuspension = async (req, res) => {
 };
 
 // DELETE /employees/:id/suspensions/:suspensionId — permanently remove one
-// record. When the suspension's service-record entry was created by the sync
-// itself, that mirror row is removed too (stamped mirror_created=1) so no
-// unlinked reflection is left behind. Adopted historical entries
-// (mirror_created=0) are never touched — they belong to the service history.
-// One transaction: a failure leaves either both rows or none.
+// ALREADY-REMOVED history record. Live suspensions must go through the
+// soft-remove route so the event stays in history; this route is only for
+// cleaning up history rows. The soft-remove already unlinked/deleted any
+// service-record mirror, so no ledger row is touched here. One transaction.
 exports.deleteSuspension = async (req, res) => {
   const connection = await pool.getConnection();
   try {
@@ -4440,12 +4466,13 @@ exports.deleteSuspension = async (req, res) => {
          DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
          DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date,
          service_record_id, mirror_created
-       FROM personnel_suspension WHERE suspension_id = ? AND personnel_id = ?`,
+       FROM personnel_suspension
+       WHERE suspension_id = ? AND personnel_id = ? AND removed_at IS NOT NULL`,
       [req.params.suspensionId, req.params.id]
     );
     if (!beforeRows.length) {
       await connection.rollback();
-      return res.status(404).json({ error: 'Suspension record not found' });
+      return res.status(404).json({ error: 'Removed suspension history record not found' });
     }
     const removed = beforeRows[0];
     if (removed.mirror_created && removed.service_record_id) {
@@ -4465,7 +4492,7 @@ exports.deleteSuspension = async (req, res) => {
     logEmployeeEvent({
       personnelId: req.params.id,
       employeeName: suspensionEmployeeName(employee),
-      action: 'removed suspension record',
+      action: 'permanently deleted suspension history record',
       category: MODULES.employee,
       oldValue: `${removed.start_date} → ${removed.end_date || 'ongoing'}`,
       actor: resolveAuditActor(req.user),

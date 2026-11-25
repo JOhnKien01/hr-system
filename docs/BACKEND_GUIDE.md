@@ -1,3 +1,15 @@
+## Suspension history deletion (2026-11-25)
+
+- `DELETE /api/employees/:id/suspensions/:suspensionId` is the history-cleanup route for an **already-removed** suspension (`removed_at IS NOT NULL`); a live row gets 404 so the soft-remove flow (`POST .../:suspensionId/remove`) cannot be bypassed. It physically deletes only that `personnel_suspension` row and writes an audit event; the soft-remove already unlinked/deleted its service-record mirror. No schema change.
+- `PUT /api/employees/:id/suspensions/:suspensionId` still updates only live rows and syncs the same linked mirror. The frontend now offers Edit only while a suspension is active (Upcoming/Ongoing); Completed and Removed rows are read-only. Historical/archived employee profiles get no suspension actions.
+- Test: `backend/tests/suspensionSync.test.js` covers live-delete 404 plus delete-after-remove; the reason passed by the Suspension tab is a fixed string, never the confirmation passcode.
+
+## No Service Record creation while suspended (2026-11-25)
+
+- `POST /api/employees/:id/service-record` (promotion / step increment) and `POST /api/employees/:id/service-record/previous` (historical entries) now return **409 `{ error }`** with "Service records cannot be added while this employee is under suspension..." before any write. The guard reuses the Employees `suspension` filter rule: the effective current status name contains "suspend", **or** a non-removed `personnel_suspension` row covers today (`suspension_start <= CURDATE()` and no end or `suspension_end >= CURDATE()`). Upcoming and completed suspensions do not block writes; an open-ended (ongoing) suspension does.
+- Suspension sync (`createSuspension` / `updateSuspension`) deliberately does **not** use this guard: it owns the mirrored `service_record` row and must keep writing it for an active suspension. Corrections, voids and contract-service paths are unaffected — only the two creation endpoints above are blocked.
+- The existing Add Service Record form already renders the 409 `error` message; no frontend change was needed. Test: `backend/tests/serviceRecordSuspensionGuard.test.js` (allow / dated suspension / removed / status-name / ended / mirror still works).
+
 ## Plantilla registration is person + plantilla only (2026-11-19)
 
 - `POST /api/employees` creates the person via `createOneEmployee()` and, for Official hires, assigns the selected plantilla item. There is no `registrationType` discriminator, employee search, appointment payload or `historicalRecords` payload. Stale fields from older clients are ignored, not written. Personal fields and `plantillaId` remain required for Official hires; `step` stays optional and defaults to Step 1. Success returns 201 `{ message, personnelId }` and publishes `employee.created`.

@@ -299,21 +299,6 @@
     width: 10%;
 }
 
-/* Status column: appointment status plus, for a suspension-mirrored entry,
-   the suspension's own status pill (same pill as the Suspension tab). */
-.service-status-cell {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-
-    min-width: 0;
-}
-
-.service-status-cell .service-suspension-status {
-    max-width: 100%;
-}
-
 .service-col-salary {
     width: 9%;
 }
@@ -401,6 +386,24 @@
     border-radius: 999px;
     background: var(--primary-light);
     color: var(--primary-color);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+}
+
+/* Promotion marker in the Date/Cause column: applies to the row created by
+   the Promote form and to rows closed by a promotion. */
+.service-promotion-remark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border: 1px solid var(--success-color);
+    border-radius: 999px;
+    background: var(--success-bg);
+    color: var(--success-color);
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.2px;
@@ -867,6 +870,58 @@
 
 .empty-service-message {
     width: 100%;
+}
+
+
+/* ==========================================
+   DEDICATED SUSPENSION ROW
+
+   A suspension is shown in its own row instead of being merged into an
+   appointment. The cell layout stays identical to the service rows above so
+   From, To, W/O Pay (duration) and Date/Cause keep their columns. The red
+   SUSPENDED badge belongs to Date/Cause, never to the appointment Status cell.
+========================================== */
+
+.service-table tbody tr.service-suspension-row {
+    background: color-mix(in srgb, var(--danger-color) 7%, var(--bg-secondary));
+}
+
+.service-table tbody tr.service-suspension-row:hover {
+    background: color-mix(in srgb, var(--danger-color) 10%, var(--bg-secondary));
+}
+
+.service-table tbody tr.service-suspension-row td {
+    border-top: 1px solid var(--danger-color);
+}
+
+.service-suspension-cause-content {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.service-suspension-reason {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.service-suspended-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    padding: 3px 10px;
+    border: 1px solid var(--danger-color);
+    border-radius: 999px;
+    background: var(--danger-bg);
+    color: var(--danger-color);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 
