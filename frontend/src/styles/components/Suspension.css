@@ -120,9 +120,16 @@
 
 
 /* =========================
-   DELETE BUTTON
+   ROW ACTIONS
    ========================= */
 
+.suspension-history-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.suspension-history-edit-btn,
 .suspension-history-delete-btn {
     display: inline-flex;
     align-items: center;
@@ -146,10 +153,22 @@
         color 0.15s ease;
 }
 
-.suspension-history-table tbody tr:hover .suspension-history-delete-btn {
+.suspension-history-edit-btn {
+    color: var(--primary-color);
+}
+
+.suspension-history-table tbody tr:hover .suspension-history-edit-btn,
+.suspension-history-table tbody tr:hover .suspension-history-delete-btn,
+.suspension-history-edit-btn:focus-visible,
+.suspension-history-delete-btn:focus-visible {
     opacity: 1;
     visibility: visible;
     transform: scale(1);
+}
+
+.suspension-history-edit-btn:hover {
+    background: var(--bg-tertiary);
+    color: var(--primary-color);
 }
 
 .suspension-history-delete-btn:hover {
@@ -157,6 +176,7 @@
     color: var(--danger-color);
 }
 
+.suspension-history-edit-btn:active,
 .suspension-history-delete-btn:active {
     transform: scale(0.92);
 }

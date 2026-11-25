@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Flag, Ellipsis, Lock, Pencil, ScrollText, Trash2, X } from "lucide-react";
+import { Check, Flag, Ellipsis, Lock, Pencil, ScrollText, Trash2, TrendingUp, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import "../styles/pages/Employees.css";
 import "../styles/components/Suspension.css";
-import { suspensionStatusClass } from "../utils/suspensionStatus";
+import {
+  formatSuspensionDuration,
+  getSuspensionEnd,
+  getSuspensionStart,
+  getSuspensionStatus,
+  isSuspensionRemoved,
+} from "../utils/suspensionStatus";
 import { getDropdownOptions, removeServiceRecordSeparation, updateServiceRecord, voidServiceRecord } from "../api/employeeApi";
 import { formatDisplayDate } from "../utils/date";
 import { showError, showSuccess, showWarning } from "../utils/toast";
@@ -65,6 +71,10 @@ export default function ServiceRecordTable({
   // Only suspension-linked entries read it, so an appointment status is never
   // relabelled and the suspension's own state stays visible after it ends.
   suspensionStatusByRecordId = {},
+  // Full suspension history (GET /suspensions). Each row becomes its own
+  // dedicated Service Record row; the page hides the linked mirror row so a
+  // suspension is never shown twice or as an appointment.
+  suspensionRecords = [],
   // Called after the end-of-service details are changed or removed, so the
   // page can re-read them (the row is not an appointment record).
   onSeparationChanged,
@@ -109,6 +119,11 @@ export default function ServiceRecordTable({
   // personnel_suspension.suspension_id on mirrored service-record rows.
   const isSuspensionManaged = (record) => Boolean(Number(record?.suspension_id));
   const isOriginalAppointment = (record) => Number(record?.is_original_appointment) > 0;
+  // The promotion write stores the action type on the NEW row; that row has no
+  // separation_cause (the cause belongs to the row it closed), so its Date/Cause
+  // must read as a promotion instead of the generic empty placeholder.
+  const isPromotionRecord = (record) =>
+    String(record?.personnel_action_type || "").toUpperCase() === "PROMOTION";
 
   useEffect(() => {
     let cancelled = false;
@@ -179,6 +194,18 @@ export default function ServiceRecordTable({
       previous?.separation
         ? null
         : { separation: true, right: Math.max(8, window.innerWidth - rect.right), y: rect.bottom + 4 }
+    );
+  };
+
+  // Dedicated suspension rows reuse the same popup, but only offer the route
+  // to the tab that owns edits/deletes for that specific suspension.
+  const openSuspensionActionMenu = (event, item) => {
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    setContextMenu((previous) =>
+      previous?.suspension
+        ? null
+        : { suspension: item, right: Math.max(8, window.innerWidth - rect.right), y: rect.bottom + 4 }
     );
   };
 
@@ -453,7 +480,23 @@ export default function ServiceRecordTable({
         </span>
       );
     }
-    return renderValue(record.separation_cause);
+    const cause = String(record.separation_cause || "").trim();
+    if (
+      cause.toLowerCase() === "promotion" ||
+      (!record.date_to && isPromotionRecord(record))
+    ) {
+      const effectiveDate = formatDisplayDate(record.date_from);
+      return (
+        <span
+          className="service-promotion-remark"
+          title={effectiveDate ? `Promotion effective ${effectiveDate}` : "Promotion"}
+        >
+          <TrendingUp size={12} fill="currentColor" />
+          Promotion
+        </span>
+      );
+    }
+    return renderValue(cause);
   };
 
   const formatSalary = (value) => {
@@ -467,6 +510,107 @@ export default function ServiceRecordTable({
       </span>
     );
   };
+
+  // Suspensions stay in ledger order (oldest first) even though the API
+  // returns history newest first. They are merged into the appointment list by
+  // start date, so a record added after a suspension lands below its row.
+  // Removed suspensions are soft-removed from the ledger by the backend too,
+  // so they belong to the Suspension tab's history only — not here. Undated
+  // rows go last.
+  const suspensionRows = suspensionRecords
+    .filter((item) => !isSuspensionRemoved(item))
+    .sort((a, b) => {
+      const fromA = getSuspensionStart(a) || "";
+      const fromB = getSuspensionStart(b) || "";
+      if (fromA !== fromB) return fromA < fromB ? -1 : 1;
+      return (Number(a?.suspension_id) || 0) - (Number(b?.suspension_id) || 0);
+    });
+
+  const renderSuspensionRow = (item, index, number) => {
+    const start = getSuspensionStart(item);
+    const end = getSuspensionEnd(item);
+    const cause = String(
+      item?.remarks || item?.cause_text || item?.designation_text || "",
+    ).trim();
+    const duration =
+      item?.leave_without_pay || formatSuspensionDuration(start, end);
+    const detailStatus =
+      (item?.service_record_id
+        ? suspensionStatusByRecordId[String(item.service_record_id)]
+        : null) || getSuspensionStatus(item);
+    const rowKey = item?.suspension_id
+      ? `suspension-${item.suspension_id}`
+      : `service-record-${item?.service_record_id || `${start}-${index}`}`;
+
+    return (
+      <tr key={rowKey} className="service-suspension-row">
+        <td className="service-select-cell">
+          <div className="service-select-wrap">
+            <span className="service-row-number">{number}</span>
+          </div>
+        </td>
+        <td className="service-suspension-from">{formatDate(start)}</td>
+        <td className="service-suspension-to">{formatDate(end)}</td>
+        <td />
+        <td />
+        <td />
+        <td />
+        <td title="Duration">{renderValue(duration)}</td>
+        <td className="service-suspension-cause">
+          <div className="service-suspension-cause-content">
+            <span
+              className="service-suspension-status service-suspended-badge"
+              title={`Suspension record (${detailStatus})`}
+            >
+              SUSPENDED
+            </span>
+            <span className="service-suspension-reason">
+              {cause || <NotSpecified>Not Specified</NotSpecified>}
+            </span>
+          </div>
+        </td>
+        <td className="service-record-actions">
+          {readOnly ? null : (
+            <div className="service-row-actions">
+              <span
+                className="service-lock-badge"
+                title="Managed by Suspension Records"
+              >
+                <Lock size={13} />
+              </span>
+              <button
+                type="button"
+                className="service-action-menu"
+                onClick={(event) => openSuspensionActionMenu(event, item)}
+                title="Suspension record actions"
+                aria-label="Suspension record actions"
+                aria-haspopup="menu"
+                aria-expanded={Boolean(
+                  contextMenu && contextMenu.suspension === item,
+                )}
+              >
+                <Ellipsis size={16} />
+              </button>
+            </div>
+          )}
+        </td>
+      </tr>
+    );
+  };
+
+  // Count suspensions already due at each appointment's From date. Backend
+  // records are date-ordered, so the delta between consecutive counts is the
+  // batch to insert before that appointment; the rest stay at the end.
+  const suspensionStarts = suspensionRows.map(
+    (item) => getSuspensionStart(item) || "9999-12-31",
+  );
+  const suspensionCountsBeforeRecords = records.map((record) => {
+    const recordStart = toDateValue(record.date_from) || "9999-12-31";
+    return suspensionStarts.filter((start) => start <= recordStart).length;
+  });
+  const trailingSuspensionCount = records.length
+    ? suspensionCountsBeforeRecords[records.length - 1]
+    : 0;
 
   return (
     <>
@@ -585,9 +729,6 @@ export default function ServiceRecordTable({
               const isProtected =
                 record.service_record_id === protectedRecordId;
               const isManaged = isSuspensionManaged(record);
-              const suspensionStatus = isManaged
-                ? suspensionStatusByRecordId[String(record.service_record_id)]
-                : "";
               const statusOptions = (dropdowns?.employmentStatuses || []).map(
                 (s) => ({
                   value: s.employment_status_id,
@@ -595,7 +736,26 @@ export default function ServiceRecordTable({
                 }),
               );
 
-              return (
+              // Emit suspensions whose From date is not after this record's
+              // From date, so later appointments appear below the suspension.
+              const dueCount = suspensionCountsBeforeRecords[recordIndex];
+              const previousCount =
+                recordIndex === 0
+                  ? 0
+                  : Math.min(suspensionCountsBeforeRecords[recordIndex - 1], dueCount);
+              const insertedSuspensions = suspensionRows
+                .slice(previousCount, dueCount)
+                .map((item, offset) =>
+                  renderSuspensionRow(
+                    item,
+                    previousCount + offset,
+                    recordIndex + previousCount + offset + 1,
+                  ),
+                );
+              const recordNumber = recordIndex + dueCount + 1;
+
+              return [
+                ...insertedSuspensions,
                 <tr
                   key={record.service_record_id}
                   className={isEditing ? "service-record-editing" : undefined}
@@ -605,7 +765,7 @@ export default function ServiceRecordTable({
                     <>
                       <td className="service-select-cell">
                         <span className="service-row-number">
-                          {recordIndex + 1}
+                          {recordNumber}
                         </span>
                       </td>
                       <td>
@@ -781,28 +941,14 @@ export default function ServiceRecordTable({
                             ) && <CheckboxCheckIcon />}
                           </span>
                           <span className="service-row-number">
-                            {recordIndex + 1}
+                            {recordNumber}
                           </span>
                         </div>
                       </td>
                       <td>{formatDate(record.date_from)}</td>
                       <td>{formatDateTo(record)}</td>
                       <td>{renderValue(record.designation)}</td>
-                      <td>
-                        <div className="service-status-cell">
-                          <span>{renderValue(record.status)}</span>
-                          {suspensionStatus ? (
-                            <span
-                              className={`service-suspension-status suspension-status suspension-status-${suspensionStatusClass(
-                                suspensionStatus,
-                              )}`}
-                              title={`This entry mirrors a suspension that is ${suspensionStatus}. Manage it from Suspension Records.`}
-                            >
-                              {suspensionStatus}
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
+                      <td>{renderValue(record.status)}</td>
                       <td>{formatSalary(record.salary)}</td>
                       <td>{renderValue(record.station)}</td>
                       <td>{renderValue(record.leave_without_pay)}</td>
@@ -868,9 +1014,19 @@ export default function ServiceRecordTable({
                       </div>
                     )}
                   </td>
-                </tr>
-              );
+                </tr>,
+              ];
             })}
+
+            {/* Suspensions without a later appointment stay at the end of the
+                ledger, still before the concluding separation row. */}
+            {suspensionRows.slice(trailingSuspensionCount).map((item, offset) =>
+              renderSuspensionRow(
+                item,
+                trailingSuspensionCount + offset,
+                records.length + trailingSuspensionCount + offset + 1,
+              ),
+            )}
 
             {/* End-of-service information: the concluding entry of the
                 Service Record. It is a table row (not an appointment) and
@@ -970,7 +1126,20 @@ export default function ServiceRecordTable({
             onClick={(event) => event.stopPropagation()}
             onContextMenu={(event) => event.preventDefault()}
           >
-            {contextMenu.separation ? (
+            {contextMenu.suspension ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setManagedTarget(contextMenu.suspension);
+                  setContextMenu(null);
+                }}
+              >
+                <span className="context-menu-icon">
+                  <Lock size={15} />
+                </span>
+                <span>Manage in Suspension Records</span>
+              </button>
+            ) : contextMenu.separation ? (
               <>
                 <button
                   type="button"
@@ -1160,7 +1329,8 @@ export default function ServiceRecordTable({
       <ConfirmDialog
         open={Boolean(managedTarget)}
         title="Suspension Record Managed Separately"
-        message="This Service Record entry is linked to an existing suspension. To modify or remove this entry, go to Suspension Records and update the corresponding suspension."
+        subject={managedTarget ? String(getSuspensionStart(managedTarget) || "Suspension record") : undefined}
+        message="This row is owned by the Suspension Records tab. To modify or remove it, go there and update that suspension only."
         confirmLabel="Go to Suspension Records"
         cancelLabel="Cancel"
         danger={false}

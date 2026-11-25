@@ -19,6 +19,7 @@ const {
   createSuspension,
   updateSuspension,
   removeSuspension,
+  deleteSuspension,
   getSuspensions,
   getServiceRecordHistory,
   updateServiceRecord,
@@ -337,6 +338,38 @@ async function test(name, fn) {
       );
       assert.strictEqual(after.length, 1, 'the Original Appointment still exists');
       assert.ok(Number(after[0].is_original_appointment), 'it is still flagged as the Original Appointment');
+    });
+
+    // ── 15. history cleanup: live rows protected, removed rows deletable ──
+    await test('DELETE only removes an already-removed suspension history row', async () => {
+      const created = await call(createSuspension, params(), body({
+        suspension_start: '2025-03-02', suspension_end: '2025-03-03', remarks: 'History cleanup',
+      }));
+      assert.strictEqual(created.statusCode, 201, `got ${created.statusCode}: ${JSON.stringify(created.body)}`);
+      const row = (await getSuspensionRows()).find((r) => r.start_date === '2025-03-02');
+      assert.ok(row, 'the suspension was created');
+
+      const liveDelete = await call(
+        deleteSuspension,
+        { id: String(personnelId), suspensionId: String(row.suspension_id) },
+        {}
+      );
+      assert.strictEqual(liveDelete.statusCode, 404, 'a live suspension cannot bypass soft-remove');
+      assert.ok((await getSuspensionRows()).some((r) => r.suspension_id === row.suspension_id));
+
+      const softRemoved = await call(
+        removeSuspension,
+        { id: String(personnelId), suspensionId: String(row.suspension_id) },
+        { reason: 'Lifted early' }
+      );
+      assert.strictEqual(softRemoved.statusCode, 200, `got ${softRemoved.statusCode}`);
+      const historicalDelete = await call(
+        deleteSuspension,
+        { id: String(personnelId), suspensionId: String(row.suspension_id) },
+        {}
+      );
+      assert.strictEqual(historicalDelete.statusCode, 200, `got ${historicalDelete.statusCode}: ${JSON.stringify(historicalDelete.body)}`);
+      assert.ok(!(await getSuspensionRows()).some((r) => r.suspension_id === row.suspension_id), 'history row is gone');
     });
 
     console.log(`\n${passed} tests passed`);

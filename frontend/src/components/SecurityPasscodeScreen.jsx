@@ -624,7 +624,17 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
 
           <AccountIdentity />
 
-          <form className="security-passcode-unlock-form" onSubmit={handleSubmit} noValidate>
+          <div
+            className="security-passcode-unlock-form"
+            onKeyDown={(event) => {
+              // No nested <form>: keep Enter-to-unlock without letting an
+              // ancestor form (or a stale HMR tree) own this submit.
+              if (event.key === "Enter" && event.target.tagName === "INPUT") {
+                event.preventDefault();
+                handleSubmit(event);
+              }
+            }}
+          >
           {passcodeType === "pin" ? (
             <PinInput
               id="unlock-security-passcode"
@@ -657,7 +667,7 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
             />
           )}
 
-          <button type="submit" className="security-passcode-primary" disabled={checking || !value || locked}>
+          <button type="button" className="security-passcode-primary" onClick={handleSubmit} disabled={checking || !value || locked}>
             {checking ? (
               <>
                 <Loader size={16} className="security-passcode-spin" aria-hidden="true" />
@@ -696,7 +706,7 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
               {remainingAttempts} {remainingAttempts === 1 ? "attempt" : "attempts"} remaining before a temporary lockout.
             </p>
           )}
-          </form>
+          </div>
 
           <button
             type="button"

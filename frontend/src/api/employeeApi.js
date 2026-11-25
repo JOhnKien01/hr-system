@@ -344,6 +344,18 @@ export async function removeSuspension(employeeId, suspensionId, reason = "") {
   return response.json();
 }
 
+// DELETE /employees/:id/suspensions/:suspensionId — permanently delete one
+// already-removed suspension history record. Live suspensions must use the
+// soft-remove endpoint above so they stay in history.
+export async function deleteSuspension(employeeId, suspensionId) {
+  const response = await apiFetch(
+    `${API_URL}/employees/${employeeId}/suspensions/${suspensionId}`,
+    { credentials: "include", method: "DELETE" },
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 // POST /employees/:id/service-record/:srId/void — void one service record
 // entry. Records are never physically deleted; the reason and before/after
 // values are kept in the service_record_audit trail.

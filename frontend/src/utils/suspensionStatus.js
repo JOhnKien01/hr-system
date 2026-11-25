@@ -56,6 +56,17 @@ export function getSuspensionStatus(row, todayKey = philippineToday()) {
   return SUSPENSION_STATUS.COMPLETED;
 }
 
+// Same inclusive day count and wording the backend writes to the mirror's
+// W/O Pay column, so a suspension row cannot disagree with its service record.
+export function formatSuspensionDuration(start, end) {
+  if (!start || !end) return "";
+  const [sy, sm, sd] = String(start).slice(0, 10).split("-").map(Number);
+  const [ey, em, ed] = String(end).slice(0, 10).split("-").map(Number);
+  if (![sy, sm, sd, ey, em, ed].every(Number.isFinite)) return "";
+  const days = Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86400000) + 1;
+  return days > 0 ? `${days} day${days === 1 ? "" : "s"}` : "";
+}
+
 // CSS modifier suffix, e.g. "No Record" -> "no-record".
 export function suspensionStatusClass(status) {
   return String(status || "")

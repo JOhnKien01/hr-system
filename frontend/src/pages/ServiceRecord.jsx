@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Helmet } from "react-helmet-async";
 import { Plus } from "lucide-react";
 
@@ -38,12 +38,28 @@ export default function ServiceRecord({
   // suspension is Upcoming / Ongoing / Completed from the same data the
   // Suspension tab reads. A failure here never blocks the record table.
   const [suspensionStatuses, setSuspensionStatuses] = useState({});
+  // Full suspension history — each row gets its own dedicated table row, and
+  // its service_record_id hides the backend's mirrored copy from the list of
+  // appointments below.
+  const [suspensionRecords, setSuspensionRecords] = useState([]);
+
+  // The visibility poll and realtime reconnects re-run this loader with the
+  // same id. Revalidate in the background: keep the rows (and the table's
+  // local edit/selection state) on screen; only a new employee clears them.
+  const requestedEmployeeIdRef = useRef(null);
+  const suspensionEmployeeIdRef = useRef(null);
 
   const loadRecords = useCallback(async (id) => {
-    setLoading(true);
+    const firstLoad = requestedEmployeeIdRef.current !== id;
+    if (firstLoad) {
+      requestedEmployeeIdRef.current = id;
+      setRecords([]);
+      setLoading(true);
+    }
     setError(null);
     try {
       const data = await getServiceRecordHistory(id);
+      if (requestedEmployeeIdRef.current !== id) return; // employee changed mid-fetch
       const rows = Array.isArray(data) ? data : [];
       // Defensive de-duplication by the stable service_record_id: the table
       // never shows/appends the same entry twice, while multiple legitimate
@@ -59,9 +75,11 @@ export default function ServiceRecord({
         }),
       );
     } catch (err) {
-      setError(err.message);
+      if (requestedEmployeeIdRef.current !== id) return;
+      // A failed background refresh keeps the last known rows on screen.
+      if (firstLoad) setError(err.message);
     } finally {
-      setLoading(false);
+      if (firstLoad && requestedEmployeeIdRef.current === id) setLoading(false);
     }
   }, []);
 
@@ -75,14 +93,24 @@ export default function ServiceRecord({
     }
   }, []);
 
-  // Supplementary fetch: the Service Record status pill for suspension-linked
-  // entries. Keyed by the backend's service_record_id link, never by names or
-  // dates; a missing row simply means no pill.
+  // Supplementary fetch: the full suspension history drives the dedicated
+  // rows and the status keyed by the backend's service_record_id link. Only a
+  // change of employee clears them, so refreshKey revalidates without flicker.
   const loadSuspensionStatuses = useCallback(async (id) => {
+    const firstLoad = suspensionEmployeeIdRef.current !== id;
+    if (firstLoad) {
+      suspensionEmployeeIdRef.current = id;
+      setSuspensionRecords([]);
+      setSuspensionStatuses({});
+    }
     try {
       const rows = await getSuspensions(id);
+      if (suspensionEmployeeIdRef.current !== id) return;
+      setSuspensionRecords(Array.isArray(rows) ? rows : []);
       setSuspensionStatuses(suspensionStatusByServiceRecord(rows));
     } catch {
+      if (suspensionEmployeeIdRef.current !== id) return;
+      setSuspensionRecords([]);
       setSuspensionStatuses({});
     }
   }, []);
@@ -136,6 +164,21 @@ export default function ServiceRecord({
 
   const separationDisplay = buildSeparationDetails(separation);
 
+  // A suspension mirror is a service_record row, but it is not an appointment:
+  // show it only as its dedicated suspension row. The Original Appointment is
+  // never hidden, even if a legacy suspension was linked to it.
+  const suspensionRecordIds = new Set(
+    suspensionRecords
+      .map((item) => item?.service_record_id)
+      .filter((id) => id !== null && id !== undefined)
+      .map(String),
+  );
+  const appointmentRecords = records.filter(
+    (record) =>
+      Number(record.is_original_appointment) > 0 ||
+      !suspensionRecordIds.has(String(record.service_record_id)),
+  );
+
   return (
     <>
       <Helmet>
@@ -163,7 +206,7 @@ export default function ServiceRecord({
             )}
           </div>
 
-          {loading ? (
+          {loading && records.length === 0 ? (
             <LoadStateMessage
               variant="loading"
               title="Loading service records..."
@@ -176,9 +219,10 @@ export default function ServiceRecord({
             />
           ) : (
             <ServiceRecordTable
-              records={records}
+              records={appointmentRecords}
               employeeId={employeeId}
               separationDetails={separationDisplay}
+              suspensionRecords={suspensionRecords}
               suspensionStatusByRecordId={suspensionStatuses}
               onSeparationChanged={() => loadSeparation(employeeId)}
               onUpdated={handleRecordsUpdated}
@@ -203,7 +247,7 @@ export default function ServiceRecord({
             loadSeparation(employeeId);
           }}
           onSubmit={handlePreviousServiceSubmit}
-          hasExistingOriginal={records.some((record) => Number(record.is_original_appointment))}
+          hasExistingOriginal={appointmentRecords.some((record) => Number(record.is_original_appointment))}
         />
       )}
     </>

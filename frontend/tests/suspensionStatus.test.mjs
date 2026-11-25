@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  formatSuspensionDuration,
   getSuspensionStatus,
   suspensionStatusByServiceRecord,
   suspensionStatusClass,
@@ -56,6 +57,15 @@ test("only a passed end date makes the suspension Completed", () => {
     getSuspensionStatus({ start_date: "2026-10-01", end_date: "2026-11-20" }, TODAY),
     "Completed",
   );
+});
+
+test("suspension duration matches the mirror's inclusive W/O Pay day count", () => {
+  assert.equal(formatSuspensionDuration("2026-11-01", "2026-11-05"), "5 days");
+  assert.equal(formatSuspensionDuration("2026-11-01", "2026-11-01"), "1 day");
+  assert.equal(formatSuspensionDuration("2026-02-01", "2026-03-02"), "30 days");
+  assert.equal(formatSuspensionDuration("2026-01-01", "2026-03-10"), "69 days");
+  assert.equal(formatSuspensionDuration("2026-11-01", null), "");
+  assert.equal(formatSuspensionDuration("2026-11-10", "2026-11-01"), "");
 });
 
 test("status classes are kebab-cased slugs", () => {
