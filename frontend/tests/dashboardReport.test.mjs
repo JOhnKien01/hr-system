@@ -27,6 +27,7 @@ import {
   vacancyCode,
 } from "../src/utils/dashboardReport.js";
 import { buildRetirementRows } from "../src/utils/retirement.js";
+import { summarizePlantillaItems } from "../src/utils/organizationalUnits.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // The official letterhead the report is drawn on.
@@ -88,6 +89,7 @@ const STATE = {
       employee_id: "E-1",
       full_name: "Juan Dela Cruz",
       position_title: "Administrative Officer I",
+      salary_grade: "11",
       plantilla_item_no: "OSEC-DOTrB-123-456-2024",
       employment_status_name: "Permanent",
       place_name: "Regional Office",
@@ -96,6 +98,7 @@ const STATE = {
       employee_id: "E-2",
       full_name: "Maria Santos",
       position_title: "Clerk III",
+      salary_grade: 6,
       plantilla_item_no: "OSEC-DOTrB-124-457-2024",
       employment_status_name: "Permanent",
       place_name: "LTO Benguet District Office",
@@ -215,7 +218,8 @@ const NOW = new Date(2026, 9, 23, 14, 5);
 
 const block = (report, kind, title) =>
   report.blocks.find(
-    (item) => item.kind === kind && (!title || item.title === title),
+    (item) =>
+      (!kind || item.kind === kind) && (!title || item.title === title),
   );
 
 const sectionFor = (key) =>
@@ -262,12 +266,12 @@ async function documentText(blob) {
 test("the report carries the dashboard's own figures", () => {
   const report = buildOverviewReport(STATE, { now: NOW });
 
-  assert.equal(report.title, "HUMAN RESOURCE OVERVIEW");
+  assert.equal(report.title, "HUMAN RESOURCE DASHBOARD");
 
   // The headline first — the letterhead above it carries the agency.
   assert.deepEqual(report.blocks[0], {
     kind: "title",
-    text: "HUMAN RESOURCE OVERVIEW",
+    text: "HUMAN RESOURCE DASHBOARD",
     note: "Generated: October 23, 2026 at 2:05 PM",
   });
 
@@ -277,8 +281,8 @@ test("the report carries the dashboard's own figures", () => {
     cards.items.map((item) => [item.label, item.value]),
     [
       ["Total Official Employees", 48],
-      ["Permanent Employees", 40],
-      ["Contract of Service / Job Order Employees", 8],
+      ["Plantilla Employees", 40],
+      ["Contract of Service/Job Order Employees", 8],
       ["Vacant Plantilla Positions", 5],
       ["Promotions This Year", 3],
     ],
@@ -288,11 +292,11 @@ test("the report carries the dashboard's own figures", () => {
   // also carries the detail lists; their order is asserted separately.)
   const summaryTitles = [
     "Employee Status",
-    "Recent Promotions",
-    "October Birthdays",
     "Permanent Employee Population",
     "Contract of Service / Job Order Population",
     "Contract of Service / Job Order Summary",
+    "Recent Promotions",
+    "October Birthdays",
     "Retirement Monitoring",
   ];
   assert.deepEqual(
@@ -554,7 +558,7 @@ test("the default adds current month and upcoming birthday headings", () => {
   assert.deepEqual(
     report.blocks.map((item) => [item.kind, item.title || item.text || null]),
     [
-      ["title", "HUMAN RESOURCE OVERVIEW"],
+      ["title", "HUMAN RESOURCE DASHBOARD"],
       ["heading", "Current Month"],
       ["table", "October Birthdays"],
       ["heading", "Upcoming Birthday"],
@@ -695,7 +699,7 @@ test("the PDF is the official letterhead, A4 portrait, with every section", asyn
   }
 
   for (const heading of [
-    "HUMAN RESOURCE OVERVIEW",
+    "HUMAN RESOURCE DASHBOARD",
     "EMPLOYEE STATUS",
     "RECENT PROMOTIONS",
     "OCTOBER BIRTHDAYS",
@@ -780,12 +784,13 @@ test("the checklist is a tree of the dashboard's own categories", () => {
     OVERVIEW_SECTIONS.map((item) => item.label),
     [
       "Employee Summary Statistics",
+      "Organizational Overview",
       "Employee Status",
-      "Recent Promotions",
-      "Upcoming Birthdays",
       "Permanent Employee Population by Sex",
       "Contract of Service / Job Order Employees",
       "Vacant Positions",
+      "Recent Promotions",
+      "Upcoming Birthdays",
       "Retirement Monitoring",
     ],
   );
@@ -795,8 +800,7 @@ test("the checklist is a tree of the dashboard's own categories", () => {
     sectionFor("summary").children.map((child) => child.label),
     [
       "Summary statistic cards",
-      "Employee names by employment category",
-      "Permanent employee list",
+      "Plantilla Employee List",
       "Contract of Service employee list",
       "Job Order employee list",
     ],
@@ -851,6 +855,59 @@ test("the checklist is a tree of the dashboard's own categories", () => {
   assert.deepEqual(DEFAULT_OVERVIEW_SECTIONS, OVERVIEW_SECTION_KEYS);
 });
 
+test("the PDF prints sections in the export panel's HR reporting order", () => {
+  const report = buildOverviewReport(
+    {
+      ...STATE,
+      organizational: ORG_VIEW,
+      levelUnitCode: "LTO",
+    },
+    {
+      now: NOW,
+      sections: [
+        "summary.cards",
+        "organizational",
+        "status.chart",
+        "population",
+        "cosJo.population",
+        "cosJo.summary",
+        "vacancies.total",
+        "promotions.total",
+        "promotions.names",
+        "birthdays",
+        "retirement",
+      ],
+    },
+  );
+
+  assert.deepEqual(
+    report.blocks
+      .map((item) => item.title || item.text || item.kind)
+      .filter((name) => name !== "stats"),
+    [
+      "HUMAN RESOURCE DASHBOARD",
+      "Organizational Overview",
+      "Plantilla Item Counts",
+      "Organizational Units List",
+      "Breakdown by Position Level",
+      "Distribution by Position Level",
+      "Plantilla Items (LTO)",
+      "Employee Status",
+      "Permanent Employee Population",
+      "Contract of Service / Job Order Population",
+      "Contract of Service / Job Order Summary",
+      "Vacant Positions",
+      "Promotion Summary",
+      "Recent Promotions",
+      "Current Month",
+      "October Birthdays",
+      "Upcoming Birthday",
+      "November Birthdays",
+      "Retirement Monitoring",
+    ],
+  );
+});
+
 test("a section checkbox is all, some or none of its nested options", () => {
   const summary = sectionFor("summary");
 
@@ -861,7 +918,7 @@ test("a section checkbox is all, some or none of its nested options", () => {
   const some = toggleOptionSelection("summary.cards", DEFAULT_OVERVIEW_SECTIONS);
   assert.equal(sectionSelectionState(summary, some), "some");
   assert.ok(!some.includes("summary.cards"));
-  assert.ok(some.includes("summary.names"));
+  assert.ok(some.includes("summary.permanent"));
 
   // Clicking the parent while partial selects every child again.
   const all = toggleSectionSelection(summary, some);
@@ -922,14 +979,14 @@ test("every top-level category still prints its original report", () => {
   // The stat cards keep their totals, whatever the detail options are.
   const summary = buildOverviewReport(STATE, {
     now: NOW,
-    sections: ["summary.cards", "summary.names"],
+    sections: ["summary.cards"],
   });
   assert.deepEqual(
     summary.blocks[1].items.map((item) => [item.label, item.value]),
     [
       ["Total Official Employees", 48],
-      ["Permanent Employees", 40],
-      ["Contract of Service / Job Order Employees", 8],
+      ["Plantilla Employees", 40],
+      ["Contract of Service/Job Order Employees", 8],
       ["Vacant Plantilla Positions", 5],
       ["Promotions This Year", 3],
     ],
@@ -939,15 +996,13 @@ test("every top-level category still prints its original report", () => {
   assert.deepEqual(
     titlesFor([
       "summary.cards",
-      "summary.names",
       "summary.permanent",
       "summary.cos",
       "summary.jo",
     ]),
     [
       "stats",
-      "Employee Names by Employment Category",
-      "Permanent Employees",
+      "Plantilla Employees",
       "Contract of Service Employees",
       "Job Order Employees",
     ],
@@ -970,9 +1025,8 @@ test("a new export starts with every option selected", () => {
     "Contract of Service / Job Order Population",
     "Contract of Service / Job Order Summary",
     "Retirement Monitoring",
-    "Employee Names by Employment Category",
     "Employee Names by Status",
-    "Permanent Employees",
+    "Plantilla Employees",
     "Contract of Service Employees",
     "Job Order Employees",
     "COS / JO Employee Names",
@@ -991,29 +1045,33 @@ test("a new export starts with every option selected", () => {
   );
 });
 
-test("employee lists group people under the dashboard's own categories", () => {
+test("the Plantilla Employee List prints every official with the roster's own fields", () => {
   const report = buildOverviewReport(STATE, {
     now: NOW,
-    sections: [
-      "summary.names",
-      "summary.permanent",
-      "summary.cos",
-      "summary.jo",
-      "status.names",
-    ],
+    sections: ["summary.permanent"],
   });
+  const list = block(report, "table", "Plantilla Employees");
 
-  const named = block(report, "table", "Employee Names by Employment Category");
-  // Place of Assignment follows Position, and is never the operating unit.
-  assert.deepEqual(named.headers, [
-    "Category",
-    "Employee",
-    "Position",
+  assert.equal(list.note, "4 employees");
+  assert.equal(list.cellSize, 7, "only this table uses the smaller cell font");
+  assert.deepEqual(list.colWeights, [4, 18, 18, 20, 7, 22, 11]);
+  assert.deepEqual(list.headers, [
+    "#",
+    "Employee Name",
+    "Plantilla Item No.",
+    "Position Title",
+    "Salary Grade",
     "Place of Assignment",
+    "Status",
   ]);
-  // Every employee roster table prints with the black cell grid; lists that
-  // are not employee rosters keep the report's previous table styling.
-  assert.equal(named.bordered, true);
+  assert.deepEqual(list.rows, [
+    ["1", "Juan Dela Cruz", "OSEC-DOTrB-123-456-2024", "Administrative Officer I", "11", "Regional Office", "Permanent"],
+    ["2", "Maria Santos", "OSEC-DOTrB-124-457-2024", "Clerk III", 6, "LTO Benguet District Office", "Permanent"],
+    ["3", "Ana Cruz", "OSEC-DOTrB-125-458-2024", "Clerk II", "—", "Not Specified", "Casual"],
+    ["4", "Nora Aide", "OSEC-DOTrB-126-459-2024", "Utility Worker", "—", "LTO Abra District Office", "Unspecified"],
+  ]);
+  // The roster keeps the grid style; a non-roster table does not.
+  assert.equal(list.bordered, true);
   assert.equal(
     block(
       buildOverviewReport(STATE, { now: NOW, sections: ["promotions.names"] }),
@@ -1022,36 +1080,75 @@ test("employee lists group people under the dashboard's own categories", () => {
     ).bordered,
     undefined,
   );
-  assert.deepEqual(named.rows, [
-    ["Permanent", "Juan Dela Cruz", "Administrative Officer I", "Regional Office"],
-    ["Permanent", "Maria Santos", "Clerk III", "LTO Benguet District Office"],
-    // No place on record: the system's own missing-value label.
-    ["Casual", "Ana Cruz", "Clerk II", "Not Specified"],
-    // A contract worker's engagement type is their category — it is never
-    // presented as an employment status.
-    ["Contract of Service", "Pedro Reyes", "Driver", "Not Specified"],
-    ["Job Order", "Rosa Lim", "Utility", "Not Specified"],
-    // The plantilla item's own place stands in when the employee record has
-    // none; an official with no status is the chart's own "Unspecified".
-    ["Unspecified", "Nora Aide", "Utility Worker", "LTO Abra District Office"],
-  ]);
+  assert.equal(
+    block(buildOverviewReport(STATE, { now: NOW, sections: ["summary.names"] }), "table"),
+    undefined,
+    "the removed category has no block",
+  );
+});
 
-  // The contract list's duplicate row is listed once.
-  assert.equal(named.rows.filter((row) => row[1] === "Pedro Reyes").length, 1);
+test("the Plantilla table headers wrap at word boundaries", async () => {
+  const blob = await exportOverviewPDF(STATE, {
+    save: false,
+    now: NOW,
+    templateBytes: TEMPLATE_BYTES,
+    sections: ["summary.permanent"],
+  });
+  const { text } = await documentText(blob);
 
-  const permanent = block(report, "table", "Permanent Employees");
-  assert.deepEqual(permanent.rows, [
-    ["Juan Dela Cruz", "Administrative Officer I", "OSEC-DOTrB-123-456-2024"],
-    ["Maria Santos", "Clerk III", "OSEC-DOTrB-124-457-2024"],
-  ]);
-  assert.equal(permanent.note, "2 employees");
+  for (const word of [
+    "Plantilla",
+    "Position",
+    "Title",
+    "Assignment",
+    "Status",
+    "Unspecified",
+  ]) {
+    assert.ok(text.includes(word), `${word} must print whole`);
+  }
+  // The item number breaks at its own separators, never letter by letter.
+  for (const part of ["OSEC-", "DOTrB-", "123-", "456-", "2024"]) {
+    assert.ok(text.includes(part), `${part} must print whole`);
+  }
+});
 
-  const cos = block(report, "table", "Contract of Service Employees");
-  assert.deepEqual(cos.rows, [["Pedro Reyes", "Driver"]]);
+test("long places of assignment wrap between words in the Plantilla list", async () => {
+  const place = "Cordillera Administrative Region (DOTr - CAR)";
+  const blob = await exportOverviewPDF(
+    {
+      ...STATE,
+      officialEmployees: [
+        {
+          employee_id: "E-LONG",
+          full_name: "Juan Dela Cruz",
+          position_title: "Administrative Officer I",
+          salary_grade: "11",
+          plantilla_item_no: "OSEC-DOTrB-123-456-2024",
+          employment_status_name: "Permanent",
+          place_name: place,
+        },
+      ],
+    },
+    {
+      save: false,
+      now: NOW,
+      templateBytes: TEMPLATE_BYTES,
+      sections: ["summary.permanent"],
+    },
+  );
+  const { text } = await documentText(blob);
 
-  const jo = block(report, "table", "Job Order Employees");
-  assert.deepEqual(jo.rows, [["Rosa Lim", "Utility"]]);
+  for (const word of place.split(/\s+/)) {
+    assert.ok(text.includes(word), `${word} must print whole`);
+  }
+  assert.ok(text.includes("Status"));
+});
 
+test("employee names by status stay grouped under Employee Status", () => {
+  const report = buildOverviewReport(STATE, {
+    now: NOW,
+    sections: ["status.names"],
+  });
   const byStatus = block(report, "table", "Employee Names by Status");
   assert.deepEqual(byStatus.headers, ["Status", "Employee"]);
   assert.deepEqual(byStatus.rows.slice(0, 2), [
@@ -1063,6 +1160,23 @@ test("employee lists group people under the dashboard's own categories", () => {
       ["Permanent", "Casual", "Contract of Service", "Job Order", "Unspecified"].includes(status),
     ),
   );
+});
+
+test("the summary COS and JO lists number their rows before the employee name", () => {
+  const report = buildOverviewReport(STATE, {
+    now: NOW,
+    sections: ["summary.cos", "summary.jo"],
+  });
+
+  const cos = block(report, "table", "Contract of Service Employees");
+  assert.deepEqual(cos.headers, ["#", "Employee", "Position"]);
+  assert.deepEqual(cos.colWeights, [4, 40, 56]);
+  assert.deepEqual(cos.rows, [["1", "Pedro Reyes", "Driver"]]);
+
+  const jo = block(report, "table", "Job Order Employees");
+  assert.deepEqual(jo.headers, ["#", "Employee", "Position"]);
+  assert.deepEqual(jo.colWeights, [4, 40, 56]);
+  assert.deepEqual(jo.rows, [["1", "Rosa Lim", "Utility"]]);
 });
 
 test("promotion options choose the table's columns", () => {
@@ -1240,7 +1354,7 @@ test("the PDF prints only the selected sections, header and pages intact", async
   const { doc, text } = await documentText(blob);
 
   assert.equal(doc.getPageCount(), 1, "the two sections fit one page");
-  assert.ok(text.includes("HUMAN RESOURCE OVERVIEW"), "the report title stays");
+  assert.ok(text.includes("HUMAN RESOURCE DASHBOARD"), "the report title stays");
   assert.ok(text.includes("Generated: October 23, 2026"), "the date stays");
   assert.ok(text.includes("EMPLOYEE STATUS"));
   assert.ok(text.includes("62.5"), "the kept section keeps its shares");
@@ -1306,7 +1420,7 @@ test("deselecting everything still prints the report's header", async () => {
   const { doc, text } = await documentText(blob);
 
   assert.equal(doc.getPageCount(), 1);
-  assert.ok(text.includes("HUMAN RESOURCE OVERVIEW"));
+  assert.ok(text.includes("HUMAN RESOURCE DASHBOARD"));
   assert.ok(text.includes("Page 1 of 1"));
 });
 
@@ -1321,16 +1435,19 @@ test("the PDF prints only the detail lists that are checked", async () => {
   const { doc, text } = await documentText(blob);
 
   assert.equal(doc.getPageCount(), 1);
-  assert.ok(text.includes("PERMANENT EMPLOYEES"), "the picked list prints");
+  assert.ok(text.includes("PLANTILLA EMPLOYEES"), "the picked list prints");
   assert.ok(text.includes("Juan Dela Cruz"));
   assert.ok(text.includes("Maria Santos"));
   // The plantilla column wraps its long code over two cell lines.
   assert.ok(text.includes("OSEC-DOTrB-123"));
-  assert.ok(text.includes("2 employees"), "the list reports its own count");
+  assert.ok(text.includes("4 employees"), "the whole official roster prints");
+  assert.ok(
+    text.includes("Salary") && text.includes("Grade"),
+    "the roster's own fields print",
+  );
   assert.ok(text.includes("48"), "the summary cards stay with it");
 
-  // Everyone the list excludes, and every section that is off, is gone.
-  assert.ok(!text.includes("Ana Cruz"), "a Casual employee is not permanent");
+  // Contract workers and every section that is off stay out.
   assert.ok(!text.includes("Pedro Reyes"));
   assert.ok(!text.includes("EMPLOYEE STATUS"));
   assert.ok(!text.includes("RECENT PROMOTIONS"));
@@ -1473,4 +1590,593 @@ test("the retirement rows are the card's rows", () => {
   assert.equal(rows[1].milestoneReached, true);
   assert.equal(rows[0].milestoneReached, false);
   assert.equal(rows[0].dobLabel, "December 31, 1964");
+});
+
+// The organizational module's own view — the same unit and summary the
+// dashboard renders. Only one row is left after the table's filters.
+const ORG_ITEMS = [
+  {
+    id: 1,
+    itemNumber: "OSEC-DOTrB-A-001-2024",
+    positionTitle: "Administrative Officer I",
+    personnelName: "Ana Cruz",
+    levelCode: "A",
+    levelName: "Administrative",
+    status: "Occupied",
+  },
+  {
+    id: 2,
+    itemNumber: "OSEC-DOTrB-K-002-2024",
+    positionTitle: "Division Chief",
+    personnelName: null,
+    levelCode: "K",
+    levelName: "Key",
+    status: "Vacant",
+  },
+];
+const ORG_UNIT = {
+  code: "LTO",
+  name: "Land Transportation Office",
+  totalPlantillaItems: 5,
+  plantillaItems: ORG_ITEMS,
+};
+const LTO_UNIT = {
+  code: "LTO",
+  name: ORG_UNIT.name,
+  listName: ORG_UNIT.name,
+  totalPlantillaItems: ORG_UNIT.totalPlantillaItems,
+  summary: summarizePlantillaItems(ORG_UNIT),
+  items: ORG_ITEMS,
+};
+// The module's full unit dataset, not the scrolled sidebar. The combined
+// entry is first, as the module builds it.
+const ORG_UNITS = [
+  {
+    code: "ALL",
+    name: "All Organizational Units",
+    listName: "All Organizational Units Combined",
+    totalPlantillaItems: 7,
+    isAll: true,
+    items: ORG_ITEMS,
+    summary: {
+      recordCount: 7,
+      occupied: 5,
+      vacant: 2,
+      levels: [
+        {
+          code: "K",
+          name: "Key",
+          color: "#2563eb",
+          total: 4,
+          occupied: 3,
+          vacant: 1,
+        },
+        {
+          code: "S",
+          name: "Support to Technical",
+          color: "#f59e0b",
+          total: 3,
+          occupied: 2,
+          vacant: 1,
+        },
+      ],
+    },
+  },
+  LTO_UNIT,
+  {
+    code: "44.0000",
+    name: "Cordillera Administrative Region (DOTr - CAR)",
+    listName: "Cordillera Administrative Region (DOTr - CAR)",
+    totalPlantillaItems: 5,
+    items: [ORG_ITEMS[1]],
+    summary: {
+      recordCount: 5,
+      occupied: 3,
+      vacant: 2,
+      levels: [
+        {
+          code: "K",
+          name: "Key",
+          color: "#2563eb",
+          total: 5,
+          occupied: 3,
+          vacant: 2,
+        },
+      ],
+    },
+  },
+  {
+    code: "45.0000",
+    name: "Finance Division",
+    totalPlantillaItems: 2,
+    items: [],
+    summary: {
+      recordCount: 2,
+      occupied: 1,
+      vacant: 1,
+      levels: [
+        {
+          code: "S",
+          name: "Support to Technical",
+          color: "#f59e0b",
+          total: 2,
+          occupied: 1,
+          vacant: 1,
+        },
+      ],
+    },
+  },
+];
+const ORG_VIEW = {
+  unit: {
+    code: ORG_UNIT.code,
+    name: ORG_UNIT.name,
+    totalPlantillaItems: ORG_UNIT.totalPlantillaItems,
+    recordCount: ORG_ITEMS.length,
+  },
+  summary: LTO_UNIT.summary,
+  items: ORG_ITEMS,
+  units: ORG_UNITS,
+};
+
+test("the organizational overview prints the selected unit's own figures", () => {
+  const report = buildOverviewReport(
+    {
+      ...STATE,
+      periodLabel: "This Year",
+      organizational: ORG_VIEW,
+      levelUnitCode: "LTO",
+    },
+    { now: NOW },
+  );
+
+  assert.ok(report.blocks[0].note.includes("Reporting period: This Year"));
+
+  const info = block(report, "fields", "Organizational Overview");
+  assert.deepEqual(
+    info.fields.map((field) => [field.label, field.value]),
+    [
+      ["Organizational Unit", "Land Transportation Office"],
+      ["Unit Code", "LTO"],
+    ],
+  );
+
+  const stats = block(report, "stats", "Plantilla Item Counts");
+  assert.deepEqual(
+    stats.items.map((item) => [item.label, item.value]),
+    [
+      ["Total Plantilla Items", 5],
+      ["Occupied", 1],
+      ["Vacant", 1],
+    ],
+  );
+
+  const units = block(report, "table", "Organizational Units List");
+  assert.equal(units.note, "1 organizational unit");
+  assert.deepEqual(units.headers, [
+    "Organizational Unit Code",
+    "Organizational Unit Name",
+    "Plantilla Items",
+  ]);
+  assert.deepEqual(units.rows, [
+    ["LTO", "Land Transportation Office", 5],
+  ]);
+  assert.equal(units.bordered, true, "counts are centered in the grid");
+
+  const levels = block(report, "table", "Breakdown by Position Level");
+  assert.deepEqual(levels.rows, [
+    ["K", "Key", 1, 0, 1],
+    ["A", "Administrative", 1, 1, 0],
+    ["", "TOTAL", 2, 1, 1],
+  ]);
+
+  const distribution = block(report, "doughnut", "Distribution by Position Level");
+  assert.deepEqual(
+    distribution.slices.map((slice) => [slice.label, slice.value, slice.percent]),
+    [
+      ["Key", 0, 0],
+      ["Administrative", 1, 50],
+      ["Vacant", 1, 50],
+    ],
+  );
+  assert.equal(distribution.totalValue, 2, "the centre keeps the plantilla total");
+  const vacantSlice = distribution.slices.at(-1);
+  assert.equal(vacantSlice.color, "#DC2626");
+  assert.equal(levels.rows.at(-1)[4], vacantSlice.value);
+
+  const plantilla = block(report, "table", "Plantilla Items (LTO)");
+  assert.equal(plantilla.note, "2 of 5 plantilla items");
+  assert.deepEqual(plantilla.rows, [
+    [
+      "1",
+      "Ana Cruz",
+      "OSEC-DOTrB-A-001-2024",
+      "Administrative Officer I",
+      "Administrative",
+      "Occupied",
+    ],
+    [
+      "2",
+      "Vacant",
+      "OSEC-DOTrB-K-002-2024",
+      "Division Chief",
+      "Key",
+      "Vacant",
+    ],
+  ]);
+});
+
+test("the unit picker switches every organizational block to that unit's data", () => {
+  const report = buildOverviewReport(
+    { ...STATE, organizational: ORG_VIEW, levelUnitCode: "44.0000" },
+    { now: NOW },
+  );
+
+  const levels = block(report, "table", "Breakdown by Position Level");
+  assert.equal(
+    levels.note,
+    "Cordillera Administrative Region (DOTr - CAR) · 5 plantilla items",
+  );
+  assert.deepEqual(levels.rows, [
+    ["K", "Key", 5, 3, 2],
+    ["", "TOTAL", 5, 3, 2],
+  ]);
+  const distribution = block(
+    report,
+    "doughnut",
+    "Distribution by Position Level",
+  );
+  assert.deepEqual(
+    distribution.slices.map((slice) => [slice.label, slice.value, slice.percent]),
+    [
+      ["Key", 3, 60],
+      ["Vacant", 2, 40],
+    ],
+  );
+  assert.equal(distribution.totalValue, 5);
+  assert.equal(distribution.slices.at(-1).color, "#DC2626");
+
+  assert.deepEqual(
+    block(report, "fields", "Organizational Overview").fields.map((field) => [
+      field.label,
+      field.value,
+    ]),
+    [
+      ["Organizational Unit", "Cordillera Administrative Region (DOTr - CAR)"],
+      ["Unit Code", "44.0000"],
+    ],
+  );
+  assert.deepEqual(
+    block(report, "stats", "Plantilla Item Counts").items.map((item) => [
+      item.label,
+      item.value,
+    ]),
+    [
+      ["Total Plantilla Items", 5],
+      ["Occupied", 3],
+      ["Vacant", 2],
+    ],
+  );
+  assert.deepEqual(block(report, "table", "Organizational Units List").rows, [
+    ["44.0000", "Cordillera Administrative Region (DOTr - CAR)", 5],
+  ]);
+  assert.deepEqual(
+    block(report, "table", "Plantilla Items (44.0000)").rows,
+    [
+      [
+        "1",
+        "Vacant",
+        "OSEC-DOTrB-K-002-2024",
+        "Division Chief",
+        "Key",
+        "Vacant",
+      ],
+    ],
+  );
+});
+
+test("ALL prints the combined stats, complete unit list and level data", () => {
+  const report = buildOverviewReport(
+    { ...STATE, organizational: ORG_VIEW, levelUnitCode: "ALL" },
+    { now: NOW },
+  );
+
+  assert.deepEqual(
+    block(report, "fields", "Organizational Overview").fields.map((field) => [
+      field.label,
+      field.value,
+    ]),
+    [
+      ["Organizational Unit", "All Organizational Units"],
+      ["Unit Code", "ALL"],
+    ],
+  );
+  assert.deepEqual(
+    block(report, "stats", "Plantilla Item Counts").items.map((item) => [
+      item.label,
+      item.value,
+    ]),
+    [
+      ["Total Plantilla Items", 7],
+      ["Occupied", 5],
+      ["Vacant", 2],
+    ],
+  );
+  assert.deepEqual(block(report, "table", "Organizational Units List").rows, [
+    ["ALL", "All Organizational Units Combined", 7],
+    ["LTO", "Land Transportation Office", 5],
+    ["44.0000", "Cordillera Administrative Region (DOTr - CAR)", 5],
+    ["45.0000", "Finance Division", 2],
+  ]);
+
+  const levels = block(report, "table", "Breakdown by Position Level");
+  assert.equal(
+    levels.note,
+    "All Organizational Units Combined · 7 plantilla items",
+  );
+  assert.deepEqual(levels.rows, [
+    ["K", "Key", 4, 3, 1],
+    ["S", "Support to Technical", 3, 2, 1],
+    ["", "TOTAL", 7, 5, 2],
+  ]);
+  const distribution = block(
+    report,
+    "doughnut",
+    "Distribution by Position Level",
+  );
+  assert.deepEqual(
+    distribution.slices.map((slice) => [
+      slice.label,
+      slice.value,
+      +slice.percent.toFixed(1),
+    ]),
+    [
+      ["Key", 3, 42.9],
+      ["Support to Technical", 2, 28.6],
+      ["Vacant", 2, 28.6],
+    ],
+  );
+  assert.equal(distribution.totalValue, 7);
+  assert.equal(levels.rows.at(-1)[4], distribution.slices.at(-1).value);
+});
+
+test("the PDF prints the whole organizational list for ALL", async () => {
+  const report = buildOverviewReport(
+    { ...STATE, organizational: ORG_VIEW, levelUnitCode: "ALL" },
+    { now: NOW },
+  );
+
+  assert.equal(
+    block(report, "table", "Plantilla Items (All Organizational Units)").rows.length,
+    2,
+  );
+
+  const blob = await exportOverviewPDF(
+    { ...STATE, organizational: ORG_VIEW, levelUnitCode: "ALL" },
+    { save: false, now: NOW, templateBytes: TEMPLATE_BYTES },
+  );
+  const { text } = await documentText(blob);
+  assert.ok(text.includes("All Organizational Units Combined"));
+  assert.ok(text.includes("Land Transportation Office"), "the unit name prints");
+  assert.ok(text.includes("44.0000"), "the unit code prints");
+  assert.ok(text.includes("Finance Division"), "every unit prints");
+  assert.ok(text.includes("Administrative"), "the level prints");
+  assert.ok(text.includes("Division Chief"), "ALL's plantilla rows print");
+});
+
+test("the donut centre keeps all plantilla items while the ring shows occupied ones", async () => {
+  const summary = {
+    recordCount: 150,
+    occupied: 100,
+    vacant: 50,
+    levels: [
+      { code: "K", name: "Key", color: "#2563eb", total: 40, occupied: 30, vacant: 10 },
+      {
+        code: "A",
+        name: "Administrative",
+        color: "#7c3aed",
+        total: 110,
+        occupied: 70,
+        vacant: 40,
+      },
+    ],
+  };
+  const allUnit = {
+    code: "ALL",
+    name: "All Organizational Units",
+    listName: "All Organizational Units Combined",
+    totalPlantillaItems: 150,
+    isAll: true,
+    summary,
+    items: [],
+  };
+  const state = {
+    ...STATE,
+    levelUnitCode: "ALL",
+    organizational: {
+      unit: { code: "ALL", name: "All Organizational Units", totalPlantillaItems: 150 },
+      summary,
+      units: [allUnit],
+    },
+  };
+  const distribution = block(
+    buildOverviewReport(state, { now: NOW }),
+    "doughnut",
+    "Distribution by Position Level",
+  );
+
+  assert.equal(distribution.totalValue, 150);
+  assert.deepEqual(
+    distribution.slices.map((slice) => [slice.value, +slice.percent.toFixed(2)]),
+    [
+      [30, 20],
+      [70, 46.67],
+      [50, 33.33],
+    ],
+  );
+  assert.equal(distribution.slices.at(-1).color, "#DC2626");
+
+  const blob = await exportOverviewPDF(state, {
+    save: false,
+    now: NOW,
+    templateBytes: TEMPLATE_BYTES,
+    sections: ["organizational"],
+  });
+  const { text } = await documentText(blob);
+  assert.ok(text.includes("150"), "the centre total stays 150");
+});
+
+test("the PDF prints the Vacant legend indicator with its total and percentage", async () => {
+  const blob = await exportOverviewPDF(
+    { ...STATE, organizational: ORG_VIEW, levelUnitCode: "44.0000" },
+    {
+      save: false,
+      now: NOW,
+      templateBytes: TEMPLATE_BYTES,
+      sections: ["organizational"],
+    },
+  );
+  const { text } = await documentText(blob);
+
+  assert.ok(text.includes("Vacant"), "the legend entry prints");
+  assert.ok(text.includes("2 (40%)"), "the total and share print together");
+});
+
+test("the main Organizational Overview checkbox toggles the whole section", () => {
+  assert.equal(sectionFor("organizational").children, undefined);
+
+  const state = {
+    ...STATE,
+    organizational: ORG_VIEW,
+    levelUnitCode: "LTO",
+  };
+  const on = buildOverviewReport(state, {
+    now: NOW,
+    sections: ["organizational"],
+  });
+  for (const title of [
+    "Organizational Overview",
+    "Plantilla Item Counts",
+    "Organizational Units List",
+    "Breakdown by Position Level",
+    "Distribution by Position Level",
+    "Plantilla Items (LTO)",
+  ]) {
+    assert.ok(block(on, undefined, title), `${title} must print`);
+  }
+
+  const off = buildOverviewReport(state, { now: NOW, sections: [] });
+  assert.equal(block(off, undefined, "Organizational Overview"), undefined);
+  assert.equal(block(off, undefined, "Plantilla Items (LTO)"), undefined);
+  assert.deepEqual(off.blocks.map((item) => item.kind), ["title"]);
+});
+
+test("an unavailable organizational unit prints a message instead of blank figures", () => {
+  const report = buildOverviewReport(STATE, { now: NOW });
+  assert.deepEqual(block(report, "fields", "Organizational Overview").fields, [
+    { label: "Data", value: "No organizational unit data available." },
+  ]);
+});
+
+test("the export dialog wires the breakdown unit picker", () => {
+  const modal = fs.readFileSync(
+    path.join(here, "..", "src", "components", "ExportPreviewModal.jsx"),
+    "utf8",
+  );
+  assert.match(modal, /id="export-org-level-unit"/);
+  assert.match(modal, /label="Position-level breakdown unit"/);
+  assert.match(modal, /onOrgLevelUnitChange/);
+
+  const dashboard = fs.readFileSync(
+    path.join(here, "..", "src", "pages", "Dashboard.jsx"),
+    "utf8",
+  );
+  assert.match(dashboard, /levelUnitCode: exportOrgLevelCode/);
+  assert.match(dashboard, /orgUnitOptions=/);
+  assert.match(dashboard, /setExportOrgLevelCode\("ALL"\)/);
+  assert.match(dashboard, /All Organizational Units/);
+  assert.ok(
+    !OVERVIEW_SECTION_KEYS.some((key) => key.startsWith("organizational.")),
+    "the old sub-checkbox keys are gone",
+  );
+});
+
+test("Dashboard donut percentages use the shared formatter", () => {
+  const dashboard = fs.readFileSync(
+    path.join(here, "..", "src", "pages", "Dashboard.jsx"),
+    "utf8",
+  );
+  assert.match(dashboard, /formatPercent\(/);
+  assert.doesNotMatch(dashboard, /toFixed\(1\)/);
+  assert.doesNotMatch(dashboard, /\$\{percentage\}%/);
+});
+
+test("the export uses its own full roster, refreshed on every open", () => {
+  const dashboard = fs.readFileSync(
+    path.join(here, "..", "src", "pages", "Dashboard.jsx"),
+    "utf8",
+  );
+  assert.match(dashboard, /getAllOfficialEmployeesForExport\(\)/);
+  assert.match(dashboard, /exportOfficialEmployees/);
+  assert.match(dashboard, /officialEmployees: exportOfficialEmployees/);
+  assert.match(dashboard, /setExportOfficialEmployees\(employees\)/);
+  assert.ok(
+    /openExportPreview[\s\S]{0,300}loadExportDetails\(\)/.test(dashboard),
+    "every export re-reads the roster",
+  );
+  assert.ok(
+    !OVERVIEW_SECTION_KEYS.includes("summary.names"),
+    "the removed category option is gone",
+  );
+});
+
+test("the complete organizational units list paginates with its header repeated", async () => {
+  const manyUnits = [
+    ORG_UNITS[0],
+    ...Array.from({ length: 60 }, (_, index) => {
+      const name = `Organizational Unit Number ${index} With A Long Descriptive Name`;
+      return {
+        code: `44.${String(index).padStart(4, "0")}`,
+        name,
+        listName: name,
+        totalPlantillaItems: index + 1,
+      };
+    }),
+  ];
+  const state = {
+    ...STATE,
+    organizational: { ...ORG_VIEW, units: manyUnits },
+  };
+  const options = { now: NOW, sections: ["organizational"] };
+  const report = buildOverviewReport(state, options);
+  const units = block(report, "table", "Organizational Units List");
+
+  assert.equal(units.rows.length, 61);
+  assert.deepEqual(units.rows[0], ["ALL", "All Organizational Units Combined", 7]);
+  assert.deepEqual(units.rows[60], [
+    "44.0059",
+    "Organizational Unit Number 59 With A Long Descriptive Name",
+    60,
+  ]);
+
+  const blob = await exportOverviewPDF(state, {
+    save: false,
+    templateBytes: TEMPLATE_BYTES,
+    ...options,
+  });
+  const { doc, pages, text } = await documentText(blob);
+
+  assert.ok(doc.getPageCount() > 1, "the whole list spans several pages");
+  assert.ok(
+    pages.filter((page) =>
+      page.join(" ").includes("Organizational Unit Code"),
+    ).length >= 2,
+    "the table header repeats when the list continues",
+  );
+  assert.ok(text.includes("All Organizational Units Combined"));
+  assert.ok(text.includes("Organizational Unit Number 59"), "the last unit prints");
+  assert.ok(
+    text.includes(`Page ${doc.getPageCount()} of ${doc.getPageCount()}`),
+    "the last page is numbered",
+  );
 });

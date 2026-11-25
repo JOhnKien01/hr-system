@@ -19,7 +19,7 @@ import { deleteDraft, getDraft, saveDraft } from "../utils/drafts";
 const SAVE_DEBOUNCE_MS = 800;
 const SAVE_FAILURE_TIMEOUT_MS = 7500;
 
-export function useDraft({ userEmail, formKey, loadDraftData, applyDraftData, clearData }) {
+export function useDraft({ userEmail, formKey, loadDraftData, applyDraftData, clearData, emptyData }) {
   const [status, setStatus] = useState("checking");
   const [savedAt, setSavedAt] = useState(null);
   const [restoreRecord, setRestoreRecord] = useState(null);
@@ -32,7 +32,7 @@ export function useDraft({ userEmail, formKey, loadDraftData, applyDraftData, cl
   // identity (signed out) just resolves to no draft.
   useEffect(() => {
     let cancelled = false;
-    getDraft(userEmail || "", formKey).then((record) => {
+    getDraft(userEmail || "", formKey, emptyData).then((record) => {
       if (cancelled) return;
       if (!userEmail) {
         // Signed out: nothing to offer, nothing may autosave.
@@ -49,7 +49,7 @@ export function useDraft({ userEmail, formKey, loadDraftData, applyDraftData, cl
       }
     });
     return () => { cancelled = true; };
-  }, [userEmail, formKey]);
+  }, [userEmail, formKey, emptyData]);
 
   // Debounced auto-save on every change. Never throws; storage failures are
   // surfaced through the status pill instead of breaking the form.
@@ -58,11 +58,18 @@ export function useDraft({ userEmail, formKey, loadDraftData, applyDraftData, cl
     setStatus("saving");
     clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(async () => {
-      const record = await saveDraft(userEmail, formKey, loadDraftData());
-      setStatus(record ? "saved" : "failed");
-      if (record?.updatedAt) setSavedAt(record.updatedAt);
+      // saveDraft removes the stored row when the form has gone blank and
+      // returns null, so a cleared form never shows a restore prompt later.
+      const record = await saveDraft(userEmail, formKey, loadDraftData(), emptyData);
+      if (!record) {
+        setStatus("idle");
+        setSavedAt(null);
+        return;
+      }
+      setStatus("saved");
+      if (record.updatedAt) setSavedAt(record.updatedAt);
     }, SAVE_DEBOUNCE_MS);
-  }, [userEmail, formKey, loadDraftData]);
+  }, [userEmail, formKey, loadDraftData, emptyData]);
 
   // Leaving/closing right after a keystroke: the debounce would lose the
   // newest edit, so flush on the way out. Browsers may cut the write off
@@ -71,7 +78,7 @@ export function useDraft({ userEmail, formKey, loadDraftData, applyDraftData, cl
     const flush = () => {
       if (!userEmail || saveSuppressedRef.current) return;
       clearTimeout(saveTimerRef.current);
-      saveDraft(userEmail, formKey, loadDraftData());
+      saveDraft(userEmail, formKey, loadDraftData(), emptyData);
     };
     window.addEventListener("beforeunload", flush);
     window.addEventListener("pagehide", flush);
@@ -79,7 +86,7 @@ export function useDraft({ userEmail, formKey, loadDraftData, applyDraftData, cl
       window.removeEventListener("beforeunload", flush);
       window.removeEventListener("pagehide", flush);
     };
-  }, [userEmail, formKey, loadDraftData]);
+  }, [userEmail, formKey, loadDraftData, emptyData]);
 
   // A save stuck forever must not claim safety: upgrade "saving" to "failed"
   // if nothing resolved in reasonable time.

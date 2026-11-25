@@ -26,16 +26,52 @@ const levelOrder = (code) => {
   return index === -1 ? POSITION_LEVELS.length : index;
 };
 
-// One decimal place, with a bare integer when the rate lands on
-// a whole number (100% / 80% / 77.3%).
-export const formatRate = (rate) => {
-  if (!Number.isFinite(rate)) return "0%";
-  const rounded = Math.round(rate * 10) / 10;
+// One decimal place only when it carries information: 50% not 50.0%,
+// 5.3% stays 5.3%. Shared by the donut labels, its legend and the PDF.
+export const formatPercent = (percent) => {
+  const value = Number(percent);
+  if (!Number.isFinite(value)) return "0%";
+  const rounded = Math.round(value * 10) / 10;
   return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}%`;
 };
 
+// One decimal place, with a bare integer when the rate lands on
+// a whole number (100% / 80% / 77.3%).
+export const formatRate = (rate) => formatPercent(rate);
+
 export const formatDistributionPercent = (value, total) =>
-  `${(total > 0 ? (value / total) * 100 : 0).toFixed(1)}%`;
+  formatPercent(total > 0 ? (value / total) * 100 : 0);
+
+export const VACANT_COLOR = "#DC2626";
+
+// Occupied positions by level plus one combined Vacant segment. Each share is
+// against the unit's total plantilla items, so the segments always add up to
+// the centre number. Used by both the dashboard donut and the PDF export.
+export const positionLevelDistribution = (summary) => {
+  const total = Number(summary?.recordCount) || 0;
+  const vacant = Number(summary?.vacant) || 0;
+  const share = (value) => (total > 0 ? (value / total) * 100 : 0);
+
+  return [
+    ...(summary?.levels || []).map((level) => {
+      const value = Number(level.occupied) || 0;
+      return {
+        code: level.code,
+        name: level.name,
+        value,
+        color: level.color,
+        percent: share(value),
+      };
+    }),
+    {
+      code: "VACANT",
+      name: "Vacant",
+      value: vacant,
+      color: VACANT_COLOR,
+      percent: share(vacant),
+    },
+  ];
+};
 
 // Occupancy and level breakdowns for one unit, computed from the plantilla
 // items the API returned for it. `totalPlantillaItems` is the unit's stored

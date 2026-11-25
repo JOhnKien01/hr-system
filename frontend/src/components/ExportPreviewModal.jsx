@@ -316,6 +316,10 @@ export default function ExportPreviewModal({
   sections = null,
   birthdayMonth = null,
   onBirthdayMonthChange = null,
+  // The single Organizational Overview unit selector: ALL or a unit code.
+  orgLevelUnit = "ALL",
+  onOrgLevelUnitChange = null,
+  orgUnitOptions = [],
   // Optional: the document's content, editable in the sidebar.
   //   { fields: [{ key, label, group? }], values: { key: value }, onChange }
   // Draft edits are applied together when the signed-in account's password
@@ -658,7 +662,12 @@ export default function ExportPreviewModal({
                     const hasBirthdayMonth =
                       section.key === "birthdays" &&
                       Boolean(onBirthdayMonthChange);
-                    const hasExpandableContent = hasChildren || hasBirthdayMonth;
+                    const hasOrgUnitPicker =
+                      section.key === "organizational" &&
+                      Boolean(onOrgLevelUnitChange) &&
+                      orgUnitOptions.length > 0;
+                    const hasExpandableContent =
+                      hasChildren || hasBirthdayMonth || hasOrgUnitPicker;
 
                     return (
                       <div key={section.key} className="export-section">
@@ -733,6 +742,21 @@ export default function ExportPreviewModal({
                                   </label>
                                 );
                               })}
+                            {section.key === "organizational" &&
+                              onOrgLevelUnitChange &&
+                              orgUnitOptions.length > 0 && (
+                                <SelectDropdown
+                                  key="org-level-unit"
+                                  label="Position-level breakdown unit"
+                                  value={orgLevelUnit}
+                                  options={orgUnitOptions}
+                                  onChange={onOrgLevelUnitChange}
+                                  id="export-org-level-unit"
+                                  fixedPanel
+                                  triggerClassName="export-birthday-month__trigger"
+                                  panelClassName="export-menu-panel coe-select-panel export-menu-panel--birthday"
+                                />
+                              )}
                             {hasBirthdayMonth && (
                               <SelectDropdown
                                 key="birthday-month"

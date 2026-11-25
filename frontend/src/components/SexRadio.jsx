@@ -71,7 +71,7 @@ export default function SexRadio({
           className={`sex-toggle-option sex-toggle-male ${
             value === "Male" ? "selected" : ""
           }`}
-          onClick={() => onSelect(name, "Male")}
+          onClick={() => onSelect(name, value === "Male" ? "" : "Male")}
           aria-pressed={value === "Male"}
         >
           <span className="sex-toggle-text">
@@ -85,7 +85,7 @@ export default function SexRadio({
           className={`sex-toggle-option sex-toggle-female ${
             value === "Female" ? "selected" : ""
           }`}
-          onClick={() => onSelect(name, "Female")}
+          onClick={() => onSelect(name, value === "Female" ? "" : "Female")}
           aria-pressed={value === "Female"}
         >
           <span className="sex-toggle-text">
