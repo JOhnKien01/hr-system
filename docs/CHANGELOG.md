@@ -19,6 +19,26 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-25 — Empty add forms no longer leave a restorable draft
+
+- **Module:** frontend — `utils/drafts.js`, `hooks/useDraft.js`, `components/Addform.jsx`, `components/ContractServiceAddForm.jsx`, `tests/drafts.test.mjs`.
+- **Cause:** `useDraft` auto-saved the whole form object and `getDraft` restored any stored record. A cleared form still held its blank shape (including the default `citizenship: "Filipino"`), so it was written and later showed the "Draft found" restore bar.
+- **Summary:** added shared `hasDraftContent(value, emptyValue)`, which trims strings and treats null/undefined/empty selections and the form's own defaults as no input. `saveDraft` now deletes the stored row and returns `null` when the form is blank; `getDraft` discards and removes an already-stored blank record (covers drafts written before the fix); the unload flush passes the same blank shape so closing right after clearing cannot resurrect a draft. Both add forms pass their `initialFormData` / `initialContractFormData` as `emptyData`; autosave, recovery, validation and submit paths are unchanged.
+- **Checks:** `drafts.test.mjs` 4/4 (two new failing-first tests), full `npm test` 525/526 (one pre-existing passcode CRLF-regex failure), `npm run build` OK, lint clean on touched files. Unverified: no browser run of type → clear → refresh → reopen.
+
+## 2026-11-25 — Sex toggle deselects on re-click
+
+- **Module:** frontend — `components/SexRadio.jsx`, `tests/sexRadioToggle.test.mjs`, `tests/employeeUppercase.test.mjs`.
+- **Cause:** `SexRadio` always sent the clicked option's value, so clicking the already-selected Male or Female could not clear it. The `data-selected="none"` visual state was already fully styled — only the click handler was missing the toggle.
+- **Summary:** each option now sends `""` when re-clicked and its own value otherwise. Fixed in the shared component, so the Plantilla Add form and the Contract of Service Add form both deselect; the two profile edit instances share the same toggle. Switching directly Male↔Female still works; all `onSelect` callers already treat `""` as an empty value.
+- **Checks:** focused tests 9/9 pass; full `npm test` 523/524 (the one failure is the pre-existing CRLF-vs-LF regex mismatch in `tests/securityPasscodeProgressive.test.mjs`); `npm run build` succeeds.
+
+## 2026-11-25 — Dashboard stat icon colors: Plantilla red, Promotions green
+
+- **Module:** frontend — `pages/Dashboard.jsx` (stats grid) and `styles/pages/Dashboard.css` (`stat-icon` color classes).
+- **Summary:** swapped the stat-card icon tile classes — Plantilla Employees moved from green to a new `.red` tile (`#dc2626`), and Promotions This Year moved from purple to the existing `.green` tile (`#16a34a`). Added `.stat-card:has(.red)::before` with the same red so the Plantilla card keeps the 4px top accent bar that every other card in the stats grid has (the accent is keyed off the icon class). Cards, counts, labels, aria text and click behavior unchanged. No data or backend change.
+- **Checks:** `npm test` 522/523 pass; the one failure is a pre-existing CRLF-vs-LF regex mismatch in `tests/securityPasscodeProgressive.test.mjs`, unrelated to this change. `npm run build` succeeds; it warns about a pre-existing extra `}` in `Settings.css` and the usual chunk size.
+
 ## 2026-11-21 — Plantilla/COS search left edge no longer clipped
 
 - **Module:** frontend — `styles/components/EmployeeToolbar.css` (`.employees-search-wrap`, shared by the Plantilla Employees toolbar and the COS/Position History search wrap).
