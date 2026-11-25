@@ -3,7 +3,11 @@ import { createPortal } from "react-dom";
 import { Doughnut } from "react-chartjs-2";
 
 import "../../utils/chartSetup";
-import { formatDistributionPercent } from "../../utils/organizationalUnits";
+import {
+  formatDistributionPercent,
+  formatPercent,
+  positionLevelDistribution,
+} from "../../utils/organizationalUnits";
 
 // Percentages drawn on each slice, matching the tinted scale used
 // by the level pills. Slices too thin for a label keep only the
@@ -14,7 +18,10 @@ const percentageLabels = {
     const { ctx } = chart;
     const meta = chart.getDatasetMeta(0);
     const values = chart.data.datasets[0]?.data ?? [];
-    const total = values.reduce((sum, value) => sum + value, 0);
+    // Every share is against all plantilla items, not just the drawn segments.
+    const total =
+      chart.options.plugins?.percentageLabels?.total ??
+      values.reduce((sum, value) => sum + value, 0);
 
     if (!total) return;
 
@@ -33,7 +40,7 @@ const percentageLabels = {
       const x = arc.x + Math.cos(angle) * radius;
       const y = arc.y + Math.sin(angle) * radius;
 
-      ctx.fillText(`${percentage.toFixed(1)}%`, x, y);
+      ctx.fillText(formatPercent(percentage), x, y);
     });
 
     ctx.restore();
@@ -70,6 +77,11 @@ const baseOptions = {
 };
 
 export default function PositionLevelDistribution({ summary }) {
+  // Occupied counts per level plus the combined Vacant segment.
+  const categories = useMemo(
+    () => positionLevelDistribution(summary),
+    [summary],
+  );
   // Set by Chart.js's external tooltip hook; null means nothing hovered.
   const [tooltip, setTooltip] = useState(null);
   // The chart card, used to keep the tooltip inside it horizontally.
@@ -77,17 +89,17 @@ export default function PositionLevelDistribution({ summary }) {
 
   const chartData = useMemo(
     () => ({
-      labels: summary.levels.map((level) => level.name),
+      labels: categories.map((category) => category.name),
       datasets: [
         {
-          data: summary.levels.map((level) => level.total),
-          backgroundColor: summary.levels.map((level) => level.color),
+          data: categories.map((category) => category.value),
+          backgroundColor: categories.map((category) => category.color),
           borderWidth: 0,
           hoverOffset: 2,
         },
       ],
     }),
-    [summary],
+    [categories],
   );
 
   const handleExternalTooltip = useCallback(
@@ -98,9 +110,9 @@ export default function PositionLevelDistribution({ summary }) {
       }
 
       const point = chartTooltip.dataPoints?.[0];
-      const level = point ? summary.levels[point.dataIndex] : null;
+      const category = point ? categories[point.dataIndex] : null;
       const canvas = chart?.canvas;
-      if (!point || !level || !canvas) return;
+      if (!point || !category || !canvas) return;
 
       // Centre the tooltip under the donut and sit it just beneath the
       // loaded-record count, inside the chart area. The left edge is then
@@ -136,10 +148,10 @@ export default function PositionLevelDistribution({ summary }) {
           ? (Number(point.raw) / summary.recordCount) * 100
           : 0;
       const nextTooltip = {
-        label: level.name,
-        color: level.color,
+        label: category.name,
+        color: category.color,
         count: point.raw,
-        percentage: percentage.toFixed(1),
+        percentage: formatPercent(percentage),
         left: Math.round(left),
         top: Math.round(top),
       };
@@ -156,7 +168,7 @@ export default function PositionLevelDistribution({ summary }) {
           : nextTooltip,
       );
     },
-    [summary],
+    [categories, summary.recordCount],
   );
 
   const options = useMemo(
@@ -164,13 +176,14 @@ export default function PositionLevelDistribution({ summary }) {
       ...baseOptions,
       plugins: {
         ...baseOptions.plugins,
+        percentageLabels: { total: summary.recordCount },
         tooltip: {
           enabled: false,
           external: handleExternalTooltip,
         },
       },
     }),
-    [handleExternalTooltip],
+    [handleExternalTooltip, summary.recordCount],
   );
 
   // A fixed-position tooltip would drift away from the ring when the
@@ -208,22 +221,22 @@ export default function PositionLevelDistribution({ summary }) {
             />
             <div className="ou-donut-center" aria-hidden="true">
               <strong>{summary.recordCount}</strong>
-              <span>Total</span>
+              <span>TOTAL</span>
             </div>
           </div>
 
           <ul className="ou-legend">
-            {summary.levels.map((level) => (
-              <li key={level.code} className="ou-legend-item">
+            {categories.map((category) => (
+              <li key={category.code} className="ou-legend-item">
                 <span
                   className="ou-legend-dot"
-                  style={{ backgroundColor: level.color }}
+                  style={{ backgroundColor: category.color }}
                   aria-hidden="true"
                 />
-                <span className="ou-legend-label">{level.name}</span>
-                <span className="ou-legend-value">{level.total}</span>
+                <span className="ou-legend-label">{category.name}</span>
+                <span className="ou-legend-value">{category.value}</span>
                 <span className="ou-legend-pct">
-                  {formatDistributionPercent(level.total, summary.recordCount)}
+                  {formatDistributionPercent(category.value, summary.recordCount)}
                 </span>
               </li>
             ))}
@@ -246,7 +259,7 @@ export default function PositionLevelDistribution({ summary }) {
             <span className="ou-chart-tooltip-text">
               <strong>{tooltip.label}:</strong>{" "}
               <span className="ou-chart-tooltip-value">
-                {tooltip.count} ({tooltip.percentage}%)
+                {tooltip.count} ({tooltip.percentage})
               </span>
             </span>
           </div>,
