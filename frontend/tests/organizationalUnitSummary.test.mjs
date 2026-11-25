@@ -132,6 +132,14 @@ test("percentages drop only a trailing .0", () => {
   assert.equal(POSITION_LEVELS.length, 4);
 });
 
+test("the unit loader re-arms its mount guard on StrictMode effect replay", () => {
+  // StrictMode runs mount effect → cleanup → mount effect on the same
+  // instance. Without re-arming, the second load sees a stale false guard
+  // and returns without ever setting units, so the page sticks on Loading.
+  assert.match(dashboard, /mountedRef\.current = true/);
+  assert.match(dashboard, /loadUnits\(\);/);
+});
+
 test("the vacant stat uses the global danger palette", () => {
   assert.match(
     ouCss,

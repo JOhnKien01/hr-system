@@ -8,7 +8,6 @@ import EmployeeToolbar from "../components/EmployeeToolbar";
 import PageLoader from "../components/PageLoader";
 import SortDropdown from "../components/SortDropdown";
 import LoadStateMessage from "../components/LoadStateMessage";
-import { useAutoRefresh } from "../utils/useAutoRefresh";
 import { useRegisterRefresh } from "../contexts/RefreshContext";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -420,28 +419,14 @@ export default function EmployeesPage() {
     };
   }, []);
 
-  // Auto-refresh in the background (30s) without flashing the loader or
-  // replacing live data on a failed poll.
+  // Registered loaders are re-run by the single configurable refresh bus;
+  // silent mode keeps the table's filters, pagination and loading flags.
   useRegisterRefresh(
     "employees",
-    useCallback(async ({ silent = false } = {}) => {
-      await fetchEmployeesRef.current(() => false, { silent });
+    useCallback(async () => {
+      await fetchEmployeesRef.current(() => false, { silent: true });
     }, []),
   );
-
-  const isRefreshing = useAutoRefresh(() =>
-    fetchEmployees(() => false, { silent: true }),
-  );
-
-  useEffect(() => {
-  window.dispatchEvent(
-    new CustomEvent("dashboard-refresh-status", {
-      detail: {
-        active: isRefreshing,
-      },
-    })
-  );
-}, [isRefreshing]);
 
 
 

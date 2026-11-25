@@ -4,6 +4,7 @@ import ToastHost from "./components/ToastHost";
 import { useEffect } from "react";
 import { purgeExpiredDrafts } from "./utils/drafts";
 import { RefreshProvider } from "./contexts/RefreshContext";
+import { ThemeProvider } from "./context/ThemeContext";
 
 export default function App() {
   // Draft expiry sweeps: once at start, then a lazy every-5-minutes pass —
@@ -16,10 +17,12 @@ export default function App() {
   }, []);
 
   return (
-    <RefreshProvider>
-      <RouterProvider router={router}/>
-      {/* One toast stack for the whole app - mounted here so every route
-          shares it, and it renders in a portal above the dialogs. */}
-      <ToastHost />
-    </RefreshProvider>
+    <ThemeProvider>
+      <RefreshProvider>
+        <RouterProvider router={router}/>
+        {/* One toast stack for the whole app - mounted here so every route
+            shares it, and it renders in a portal above the dialogs. */}
+        <ToastHost />
+      </RefreshProvider>
+    </ThemeProvider>
   )}
