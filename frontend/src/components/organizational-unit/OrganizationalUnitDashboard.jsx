@@ -18,7 +18,7 @@ import "../../styles/components/OrganizationalUnitDashboard.css";
 // navigation on the left, the selected unit's overview on the
 // right. Units, their plantilla items and occupancy come from
 // GET /employees/organizational-units.
-export default function OrganizationalUnitDashboard() {
+export default function OrganizationalUnitDashboard({ onViewChange }) {
   const [units, setUnits] = useState(null);
   const [error, setError] = useState(null);
   const [selectedCode, setSelectedCode] = useState("ALL");
@@ -84,6 +84,42 @@ export default function OrganizationalUnitDashboard() {
     () => (selectedUnit ? summarizePlantillaItems(selectedUnit) : null),
     [selectedUnit],
   );
+
+  // The PDF export reads this snapshot: the selected unit, its stored counts
+  // and the plantilla rows left by the table's own search/filters.
+  useEffect(() => {
+    if (!onViewChange) return;
+    if (!selectedUnit || !summary) {
+      onViewChange(null);
+      return;
+    }
+    onViewChange({
+      unit: {
+        code: selectedUnit.code,
+        name: selectedUnit.name,
+        isAll: Boolean(selectedUnit.isAll),
+        totalPlantillaItems: selectedUnit.totalPlantillaItems,
+        recordCount: selectedUnit.plantillaItems.length,
+      },
+      summary,
+      // The sidebar scrolls/searches; the report needs the whole dataset the
+      // module loaded, not the rows currently in view.
+      units: (units || []).map((unit) => ({
+        code: unit.code,
+        name: unit.name,
+        listName: unit.sidebarSubtitle || unit.name,
+        totalPlantillaItems: unit.totalPlantillaItems,
+        isAll: Boolean(unit.isAll),
+        // The export's unit picker needs every unit's own numbers and rows,
+        // not only the one currently shown in the overview.
+        items: unit.plantillaItems || [],
+        summary:
+          unit.code === selectedUnit.code
+            ? summary
+            : summarizePlantillaItems(unit),
+      })),
+    });
+  }, [onViewChange, selectedUnit, summary, units]);
 
   return (
     <section

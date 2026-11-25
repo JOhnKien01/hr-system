@@ -19,6 +19,162 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-25 — Vacant stat card uses the global danger palette
+
+- **Module:** frontend — `src/styles/components/OrganizationalUnitDashboard.css`, `tests/organizationalUnitSummary.test.mjs`.
+- **Summary:** `.ou-stat--vacant` now uses `--danger-bg` for its light-red fill, a `--danger-color`-derived translucent border and `--danger-color` for the icon, matching `global.css` tokens instead of the module's amber palette. The module's `--ou-danger*` tokens remain as fallbacks.
+- **Checks:** CSS-source test added; `organizationalUnitSummary.test.mjs` 8/8; ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Dashboard analytics donut percentages use the same formatter
+
+- **Module:** frontend — `src/pages/Dashboard.jsx`, `tests/dashboardReport.test.mjs`.
+- **Summary:** the Employee Status, Plantilla Population by Sex and COS/JO Population donut tooltips, plus their breakdown legend values, now use shared `formatPercent()` instead of `.toFixed(1)`. No calculations changed; `50%` prints whole while `5.3%` keeps its decimal.
+- **Checks:** source assertion added; `dashboardReport.test.mjs` 51/51; full suite 544/545 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Percentages drop only a trailing .0
+
+- **Module:** frontend — `src/utils/organizationalUnits.js`, `src/components/organizational-unit/PositionLevelDistribution.jsx`, `src/utils/exportTemplatePDF.js`, `tests/organizationalUnitSummary.test.mjs`, `tests/dashboardReport.test.mjs`.
+- **Summary:** added shared `formatPercent()` — rounds to one decimal, then prints a bare integer when the fraction is zero. `formatRate` and `formatDistributionPercent` delegate to it, and the donut's in-slice labels, tooltip, legend and PDF doughnut legend all use the same formatter. `50.0%` → `50%`; `5.3%` stays `5.3%`. Calculations and chart data are unchanged.
+- **Checks:** `organizationalUnitSummary.test.mjs` covers 50/30/10/5.3/4.7 and backwards-compatible `formatRate`; `dashboardReport.test.mjs` 50/50; full suite 543/544 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Donut shows occupied levels plus one combined Vacant segment
+
+- **Module:** frontend — `src/utils/organizationalUnits.js`, `src/components/organizational-unit/PositionLevelDistribution.jsx`, `src/utils/dashboardReport.js`, `tests/organizationalUnitSummary.test.mjs`, `tests/dashboardReport.test.mjs`.
+- **Cause:** the donut used each level's Total column, so vacant items were implicitly inside the occupied segments; the user-facing Vacant indicator was only a legend note in the PDF, not a real segment.
+- **Summary:** added `positionLevelDistribution(summary)` as the single transformation for both the Dashboard donut and the PDF. It returns Occupied counts for Key / Technical / Support to Technical / Administrative plus one `Vacant` row in red `#DC2626`, each percentage over `summary.recordCount`. The ring now has five segments summing to 150 with `150 TOTAL` in the centre; tooltip, legend values/percentages and in-slice labels all use the same denominator. Switching units recomputes automatically because both consumers read the selected unit's summary.
+- **Checks:** new example (8 + 45 + 7 + 75 + 15 = 150, 5.33 / 30 / 4.67 / 50 / 10%) asserted in `organizationalUnitSummary.test.mjs`; `dashboardReport.test.mjs` 50/50; full suite 543/544 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Distribution ring uses occupied counts, centre keeps full total
+
+- **Module:** frontend — `src/utils/exportTemplatePDF.js`, `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`.
+- **Summary:** the doughnut now renders each level's Occupied count (percentages over the occupied total) while its centre displays `block.totalValue`, the unit's total Plantilla items — 150 for ALL. The red Vacant legend entry remains separate, with its value summed from level vacancies and its percentage over that same full total. The breakdown table and stats card keep using the same vacancy total.
+- **Checks:** `dashboardReport.test.mjs` 50/50 (150-centre case verified); focused suites 62/62; ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Vacant indicator added to Distribution by Position Level
+
+- **Module:** frontend — `src/utils/exportTemplatePDF.js`, `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`.
+- **Cause:** the distribution legend showed only occupied position levels, so the vacancy total was easy to miss even though the breakdown table carried it.
+- **Summary:** doughnut blocks can now carry `legendExtra` rows that print in the legend without joining the ring or changing its percentages. The Organizational Overview adds a red (`#dc2626`) `Vacant` row whose value is summed from each level's vacant count — the same number used in the stats card and the breakdown TOTAL row. It follows the selected unit, including ALL. No position level was added to the chart.
+- **Checks:** `dashboardReport.test.mjs` 49/49 (PDF legend text `2 (40.0%)` verified); focused suites 61/61; ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Number column added to summary COS and JO lists
+
+- **Module:** frontend — `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`.
+- **Summary:** the Contract of Service and Job Order tables under Employee Summary Statistics now start with a `#` column at 4% width, followed by Employee (40%) and Position (56%). Rows are numbered with `uniqueRows`, so a duplicated contract record still gets one number. The separate COS/JO detail tables under Employee Analytics were left unchanged.
+- **Checks:** `dashboardReport.test.mjs` 48/48; ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Plantilla table: Position Title 20%, Place of Assignment 22%
+
+- **Module:** frontend — `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`.
+- **Summary:** column weights are now `[4,18,18,20,7,22,11]`; Position Title rose from 16% to 20% and Place of Assignment dropped from 26% to 22%, keeping the total at 100%. Font size, wrapping and full page width are unchanged.
+- **Checks:** `dashboardReport.test.mjs` 47/47; ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Plantilla Employee List table back to full page width
+
+- **Module:** frontend — `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`.
+- **Summary:** removed the temporary 90% `widthScale`; the table again spans the full content width. The new column weights `[4,18,18,16,7,26,11]`, 7pt cell font and word wrapping are unchanged.
+- **Checks:** `dashboardReport.test.mjs` 47/47; ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Plantilla table gives more room to Position Title and Place of Assignment
+
+- **Module:** frontend — `src/utils/exportTemplatePDF.js`, `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`.
+- **Cause:** Employment Status had more width than its short values needed, while Place of Assignment was char-splitting long unit names.
+- **Summary:** the table is centered at 90% of the page content width again (`widthScale: 0.9`), with weights `[4,18,18,16,7,26,11]`: Status narrowed to 11%, Position Title raised to 16%, Place of Assignment raised to 26%. The Status header is now simply `Status`, which fits the narrow column; all status values still print whole (`Unspecified` included). Column ordering was verified against the rendered text — a transposed weight array had been splitting words.
+- **Checks:** `dashboardReport.test.mjs` 47/47; ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Plantilla Employee List table back to full width
+
+- **Module:** frontend — `src/utils/exportTemplatePDF.js`, `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`.
+- **Summary:** reverted the temporary 90%-width setting; the table again spans the full page content width. The per-block `widthScale` support was removed as unused. Column weights, 7pt cell font, wrapping and pagination are unchanged.
+- **Checks:** `dashboardReport.test.mjs` 47/47; ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Plantilla Employee List table narrowed to 90% width
+
+- **Module:** frontend — `src/utils/exportTemplatePDF.js`, `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`.
+- **Summary:** `drawTable` now honours a per-block `widthScale`, centring the table inside the page content area while keeping the same internal column proportions. The Plantilla Employee List sets `widthScale: 0.9`; every other table stays at full width. Font size, padding, alignment and pagination are unchanged.
+- **Checks:** `dashboardReport.test.mjs` 47/47; focused suites 59/59; ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Slightly smaller text in the Plantilla Employee List table
+
+- **Module:** frontend — `src/utils/exportTemplatePDF.js`, `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`.
+- **Summary:** tables can now set `cellSize` to override only their own cell/header font (line height scales with it); report density elsewhere is untouched. The Plantilla Employee List sets `cellSize: 7` instead of the report default 7.5. Padding, alignment, pagination and field data are unchanged.
+- **Checks:** `dashboardReport.test.mjs` 47/47; focused suites 62/62; ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — PDF cell wrapping prefers word and item separators
+
+- **Module:** frontend — `src/utils/exportTemplatePDF.js`, `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`, `tests/exportBirthdayMonth.test.mjs`.
+- **Cause:** `wrapText` split any overlong token character by character, so plantilla item numbers like `OSEC-DOTrB-123-456-2024` and separator-led names broke mid-word.
+- **Summary:** word wrapping now treats `-`, `/` and `_` as break opportunities, keeping each separator attached to the preceding piece (`OSEC-`, `DOTrB-`, …), and only falls back to character splitting for a single token wider than any column. The Plantilla table weights became `[4,19,19,15,7,12,24]` so Employee Name, Position Title, Item No. and Place of Assignment keep readable widths; font, padding, vertical centering and page margins are unchanged. Also refreshed a stale source assertion in `exportBirthdayMonth.test.mjs` left behind by the earlier Organizational Overview picker change.
+- **Checks:** `dashboardReport.test.mjs` 47/47; full suite 539/540 (the one failure is the pre-existing passcode CRLF-regex mismatch); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Wider Place of Assignment column in the Plantilla list
+
+- **Module:** frontend — `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`.
+- **Summary:** the Plantilla Employee List column weights changed from `[5,22,21,17,7,14,14]` to `[4,19,20,15,7,12,23]`, giving Place of Assignment 23% of the page width so long organizational unit names wrap between words instead of splitting. Other columns were reduced proportionally; the grid renderer already centers cell text vertically with consistent padding. No field or data change.
+- **Checks:** `dashboardReport.test.mjs` 47/47 (new long-place-name wrapping test); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Plantilla table headers wrap at word boundaries
+
+- **Module:** frontend — `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`.
+- **Cause:** the `Employment Status` column was only 10% wide, so `wrapText` char-split `Employment` into `Employmen` + `t` in the PDF header.
+- **Summary:** widened that column to 14% (taking width from roomier columns) so every header word fits on its own line; PDF table wrapping itself was already correct. Added a regression test that checks all Plantilla header words print whole.
+- **Checks:** `dashboardReport.test.mjs` 46/46; ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Plantilla Employee List export no longer stops at 100 employees
+
+- **Module:** frontend — `src/api/employeeApi.js`, `src/pages/Dashboard.jsx`, `tests/employeeExportRoster.test.mjs`, `tests/dashboardReport.test.mjs`.
+- **Cause:** the report shared `officialEmployees` with the employee directory, whose `getAllEmployees()` call defaults to the first 100 rows, and cached export details across dialog opens. A truncated or stale array could therefore be printed as the whole roster.
+- **Summary:** added `getAllOfficialEmployeesForExport()` to the API client: it requests 200-row pages and advances by the rows actually received until the server's `total` is reached. The report now reads a dedicated `exportOfficialEmployees` state that only this loader writes, and every Export PDF open re-fetches it. The directory keeps its own first-page state. Also fixed an extensionless `logger` import so the API module can be unit-tested under Node.
+- **Checks:** new `employeeExportRoster.test.mjs` proves 135 officials are collected from two 100-row responses; focused suites 57/57; ESLint clean on touched files; `npm run build` OK. Unverified: no browser export against the live 135-row roster.
+
+## 2026-11-25 — Plantilla Employee List uses a row number instead of employee ID
+
+- **Module:** frontend — `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`.
+- **Summary:** the export table's first column is now `#` with a 1-based count instead of the employee number; all other columns and the full-roster fetch are unchanged.
+- **Checks:** `dashboardReport.test.mjs` 45/45; ESLint clean on touched files; `npm run build` OK.
+
+## 2026-11-25 — Plantilla Employee List replaces the category-name list in the export
+
+- **Module:** frontend — `src/utils/dashboardReport.js`, `src/pages/Dashboard.jsx`, `tests/dashboardReport.test.mjs`.
+- **Cause:** the Employee Summary Statistics checklist offered a category-grouped name list and a "Permanent employee list" with only three columns; neither reflected the Plantilla Employee records used by the rest of the system.
+- **Summary:** removed the `summary.names` option and its block; renamed `summary.permanent` to "Plantilla Employee List". The block now prints every official record with employee number, full name, plantilla item number, position title, salary grade, place of assignment and employment status — all read from the existing roster. The export-only loader follows `/employees` pagination in 200-row pages until the server's `total` is reached, so the list is not truncated at the first page. Other export options are unchanged.
+- **Checks:** `dashboardReport.test.mjs` 45/45; focused suites 66/66; ESLint clean on touched files; `npm run build` OK. Full `npm test` retains the pre-existing passcode CRLF-regex failure. Unverified: no browser run against a roster larger than 200 records.
+
+## 2026-11-25 — Export sections reordered to match the HR Dashboard hierarchy
+
+- **Module:** frontend — `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`.
+- **Cause:** the checklist and PDF printed Recent Promotions and Upcoming Birthdays before the population analyses, which does not follow the Dashboard's reporting flow.
+- **Summary:** `OVERVIEW_SECTIONS` and the `buildOverviewReport` block list now both use this order: Employee Summary Statistics → Organizational Overview → Employee Status → Permanent Employee Population by Sex → Contract of Service / Job Order Employees → Vacant Positions → Recent Promotions → Upcoming Birthdays → Retirement Monitoring. Selection keys, defaults, Select All/Clear All and per-section toggles are unchanged; the position-level unit selector still drives the whole Organizational Overview. No data source, calculation or renderer change.
+- **Checks:** `dashboardReport.test.mjs` 43/43 (new assertion that PDF block order matches the checklist order); focused suites 63/63; ESLint clean on touched files; `npm run build` OK. Full `npm test` retains the pre-existing passcode CRLF-regex failure. Unverified: no browser check of the reordered panel or visual PDF inspection.
+
+## 2026-11-25 — Organizational Overview export has one checkbox and one unit selector
+
+- **Module:** frontend — `src/utils/dashboardReport.js`, `src/components/ExportPreviewModal.jsx`, `src/pages/Dashboard.jsx`, `src/components/organizational-unit/OrganizationalUnitDashboard.jsx`, `tests/dashboardReport.test.mjs`.
+- **Cause:** four independent sub-checkboxes plus a picker that only affected the breakdown/distribution allowed conflicting organizational selections in the same PDF.
+- **Summary:** removed the three redundant `organizational.*` child options; the main Organizational Overview checkbox now toggles the whole section. The `Position-level breakdown unit` dropdown (ALL by default, then every unit code) is the single selector and drives unit info, plantilla counts, the units list (complete for ALL, one row for an individual unit), the breakdown table, distribution chart and plantilla items table. Each unit's own summary and rows are carried in the existing snapshot, so switching needs no fetch or recomputation. Other export sections keep their independent settings.
+- **Checks:** `dashboardReport.test.mjs` 42/42; focused neighboring suites 66/66; ESLint clean on touched files; `npm run build` OK. Full `npm test` retains the pre-existing passcode CRLF-regex failure. Unverified: no browser click-through of the selector or visual PDF check.
+
+## 2026-11-25 — Export dialog can switch the breakdown to any organizational unit
+
+- **Module:** frontend — `src/components/ExportPreviewModal.jsx`, `src/pages/Dashboard.jsx`, `src/components/organizational-unit/OrganizationalUnitDashboard.jsx`, `src/utils/dashboardReport.js`, `tests/dashboardReport.test.mjs`.
+- **Cause:** the Position-level breakdown and distribution always used the overview's current unit, with no way to print another unit's figures without changing the dashboard selection.
+- **Summary:** the Export Preview dialog's Organizational Overview checklist now has a "Position-level breakdown unit" selector (Dashboard unit default, ALL, then every unit code). Its options and each unit's own `summarizePlantillaItems()` result travel in the existing export snapshot, so the PDF switches that table and doughnut without a new request; the selected-unit stats and full units list stay unchanged. Selection resets when the dialog reopens and is part of the preview freshness key. No sidebar, backend, or dependency changes.
+- **Checks:** `dashboardReport.test.mjs` 42/42 (new unit-switch, ALL and dialog-wiring tests); ESLint clean on touched files; `npm run build` OK. Full `npm test` retains the pre-existing passcode CRLF-regex failure. Unverified: no browser click-through of the new selector.
+
+## 2026-11-25 — Dashboard PDF export lists every organizational unit
+
+- **Module:** frontend — `src/components/organizational-unit/OrganizationalUnitDashboard.jsx`, `src/utils/dashboardReport.js`, `src/pages/Dashboard.jsx`, `tests/dashboardReport.test.mjs`.
+- **Cause:** the export's Organizational Overview covered only the selected unit. The sidebar's full unit list (code, name, plantilla count) was never passed to the report, and its scrolling/searching makes rendered rows an unsafe source.
+- **Summary:** the organizational module now includes the entire `units` array from its existing `getOrganizationalUnitsOverview()` response in the export snapshot — including the combined "ALL" entry — without touching the sidebar. Added an `organizational.units` subsection that prints a bordered three-column table (code, name, plantilla items); the existing letterhead renderer paginates long lists, repeats the header and stamps pages. Preview freshness tracks the unit count. No backend, schema, or dependency changes.
+- **Checks:** `dashboardReport.test.mjs` 39/39 (new assertions for all rows plus a 61-unit paginated PDF with repeated headers); ESLint clean on touched files. Full `npm test` retains the pre-existing passcode CRLF-regex failure. Unverified: no browser download or visual inspection of the generated PDF.
+
+## 2026-11-25 — Dashboard PDF export synchronized with the current Dashboard
+
+- **Module:** frontend — `src/utils/dashboardReport.js`, `src/pages/Dashboard.jsx`, `src/components/organizational-unit/OrganizationalUnitDashboard.jsx`, `src/components/organizational-unit/PlantillaItemsTable.jsx`, `tests/dashboardReport.test.mjs`.
+- **Cause:** the report had no Organizational Overview block at all. The selected unit and plantilla filters live inside the organizational module, so the export had no access to them; the report title and two summary-card labels also disagreed with the Dashboard.
+- **Summary:** added an `organizational` section to the export checklist (unit code/name, plantilla counts, level breakdown table, level distribution doughnut, visible plantilla items table). `PlantillaItemsTable` reports its filtered rows; the module builds one snapshot from the selected unit, its rows and the existing `summarizePlantillaItems()` result; `Dashboard` passes it to `exportOverviewPDF` and clears it when leaving the tab. Reused the existing letterhead renderer, so pagination, repeated headers and page stamps are unchanged. Report title is now `HUMAN RESOURCE DASHBOARD`, summary labels match the cards, and the promotions period is printed on the generation line when selected. No backend, schema, or new dependency changes.
+- **Checks:** `dashboardReport.test.mjs` 38/38 (four new organizational tests); focused neighboring suites 26/26; ESLint clean on all touched files. Full `npm test` still has the pre-existing CRLF-vs-LF regex failure in `tests/securityPasscodeProgressive.test.mjs`. Unverified: no browser download of the generated PDF.
+
 ## 2026-11-25 — Empty add forms no longer leave a restorable draft
 
 - **Module:** frontend — `utils/drafts.js`, `hooks/useDraft.js`, `components/Addform.jsx`, `components/ContractServiceAddForm.jsx`, `tests/drafts.test.mjs`.

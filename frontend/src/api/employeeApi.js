@@ -1,5 +1,5 @@
 
-import { apiFetch } from "../utils/logger";
+import { apiFetch } from "../utils/logger.js";
 import API_URL from "./apiBase.js";
 // Shared helper — extracts a readable error from any of your backend's response shapes,
 // and returns a full Error object (not just a string) so field-level validation errors
@@ -97,6 +97,25 @@ export async function getAllEmployees({ offset = 0, limit = 100, q = "", filters
 //   p_pa_attribute, operating_unit_id, operating_unit_name,
 //   place_id, place_name
 // }
+// The export's Plantilla Employee List covers the whole roster, not one page.
+// GET /employees caps a response at 200; follow the server's own total until
+// every record has been collected. A short page still advances by the rows
+// actually received, so a backend that returns fewer than requested cannot
+// silently truncate the list.
+export async function getAllOfficialEmployeesForExport({ pageSize = 200 } = {}) {
+  const first = await getAllEmployees({ limit: pageSize, offset: 0 });
+  const employees = [...first];
+  const total = Number(first.total ?? employees.length);
+
+  while (employees.length < total) {
+    const page = await getAllEmployees({ limit: pageSize, offset: employees.length });
+    if (!page?.length) break;
+    employees.push(...page);
+  }
+
+  return employees;
+}
+
 export async function getEmployeeById(employeeId) {
   const response = await apiFetch(`${API_URL}/employees/${employeeId}`, { credentials: "include" });
   if (!response.ok) throw await extractError(response);

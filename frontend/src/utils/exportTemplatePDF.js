@@ -2,6 +2,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
 import { templateUrl } from "./templateXLSX.js";
 import { savePDFBlob } from "./exportFile.js";
+import { formatPercent } from "./organizationalUnits.js";
 
 // ─────────────────────────────────────────────────────────────
 // PROFILE EXPORT PDF — drawn on the official DOTr letterhead
@@ -106,8 +107,11 @@ export async function fetchExportTemplateBytes() {
   return response.arrayBuffer();
 }
 
-// Splits `text` into lines that fit `maxWidth`. A single word wider than
-// the column is split character by character — a value is never dropped.
+// Splits `text` into lines that fit `maxWidth`. Words stay whole; a word that
+// cannot fit alone is first split at its own punctuation (hyphen, slash,
+// underscore) — e.g. a plantilla code breaks at its item separators, never
+// letter by letter. The character fallback is a last resort for a single
+// unbreakable token wider than any column.
 function wrapText(text, maxWidth, font, size) {
   const words = String(text ?? "").split(/\s+/).filter(Boolean);
 
@@ -117,32 +121,38 @@ function wrapText(text, maxWidth, font, size) {
   let line = "";
 
   for (const word of words) {
-    const candidate = line ? `${line} ${word}` : word;
+    const atoms = word.match(/[^/_-]+[-_/]?/g) || [word];
 
-    if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
-      line = candidate;
-      continue;
-    }
+    for (const [index, atom] of atoms.entries()) {
+      // Only the first atom of a word needs the inter-word space.
+      const joiner = index === 0 && line ? " " : "";
+      const candidate = line + joiner + atom;
 
-    if (line) lines.push(line);
-
-    if (font.widthOfTextAtSize(word, size) <= maxWidth) {
-      line = word;
-      continue;
-    }
-
-    let chunk = "";
-
-    for (const char of word) {
-      if (chunk && font.widthOfTextAtSize(chunk + char, size) > maxWidth) {
-        lines.push(chunk);
-        chunk = char;
-      } else {
-        chunk += char;
+      if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
+        line = candidate;
+        continue;
       }
-    }
 
-    line = chunk;
+      if (line) lines.push(line);
+
+      if (font.widthOfTextAtSize(atom, size) <= maxWidth) {
+        line = atom;
+        continue;
+      }
+
+      let chunk = "";
+
+      for (const char of atom) {
+        if (chunk && font.widthOfTextAtSize(chunk + char, size) > maxWidth) {
+          lines.push(chunk);
+          chunk = char;
+        } else {
+          chunk += char;
+        }
+      }
+
+      line = chunk;
+    }
   }
 
   if (line) lines.push(line);
@@ -369,9 +379,13 @@ export async function buildExportPDF(
   // count, and the total (or the empty-state line) in the middle.
   const drawDoughnut = async (block) => {
     const slices = (block.slices || []).filter((slice) => slice && slice.label);
+    // Extra legend rows (e.g. a separate Vacant total) print beside the ring
+    // without becoming slices — the chart itself keeps its own distribution.
+    const extras = (block.legendExtra || []).filter((slice) => slice && slice.label);
+    const legendItems = [...slices, ...extras];
     const radius = 52;
     const thickness = 24;
-    const height = Math.max(radius * 2 + 8, slices.length * 12 + 10);
+    const height = Math.max(radius * 2 + 8, legendItems.length * 12 + 10);
 
     if (y - height < MARGIN.bottom) {
       await addPage();
@@ -397,7 +411,7 @@ export async function buildExportPDF(
         angle += sweep;
       });
 
-      const totalText = String(total);
+      const totalText = String(block.totalValue ?? total);
       const totalWidth = boldFont.widthOfTextAtSize(totalText, 14);
       page.drawText(totalText, {
         x: cx - totalWidth / 2,
@@ -437,9 +451,9 @@ export async function buildExportPDF(
     // Legend.
     const legendX = cx + radius + 20;
     const legendRight = MARGIN.left + CONTENT_WIDTH;
-    let legendY = cy + ((slices.length - 1) * 12) / 2;
+    let legendY = cy + ((legendItems.length - 1) * 12) / 2;
 
-    slices.forEach((slice) => {
+    legendItems.forEach((slice) => {
       page.drawEllipse({
         x: legendX + 2.5,
         y: legendY + 3,
@@ -462,7 +476,7 @@ export async function buildExportPDF(
           : total > 0
             ? (Number(slice.value || 0) / total) * 100
             : 0;
-      const value = `${slice.value} (${percent.toFixed(1)}%)`;
+      const value = `${slice.value} (${formatPercent(percent)})`;
 
       page.drawText(value, {
         x: legendRight - boldFont.widthOfTextAtSize(value, 9),
@@ -531,16 +545,27 @@ export async function buildExportPDF(
 
   const drawTable = async (block) => {
     const { headers = [], colWeights = [], rows = [] } = block;
+    // A table may ask for a slightly smaller cell font without changing the
+    // report's global density (section bars, field labels, page stamp).
+    const cellSize = block.cellSize ?? density.cell;
+    const cellLineHeight = density.cellLineHeight * (cellSize / density.cell);
     // A block asking for the grid gets plain white rows and black cell
     // borders; every other table keeps the zebra fill and light guides.
     const grid = block.bordered === true;
-    const tableRight = MARGIN.left + CONTENT_WIDTH;
+    // A table can ask for a narrower slice of the content area. Keep it
+    // centred so the page margins stay balanced.
+    const tableWidth = Math.min(
+      CONTENT_WIDTH,
+      CONTENT_WIDTH * (block.widthScale ?? 1),
+    );
+    const tableLeft = MARGIN.left + (CONTENT_WIDTH - tableWidth) / 2;
+    const tableRight = tableLeft + tableWidth;
 
     // One black rule. The grid draws only the horizontal separators between
     // records — the table has no vertical rules at all, inside or outside.
     const hRule = (yPos) =>
       page.drawLine({
-        start: { x: MARGIN.left, y: yPos },
+        start: { x: tableLeft, y: yPos },
         end: { x: tableRight, y: yPos },
         thickness: RULE_WIDTH,
         color: COLORS.rule,
@@ -549,10 +574,10 @@ export async function buildExportPDF(
       colWeights?.[index] > 0 ? colWeights[index] : 1
     );
     const weightTotal = weights.reduce((sum, weight) => sum + weight, 0) || 1;
-    const widths = weights.map((weight) => (weight / weightTotal) * CONTENT_WIDTH);
+    const widths = weights.map((weight) => (weight / weightTotal) * tableWidth);
 
     const xs = [];
-    let cursor = MARGIN.left;
+    let cursor = tableLeft;
     widths.forEach((width) => {
       xs.push(cursor);
       cursor += width;
@@ -560,10 +585,10 @@ export async function buildExportPDF(
 
     const padX = 3;
     const headerLines = headers.map((header, index) =>
-      wrapText(String(header), widths[index] - padX * 2, boldFont, density.cell)
+      wrapText(String(header), widths[index] - padX * 2, boldFont, cellSize)
     );
     const headerHeight =
-      Math.max(...headerLines.map((lines) => lines.length)) * density.cellLineHeight + 6;
+      Math.max(...headerLines.map((lines) => lines.length)) * cellLineHeight + 6;
 
     // A grid cell is centred: horizontally inside its column, and as a block
     // vertically inside the row when the value wraps onto several lines.
@@ -585,7 +610,7 @@ export async function buildExportPDF(
         y:
           yTop -
           height / 2 +
-          ((lineCount - 1) / 2 - lineIndex) * density.cellLineHeight -
+          ((lineCount - 1) / 2 - lineIndex) * cellLineHeight -
           size * 0.26,
         size,
         font: textFont,
@@ -595,9 +620,9 @@ export async function buildExportPDF(
 
     const drawHeader = () => {
       page.drawRectangle({
-        x: MARGIN.left,
+        x: tableLeft,
         y: y - headerHeight,
-        width: CONTENT_WIDTH,
+        width: tableWidth,
         height: headerHeight,
         color: COLORS.sectionBg,
       });
@@ -611,7 +636,7 @@ export async function buildExportPDF(
               text: line,
               index,
               textFont: boldFont,
-              size: density.cell,
+              size: cellSize,
               yTop: y,
               height: headerHeight,
               lineIndex,
@@ -627,8 +652,8 @@ export async function buildExportPDF(
               y -
               headerHeight +
               4 +
-              (lines.length - 1 - lineIndex) * density.cellLineHeight,
-            size: density.cell,
+              (lines.length - 1 - lineIndex) * cellLineHeight,
+            size: cellSize,
             font: boldFont,
             color: COLORS.sectionText,
           });
@@ -652,10 +677,10 @@ export async function buildExportPDF(
 
     for (const [rowIndex, values] of rows.entries()) {
       const cellLines = values.map((value, index) =>
-        wrapText(String(value ?? ""), widths[index] - padX * 2, font, density.cell)
+        wrapText(String(value ?? ""), widths[index] - padX * 2, font, cellSize)
       );
       const rowHeight =
-        Math.max(...cellLines.map((lines) => lines.length)) * density.cellLineHeight + 5;
+        Math.max(...cellLines.map((lines) => lines.length)) * cellLineHeight + 5;
 
       if (y - rowHeight < MARGIN.bottom) {
         await addPage();
@@ -666,9 +691,9 @@ export async function buildExportPDF(
       // separated only by its black rules.
       if (!grid && rowIndex % 2 === 0) {
         page.drawRectangle({
-          x: MARGIN.left,
+          x: tableLeft,
           y: y - rowHeight,
-          width: CONTENT_WIDTH,
+          width: tableWidth,
           height: rowHeight,
           color: COLORS.zebra,
         });
@@ -683,7 +708,7 @@ export async function buildExportPDF(
               text: line,
               index,
               textFont: font,
-              size: density.cell,
+              size: cellSize,
               yTop: y,
               height: rowHeight,
               lineIndex,
@@ -699,8 +724,8 @@ export async function buildExportPDF(
               y -
               rowHeight +
               3 +
-              (lines.length - 1 - lineIndex) * density.cellLineHeight,
-            size: density.cell,
+              (lines.length - 1 - lineIndex) * cellLineHeight,
+            size: cellSize,
             font,
             color: COLORS.bodyText,
           });
@@ -720,8 +745,8 @@ export async function buildExportPDF(
         hRule(y - rowHeight);
       } else {
         page.drawLine({
-          start: { x: MARGIN.left, y: y - rowHeight },
-          end: { x: MARGIN.left + CONTENT_WIDTH, y: y - rowHeight },
+          start: { x: tableLeft, y: y - rowHeight },
+          end: { x: tableRight, y: y - rowHeight },
           thickness: 0.5,
           color: COLORS.grid,
         });
@@ -806,10 +831,11 @@ export async function buildExportPDF(
       if (block.note) drawNote(block.note);
 
       if (!(block.rows || []).length && block.emptyText) {
+        const emptySize = (block.cellSize ?? density.cell) + 1;
         page.drawText(String(block.emptyText), {
           x: MARGIN.left,
-          y: y - (density.cell + 1),
-          size: density.cell + 1,
+          y: y - emptySize,
+          size: emptySize,
           font: italicFont,
           color: COLORS.muted,
         });

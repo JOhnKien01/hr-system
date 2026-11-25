@@ -438,8 +438,12 @@
 }
 
 .ou-stat--vacant {
-    background: var(--ou-amber-bg);
-    border-color: rgba(245, 158, 11, 0.28);
+    background: var(--danger-bg, var(--ou-danger-bg));
+    border-color: color-mix(
+        in srgb,
+        var(--danger-color, #c62828) 22%,
+        transparent
+    );
 }
 
 .ou-stat--rate {
@@ -473,7 +477,7 @@
 }
 
 .ou-stat--vacant .ou-stat-icon {
-    color: var(--ou-amber);
+    color: var(--danger-color, var(--ou-danger));
 }
 
 .ou-stat--rate .ou-stat-icon {
