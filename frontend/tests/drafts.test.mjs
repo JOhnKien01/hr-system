@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 // Minimal IndexedDB + localStorage shims shaped exactly after how
 // utils/drafts.js consumes the APIs (open/upgrade, get/put/delete/getAll
@@ -74,6 +75,58 @@ function installShims() {
     },
   };
 }
+
+test("drafts: empty or default-only forms are never kept", async () => {
+  installShims();
+  const { hasDraftContent, getDraft, saveDraft } = await import("../src/utils/drafts.js");
+
+  // The blank shape carries a default citizenship: it is not user input.
+  const blank = {
+    lastName: "",
+    firstName: "",
+    sex: "",
+    citizenship: "Filipino",
+    plantillaId: "",
+    step: "",
+    maidenFirstName: "",
+    selections: [],
+  };
+
+  assert.equal(hasDraftContent(blank, blank), false);
+  assert.equal(hasDraftContent({ ...blank, firstName: "   " }, blank), false);
+  assert.equal(hasDraftContent({ ...blank, sex: null }, blank), false);
+  assert.equal(hasDraftContent({ ...blank, plantillaId: undefined }, blank), false);
+  assert.equal(hasDraftContent({ ...blank, firstName: "JUAN" }, blank), true);
+  assert.equal(hasDraftContent({ ...blank, citizenship: "Japanese" }, blank), true);
+  assert.equal(hasDraftContent({ ...blank, selections: ["Male"] }, blank), true);
+
+  const email = "empty@x.test";
+  await saveDraft(email, "employee-add", { firstName: "JUAN" }, blank);
+  assert.ok(await getDraft(email, "employee-add", blank), "a real draft survives");
+
+  await saveDraft(email, "employee-add", blank, blank);
+  assert.equal(
+    await getDraft(email, "employee-add", blank),
+    null,
+    "clearing every field deletes the stored draft",
+  );
+
+  // A draft written before this fix still holds a blank object: reading it
+  // with the blank shape must discard it, not show the restore prompt.
+  await saveDraft(email, "contract-add", blank);
+  assert.equal(await getDraft(email, "contract-add", blank), null);
+  assert.equal(await getDraft(email, "contract-add"), null, "and remove it from storage");
+});
+
+test("drafts: both add forms pass their blank shape to the shared hook", () => {
+  const read = (rel) =>
+    readFileSync(new URL(rel, import.meta.url), "utf8");
+  const employee = read("../src/components/Addform.jsx");
+  const contract = read("../src/components/ContractServiceAddForm.jsx");
+
+  assert.match(employee, /useDraft\(\{[\s\S]*?emptyData:\s*initialFormData/);
+  assert.match(contract, /useDraft\(\{[\s\S]*?emptyData:\s*initialContractFormData/);
+});
 
 test("drafts: round-trip save/get, expiry purge, user purge, delete", async () => {
   installShims();

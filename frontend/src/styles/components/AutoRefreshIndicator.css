@@ -6,12 +6,21 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
     color: var(--success-color);
     vertical-align: middle;
     flex-shrink: 0;
     transition:
         color 0.2s ease,
         opacity 0.2s ease;
+}
+
+.auto-refresh-indicator:disabled {
+    cursor: not-allowed;
+    opacity: 0.75;
 }
 
 /* Rotate the refresh icon while refreshing */

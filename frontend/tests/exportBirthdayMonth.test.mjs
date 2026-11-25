@@ -15,7 +15,7 @@ const dropdownSource = readFileSync(dropdownPath, "utf8");
 test("birthday month picker is inside the expanded Upcoming Birthdays content", () => {
   assert.match(
     componentSource,
-    /const hasBirthdayMonth =\s*section\.key === "birthdays" &&\s*Boolean\(onBirthdayMonthChange\);\s*const hasExpandableContent = hasChildren \|\| hasBirthdayMonth;/,
+    /const hasBirthdayMonth =\s*section\.key === "birthdays" &&\s*Boolean\(onBirthdayMonthChange\);\s*const hasOrgUnitPicker =[\s\S]*?const hasExpandableContent =\s*hasChildren \|\| hasBirthdayMonth \|\| hasOrgUnitPicker;/,
   );
   assert.match(
     componentSource,

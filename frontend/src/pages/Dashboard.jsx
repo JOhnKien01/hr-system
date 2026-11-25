@@ -8,7 +8,6 @@ import RetirementMonitoringCard from "../components/RetirementMonitoringCard";
 import OrganizationalUnitDashboard from "../components/organizational-unit/OrganizationalUnitDashboard";
 import LoadStateMessage from "../components/LoadStateMessage";
 import EmptyState from "../components/EmptyState";
-import { useAutoRefresh } from "../utils/useAutoRefresh";
 
 import {
   Briefcase,
@@ -44,6 +43,7 @@ import { Doughnut } from "react-chartjs-2";
 
 import {
   getAllEmployees,
+  getAllOfficialEmployeesForExport,
   getDashboardStats,
   getDropdownOptions,
   getRecentPromotions,
@@ -52,6 +52,7 @@ import {
 import { getContractEmployees } from "../api/contractApi";
 
 import { buildRetirementRows } from "../utils/retirement";
+import { formatPercent } from "../utils/organizationalUnits";
 import {
   DEFAULT_OVERVIEW_SECTIONS,
   OVERVIEW_SECTIONS,
@@ -71,6 +72,12 @@ const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
+
+const PROMOTION_PERIOD_LABELS = {
+  month: "This Month",
+  year: "This Year",
+  all: "All Time",
+};
 
 // The dashboard's sections. The header and the statistics grid stay fixed
 // above these; only the selected section is mounted below the tab bar.
@@ -239,6 +246,9 @@ export default function Dashboard() {
   // The PDF report is generated from exactly what is on screen, so the
   // retirement card reports its active category, search and visible rows.
   const [retirementView, setRetirementView] = useState(null);
+  // The organizational module reports its selected unit and visible plantilla
+  // rows the same way the retirement card reports its active view.
+  const [orgView, setOrgView] = useState(null);
 
   // The Export PDF button opens the report's preview; the download lives in
   // that dialog, which is also where the file is built.
@@ -250,21 +260,24 @@ export default function Dashboard() {
   // the download follow it. Manual changes last until the dialog is reopened
   // for another export.
   const [exportSections, setExportSections] = useState(DEFAULT_OVERVIEW_SECTIONS);
+  // The single Organizational Overview selector: ALL or a unit code.
+  const [exportOrgLevelCode, setExportOrgLevelCode] = useState("ALL");
 
-  // The report's optional detail lists (employee names by category, vacancy
-  // rows). They are fetched the first time the export is opened — the
-  // dashboard itself never pays for them — and then reused.
+  // The employee directory's own first page. Never used by the report.
   const [officialEmployees, setOfficialEmployees] = useState([]);
+  // The report's full official roster, fetched only by the export loader.
+  const [exportOfficialEmployees, setExportOfficialEmployees] = useState([]);
   const [exportDetailsStatus, setExportDetailsStatus] = useState("idle");
 
   const handleRetirementView = useCallback((view) => setRetirementView(view), []);
+  const handleOrgView = useCallback((view) => setOrgView(view), []);
 
   const selectTab = useCallback((key) => {
     setActiveTab(key);
-    // The retirement card owns the export's retirement snapshot. Leaving its
-    // tab unmounts the card, so drop the snapshot instead of exporting a
-    // stale category/search/filter view.
+    // These cards own the export's snapshots. Leaving their tabs unmounts
+    // them, so drop the snapshots instead of exporting stale views.
     if (key !== "retirement") setRetirementView(null);
+    if (key !== "organizational") setOrgView(null);
   }, []);
 
   // "Promotions This Year" lives on the Employee Analytics tab: switch to it,
@@ -306,14 +319,15 @@ export default function Dashboard() {
     setExportDetailsStatus("loading");
 
     try {
-      // Both lists are already exposed to this page: the official roster (the
-      // Employees page's own query) and the plantilla's vacant items.
+      // The whole official roster for the Plantilla Employee List, plus the
+      // plantilla's vacant items. Kept separate from the directory's first
+      // page so a UI lookup can never truncate the report.
       const [employees, options] = await Promise.all([
-        getAllEmployees(),
+        getAllOfficialEmployeesForExport(),
         getDropdownOptions(),
       ]);
 
-      setOfficialEmployees(employees);
+      setExportOfficialEmployees(employees);
       setVacantPositions(options.vacantPlantillaItems ?? []);
       setExportDetailsStatus("ready");
     } catch (err) {
@@ -322,16 +336,13 @@ export default function Dashboard() {
     }
   }, []);
 
-  // Opening the report fetches its detail lists once; the download and the
-  // preview then use exactly the data the checklist is offering. A fresh
-  // export always starts fully selected.
+  // Every export re-reads the roster, so the report cannot go stale after an
+  // employee is added or after the directory loaded only its first page.
   const openExportPreview = () => {
     setExportSections(DEFAULT_OVERVIEW_SECTIONS);
+    setExportOrgLevelCode("ALL");
     setExportPreviewOpen(true);
-
-    if (exportDetailsStatus === "idle" || exportDetailsStatus === "error") {
-      loadExportDetails();
-    }
+    loadExportDetails();
   };
 
   const openVacantPositions = () => {
@@ -499,28 +510,19 @@ export default function Dashboard() {
     ]), [loadDashboard, loadPromotions, loadBirthdays]),
   );
 
-  // Auto-refresh in the background (30s) without flashing the loader. Both
-  // polls run together: the 30s tick also re-evaluates the promotions and
-  // birthdays windows against the current date, so a month/year rollover
-  // shows up on its own.
-  const isRefreshing = useAutoRefresh(() => {
-    const poll = [
-      loadDashboard({ silent: true }),
-      loadPromotions({ silent: true }),
-      loadBirthdays({ silent: true }),
-    ];
-    return Promise.allSettled(poll);
-  });
-
-  useEffect(() => {
-  window.dispatchEvent(
-    new CustomEvent("dashboard-refresh-status", {
-      detail: {
-        active: isRefreshing,
-      },
-    })
+  // Vacant plantilla items are fetched on demand by the stat card; keep the
+  // central bus copy current without touching that dialog's loading state.
+  useRegisterRefresh(
+    "vacant-plantilla",
+    useCallback(async () => {
+      try {
+        const options = await getDropdownOptions();
+        setVacantPositions(options.vacantPlantillaItems ?? []);
+      } catch {
+        /* silent refresh keeps the last known list on a network failure */
+      }
+    }, []),
   );
-}, [isRefreshing]);
 
   const employeeStatusChart = {
     labels: employeeStatus.map((item) => item.label),
@@ -618,8 +620,10 @@ export default function Dashboard() {
           label: (context) => {
             const value = context.raw;
             const total = context.dataset.data.reduce((a, b) => a + b, 0);
-            const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-            return `${context.label}: ${value} (${percentage}%)`;
+            const percentage = formatPercent(
+              total > 0 ? (value / total) * 100 : 0,
+            );
+            return `${context.label}: ${value} (${percentage})`;
           },
         },
       },
@@ -633,6 +637,9 @@ export default function Dashboard() {
     employeeStatus,
     gender,
     cosJoRows: cosJoDonutRows,
+    periodLabel: PROMOTION_PERIOD_LABELS[promotionPeriod],
+    organizational: orgView,
+    levelUnitCode: exportOrgLevelCode,
     recentPromotions,
     upcomingBirthdays,
     allBirthdays,
@@ -644,10 +651,8 @@ export default function Dashboard() {
       search: retirementView?.search ?? "",
       year: retirementView?.year ?? "",
     },
-    // The optional detail lists. Empty until the export's one fetch lands —
-    // their own sections start unchecked, so the default report never
-    // depends on them.
-    officialEmployees,
+    // The full roster the export itself loaded, never the directory's page.
+    officialEmployees: exportOfficialEmployees,
     contractEmployees,
     vacantPositions,
   });
@@ -663,6 +668,12 @@ export default function Dashboard() {
     employeeStatus.length,
     gender.length,
     cosJoDonutRows.length,
+    promotionPeriod,
+    orgView?.unit?.code ?? "",
+    orgView?.summary?.occupied ?? 0,
+    orgView?.summary?.vacant ?? 0,
+    orgView?.units?.length ?? 0,
+    exportOrgLevelCode,
     recentPromotions.length,
     upcomingBirthdays.length,
     birthdayExportMonth,
@@ -672,7 +683,7 @@ export default function Dashboard() {
     retirementView?.year ?? "",
     exportSections.join(","),
     exportDetailsStatus,
-    officialEmployees.length,
+    exportOfficialEmployees.length,
     vacantPositions.length,
   ].join("|");
 
@@ -790,7 +801,7 @@ export default function Dashboard() {
                 onClick={() => !loading && navigate("/employees")}
                 disabled={loading}
               >
-                <span className="stat-icon green">
+                <span className="stat-icon red">
                   <UserCheck size={30} />
                 </span>
                 <span className="stat-card-copy">
@@ -839,7 +850,7 @@ export default function Dashboard() {
                 onClick={() => !loading && focusRecentPromotions()}
                 disabled={loading}
               >
-                <span className="stat-icon purple">
+                <span className="stat-icon green">
                   <TrendingUp size={30} />
                 </span>
                 <span className="stat-card-copy">
@@ -879,7 +890,7 @@ export default function Dashboard() {
                   role="tabpanel"
                   aria-labelledby="dashboard-tab-organizational"
                 >
-                  <OrganizationalUnitDashboard />
+                  <OrganizationalUnitDashboard onViewChange={handleOrgView} />
                 </section>
               )}
 
@@ -917,8 +928,10 @@ export default function Dashboard() {
                             label: (context) => {
                               const value = context.raw;
                               const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                              const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-                              return `${context.label}: ${value} (${percentage}%)`;
+                              const percentage = formatPercent(
+                                total > 0 ? (value / total) * 100 : 0,
+                              );
+                              return `${context.label}: ${value} (${percentage})`;
                             },
                           },
                         },
@@ -936,7 +949,7 @@ export default function Dashboard() {
                       <div key={item.label} className="breakdown-item" style={{ "--item-color": getStatusColor(item.label) }}>
                         <span className="breakdown-dot" />
                         <span className="breakdown-label">{item.label}</span>
-                        <span className="breakdown-value">{item.count} ({(item.count / employeeStatus.reduce((s, i) => s + i.count, 0) * 100).toFixed(1)}%)</span>
+                        <span className="breakdown-value">{item.count} ({formatPercent(item.count / employeeStatus.reduce((s, i) => s + i.count, 0) * 100)})</span>
                       </div>
                     ))}
                   </div>
@@ -1028,8 +1041,10 @@ export default function Dashboard() {
                               label: (context) => {
                                 const value = context.raw;
                                 const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                                const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-                                return `${context.label}: ${value} (${percentage}%)`;
+                                const percentage = formatPercent(
+                                  total > 0 ? (value / total) * 100 : 0,
+                                );
+                                return `${context.label}: ${value} (${percentage})`;
                               },
                             },
                           },
@@ -1050,7 +1065,7 @@ export default function Dashboard() {
                       <div key={item.label} className="breakdown-item" style={{ "--item-color": getGenderColor(item.label) }}>
                         <span className="breakdown-dot" />
                         <span className="breakdown-label">{item.label}</span>
-                        <span className="breakdown-value">{item.count} ({genderTotal > 0 ? (item.count / genderTotal * 100).toFixed(1) : "0.0"}%)</span>
+                        <span className="breakdown-value">{item.count} ({genderTotal > 0 ? formatPercent(item.count / genderTotal * 100) : "0%"})</span>
                       </div>
                     ))}
                   </div>
@@ -1082,7 +1097,7 @@ export default function Dashboard() {
                           <span className="breakdown-dot" />
                           <span className="breakdown-label">{row.label}</span>
                           <span className="breakdown-value">
-                            {row.count} ({row.pctBase > 0 ? ((row.count / row.pctBase) * 100).toFixed(1) : "0.0"}%)
+                            {row.count} ({row.pctBase > 0 ? formatPercent((row.count / row.pctBase) * 100) : "0%"})
                           </span>
                         </div>
                       ))}
@@ -1187,6 +1202,14 @@ export default function Dashboard() {
           previewKey={exportPreviewKey}
           birthdayMonth={birthdayExportMonth}
           onBirthdayMonthChange={setBirthdayExportMonth}
+          orgLevelUnit={exportOrgLevelCode}
+          onOrgLevelUnitChange={setExportOrgLevelCode}
+          orgUnitOptions={(orgView?.units || []).map((unit) => ({
+            value: unit.code,
+            label: unit.isAll
+              ? "All Organizational Units"
+              : `${unit.code} — ${unit.name}`,
+          }))}
           onClose={() => setExportPreviewOpen(false)}
         />
       )}
