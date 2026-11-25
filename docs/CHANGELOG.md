@@ -19,6 +19,21 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-25 — Leave ledger schema migrations applied
+
+- **Module:** database — `migrations/migrate_leave_entitlements.js` and `migrations/migrate_leave_ledger_particulars.js`; docs — `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** Leave Records showed "Couldn't load the leave ledger" because `getEmployeeLeaveLedger()` reads `leave_type_entitlements` and the PARTICULARS columns on `employee_leave_ledger`; neither existed in the local `hris` schema. The API and frontend code were already present.
+- **Summary:** ran the two existing idempotent migrations on `hris` and on the disposable `hris_test` schema. `leave_type_entitlements` now has FL/ML, SPL and Wellness Leave seeded at 0; `employee_leave_ledger` has `vl_fl_days`, `sl_days`, `spl_days`, `wl_days` and `others_days`. No application code changed.
+- **Database changes:** additive only — `CREATE TABLE IF NOT EXISTS`, guarded `ADD COLUMN`, and three config rows at 0. No personnel, service-record, leave, user or audit rows were written. Entitlements still need real values entered under Settings → Leave Entitlements.
+- **Checks:** read-only probes confirmed the three entitlement rows and five columns in both schemas; `annualLeaveOverview()` returns the three categories with zero totals; `ENV_FILE=.env.test node tests/leaveLedger.test.js` 13/13, `ENV_FILE=.env.test node tests/leaveEntitlements.test.js` 2/2, frontend `annualLeaveOverview`/`leaveInlineEdit` suites 18/18. No browser click-through; other databases (e.g. Aiven) were not migrated.
+
+## 2026-11-25 — Promote station now comes from the plantilla
+
+- **Module:** frontend — `src/components/Promote.jsx`, `src/pages/EmployeeProfile.jsx`, new `tests/promotePlantillaPlace.test.mjs`; comments in `backend/controllers/employeeController.js`; docs — `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** relabelling the editable "Office/Entity Division" field to "Station / Place of Assignment" collided with the Promote form's read-only "Place of Assignment" field, which is fixed on the selected plantilla item. Two fields with the same meaning would have been shown together.
+- **Summary:** removed the editable field entirely — its state, handler, submit validation, payload key, focus anchor and reset effect — and stopped forwarding `officeEntityDivision` from `EmployeeProfile.jsx`. `appendServiceRecord()` still accepts `stationName` / legacy `officeEntityDivision` from other callers and tests; with no value supplied it uses the selected plantilla's `place_assignment.place_name`, the same fixed place shown read-only in the form. No API, schema or DB change.
+- **Checks:** `node --test tests/promotePlantillaPlace.test.mjs`, `node --test tests/plantillaRegistrationTypes.test.mjs`, `node docs/check-docs.mjs`. No browser click-through of a live promotion.
+
 ## 2026-11-25 — Fix Organizational Overview stuck on loading in StrictMode
 
 - **Module:** frontend — `src/components/organizational-unit/OrganizationalUnitDashboard.jsx`, `tests/organizationalUnitSummary.test.mjs`.

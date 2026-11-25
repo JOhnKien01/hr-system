@@ -2551,9 +2551,10 @@ exports.appendServiceRecord = async (req, res) => {
       log.warn('append_service_record_bad_salary', { employeeId: req.params.id, salary });
       return res.status(400).json({ error: 'New salary must be greater than 0.' });
     }
-    // The Service Record table's "OFFICE ENTITY/DIVISION" column renders
-    // station_name, so the Promote form's Office/Entity Division input is
-    // stored there. stationName stays supported for other callers.
+    // The Service Record table's "Station / Place of Assignment" column
+    // renders station_name. The Promote form sends no typed station, so the
+    // selected plantilla's place name is used below; other callers may still
+    // pass stationName (or the legacy officeEntityDivision key).
     let stationName = b.officeEntityDivision || b.stationName || null;
 
     // If promoting to a plantilla item, prefill designation/station from
@@ -2574,8 +2575,8 @@ exports.appendServiceRecord = async (req, res) => {
       );
       if (plantilla) {
         designation = designation || plantilla.position_title;
-        // The user-entered Office/Entity Division wins over the plantilla
-        // item's place name — only fall back when nothing was supplied.
+        // Promote supplies no station, so the item's fixed place of assignment
+        // wins. An explicit station from another caller still takes priority.
         stationName = stationName || plantilla.place_name || null;
       } else {
         // The item does not exist (or has no position row) — never silently
