@@ -3,7 +3,7 @@
 // behaviour is covered by purgePasscodeGuard.test.js; this pins the routes.
 //
 // Run with:  node tests/serviceRecordPasscodeGuard.test.js
-require('dotenv').config({ path: '.env.local' });
+require('dotenv').config({ path: process.env.ENV_FILE || '.env.local' });
 const assert = require('node:assert');
 const router = require('../routes/employeeRoutes');
 
