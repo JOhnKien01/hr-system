@@ -270,30 +270,6 @@ export default function PromoteForm({
   // same-position. promotionType still drives wording and validation.
   const [promotionType] = useState(initialPromotionType);
 
-  /* =========================================================
-     OFFICE / ENTITY DIVISION
-     Free-text field on the promotion — saved to the service
-     record's office_entity_division column and shown in the
-     Service Record table's OFFICE ENTITY/DIVISION column.
-  ========================================================= */
-
-  const [officeEntityDivision, setOfficeEntityDivision] = useState("");
-
-  const handleOfficeEntityDivisionChange = (event) => {
-    dirtyRef.current = true;
-    setOfficeEntityDivision(event.target.value);
-
-    setError(null);
-
-    // Typing clears the field's submit-time error immediately.
-    setFieldErrors((previous) => {
-      if (!("officeEntityDivision" in previous)) return previous;
-      const next = { ...previous };
-      delete next.officeEntityDivision;
-      return next;
-    });
-  };
-
   // Close (Cancel label or header X): if anything was entered, ask before
   // discarding. During submit the dialog stays closed (buttons disable).
   const handleClose = () => {
@@ -589,12 +565,6 @@ export default function PromoteForm({
     ...createInitialFormData(),
     employmentStatus: "",
   }));
-
-  // Reset the Office/Entity Division when the form closes/unmounts via
-  // the close button — keeps stale text out of the next open.
-  useEffect(() => {
-    return () => setOfficeEntityDivision("");
-  }, []);
 
   // A step increment defaults to exactly one step above the current step —
   // the normal Step Up flow. Manual adjustment (below) is opt-in. Skipped
@@ -979,15 +949,6 @@ export default function PromoteForm({
         "Please choose the Employment Status.";
     }
 
-    // Office/Entity Division is required on a promotion (new position).
-    if (
-      promotionType === "new-position" &&
-      !officeEntityDivision.trim()
-    ) {
-      nextFieldErrors.officeEntityDivision =
-        "Please enter the Office/Entity Division.";
-    }
-
     const salaryRaw = String(
       formData.salary ?? ""
     ).trim();
@@ -1021,7 +982,6 @@ export default function PromoteForm({
   const FIRST_INVALID_FIELD_IDS = {
     plantillaId: "promote-field-plantillaId",
     salary: "promote-field-salary",
-    officeEntityDivision: "promote-field-office",
     lastPromotionDate: "promote-field-date",
     employmentStatus: "promote-field-status",
     step: "promote-field-step",
@@ -1061,10 +1021,6 @@ export default function PromoteForm({
       await onSubmit({
         employeeId:
           getEmployeeId(),
-
-        // Free-text Office/Entity Division saved onto the new service
-        // record row (see appendServiceRecord).
-        officeEntityDivision,
 
         employeeName:
           getEmployeeName(),
@@ -1578,9 +1534,8 @@ export default function PromoteForm({
 
                 </div>
 
-                {/* ASSIGNMENT — filled from the selected plantilla's associated
-                    assignment data (office, unit, P/P/A attribution, place).
-                    Only Office/Entity Division is editable. */}
+                {/* ASSIGNMENT — all fields come from the selected plantilla.
+                    The plantilla's place is the service record's station. */}
 
                 <div className="promote-section">
 
@@ -1601,36 +1556,6 @@ export default function PromoteForm({
                   </div>
 
                   <div className="promote-grid">
-
-                    <div className="promote-field" id="promote-field-office">
-
-                      <label>
-                        Office/Entity Division{" "}
-                        <span className="promote-required-mark">*</span>
-                      </label>
-
-                      <input
-                        type="text"
-                        className={
-                          (selectedPlantilla &&
-                            !officeEntityDivision.trim()) ||
-                          fieldErrors.officeEntityDivision
-                            ? "promote-input-missing"
-                            : undefined
-                        }
-                        value={officeEntityDivision}
-                        onChange={handleOfficeEntityDivisionChange}
-                        placeholder="Enter Office/Entity Division"
-                        maxLength={255}
-                      />
-
-                      {fieldErrors.officeEntityDivision && (
-                        <small className="promote-field-error">
-                          {fieldErrors.officeEntityDivision}
-                        </small>
-                      )}
-
-                    </div>
 
                     <div className="promote-field">
 
