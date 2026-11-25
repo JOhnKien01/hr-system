@@ -91,7 +91,7 @@ test("shared edit form and sex toggle render employee data uppercase", () => {
   const sexRadio = read("../src/components/SexRadio.jsx");
   assert.match(sexRadio, />\s*MALE\s*</);
   assert.match(sexRadio, />\s*FEMALE\s*</);
-  assert.match(sexRadio, /onSelect\(name, "Male"\)/);
+  assert.match(sexRadio, /onSelect\(name, value === "Male" \? "" : "Male"\)/);
 });
 
 test("profile cards uppercase values while labels, placeholders and emails opt out", () => {

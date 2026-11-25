@@ -180,6 +180,9 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
       formDataRef.current = initialFormData;
       setFormData(initialFormData);
     },
+    // Fields restored to this shape are not user input, so a cleared form
+    // never leaves a draft behind.
+    emptyData: initialFormData,
   });
 
   const loadDropdowns = useCallback(async () => {

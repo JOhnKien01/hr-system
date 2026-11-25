@@ -159,6 +159,7 @@ export default function ContractServiceAddForm({
       formDataRef.current = initialContractFormData;
       setFormData(initialContractFormData);
     },
+    emptyData: initialContractFormData,
   });
 
   // Live re-validation of one field, only after the user has tried to submit
