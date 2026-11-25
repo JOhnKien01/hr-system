@@ -1,15 +1,19 @@
 ﻿import { exportTemplatePDF } from "./exportTemplatePDF.js";
 import { formatDisplayDate } from "./date.js";
 import { formatLongDate } from "./retirement.js";
+import {
+  POSITION_LEVELS,
+  positionLevelDistribution,
+} from "./organizationalUnits.js";
 
 // =========================================================
-// HUMAN RESOURCE OVERVIEW — PDF REPORT
+// HUMAN RESOURCE DASHBOARD — PDF REPORT
 //
 // The dashboard's own numbers, laid out on the official
 // letterhead (public/templates/Export-template.pdf — A4
-// portrait): the summary figures, the population rings,
-// recent promotions, the birthday list and the retirement
-// monitoring list.
+// portrait): the summary figures, the selected organizational
+// unit, the population rings, recent promotions, the birthday
+// list and the retirement monitoring list.
 //
 // Everything here is computed from the state the dashboard
 // already holds, so the report and the screen can never
@@ -36,12 +40,12 @@ export const OVERVIEW_SECTIONS = [
     label: "Employee Summary Statistics",
     children: [
       { key: "summary.cards", label: "Summary statistic cards", default: true },
-      { key: "summary.names", label: "Employee names by employment category" },
-      { key: "summary.permanent", label: "Permanent employee list" },
+      { key: "summary.permanent", label: "Plantilla Employee List" },
       { key: "summary.cos", label: "Contract of Service employee list" },
       { key: "summary.jo", label: "Job Order employee list" },
     ],
   },
+  { key: "organizational", label: "Organizational Overview" },
   {
     key: "status",
     label: "Employee Status",
@@ -53,17 +57,6 @@ export const OVERVIEW_SECTIONS = [
       { key: "status.jo", label: "JO employee names" },
     ],
   },
-  {
-    key: "promotions",
-    label: "Recent Promotions",
-    children: [
-      { key: "promotions.total", label: "Promotion summary statistic" },
-      { key: "promotions.names", label: "Employee names", default: true },
-      { key: "promotions.positions", label: "Positions", default: true },
-      { key: "promotions.dates", label: "Promotion dates", default: true },
-    ],
-  },
-  { key: "birthdays", label: "Upcoming Birthdays" },
   { key: "population", label: "Permanent Employee Population by Sex" },
   {
     key: "cosJo",
@@ -87,6 +80,17 @@ export const OVERVIEW_SECTIONS = [
       { key: "vacancies.office", label: "Office / place of assignment" },
     ],
   },
+  {
+    key: "promotions",
+    label: "Recent Promotions",
+    children: [
+      { key: "promotions.total", label: "Promotion summary statistic" },
+      { key: "promotions.names", label: "Employee names", default: true },
+      { key: "promotions.positions", label: "Positions", default: true },
+      { key: "promotions.dates", label: "Promotion dates", default: true },
+    ],
+  },
+  { key: "birthdays", label: "Upcoming Birthdays" },
   { key: "retirement", label: "Retirement Monitoring" },
 ];
 
@@ -285,6 +289,13 @@ const VACANCY_COLUMNS = [
   },
 ];
 
+// The level label the plantilla table on screen shows for an item.
+const positionLevelName = (item) =>
+  POSITION_LEVELS.find((level) => level.code === item.levelCode)?.name ||
+  item.levelName ||
+  item.levelCode ||
+  "—";
+
 const employeeName = (employee) =>
   employee.full_name ||
   [employee.first_name, employee.last_name].filter(Boolean).join(" ") ||
@@ -319,6 +330,7 @@ function overviewRoster(state) {
     position: employee.position_title || "—",
     place: placeOfAssignment(employee),
     itemNo: employee.plantilla_item_no || "—",
+    salaryGrade: employee.salary_grade ?? "—",
     category:
       String(employee.employment_status_name || "").trim() || "Unspecified",
     engaged: null,
@@ -391,7 +403,9 @@ const rosterRows = (roster, columns) =>
  * The report's content: a headline block and the ordered sections.
  *
  * `state` is the dashboard's own state:
- *   { statistics, employeeStatus, gender, cosJoRows, recentPromotions,
+ *   { statistics, employeeStatus, gender, cosJoRows, periodLabel,
+ *     organizational: { unit, summary, units }, levelUnitCode,
+ *     recentPromotions,
  *     allBirthdays, birthdayExportMonth,
  *     retirement: { rows, tabLabel, search },
  *     officialEmployees, contractEmployees, vacantPositions }
@@ -420,6 +434,27 @@ export function buildOverviewReport(
   const retirement = state.retirement || {};
   const retirementRows = retirement.rows || [];
   const vacancies = state.vacantPositions || [];
+  const org = state.organizational || null;
+  // The export dialog's unit picker is the single source for the whole
+  // Organizational Overview: stats, unit list, breakdown and distribution.
+  const selectedCode = String(state.levelUnitCode || "ALL").trim();
+  const unit =
+    (org?.units || []).find((item) => String(item.code) === selectedCode) ||
+    (org?.units || []).find((item) => item.isAll) ||
+    org?.unit ||
+    null;
+  const unitSummary = unit?.summary || org?.summary || null;
+  const unitLabel = unit
+    ? unit.listName || unit.name || unit.code
+    : org?.unit?.name || "Selected unit";
+  const listedUnits = unit?.isAll ? org.units || [] : unit ? [unit] : [];
+  const plantillaItems = unit?.items || [];
+  // The same occupied-plus-vacant distribution drives the dashboard donut and
+  // this report, so the chart, legend and breakdown can never disagree.
+  const distribution = positionLevelDistribution(unitSummary);
+  const vacantTotal = distribution.at(-1)?.value ?? 0;
+  const centerTotal = count(unitSummary?.recordCount ?? unit?.totalPlantillaItems);
+  const periodLabel = String(state.periodLabel || "").trim();
   const currentMonth = now.getMonth();
 
   const monthOf = (birthday) =>
@@ -469,8 +504,13 @@ export function buildOverviewReport(
     // The headline — the letterhead above it already carries the agency.
     {
       kind: "title",
-      text: "HUMAN RESOURCE OVERVIEW",
-      note: `Generated: ${generatedLabel(now)}`,
+      text: "HUMAN RESOURCE DASHBOARD",
+      note: [
+        `Generated: ${generatedLabel(now)}`,
+        periodLabel ? `Reporting period: ${periodLabel}` : null,
+      ]
+        .filter(Boolean)
+        .join("  ·  "),
     },
 
     // A. The figures the dashboard opens with.
@@ -484,12 +524,12 @@ export function buildOverviewReport(
           color: CARD_COLORS.blue,
         },
         {
-          label: "Permanent Employees",
+          label: "Plantilla Employees",
           value: count(statistics.officialCount),
           color: CARD_COLORS.green,
         },
         {
-          label: "Contract of Service / Job Order Employees",
+          label: "Contract of Service/Job Order Employees",
           value: count(statistics.contractCount),
           color: CARD_COLORS.orange,
         },
@@ -506,39 +546,35 @@ export function buildOverviewReport(
       ],
     },
     {
-      when: ["summary.names"],
-      kind: "table",
-      band: true,
-      bordered: true,
-      title: "Employee Names by Employment Category",
-      note: `${uniqueRows(roster).length} employees`,
-      headers: ["Category", "Employee", "Position", "Place of Assignment"],
-      colWeights: [20, 28, 26, 26],
-      rows: categories.flatMap((category) =>
-        rosterRows(rowsForCategory(roster, category), [
-          () => category,
-          (row) => row.name,
-          (row) => row.position,
-          (row) => row.place,
-        ]),
-      ),
-      emptyText: "No employee records.",
-    },
-    {
       when: ["summary.permanent"],
       kind: "table",
       band: true,
       bordered: true,
-      title: "Permanent Employees",
-      note: `${uniqueRows(officialPermanent).length} employees`,
-      headers: ["Employee", "Position", "Plantilla Item No."],
-      colWeights: [40, 38, 22],
-      rows: rosterRows(officialPermanent, [
-        (row) => row.name,
-        (row) => row.position,
-        (row) => row.itemNo,
+      title: "Plantilla Employees",
+      note: `${uniqueRows(official).length} employees`,
+      cellSize: 7,
+      // Every official record the dashboard export loaded, with the fields
+      // the Plantilla Employee list already carries — not a category sample.
+      headers: [
+        "#",
+        "Employee Name",
+        "Plantilla Item No.",
+        "Position Title",
+        "Salary Grade",
+        "Place of Assignment",
+        "Status",
+      ],
+      colWeights: [4, 18, 18, 20, 7, 22, 11],
+      rows: uniqueRows(official).map((row, index) => [
+        String(index + 1),
+        row.name,
+        row.itemNo,
+        row.position,
+        row.salaryGrade,
+        row.place,
+        row.category,
       ]),
-      emptyText: "No permanent employees.",
+      emptyText: "No plantilla employees.",
     },
     {
       when: ["summary.cos"],
@@ -547,11 +583,12 @@ export function buildOverviewReport(
       bordered: true,
       title: "Contract of Service Employees",
       note: `${uniqueRows(contractCos).length} employees`,
-      headers: ["Employee", "Position"],
-      colWeights: [40, 60],
-      rows: rosterRows(contractCos, [
-        (row) => row.name,
-        (row) => row.position,
+      headers: ["#", "Employee", "Position"],
+      colWeights: [4, 40, 56],
+      rows: uniqueRows(contractCos).map((row, index) => [
+        String(index + 1),
+        row.name,
+        row.position,
       ]),
       emptyText: "No Contract of Service employees.",
     },
@@ -562,11 +599,158 @@ export function buildOverviewReport(
       bordered: true,
       title: "Job Order Employees",
       note: `${uniqueRows(contractJo).length} employees`,
-      headers: ["Employee", "Position"],
-      colWeights: [40, 60],
-      rows: rosterRows(contractJo, [(row) => row.name, (row) => row.position]),
+      headers: ["#", "Employee", "Position"],
+      colWeights: [4, 40, 56],
+      rows: uniqueRows(contractJo).map((row, index) => [
+        String(index + 1),
+        row.name,
+        row.position,
+      ]),
       emptyText: "No Job Order employees.",
     },
+
+    // A2. Organizational Overview — every block follows the dialog's single
+    // unit picker. The numbers are the module's own stored summaries.
+    ...(unit
+      ? [
+          {
+            when: ["organizational"],
+            kind: "fields",
+            title: "Organizational Overview",
+            fields: [
+              { label: "Organizational Unit", value: unit.name || "—" },
+              { label: "Unit Code", value: unit.code || "—" },
+            ],
+          },
+          {
+            when: ["organizational"],
+            kind: "stats",
+            title: "Plantilla Item Counts",
+            items: [
+              {
+                label: "Total Plantilla Items",
+                value: count(unit.totalPlantillaItems),
+                color: CARD_COLORS.blue,
+              },
+              {
+                label: "Occupied",
+                value: count(unitSummary.occupied),
+                color: CARD_COLORS.green,
+              },
+              {
+                label: "Vacant",
+                value: vacantTotal,
+                color: CARD_COLORS.orange,
+              },
+            ],
+          },
+          {
+            when: ["organizational"],
+            kind: "table",
+            band: true,
+            bordered: true,
+            title: "Organizational Units List",
+            note: `${listedUnits.length} organizational unit${listedUnits.length === 1 ? "" : "s"}`,
+            // ALL prints the whole dataset; an individual unit prints just
+            // itself. Never mix units from different selections.
+            headers: [
+              "Organizational Unit Code",
+              "Organizational Unit Name",
+              "Plantilla Items",
+            ],
+            colWeights: [18, 62, 20],
+            rows: listedUnits.map((entry) => [
+              entry.code || "—",
+              entry.listName || entry.name || "—",
+              count(entry.totalPlantillaItems),
+            ]),
+            emptyText: "No organizational units.",
+          },
+          {
+            when: ["organizational"],
+            kind: "table",
+            band: true,
+            bordered: true,
+            title: "Breakdown by Position Level",
+            note: `${unitLabel} · ${count(unitSummary.recordCount)} plantilla items`,
+            headers: ["Code", "Position Level", "Total", "Occupied", "Vacant"],
+            colWeights: [10, 40, 17, 17, 16],
+            rows: [
+              ...(unitSummary.levels || []).map((level) => [
+                level.code || "—",
+                level.name || "—",
+                count(level.total),
+                count(level.occupied),
+                count(level.vacant),
+              ]),
+              [
+                "",
+                "TOTAL",
+                count(unitSummary.recordCount),
+                count(unitSummary.occupied),
+                vacantTotal,
+              ],
+            ],
+            emptyText: "No position levels recorded.",
+          },
+          {
+            when: ["organizational"],
+            kind: "doughnut",
+            title: "Distribution by Position Level",
+            totalLabel: "Total",
+            // Occupied positions by level plus one combined Vacant segment;
+            // the centre stays the full plantilla count (150 for ALL).
+            totalValue: centerTotal,
+            emptyText: "No records",
+            slices: distribution.map((category) => ({
+              label: category.name,
+              value: category.value,
+              color: category.color,
+              percent: category.percent,
+            })),
+          },
+          {
+            when: ["organizational"],
+            kind: "table",
+            band: true,
+            bordered: true,
+            title: unit.isAll
+              ? "Plantilla Items (All Organizational Units)"
+              : `Plantilla Items (${unit.code || "—"})`,
+            note: `${plantillaItems.length} of ${count(unit.totalPlantillaItems)} plantilla items`,
+            headers: [
+              "#",
+              "Plantilla Employee Name",
+              "Plantilla Item Number",
+              "Plantilla Position Title",
+              "Position Level",
+              "Status",
+            ],
+            colWeights: [5, 22, 23, 24, 16, 10],
+            rows: plantillaItems.map((item, index) => [
+              String(index + 1),
+              item.personnelName || (item.status === "Vacant" ? "Vacant" : "—"),
+              item.itemNumber || "—",
+              item.positionTitle || "—",
+              positionLevelName(item),
+              item.status || "—",
+            ]),
+            emptyText: "No plantilla items.",
+          },
+        ]
+      : [
+          {
+            when: ["organizational"],
+            kind: "fields",
+            title: "Organizational Overview",
+            fields: [
+              {
+                label: "Data",
+                value: "No organizational unit data available.",
+              },
+            ],
+          },
+        ]),
 
     // B. Employee status.
     {
@@ -642,113 +826,7 @@ export function buildOverviewReport(
       emptyText: "No Job Order employees.",
     },
 
-    // C. Recent promotions.
-    {
-      when: ["promotions.total"],
-      kind: "stats",
-      title: "Promotion Summary",
-      items: [
-        {
-          label: "Promotions This Year",
-          value: count(statistics.promotions),
-          color: CARD_COLORS.purple,
-        },
-      ],
-    },
-    {
-      when: PROMOTION_COLUMNS.map((column) => column.key),
-      kind: "table",
-      band: true,
-      title: "Recent Promotions",
-      headers: promotionColumns.map((column) => column.header),
-      colWeights: promotionColumns.map((column) => column.weight),
-      rows: recentPromotions.map((promotion) =>
-        promotionColumns.map((column) => column.value(promotion)),
-      ),
-      emptyText: "No recent promotions.",
-    },
-
-    // D. Birthdays — the monthly sections the export dialog's "Birthday
-    // month" picker chooses: the dashboard period (current month plus the
-    // next), all twelve months in calendar order, or a chosen month alone.
-    // Every mode draws from the same list and the same day-ascending sort,
-    // so the preview and the download cannot differ.
-    ...(() => {
-      const months =
-        birthdayExportMonth === "all"
-          ? MONTHS.map((_, index) => index)
-          : birthdayExportMonth === null
-            ? [currentMonth, (currentMonth + 1) % 12]
-            : [birthdayExportMonth];
-
-      const dayOf = (birthday) =>
-        Number(String(birthday.date || "").split(" ")[1]) || 0;
-
-      const rowsForMonth = (month) =>
-        uniqueRows(
-          allBirthdays.filter((birthday) => monthOf(birthday) === month),
-        )
-          .sort(
-            (a, b) =>
-              dayOf(a) - dayOf(b) ||
-              String(a.name || "").localeCompare(String(b.name || "")),
-          )
-          .map((birthday) => [
-            birthday.name || "—",
-            birthday.placeOfAssignment || "Not Specified",
-            birthday.date || "—",
-          ]);
-
-      const monthBlocks = months.map((month, index) => {
-        // The month after a December selection is next January.
-        const year =
-          birthdayExportMonth !== "all" && index === 1 && month < months[0]
-            ? now.getFullYear() + 1
-            : now.getFullYear();
-        return {
-          when: ["birthdays"],
-          kind: "table",
-          bordered: true,
-          title: `${MONTHS[month]} Birthdays`,
-          note: `${MONTHS[month]} ${year}`,
-          headers: ["Employee", "Place of Assignment", "Date"],
-          colWeights: [34, 46, 20],
-          rows: rowsForMonth(month),
-          emptyText: "No birthdays in this month.",
-        };
-      });
-
-      const birthdayBlocks = [];
-      for (let i = 0; i < months.length; i++) {
-        // Mark the current month's section with a plain-text heading.
-        if (months[i] === currentMonth) {
-          birthdayBlocks.push({
-            kind: "heading",
-            text: "Current Month",
-            section: true,
-            when: ["birthdays"],
-          });
-        }
-        birthdayBlocks.push(monthBlocks[i]);
-        // The dashboard period separates the next month with a band heading.
-        if (
-          birthdayExportMonth === null &&
-          i === 0 &&
-          months.length > 1
-        ) {
-          birthdayBlocks.push({
-            kind: "heading",
-            text: "Upcoming Birthday",
-            section: true,
-            when: ["birthdays"],
-          });
-        }
-      }
-
-      return birthdayBlocks;
-    })(),
-
-    // E. Employee population by sex.
+    // C. Employee population by sex.
     {
       when: ["population"],
       kind: "doughnut",
@@ -763,7 +841,7 @@ export function buildOverviewReport(
       })),
     },
 
-    // F. Contract of Service / Job Order population and its people.
+    // D. Contract of Service / Job Order population and its people.
     {
       when: ["cosJo.population"],
       kind: "doughnut",
@@ -849,7 +927,7 @@ export function buildOverviewReport(
       emptyText: "No contract employees.",
     },
 
-    // G. Vacant positions — the plantilla items nobody holds.
+    // E. Vacant positions — the plantilla items nobody holds.
     {
       when: ["vacancies.total"],
       kind: "stats",
@@ -876,6 +954,112 @@ export function buildOverviewReport(
       ),
       emptyText: "No vacant positions.",
     },
+
+    // F. Recent promotions.
+    {
+      when: ["promotions.total"],
+      kind: "stats",
+      title: "Promotion Summary",
+      items: [
+        {
+          label: "Promotions This Year",
+          value: count(statistics.promotions),
+          color: CARD_COLORS.purple,
+        },
+      ],
+    },
+    {
+      when: PROMOTION_COLUMNS.map((column) => column.key),
+      kind: "table",
+      band: true,
+      title: "Recent Promotions",
+      headers: promotionColumns.map((column) => column.header),
+      colWeights: promotionColumns.map((column) => column.weight),
+      rows: recentPromotions.map((promotion) =>
+        promotionColumns.map((column) => column.value(promotion)),
+      ),
+      emptyText: "No recent promotions.",
+    },
+
+    // G. Birthdays — the monthly sections the export dialog's "Birthday
+    // month" picker chooses: the dashboard period (current month plus the
+    // next), all twelve months in calendar order, or a chosen month alone.
+    // Every mode draws from the same list and the same day-ascending sort,
+    // so the preview and the download cannot differ.
+    ...(() => {
+      const months =
+        birthdayExportMonth === "all"
+          ? MONTHS.map((_, index) => index)
+          : birthdayExportMonth === null
+            ? [currentMonth, (currentMonth + 1) % 12]
+            : [birthdayExportMonth];
+
+      const dayOf = (birthday) =>
+        Number(String(birthday.date || "").split(" ")[1]) || 0;
+
+      const rowsForMonth = (month) =>
+        uniqueRows(
+          allBirthdays.filter((birthday) => monthOf(birthday) === month),
+        )
+          .sort(
+            (a, b) =>
+              dayOf(a) - dayOf(b) ||
+              String(a.name || "").localeCompare(String(b.name || "")),
+          )
+          .map((birthday) => [
+            birthday.name || "—",
+            birthday.placeOfAssignment || "Not Specified",
+            birthday.date || "—",
+          ]);
+
+      const monthBlocks = months.map((month, index) => {
+        // The month after a December selection is next January.
+        const year =
+          birthdayExportMonth !== "all" && index === 1 && month < months[0]
+            ? now.getFullYear() + 1
+            : now.getFullYear();
+        return {
+          when: ["birthdays"],
+          kind: "table",
+          bordered: true,
+          title: `${MONTHS[month]} Birthdays`,
+          note: `${MONTHS[month]} ${year}`,
+          headers: ["Employee", "Place of Assignment", "Date"],
+          colWeights: [34, 46, 20],
+          rows: rowsForMonth(month),
+          emptyText: "No birthdays in this month.",
+        };
+      });
+
+      const birthdayBlocks = [];
+      for (let i = 0; i < months.length; i++) {
+        // Mark the current month's section with a plain-text heading.
+        if (months[i] === currentMonth) {
+          birthdayBlocks.push({
+            kind: "heading",
+            text: "Current Month",
+            section: true,
+            when: ["birthdays"],
+          });
+        }
+        birthdayBlocks.push(monthBlocks[i]);
+        // The dashboard period separates the next month with a band heading.
+        if (
+          birthdayExportMonth === null &&
+          i === 0 &&
+          months.length > 1
+        ) {
+          birthdayBlocks.push({
+            kind: "heading",
+            text: "Upcoming Birthday",
+            section: true,
+            when: ["birthdays"],
+          });
+        }
+      }
+
+      return birthdayBlocks;
+    })(),
 
     // H. Retirement monitoring — the list currently on screen.
     {
@@ -908,7 +1092,7 @@ export function buildOverviewReport(
   ];
 
   return {
-    title: "HUMAN RESOURCE OVERVIEW",
+    title: "HUMAN RESOURCE DASHBOARD",
     blocks: blocks
       .filter((block) => !block.when || block.when.some((key) => print.has(key)))
       .map((block) => {
@@ -940,7 +1124,7 @@ export async function exportOverviewPDF(
     blocks: report.blocks,
     fileName: overviewFileName(now),
     title: report.title,
-    subject: "Human Resource Overview",
+    subject: "Human Resource Dashboard",
     save,
     templateBytes,
   });
