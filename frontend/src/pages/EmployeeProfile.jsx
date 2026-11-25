@@ -1107,10 +1107,6 @@ const [promoting, setPromoting] = useState(false);
         dateFrom: pendingPromotionData.promotionDate,
         plantillaId: pendingPromotionData.plantillaId || undefined,
         step: pendingPromotionData.step,
-        // Promote form's Office/Entity Division — stored on the new
-        // service record's station_name (the table's
-        // OFFICE ENTITY/DIVISION column).
-        officeEntityDivision: pendingPromotionData.officeEntityDivision || undefined,
       });
 
       setShowPromoteConfirm(false);
