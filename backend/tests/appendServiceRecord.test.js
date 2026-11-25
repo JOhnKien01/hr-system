@@ -5,7 +5,7 @@
 // correctly when a new entry is appended.
 //
 // Run with:  node tests/appendServiceRecord.test.js
-require('dotenv').config({ path: '.env.local' });
+require('dotenv').config({ path: process.env.ENV_FILE || '.env.local' });
 const assert = require('node:assert');
 const { pool } = require('../config/db');
 const { appendServiceRecord } = require('../controllers/employeeController');

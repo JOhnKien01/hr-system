@@ -12,7 +12,7 @@
 //   unrelated service-record rows → never touched
 //
 // Run with:  node tests/suspensionSync.test.js
-require('dotenv').config({ path: '.env.local' });
+require('dotenv').config({ path: process.env.ENV_FILE || '.env.local' });
 const assert = require('node:assert');
 const { pool } = require('../config/db');
 const {
