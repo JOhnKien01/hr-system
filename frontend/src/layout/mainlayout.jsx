@@ -5,7 +5,6 @@ import Navbar from "../components/Navbar";
 import Sidebar from "../components/Sidebar";
 import SecurityPasscodeGate from "../components/SecurityPasscodeGate";
 import { AccountProvider } from "../context/AccountContext";
-import { ThemeProvider } from "../context/ThemeContext";
 import { SecurityPasscodeProvider } from "../context/SecurityPasscodeContext";
 import { RealtimeProvider } from "../contexts/RealtimeProvider";
 
@@ -19,8 +18,7 @@ export default function MainLayout() {
   };
 
   return (
-    <ThemeProvider>
-      <AccountProvider>
+    <AccountProvider>
         {/* One app-wide socket; it starts only for a signed-in account and is
             torn down on logout when MainLayout unmounts. */}
         <RealtimeProvider>
@@ -50,6 +48,5 @@ export default function MainLayout() {
           </SecurityPasscodeProvider>
         </RealtimeProvider>
       </AccountProvider>
-    </ThemeProvider>
   );
 }

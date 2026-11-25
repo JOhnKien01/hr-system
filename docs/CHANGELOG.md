@@ -19,6 +19,20 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-25 — Fix Organizational Overview stuck on loading in StrictMode
+
+- **Module:** frontend — `src/components/organizational-unit/OrganizationalUnitDashboard.jsx`, `tests/organizationalUnitSummary.test.mjs`.
+- **Cause:** the `mountedRef` guard introduced with the central refresh registration was set to `false` by StrictMode's simulated unmount and never re-armed; the replayed load then bailed out before setting `units`, leaving the card on "Loading organizational units...".
+- **Summary:** the loader effect now sets `mountedRef.current = true` on every run before calling `loadUnits()`, so the StrictMode replay completes normally. Selection, search and filters are untouched.
+- **Checks:** new regression test in `organizationalUnitSummary.test.mjs`; focused suite 9/9; full suite 568/569 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Configurable automatic data refresh and navbar manual refresh
+
+- **Module:** frontend — `src/utils/refreshPreferences.js`, `src/context/ThemeContext.jsx`, `src/hooks/useAutoRefreshPreferences.js`, `src/contexts/RefreshContext.jsx`, `src/components/Navbar.jsx`, `src/components/AutoRefreshIndicator.jsx`, `src/components/DisplaySettings.jsx`, `src/pages/Dashboard.jsx`, `src/pages/Employees.jsx`, `src/components/organizational-unit/OrganizationalUnitDashboard.jsx`, plus five new tests.
+- **Cause:** two independent polls (`useAutoRefresh` 30 s and `RefreshContext` 60 s) could double-fetch, the navbar icon was a passive status span, and there was no user control or visibility into synchronization.
+- **Summary:** `RefreshContext` is now the single configurable scheduler (30/45/60/120/300 s, default 60 s), reading preferences from `ThemeContext`, which owns the whole `users.preferences` object. Automatic ticks skip hidden tabs, focused form fields and overlapping runs; disabling them stops the timer but leaves the navbar button usable. The navbar icon is an accessible button with spin, success/error toasts and a busy guard. Settings → Appearance & Preferences gained the Automatic Data Refresh card with toggle, interval dropdown and status/last-sync/next-sync lines. Duplicate per-page polls were removed; organizational units and vacant plantilla items joined the registry.
+- **Checks:** new tests: refreshPreferences 7/7, refreshContext 5/5, navbarManualRefresh 3/3, displaySettingsAutoRefresh 3/3, refreshCoverage 3/3; ESLint clean on all newly touched files except two pre-existing `set-state-in-effect` errors in `Navbar.jsx` and `Employees.jsx`; `npm run build` OK. Full suite and doc check recorded in the ledger. No commit made.
+
 ## 2026-11-25 — Vacant stat card uses the global danger palette
 
 - **Module:** frontend — `src/styles/components/OrganizationalUnitDashboard.css`, `tests/organizationalUnitSummary.test.mjs`.
