@@ -41,7 +41,7 @@ Permission checks are structural: guard presence in `routes/*.js`, per-user pass
 
 ## Environment variables
 
-- 🔴 Never commit real credentials. Tracked-and-safe: `backend/.env.example`. Gitignored: `backend/.env.local`, `backend/.env.aiven`, `frontend/.env`.
+- 🔴 Never commit real credentials. Tracked-and-safe: `backend/.env.example`, `frontend/.env.example`. Gitignored: `backend/.env.local`, `backend/.env.test`, `backend/.env.aiven`, `frontend/.env`. `ENV_FILE` selects the backend env file; `.env.test` points at the disposable `hris_test` schema, `.env.local`/`.env.aiven` at live data.
 - `SESSION_SECRET` is mandatory on boot (no default fallback — the server refuses to start). Generate with `openssl rand -hex 32`.
 - All backend env vars actually consumed: `PORT`, `ENV_FILE`, `DB_*`, `DB_SSL_CA`, `SESSION_SECRET`, `SESSION_COOKIE_SECURE`, `CORS_ORIGINS`, `APP_*` (link-building allow-list), `EMAIL_*`, `LOG_LEVEL/FORMAT/FILE`, `FORCE_PUBLIC_DNS`/`PUBLIC_DNS`, `API_BASE_URL`, `*_INTERVAL_MS` job overrides, `SEED`. Frontend: `VITE_API_URL`, `VITE_API_PROXY_TARGET`/`VITE_BACKEND_URL`, `VITE_REFRESH_INTERVAL_MS`, `VITE_AUTO_REFRESH_MS`, `VITE_APP_VERSION`, `VITE_LOG_LEVEL`. Nothing secret belongs in `VITE_*` (it ships to the browser).
 

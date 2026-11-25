@@ -1,3 +1,10 @@
 /opencode.json
 .gitignore
 node_modules/
+
+# Real environment files hold secrets — never track them.
+# Templates stay tracked so new variables can be documented.
+.env
+.env.*
+!.env.example
+!*/.env.example

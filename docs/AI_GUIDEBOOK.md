@@ -128,14 +128,14 @@ Frontend (`frontend/`, ESM, Vite):
 
 ## 11. Testing requirements — see [WORKFLOW.md](WORKFLOW.md)
 
-🟠 Tests: frontend `npm test` (node:test, 48 files); backend standalone scripts `node tests/<file>.test.js` (no npm script — the package.json stub prints an error). DB-backed backend tests need a real database from `.env.local`. New backend business logic gets a small test in `backend/tests/` following the existing style; critical frontend helpers get a `tests/*.test.mjs` importing the module directly.
+🟠 Tests: frontend `npm test` (node:test, 48 files); backend standalone scripts `ENV_FILE=.env.test node tests/<file>.test.js` (no npm script — the package.json stub prints an error). DB-backed tests use the disposable `hris_test` schema via `backend/.env.test`; plain `node ...` deliberately targets `.env.local`/live data. Refresh `hris_test` after any `hris` schema/reference-data change before running DB-backed tests (see [DATABASE_GUIDE.md](DATABASE_GUIDE.md)); never copy employee-owned rows into it. New backend business logic gets a small test in `backend/tests/` following the existing style; critical frontend helpers get a `tests/*.test.mjs` importing the module directly.
 
 ## 12. Git and version-control practices
 
 - 🔴 **Never create a commit unless the user explicitly asks for one.** "Implement it", "fix it", "make the change" and "finish the task" are not a request to commit. Leave the work in the working tree and report what changed; the user stages and commits, or asks the agent to, when they want it. The same applies to `git add`, `git stash`, `git tag`, branch creation and any history rewrite — wait for an explicit instruction.
 - 🟠 **Commit messages use Conventional Commits** — `feat:`, `fix:`, `docs:`, `refactor:`, `perf:`, `test:`, `build:`, `chore:`, `style:`, `revert:`, optionally with a scope (`fix(leave):`, `feat(auth):`). Subject line in the imperative mood, roughly 72 characters or fewer; add a body only when it explains *why*. One logical change per commit — never mix unrelated files.
 - 🟠 Branch workflow uses PRs (`backend` and `frontend` branches merged by PR, per git history).
-- 🔴 Never commit: `backend/.env.local`, `backend/.env.aiven`, `frontend/.env`, `backend/storage/`, logs, worktree primaries. The `.env.example` files are the templates to update when new env vars appear.
+- 🔴 Never commit: `backend/.env.local`, `backend/.env.test`, `backend/.env.aiven`, `frontend/.env`, `backend/storage/`, logs, worktree primaries. The `.env.example` files are the templates to update when new env vars appear.
 - 🔴 Never discard or overwrite the user's uncommitted changes (see [AGENTS.md](../AGENTS.md) §Git safety — includes running `git status` first and no destructive Git commands without authorization).
 - 🟠 Root `opencode.json` is machine-local (per `.gitignore`); shared agent config lives in `.opencode/` (committed) — see §14.
 

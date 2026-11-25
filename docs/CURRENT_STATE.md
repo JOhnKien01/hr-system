@@ -49,7 +49,7 @@
 
 ## Known blockers
 
-- None reported. Backend integration tests and e2e auth tests need a configured `backend/.env.local` database + running server.
+- None reported. Backend integration tests use `ENV_FILE=.env.test` (the disposable `hris_test` schema); auth e2e still needs a seeded user there, or a deliberately chosen live env plus running server.
 
 ## Outstanding issues (tracked as tasks in [TASK_TRACKER.md](TASK_TRACKER.md))
 

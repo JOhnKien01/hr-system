@@ -6,7 +6,7 @@
 //   5. logout invalidates the session and clears the cookie
 // Run with:  node tests/rememberMeSession.test.js
 const path = require('node:path');
-require('dotenv').config({ path: path.resolve(__dirname, '..', '.env.local') });
+require('dotenv').config({ path: process.env.ENV_FILE || path.resolve(__dirname, '..', '.env.local') });
 const assert = require('node:assert');
 
 const ROOT = path.join(__dirname, '..');
