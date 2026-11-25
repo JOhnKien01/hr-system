@@ -19,6 +19,48 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-25 — Mandatory `hris_test` sync rule documented
+
+- **Module:** docs/harness — `AGENTS.md`, `README.md`, `.opencode/commands/test.md`, `docs/DATABASE_GUIDE.md`, `docs/WORKFLOW.md`, `docs/AI_GUIDEBOOK.md`, `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** the disposable `hris_test` schema was a point-in-time copy; once `hris` gains a migration, table/trigger or reference row (new plantilla/position/org unit/status/code), tests would quietly run against stale reference data.
+- **Summary:** added a mandatory rule to refresh `hris_test` before DB-backed tests after any `hris` schema or reference-data change. The refresh copies schema + triggers + the 13 non-personal reference tables only; employee-owned rows are never copied. Agents must still get explicit authorization before a refresh because it recreates the test schema.
+- **Checks:** documentation-only change; `node docs/check-docs.mjs` run after the edits.
+
+## 2026-11-25 — Env files and harnesses organized around `hris_test`
+
+- **Module:** env/harness/docs — `.gitignore`, `backend/.env.example`, `backend/.env.test` (gitignored), 8 backend test loaders, `backend/app.js`, `.opencode/commands/test.md`, `README.md`, `AGENTS.md`, `docs/AI_GUIDEBOOK.md`, `docs/WORKFLOW.md`, `docs/SECURITY_RULES.md`, `docs/DATABASE_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`, `docs/CURRENT_STATE.md`.
+- **Cause:** DB-backed tests hardcoded `.env.local`, and real env files were only untracked (not ignored), so the new `hris_test` schema had no clean way to be selected and credentials could be committed accidentally.
+- **Summary:** added root `.env`/`.env.*` ignore rules plus an explicit `.env.test` entry in `backend/.gitignore`, preserving both `.env.example` templates; created gitignored `backend/.env.test` from `.env.local` with `DB_NAME=hris_test` (no values printed); made every DB-backed test loader respect `ENV_FILE`; documented the split — `.env.local` = local/live `hris`, `.env.test` = disposable `hris_test`, `.env.aiven` = production/remote. Kept `.env.aiven` as the production name rather than duplicating a secret-bearing `.env.production`.
+- **Checks:** `git check-ignore` confirms `backend/.env.test` is ignored; only the `DB_NAME` key was read back from the generated file. No DB-backed suite was run against the new env.
+
+## 2026-11-25 — Isolated `hris_test` schema for DB-backed tests
+
+- **Module:** database environment / docs — new `hris_test` schema; `docs/DATABASE_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`, `README.md`.
+- **Cause:** DB-backed backend tests were writing fixtures and orphan audit rows into the live `hris` schema because `backend/config/db.js` defaults to `.env.local` and several tests load that file directly.
+- **Summary:** created `hris_test` on the same MySQL server as a schema-only copy — 39 tables, both triggers, and non-personal reference rows (150 plantilla items, positions, org units, statuses, code tables). No personnel, service records, users, audit trails, sessions or certificates were copied, and no live row was changed. Tests run there with `DB_NAME=hris_test node tests/<file>.test.js`; no `.env.test` was added because env files are not gitignored in this repo.
+- **Checks:** read-only verification confirmed live counts unchanged (166 personnel, 2301 service records) and test schema at 0 personnel/service records/official employments/users with all 150 plantilla items vacant. No DB-backed test suite was run against the new schema.
+
+## 2026-11-25 — Service Record table no longer flickers on tab return
+
+- **Module:** frontend — `pages/ServiceRecord.jsx`, new `tests/serviceRecordBackgroundRefresh.test.mjs`; docs `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** `RefreshContext`'s `visibilitychange` handler re-runs every registered loader, bumping `employee-detail`'s `refreshKey` on each tab return. `ServiceRecord.loadRecords` then set `loading` unconditionally and the page replaced the table with a loading placeholder until the fetch finished, also discarding selection and any inline edit.
+- **Summary:** background revalidation (stale-while-revalidate): rows stay mounted while re-fetching; only a real employee switch clears them and shows the loader. Stale responses for a previous employee are discarded and failed background refreshes keep the last known rows. No API, schema or refresh-bus change.
+- **Checks:** new suite 4/4; full frontend `npm test` 531/531; `node docs/check-docs.mjs` OK. Targeted ESLint reports only two pre-existing `react-hooks/set-state-in-effect` errors on untouched lines 106/116. No browser click-through of a live tab switch.
+
+## 2026-11-25 — Voided promotion restores the previous position on legacy records
+
+- **Module:** backend — `controllers/employeeController.js`, `tests/serviceRecordReconciliation.test.js`.
+- **Cause:** reconciliation restores the plantilla item from whichever service-record row is current. Legacy rows predate `service_record.plantilla_id`, so after a promotion was voided the reopened row had no item to restore and `official_employment.plantilla_id` stayed on the promoted item — the profile kept showing the promoted position while the ledger already showed the old designation.
+- **Summary:** `appendServiceRecord()` now backfills the promotion baseline's missing `plantilla_id` with the employee's pre-promotion item from the employment snapshot taken before the promoted item is written (for both open and already-closed baselines). No schema, route or payload change; the void path, audit trail, badge and existing `employee.updated` refresh are untouched. Promotions voided before this change cannot be repaired retroactively — the earlier item was never recorded.
+- **Checks:** `node tests/serviceRecordReconciliation.test.js` 9/9 (new regression failed `23 !== 6` before the fix; also asserts the voided item returns to the vacant-plantilla dropdown); `appendServiceRecord` 9/9, `promotionBaseline` 6/6, `serviceRecordCorrections` 7/7, `suspensionSync` 14/14; frontend `npm test` 527/527. No live browser click-through of a real promotion void.
+
+## 2026-11-25 — Promotion badge in Service Record Date/Cause
+
+- **Module:** frontend — `components/ServiceRecordTable.jsx`, `styles/components/ServiceRecordTable.css`, new `tests/serviceRecordPromotionBadge.test.mjs`.
+- **Cause:** the row appended by the Promote flow has no `separation_cause` — the backend writes "Promotion" on the row it closes — so the new row's Date/Cause cell fell back to "Not Specified" even though `personnel_action_type` already recorded the action.
+- **Summary:** the Date/Cause cell now renders a green Promotion pill (effective date in its tooltip) when the open row was created by Promote (`personnel_action_type = PROMOTION`) or when a closed row's cause is "Promotion". The flagged Original Appointment badge still wins, and all other causes keep the shared "Not Specified" placeholder. Display-only: no API, schema or promotion payload changed, and the ledger still refreshes through the existing `refreshKey` path.
+- **Checks:** `npm test` 527/527 (new suite 4/4); targeted ESLint clean; `npm run build` OK with the pre-existing CSS minify/chunk warnings. Full `npm run lint` still reports 71 pre-existing errors/7 warnings in untouched files. No browser click-through of a live promotion.
+
 ## 2026-11-21 — Plantilla/COS search left edge no longer clipped
 
 - **Module:** frontend — `styles/components/EmployeeToolbar.css` (`.employees-search-wrap`, shared by the Plantilla Employees toolbar and the COS/Position History search wrap).

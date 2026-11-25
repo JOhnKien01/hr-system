@@ -80,7 +80,18 @@ Copy the template and fill it in — real env files are **never** committed:
 cp backend/.env.example backend/.env.local
 ```
 
-`backend/.env.local` (loaded relative to `backend/`:)
+Env files (gitignored; `ENV_FILE` selects one when running from `backend/`):
+
+| File | Purpose |
+| --- | --- |
+| `backend/.env.local` | default / local development — `DB_NAME=hris` (live schema) |
+| `backend/.env.test` | DB-backed tests — `DB_NAME=hris_test` (disposable schema copy) |
+| `backend/.env.aiven` | production / remote MySQL (Aiven) |
+| `frontend/.env` | frontend Vite config (non-secret `VITE_*` only) |
+
+- **Keep `hris_test` in sync:** after any migration or reference-data change in `hris` (new plantilla item, position, org unit, status, code row, etc.), refresh the test schema before running DB-backed tests. It holds reference rows only — never copy employee records into it. See [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md).
+
+`backend/.env.local` (values below are examples):
 
 ```env
 PORT=5000
@@ -102,7 +113,7 @@ EMAIL_APP_PASSWORD=<16-char Gmail app password>
 ```
 
 - **LAN reset links:** nothing to configure for a plain LAN setup — the backend auto-detects the host address (`utils/lanAddress.js`, `utils/appUrl.js`). Overrides: `APP_LAN_ADDRESS`, `APP_BASE_URL`, `APP_ALLOWED_ORIGINS`, `APP_RESET_PATH`.
-- **Remote MySQL (Aiven):** set `DB_SSL_CA` to the CA certificate path or use `backend/.env.aiven` via `ENV_FILE`.
+- **Production / remote MySQL:** `backend/.env.aiven` is the production env (Aiven); select it with `ENV_FILE=.env.aiven` and set `DB_SSL_CA` to the CA certificate path. `.env.local`/`.env.aiven` point at live data; `.env.test` points at the disposable `hris_test` schema.
 - **Frontend → backend:** `frontend/.env` `VITE_API_PROXY_TARGET=http://<backend-host>:5000` (default `http://localhost:5000`).
 - Optional logging/network knobs: `LOG_LEVEL`, `LOG_FORMAT`, `LOG_FILE`, `CORS_ORIGINS`, `SESSION_COOKIE_SECURE`, `FORCE_PUBLIC_DNS`, per-job `*_INTERVAL_MS`.
 - Full variable list actually consumed by the code: [docs/BACKEND_GUIDE.md](docs/BACKEND_GUIDE.md), [docs/SECURITY_RULES.md](docs/SECURITY_RULES.md).
@@ -151,7 +162,7 @@ Application address: frontend at `http://localhost:5173` (matches API origins vi
 ## Testing
 
 - **Frontend:** `npm test` — 48 `node:test` ESM files in `frontend/tests/`, importing `src/` modules directly. Known pre-existing failure: `tinValidation.test.mjs` (TIN rule drift vs `src/utils/validation.js`).
-- **Backend:** ~26 standalone scripts in `backend/tests/` run individually (`node tests/<file>.test.js`); integration files need a configured database; `auth.e2e.js` exercises the full register→PIN→verify→login flow including an in-file SMTP sink.
+- **Backend:** ~26 standalone scripts in `backend/tests/` run individually; integration files should use `ENV_FILE=.env.test node tests/<file>.test.js` so fixtures go to `hris_test` (see [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md)); plain `node ...` deliberately targets `.env.local`/live data. `auth.e2e.js` exercises the full register→PIN→verify→login flow including an in-file SMTP sink, but `hris_test` has no users yet, so it needs a seeded account.
 - New code ships with a focused test in the matching style.
 
 ## Important development considerations

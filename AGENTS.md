@@ -43,12 +43,13 @@ At the start of every task, read this file plus the specific guide for the area 
 - Preserve existing relationships, foreign keys, constraints, indexes, and triggers.
 - Never overwrite historical records — service records, contract service records, audit/system logs, and certificate history are append-only by design. Employment changes (promotions, step increments, renewals) append a new record and close the previous one. Service-record corrections are allowed only with a stored reason plus before/after audit (`service_record_audit`), and an erroneous entry is **voided** (`voided_at`), never physically deleted.
 - Structural changes go through the idempotent `backend/migrations/migrate_*.js` script pattern — never ad-hoc `ALTER TABLE` in feature code.
+- After any migration or reference-data change in the live/local `hris` schema, refresh the disposable `hris_test` copy before running DB-backed tests; never copy employee-owned rows into it (see [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md)).
 - Never run destructive database operations without explicit user authorization. In particular, `backend/scripts/resetData.js` (`npm run reset*`) wipes application data.
 - A change that works with sample data is not proven safe for production data.
 
 ## Security (CRITICAL)
 
-- Never expose credentials, tokens, or secrets in code, logs, reports, or commits. Real env files (`backend/.env.local`, `backend/.env.aiven`, `frontend/.env`) are gitignored — never track them.
+- Never expose credentials, tokens, or secrets in code, logs, reports, or commits. Real env files (`backend/.env.local`, `backend/.env.test`, `backend/.env.aiven`, `frontend/.env`) are gitignored — never track them.
 - Preserve the session-cookie authentication (passport + MySQL-backed sessions) and all `requireSession` guards. Never bypass server-side permission checks.
 - Validate input on the server even when the frontend validates (see `backend/middleware/validators.js` + `validate.js`, and inline checks in auth routes).
 - Continue using the established response conventions: errors as `{ error }`, validation failures as `{ error, fields }`.

@@ -7,7 +7,7 @@
 // independent of audit_log (which can be cleared on its own).
 //
 // Run with:  node tests/recentPromotions.test.js
-require('dotenv').config({ path: '.env.local' });
+require('dotenv').config({ path: process.env.ENV_FILE || '.env.local' });
 const assert = require('node:assert');
 const { pool } = require('../config/db');
 const { getDashboardStats } = require('../controllers/employeeController');

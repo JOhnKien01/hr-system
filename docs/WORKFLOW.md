@@ -29,7 +29,8 @@ Follow the conventions of the file you edit; keep changes small and focused; exp
 ## 6. Run relevant tests and validations
 
 - Frontend: `cd frontend && npm test`.
-- Backend: `node tests/<relevant-file>.test.js` (needs a configured `backend/.env.local` database for integration tests). There is no suite runner — pick the files covering your change.
+- Backend: `ENV_FILE=.env.test node tests/<relevant-file>.test.js` from `backend/` — DB-backed tests target the disposable `hris_test` schema. There is no suite runner — pick the files covering your change. Plain `node ...` deliberately uses `.env.local`/live data.
+- Before DB-backed tests, refresh `hris_test` if `hris` gained schema or reference data since the last copy (mandatory sync rule in [DATABASE_GUIDE.md](DATABASE_GUIDE.md)). Refresh is test-schema-only but still needs explicit authorization when an agent performs it.
 - Lint: `cd frontend && npm run lint`.
 - Manual smoke: start backend (`npm run dev`) + frontend (`npm run dev`) and exercise the path you changed when tests can't cover it.
 

@@ -11,7 +11,7 @@
 // applicable to this codebase.
 //
 // Run with:  node tests/serviceRecordReconciliation.test.js
-require('dotenv').config({ path: '.env.local' });
+require('dotenv').config({ path: process.env.ENV_FILE || '.env.local' });
 const assert = require('node:assert/strict');
 const { pool } = require('../config/db');
 const {
@@ -19,6 +19,7 @@ const {
   voidServiceRecord,
   updateServiceRecord,
   getEmployeeById,
+  getDropdownOptions,
 } = require('../controllers/employeeController');
 
 // Pick vacant items at runtime: hardcoded ids drift as the real DB changes.
@@ -164,6 +165,47 @@ async function test(name, fn) {
         'SELECT ou.operating_unit_name FROM plantilla_information pl JOIN operating_unit ou ON ou.operating_unit_id = pl.operating_unit_id WHERE pl.plantilla_id = ?',
         [PLANTILLA_A]
       ))[0][0]?.operating_unit_name);
+    });
+
+    // --- legacy baseline with no recorded item -----------------------------
+    await test('voiding a promotion off a legacy row restores the pre-promotion position', async () => {
+      await clearSR();
+      await pool.query(
+        'UPDATE official_employment SET plantilla_id = ?, step = 1 WHERE official_employment_id = ?',
+        [PLANTILLA_A, oeId]
+      );
+      await pool.query(
+        `INSERT INTO service_record
+           (official_employment_id, date_from, date_to, designation, employment_status_id,
+            salary, station_name, leave_without_pay, plantilla_id, is_original_appointment)
+         VALUES (?, '2015-01-02', NULL, 'Clerk', 1, 50000, 'Old Office', 'None', NULL, 1)`,
+        [oeId]
+      );
+
+      let res = await promote(PLANTILLA_B, '2026-10-15', 'Administrative Aide VI');
+      assert.equal(res.statusCode, 201, `promotion failed: ${JSON.stringify(res.body)}`);
+      const promotion = (await getOpen()).find((r) => r.plantilla_id === PLANTILLA_B);
+      assert.ok(promotion, 'the promotion row carries the new item');
+
+      res = mockRes();
+      await voidServiceRecord(
+        req(personnelId, { srId: promotion.service_record_id, reason: 'Promotion was entered in error' }),
+        res
+      );
+      assert.equal(res.statusCode, 200, `void failed: ${JSON.stringify(res.body)}`);
+      assert.equal((await getOE()).plantilla_id, PLANTILLA_A, 'employee returns to the pre-promotion item');
+
+      const view = await profile();
+      assert.equal(view.plantilla_id, PLANTILLA_A);
+      assert.equal(view.designation, 'Clerk');
+
+      // Vacancy is read from official_employment, so the void must also free
+      // the promoted item and put the restored one back in the occupied set.
+      const dropdown = mockRes();
+      await getDropdownOptions({}, dropdown);
+      const vacantIds = dropdown.body.vacantPlantillaItems.map((item) => Number(item.plantilla_id));
+      assert.ok(vacantIds.includes(PLANTILLA_B), 'voided promotion item is vacant again');
+      assert.ok(!vacantIds.includes(PLANTILLA_A), 'restored item is no longer vacant');
     });
 
     // --- void promotion when a NEWER valid record exists -------------------

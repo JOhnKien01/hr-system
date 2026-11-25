@@ -9,7 +9,7 @@
 //   - year filtering returns that year's rows with chronological balances
 //
 // Run from backend/: node tests/leaveLedger.test.js
-require('dotenv').config({ path: '.env.local' });
+require('dotenv').config({ path: process.env.ENV_FILE || '.env.local' });
 const assert = require('node:assert');
 const { pool } = require('../config/db');
 const {

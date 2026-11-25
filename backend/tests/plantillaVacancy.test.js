@@ -76,7 +76,7 @@ console.log('\nrestoreEmployee — end-to-end against the database');
 
 // Creation fixtures use dedicated __VAC_* plantilla items so the test never
 // touches real employees; everything is deleted again in the cleanup below.
-require('dotenv').config({ path: '.env.local' });
+require('dotenv').config({ path: process.env.ENV_FILE || '.env.local' });
 const { pool } = require('../config/db');
 const { restoreEmployee, restoreArchivedBulk } = require('../controllers/recordStateController');
 

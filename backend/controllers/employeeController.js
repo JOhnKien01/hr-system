@@ -2464,7 +2464,7 @@ exports.appendServiceRecord = async (req, res) => {
     // promotable; only an employee with no service records at all is ineligible.
     const [recordRows] = await connection.query(
       `SELECT service_record_id, date_to, designation, salary, employment_status_id,
-              separation_cause, station_name,
+              separation_cause, station_name, plantilla_id,
               DATE_FORMAT(date_from, '%Y-%m-%d') AS date_from_iso,
               DATE_FORMAT(date_to, '%Y-%m-%d') AS date_to_iso
        FROM service_record
@@ -2674,6 +2674,16 @@ exports.appendServiceRecord = async (req, res) => {
             ? `Step Increment (Step ${currentStep} → Step ${requestedStep})`
             : `Step Increment (Step ${requestedStep})`
           : null);
+
+    // Record the item this period actually occupied before the employment
+    // link moves. Legacy rows have no plantilla_id; without backfilling it
+    // here, voiding the promotion would leave nothing to restore and the
+    // profile would stay on the promoted item. Do this for an already-closed
+    // baseline too, since it is still the record a void would fall back to.
+    await connection.query(
+      'UPDATE service_record SET plantilla_id = COALESCE(plantilla_id, ?) WHERE service_record_id = ?',
+      [employment.plantilla_id, openRecord.service_record_id]
+    );
 
     if (openRecord.date_to == null) {
       await connection.query(
