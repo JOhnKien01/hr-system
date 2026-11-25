@@ -67,17 +67,48 @@ function isExpired(record) {
   return !record || Date.now() - record.updatedAt > draftTtlMs();
 }
 
-export async function getDraft(userEmail, formKey) {
+function normalizedDraftValue(value) {
+  if (value == null) return "";
+  if (typeof value === "string") return value.trim();
+  if (Array.isArray(value)) {
+    return value.map(normalizedDraftValue).filter(Boolean).join("\u001f");
+  }
+  return String(value);
+}
+
+// A draft is only worth keeping when at least one field holds a value that
+// differs from the form's blank shape. The blank shape is supplied by the
+// form (citizenship defaults to "Filipino", for example) so a populated
+// default is never mistaken for something the user typed.
+export function hasDraftContent(value, emptyValue = {}) {
+  if (!value || typeof value !== "object") return false;
+  const keys = new Set([...Object.keys(value), ...Object.keys(emptyValue)]);
+  for (const key of keys) {
+    if (
+      normalizedDraftValue(value[key]) !==
+      normalizedDraftValue(emptyValue[key])
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export async function getDraft(userEmail, formKey, emptyValue) {
   const record = await runSingle((store) => store.get(draftKey(userEmail, formKey)));
   if (!record) return null;
-  if (isExpired(record)) {
+  if (isExpired(record) || !hasDraftContent(record.value, emptyValue)) {
     await runSingle((store) => store.delete(record.key));
     return null;
   }
   return record;
 }
 
-export async function saveDraft(userEmail, formKey, value) {
+export async function saveDraft(userEmail, formKey, value, emptyValue) {
+  if (!hasDraftContent(value, emptyValue)) {
+    await deleteDraft(userEmail, formKey);
+    return null;
+  }
   const record = {
     key: draftKey(userEmail, formKey),
     userEmail,

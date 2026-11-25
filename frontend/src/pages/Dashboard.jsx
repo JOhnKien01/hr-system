@@ -790,7 +790,7 @@ export default function Dashboard() {
                 onClick={() => !loading && navigate("/employees")}
                 disabled={loading}
               >
-                <span className="stat-icon green">
+                <span className="stat-icon red">
                   <UserCheck size={30} />
                 </span>
                 <span className="stat-card-copy">
@@ -839,7 +839,7 @@ export default function Dashboard() {
                 onClick={() => !loading && focusRecentPromotions()}
                 disabled={loading}
               >
-                <span className="stat-icon purple">
+                <span className="stat-icon green">
                   <TrendingUp size={30} />
                 </span>
                 <span className="stat-card-copy">
