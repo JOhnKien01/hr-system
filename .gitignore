@@ -1,3 +1,4 @@
 /opencode.json
 .gitignore
+.superpowers/
 node_modules/

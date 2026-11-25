@@ -8,7 +8,6 @@ import RetirementMonitoringCard from "../components/RetirementMonitoringCard";
 import OrganizationalUnitDashboard from "../components/organizational-unit/OrganizationalUnitDashboard";
 import LoadStateMessage from "../components/LoadStateMessage";
 import EmptyState from "../components/EmptyState";
-import { useAutoRefresh } from "../utils/useAutoRefresh";
 
 import {
   Briefcase,
@@ -511,28 +510,19 @@ export default function Dashboard() {
     ]), [loadDashboard, loadPromotions, loadBirthdays]),
   );
 
-  // Auto-refresh in the background (30s) without flashing the loader. Both
-  // polls run together: the 30s tick also re-evaluates the promotions and
-  // birthdays windows against the current date, so a month/year rollover
-  // shows up on its own.
-  const isRefreshing = useAutoRefresh(() => {
-    const poll = [
-      loadDashboard({ silent: true }),
-      loadPromotions({ silent: true }),
-      loadBirthdays({ silent: true }),
-    ];
-    return Promise.allSettled(poll);
-  });
-
-  useEffect(() => {
-  window.dispatchEvent(
-    new CustomEvent("dashboard-refresh-status", {
-      detail: {
-        active: isRefreshing,
-      },
-    })
+  // Vacant plantilla items are fetched on demand by the stat card; keep the
+  // central bus copy current without touching that dialog's loading state.
+  useRegisterRefresh(
+    "vacant-plantilla",
+    useCallback(async () => {
+      try {
+        const options = await getDropdownOptions();
+        setVacantPositions(options.vacantPlantillaItems ?? []);
+      } catch {
+        /* silent refresh keeps the last known list on a network failure */
+      }
+    }, []),
   );
-}, [isRefreshing]);
 
   const employeeStatusChart = {
     labels: employeeStatus.map((item) => item.label),
