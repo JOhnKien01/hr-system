@@ -19,6 +19,7 @@ const {
   createSuspension,
   updateSuspension,
   removeSuspension,
+  deleteSuspension,
   getSuspensions,
   getServiceRecordHistory,
   updateServiceRecord,
@@ -67,7 +68,7 @@ async function test(name, fn) {
     (await pool.query(
       `SELECT suspension_id, DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
               DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date, remarks,
-              removed_at, service_record_id, mirror_created
+              removed_at, removal_action, service_record_id, mirror_created
        FROM personnel_suspension WHERE personnel_id = ? ORDER BY suspension_id`,
       [personnelId]
     ))[0];
@@ -193,12 +194,13 @@ async function test(name, fn) {
     // ── 7. removing ONE suspension leaves the others untouched ────────────
     await test('removing one suspension deletes only ITS mirror; other suspensions and rows stay intact', async () => {
       const reason = 'Duplicate entry, encoded by mistake';
-      const res = await call(removeSuspension, { id: String(personnelId), suspensionId: String(firstSuspensionId) }, { reason });
+      const res = await call(removeSuspension, { id: String(personnelId), suspensionId: String(firstSuspensionId) }, { reason, action: 'LIFTED' });
       assert.strictEqual(res.statusCode, 200, `got ${res.statusCode}: ${JSON.stringify(res.body)}`);
 
       const suspensions = await getSuspensionRows();
       const removedRow = suspensions.find((s) => s.suspension_id === firstSuspensionId);
       assert.ok(removedRow.removed_at, 'suspension is soft-removed (kept in history)');
+      assert.strictEqual(removedRow.removal_action, 'LIFTED', 'early lifting is stored, not guessed');
       assert.strictEqual(removedRow.service_record_id, null, 'link cleared');
       const completedRow = suspensions.find((s) => s.suspension_id === completedSuspensionId);
       assert.strictEqual(completedRow.removed_at, null, 'other suspension untouched');
@@ -297,6 +299,8 @@ async function test(name, fn) {
         assert.ok(!srRes.body.some((r) => r.suspension_id === row.suspension_id),
           'removed suspension has no active service entry');
       }
+      const lifted = suspRes.body.find((r) => r.suspension_id === firstSuspensionId);
+      assert.strictEqual(lifted.removal_action, 'LIFTED', 'GET exposes the recorded action');
     });
 
     // ── 13. removing an unknown suspension → 404, nothing changes ─────────
@@ -337,6 +341,38 @@ async function test(name, fn) {
       );
       assert.strictEqual(after.length, 1, 'the Original Appointment still exists');
       assert.ok(Number(after[0].is_original_appointment), 'it is still flagged as the Original Appointment');
+    });
+
+    // ── 15. history cleanup: live rows protected, removed rows deletable ──
+    await test('DELETE only removes an already-removed suspension history row', async () => {
+      const created = await call(createSuspension, params(), body({
+        suspension_start: '2025-03-02', suspension_end: '2025-03-03', remarks: 'History cleanup',
+      }));
+      assert.strictEqual(created.statusCode, 201, `got ${created.statusCode}: ${JSON.stringify(created.body)}`);
+      const row = (await getSuspensionRows()).find((r) => r.start_date === '2025-03-02');
+      assert.ok(row, 'the suspension was created');
+
+      const liveDelete = await call(
+        deleteSuspension,
+        { id: String(personnelId), suspensionId: String(row.suspension_id) },
+        {}
+      );
+      assert.strictEqual(liveDelete.statusCode, 404, 'a live suspension cannot bypass soft-remove');
+      assert.ok((await getSuspensionRows()).some((r) => r.suspension_id === row.suspension_id));
+
+      const softRemoved = await call(
+        removeSuspension,
+        { id: String(personnelId), suspensionId: String(row.suspension_id) },
+        { reason: 'Lifted early' }
+      );
+      assert.strictEqual(softRemoved.statusCode, 200, `got ${softRemoved.statusCode}`);
+      const historicalDelete = await call(
+        deleteSuspension,
+        { id: String(personnelId), suspensionId: String(row.suspension_id) },
+        {}
+      );
+      assert.strictEqual(historicalDelete.statusCode, 200, `got ${historicalDelete.statusCode}: ${JSON.stringify(historicalDelete.body)}`);
+      assert.ok(!(await getSuspensionRows()).some((r) => r.suspension_id === row.suspension_id), 'history row is gone');
     });
 
     console.log(`\n${passed} tests passed`);

@@ -19,6 +19,70 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-27 — Suspended Service Record row omits an empty reason and centres its badge
+
+- **Module:** frontend — `src/components/ServiceRecordTable.jsx`, `styles/components/ServiceRecordTable.css`; test — `frontend/tests/serviceRecordSuspensionRow.test.mjs`.
+- **Cause:** the dedicated Suspended row always rendered a "Not Specified" reason beside the badge, which misaligned the label when the suspension had no remarks; the badge also hugged the left edge of the Date / Cause cell.
+- **Summary:** the reason span is rendered only when a cause exists; an undetailed suspension now shows just the SUSPENDED badge, centred by `justify-content: center` on the cause-content wrapper. Other Service Record columns keep their existing Not Specified placeholders.
+- **API/database changes:** none.
+- **Checks:** targeted `serviceRecordSuspensionRow.test.mjs` 7/7, ESLint clean. No browser visual check.
+
+## 2026-11-27 — Suspension remove wording clarified without a new icon
+
+- **Module:** frontend — `src/components/Suspension.jsx`, `styles/components/Suspension.css`; test — `frontend/tests/suspensionManagement.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** a live suspension's soft-remove used a trash icon with a vague "Remove suspension" label. A short-lived Archive icon was reverted: soft-removed rows stay in the same table (`removed_at` is set), so nothing is archived and there is no archive destination to imply.
+- **Summary:** both rows keep the `Trash2` icon; the live-row tooltip, aria-label, confirmation prompt and success toast say "Remove from active suspensions (kept in history)", while an already-removed row says "Delete suspension history". Behavior is unchanged: the first soft-removes, the second permanently deletes.
+- **API/database changes:** none.
+- **Checks:** targeted `suspensionManagement.test.mjs` + `suspensionStatus.test.mjs` 16/16, ESLint clean. No browser hover check.
+
+## 2026-11-27 — Suspension end states are recorded and renamed
+
+- **Module:** backend — `migrations/migrate_suspension_removal_action.js`, `controllers/employeeController.js`, `middleware/validators.js`; frontend — `api/employeeApi.js`, `pages/EmployeeProfile.jsx`, `utils/suspensionStatus.js`, `components/Suspension.jsx`, `styles/components/Suspension.css`; tests — `backend/tests/suspensionSync.test.js`, `frontend/tests/suspensionStatus.test.mjs`, `frontend/tests/suspensionManagement.test.mjs`; docs — `BACKEND_GUIDE.md`, `DATABASE_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** the Remove form's Completed Suspension / Early Lifting choice was dropped before the API call and survived only in the audit reason, so a soft-removed row could only be labelled "Removed".
+- **Summary:** soft-remove now accepts a validated `action` and stores it in `personnel_suspension.removal_action`; the shared derivation shows Active / Pending / Served / Lifted (plus No Record) in both the Suspension tab and Service Record. Legacy rows without an action show Served; no date-based guessing or audit-text backfill.
+- **API/database changes:** additive nullable `removal_action` ENUM column; `POST .../remove` gained an optional action field, `GET .../suspensions` returns it. No endpoint removed; old callers still work.
+- **Checks:** migration applied to `hris` and `hris_test` (both 40 tables / 2 triggers, column matches); `ENV_FILE=.env.test node tests/suspensionSync.test.js` 15/15; frontend `npm test` 595/595; ESLint clean on touched frontend files; `node docs/check-docs.mjs` OK. No browser click-through. Quick-remove paths that do not collect an action still show Served.
+
+## 2026-11-25 — Unlock screen no longer nests a form
+
+- **Module:** frontend — `src/components/SecurityPasscodeScreen.jsx`; test — `frontend/tests/securityPasscodeUnlockForm.test.mjs`; docs — `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** Chrome reported `[DOM] Multiple forms should be contained in their own form elements` with `<form class="security-passcode-unlock-form">` as the nested form. That markup was not part of the suspension edits (the file had no diff) — the lock screen's own inner form can be treated as nested when a stale HMR tree or another surrounding form is present.
+- **Summary:** the unlock input group is now a plain `<div class="security-passcode-unlock-form">` with a `type="button"` Unlock button and an Enter-key handler that calls the same `handleSubmit`. PIN auto-complete, lockout/error rendering, recovery form and setup form are unchanged. No account-loading or auth behavior was altered.
+- **API/database changes:** none.
+- **Checks:** focused passcode suites 18/18, frontend `npm test` 594/594, `npm run build` OK, `node docs/check-docs.mjs` OK. ESLint on `SecurityPasscodeScreen.jsx` still reports the one pre-existing `set-state-in-effect` warning in `AccountIdentity` (line 171), untouched by this change. Unverified: no browser confirmation that the Chrome issue is gone; `docs/FRONTEND_GUIDE.md` remains conflicted and was intentionally untouched.
+
+## 2026-11-25 — Suspension identity prompt follows the configured lock type
+
+- **Module:** frontend — `src/components/Suspension.jsx`; test — `frontend/tests/suspensionManagement.test.mjs`; docs — `docs/SECURITY_RULES.md`, `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** the Suspension tab's remove/delete confirmation still rendered the old alphanumeric-only `SecurityPasscodeField`, so a user whose Application Lock was a 6-digit PIN was asked for a "Security Passcode" instead of their PIN.
+- **Summary:** Suspension now reuses `useServiceRecordAuth` + `ServiceRecordAuthDialog`, the same modal already used by Service Record actions. It reads `passcodeType` from `SecurityPasscodeContext` and renders `PinInput` when the configured lock is `pin`, otherwise the alphanumeric field. The in-dialog error state and inline passcode field were removed; backend failures now surface through the shared toast. The delete button is disabled while the identity prompt is open, and cancelling leaves the record untouched. Both live soft-remove and permanent history delete go through this prompt.
+- **API/database changes:** none. The suspension write endpoints stay session-gated exactly as before; the modal's `/security-passcode/verify` call remains immediate feedback, not a replacement server guard.
+- **Checks:** focused frontend suspension suites 22/22, frontend `npm test` 592/592, `npm run build` succeeds, `npx eslint` on `Suspension.jsx` and the focused test clean, `node docs/check-docs.mjs` OK. Unverified: no browser click-through with an actual PIN-configured account; `docs/FRONTEND_GUIDE.md` remains conflicted and was intentionally untouched.
+
+## 2026-11-25 — Suspension history can be managed from the Suspension tab
+
+- **Module:** frontend — `src/components/Suspension.jsx`, `src/components/SuspensionForm.jsx`, `src/components/ServiceRecordTable.jsx`, `src/pages/EmployeeProfile.jsx`, `src/api/employeeApi.js`, `src/styles/components/Suspension.css`; backend — `routes/employeeRoutes.js`, `controllers/employeeController.js`; tests — `frontend/tests/suspensionManagement.test.mjs`, `serviceRecordSuspensionRow.test.mjs`, `backend/tests/suspensionSync.test.js`; docs — `docs/BACKEND_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** a removed suspension still produced a locked `SUSPENDED` row in Service Record, while the Suspension tab only listed history — no Edit at all, and no way to delete a Removed row — so the event could not be managed or cleaned up from either screen.
+- **Summary:** Service Record now excludes soft-removed suspensions (they stay in Suspension History only), matching the backend's removal of the mirror row. Every Suspension-history row owned by that module has a Delete action: live rows use the existing soft-remove, Removed rows use permanent history deletion. Edit is offered only while a suspension is active — completed or Removed rows are immutable. The form prefills the selected row and updates that exact `suspension_id`; the passcode is a confirmation gate and is no longer written into the audit reason. Historical/archived profiles get read-only rows. This supersedes the earlier "soft-removed suspensions keep a dated Service Record row" behaviour.
+- **API/database changes:** adds `DELETE /api/employees/:id/suspensions/:suspensionId`, restricted server-side to rows with `removed_at IS NOT NULL`; live rows still get 404 so the soft-remove flow cannot be bypassed. No schema change.
+- **Checks:** `backend/tests/suspensionSync.test.js` 15/15 (new live-delete-404 / history-delete case); focused frontend suspension suites 21/21; frontend `npm test` 591/591; `npm run build` succeeds; `npx eslint` on touched source files clean. `node docs/check-docs.mjs` OK. Unverified: no browser click-through of the new row actions, edit form or passcode dialog; `docs/FRONTEND_GUIDE.md` remains conflicted and was intentionally untouched.
+
+## 2026-11-25 — Dedicated Suspension rows in Service Record
+
+- **Module:** frontend — `src/pages/ServiceRecord.jsx`, `src/components/ServiceRecordTable.jsx`, `src/utils/suspensionStatus.js`, `src/styles/components/ServiceRecordTable.css`; tests — `frontend/tests/serviceRecordSuspensionRow.test.mjs`, `suspensionStatus.test.mjs`; docs — `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** suspension entries were rendered as ordinary appointment rows with a status pill, so a suspension could look like part of an employment row and an ongoing/soft-removed suspension had no Service Record row at all.
+- **Summary:** the page now keeps the full `GET /suspensions` history and hides only the linked, non-Original-Appointment mirror rows from the appointment list. `ServiceRecordTable` emits one dedicated `service-suspension-row` per suspension and merges it into the appointment stream by From date, so a service record added after the suspension appears below it; soft-removed suspensions keep their dated place and undated rows go last. From/To and duration stay in their own columns, while the red `SUSPENDED` badge sits inside Date / Cause beside the user's reason (or `Not Specified`); Status, Designation, Salary and Station stay blank so the badge never repurposes the appointment Status column. The row has its own three-dot menu that only opens the existing "Go to Suspension Records" dialog for that specific suspension; Separation and all appointment edit/view/delete paths are unchanged. Duration uses the mirror's `leave_without_pay` when present and otherwise the same inclusive `"<n> day(s)"` calculation the backend writes, so a one-month suspension reads `30 days`.
+- **API/database changes:** none — reads the existing suspension endpoint only; no service-record, suspension or separation row is written or deleted.
+- **Checks:** focused suspension suites 16/16 (including badge placement and date-ordered interleaving); frontend `npm test` 586/586; `npm run build` succeeds; `npx eslint` on the three touched source files reports only the two pre-existing `setState`-in-effect warnings in `ServiceRecord.jsx`. `node docs/check-docs.mjs` OK. Unverified: no browser click-through of the dedicated rows, action popup or narrow-width table; `docs/FRONTEND_GUIDE.md` was conflicted and intentionally left untouched.
+
+## 2026-11-25 — Block Service Record creation during suspension
+
+- **Module:** backend — `controllers/employeeController.js`, `tests/serviceRecordSuspensionGuard.test.js`; docs — `docs/BACKEND_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** nothing stopped a manual promotion, step increment or historical entry from being appended while an employee was under suspension; only suspension-owned mirror rows were protected from direct edit/delete.
+- **Summary:** `rejectSuspendedWrite()` now runs at the top of `appendServiceRecord()` and `addPreviousServiceRecord()` and returns 409 before any transaction. It reuses the same "currently suspended" expression as the Employees `suspension` filter: effective status name contains "suspend" or a non-removed `personnel_suspension` row covers today. Upcoming/completed suspensions and the suspension sync's mirror writes are unaffected; corrections, voids and contract records untouched. Existing frontend error displays show the 409 message, so no UI change was needed.
+- **API change:** two creation endpoints gain a 409 conflict response with `{ error }`; no new fields, route or schema change.
+- **Checks:** `ENV_FILE=.env.test node tests/serviceRecordSuspensionGuard.test.js` 6/6 (allowed, dated suspension, removed, status-name, ended, mirror still works); regression `appendServiceRecord` 9/9, `suspensionSync` 14/14, `serviceRecordReconciliation` 9/9, `serviceRecordCorrections` 7/7. No browser click-through.
+
 ## 2026-11-25 — Leave ledger schema migrations applied
 
 - **Module:** database — `migrations/migrate_leave_entitlements.js` and `migrations/migrate_leave_ledger_particulars.js`; docs — `docs/PROJECT_KNOWLEDGE.md`.
