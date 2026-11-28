@@ -194,6 +194,8 @@ export default function EmployeeProfile() {
 
   const [showPromoteForm, setShowPromoteForm] = useState(false);
   const [showSuspensionForm, setShowSuspensionForm] = useState(false);
+  // Set only when an active row's Edit action opens the form; null = Add.
+  const [editingSuspension, setEditingSuspension] = useState(null);
   const [showRemoveSuspensionForm, setShowRemoveSuspensionForm] = useState(false);
   // Which promotion flow was launched: "new-position" (Promote
   // button) or "same-position" (dedicated Step Increment button).
@@ -559,6 +561,8 @@ const [promoting, setPromoting] = useState(false);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- deliberate cross-route reset keyed by employee id
     setCertificateValues(null);
     // Suspension tab reset...
+    setEditingSuspension(null);
+    setShowSuspensionForm(false);
     setShowSuspensionDeleteConfirm(false);
     setSuspensionRemovalReason("");
   }, [id]);
@@ -586,7 +590,7 @@ const [promoting, setPromoting] = useState(false);
   };
 
   // Soft-remove: the latest active record is stamped removed_at in the DB
-  // and stays visible in the Suspension History table (marked "Removed").
+  // and stays visible in the Suspension History table (Served or Lifted).
   // The same backend transaction deletes the suspension's Service Record
   // entry, so a reason is required and both views are refreshed afterwards.
   const confirmRemoveSuspension = async () => {
@@ -616,7 +620,7 @@ const [promoting, setPromoting] = useState(false);
       await refreshSuspensions();
       // The Service Record tab and the profile summaries read from
       // refreshKey-driven fetches — bump it so the removed entry
-      // disappears everywhere immediately (no stale "Ongoing" badge).
+      // disappears everywhere immediately (no stale "Active" badge).
       setRefreshKey((k) => k + 1);
       showSuccess("Suspension removed successfully.", { key: "suspension" });
     } catch {
@@ -645,9 +649,11 @@ const [promoting, setPromoting] = useState(false);
     if (suspensionSubmitInFlightRef.current) return;
     suspensionSubmitInFlightRef.current = true;
     try {
-      const latestActive = suspensionHistory.find(
-        (row) => !row.removed_at && row.suspension_id,
-      );
+      // An Edit action supplies its own row; the header button keeps the
+      // existing "current suspension" behaviour when one is active.
+      const target =
+        editingSuspension ||
+        suspensionHistory.find((row) => !row.removed_at && row.suspension_id);
 
       const payload = {
         suspension_start: data.start_date,
@@ -655,8 +661,8 @@ const [promoting, setPromoting] = useState(false);
         remarks: data.remarks || null,
       };
 
-      const response = latestActive?.suspension_id
-        ? await updateSuspension(id, latestActive.suspension_id, payload)
+      const response = target?.suspension_id
+        ? await updateSuspension(id, target.suspension_id, payload)
         : await createSuspension(id, payload);
       const saved = response?.suspension || null;
 
@@ -676,8 +682,8 @@ const [promoting, setPromoting] = useState(false);
         };
         let nextHistory = [...suspensionHistory];
         if (savedRow.suspension_id) {
-          const existingIndex = latestActive?.suspension_id
-            ? nextHistory.findIndex((row) => row.suspension_id === latestActive.suspension_id)
+          const existingIndex = target?.suspension_id
+            ? nextHistory.findIndex((row) => row.suspension_id === target.suspension_id)
             : -1;
           if (existingIndex >= 0) {
             nextHistory[existingIndex] = savedRow;
@@ -690,7 +696,7 @@ const [promoting, setPromoting] = useState(false);
 
       setRefreshKey((k) => k + 1);
       showSuccess(
-        latestActive?.suspension_id
+        target?.suspension_id
           ? "Suspension record updated successfully."
           : "Suspension record added successfully.",
         { key: "suspension" },
@@ -705,7 +711,7 @@ const [promoting, setPromoting] = useState(false);
     if (!targetId) {
       throw new Error("No active suspension to remove.");
     }
-    await removeSuspension(id, targetId, data.reason || data.remarks || "");
+    await removeSuspension(id, targetId, data.reason || data.remarks || "", data.action);
     const rows = await getSuspensions(id);
     applySuspensionState(normalizeSuspensionHistory(rows));
     setRefreshKey((k) => k + 1);
@@ -1711,7 +1717,10 @@ const [promoting, setPromoting] = useState(false);
             setPromotionMode("new-position");
             setShowPromoteForm(true);
           }}
-          onSuspension={() => setShowSuspensionForm(true)}
+          onSuspension={() => {
+            setEditingSuspension(null);
+            setShowSuspensionForm(true);
+          }}
           hasActiveSuspension={Boolean(activeSuspension)}
           onRemoveSuspension={() => setShowRemoveSuspensionForm(true)}
           underSuspension={Boolean(activeSuspension)}
@@ -2091,6 +2100,11 @@ const [promoting, setPromoting] = useState(false);
             formatDateValue={formatDateValue}
             suspensionHistory={suspensionHistory}
             onDelete={refreshSuspensions}
+            onEdit={(item) => {
+              setEditingSuspension(item);
+              setShowSuspensionForm(true);
+            }}
+            readOnly={isHistorical}
           />
         )}
 
@@ -2222,8 +2236,12 @@ const [promoting, setPromoting] = useState(false);
       {showSuspensionForm && (
         <SuspensionForm
           employee={employee}
+          suspension={editingSuspension}
           saving={false}
-          onClose={() => setShowSuspensionForm(false)}
+          onClose={() => {
+            setEditingSuspension(null);
+            setShowSuspensionForm(false);
+          }}
           onSubmit={handleSuspensionFormSubmit}
         />
       )}
