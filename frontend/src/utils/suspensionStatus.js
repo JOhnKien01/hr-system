@@ -1,13 +1,14 @@
 // Single source of truth for a suspension's display status.
 //
-// The backend stores no status column: `personnel_suspension` carries
-// suspension_start / suspension_end plus `removed_at` (soft removal). The
-// business rule is therefore derived, never inferred from a single date:
-//   removed_at set                  -> Removed (no longer a suspension)
-//   no start date                   -> No Record (incomplete legacy row)
-//   start date after today          -> Upcoming (regardless of an end date)
-//   no end date, or today <= end    -> Ongoing
-//   end date before today           -> Completed
+// `personnel_suspension` carries suspension_start / suspension_end, `removed_at`
+// (soft removal) and `removal_action` (COMPLETED or LIFTED, recorded when the
+// row is removed). The business rule is derived, never guessed from a date:
+//   removed_at + action LIFTED       -> Lifted (ended early)
+//   removed_at (any other action)    -> Served (term completed normally)
+//   no start date                    -> No Record (incomplete legacy row)
+//   start date after today           -> Pending (regardless of an end date)
+//   no end date, or today <= end     -> Active
+//   end date before today            -> Served
 //
 // A suspension is shared by the Suspension tab and the Service Record table
 // (the mirrored entry is linked by `suspension_id` / `service_record_id`), so
@@ -16,10 +17,10 @@
 import { philippineToday } from "./contractExpiration.js";
 
 export const SUSPENSION_STATUS = {
-  REMOVED: "Removed",
-  UPCOMING: "Upcoming",
-  ONGOING: "Ongoing",
-  COMPLETED: "Completed",
+  ACTIVE: "Active",
+  PENDING: "Pending",
+  SERVED: "Served",
+  LIFTED: "Lifted",
   UNKNOWN: "No Record",
 };
 
@@ -39,7 +40,12 @@ export function isSuspensionRemoved(row) {
 // by the API are already formatted the same way, so string comparison avoids
 // timezone drift.
 export function getSuspensionStatus(row, todayKey = philippineToday()) {
-  if (isSuspensionRemoved(row)) return SUSPENSION_STATUS.REMOVED;
+  if (isSuspensionRemoved(row)) {
+    // Legacy rows have no recorded action; do not infer one from dates.
+    return String(row?.removal_action || "").toUpperCase() === "LIFTED"
+      ? SUSPENSION_STATUS.LIFTED
+      : SUSPENSION_STATUS.SERVED;
+  }
 
   const start = getSuspensionStart(row);
   const end = getSuspensionEnd(row);
@@ -49,11 +55,11 @@ export function getSuspensionStatus(row, todayKey = philippineToday()) {
   const first = String(start).slice(0, 10);
   const last = end ? String(end).slice(0, 10) : "";
 
-  if (first > todayKey) return SUSPENSION_STATUS.UPCOMING;
-  if (!last) return SUSPENSION_STATUS.ONGOING;
-  if (todayKey <= last) return SUSPENSION_STATUS.ONGOING;
+  if (first > todayKey) return SUSPENSION_STATUS.PENDING;
+  if (!last) return SUSPENSION_STATUS.ACTIVE;
+  if (todayKey <= last) return SUSPENSION_STATUS.ACTIVE;
 
-  return SUSPENSION_STATUS.COMPLETED;
+  return SUSPENSION_STATUS.SERVED;
 }
 
 // Same inclusive day count and wording the backend writes to the mirror's

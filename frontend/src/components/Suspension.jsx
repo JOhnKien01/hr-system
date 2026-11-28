@@ -66,7 +66,7 @@ export default function Suspension({
     const verified = await requireAuth(
       isRemoved(item)
         ? "permanently delete this suspension history record"
-        : "remove this suspension",
+        : "remove this suspension from active records (it stays in history)",
     );
     if (!verified) {
       deleteInFlightRef.current = false;
@@ -90,12 +90,15 @@ export default function Suspension({
       showSuccess(
         isRemoved(item)
           ? "Suspension history record deleted."
-          : "Suspension removed successfully.",
+          : "Suspension removed from active records (kept in history).",
         { key: "suspension" },
       );
     } catch (err) {
       showError(
-        err?.message || "Could not delete this suspension record. Please try again.",
+        err?.message ||
+          (isRemoved(item)
+            ? "Could not delete this suspension record. Please try again."
+            : "Could not remove this suspension. Please try again."),
         { key: "suspension" },
       );
     } finally {
@@ -112,9 +115,8 @@ export default function Suspension({
   });
 
   // Status is derived by the shared helper (utils/suspensionStatus) so this
-  // table and the Service Record table always agree on Upcoming / Ongoing /
-  // Completed / Removed. No backend field is assumed beyond removed_at +
-  // the start/end dates.
+  // table and the Service Record table always agree on Pending / Active /
+  // Served / Lifted. The backend supplies the recorded removal_action too.
   const statusFor = (item) => getSuspensionStatus(item);
 
   return (
@@ -200,7 +202,7 @@ export default function Suspension({
                     hasSuspensionId &&
                     Boolean(onEdit) &&
                     !isRemoved(item) &&
-                    status !== SUSPENSION_STATUS.COMPLETED;
+                    status !== SUSPENSION_STATUS.SERVED;
                   const canDelete = !readOnly && hasSuspensionId;
 
                   const rowKey = item.suspension_id
@@ -273,8 +275,16 @@ export default function Suspension({
                               className="suspension-history-delete-btn"
                               onClick={() => handleDelete(item)}
                               disabled={deleting}
-                              title={isRemoved(item) ? "Delete suspension history" : "Remove suspension"}
-                              aria-label={`${isRemoved(item) ? "Delete" : "Remove"} suspension record starting ${itemStartDate || "unknown date"}`}
+                              title={
+                                isRemoved(item)
+                                  ? "Delete suspension history"
+                                  : "Remove from active suspensions (kept in history)"
+                              }
+                              aria-label={
+                                isRemoved(item)
+                                  ? `Delete suspension history record starting ${itemStartDate || "unknown date"}`
+                                  : `Remove suspension from active records starting ${itemStartDate || "unknown date"} (kept in history)`
+                              }
                             >
                               <Trash2 size={15} />
                             </button>

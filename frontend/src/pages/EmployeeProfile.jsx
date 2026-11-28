@@ -590,7 +590,7 @@ const [promoting, setPromoting] = useState(false);
   };
 
   // Soft-remove: the latest active record is stamped removed_at in the DB
-  // and stays visible in the Suspension History table (marked "Removed").
+  // and stays visible in the Suspension History table (Served or Lifted).
   // The same backend transaction deletes the suspension's Service Record
   // entry, so a reason is required and both views are refreshed afterwards.
   const confirmRemoveSuspension = async () => {
@@ -620,7 +620,7 @@ const [promoting, setPromoting] = useState(false);
       await refreshSuspensions();
       // The Service Record tab and the profile summaries read from
       // refreshKey-driven fetches — bump it so the removed entry
-      // disappears everywhere immediately (no stale "Ongoing" badge).
+      // disappears everywhere immediately (no stale "Active" badge).
       setRefreshKey((k) => k + 1);
       showSuccess("Suspension removed successfully.", { key: "suspension" });
     } catch {
@@ -711,7 +711,7 @@ const [promoting, setPromoting] = useState(false);
     if (!targetId) {
       throw new Error("No active suspension to remove.");
     }
-    await removeSuspension(id, targetId, data.reason || data.remarks || "");
+    await removeSuspension(id, targetId, data.reason || data.remarks || "", data.action);
     const rows = await getSuspensions(id);
     applySuspensionState(normalizeSuspensionHistory(rows));
     setRefreshKey((k) => k + 1);

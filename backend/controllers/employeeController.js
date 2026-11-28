@@ -3867,11 +3867,12 @@ exports.getRecentPromotions = async (req, res) => {
 // Dates are formatted in SQL so the API always returns 'YYYY-MM-DD'.
 // removed_at is included so the UI can flag soft-removed records; "current
 // suspension" consumers (the JSON subqueries below) filter removed rows out.
+// removal_action distinguishes a served term from an early lifting.
 const suspensionListQuery = `
   SELECT s.suspension_id, s.personnel_id,
     DATE_FORMAT(s.suspension_start, '%Y-%m-%d') AS start_date,
     DATE_FORMAT(s.suspension_end, '%Y-%m-%d') AS end_date,
-    s.remarks, s.removed_at, s.created_at,
+    s.remarks, s.removed_at, s.removal_action, s.created_at,
     s.service_record_id, s.mirror_created
   FROM personnel_suspension s
   WHERE s.personnel_id = ?
@@ -4212,8 +4213,8 @@ exports.getSuspensions = async (req, res) => {
 };
 
 // POST /employees/:id/suspensions/:suspensionId/remove — soft-remove: stamps
-// removed_at instead of deleting, so the record stays in history (marked
-// "Removed") while no longer counting as the employee's current suspension.
+// removed_at instead of deleting, so the record stays in history (shown as
+// Served or Lifted) while no longer counting as the employee's current suspension.
 //
 // The linked service-record mirror is removed in the SAME transaction: that
 // entry exists only because of this suspension (the link column is the
@@ -4227,6 +4228,7 @@ exports.removeSuspension = async (req, res) => {
   try {
     const employee = await requireActiveEmployee(connection, req.params.id);
     const reason = req.body && req.body.reason ? String(req.body.reason).trim().slice(0, 255) : '';
+    const action = req.body && req.body.action ? String(req.body.action).trim().toUpperCase() : null;
     await connection.beginTransaction();
     const [beforeRows] = await connection.query(
       `SELECT suspension_id,
@@ -4284,9 +4286,9 @@ exports.removeSuspension = async (req, res) => {
     }
     const [updateRes] = await connection.query(
       `UPDATE personnel_suspension
-       SET removed_at = NOW(), service_record_id = NULL
+       SET removed_at = NOW(), removal_action = ?, service_record_id = NULL
        WHERE suspension_id = ? AND personnel_id = ? AND removed_at IS NULL`,
-      [req.params.suspensionId, req.params.id]
+      [action, req.params.suspensionId, req.params.id]
     );
     if (!updateRes.affectedRows) {
       // Lost a race with another remove — undo the mirror delete.

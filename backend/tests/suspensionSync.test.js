@@ -68,7 +68,7 @@ async function test(name, fn) {
     (await pool.query(
       `SELECT suspension_id, DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
               DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date, remarks,
-              removed_at, service_record_id, mirror_created
+              removed_at, removal_action, service_record_id, mirror_created
        FROM personnel_suspension WHERE personnel_id = ? ORDER BY suspension_id`,
       [personnelId]
     ))[0];
@@ -194,12 +194,13 @@ async function test(name, fn) {
     // ── 7. removing ONE suspension leaves the others untouched ────────────
     await test('removing one suspension deletes only ITS mirror; other suspensions and rows stay intact', async () => {
       const reason = 'Duplicate entry, encoded by mistake';
-      const res = await call(removeSuspension, { id: String(personnelId), suspensionId: String(firstSuspensionId) }, { reason });
+      const res = await call(removeSuspension, { id: String(personnelId), suspensionId: String(firstSuspensionId) }, { reason, action: 'LIFTED' });
       assert.strictEqual(res.statusCode, 200, `got ${res.statusCode}: ${JSON.stringify(res.body)}`);
 
       const suspensions = await getSuspensionRows();
       const removedRow = suspensions.find((s) => s.suspension_id === firstSuspensionId);
       assert.ok(removedRow.removed_at, 'suspension is soft-removed (kept in history)');
+      assert.strictEqual(removedRow.removal_action, 'LIFTED', 'early lifting is stored, not guessed');
       assert.strictEqual(removedRow.service_record_id, null, 'link cleared');
       const completedRow = suspensions.find((s) => s.suspension_id === completedSuspensionId);
       assert.strictEqual(completedRow.removed_at, null, 'other suspension untouched');
@@ -298,6 +299,8 @@ async function test(name, fn) {
         assert.ok(!srRes.body.some((r) => r.suspension_id === row.suspension_id),
           'removed suspension has no active service entry');
       }
+      const lifted = suspRes.body.find((r) => r.suspension_id === firstSuspensionId);
+      assert.strictEqual(lifted.removal_action, 'LIFTED', 'GET exposes the recorded action');
     });
 
     // ── 13. removing an unknown suspension → 404, nothing changes ─────────

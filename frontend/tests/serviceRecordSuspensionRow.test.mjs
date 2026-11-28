@@ -67,8 +67,8 @@ test("the SUSPENDED badge and reason live in Date / Cause, not Status", () => {
 
   assert.ok(causeCellStart > -1, "the Date / Cause cell is present");
   assert.ok(badgeStart > causeCellStart, "the badge is inside that cell");
-  assert.match(rowSource, /service-suspension-reason/);
-  assert.match(rowSource, /<NotSpecified>Not Specified<\/NotSpecified>/);
+  assert.match(rowSource, /cause && <span className="service-suspension-reason">\{cause\}<\/span>/);
+  assert.doesNotMatch(rowSource, /NotSpecified/, "an undetailed suspension shows only the badge");
   assert.equal(blankCells, 4, "Designation, Status, Salary and Station stay blank");
   assert.doesNotMatch(rowSource, /renderValue\(""\)/, "no stray Not Specified in employment columns");
 });
@@ -98,4 +98,5 @@ test("the dedicated row has its own special-row styling and badge", () => {
   assert.match(badgeStyle, /border-radius: 999px/);
   assert.match(badgeStyle, /var\(--danger-color\)/);
   assert.match(causeContentStyle, /flex-wrap: wrap/);
+  assert.match(causeContentStyle, /justify-content: center/, "the badge is centred in the cell");
 });

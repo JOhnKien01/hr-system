@@ -19,6 +19,30 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-27 — Suspended Service Record row omits an empty reason and centres its badge
+
+- **Module:** frontend — `src/components/ServiceRecordTable.jsx`, `styles/components/ServiceRecordTable.css`; test — `frontend/tests/serviceRecordSuspensionRow.test.mjs`.
+- **Cause:** the dedicated Suspended row always rendered a "Not Specified" reason beside the badge, which misaligned the label when the suspension had no remarks; the badge also hugged the left edge of the Date / Cause cell.
+- **Summary:** the reason span is rendered only when a cause exists; an undetailed suspension now shows just the SUSPENDED badge, centred by `justify-content: center` on the cause-content wrapper. Other Service Record columns keep their existing Not Specified placeholders.
+- **API/database changes:** none.
+- **Checks:** targeted `serviceRecordSuspensionRow.test.mjs` 7/7, ESLint clean. No browser visual check.
+
+## 2026-11-27 — Suspension remove wording clarified without a new icon
+
+- **Module:** frontend — `src/components/Suspension.jsx`, `styles/components/Suspension.css`; test — `frontend/tests/suspensionManagement.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** a live suspension's soft-remove used a trash icon with a vague "Remove suspension" label. A short-lived Archive icon was reverted: soft-removed rows stay in the same table (`removed_at` is set), so nothing is archived and there is no archive destination to imply.
+- **Summary:** both rows keep the `Trash2` icon; the live-row tooltip, aria-label, confirmation prompt and success toast say "Remove from active suspensions (kept in history)", while an already-removed row says "Delete suspension history". Behavior is unchanged: the first soft-removes, the second permanently deletes.
+- **API/database changes:** none.
+- **Checks:** targeted `suspensionManagement.test.mjs` + `suspensionStatus.test.mjs` 16/16, ESLint clean. No browser hover check.
+
+## 2026-11-27 — Suspension end states are recorded and renamed
+
+- **Module:** backend — `migrations/migrate_suspension_removal_action.js`, `controllers/employeeController.js`, `middleware/validators.js`; frontend — `api/employeeApi.js`, `pages/EmployeeProfile.jsx`, `utils/suspensionStatus.js`, `components/Suspension.jsx`, `styles/components/Suspension.css`; tests — `backend/tests/suspensionSync.test.js`, `frontend/tests/suspensionStatus.test.mjs`, `frontend/tests/suspensionManagement.test.mjs`; docs — `BACKEND_GUIDE.md`, `DATABASE_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** the Remove form's Completed Suspension / Early Lifting choice was dropped before the API call and survived only in the audit reason, so a soft-removed row could only be labelled "Removed".
+- **Summary:** soft-remove now accepts a validated `action` and stores it in `personnel_suspension.removal_action`; the shared derivation shows Active / Pending / Served / Lifted (plus No Record) in both the Suspension tab and Service Record. Legacy rows without an action show Served; no date-based guessing or audit-text backfill.
+- **API/database changes:** additive nullable `removal_action` ENUM column; `POST .../remove` gained an optional action field, `GET .../suspensions` returns it. No endpoint removed; old callers still work.
+- **Checks:** migration applied to `hris` and `hris_test` (both 40 tables / 2 triggers, column matches); `ENV_FILE=.env.test node tests/suspensionSync.test.js` 15/15; frontend `npm test` 595/595; ESLint clean on touched frontend files; `node docs/check-docs.mjs` OK. No browser click-through. Quick-remove paths that do not collect an action still show Served.
+
 ## 2026-11-25 — Unlock screen no longer nests a form
 
 - **Module:** frontend — `src/components/SecurityPasscodeScreen.jsx`; test — `frontend/tests/securityPasscodeUnlockForm.test.mjs`; docs — `docs/PROJECT_KNOWLEDGE.md`.

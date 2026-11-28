@@ -564,9 +564,7 @@ export default function ServiceRecordTable({
             >
               SUSPENDED
             </span>
-            <span className="service-suspension-reason">
-              {cause || <NotSpecified>Not Specified</NotSpecified>}
-            </span>
+            {cause && <span className="service-suspension-reason">{cause}</span>}
           </div>
         </td>
         <td className="service-record-actions">

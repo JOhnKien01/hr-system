@@ -626,13 +626,19 @@ exports.updateSuspensionRules = [
 ];
 
 // POST /employees/:id/suspensions/:suspensionId/remove — soft-remove. The
-// removal reason is optional free text recorded in the audit history.
+// removal reason is optional free text recorded in the audit history; the
+// optional action is stored on the row so history can show Served vs Lifted.
 exports.removeSuspensionRules = [
   ...suspensionParams,
   body('reason')
     .optional({ values: 'falsy' })
     .trim()
     .isLength({ max: 255 }).withMessage('Removal reason must be 255 characters or fewer'),
+  body('action')
+    .optional({ values: 'falsy' })
+    .trim()
+    .customSanitizer((value) => String(value).toUpperCase())
+    .isIn(['COMPLETED', 'LIFTED']).withMessage('Removal action must be COMPLETED or LIFTED'),
 ];
 
 // DELETE /employees/:id and GET /employees/:id & /:id/service-record

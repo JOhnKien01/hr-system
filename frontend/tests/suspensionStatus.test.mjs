@@ -17,13 +17,18 @@ const source = (relativePath) =>
 
 const TODAY = "2026-11-21";
 
-test("a soft-removed suspension is Removed, whatever its dates say", () => {
+test("a removed suspension is Lifted only when its recorded action says so", () => {
+  const row = {
+    start_date: "2026-12-01",
+    end_date: "2026-12-31",
+    removed_at: "2026-11-20T00:00:00Z",
+  };
+  assert.equal(getSuspensionStatus({ ...row, removal_action: "LIFTED" }, TODAY), "Lifted");
+  assert.equal(getSuspensionStatus({ ...row, removal_action: "COMPLETED" }, TODAY), "Served");
   assert.equal(
-    getSuspensionStatus(
-      { start_date: "2026-12-01", end_date: "2026-12-31", removed_at: "2026-11-20T00:00:00Z" },
-      TODAY,
-    ),
-    "Removed",
+    getSuspensionStatus(row, TODAY),
+    "Served",
+    "legacy rows without an action are not guessed from dates",
   );
 });
 
@@ -31,31 +36,31 @@ test("a row without a start date is No Record instead of a guessed status", () =
   assert.equal(getSuspensionStatus({ start_date: null, end_date: null }, TODAY), "No Record");
 });
 
-test("a future open-ended suspension is Upcoming, not Ongoing", () => {
-  // Ordering matters: the old check treated a missing end date as Ongoing
+test("a future open-ended suspension is Pending, not Active", () => {
+  // Ordering matters: the old check treated a missing end date as Active
   // before looking at the start date.
-  assert.equal(getSuspensionStatus({ start_date: "2026-12-01", end_date: null }, TODAY), "Upcoming");
+  assert.equal(getSuspensionStatus({ start_date: "2026-12-01", end_date: null }, TODAY), "Pending");
   assert.equal(
     getSuspensionStatus({ start_date: "2026-12-01", end_date: "2026-12-10" }, TODAY),
-    "Upcoming",
+    "Pending",
   );
 });
 
-test("a started suspension without an end date is ongoing until one is recorded", () => {
-  assert.equal(getSuspensionStatus({ start_date: "2026-11-01", end_date: null }, TODAY), "Ongoing");
+test("a started suspension without an end date is Active until one is recorded", () => {
+  assert.equal(getSuspensionStatus({ start_date: "2026-11-01", end_date: null }, TODAY), "Active");
 });
 
-test("the end date is inclusive: ending today is still Ongoing", () => {
+test("the end date is inclusive: ending today is still Active", () => {
   assert.equal(
     getSuspensionStatus({ start_date: "2026-11-01", end_date: TODAY }, TODAY),
-    "Ongoing",
+    "Active",
   );
 });
 
-test("only a passed end date makes the suspension Completed", () => {
+test("only a passed end date makes the suspension Served", () => {
   assert.equal(
     getSuspensionStatus({ start_date: "2026-10-01", end_date: "2026-11-20" }, TODAY),
-    "Completed",
+    "Served",
   );
 });
 
@@ -70,7 +75,8 @@ test("suspension duration matches the mirror's inclusive W/O Pay day count", () 
 
 test("status classes are kebab-cased slugs", () => {
   assert.equal(suspensionStatusClass("No Record"), "no-record");
-  assert.equal(suspensionStatusClass("Completed"), "completed");
+  assert.equal(suspensionStatusClass("Served"), "served");
+  assert.equal(suspensionStatusClass("Lifted"), "lifted");
 });
 
 test("statuses map to service-record entries by the stored record id only", () => {
@@ -84,7 +90,7 @@ test("statuses map to service-record entries by the stored record id only", () =
     TODAY,
   );
 
-  assert.deepEqual(map, { 41: "Completed", 42: "Ongoing" });
+  assert.deepEqual(map, { 41: "Served", 42: "Active" });
   assert.equal(Object.keys(map).length, 2, "rows without a link are skipped");
 });
 
@@ -95,7 +101,7 @@ test("both views share the derivation and the mirrored row shows the pill", () =
   const css = source("../src/styles/components/Suspension.css");
 
   assert.match(suspensionSource, /getSuspensionStatus/);
-  assert.doesNotMatch(suspensionSource, /if \(!end\) \{[\s\S]*return "Ongoing"/);
+  assert.doesNotMatch(suspensionSource, /if \(!end\) \{[\s\S]*return "Active"/);
   assert.match(suspensionSource, /canDelete/);
   assert.match(tableSource, /suspensionStatusByRecordId/);
   assert.match(tableSource, /service-suspension-status/);
