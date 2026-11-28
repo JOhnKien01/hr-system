@@ -7,6 +7,7 @@ import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 import useLockoutCountdown from "../hooks/useLockoutCountdown";
 import { createSubmitLock } from "../utils/submitLock";
 import DatePicker from "./DatePicker";
+import PinInput from "./PinInput";
 import SecurityPasscodeField from "./SecurityPasscodeField";
 
 import "../styles/components/TrashCleanupDialog.css";
@@ -21,8 +22,8 @@ import "../styles/components/TrashCleanupDialog.css";
 //
 // The affected-record count is PREVIEWED live from the server whenever the
 // scope changes, and the confirm button stays disabled until the user enters
-// their Security Passcode. The passcode is verified against the user's stored
-// hash by the server before the purge is requested.
+// their configured PIN or Security Passcode. It is verified against the user's
+// stored hash by the server before the purge is requested.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const DEFAULT_DAYS = 30;
@@ -35,7 +36,7 @@ const RETENTION_PRESETS = [30, 60, 90, 180, 365];
 // The parent mounts this dialog only while it should be visible, so every
 // open starts from a fresh state — no reset-on-open effect is needed.
 export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
-  const { verifyPasscode, lockoutUntil } = useSecurityPasscode();
+  const { verifyPasscode, passcodeType, lockoutUntil } = useSecurityPasscode();
   const lockout = useLockoutCountdown(lockoutUntil);
   const [scope, setScope] = useState("older_than"); // safest sensible default
   // A number while the field holds a usable value, or "" while it is empty —
@@ -48,8 +49,8 @@ export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
   const [previewing, setPreviewing] = useState(false);
   const [previewError, setPreviewError] = useState(null);
 
-  // Security Passcode confirmation. Held in component state only — never
-  // persisted or logged; it is sent to the verification endpoint on submit.
+  // Identity confirmation (PIN or passcode). Held in component state only —
+  // never persisted or logged; it is sent to the verification endpoint on submit.
   const [passcode, setPasscode] = useState("");
   const [passcodeError, setPasscodeError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -67,6 +68,9 @@ export default function TrashCleanupDialog({ busy, onConfirm, onCancel }) {
   // Scope inputs are valid only when the active scope has usable values —
   // derived (not state) so invalid input simply disables the preview.
   const daysValid = Number.isInteger(days) && days >= 1 && days <= MAX_DAYS;
+
+  const isPin = passcodeType === "pin";
+  const credentialLabel = isPin ? "6-digit PIN" : "Security Passcode";
 
   const scopeReady =
     (scope === "all") ||
@@ -269,7 +273,7 @@ const scopeOptions = (
       return;
     }
     if (!passcode.trim()) {
-      setPasscodeError("Enter your Security Passcode.");
+      setPasscodeError(`Enter your ${credentialLabel}.`);
       inputRef.current?.focus();
       return;
     }
@@ -286,7 +290,7 @@ const scopeOptions = (
     } catch (err) {
       setSubmitting(false);
       submitLock.finish();
-      setPasscodeError(err?.message || "Could not verify the Security Passcode.");
+      setPasscodeError(err?.message || `Could not verify your ${credentialLabel}.`);
       inputRef.current?.focus();
       return;
     }
@@ -295,7 +299,7 @@ const scopeOptions = (
       submitLock.finish();
       // A locked account is not an "incorrect" passcode: the dialog shows the
       // same server-provided countdown as the unlock screen and stays disabled.
-      if (!verified.locked) setPasscodeError("Incorrect Security Passcode.");
+      if (!verified.locked) setPasscodeError(`Incorrect ${credentialLabel}.`);
       setPasscode("");
       inputRef.current?.focus();
       return;
@@ -389,19 +393,34 @@ const scopeOptions = (
           </div>
         )}
 
-        {/* ── SECURITY PASSCODE — server-verified before the purge request ── */}
-        <SecurityPasscodeField
-          id="trashCleanupPasscode"
-          value={passcode}
-          onChange={(nextValue) => {
-            setPasscode(nextValue);
-            setPasscodeError("");
-          }}
-          error={lockout.locked ? lockout.message : passcodeError}
-          disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
-          inputRef={inputRef}
-          onEnter={handleDelete}
-        />
+        {/* ── IDENTITY — server-verified before the purge request ── */}
+        {isPin ? (
+          <PinInput
+            id="trashCleanupPin"
+            label="PIN"
+            value={passcode}
+            onChange={(nextValue) => {
+              setPasscode(nextValue);
+              setPasscodeError("");
+            }}
+            error={lockout.locked ? lockout.message : passcodeError}
+            disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
+            inputRef={inputRef}
+          />
+        ) : (
+          <SecurityPasscodeField
+            id="trashCleanupPasscode"
+            value={passcode}
+            onChange={(nextValue) => {
+              setPasscode(nextValue);
+              setPasscodeError("");
+            }}
+            error={lockout.locked ? lockout.message : passcodeError}
+            disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
+            inputRef={inputRef}
+            onEnter={handleDelete}
+          />
+        )}
 
         <div className="trash-cleanup-actions">
           <button

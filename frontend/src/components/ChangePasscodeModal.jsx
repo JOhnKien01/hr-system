@@ -248,7 +248,7 @@ export default function ChangePasscodeModal({ open, passcodeType, onCancel, onSu
         {step === "type" && (
           <form onSubmit={(event) => { event.preventDefault(); setStep("verify"); }}>
             <p className="confirm-message">
-              Choose how you want to unlock HRIS. Switching type requires a new passcode of that type.
+              Choose a lock type.
             </p>
 
             <fieldset className="change-passcode-types">
@@ -288,7 +288,7 @@ export default function ChangePasscodeModal({ open, passcodeType, onCancel, onSu
         {step === "verify" && (
           <form onSubmit={handleVerify} noValidate>
             <p className="confirm-message">
-              Verify your current {labelFor(passcodeType)} to continue. Your new passcode is hidden until this succeeds.
+              Enter your current {labelFor(passcodeType)}.
             </p>
 
             {lockout.locked && (

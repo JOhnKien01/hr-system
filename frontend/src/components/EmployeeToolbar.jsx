@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
 import { Filter, X } from "lucide-react";
 import FilterDropdown from "./FilterDropdown";
+import SearchBar from "./SearchBar";
 import useDropdown from "../hooks/useDropdown";
 import "../styles/components/EmployeeToolbar.css";
 
@@ -311,26 +312,13 @@ export default function EmployeeToolbar({
   return (
     <div className="employees-toolbar-wrapper">
       {/* SINGLE HORIZONTAL TOOLBAR */}
-      <div className="employees-toolbar employees-toolbar-unified">
-        <div className="employees-search-wrap">
-          <input
-            type="text"
-            className="employees-search"
-            placeholder="Search by name or  plantilla item number"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              className="employees-search-clear"
-              aria-label="Clear search"
-              onClick={() => setSearch("")}
-            >
-              ×
-            </button>
-          )}
-        </div>
+      <div className="employees-toolbar employees-toolbar-unified search-filter-row">
+        <SearchBar
+          className="search-bar--uppercase"
+          placeholder="Search by name or  plantilla item number"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
 
         <FilterDropdown
           label="Operating Unit"
@@ -424,15 +412,11 @@ export default function EmployeeToolbar({
             </button>
           </div>
 
-          <div className="employees-advanced-search">
-            <input
-              type="text"
-              placeholder="Search filters…"
-              className="employees-advanced-search-input"
-              value={advancedSearch}
-              onChange={(e) => setAdvancedSearch(e.target.value)}
-            />
-          </div>
+          <SearchBar
+            placeholder="Search filters…"
+            value={advancedSearch}
+            onChange={(e) => setAdvancedSearch(e.target.value)}
+          />
 
           <div className="employees-advanced-body">
 

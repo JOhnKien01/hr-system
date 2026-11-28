@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Clock, SearchX } from "lucide-react";
 
 import EmptyState from "./EmptyState";
+import SearchBar from "./SearchBar";
 import FilterDropdown from "./FilterDropdown";
 import { buildRetirementRows, formatLongDate } from "../utils/retirement";
 
@@ -121,15 +122,13 @@ export default function RetirementMonitoringCard({ employees, onViewChange }) {
         </span>
       </div>
 
-      <div className="retirement-toolbar">
+      <div className="retirement-toolbar search-filter-row">
         <div className="retirement-controls">
-          <input
-            type="search"
-            className="retirement-search"
+          <SearchBar
             placeholder="Search by name…"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            aria-label="Search employees by name"
+            ariaLabel="Search employees by name"
           />
         </div>
 

@@ -100,9 +100,6 @@ export default function SettingsSecurity() {
     <div className="settings-content-card">
       <div className="settings-content-header">
         <h2 className="settings-content-title">Security</h2>
-        <p className="settings-content-description">
-          Manage sign-in credentials and application protection for HRIS.
-        </p>
       </div>
 
       {success && <p className="settings-security-inline-success" role="status">{success}</p>}
@@ -112,7 +109,6 @@ export default function SettingsSecurity() {
       <div className="settings-security-section settings-security-application">
         <div className="settings-security-section-header">
           <h3>Application Protection</h3>
-          <p>Controls access to the HRIS application itself. This is separate from your account password.</p>
         </div>
 
         <div className="settings-security-grid settings-security-grid--passcode">
@@ -123,9 +119,6 @@ export default function SettingsSecurity() {
               </span>
               <div>
                 <h3 className="settings-retirement-section-title">Security Passcode</h3>
-                <p className="settings-retirement-section-desc">
-                  Protects access to the HRIS application. Enter it to unlock after sign-in or when the session is locked.
-                </p>
               </div>
               <span className={`settings-security-status-badge ${hasPasscode ? "is-registered" : "is-unregistered"}`}>
                 {hasPasscode ? (
@@ -157,28 +150,15 @@ export default function SettingsSecurity() {
                 <LockKeyhole size={16} aria-hidden="true" />
                 Change Passcode
               </button>
-              {!hasPasscode && (
-                <span className="settings-preview-hint">
-                  Register a passcode from the lock screen before changing it.
-                </span>
-              )}
             </div>
           </section>
         </div>
 
         <section className="settings-security-card settings-security-application-lock">
           <h3 className="settings-retirement-section-title">Application Lock Settings</h3>
-          <p className="settings-retirement-section-desc">
-            Lock an unattended HRIS session without signing you out. Your account password and authenticated session remain intact.
-          </p>
 
           <div className="settings-security-option-row">
-            <div>
-              <div className="settings-preview-label">Manual Lock</div>
-              <div className="settings-preview-hint">
-                Use the profile menu and select Lock System to lock the application immediately. Unlocking returns you to this same page.
-              </div>
-            </div>
+            <div className="settings-preview-label">Manual Lock</div>
             <button
               type="button"
               className="settings-security-secondary-btn"
@@ -190,12 +170,7 @@ export default function SettingsSecurity() {
           </div>
 
           <div className="settings-security-option-row">
-            <div>
-              <div className="settings-preview-label">Automatic Inactivity Lock</div>
-              <div className="settings-preview-hint">
-                Lock HRIS after no meaningful interaction. Keyboard activity, clicks, and scrolling reset the timer; mouse movement alone does not.
-              </div>
-            </div>
+            <div className="settings-preview-label">Automatic Inactivity Lock</div>
             <button
               type="button"
               role="switch"
@@ -211,10 +186,7 @@ export default function SettingsSecurity() {
           </div>
 
           <fieldset className="settings-security-option-row settings-security-timeout-choice" disabled={!lockEnabledDraft}>
-            <legend className="settings-preview-label">Lock After Inactivity</legend>
-            <div className="settings-preview-hint">
-              Applies only to this browser session. Remember Me keeps authentication active, but never bypasses this lock.
-            </div>
+            <legend className="settings-preview-label">Inactivity Timeout</legend>
             <div className="settings-security-quick-options" aria-label="Quick inactivity timeout options">
               {QUICK_AUTO_LOCK_OPTIONS.map((minutes) => {
                 const selected = lockMinutesDraft === minutes;
@@ -244,22 +216,12 @@ export default function SettingsSecurity() {
                 value={customMinutes}
                 onChange={handleCustomMinutesChange}
                 onBlur={handleCustomMinutesBlur}
-                aria-describedby="automatic-lock-minutes-hint"
               />
               <span>minutes</span>
-            </div>
-            <div className="settings-preview-hint" id="automatic-lock-minutes-hint">
-              Choose a quick option or enter 1–{MAX_AUTO_LOCK_MINUTES} minutes. Current value: {lockMinutesDraft} minute{lockMinutesDraft === 1 ? "" : "s"}.
             </div>
           </fieldset>
 
           <div className="settings-security-save-row">
-            <div>
-              <div className="settings-preview-label">Settings</div>
-              <div className="settings-preview-hint">
-                Your changes will apply after saving.
-              </div>
-            </div>
             <SaveButton
               onClick={handleSaveAutomaticLockSettings}
               disabled={!isAutomaticLockDirty}

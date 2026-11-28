@@ -155,16 +155,6 @@
     color: var(--text-primary);
 }
 
-.theme-card-description {
-    display: block;
-    margin-top: -4px;
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 1.4;
-    text-align: center;
-    color: var(--text-secondary);
-}
-
 /* Selected indicator: a ring on every card (so nothing shifts when the
    selection moves) that fills with the accent once the card is active. */
 .theme-card-check {
@@ -198,88 +188,6 @@
 }
 
 /* ==========================================
-   AUTOMATIC DATA REFRESH
-========================================== */
-
-.auto-refresh-settings {
-    display: grid;
-    gap: 18px;
-    max-width: 560px;
-}
-
-.auto-refresh-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-}
-
-.auto-refresh-label {
-    display: block;
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--text-primary);
-}
-
-.auto-refresh-hint {
-    display: block;
-    margin-top: 3px;
-    font-size: 12px;
-    color: var(--text-secondary);
-}
-
-.auto-refresh-toggle {
-    position: relative;
-    width: 44px;
-    height: 24px;
-    flex-shrink: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    background: var(--border-color);
-    cursor: pointer;
-    transition: background 0.2s ease;
-}
-
-.auto-refresh-toggle--on {
-    background: var(--primary-color);
-}
-
-.auto-refresh-toggle-knob {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: #ffffff;
-    transition: transform 0.2s ease;
-}
-
-.auto-refresh-toggle--on .auto-refresh-toggle-knob {
-    transform: translateX(20px);
-}
-
-.display-refresh-info {
-    display: grid;
-    gap: 5px;
-    padding: 12px 14px;
-    border: 1px solid var(--border-color);
-    border-radius: 10px;
-    background: var(--bg-primary);
-}
-
-.display-refresh-info p {
-    margin: 0;
-    font-size: 13px;
-    color: var(--text-secondary);
-}
-
-.display-refresh-info strong {
-    color: var(--text-primary);
-}
-
-/* ==========================================
    RESPONSIVE
 ========================================== */
 
@@ -301,10 +209,6 @@
 
     .theme-card-info {
         font-size: 13px;
-    }
-
-    .theme-card-description {
-        font-size: 11px;
     }
 
     .theme-card-check {

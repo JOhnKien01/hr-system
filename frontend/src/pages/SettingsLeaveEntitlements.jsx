@@ -86,11 +86,6 @@ export default function SettingsLeaveEntitlements() {
     <div className="settings-content-card">
       <div className="settings-content-header">
         <h2 className="settings-content-title">Leave Entitlements</h2>
-        <p className="settings-content-description">
-          Annual day allowances for the leave categories that have no ledger account of their
-          own. They feed the Annual Leave Overview on each employee's Leave Ledger and never
-          change the VL/SL balances.
-        </p>
       </div>
 
       {error && (

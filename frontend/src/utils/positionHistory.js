@@ -1,8 +1,8 @@
 /*
  * Pure helpers for the Position Title History detail page.
  *
- * Kept free of React and API imports so the mock records and the future
- * `GET /positions/history/:plantillaId` response share the same rules.
+ * Kept free of React and API imports so the backend detail response and the
+ * table components share the same display rules.
  */
 
 const MONTHS = [
@@ -57,7 +57,14 @@ export function holderInitials(name) {
 }
 
 export function isManualHolder(holder) {
-  return holder?.type === "previous";
+  // Backend manual holders carry `canEdit` and `source: "manual"`. The legacy
+  // fixture label is kept so the pure helpers remain usable in tests.
+  return (
+    holder?.canEdit === true ||
+    holder?.manualHolderId != null ||
+    holder?.source === "manual" ||
+    holder?.source === "Manual / Historical Record"
+  );
 }
 
 export function summarizeHolders(holders = []) {
@@ -103,11 +110,8 @@ export function sortHolders(holders = [], direction = SORT_DIRECTION.recent) {
 export function validateHolderForm(form = {}) {
   const errors = {};
 
-  if (!String(form.fullName || "").trim()) {
-    errors.fullName = "Full name is required.";
-  }
-  if (!String(form.employmentStatus || "").trim()) {
-    errors.employmentStatus = "Employment status is required.";
+  if (!String(form.holderName || "").trim()) {
+    errors.holderName = "Full name is required.";
   }
   if (!String(form.startDate || "").trim()) {
     errors.startDate = "Service start date is required.";

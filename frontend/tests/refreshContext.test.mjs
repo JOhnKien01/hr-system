@@ -8,32 +8,17 @@ const source = readFileSync(
   "utf8",
 );
 
-test("the refresh bus reads the user's refresh preferences", () => {
+test("the refresh bus no longer schedules automatic ticks", () => {
+  assert.doesNotMatch(source, /setInterval/);
+  assert.doesNotMatch(source, /autoRefreshEnabled/);
+  assert.doesNotMatch(source, /refreshIntervalMs/);
+});
+
+test("the refresh bus keeps the manual refresh API", () => {
   assert.match(source, /useAutoRefreshPreferences\(\)/);
-  assert.match(source, /refreshIntervalMs/);
-  assert.doesNotMatch(source, /60 \* 1000/);
-});
-
-test("scheduling stops when automatic refresh is disabled", () => {
-  assert.match(source, /if \(!autoRefreshEnabled\)/);
-  assert.match(source, /setNextRefreshAt\(null\)/);
-  assert.match(
-    source,
-    /\[autoRefreshEnabled, refreshIntervalMs, refresh\]/,
-  );
-});
-
-test("a tick skips hidden tabs, focused inputs and overlapping refreshes", () => {
-  assert.match(source, /document\.visibilityState/);
-  assert.match(source, /document\.activeElement/);
-  assert.match(source, /inFlightRef\.current/);
-  assert.match(source, /\[contenteditable\]/);
-});
-
-test("sync status is published for the navbar and settings panel", () => {
-  assert.match(source, /setLastSyncedAt\(/);
-  assert.match(source, /nextRefreshAt/);
-  assert.match(source, /isRefreshing, lastSyncedAt, nextRefreshAt/);
+  assert.match(source, /lastSyncedAt/);
+  assert.match(source, /isRefreshing/);
+  assert.match(source, /refreshAll/);
 });
 
 test("a manual refresh cannot start a second overlapping run", () => {

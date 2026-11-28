@@ -1,0 +1,37 @@
+/* Plantilla-only table: same HRIS list chrome, no occupancy/history columns. */
+
+.plantilla-positions .ph-table {
+  min-width: 820px;
+}
+
+.plantilla-positions .ph-col-no {
+  width: 4%;
+}
+
+.plantilla-positions .ph-col-item {
+  width: 17%;
+}
+
+.plantilla-positions .ph-col-title {
+  width: 23%;
+}
+
+.plantilla-positions .ph-col-grade {
+  width: 8%;
+}
+
+.plantilla-positions .ph-col-unit {
+  width: 20%;
+}
+
+.plantilla-positions .pp-col-level {
+  width: 18%;
+}
+
+.plantilla-positions .ph-col-actions {
+  width: 10%;
+}
+
+.plantilla-positions .ph-sort-header.is-active {
+  color: var(--primary-color);
+}

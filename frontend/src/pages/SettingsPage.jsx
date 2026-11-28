@@ -1,5 +1,5 @@
 import { Helmet } from "react-helmet-async";
-import { Link, Outlet, useParams } from "react-router-dom";
+import { Link, Outlet, useMatch } from "react-router-dom";
 import {
   Database,
   Palette,
@@ -9,24 +9,59 @@ import {
   CalendarClock,
   CalendarDays,
   Info,
+  Cog,
+  Globe,
+  AppWindow,
+  Wrench,
 } from "lucide-react";
 
 import "../styles/pages/Settings.css";
 
-const CATEGORIES = [
-  { key: "backup-recovery", label: "Backup & Restore", Icon: Database, available: true },
-  { key: "display", label: "Appearance & Preferences", Icon: Palette, available: true },
-  { key: "security", label: "Security", Icon: ShieldCheck, available: true },
-  { key: "privacy", label: "Privacy", Icon: Lock, available: false },
-  { key: "system", label: "System Settings", Icon: SlidersHorizontal, available: false },
-  { key: "retirement", label: "Retirement Auto-Archiving", Icon: CalendarClock, available: true },
-  { key: "leave-entitlements", label: "Leave Entitlements", Icon: CalendarDays, available: true },
-  { key: "about", label: "About", Icon: Info, available: true },
+const CATEGORY_GROUPS = [
+  {
+    label: "General",
+    items: [
+      { key: "display", label: "Appearance & Preferences", Icon: Palette, available: true },
+      { key: "about", label: "About", Icon: Info, available: true },
+    ],
+  },
+  {
+    label: "Account & Security",
+    items: [
+      { key: "security", label: "Security", Icon: ShieldCheck, available: true },
+      { key: "privacy", label: "Privacy", Icon: Lock, available: false },
+    ],
+  },
+  {
+    label: "Data Management",
+    items: [
+      { key: "backup-recovery", label: "Backup & Restore", Icon: Database, available: true },
+    ],
+  },
+  {
+    label: "HR Configuration",
+    items: [
+      { key: "leave-entitlements", label: "Leave Entitlements", Icon: CalendarDays, available: true },
+      { key: "retirement", label: "Retirement & Archiving", Icon: CalendarClock, available: true },
+    ],
+  },
+  {
+    label: "System Configuration",
+    items: [
+      { key: "general-system", label: "General System Settings", Icon: Cog, available: false },
+      { key: "regional-date", label: "Regional & Date Settings", Icon: Globe, available: false },
+      { key: "application-config", label: "Application Configuration", Icon: AppWindow, available: false },
+      { key: "maintenance", label: "Maintenance Options", Icon: Wrench, available: false },
+    ],
+  },
 ];
 
 export default function SettingsPage() {
-  const { category } = useParams();
-  const active = category || "backup-recovery";
+  // The settings children are static routes, so route params never expose a
+  // category here. Match the location instead: refresh, direct links and
+  // browser back/forward all derive the same single active item.
+  const match = useMatch("/settings/:category");
+  const active = match?.params.category ?? "display";
 
   return (
     <>
@@ -42,33 +77,35 @@ export default function SettingsPage() {
             </span>
             <div>
               <h1 className="page-title">Settings</h1>
-              <p className="page-description">
-                Manage system configuration, data maintenance, and application preferences.
-              </p>
             </div>
           </div>
         </div>
 
         <div className="settings-layout">
           <nav className="settings-nav" aria-label="Settings categories">
-            {CATEGORIES.map(({ key, label, Icon, available }) => {
-              const isActive = active === key;
-              return (
-                <Link
-                  key={key}
-                  to={`/settings/${key}`}
-                  className={`settings-nav-item${isActive ? " settings-nav-item-active" : ""}`}
-                >
-                  <span className="settings-nav-icon">
-                    <Icon size={17} />
-                  </span>
-                  <span className="settings-nav-label">{label}</span>
-                  {!available && (
-                    <span className="settings-nav-badge">Coming Soon</span>
-                  )}
-                </Link>
-              );
-            })}
+            {CATEGORY_GROUPS.map((group) => (
+              <div key={group.label} className="settings-nav-group">
+                <div className="settings-nav-group-label">{group.label}</div>
+                {group.items.map(({ key, label, Icon, available }) => {
+                  const isActive = active === key;
+                  return (
+                    <Link
+                      key={key}
+                      to={`/settings/${key}`}
+                      className={`settings-nav-item${isActive ? " settings-nav-item-active" : ""}`}
+                    >
+                      <span className="settings-nav-icon">
+                        <Icon size={17} />
+                      </span>
+                      <span className="settings-nav-label">{label}</span>
+                      {!available && (
+                        <span className="settings-nav-badge">Coming Soon</span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
           <div className="settings-content">
