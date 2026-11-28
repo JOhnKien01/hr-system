@@ -3,7 +3,6 @@ import { Helmet } from "react-helmet-async";
 import {
   DatabaseBackup,
   RefreshCw,
-  Search,
   Server,
   UserPlus,
   UserCog,
@@ -30,6 +29,7 @@ import {
 } from "lucide-react";
 
 import HistoryTabs from "../components/HistoryTabs";
+import SearchBar from "../components/SearchBar";
 import FilterDropdown from "../components/FilterDropdown";
 import HistoryCleanupDialog from "../components/HistoryCleanupDialog";
 import LoadStateMessage from "../components/LoadStateMessage";
@@ -971,7 +971,7 @@ export default function History() {
             }}
           />
 
-          <div className="history-tools">
+          <div className="history-tools search-filter-row">
             <div
               className="history-search-wrap"
               onBlur={(e) => {
@@ -980,35 +980,22 @@ export default function History() {
                 }
               }}
             >
-              <label className="history-search">
-                <Search size={14} />
-                <input
-                  id="history-search-input"
-                  type="text"
-                  role="combobox"
-                  aria-expanded={suggestions.length > 0}
-                  aria-controls="history-suggest-list"
-                  autoComplete="off"
-                  value={searchTerm}
-                  onChange={handleSearchChange}
-                  onFocus={() => setSuggestOpen(true)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") setSuggestOpen(false);
-                  }}
-                  placeholder="Search by title, actor, record or date"
-                  aria-label="Search history entries"
-                />
-                {searchTerm && (
-                  <button
-                    type="button"
-                    className="history-search-clear"
-                    onClick={() => setSearchTerm("")}
-                    aria-label="Clear search"
-                  >
-                    <X size={13} />
-                  </button>
-                )}
-              </label>
+              <SearchBar
+                id="history-search-input"
+                role="combobox"
+                aria-expanded={suggestions.length > 0}
+                aria-controls="history-suggest-list"
+                autoComplete="off"
+                value={searchTerm}
+                onChange={handleSearchChange}
+                onFocus={() => setSuggestOpen(true)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setSuggestOpen(false);
+                }}
+                onClear={() => setSearchTerm("")}
+                placeholder="Search by title, actor, record or date"
+                ariaLabel="Search history entries"
+              />
 
               {suggestions.length > 0 && (
                 <ul className="history-suggest" id="history-suggest-list" role="listbox">

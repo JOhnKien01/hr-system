@@ -707,6 +707,30 @@ exports.positionManualHolderRules = [
     .isLength({ max: 2000 }).withMessage('Remarks must be 2000 characters or fewer'),
 ];
 
+// PUT /positions/:plantillaId — partial edit of an existing plantilla row.
+// Fields are validated only when present, so a caller cannot overwrite an
+// unrelated field by omitting it. Lengths and ranges come from the schema:
+// item_number varchar(30), plantilla_year YEAR, salary_grade TINYINT.
+exports.positionUpdateRules = [
+  ...exports.plantillaIdParams,
+  body('itemNumber').if(bodyHas('itemNumber')).trim().notEmpty()
+    .withMessage('Plantilla item number is required').bail()
+    .isLength({ max: 30 }).withMessage('Plantilla item number must be 30 characters or fewer'),
+  body('plantillaYear').if(bodyHas('plantillaYear')).toInt()
+    .isInt({ min: 1901, max: 2155 }).withMessage('Plantilla year must be between 1901 and 2155'),
+  body('positionId').if(bodyHas('positionId')).toInt()
+    .isInt({ min: 1 }).withMessage('Choose a valid position title'),
+  body('salaryGrade').if(bodyHas('salaryGrade')).toInt()
+    .isInt({ min: 1, max: 127 }).withMessage('Salary grade must be between 1 and 127'),
+  optionalIntegerRule('ppaAttributionId', 'P/P/A attribution'),
+  optionalIntegerRule('operatingUnitId', 'Operating unit'),
+  optionalIntegerRule('areaId', 'Area code'),
+  optionalIntegerRule('areaTypeId', 'Area type'),
+  optionalIntegerRule('placeAssignmentId', 'Place of assignment'),
+  optionalIntegerRule('positionLevelId', 'Position level'),
+  optionalIntegerRule('organizationalUnitId', 'Organizational unit'),
+];
+
 exports.serviceRecordParams = serviceRecordParams;
 exports.contractServiceRecordParams = contractServiceRecordParams;
 exports.suspensionParams = suspensionParams;

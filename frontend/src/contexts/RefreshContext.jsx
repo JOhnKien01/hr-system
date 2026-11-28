@@ -4,30 +4,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAutoRefreshPreferences } from "../hooks/useAutoRefreshPreferences.js";
 
 // Centralized refresh bus: pages register a silent data loader under a key;
-// the configured scheduler and the navbar button run those loaders. There is
-// only one poll and one in-flight guard, so a manual click can never overlap
-// an automatic tick (or a second manual click).
+// the navbar button runs those loaders on demand. WebSocket events from
+// RealtimeProvider trigger targeted refreshes; this bus owns the manual run
+// and the in-flight guard, so a manual click can never overlap itself.
 const RefreshContext = createContext(null);
 
-const hasFocusedEditable = () => {
-  const element = document.activeElement;
-  return Boolean(
-    element?.matches?.("input, textarea, select, [contenteditable]"),
-  );
-};
-
 export function RefreshProvider({ children }) {
-  const {
-    autoRefreshEnabled,
-    refreshIntervalMs,
-    lastSyncedAt,
-    setLastSyncedAt,
-  } = useAutoRefreshPreferences();
+  const { lastSyncedAt, setLastSyncedAt } = useAutoRefreshPreferences();
 
   const registryRef = useRef(new Map());
   const inFlightRef = useRef(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [nextRefreshAt, setNextRefreshAt] = useState(null);
 
   const register = useCallback((key, fn) => {
     registryRef.current.set(key, fn);
@@ -67,55 +54,9 @@ export function RefreshProvider({ children }) {
 
   const refreshAll = useCallback(() => refresh(), [refresh]);
 
-  useEffect(() => {
-    if (!autoRefreshEnabled) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setNextRefreshAt(null);
-      return undefined;
-    }
-
-    let active = true;
-
-    const tick = async () => {
-      // Hidden tabs, focused form fields and overlapping runs are skipped.
-      if (
-        !active ||
-        document.visibilityState !== "visible" ||
-        inFlightRef.current ||
-        hasFocusedEditable()
-      ) {
-        return;
-      }
-      await refresh();
-      if (active) setNextRefreshAt(Date.now() + refreshIntervalMs);
-    };
-
-    // Changing the interval restarts the window immediately.
-    setNextRefreshAt(Date.now() + refreshIntervalMs);
-    const timer = setInterval(tick, refreshIntervalMs);
-    const onVisible = () => {
-      if (document.visibilityState === "visible") tick();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-
-    return () => {
-      active = false;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-      setNextRefreshAt(null);
-    };
-  }, [autoRefreshEnabled, refreshIntervalMs, refresh]);
-
   const value = useMemo(
-    () => ({
-      register,
-      refresh,
-      refreshAll,
-      isRefreshing,
-      lastSyncedAt,
-      nextRefreshAt,
-    }),
-    [register, refresh, refreshAll, isRefreshing, lastSyncedAt, nextRefreshAt],
+    () => ({ register, refresh, refreshAll, isRefreshing, lastSyncedAt }),
+    [register, refresh, refreshAll, isRefreshing, lastSyncedAt],
   );
   return <RefreshContext.Provider value={value}>{children}</RefreshContext.Provider>;
 }

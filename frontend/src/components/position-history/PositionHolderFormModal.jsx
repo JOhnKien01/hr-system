@@ -4,14 +4,13 @@ import { X } from "lucide-react";
 
 import DatePicker from "../DatePicker";
 import AutoGrowTextarea from "../AutoGrowTextarea";
-import SelectDropdown from "../SelectDropdown";
-import { EMPLOYMENT_STATUS_OPTIONS } from "../../data/positionHistoryDetail";
 import { validateHolderForm } from "../../utils/positionHistory";
 
 import "../../styles/components/ConfirmDialog.css";
 
 // Add / edit modal for a manually entered previous position holder.
-// Frontend-only: the caller owns the local state the record is written to.
+// Writes go through the existing manual-holder endpoints; detected holders and
+// employee records are never changed here.
 export default function PositionHolderFormModal({
   mode = "add",
   initialValues,
@@ -47,9 +46,12 @@ export default function PositionHolderFormModal({
     if (Object.keys(nextErrors).length > 0) return;
 
     onSubmit({
-      fullName: values.fullName.trim(),
+      holderName: values.holderName.trim(),
       positionTitle: values.positionTitle.trim(),
-      employmentStatus: values.employmentStatus,
+      appointmentPeriod: values.appointmentPeriod.trim(),
+      officeAssignment: values.officeAssignment.trim(),
+      plantillaItemNumber: values.plantillaItemNumber.trim(),
+      positionId: values.positionId.trim(),
       startDate: values.startDate,
       endDate: values.endDate,
       remarks: values.remarks.trim(),
@@ -75,8 +77,8 @@ export default function PositionHolderFormModal({
               {editing ? "Edit Previous Position Holder" : "Add Previous Position Holder"}
             </h2>
             <p className="phd-modal-sub">
-              Historical records are kept on this page only. The current holder is
-              detected from employee records and is never changed here.
+              Historical records are saved to the position history table. The current holder
+              is detected from employee records and is never changed here.
             </p>
           </div>
           <button
@@ -99,12 +101,12 @@ export default function PositionHolderFormModal({
                 id="phd-holder-name"
                 type="text"
                 autoFocus
-                className={`phd-input${errors.fullName ? " is-invalid" : ""}`}
-                value={values.fullName}
+                className={`phd-input${errors.holderName ? " is-invalid" : ""}`}
+                value={values.holderName}
                 placeholder="e.g. Juan D. Cruz"
-                onChange={(event) => setField("fullName", event.target.value)}
+                onChange={(event) => setField("holderName", event.target.value)}
               />
-              {errors.fullName && <span className="phd-field-error">{errors.fullName}</span>}
+              {errors.holderName && <span className="phd-field-error">{errors.holderName}</span>}
             </label>
 
             <label className="phd-field is-wide" htmlFor="phd-holder-position">
@@ -119,17 +121,29 @@ export default function PositionHolderFormModal({
               />
             </label>
 
-            <div className="phd-field">
-              <SelectDropdown
-                label="Employment Status"
-                value={values.employmentStatus}
-                options={EMPLOYMENT_STATUS_OPTIONS}
-                onChange={(value) => setField("employmentStatus", value)}
+            <label className="phd-field" htmlFor="phd-holder-appointment">
+              <span>Appointment Period</span>
+              <input
+                id="phd-holder-appointment"
+                type="text"
+                className="phd-input"
+                value={values.appointmentPeriod}
+                placeholder="e.g. Permanent"
+                onChange={(event) => setField("appointmentPeriod", event.target.value)}
               />
-              {errors.employmentStatus && (
-                <span className="phd-field-error">{errors.employmentStatus}</span>
-              )}
-            </div>
+            </label>
+
+            <label className="phd-field" htmlFor="phd-holder-office">
+              <span>Office Assignment</span>
+              <input
+                id="phd-holder-office"
+                type="text"
+                className="phd-input"
+                value={values.officeAssignment}
+                placeholder="Office recorded at the time"
+                onChange={(event) => setField("officeAssignment", event.target.value)}
+              />
+            </label>
 
             <div className="phd-field">
               <DatePicker
@@ -140,9 +154,7 @@ export default function PositionHolderFormModal({
                 error={errors.startDate}
                 onChange={(event) => setField("startDate", event.target.value)}
               />
-              {errors.startDate && (
-                <span className="phd-field-error">{errors.startDate}</span>
-              )}
+              {errors.startDate && <span className="phd-field-error">{errors.startDate}</span>}
             </div>
 
             <div className="phd-field">

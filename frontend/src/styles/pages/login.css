@@ -711,3 +711,63 @@
   height: 18px;
   flex-shrink: 0;
 }
+
+
+/* ==========================================
+   FIELD-LEVEL VALIDATION FEEDBACK
+   ========================================== */
+
+/* Compact variant of the existing error banner; colours stay on tokens. */
+.login-error-inline {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 6px 0 0;
+    padding: 5px 8px;
+    font-size: 12px;
+    line-height: 1.4;
+    animation: login-error-fade-in 200ms ease-out;
+}
+
+.login-error-inline svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.login-error-inline span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@keyframes login-error-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.login-input-group.login-input-invalid {
+    border-color: var(--danger-color);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger-color) 18%, transparent);
+}
+
+.login-input-group.login-password-shaking {
+    animation: login-password-shake 400ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes login-password-shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-error-inline,
+    .login-input-group.login-password-shaking {
+        animation: none;
+    }
+
+    .login-input-group {
+        transition: none;
+    }
+}

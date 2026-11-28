@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useRegisterRefresh } from "../contexts/RefreshContext";
 import { Helmet } from "react-helmet-async";
-import { Briefcase, Building2, RotateCcw, Search, Sparkles, X, Trash2 } from "lucide-react";
+import { Briefcase, Building2, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 
 import EmployeeTable from "../components/EmployeeTable";
+import SearchBar from "../components/SearchBar";
 import ContractServiceTable from "../components/ContractofServiceTable";
 import PreviousAssignmentCell from "../components/PreviousAssignmentCell";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
@@ -742,29 +743,12 @@ export default function TrashBin() {
             TOOLBAR
         ================================================= */}
 
-        <div className="archive-toolbar">
-          <div className="archive-search-wrap">
-            <Search size={16} className="archive-search-icon" />
-
-            <input
-              type="text"
-              className="archive-search"
-              placeholder="Search by name or item number"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-
-            {search && (
-              <button
-                type="button"
-                className="archive-search-clear"
-                aria-label="Clear search"
-                onClick={() => setSearch("")}
-              >
-                <X size={14} />
-              </button>
-            )}
-          </div>
+        <div className="archive-toolbar search-filter-row">
+          <SearchBar
+            placeholder="Search by name or item number"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
 
           {/* Bulk actions live ONLY in the floating bottom bar below —
               never duplicated beside the search field. */}
@@ -910,7 +894,7 @@ export default function TrashBin() {
             ? `${recordToRestore.full_name || "This record"} will be returned to the active list.`
             : ""
         }
-        confirmWord="restore"
+        requireIdentity
         confirmLabel="Restore"
         busyLabel="Restoring…"
         actionType="restore"
@@ -942,7 +926,7 @@ export default function TrashBin() {
             bulkRestoreCount === 1 ? "record" : "records"
           } will be returned to their appropriate active or archived lists.`
         }
-        confirmWord="restore"
+        requireIdentity
         confirmLabel="Confirm Restore"
         badgeLabel="RESTORE"
         busyLabel="Restoring…"

@@ -38,6 +38,25 @@ test("the Archived tab shows only the user's archived list", () => {
   assert.ok(!filterNotifications({ all, archived, tab: "all" }).some((n) => n.archived));
 });
 
+test("the Category filter narrows the tab list to the notification type", () => {
+  assert.deepEqual(
+    filterNotifications({ all: [all[0]], archived: [], tab: "all", category: "birthday" }),
+    [all[0]]
+  );
+  assert.deepEqual(
+    filterNotifications({ all, archived, tab: "all", category: "suspension_ended" }),
+    []
+  );
+  assert.deepEqual(
+    filterNotifications({ all, archived, tab: "archived", category: "birthday" }),
+    [archived[0]]
+  );
+  assert.deepEqual(
+    filterNotifications({ all, archived, tab: "unread", category: "birthday" }),
+    [all[0]]
+  );
+});
+
 test("each tab has its own empty-state copy", () => {
   assert.notEqual(emptyStateCopy("all").title, emptyStateCopy("archived").title);
   assert.ok(emptyStateCopy("unread").title);

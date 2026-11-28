@@ -3,20 +3,38 @@
 // click-through routing stay identical in both faces of the feature.
 
 // Tabs: "all" | "unread" | "archived".
-export function filterNotifications({ all = [], archived = [], tab = "all" } = {}) {
-  if (tab === "archived") return archived;
-  if (tab === "unread") return all.filter((n) => !n.read);
-  return all;
+// Category: notification event type ("birthday", "suspension_ended", ...).
+export const NOTIFICATION_CATEGORY_OPTIONS = [
+  { value: "all", label: "All Categories" },
+  { value: "birthday", label: "Birthday" },
+  { value: "retirement", label: "Retirement" },
+  { value: "optional_retirement", label: "Optional Retirement" },
+  { value: "archive", label: "Archive" },
+  { value: "contract_expiration", label: "Contract Expiration" },
+  { value: "contract_ended", label: "Contract Ended" },
+  { value: "suspension_ended", label: "Suspension Ended" },
+];
+
+export function filterNotifications({ all = [], archived = [], tab = "all", category = "all" } = {}) {
+  let list = tab === "archived" ? archived : tab === "unread" ? all.filter((n) => !n.read) : all;
+  if (category && category !== "all") {
+    list = list.filter((n) => n.type === category);
+  }
+  return list;
 }
 
-// Empty-state copy per tab (record kept, never deleted — archived data is).
-export function emptyStateCopy(tab) {
+// Empty-state copy per tab (record kept, never deleted — archived data is) and
+// per category when a category filter is active.
+export function emptyStateCopy(tab, category = "all") {
   const copy = {
     all: { title: "No notifications yet", description: "You're all caught up. New notifications will appear here." },
     unread: { title: "No unread notifications", description: "Everything has been read." },
     archived: { title: "No archived notifications", description: "Archived notifications are kept here for reference." },
   };
-  return copy[tab] || copy.all;
+  const base = copy[tab] || copy.all;
+  if (!category || category === "all") return base;
+  const label = NOTIFICATION_CATEGORY_OPTIONS.find((option) => option.value === category)?.label || category;
+  return { title: `No ${label} notifications`, description: `No ${label.toLowerCase()} notifications to show right now.` };
 }
 
 // Where a notification click navigates. Returns { path, state } or null

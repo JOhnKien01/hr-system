@@ -2,11 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, X, RotateCcw, Trash2, Archive } from "lucide-react";
 
+import PinInput from "./PinInput";
+import SecurityPasscodeField from "./SecurityPasscodeField";
+import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
+import useLockoutCountdown from "../hooks/useLockoutCountdown";
+import { createSubmitLock } from "../utils/submitLock";
+
 import "../styles/components/ArchiveConfirmDialog.css";
 
-// Verification dialog for bulk delete-to-archive / restore.
-// Typing the confirm word is itself the safety delay, so there is no
-// countdown here — the confirm button stays disabled until the word matches.
+// Verification dialog for bulk delete-to-archive / restore / trash.
+// Typing the confirm word (or, for restore, proving the configured Application
+// Lock) is the safety delay, so there is no countdown — the confirm button
+// stays disabled until that gate passes.
 //
 // actionType controls the visual theme:
 //   "restore"  -> constructive (green/blue), icon=RotateCcw
@@ -65,6 +72,8 @@ export default function ArchiveConfirmDialog({
   title,
   bodyText,
   confirmWord = "archive",
+  // Restore dialogs prove identity instead of asking the user to type a word.
+  requireIdentity = false,
   confirmLabel = "Archive",
   // Short label for the header badge. Defaults to confirmLabel; pass a
   // shorter string when confirmLabel is a phrase (e.g. "Move to Trash").
@@ -80,17 +89,27 @@ export default function ArchiveConfirmDialog({
   personLabel = "Employee",
 }) {
   const [typedValue, setTypedValue] = useState("");
+  const [credential, setCredential] = useState("");
+  const [credentialError, setCredentialError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const inputRef = useRef(null);
   const prevOpenRef = useRef(open);
+  const submitLock = useRef(createSubmitLock()).current;
+  const { verifyPasscode, passcodeType, lockoutUntil } = useSecurityPasscode();
+  const lockout = useLockoutCountdown(lockoutUntil);
 
   const config = ACTION_CONFIG[actionType] ?? ACTION_CONFIG.warning;
   const DynamicIcon = Icon ?? config.icon;
 
   const label = count === 1 ? itemLabel : itemLabelPlural;
+  const isPin = passcodeType === "pin";
+  const credentialLabel = isPin ? "6-digit PIN" : "Security Passcode";
 
   const isConfirmed =
     typedValue.trim().toLowerCase() === confirmWord.toLowerCase();
-  const canConfirm = isConfirmed;
+  const canConfirm = requireIdentity
+    ? Boolean(credential) && !submitting
+    : isConfirmed;
 
   // Clear the typed word and focus input when dialog opens.
   // Using a ref to track previous open state avoids the "setState in effect" lint warning.
@@ -99,9 +118,13 @@ export default function ArchiveConfirmDialog({
     prevOpenRef.current = open;
 
     if (open && !wasOpen) {
-      setTypedValue("");
-
       const timer = setTimeout(() => {
+        if (requireIdentity) {
+          setCredential("");
+          setCredentialError("");
+        } else {
+          setTypedValue("");
+        }
         inputRef.current?.focus();
       }, 0);
 
@@ -109,26 +132,63 @@ export default function ArchiveConfirmDialog({
     }
 
     return undefined;
-  }, [open]);
+  }, [open, requireIdentity]);
 
   useEffect(() => {
     if (!open) return undefined;
 
     const handleKeyDown = (event) => {
-      if (event.key === "Escape" && !busy) {
+      if (event.key === "Escape" && !busy && !submitting) {
         onCancel?.();
       }
     };
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, busy, onCancel]);
+  }, [open, busy, submitting, onCancel]);
 
   if (!open) return null;
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (!canConfirm || busy) return;
-    onConfirm?.();
+    if (!requireIdentity) return onConfirm?.();
+
+    if (lockout.locked) {
+      setCredentialError(lockout.message);
+      return;
+    }
+    if (!submitLock.start()) return;
+
+    setSubmitting(true);
+    setCredentialError("");
+    let verified;
+    try {
+      verified = await verifyPasscode(credential);
+    } catch (err) {
+      setSubmitting(false);
+      submitLock.finish();
+      setCredentialError(err?.message || `Could not verify your ${credentialLabel}.`);
+      inputRef.current?.focus();
+      return;
+    }
+    if (!verified.ok) {
+      setSubmitting(false);
+      submitLock.finish();
+      if (!verified.locked) setCredentialError(`Incorrect ${credentialLabel}.`);
+      setCredential("");
+      inputRef.current?.focus();
+      return;
+    }
+
+    try {
+      await onConfirm?.();
+    } catch (err) {
+      setCredentialError(err?.message || "Could not complete the restore.");
+      inputRef.current?.focus();
+    } finally {
+      setSubmitting(false);
+      submitLock.finish();
+    }
   };
 
   const handleKeyDown = (event) => {
@@ -142,7 +202,7 @@ export default function ArchiveConfirmDialog({
     <div
       className="archive-overlay"
       onMouseDown={() => {
-        if (!busy) onCancel?.();
+        if (!busy && !submitting) onCancel?.();
       }}
     >
       <div
@@ -186,7 +246,7 @@ export default function ArchiveConfirmDialog({
             type="button"
             className="archive-modal-close"
             onClick={onCancel}
-            disabled={busy}
+            disabled={busy || submitting}
             aria-label="Close"
           >
             <X size={19} />
@@ -215,33 +275,69 @@ export default function ArchiveConfirmDialog({
             </div>
           )}
 
-          <label className="archive-modal-prompt" htmlFor="archive-confirm-input">
-            Type <strong className="archive-confirm-word" style={{ color: config.accent }}>
-              &ldquo;{confirmWord}&rdquo;
-            </strong> to confirm
-          </label>
+          {requireIdentity ? (
+            <div className="archive-identity-field">
+              {isPin ? (
+                <PinInput
+                  id="archive-identity-pin"
+                  label={credentialLabel}
+                  value={credential}
+                  onChange={(nextValue) => {
+                    setCredential(nextValue);
+                    setCredentialError("");
+                  }}
+                  error={lockout.locked ? lockout.message : credentialError}
+                  disabled={busy || submitting || lockout.locked}
+                  autoFocus
+                  inputRef={inputRef}
+                />
+              ) : (
+                <SecurityPasscodeField
+                  id="archive-identity-passcode"
+                  label={credentialLabel}
+                  value={credential}
+                  onChange={(nextValue) => {
+                    setCredential(nextValue);
+                    setCredentialError("");
+                  }}
+                  error={lockout.locked ? lockout.message : credentialError}
+                  disabled={busy || submitting || lockout.locked}
+                  inputRef={inputRef}
+                  onEnter={handleConfirm}
+                />
+              )}
+            </div>
+          ) : (
+            <>
+              <label className="archive-modal-prompt" htmlFor="archive-confirm-input">
+                Type <strong className="archive-confirm-word" style={{ color: config.accent }}>
+                  &ldquo;{confirmWord}&rdquo;
+                </strong> to confirm
+              </label>
 
-          <input
-            id="archive-confirm-input"
-            ref={inputRef}
-            type="text"
-            className="archive-modal-input"
-            value={typedValue}
-            onChange={(event) => setTypedValue(event.target.value)}
-            onKeyDown={handleKeyDown}
-            disabled={busy}
-            autoComplete="off"
-            spellCheck="false"
-            style={{
-              borderColor: typedValue ? (isConfirmed ? config.accent : "var(--warning-color)") : undefined,
-              boxShadow: isConfirmed ? `0 0 0 3px color-mix(in srgb, ${config.accent} 13%, transparent)` : undefined,
-            }}
-          />
+              <input
+                id="archive-confirm-input"
+                ref={inputRef}
+                type="text"
+                className="archive-modal-input"
+                value={typedValue}
+                onChange={(event) => setTypedValue(event.target.value)}
+                onKeyDown={handleKeyDown}
+                disabled={busy}
+                autoComplete="off"
+                spellCheck="false"
+                style={{
+                  borderColor: typedValue ? (isConfirmed ? config.accent : "var(--warning-color)") : undefined,
+                  boxShadow: isConfirmed ? `0 0 0 3px color-mix(in srgb, ${config.accent} 13%, transparent)` : undefined,
+                }}
+              />
 
-          {!isConfirmed && typedValue && (
-            <p className="archive-modal-error" style={{ color: config.accent }}>
-              Word does not match. Type exactly &ldquo;{confirmWord}&rdquo;.
-            </p>
+              {!isConfirmed && typedValue && (
+                <p className="archive-modal-error" style={{ color: config.accent }}>
+                  Word does not match. Type exactly &ldquo;{confirmWord}&rdquo;.
+                </p>
+              )}
+            </>
           )}
         </div>
 
@@ -263,7 +359,7 @@ export default function ArchiveConfirmDialog({
             type="button"
             className="archive-modal-confirm"
             onClick={handleConfirm}
-            disabled={!canConfirm || busy}
+            disabled={!canConfirm || busy || submitting}
             style={{
               background: canConfirm ? config.confirmBg : undefined,
               borderColor: canConfirm ? config.confirmBorder : undefined,
@@ -271,7 +367,7 @@ export default function ArchiveConfirmDialog({
               boxShadow: canConfirm ? `0 4px 14px color-mix(in srgb, ${config.accent} 25%, transparent)` : undefined,
             }}
           >
-            {busy ? busyLabel : confirmLabel}
+            {busy || submitting ? busyLabel : confirmLabel}
           </button>
         </div>
       </div>

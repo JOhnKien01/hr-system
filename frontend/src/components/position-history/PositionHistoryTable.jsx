@@ -10,7 +10,15 @@ import {
 // Table view of the position holders. The Service Period group keeps its own
 // header row (From / To) under a grouped, blue header cell; the scroll
 // container and sticky headers live in PositionHistoryDetail.css.
-export default function PositionHistoryTable({ holders, onView, onEdit, onDelete }) {
+export default function PositionHistoryTable({
+  holders,
+  onView,
+  onEdit,
+  onDelete,
+  readOnly = false,
+}) {
+  const columnCount = readOnly ? 7 : 8;
+
   return (
     <div className="phd-table-scroll">
       <table className="phd-table">
@@ -22,7 +30,7 @@ export default function PositionHistoryTable({ holders, onView, onEdit, onDelete
           <col className="phd-col-date" />
           <col className="phd-col-remarks" />
           <col className="phd-col-type" />
-          <col className="phd-col-actions" />
+          {!readOnly && <col className="phd-col-actions" />}
         </colgroup>
 
         <thead>
@@ -45,9 +53,11 @@ export default function PositionHistoryTable({ holders, onView, onEdit, onDelete
             <th scope="col" rowSpan={2}>
               Type
             </th>
-            <th scope="col" rowSpan={2}>
-              Actions
-            </th>
+            {!readOnly && (
+              <th scope="col" rowSpan={2}>
+                Actions
+              </th>
+            )}
           </tr>
 
           <tr className="phd-head-row phd-head-row-sub">
@@ -103,52 +113,58 @@ export default function PositionHistoryTable({ holders, onView, onEdit, onDelete
                   </span>
                 </td>
 
-                <td>
-                  <div className="phd-actions">
-                    <button
-                      type="button"
-                      className="phd-icon-btn"
-                      title="View holder"
-                      aria-label={`View ${holder.fullName}`}
-                      onClick={() => onView(holder)}
-                    >
-                      <Eye size={15} aria-hidden="true" />
-                    </button>
+                {!readOnly && (
+                  <td>
+                    <div className="phd-actions">
+                      <button
+                        type="button"
+                        className="phd-icon-btn"
+                        title="View holder"
+                        aria-label={`View ${holder.fullName}`}
+                        onClick={() => onView(holder)}
+                      >
+                        <Eye size={15} aria-hidden="true" />
+                      </button>
 
-                    {editable && (
-                      <>
-                        <button
-                          type="button"
-                          className="phd-icon-btn"
-                          title="Edit holder"
-                          aria-label={`Edit ${holder.fullName}`}
-                          onClick={() => onEdit(holder)}
-                        >
-                          <Pencil size={15} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          className="phd-icon-btn is-danger"
-                          title="Delete holder"
-                          aria-label={`Delete ${holder.fullName}`}
-                          onClick={() => onDelete(holder)}
-                        >
-                          <Trash2 size={15} aria-hidden="true" />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </td>
+                      {editable && (
+                        <>
+                          <button
+                            type="button"
+                            className="phd-icon-btn"
+                            title="Edit holder"
+                            aria-label={`Edit ${holder.fullName}`}
+                            onClick={() => onEdit(holder)}
+                          >
+                            <Pencil size={15} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="phd-icon-btn is-danger"
+                            title="Delete holder"
+                            aria-label={`Delete ${holder.fullName}`}
+                            onClick={() => onDelete(holder)}
+                          >
+                            <Trash2 size={15} aria-hidden="true" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </td>
+                )}
               </tr>
             );
           })}
 
           {holders.length === 0 && (
             <tr>
-              <td colSpan={8} className="phd-empty-cell">
+              <td colSpan={columnCount} className="phd-empty-cell">
                 <EmptyState
                   title="No position holders recorded"
-                  description="Add a previous position holder to start this history."
+                  description={
+                    readOnly
+                      ? "No holder records are available for this plantilla item."
+                      : "Add a previous position holder to start this history."
+                  }
                 />
               </td>
             </tr>

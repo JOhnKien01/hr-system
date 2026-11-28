@@ -249,7 +249,7 @@ export default function SelectDropdown({
       ref={wrapperRef}
       onKeyDown={handleKeyDown}
     >
-      <label id={labelId}>{label}</label>
+      {label ? <label id={labelId}>{label}</label> : <span id={labelId} />}
 
       <button
         type="button"
