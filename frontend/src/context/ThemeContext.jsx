@@ -93,24 +93,9 @@ export function ThemeProvider({ children }) {
     setPreferences((current) => ({ ...current, theme }));
   }, []);
 
-  const setAutoRefreshEnabled = useCallback((enabled) => {
-    setPreferences((current) => ({
-      ...current,
-      autoRefreshEnabled: Boolean(enabled),
-    }));
-  }, []);
-
-  const setRefreshIntervalMs = useCallback((intervalMs) => {
-    const next = normalizeRefreshPreferences({
-      ...DEFAULT_PREFERENCES,
-      refreshIntervalMs: intervalMs,
-    }).refreshIntervalMs;
-    setPreferences((current) => ({ ...current, refreshIntervalMs: next }));
-  }, []);
-
   return (
     <ThemeContext.Provider
-      value={{ ...preferences, lastSyncedAt, setTheme, setAutoRefreshEnabled, setRefreshIntervalMs, setLastSyncedAt }}
+      value={{ ...preferences, lastSyncedAt, setTheme, setLastSyncedAt }}
     >
       {children}
     </ThemeContext.Provider>

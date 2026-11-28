@@ -28,11 +28,22 @@ const mock = read("data/positionHistoryDetail.js");
 const styles = read("styles/pages/PositionHistoryDetail.css");
 const exportUtil = read("utils/positionHistoryExport.js");
 
-test("redesigned detail page is frontend-only and mock driven", () => {
-  assert.doesNotMatch(page, /positionHistoryApi/);
-  assert.doesNotMatch(page, /useAutoRefresh|PageLoader|LoadStateMessage/);
-  assert.match(page, /MOCK_POSITION_HISTORY/);
-  assert.match(page, /useState/);
+test("detail page is backed by the real position history API", () => {
+  assert.match(page, /getPositionHistoryDetail/);
+  assert.match(page, /createManualHolder/);
+  assert.match(page, /updateManualHolder/);
+  assert.match(page, /deleteManualHolder/);
+  assert.doesNotMatch(page, /MOCK_POSITION_HISTORY/);
+  assert.match(page, /PageLoader/);
+  assert.match(page, /LoadStateMessage/);
+});
+
+test("detail page keeps the committed profile + table layout with real data", () => {
+  assert.match(page, /<PositionHistoryOverview position=\{position\} \/>/);
+  assert.match(page, /<PositionHistoryTable/);
+  assert.match(page, /summary\.previous === 1 \? "Previous Holder" : "Previous Holders"/);
+  assert.doesNotMatch(page, /phd-notes|phd-header-sub|Manually Recorded/);
+  assert.doesNotMatch(styles, /\.phd-notes/);
 });
 
 test("old tabs, timeline cards, drawer, and pagination are gone", () => {
@@ -41,7 +52,7 @@ test("old tabs, timeline cards, drawer, and pagination are gone", () => {
   assert.doesNotMatch(page, /PAGE_SIZE|pagination|pageSize/);
 });
 
-test("mock records drive the summary counts", () => {
+test("summary helpers count the fixture's current and previous holders", () => {
   const { holders } = MOCK_POSITION_HISTORY;
   const summary = summarizeHolders(holders);
 
@@ -87,21 +98,19 @@ test("missing dates sort last instead of throwing", () => {
 });
 
 test("form validation requires a name and start date and rejects inverted ranges", () => {
-  const empty = validateHolderForm({ fullName: " ", startDate: "", endDate: "" });
-  assert.ok(empty.fullName);
+  const empty = validateHolderForm({ holderName: " ", startDate: "", endDate: "" });
+  assert.ok(empty.holderName);
   assert.ok(empty.startDate);
 
   const inverted = validateHolderForm({
-    fullName: "JUAN D. CRUZ",
-    employmentStatus: "Permanent",
+    holderName: "JUAN D. CRUZ",
     startDate: "2023-01-01",
     endDate: "2022-12-31",
   });
   assert.ok(inverted.endDate);
 
   const valid = validateHolderForm({
-    fullName: "JUAN D. CRUZ",
-    employmentStatus: "Permanent",
+    holderName: "JUAN D. CRUZ",
     startDate: "2023-01-01",
     endDate: "",
   });
@@ -190,11 +199,12 @@ test("CSV is gone from the export menu and its helper was removed", () => {
   assert.match(exportUtil, /exportPositionHistoryPDF/);
 });
 
-test("manual records are added, edited, and deleted in local state", () => {
-  assert.match(page, /setHolders/);
+test("manual records use the persisted holder endpoints and confirm deletion", () => {
+  assert.match(page, /await createManualHolder/);
+  assert.match(page, /await updateManualHolder/);
+  assert.match(page, /await deleteManualHolder/);
   assert.match(page, /<ConfirmDialog/);
   assert.match(page, /isManualHolder/);
+  assert.match(formModal, /holderName/);
   assert.match(formModal, /validateHolderForm/);
-  assert.match(mock, /DARIO CASTRO DULAY/);
-  assert.match(mock, /Employee Record/);
 });

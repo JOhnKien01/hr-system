@@ -7,6 +7,7 @@ import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 import useLockoutCountdown from "../hooks/useLockoutCountdown";
 import { createSubmitLock } from "../utils/submitLock";
 import DatePicker from "./DatePicker";
+import PinInput from "./PinInput";
 import SecurityPasscodeField from "./SecurityPasscodeField";
 
 import "../styles/components/HistoryCleanupDialog.css";
@@ -36,7 +37,7 @@ const RETENTION_PRESETS = [30, 60, 90, 180, 365];
 // The parent mounts this dialog only while it should be visible, so every
 // open starts from a fresh state — no reset-on-open effect is needed.
 export default function HistoryCleanupDialog({ busy, onConfirm, onCancel }) {
-  const { verifyPasscode, lockoutUntil } = useSecurityPasscode();
+  const { verifyPasscode, passcodeType, lockoutUntil } = useSecurityPasscode();
   const lockout = useLockoutCountdown(lockoutUntil);
   const [scope, setScope] = useState("older_than"); // safest sensible default
   // A number while the field holds a usable value, or "" while it is empty —
@@ -52,9 +53,9 @@ export default function HistoryCleanupDialog({ busy, onConfirm, onCancel }) {
   const [typedValue, setTypedValue] = useState("");
   const inputRef = useRef(null);
 
-  // Security Passcode confirmation. Held in component state only — never
-  // persisted or logged; the parent forwards it so the purge endpoint can
-  // re-verify it server-side before deleting anything.
+  // Identity confirmation (PIN or passcode). Held in component state only —
+  // never persisted or logged; the parent forwards it so the purge endpoint
+  // can re-verify it server-side before deleting anything.
   const [passcode, setPasscode] = useState("");
   const [passcodeError, setPasscodeError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -66,6 +67,9 @@ export default function HistoryCleanupDialog({ busy, onConfirm, onCancel }) {
   const isConfirmed =
     typedValue.trim().toLowerCase() === CONFIRM_WORD.toLowerCase() &&
     preview?.count > 0;
+
+  const isPin = passcodeType === "pin";
+  const credentialLabel = isPin ? "6-digit PIN" : "Security Passcode";
 
   // Autofocus the confirm input once mounted.
   useEffect(() => {
@@ -276,7 +280,7 @@ export default function HistoryCleanupDialog({ busy, onConfirm, onCancel }) {
       return;
     }
     if (!passcode.trim()) {
-      setPasscodeError("Enter your Security Passcode.");
+      setPasscodeError(`Enter your ${credentialLabel}.`);
       passcodeRef.current?.focus();
       return;
     }
@@ -292,7 +296,7 @@ export default function HistoryCleanupDialog({ busy, onConfirm, onCancel }) {
     } catch (err) {
       setSubmitting(false);
       submitLock.finish();
-      setPasscodeError(err?.message || "Could not verify the Security Passcode.");
+      setPasscodeError(err?.message || `Could not verify your ${credentialLabel}.`);
       passcodeRef.current?.focus();
       return;
     }
@@ -301,7 +305,7 @@ export default function HistoryCleanupDialog({ busy, onConfirm, onCancel }) {
       submitLock.finish();
       // A locked account is not an "incorrect" passcode: the dialog shows the
       // same server-provided countdown as the unlock screen and stays disabled.
-      if (!verified.locked) setPasscodeError("Incorrect Security Passcode.");
+      if (!verified.locked) setPasscodeError(`Incorrect ${credentialLabel}.`);
       setPasscode("");
       passcodeRef.current?.focus();
       return;
@@ -407,19 +411,34 @@ export default function HistoryCleanupDialog({ busy, onConfirm, onCancel }) {
           />
         </label>
 
-        {/* ── SECURITY PASSCODE — server-verified before the purge request ── */}
-        <SecurityPasscodeField
-          id="historyCleanupPasscode"
-          value={passcode}
-          onChange={(nextValue) => {
-            setPasscode(nextValue);
-            setPasscodeError("");
-          }}
-          error={lockout.locked ? lockout.message : passcodeError}
-          disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
-          inputRef={passcodeRef}
-          onEnter={handleConfirm}
-        />
+        {/* ── IDENTITY — server-verified before the purge request ── */}
+        {isPin ? (
+          <PinInput
+            id="historyCleanupPin"
+            label="PIN"
+            value={passcode}
+            onChange={(nextValue) => {
+              setPasscode(nextValue);
+              setPasscodeError("");
+            }}
+            error={lockout.locked ? lockout.message : passcodeError}
+            disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
+            inputRef={passcodeRef}
+          />
+        ) : (
+          <SecurityPasscodeField
+            id="historyCleanupPasscode"
+            value={passcode}
+            onChange={(nextValue) => {
+              setPasscode(nextValue);
+              setPasscodeError("");
+            }}
+            error={lockout.locked ? lockout.message : passcodeError}
+            disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
+            inputRef={passcodeRef}
+            onEnter={handleConfirm}
+          />
+        )}
 
         <div className="history-cleanup-actions">
           <button

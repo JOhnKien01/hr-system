@@ -117,9 +117,6 @@ export default function SettingsRetirement() {
     <div className="settings-content-card">
       <div className="settings-content-header">
         <h2 className="settings-content-title">Retirement Auto-Archiving</h2>
-        <p className="settings-content-description">
-          Configure when personnel who reach mandatory retirement age are automatically archived.
-        </p>
       </div>
 
       {error && (

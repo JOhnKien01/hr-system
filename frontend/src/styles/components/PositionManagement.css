@@ -1,0 +1,114 @@
+/* Positions shell: history first, then the editable position list. */
+
+.pm-page {
+  width: 100%;
+  height: calc(100vh - 70px);
+  min-height: 0;
+
+  padding: 10px 15px;
+  box-sizing: border-box;
+
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+
+  color: var(--text-primary);
+  font-family: var(--font-family-base);
+}
+
+.pm-header {
+  flex: 0 0 auto;
+  margin-bottom: 12px;
+}
+
+.pm-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-page-title);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.pm-subtitle {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.pm-section-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  flex: 0 0 auto;
+
+  margin-bottom: 12px;
+  padding: 4px;
+
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-secondary);
+}
+
+.pm-section-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+
+  padding: 8px 14px;
+
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pm-section-btn:hover {
+  background: var(--primary-light);
+  color: var(--primary-color);
+}
+
+.pm-section-btn.is-active {
+  background: var(--primary-color);
+  color: #ffffff;
+  box-shadow: 0 2px 6px var(--card-shadow);
+}
+
+.pm-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pm-panel .ph-list-page {
+  height: 100%;
+  padding: 0;
+}
+
+@media (max-width: 700px) {
+  .pm-page {
+    height: auto;
+    min-height: calc(100vh - 70px);
+    overflow: visible;
+  }
+
+  .pm-section-nav {
+    overflow-x: auto;
+  }
+
+  .pm-section-btn {
+    white-space: nowrap;
+  }
+
+  .pm-panel .ph-list-page {
+    height: auto;
+    min-height: 0;
+  }
+}

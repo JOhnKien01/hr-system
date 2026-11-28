@@ -8,4 +8,7 @@
 plantilla_import.csv
 .env
 logs/
-storage/
+storage/*
+!storage/backups/
+storage/backups/*
+!storage/backups/README.md

@@ -139,6 +139,13 @@
         display: flex;
         justify-content: flex-end;
     }
+    .notification-tabs {
+        width: 100%;
+    }
+    .notification-tab {
+        flex: 1;
+        justify-content: center;
+    }
     .notification-date-filter .coe-field {
         min-width: 100%;
     }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronDown, ChevronRight, Download, FileSignature, FileSpreadsheet, FileText, KeyRound, Search, X } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronRight, Download, FileSignature, FileSpreadsheet, FileText, KeyRound, X } from "lucide-react";
 
+import SearchBar from "./SearchBar";
 import {
   filterEmployees,
   selectionSummary,
@@ -885,16 +886,12 @@ export default function ExportPreviewModal({
                   <span className="export-employee-count">{summary.label}</span>
                 </div>
 
-                <div className="export-employee-search">
-                  <Search size={14} />
-                  <input
-                    type="text"
-                    value={employeeSearch}
-                    onChange={(event) => setEmployeeSearch(event.target.value)}
-                    placeholder="Search employees by name or item no..."
-                    aria-label="Search employees by name or item number"
-                  />
-                </div>
+                <SearchBar
+                  value={employeeSearch}
+                  onChange={(event) => setEmployeeSearch(event.target.value)}
+                  placeholder="Search employees by name or item no..."
+                  ariaLabel="Search employees by name or item number"
+                />
 
                 <label className="export-employee-selectall">
                   <span className="employee-checkbox-wrap">

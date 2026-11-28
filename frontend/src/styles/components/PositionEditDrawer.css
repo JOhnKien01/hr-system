@@ -1,0 +1,5 @@
+/* Small additions on top of the shared PositionHistoryDetail modal styles. */
+
+.pm-edit-modal {
+  width: min(720px, 94vw);
+}

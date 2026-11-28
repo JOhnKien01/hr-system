@@ -340,7 +340,6 @@ export default function AccountSecurity() {
       <section className="settings-security-section">
         <div className="settings-security-section-header">
           <h3>Login Credentials</h3>
-          <p>Credentials used to sign in to your HRIS account.</p>
         </div>
 
         <div className="settings-security-rows">
@@ -359,7 +358,6 @@ export default function AccountSecurity() {
                   Verified
                 </span>
               </div>
-              <p>Your verified email address is used for account identification and HRIS sign-in.</p>
             </div>
           </div>
 
@@ -369,7 +367,6 @@ export default function AccountSecurity() {
             </span>
             <div className="settings-security-row-text">
               <h4>Account Password</h4>
-              <p>Controls your HRIS sign-in password. This is different from the Security Passcode.</p>
             </div>
             <button
               type="button"
@@ -420,8 +417,7 @@ export default function AccountSecurity() {
             {changePasswordStep === "credentials" ? (
               <>
                 <p className="profile-modal-description">
-                  First, confirm your current password. We will email a one-time code to your
-                  registered address before a new password can be set.
+                  Confirm your current password to receive a verification code.
                 </p>
                 <form onSubmit={handleRequestOtp} noValidate>
                   <div className="profile-modal-body">
@@ -461,10 +457,6 @@ export default function AccountSecurity() {
                     </div>
                   )}
 
-                  <p className="profile-modal-notice">
-                    Your password is verified on the server. It is never stored in this browser.
-                  </p>
-
                   <div className="profile-modal-actions">
                     <button
                       type="button"
@@ -495,8 +487,7 @@ export default function AccountSecurity() {
                 {/* STEP 1: EMAIL OTP VERIFICATION — no password fields here */}
                 <StepIndicator step={1} />
                 <p className="profile-modal-description">
-                  We sent a verification code to <strong className="profile-masked-email">{maskEmail(currentEmail)}</strong>.
-                  Enter the six digits below within 5 minutes to continue.
+                  Enter the 6-digit code sent to <strong className="profile-masked-email">{maskEmail(currentEmail)}</strong>.
                 </p>
                 <form onSubmit={handleVerifyOtp} noValidate>
                   <div className="profile-modal-body">
@@ -563,7 +554,7 @@ export default function AccountSecurity() {
                 {/* STEP 2: SET NEW PASSWORD — only rendered after server verification */}
                 <StepIndicator step={2} />
                 <p className="profile-modal-description">
-                  Your email code is confirmed. Choose a new password for your HRIS account.
+                  Set your new password.
                 </p>
                 <form onSubmit={handleChangePasswordSubmit} noValidate>
                   <div className="profile-modal-body">
