@@ -6,7 +6,7 @@ import SelectDropdown from "../components/SelectDropdown";
 
 import useNotifications from "../hooks/useNotifications";
 import NotificationItem from "../components/NotificationItem";
-import { filterNotifications, emptyStateCopy, getNotificationTarget } from "../utils/notificationCenter";
+import { filterNotifications, emptyStateCopy, getNotificationTarget, NOTIFICATION_CATEGORY_OPTIONS } from "../utils/notificationCenter";
 import "../styles/pages/NotificationCenter.css";
 
 export default function NotificationCenterPage() {
@@ -14,6 +14,7 @@ export default function NotificationCenterPage() {
   const hook = useNotifications({ poll: false });
 
   const [activeTab, setActiveTab] = useState("all");
+  const [activeCategory, setActiveCategory] = useState("all");
 
   const counts = {
     all: hook.filteredCounts.all || hook.notifications.length,
@@ -25,6 +26,7 @@ export default function NotificationCenterPage() {
     all: hook.notifications,
     archived: hook.archived,
     tab: activeTab,
+    category: activeCategory,
   });
 
   const handleOpen = useCallback((notification) => {
@@ -36,7 +38,7 @@ export default function NotificationCenterPage() {
     }
   }, [hook, navigate]);
 
-  const empty = emptyStateCopy(activeTab);
+  const empty = emptyStateCopy(activeTab, activeCategory);
 
   return (
     <>
@@ -92,8 +94,14 @@ export default function NotificationCenterPage() {
 
           <div className="notification-date-filter">
             <SelectDropdown
+              id="notification-category-filter"
+              value={activeCategory}
+              options={NOTIFICATION_CATEGORY_OPTIONS}
+              onChange={setActiveCategory}
+              triggerClassName="notification-date-filter-trigger"
+            />
+            <SelectDropdown
               id="notification-date-filter"
-              label="Date"
               value={hook.dateFilter}
               options={[
                 { value: "all", label: "All Time" },

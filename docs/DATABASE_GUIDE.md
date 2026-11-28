@@ -13,6 +13,7 @@
 
 - **Mechanism:** each `backend/migrations/migrate_*.js` is a standalone, self-terminating Node script run manually (`node migrations/migrate_X.js` from the `backend/` directory). **There is no runner and no tracking table** — idempotency is achieved by pre-checking `information_schema` (tables/columns/statistics) or `CREATE TABLE IF NOT EXISTS`, then `ALTER TABLE ... ADD COLUMN` guarded by the same checks. Follow exactly that pattern for any schema change; keep historical migrations untouched.
 - **Rollback:** none automated. A rollback = a new migration script reverting the change; destructive reverts need explicit user authorization.
+- Migrations must actually be run on each schema — a source-level test that only reads the migration file does not prove the table exists. `position_history_manual` was created on 2026-11-28 after its unapplied migration made the position-detail endpoint 500.
 
 ## Separate test schema (`hris_test`)
 
@@ -36,6 +37,7 @@ Legend: FK = `FOREIGN KEY`; U = `UNIQUE`. The `users`, `audit_log`, `system_log`
 | `contract_service_record` | **Append-only** contract periods (created by `migrate_contract_service_record.js`, backfilled from `contract_information`) | FK → contract_employment **ON DELETE CASCADE**; FK → contract_employment_types |
 | `service_record` | Service history (appointments, promotions, step-ups, mirrored suspension rows) | `separation_cause` closes a row; `voided_at`/`voided_by`/`void_reason` mark an erroneous entry (NULL = active); earliest row protected from voiding; `plantilla_id` (nullable, FK → `plantilla_information` ON DELETE SET NULL, `migrate_service_record_plantilla.js`) records the item an appointment occupied — written for new appointments and backfilled on the row a promotion closes, so a void can restore the pre-promotion item; untouched historical rows stay NULL |
 | `service_record_audit` | Immutable correction/void trail (created by `migrate_service_record_corrections.js`) | `action` (`corrected`/`voided`), `old_values`/`new_values` JSON, `reason`, `performed_by`, `performed_at`; indexes on record, personnel and time |
+| `position_history_manual` | Manually entered **previous** holders for a plantilla item (created by `migrate_position_history_manual.js`, applied to `hris` and `hris_test` 2026-11-28) | No personnel FK — these are not employees; FK → `plantilla_information` **ON DELETE CASCADE**; `deleted_at` soft-delete, date-order check, index `(plantilla_id, deleted_at)`. Read by `GET /positions/history/:plantillaId`; if this table is absent the detail endpoint returns 500 |
 | `service_record_separation` | One end-of-service entry per official employment (created by `migrate_service_record_separation.js`, idempotent) | UNIQUE FK → `official_employment` **ON DELETE CASCADE**; `separation_date`/`separation_reason` (one separation remark only — the `remarks` column was dropped by `migrate_service_record_separation_drop_remarks.js`); deliberately separate from `service_record.separation_cause`, which only closes an individual appointment row |
 | `contact_information` | Per-personnel contact rows | FK → personnel |
 | `personnel_eligibility` | Civil-service eligibility entries | FK → personnel |
@@ -75,6 +77,7 @@ personnel ─┬─< official_employment
            ├─< employee_leave_accounts ─< employee_leave_ledger ──> employee_leave_ledger (corrects_ledger_id, SET NULL)
            └─< certificate_history (SET NULL, name snapshot kept)
 plantilla_information >── organizational_units (SET NULL)
+plantilla_information >── position_history_manual (CASCADE, manual previous holders only)
 notifications >── personnel (SET NULL)
 user_notifications >── notifications (CASCADE), users (CASCADE)
 hr_maintenance_execution_details >── hr_maintenance_executions (CASCADE), personnel (SET NULL)

@@ -1,5 +1,7 @@
 import { useMemo } from "react";
-import { Building2, Layers, Search, X } from "lucide-react";
+import { Building2, Layers } from "lucide-react";
+
+import SearchBar from "../SearchBar";
 
 // Left column of the module: heading, a search by code or name,
 // and the scrollable unit list with each unit's plantilla count.
@@ -26,30 +28,14 @@ export default function OrganizationalUnitSidebar({
       <div className="ou-sidebar-head">
         <h3>Organizational Units</h3>
 
-        <div className="ou-sidebar-search">
-          <Search
-            size={14}
-            className="ou-sidebar-search-icon"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Search by code or name..."
-            aria-label="Search organizational units by code or name"
-          />
-          {search && (
-            <button
-              type="button"
-              className="ou-sidebar-search-clear"
-              aria-label="Clear organizational unit search"
-              onClick={() => onSearchChange("")}
-            >
-              <X size={12} />
-            </button>
-          )}
-        </div>
+        <SearchBar
+          value={search}
+          onChange={(event) => onSearchChange(event.target.value)}
+          onClear={() => onSearchChange("")}
+          placeholder="Search by code or name..."
+          ariaLabel="Search organizational units by code or name"
+          clearLabel="Clear organizational unit search"
+        />
       </div>
 
       <div className="ou-unit-list">

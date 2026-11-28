@@ -1,6 +1,7 @@
 const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
 const { resolveAuditActor } = require('../utils/auditActor');
+const { logSystemEvent } = require('../utils/auditLogger');
 const {
   analyzeTitle,
   formatPlantillaNumber,
@@ -93,6 +94,56 @@ const SERVICE_RECORDS_SQL = `
   WHERE sr.voided_at IS NULL
     AND p.deleted_at IS NULL
   ORDER BY oe.personnel_id, sr.date_from, sr.service_record_id
+`;
+
+// Direct plantilla edit uses the raw schema columns and IDs, not the
+// history-facing display row. The lookup joins only decorate the form; every
+// write is a whitelisted UPDATE of plantilla_information itself.
+const POSITION_EDIT_SQL = `
+  SELECT pl.plantilla_id, pl.position_id, pl.item_number, pl.plantilla_year,
+         pl.salary_grade, pl.ppa_attribution_id, pl.operating_unit_id,
+         pl.area_id, pl.area_type_id, pl.place_assignment_id,
+         pl.position_level_id, pl.organizational_unit_id,
+         pos.position_code, pos.position_title,
+         ou.unit_code, ou.unit_name,
+         opu.operating_unit_name, pa.place_name, plv.position_level_name,
+         ppa.attribute_value AS ppa_name,
+         ac.area_code_number, ac.area_name,
+         atc.area_initial, atc.area_type_name
+  FROM plantilla_information pl
+  JOIN positions pos ON pos.position_id = pl.position_id
+  LEFT JOIN organizational_units ou ON ou.id = pl.organizational_unit_id
+  LEFT JOIN operating_unit opu ON opu.operating_unit_id = pl.operating_unit_id
+  LEFT JOIN place_assignment pa ON pa.place_assignment_id = pl.place_assignment_id
+  LEFT JOIN position_level plv ON plv.position_level_id = pl.position_level_id
+  LEFT JOIN ppa_attribution ppa ON ppa.ppa_attribution_id = pl.ppa_attribution_id
+  LEFT JOIN area_code ac ON ac.area_id = pl.area_id
+  LEFT JOIN area_type_code atc ON atc.area_type_id = pl.area_type_id
+  WHERE pl.plantilla_id = ?
+`;
+
+const POSITION_OCCUPANT_SQL = `
+  SELECT oe.personnel_id,
+         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+         es.status_name AS employment_status_name
+  FROM official_employment oe
+  JOIN personnel p ON p.personnel_id = oe.personnel_id
+  LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
+    AND sr.voided_at IS NULL
+    AND sr.service_record_id = (
+      SELECT service_record_id
+      FROM service_record
+      WHERE official_employment_id = oe.official_employment_id
+        AND voided_at IS NULL
+      ORDER BY (date_to IS NULL) DESC, date_from DESC, service_record_id DESC
+      LIMIT 1
+    )
+  LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
+  WHERE oe.plantilla_id = ?
+    AND p.deleted_at IS NULL
+    AND p.archived_at IS NULL
+    AND p.trashed_at IS NULL
+  LIMIT 1
 `;
 
 // ── DATE HELPERS ────────────────────────────────────────────────────────────
@@ -579,6 +630,180 @@ function matchesQuery(value, query) {
   return needle.split(/\s+/).every((token) => haystack.includes(token));
 }
 
+// ── DIRECT PLANTILLA EDIT ───────────────────────────────────────────────────
+
+// Only these existing plantilla_information columns are writable. The map is
+// the whitelist for the dynamic UPDATE: no request key ever becomes SQL.
+const POSITION_EDIT_COLUMNS = {
+  itemNumber: 'item_number',
+  plantillaYear: 'plantilla_year',
+  positionId: 'position_id',
+  salaryGrade: 'salary_grade',
+  ppaAttributionId: 'ppa_attribution_id',
+  operatingUnitId: 'operating_unit_id',
+  areaId: 'area_id',
+  areaTypeId: 'area_type_id',
+  placeAssignmentId: 'place_assignment_id',
+  positionLevelId: 'position_level_id',
+  organizationalUnitId: 'organizational_unit_id',
+};
+
+const POSITION_EDIT_LABELS = {
+  item_number: 'Plantilla item number',
+  plantilla_year: 'Plantilla year',
+  position_id: 'Position title',
+  salary_grade: 'Salary grade',
+  ppa_attribution_id: 'P/P/A attribution',
+  operating_unit_id: 'Operating unit',
+  area_id: 'Area code',
+  area_type_id: 'Area type',
+  place_assignment_id: 'Place of assignment',
+  position_level_id: 'Position level',
+  organizational_unit_id: 'Organizational unit',
+};
+
+const POSITION_FK_CHECKS = {
+  position_id: { table: 'positions', column: 'position_id', label: 'position title' },
+  ppa_attribution_id: { table: 'ppa_attribution', column: 'ppa_attribution_id', label: 'P/P/A attribution' },
+  operating_unit_id: { table: 'operating_unit', column: 'operating_unit_id', label: 'operating unit' },
+  area_id: { table: 'area_code', column: 'area_id', label: 'area code' },
+  area_type_id: { table: 'area_type_code', column: 'area_type_id', label: 'area type' },
+  place_assignment_id: { table: 'place_assignment', column: 'place_assignment_id', label: 'place of assignment' },
+  position_level_id: { table: 'position_level', column: 'position_level_id', label: 'position level' },
+  organizational_unit_id: { table: 'organizational_units', column: 'id', label: 'organizational unit' },
+};
+
+const nullableNumber = (value) =>
+  value === null || value === undefined || value === '' ? null : Number(value);
+
+async function loadPositionEditRow(plantillaId) {
+  const [rows] = await pool.query(POSITION_EDIT_SQL, [plantillaId]);
+  return rows[0] || null;
+}
+
+function positionOptions(rows, valueKey, label) {
+  return rows.map((row) => ({ value: row[valueKey], label: label(row) }));
+}
+
+async function loadPositionOptions() {
+  const [
+    [positions],
+    [operatingUnits],
+    [placeAssignments],
+    [areaCodes],
+    [areaTypes],
+    [positionLevels],
+    [ppaAttributions],
+    [organizationalUnits],
+  ] = await Promise.all([
+    pool.query('SELECT position_id, position_code, position_title FROM positions ORDER BY position_title, position_code'),
+    pool.query('SELECT operating_unit_id, operating_unit_initial, operating_unit_name FROM operating_unit ORDER BY operating_unit_name'),
+    pool.query('SELECT place_assignment_id, place_name FROM place_assignment ORDER BY place_name'),
+    pool.query('SELECT area_id, area_code_number, area_name FROM area_code ORDER BY area_code_number, area_name'),
+    pool.query('SELECT area_type_id, area_initial, area_type_name FROM area_type_code ORDER BY area_initial, area_type_name'),
+    pool.query('SELECT position_level_id, position_level_initial, position_level_name FROM position_level ORDER BY position_level_initial, position_level_name'),
+    pool.query('SELECT ppa_attribution_id, attribute_value FROM ppa_attribution ORDER BY attribute_value'),
+    pool.query('SELECT id, unit_code, unit_name FROM organizational_units ORDER BY unit_code, unit_name'),
+  ]);
+
+  return {
+    positions: positionOptions(positions, 'position_id', (row) =>
+      `${row.position_code} — ${row.position_title}`),
+    operatingUnits: positionOptions(operatingUnits, 'operating_unit_id', (row) =>
+      `${row.operating_unit_initial} — ${row.operating_unit_name}`),
+    placeAssignments: positionOptions(placeAssignments, 'place_assignment_id', (row) =>
+      row.place_name),
+    areaCodes: positionOptions(areaCodes, 'area_id', (row) =>
+      `${row.area_code_number} — ${row.area_name}`),
+    areaTypes: positionOptions(areaTypes, 'area_type_id', (row) =>
+      `${row.area_initial} — ${row.area_type_name}`),
+    positionLevels: positionOptions(positionLevels, 'position_level_id', (row) =>
+      `${row.position_level_initial} — ${row.position_level_name}`),
+    ppaAttributions: positionOptions(ppaAttributions, 'ppa_attribution_id', (row) =>
+      row.attribute_value),
+    organizationalUnits: positionOptions(organizationalUnits, 'id', (row) =>
+      `${row.unit_code} — ${row.unit_name}`),
+  };
+}
+
+function serializePositionForEdit(row, occupant) {
+  return {
+    plantillaId: row.plantilla_id,
+    itemNumber: row.item_number || '',
+    plantillaNumber: formatPlantillaNumber(row),
+    plantillaYear: nullableNumber(row.plantilla_year),
+    positionId: Number(row.position_id),
+    positionCode: row.position_code,
+    positionTitle: row.position_title,
+    salaryGrade: nullableNumber(row.salary_grade),
+    ppaAttributionId: nullableNumber(row.ppa_attribution_id),
+    ppaAttribution: row.ppa_name || null,
+    operatingUnitId: nullableNumber(row.operating_unit_id),
+    operatingUnit: row.operating_unit_name || null,
+    areaId: nullableNumber(row.area_id),
+    areaCode: nullableNumber(row.area_code_number),
+    areaName: row.area_name || null,
+    areaTypeId: nullableNumber(row.area_type_id),
+    areaTypeCode: row.area_initial || null,
+    areaTypeName: row.area_type_name || null,
+    placeAssignmentId: nullableNumber(row.place_assignment_id),
+    placeName: row.place_name || null,
+    positionLevelId: nullableNumber(row.position_level_id),
+    positionLevelName: row.position_level_name || null,
+    organizationalUnitId: nullableNumber(row.organizational_unit_id),
+    organizationalUnit: row.unit_name || null,
+    currentEmployee: occupant
+      ? {
+          personnelId: occupant.personnel_id,
+          fullName: occupant.full_name,
+          employmentStatus: occupant.employment_status_name || null,
+        }
+      : null,
+    positionStatus: occupant ? 'Occupied' : 'Vacant',
+  };
+}
+
+function positionEditPayload(req) {
+  const body = req.body || {};
+  const payload = {};
+  for (const [key, column] of Object.entries(POSITION_EDIT_COLUMNS)) {
+    if (!Object.prototype.hasOwnProperty.call(body, key)) continue;
+    const raw = body[key];
+    if (raw === '' || raw === null || raw === undefined) {
+      payload[column] = null;
+      continue;
+    }
+    payload[column] = key === 'itemNumber' ? String(raw).trim() : Number(raw);
+  }
+  return payload;
+}
+
+async function invalidPositionForeignKey(connection, payload) {
+  for (const [column, check] of Object.entries(POSITION_FK_CHECKS)) {
+    if (!Object.prototype.hasOwnProperty.call(payload, column) || payload[column] === null) continue;
+    const [rows] = await connection.query(
+      `SELECT 1 FROM ${check.table} WHERE ${check.column} = ? LIMIT 1`,
+      [payload[column]],
+    );
+    if (!rows.length) return check.label;
+  }
+  return null;
+}
+
+// The schema has UNIQUE(position_id, item_number, plantilla_year). Editing any
+// part of that tuple must not silently collide with another plantilla row.
+async function duplicatePlantillaItem(connection, plantillaId, before, payload) {
+  const next = { ...before, ...payload };
+  const [rows] = await connection.query(
+    `SELECT plantilla_id FROM plantilla_information
+      WHERE position_id = ? AND item_number <=> ? AND plantilla_year <=> ?
+        AND plantilla_id <> ?
+      LIMIT 1`,
+    [next.position_id, next.item_number, next.plantilla_year, plantillaId],
+  );
+  return rows.length > 0;
+}
+
 // ── HANDLERS ────────────────────────────────────────────────────────────────
 
 exports.POSITION_HISTORY_LIMITATION = POSITION_HISTORY_LIMITATION;
@@ -810,9 +1035,7 @@ exports.getPositionHistoryDetail = async (req, res) => {
             }
           : null,
         positionStatus: occupant ? 'Occupied' : 'Vacant',
-        assignmentStatus: occupant
-          ? history.currentHolder?.employmentStatus || 'Assigned'
-          : 'Unassigned',
+        assignmentStatus: occupant ? history.currentHolder?.employmentStatus || null : null,
         dateAssigned: history.currentHolder?.inclusiveFrom || null,
       },
       holders,
@@ -836,6 +1059,112 @@ exports.getPositionHistoryDetail = async (req, res) => {
       error: formatError(err),
     });
     res.status(500).json({ error: 'Could not load this position history. Please try again.' });
+  }
+};
+
+exports.getPositionForEdit = async (req, res) => {
+  const plantillaId = Number(req.params.plantillaId);
+  try {
+    const [row, [occupants], options] = await Promise.all([
+      loadPositionEditRow(plantillaId),
+      pool.query(POSITION_OCCUPANT_SQL, [plantillaId]),
+      loadPositionOptions(),
+    ]);
+
+    if (!row) {
+      return res.status(404).json({ error: 'Plantilla position not found.' });
+    }
+
+    res.json({
+      position: serializePositionForEdit(row, occupants[0]),
+      options,
+    });
+  } catch (err) {
+    log.error('get_position_for_edit_failed', {
+      plantillaId,
+      error: formatError(err),
+    });
+    res.status(500).json({ error: 'Could not load this position for editing. Please try again.' });
+  }
+};
+
+exports.updatePosition = async (req, res) => {
+  const plantillaId = Number(req.params.plantillaId);
+  const payload = positionEditPayload(req);
+  const columns = Object.keys(payload);
+
+  if (!columns.length) {
+    return res.status(400).json({ error: 'No position fields were provided.' });
+  }
+  if (payload.position_id === null) {
+    return res.status(400).json({
+      error: 'Choose a valid position title.',
+      fields: { positionId: 'Choose a valid position title.' },
+    });
+  }
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [beforeRows] = await connection.query(
+      'SELECT * FROM plantilla_information WHERE plantilla_id = ?',
+      [plantillaId],
+    );
+    if (!beforeRows.length) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Plantilla position not found.' });
+    }
+
+    const badForeignKey = await invalidPositionForeignKey(connection, payload);
+    if (badForeignKey) {
+      await connection.rollback();
+      const message = `Choose a valid ${badForeignKey}.`;
+      return res.status(400).json({ error: message });
+    }
+    if (await duplicatePlantillaItem(connection, plantillaId, beforeRows[0], payload)) {
+      await connection.rollback();
+      return res.status(409).json({
+        error: 'A plantilla item with this position, item number, and year already exists.',
+      });
+    }
+
+    const before = beforeRows[0];
+    const changed = columns.filter(
+      (column) => String(before[column] ?? '') !== String(payload[column] ?? ''),
+    );
+    // The SELECT above already proved the row exists. affectedRows is 0 when a
+    // save sends identical values, which must still answer 200, not 404.
+    await connection.query(
+      `UPDATE plantilla_information
+          SET ${columns.map((column) => `${column} = ?`).join(', ')}
+        WHERE plantilla_id = ?`,
+      [...columns.map((column) => payload[column]), plantillaId],
+    );
+    await connection.commit();
+
+    const [[row], [occupants]] = await Promise.all([
+      loadPositionEditRow(plantillaId),
+      pool.query(POSITION_OCCUPANT_SQL, [plantillaId]),
+    ]);
+    const position = serializePositionForEdit(row, occupants[0]);
+
+    await logSystemEvent({
+      action: 'updated position',
+      description: `Plantilla item ${position.plantillaNumber}: ${
+        changed.length
+          ? changed.map((column) => POSITION_EDIT_LABELS[column] || column).join(', ')
+          : 'no field changes'
+      }`,
+      actor: resolveAuditActor(req.user),
+    });
+
+    res.json({ message: 'Position updated successfully.', position });
+  } catch (err) {
+    await connection.rollback().catch(() => {});
+    log.error('update_position_failed', { plantillaId, error: formatError(err) });
+    res.status(500).json({ error: 'Could not save this position. Please try again.' });
+  } finally {
+    connection.release();
   }
 };
 

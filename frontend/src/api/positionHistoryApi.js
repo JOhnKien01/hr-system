@@ -13,6 +13,7 @@ async function extractError(response) {
   const error = new Error(
     data.error || data.message || `Server error: ${response.status}`,
   );
+  error.fields = data.fields || null;
   error.status = response.status;
   return error;
 }
@@ -101,6 +102,26 @@ export async function deleteManualHolder(plantillaId, manualId) {
     credentials: "include",
     method: "DELETE",
   });
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// Direct edit of an existing plantilla record. This is the only write path in
+// this module that changes plantilla_information; holder writes above never do.
+export async function getPositionForEdit(plantillaId) {
+  const response = await apiFetch(
+    `${API_URL}/positions/${encodeURIComponent(plantillaId)}/edit`,
+    { credentials: "include" },
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+export async function updatePosition(plantillaId, payload) {
+  const response = await apiFetch(
+    `${API_URL}/positions/${encodeURIComponent(plantillaId)}`,
+    writeOptions("PUT", payload),
+  );
   if (!response.ok) throw await extractError(response);
   return response.json();
 }
