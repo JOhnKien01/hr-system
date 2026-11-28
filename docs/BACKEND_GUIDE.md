@@ -1,7 +1,13 @@
+## Suspension end labels and recorded action (2026-11-27)
+
+- `POST /api/employees/:id/suspensions/:suspensionId/remove` accepts an optional `action` (`COMPLETED` or `LIFTED`, case-insensitive; invalid values are rejected). It is stored in the new nullable `personnel_suspension.removal_action` column (`migrate_suspension_removal_action.js`) and returned by `GET /api/employees/:id/suspensions`. The free-text `reason` is still audit-only; older callers that omit `action` keep working.
+- The frontend no longer labels a soft-removed row "Removed": `removal_action = LIFTED` shows **Lifted**, anything else shows **Served**. Live rows use **Active** / **Pending** / **Served**; legacy removed rows have no action and are shown as Served (no date-based guess, no audit-text backfill).
+- Tests: `backend/tests/suspensionSync.test.js` asserts the action is stored and returned; `frontend/tests/suspensionStatus.test.mjs` and `suspensionManagement.test.mjs` cover labels and the validated payload.
+
 ## Suspension history deletion (2026-11-25)
 
 - `DELETE /api/employees/:id/suspensions/:suspensionId` is the history-cleanup route for an **already-removed** suspension (`removed_at IS NOT NULL`); a live row gets 404 so the soft-remove flow (`POST .../:suspensionId/remove`) cannot be bypassed. It physically deletes only that `personnel_suspension` row and writes an audit event; the soft-remove already unlinked/deleted its service-record mirror. No schema change.
-- `PUT /api/employees/:id/suspensions/:suspensionId` still updates only live rows and syncs the same linked mirror. The frontend now offers Edit only while a suspension is active (Upcoming/Ongoing); Completed and Removed rows are read-only. Historical/archived employee profiles get no suspension actions.
+- `PUT /api/employees/:id/suspensions/:suspensionId` still updates only live rows and syncs the same linked mirror. The frontend now offers Edit only while a suspension is active (Pending/Active); Served and Lifted rows are read-only. Historical/archived employee profiles get no suspension actions.
 - Test: `backend/tests/suspensionSync.test.js` covers live-delete 404 plus delete-after-remove; the reason passed by the Suspension tab is a fixed string, never the confirmation passcode.
 
 ## No Service Record creation while suspended (2026-11-25)
