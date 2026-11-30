@@ -41,7 +41,7 @@ test("detail page is backed by the real position history API", () => {
 test("detail page keeps the committed profile + table layout with real data", () => {
   assert.match(page, /<PositionHistoryOverview position=\{position\} \/>/);
   assert.match(page, /<PositionHistoryTable/);
-  assert.match(page, /summary\.previous === 1 \? "Previous Holder" : "Previous Holders"/);
+  assert.match(page, /summary\.previous === 1 \? "Former Incumbent" : "Former Incumbents"/);
   assert.doesNotMatch(page, /phd-notes|phd-header-sub|Manually Recorded/);
   assert.doesNotMatch(styles, /\.phd-notes/);
 });
@@ -97,20 +97,25 @@ test("missing dates sort last instead of throwing", () => {
   assert.equal(ordered[1].fullName, "NO DATE");
 });
 
-test("form validation requires a name and start date and rejects inverted ranges", () => {
-  const empty = validateHolderForm({ holderName: " ", startDate: "", endDate: "" });
-  assert.ok(empty.holderName);
+test("form validation requires split names and start date and rejects inverted ranges", () => {
+  const empty = validateHolderForm({ firstName: " ", lastName: " ", startDate: "", endDate: "" });
+  assert.ok(empty.firstName);
+  assert.ok(empty.lastName);
   assert.ok(empty.startDate);
 
   const inverted = validateHolderForm({
-    holderName: "JUAN D. CRUZ",
+    firstName: "JUAN",
+    lastName: "CRUZ",
     startDate: "2023-01-01",
     endDate: "2022-12-31",
   });
   assert.ok(inverted.endDate);
 
   const valid = validateHolderForm({
-    holderName: "JUAN D. CRUZ",
+    firstName: "JUAN",
+    middleName: "D",
+    lastName: "CRUZ",
+    suffixName: "JR",
     startDate: "2023-01-01",
     endDate: "",
   });
@@ -146,7 +151,6 @@ test("one column set feeds the XLSX and PDF exports", () => {
     "Employment Status",
     "From",
     "To",
-    "Remarks",
     "Type",
     "Record Source",
   ]);
@@ -156,7 +160,6 @@ test("one column set feeds the XLSX and PDF exports", () => {
     "Permanent",
     "Jan 1, 2023",
     "Present",
-    "Current position holder",
     "Current",
     "Employee Record",
   ]);
@@ -205,6 +208,8 @@ test("manual records use the persisted holder endpoints and confirm deletion", (
   assert.match(page, /await deleteManualHolder/);
   assert.match(page, /<ConfirmDialog/);
   assert.match(page, /isManualHolder/);
-  assert.match(formModal, /holderName/);
+  assert.match(formModal, /firstName/);
+  assert.match(formModal, /lastName/);
+  assert.match(formModal, /Plantilla Item No/);
   assert.match(formModal, /validateHolderForm/);
 });

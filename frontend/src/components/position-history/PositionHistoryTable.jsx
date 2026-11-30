@@ -1,4 +1,4 @@
-import { Eye, Pencil, Trash2 } from "lucide-react";
+import { Eye, Trash2 } from "lucide-react";
 
 import EmptyState from "../EmptyState";
 import {
@@ -17,7 +17,7 @@ export default function PositionHistoryTable({
   onDelete,
   readOnly = false,
 }) {
-  const columnCount = readOnly ? 7 : 8;
+  const columnCount = readOnly ? 6 : 7;
 
   return (
     <div className="phd-table-scroll">
@@ -28,7 +28,6 @@ export default function PositionHistoryTable({
           <col className="phd-col-status" />
           <col className="phd-col-date" />
           <col className="phd-col-date" />
-          <col className="phd-col-remarks" />
           <col className="phd-col-type" />
           {!readOnly && <col className="phd-col-actions" />}
         </colgroup>
@@ -46,9 +45,6 @@ export default function PositionHistoryTable({
             </th>
             <th scope="colgroup" colSpan={2} className="phd-period-head phd-period-group">
               Service Period
-            </th>
-            <th scope="col" rowSpan={2}>
-              Remarks
             </th>
             <th scope="col" rowSpan={2}>
               Type
@@ -103,8 +99,6 @@ export default function PositionHistoryTable({
                   {holder.endDate ? formatServiceDate(holder.endDate) : "Present"}
                 </td>
 
-                <td className="phd-remarks">{holder.remarks || "—"}</td>
-
                 <td>
                   <span
                     className={`phd-type-badge${current ? " is-current" : " is-previous"}`}
@@ -127,26 +121,15 @@ export default function PositionHistoryTable({
                       </button>
 
                       {editable && (
-                        <>
-                          <button
-                            type="button"
-                            className="phd-icon-btn"
-                            title="Edit holder"
-                            aria-label={`Edit ${holder.fullName}`}
-                            onClick={() => onEdit(holder)}
-                          >
-                            <Pencil size={15} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className="phd-icon-btn is-danger"
-                            title="Delete holder"
-                            aria-label={`Delete ${holder.fullName}`}
-                            onClick={() => onDelete(holder)}
-                          >
-                            <Trash2 size={15} aria-hidden="true" />
-                          </button>
-                        </>
+                        <button
+                          type="button"
+                          className="phd-icon-btn is-danger"
+                          title="Delete holder"
+                          aria-label={`Delete ${holder.fullName}`}
+                          onClick={() => onDelete(holder)}
+                        >
+                          <Trash2 size={15} aria-hidden="true" />
+                        </button>
                       )}
                     </div>
                   </td>
