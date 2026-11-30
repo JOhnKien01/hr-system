@@ -2,18 +2,19 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
+import Button from "../Button";
 import DatePicker from "../DatePicker";
 import AutoGrowTextarea from "../AutoGrowTextarea";
-import { validateHolderForm } from "../../utils/positionHistory";
+import { manualHolderDisplayName, validateHolderForm } from "../../utils/positionHistory";
 
 import "../../styles/components/ConfirmDialog.css";
 
 // Add / edit modal for a manually entered previous position holder.
-// Writes go through the existing manual-holder endpoints; detected holders and
-// employee records are never changed here.
+// Manual holders are standalone historical records tied to the selected plantilla item.
 export default function PositionHolderFormModal({
   mode = "add",
   initialValues,
+  position,
   onClose,
   onSubmit,
 }) {
@@ -46,15 +47,13 @@ export default function PositionHolderFormModal({
     if (Object.keys(nextErrors).length > 0) return;
 
     onSubmit({
-      holderName: values.holderName.trim(),
-      positionTitle: values.positionTitle.trim(),
-      appointmentPeriod: values.appointmentPeriod.trim(),
-      officeAssignment: values.officeAssignment.trim(),
-      plantillaItemNumber: values.plantillaItemNumber.trim(),
-      positionId: values.positionId.trim(),
+      holderName: manualHolderDisplayName(values),
+      firstName: String(values.firstName || "").trim(),
+      middleName: String(values.middleName || "").trim(),
+      lastName: String(values.lastName || "").trim(),
+      suffixName: String(values.suffixName || "").trim(),
       startDate: values.startDate,
       endDate: values.endDate,
-      remarks: values.remarks.trim(),
     });
   };
 
@@ -92,104 +91,67 @@ export default function PositionHolderFormModal({
         </header>
 
         <div className="phd-modal-body">
-          <div className="phd-form-grid">
-            <label className="phd-field is-wide" htmlFor="phd-holder-name">
-              <span>
-                Full Name <em className="phd-required">*</em>
-              </span>
-              <input
-                id="phd-holder-name"
-                type="text"
-                autoFocus
-                className={`phd-input${errors.holderName ? " is-invalid" : ""}`}
-                value={values.holderName}
-                placeholder="e.g. Juan D. Cruz"
-                onChange={(event) => setField("holderName", event.target.value)}
-              />
-              {errors.holderName && <span className="phd-field-error">{errors.holderName}</span>}
-            </label>
-
-            <label className="phd-field is-wide" htmlFor="phd-holder-position">
-              <span>Position Title</span>
-              <input
-                id="phd-holder-position"
-                type="text"
-                className="phd-input"
-                value={values.positionTitle}
-                placeholder="Position held at the time"
-                onChange={(event) => setField("positionTitle", event.target.value)}
-              />
-            </label>
-
-            <label className="phd-field" htmlFor="phd-holder-appointment">
-              <span>Appointment Period</span>
-              <input
-                id="phd-holder-appointment"
-                type="text"
-                className="phd-input"
-                value={values.appointmentPeriod}
-                placeholder="e.g. Permanent"
-                onChange={(event) => setField("appointmentPeriod", event.target.value)}
-              />
-            </label>
-
-            <label className="phd-field" htmlFor="phd-holder-office">
-              <span>Office Assignment</span>
-              <input
-                id="phd-holder-office"
-                type="text"
-                className="phd-input"
-                value={values.officeAssignment}
-                placeholder="Office recorded at the time"
-                onChange={(event) => setField("officeAssignment", event.target.value)}
-              />
-            </label>
-
-            <div className="phd-field">
-              <DatePicker
-                name="startDate"
-                label="Service Start Date"
-                required
-                value={values.startDate}
-                error={errors.startDate}
-                onChange={(event) => setField("startDate", event.target.value)}
-              />
-              {errors.startDate && <span className="phd-field-error">{errors.startDate}</span>}
+          <div className="phd-form-section">
+            <p className="phd-form-section-title">Plantilla Position</p>
+            <div className="phd-form-grid">
+              <label className="phd-field is-wide" htmlFor="phd-holder-position">
+                <span>Position Title</span>
+                <input id="phd-holder-position" type="text" className="phd-input" value={position?.positionTitle || ""} readOnly />
+              </label>
+              <label className="phd-field" htmlFor="phd-holder-item">
+                <span>Plantilla Item No.</span>
+                <input id="phd-holder-item" type="text" className="phd-input" value={position?.itemNumber || ""} readOnly />
+              </label>
+              <label className="phd-field" htmlFor="phd-holder-office">
+                <span>Office / Unit</span>
+                <input id="phd-holder-office" type="text" className="phd-input" value={position?.officeAssignment || position?.operatingUnit || ""} readOnly />
+              </label>
             </div>
+          </div>
 
-            <div className="phd-field">
-              <DatePicker
-                name="endDate"
-                label="Service End Date"
-                allowClear
-                value={values.endDate}
-                error={errors.endDate}
-                onChange={(event) => setField("endDate", event.target.value)}
-              />
-              {errors.endDate && <span className="phd-field-error">{errors.endDate}</span>}
+          <div className="phd-form-section">
+            <p className="phd-form-section-title">Previous Incumbent</p>
+            <div className="phd-form-grid">
+              <label className="phd-field" htmlFor="phd-holder-first">
+                <span>First Name <em className="phd-required">*</em></span>
+                <input id="phd-holder-first" type="text" autoFocus className={`phd-input${errors.firstName ? " is-invalid" : ""}`} value={values.firstName || ""} onChange={(event) => setField("firstName", event.target.value)} />
+                {errors.firstName && <span className="phd-field-error">{errors.firstName}</span>}
+              </label>
+              <label className="phd-field" htmlFor="phd-holder-middle">
+                <span>Middle Name</span>
+                <input id="phd-holder-middle" type="text" className="phd-input" value={values.middleName || ""} onChange={(event) => setField("middleName", event.target.value)} />
+              </label>
+              <label className="phd-field" htmlFor="phd-holder-last">
+                <span>Last Name <em className="phd-required">*</em></span>
+                <input id="phd-holder-last" type="text" className={`phd-input${errors.lastName ? " is-invalid" : ""}`} value={values.lastName || ""} onChange={(event) => setField("lastName", event.target.value)} />
+                {errors.lastName && <span className="phd-field-error">{errors.lastName}</span>}
+              </label>
+              <label className="phd-field" htmlFor="phd-holder-suffix">
+                <span>Suffix</span>
+                <input id="phd-holder-suffix" type="text" className="phd-input" value={values.suffixName || ""} placeholder="e.g. Jr., III" onChange={(event) => setField("suffixName", event.target.value)} />
+              </label>
+
+              <div className="phd-field">
+                <DatePicker name="startDate" label="Service Start Date" required value={values.startDate} error={errors.startDate} onChange={(event) => setField("startDate", event.target.value)} />
+                {errors.startDate && <span className="phd-field-error">{errors.startDate}</span>}
+              </div>
+              <div className="phd-field">
+                <DatePicker name="endDate" label="Service End Date" allowClear value={values.endDate} error={errors.endDate} onChange={(event) => setField("endDate", event.target.value)} />
+                {errors.endDate && <span className="phd-field-error">{errors.endDate}</span>}
+              </div>
+
+
             </div>
-
-            <label className="phd-field is-wide" htmlFor="phd-holder-remarks">
-              <span>Remarks</span>
-              <AutoGrowTextarea
-                id="phd-holder-remarks"
-                rows={3}
-                className="phd-input"
-                value={values.remarks}
-                placeholder="e.g. Promoted to a higher position, retired, resigned, transferred"
-                onChange={(event) => setField("remarks", event.target.value)}
-              />
-            </label>
           </div>
         </div>
 
         <footer className="phd-modal-foot">
-          <button type="button" className="confirm-cancel-btn" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button type="button" className="confirm-primary-btn" onClick={handleSubmit}>
+          </Button>
+          <Button variant="primary" onClick={handleSubmit}>
             {editing ? "Save Changes" : "Add Holder"}
-          </button>
+          </Button>
         </footer>
       </div>
     </div>,
