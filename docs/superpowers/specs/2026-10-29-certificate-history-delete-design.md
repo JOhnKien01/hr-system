@@ -1,5 +1,7 @@
 # Certificate History Deletion Design
 
+> **Historical spec with drift (flagged 2026-11-30):** the implemented controller commits DB/audit rows first and unlinks the PDF afterwards; the migration lives in `backend/migrations/migrate_audit_history.js`. Treat the sections below as original design intent, not current behavior. See [BACKEND_GUIDE.md](../../BACKEND_GUIDE.md) and [PROJECT_KNOWLEDGE.md](../../PROJECT_KNOWLEDGE.md).
+
 ## Goal
 
 Allow a signed-in user to permanently delete a generated certificate's
