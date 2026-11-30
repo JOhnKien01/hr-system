@@ -5,9 +5,6 @@ import {
   ArrowDown,
   ArrowUp,
   BriefcaseBusiness,
-  Eye,
-  History,
-  Pencil,
 } from "lucide-react";
 
 import EmptyState from "../components/EmptyState";
@@ -15,8 +12,7 @@ import SearchBar from "../components/SearchBar";
 import FilterDropdown from "../components/FilterDropdown";
 import LoadStateMessage from "../components/LoadStateMessage";
 import PageLoader from "../components/PageLoader";
-import PositionDetailsDrawer from "../components/position-history/PositionDetailsDrawer";
-import PositionEditDrawer from "../components/position-history/PositionEditDrawer";
+/* Action column removed: rows open full history; details drawer/edit were unused here. */
 import { getPositionHistory } from "../api/positionHistoryApi";
 import { nextSortConfig } from "../utils/tableSort";
 import useDropdown from "../hooks/useDropdown";
@@ -73,7 +69,7 @@ function sortableValue(position, key) {
     case "currentEmployee":
       return position.currentEmployee?.fullName || "";
     case "previousCount":
-      return position.previousHoldersCount ?? 0;
+      return (position.currentEmployee ? 1 : 0) + (position.previousHoldersCount ?? 0);
     case "status":
       return position.positionStatus || "";
     default:
@@ -124,7 +120,6 @@ function SortHeader({ label, columnKey, sort, onSort, className = "" }) {
 
 export default function PositionHistory({
   embedded = false,
-  editable = false,
   title = "Position Title History",
 }) {
   const navigate = useNavigate();
@@ -137,9 +132,6 @@ export default function PositionHistory({
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [selected, setSelected] = useState(null);
-  const [editTarget, setEditTarget] = useState(null);
-  const [refreshKey, setRefreshKey] = useState(0);
 
   const [sort, setSort] = useState(() => {
     try {
@@ -209,7 +201,7 @@ export default function PositionHistory({
     // `data` only decides which spinner style is used; re-running on it would
     // loop forever.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, refreshKey]);
+  }, [filters]);
 
   const summary = data?.summary || { total: 0 };
   const positions = useMemo(() => data?.positions || [], [data]);
@@ -378,21 +370,6 @@ export default function PositionHistory({
   const currentListUrl = `${location.pathname}${
     searchParams.toString() ? `?${searchParams}` : ""
   }`;
-
-  const openDetails = (position) => {
-    if (position.plantillaId === undefined || position.plantillaId === null) return;
-    setSelected(position);
-  };
-
-  const openEdit = (position) => {
-    if (!editable || position.plantillaId === undefined || position.plantillaId === null) return;
-    setEditTarget(position);
-  };
-
-  const handlePositionSaved = () => {
-    setSelected(null);
-    setRefreshKey((previous) => previous + 1);
-  };
 
   const openFullHistory = (position) => {
     if (position.plantillaId === undefined || position.plantillaId === null) return;
@@ -588,7 +565,6 @@ export default function PositionHistory({
                   <col className="ph-col-holder" />
                   <col className="ph-col-count" />
                   <col className="ph-col-status" />
-                  <col className="ph-col-actions" />
                 </colgroup>
                 <thead>
                   <tr>
@@ -598,9 +574,8 @@ export default function PositionHistory({
                     <SortHeader label="Salary Grade" columnKey="salaryGrade" sort={sort} onSort={handleSort} />
                     <SortHeader label="Operating Unit" columnKey="operatingUnit" sort={sort} onSort={handleSort} />
                     <SortHeader label="Current Employee" columnKey="currentEmployee" sort={sort} onSort={handleSort} />
-                    <SortHeader label="Previous Holders" columnKey="previousCount" sort={sort} onSort={handleSort} />
+                    <SortHeader label="Total Incumbents" columnKey="previousCount" sort={sort} onSort={handleSort} />
                     <SortHeader label="Position Status" columnKey="status" sort={sort} onSort={handleSort} />
-                    <th scope="col" className="ph-col-actions">Actions</th>
                   </tr>
                 </thead>
 
@@ -650,78 +625,35 @@ export default function PositionHistory({
                         )}
                       </td>
                       <td>
-                        <span
-                          className={`ph-count-badge${
-                            position.previousHoldersCount + position.potentialHoldersCount > 0 ? " has-history" : ""
-                          }`}
-                          title={
-                            position.previousHoldersCount + position.potentialHoldersCount > 0
-                              ? `${position.previousHoldersCount + position.potentialHoldersCount} previous/potential holder${
-                                  position.previousHoldersCount + position.potentialHoldersCount === 1 ? "" : "s"
-                                }${
-                                  position.potentialHoldersCount > 0
-                                    ? ` (${position.potentialHoldersCount} potential)`
-                                    : ""
-                                }`
-                              : "No previous holder is recorded in the service records on file"
-                          }
-                        >
-                          {position.previousHoldersCount + position.potentialHoldersCount}
-                        </span>
+                        {(() => {
+                          const totalIncumbents =
+                            (position.currentEmployee ? 1 : 0) +
+                            (position.previousHoldersCount || 0);
+                          return (
+                            <span
+                              className={`ph-count-badge${totalIncumbents > 0 ? " has-history" : ""}`}
+                              title={
+                                totalIncumbents > 0
+                                  ? `${totalIncumbents} total incumbent${totalIncumbents === 1 ? "" : "s"}`
+                                  : "No incumbents recorded"
+                              }
+                            >
+                              {totalIncumbents}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td>
                         <span className={`ph-status ph-status-${position.positionStatus.toLowerCase()}`}>
                           {position.positionStatus}
                         </span>
                       </td>
-                      <td>
-                        <div className="ph-row-actions">
-                          <button
-                            type="button"
-                            className="ph-action-btn"
-                            aria-label={`View details for ${position.positionTitle}`}
-                            title="View Details"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              openDetails(position);
-                            }}
-                          >
-                            <Eye size={15} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className="ph-action-btn"
-                            aria-label={`View history for ${position.positionTitle}`}
-                            title="View Position History"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              openFullHistory(position);
-                            }}
-                          >
-                            <History size={15} aria-hidden="true" />
-                          </button>
-                          {editable && (
-                            <button
-                              type="button"
-                              className="ph-action-btn"
-                              aria-label={`Edit ${position.positionTitle}`}
-                              title="Edit Position"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                openEdit(position);
-                              }}
-                            >
-                              <Pencil size={15} aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
                     </tr>
                   ))}
 
                   {sortedPositions.length === 0 && (
                     <tr>
-                      <td colSpan={9} className="ph-empty-cell">
+                      <td colSpan={8} className="ph-empty-cell">
                         <EmptyState
                           icon={BriefcaseBusiness}
                           title="No positions match your filters"
@@ -753,17 +685,6 @@ export default function PositionHistory({
           </div>
         )}
 
-        {selected && (
-          <PositionDetailsDrawer position={selected} onClose={() => setSelected(null)} />
-        )}
-
-        {editTarget && (
-          <PositionEditDrawer
-            position={editTarget}
-            onClose={() => setEditTarget(null)}
-            onSaved={handlePositionSaved}
-          />
-        )}
       </div>
     </>
   );

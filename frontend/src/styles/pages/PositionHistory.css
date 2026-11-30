@@ -157,11 +157,7 @@
 }
 
 .ph-col-status {
-  width: 10%;
-}
-
-.ph-col-actions {
-  width: 10%;
+  width: 12%;
 }
 
 .ph-table thead {
@@ -216,37 +212,7 @@
   text-align: center;
 }
 
-.ph-table .ph-col-actions {
-  text-align: center;
-}
-
-.ph-row-actions {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-.ph-action-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  width: 28px;
-  height: 28px;
-
-  border: 1px solid var(--ph-border);
-  border-radius: 7px;
-  background: var(--ph-surface);
-  color: var(--ph-ink-soft);
-  cursor: pointer;
-}
-
-.ph-action-btn:hover {
-  border-color: var(--ph-blue);
-  color: var(--ph-blue);
-  background: var(--ph-blue-soft);
-}
+/* History rows are fully clickable; action-column buttons removed. */
 
 .ph-sort-header {
   display: inline-flex;

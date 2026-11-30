@@ -139,6 +139,18 @@
   cursor: not-allowed;
 }
 
+.confirm-cancel-btn,
+.confirm-primary-btn,
+.confirm-danger-btn {
+  padding: 9px 18px;
+  border-radius: 20px;
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+  font-weight: var(--font-weight-medium);
+  font-size: var(--font-size-button);
+  transition: background 0.15s, border-color 0.15s;
+}
+
 .confirm-cancel-btn {
   background: var(--hover-bg);
   color: var(--text-secondary);
@@ -146,6 +158,13 @@
 
 .confirm-cancel-btn:hover:not(:disabled) {
   background: var(--hover-bg);
+}
+
+.confirm-cancel-btn:disabled,
+.confirm-primary-btn:disabled,
+.confirm-danger-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .confirm-danger-btn {

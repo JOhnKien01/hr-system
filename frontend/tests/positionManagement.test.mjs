@@ -40,11 +40,10 @@ test("position history keeps its existing page and is not edited by the shell", 
   assert.doesNotMatch(shell, /subtitle=/);
   assert.doesNotMatch(listing, /Registry of plantilla positions|subtitle|ph-list-subtitle/);
   assert.doesNotMatch(plantilla, /ph-list-subtitle/);
-  assert.match(listing, /editable = false/);
   assert.match(listing, /getPositionHistory/);
-  assert.match(listing, /<PositionDetailsDrawer/);
   assert.match(listing, /onClick=\{\(\) => openFullHistory\(position\)\}/);
   assert.match(listing, /navigate\(`\/position-history\/\$\{position\.plantillaId\}/);
+  assert.doesNotMatch(listing, /ph-col-actions|ph-row-actions|ph-action-btn|View Details|View Position History/);
 });
 
 test("plantilla positions shows only plantilla fields", () => {
@@ -59,7 +58,7 @@ test("plantilla positions shows only plantilla fields", () => {
   }
   for (const label of [
     "Current Employee",
-    "Previous Holders",
+    "Total Incumbents",
     "Position Occupancy",
     "Position Status",
     "currentEmployee",
@@ -69,9 +68,22 @@ test("plantilla positions shows only plantilla fields", () => {
     assert.doesNotMatch(plantilla, new RegExp(label, "i"));
   }
   assert.match(plantilla, /getPositionHistory\(\)/);
-  assert.match(plantilla, /\/positions\/detail\/\$\{plantillaId\}/);
-  assert.match(plantilla, /\?edit=1/);
   assert.doesNotMatch(plantilla, /<PositionEditDrawer/);
+});
+
+test("plantilla rows open the detail page; edit stays on that page", () => {
+  assert.match(plantilla, /const openDetail = \(plantillaId\) =>/);
+  assert.match(plantilla, /\/positions\/detail\/\$\{plantillaId\}/);
+  assert.match(plantilla, /className="ph-row ph-row--clickable"/);
+  assert.match(plantilla, /onClick=\{\(\) => openDetail\(position\.plantillaId\)\}/);
+  assert.match(plantilla, /<button type="button" className="ph-position-link">/);
+  assert.match(plantilla, /colSpan=\{6\}/);
+  assert.doesNotMatch(plantilla, /\?edit=1/);
+  assert.doesNotMatch(plantilla, /ph-col-actions|ph-row-actions|ph-action-btn|Eye|Pencil/);
+
+  const css = read("styles/pages/PlantillaPositions.css");
+  assert.match(css, /\.ph-row--clickable \{\s*cursor: pointer/);
+  assert.match(css, /\.ph-position-link \{/);
 });
 
 test("direct edits use a dedicated real backend contract", () => {
@@ -220,6 +232,6 @@ test("manual holder adapter preserves the edit key and payload fields", () => {
   assert.equal(holder.id, "manual-5");
   assert.equal(holder.manualHolderId, 5);
   assert.equal(holder.canEdit, true);
-  assert.equal(holder.appointmentPeriod, "Permanent");
   assert.equal(holder.plantillaItemNumber, "ITEM-1");
+  assert.equal(holder.officeAssignment, "DOTr CAR");
 });

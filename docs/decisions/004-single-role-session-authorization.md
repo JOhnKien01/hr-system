@@ -5,8 +5,7 @@
 
 ## Context
 
-The schema carries a `users.role` column and tests fixture `'admin'` roles, but the runtime code has **no role-based middleware**: registration always writes `role='user'`, and every protected endpoint is guarded by `requireSession` (passport session) plus per-route limiters and confirmations. Deployed to one HR office over a trusted LAN.
-
+The schema carries a `users.role` column and tests fixture `'admin'` roles, but the runtime code has **no role-based middleware**: registration always writes `role='user'`, and every protected endpoint is guarded by `requireSession` (passport session) plus per-route limiters and confirmations. Deployed to one HR office over a trusted LAN. Operational rules live in [SECURITY_RULES.md](../SECURITY_RULES.md) §Authorization.
 ## Decision
 
 Authorization remains session-presence: `requireSession` for all non-public routes (per-router or per-route), retained server-side revocation (`deserializeUser` rejects non-active users), address-level rate limiting, current-password/passcode re-verification for destructive actions. **No `requireAdmin` semantics are invented** — agents must not layer fake RBAC on the dormant `role` column.

@@ -10,6 +10,7 @@ import {
 import { ArrowLeft, BriefcaseBusiness, Pencil, Save } from "lucide-react";
 
 import ConfirmDialog from "../components/ConfirmDialog";
+import FloatingActionBar from "../components/FloatingActionBar";
 import { ComboField } from "../components/FormFields";
 import LoadStateMessage from "../components/LoadStateMessage";
 import PageLoader from "../components/PageLoader";
@@ -29,7 +30,7 @@ const LIST_URL = "/positions?section=positions";
 const SECTIONS = [
   {
     title: "Basic Information",
-    description: "Identity of the plantilla item.",
+    grid: "four",
     fields: [
       { key: "itemNumber", label: "Plantilla Item Number" },
       { key: "plantillaYear", label: "Plantilla Year" },
@@ -39,7 +40,7 @@ const SECTIONS = [
   },
   {
     title: "Organizational Assignment",
-    description: "Where the position is placed.",
+    grid: "three",
     fields: [
       { key: "operatingUnitId", label: "Operating Unit" },
       { key: "organizationalUnitId", label: "Organizational Unit" },
@@ -48,7 +49,7 @@ const SECTIONS = [
   },
   {
     title: "Position Classification",
-    description: "Classification codes attached to the item.",
+    grid: "four",
     fields: [
       { key: "ppaAttributionId", label: "P/P/A Attribution" },
       { key: "areaId", label: "Area Code" },
@@ -302,7 +303,7 @@ export default function PlantillaPositionDetail() {
           detail={loadError}
         />
       ) : (
-        <div className="ppd-page">
+        <div className={`ppd-page${editing ? " ppd-page--editing" : ""}`}>
           <header className="ppd-header">
             <button
               type="button"
@@ -350,11 +351,10 @@ export default function PlantillaPositionDetail() {
                 <h2 id={`ppd-${section.title.replace(/\s+/g, "-").toLowerCase()}`}>
                   {section.title}
                 </h2>
-                <p>{section.description}</p>
               </div>
 
               {editing ? (
-                <div className="ppd-grid">
+                <div className={`ppd-grid ppd-grid--${section.grid}`}>
                   {section.fields.map(({ key, label }) =>
                     DROPDOWNS[key] ? (
                       <DropdownField
@@ -379,7 +379,7 @@ export default function PlantillaPositionDetail() {
                   )}
                 </div>
               ) : (
-                <dl className="ppd-grid">
+                <dl className={`ppd-grid ppd-grid--${section.grid}`}>
                   {section.fields.map(({ key, label }) => (
                     <DetailField
                       key={key}
@@ -393,26 +393,34 @@ export default function PlantillaPositionDetail() {
           ))}
 
           {editing && (
-            <div className="ppd-actions">
-              {dirty && <span className="ppd-dirty-note">Unsaved changes</span>}
-              <button
-                type="button"
-                className="ppd-cancel-btn"
-                onClick={stopEditing}
-                disabled={saving}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="ppd-save-btn"
-                onClick={handleSave}
-                disabled={saving}
-              >
-                <Save size={15} aria-hidden="true" />
-                {saving ? "Saving..." : "Save Changes"}
-              </button>
-            </div>
+            <FloatingActionBar
+              label="Position edit actions"
+              overlayClassName="ppd-action-dock-overlay"
+              className="ppd-action-dock"
+            >
+              <span className="ppd-dirty-note" aria-live="polite">
+                {dirty ? "Unsaved changes" : ""}
+              </span>
+              <div className="bulk-bar-actions">
+                <button
+                  type="button"
+                  className="ppd-cancel-btn"
+                  onClick={stopEditing}
+                  disabled={saving}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="ppd-save-btn"
+                  onClick={handleSave}
+                  disabled={saving || !dirty}
+                >
+                  <Save size={15} aria-hidden="true" />
+                  {saving ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </FloatingActionBar>
           )}
         </div>
       )}
