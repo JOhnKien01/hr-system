@@ -19,11 +19,11 @@
 | Done | B-011 BUG_AUDIT medium batch (#13–#24) | backend + frontend | Fixed 2026-11-09: purge guard/transaction, transactional employee update + plantilla check, sanitized 500s, pagination clamp, maintenance token gate, log redaction, purge-dialog lockout UI, shared API base URL, migration docs, soft-delete state. Tests: `updateEmployeeTransaction` 5/5, `historyPurgeGuard` 6/6, `notificationPagination` 8/8, `maintenanceTriggerGate` 7/7, `requestLogRedaction` 2/2. See [CHANGELOG.md](CHANGELOG.md) and [BUG_AUDIT.md](../BUG_AUDIT.md) |
 | Open | B-003 Backend test runner | testing | Add real `test` script to `backend/package.json` (e.g. `node --test`); unit-style tests first, DB-dependent ones opt-in |
 | Open | B-009 Wire real backup/restore backend | backend/backend+frontend | The Backup & Restore page is a mock-driven placeholder (see [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md) §1): needs API design, storage strategy, and restore procedures before any real data flows. Frontend was redesigned 2026-11-07 to accept such integration |
-| Open | B-010 Pre-existing frontend test failures (20) | frontend/tests | Files unrelated to current work: contractExport, dashboardReport, employeeListExport, exportPreview, fullDataPdf, fullDetailsServiceRecord, organizationalUnit* ×2, profileXLSX, tinValidation ×5. Likely drift from in-progress user edits (sort/name changes); fix per-file, never weaken assertions |
-| Open | B-004 TIN validation test drift | frontend | (part of B-010) `tests/tinValidation.test.mjs` vs `src/utils/validation.js`/`tin.js` — decide the rule (12 digits), fix whichever is stale |
-| Open | B-005 Dead-code cleanup | backend | Remove/resolve `controllers/authsController.js`, unrouted `deleteSuspension` export (needs owner approval — they are "existing features" until confirmed removable) |
+| Done | B-010 Pre-existing frontend test failures (20) | frontend/tests | Closed 2026-11-30: full `npm test` is green 628/628; `tinValidation.test.mjs` passes |
+| Done | B-004 TIN validation test drift | frontend | Closed 2026-11-30: test and `src/utils/validation.js` agree on exactly 12 digits |
+| Done | B-005 Dead-code cleanup | backend | Closed 2026-11-30: `authsController.js` not present; `deleteSuspension` is routed in `employeeRoutes.js` |
 | Open | B-006 Workspace hygiene | repo | Scratch files: `frontend/tests/tmp_*`, `src/App.jsx.bak`, `backend/schema_tmp.js`, `backend/server.log`, root `lint-out.txt` |
 | Open | B-007 Verify step-8 ceiling & contract trash routes | backend | `[Unverified]` audit findings FAIL-001/F-005 from 2026-10-08; confirm against current code before fixing |
-| Open | B-008 Database diagram: reference removed from README after `docs/hrism_diagram.svg` was deleted in the working tree; decide whether to re-add the SVG from git history or confirm the deletion | docs | Deleted by user action, recoverable from git history |
+| Done | B-008 Database diagram reference | docs | Closed 2026-11-30: README records removal; no `docs/hrism_diagram.svg` exists |
 
 **Statuses:** `Open` · `In progress` · `Review` · `Blocked` · `Done`.

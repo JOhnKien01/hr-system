@@ -16,7 +16,7 @@ Backend: Node.js + Express 5 · Frontend: React 19 + Vite · Database: MySQL 8
 - **Account security** — email verification by PIN, password reset, login-email change, per-user security passcode app-lock, MySQL-backed sessions.
 - **Audit trail** — History page merging personnel audit logs and system logs, with scoped purge.
 - **Exports** — PDF/XLSX/CSV generated client-side from DOTr letterhead templates.
-- 6 UI themes, dashboard with charts and organizational-unit overview.
+- 2 UI themes (Light and Blue), dashboard with charts and organizational-unit overview.
 
 ## Technology stack
 
@@ -41,17 +41,18 @@ hr-system-1/
 │   ├── utils/               Jobs, mailer, logging, archiving, session store, guards
 │   ├── migrations/          Standalone idempotent migration scripts (run with node)
 │   ├── scripts/             Operational scripts (resetData ⚠️ destructive, batchSeed, helpers)
-│   └── tests/               Standalone Node test scripts (~26 files)
+│   └── tests/               61 standalone Node test scripts (63 files total)
 ├── frontend/                React SPA (ESM)
 │   ├── src/routes/          Route map + protected/public guards
-│   ├── src/pages/           23 page components
-│   ├── src/components/      ~84 reusable components (incl. organizational-unit/)
-│   ├── src/api/             12 API modules over apiFetch
-│   ├── src/context(s)/      Account, Theme, SecurityPasscode, Refresh contexts
-│   ├── src/utils/           50 shared utilities (validation, dates, exports, doc generation)
-│   ├── src/hooks/           useDraft, useConfirmCountdown, usePhilippineToday
+│   ├── src/pages/           30 page components
+│   ├── src/components/      102 JSX components (incl. organizational-unit/ and position-history/)
+│   ├── src/api/             15 API/realtime modules over apiFetch
+│   ├── src/context/         Account, Theme, SecurityPasscode contexts
+│   ├── src/contexts/        Refresh and Realtime providers
+│   ├── src/utils/           62 shared utilities (validation, dates, exports, doc generation)
+│   ├── src/hooks/           9 shared hooks (incl. useDraft, useConfirmCountdown, usePhilippineToday)
 │   ├── src/styles/          Plain CSS per component/page
-│   └── tests/               48 node:test ESM test files
+│   └── tests/               107 node:test ESM test files
 └── docs/                    Architecture, guides, and audit documents (see below)
 ```
 
@@ -121,7 +122,7 @@ EMAIL_APP_PASSWORD=<16-char Gmail app password>
 ## Database setup and migrations
 
 1. Create the database from your `DB_NAME` (e.g. `hris`). The `users`, `audit_log`, `system_log`, plantilla and lookup tables predate this repository — an existing office database is expected. [Unverified: no in-repo script bootstraps them.]
-2. Apply the in-repo migrations (each is standalone and idempotent — safe to re-run). Run them from `backend/`; the scripts live in `backend/migrations/`:
+2. Apply the key setup migrations below (the directory also contains feature-specific scripts). Each is standalone and idempotent — safe to re-run. Run them from `backend/`; the scripts live in `backend/migrations/`:
 
 ```bash
 cd backend
@@ -161,8 +162,8 @@ Application address: frontend at `http://localhost:5173` (matches API origins vi
 
 ## Testing
 
-- **Frontend:** `npm test` — 48 `node:test` ESM files in `frontend/tests/`, importing `src/` modules directly. Known pre-existing failure: `tinValidation.test.mjs` (TIN rule drift vs `src/utils/validation.js`).
-- **Backend:** ~26 standalone scripts in `backend/tests/` run individually; integration files should use `ENV_FILE=.env.test node tests/<file>.test.js` so fixtures go to `hris_test` (see [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md)); plain `node ...` deliberately targets `.env.local`/live data. `auth.e2e.js` exercises the full register→PIN→verify→login flow including an in-file SMTP sink, but `hris_test` has no users yet, so it needs a seeded account.
+- **Frontend:** `npm test` — 107 `node:test` ESM files in `frontend/tests/`, importing `src/` modules directly; 628 tests passed in the 2026-11-30 audit.
+- **Backend:** 61 standalone test scripts in `backend/tests/` run individually; integration files should use `ENV_FILE=.env.test node tests/<file>.test.js` so fixtures go to `hris_test` (see [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md)); plain `node ...` deliberately targets `.env.local`/live data. `auth.e2e.js` generates its own temporary account and cleans it up; its in-file SMTP sink captures the real PIN (no seeded account needed).
 - New code ships with a focused test in the matching style.
 
 ## Important development considerations

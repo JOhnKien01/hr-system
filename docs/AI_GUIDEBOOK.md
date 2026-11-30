@@ -1,7 +1,7 @@
 # AI Guidebook — Operating Manual for AI Agents
 
 > **Read this file together with the root [AGENTS.md](../AGENTS.md), which is the instruction entry point.**
-> This manual describes *how* to work in this repository. Every statement is based on the actual codebase (audited 2026-11-07). Where a described behavior is not fully verified, it is marked **[unverified]**.
+> This manual describes *how* to work in this repository. Every statement is based on the actual codebase (source audited 2026-11-30). Where a described behavior is not fully verified, it is marked **[unverified]**.
 
 **Rule priority used throughout this project:**
 
@@ -27,11 +27,11 @@ The **HRIS (Human Resource Information System)** is a LAN-deployed web applicati
 
 1. 🟠 Inspect first, change second. Read the affected module, its callers, and the referenced schema before writing code.
 2. 🟠 Match the existing style of the file you edit — this codebase has no formatter config in CI; the surrounding code *is* the standard.
-3. 🟠 Reuse before creating: check `backend/utils/`, `backend/controllers/` exports, `frontend/src/utils/` (50 utilities), `frontend/src/hooks/`, and `frontend/src/components/` before writing anything new.
+3. 🟠 Reuse before creating: check `backend/utils/`, `backend/controllers/` exports, `frontend/src/utils/` (62 utilities), `frontend/src/hooks/`, and `frontend/src/components/` before writing anything new.
 4. 🔴 The database and the audit trail are the project's most valuable assets — see §6.
 5. 🔴 Server-side truth: frontend validation is convenience only. Every trust boundary is re-validated in backend route handlers or `middleware/validators.js`.
 6. 🟠 Philippine context (Asia/Manila, UTC+8 fixed offset) applies to all dates/times. Never introduce UTC conversions that shift business dates. Backend pins the MySQL session timezone; frontend uses `usePhilippineToday()`.
-7. 🟡 **No-assumptions policy:** never invent tables, columns, endpoints, functions, or settings; distinguish verified facts from assumptions (mark `[unverified]`); ask for clarification when ambiguity affects security, data integrity, or architecture; never silently replace the requested approach with an unrelated alternative; never claim something is implemented without verifying it. No Electron/desktop packaging exists in this project — do not introduce or document it unless the user requests it.
+7. 🟡 **No-assumptions policy:** never invent tables, columns, endpoints, functions, or settings; distinguish verified facts from assumptions (mark `[unverified]`); ask for clarification when ambiguity affects security, data integrity, or architecture; never silently replace the requested approach with an unrelated alternative; never claim something is implemented without verifying it. An Electron shell exists (`desktop/main.js`, root `npm run dev`/`npm run desktop`); do not add desktop packaging features unless the user requests them.
 
 ## 3. Architecture and boundaries
 
@@ -73,10 +73,10 @@ Frontend (`frontend/`, ESM, Vite):
 | `src/components/` (~84 files) | Reusable UI: tables, modals, form fields, dropdowns, export, certificates |
 | `src/context/`, `src/contexts/` | AccountContext, ThemeContext, SecurityPasscodeContext, RefreshContext (refresh bus) |
 | `src/api/` (12 files) | One module per backend area; each sets `API_URL` from `VITE_API_URL` (default `/api`) |
-| `src/utils/` (50 files) | Shared logic incl. `logger.js` (`apiFetch`), `fetchWithTimeout.js`, `validation.js`, export/PDF/XLSX generation |
-| `src/hooks/` | `useDraft`, `useConfirmCountdown`, `usePhilippineToday` |
-| `src/styles/` | Plain CSS; `global.css` imports `styles/components/*`, `styles/pages/*`, `styles/layout/*` |
-| `tests/` | 48 `node:test` ESM tests (`npm test`) |
+| `src/utils/` (62 files) | Shared logic incl. `logger.js` (`apiFetch`), `fetchWithTimeout.js`, `validation.js`, export/PDF/XLSX generation |
+| `src/hooks/` | Reusable hooks such as `useDraft`, `useConfirmCountdown`, `usePhilippineToday`, `useAutoRefreshPreferences` |
+| `src/styles/` | Plain CSS; component/page/layout CSS is imported from JS/JSX, `global.css` holds shared tokens |
+| `tests/` | 107 `node:test` ESM files (`npm test`); 628 tests passed in the 2026-11-30 audit |
 
 ## 5. Coding conventions — see [CODING_CONVENTIONS.md](CODING_CONVENTIONS.md)
 
@@ -97,7 +97,7 @@ Frontend (`frontend/`, ESM, Vite):
 - Inspect the real schema (`information_schema`, a live `.env.local` DB, or test fixtures) before DB code changes. Table names/columns actually used: `personnel`, `official_employment`, `contract_employment`, `contract_information`, `contract_service_record`, `contract_employment_types`, `contact_information`, `personnel_eligibility`, `personnel_suspension`, `service_record`, `plantilla_information`, `organizational_units`, `users`, `audit_log`, `system_log`, `notifications`, `hr_maintenance_executions(+_details)`, `certificate_history`, `retirement_settings`, `hris_sessions`, `pending_email_changes`. ⚠️ `users`, `audit_log`, `system_log`, and `pending_email_changes` have **no in-repo migration** — assumed pre-existing; verify against the live DB before mapping new columns onto them.
 - Preserve FKs/constraints/indexes. Soft-state columns `archived_at` / `trashed_at` drive the lifecycle; deletion is always soft first.
 - Append-only records (service records, `contract_service_record`, logs, certificate history): close old rows, never UPDATE their destination/cause history or DELETE them.
-- Schema changes = new idempotent `backend/migrate_*.js` script (pre-checks `information_schema`, mirrors existing scripts' style). Run manually. There is no migration runner or tracking table.
+- Schema changes = new idempotent `backend/migrations/migrate_*.js` script (pre-checks `information_schema`, mirrors existing scripts' style). Run manually with `node migrations/migrate_X.js` from `backend/`. There is no migration runner or tracking table.
 - 🔴 Never run `scripts/resetData.js` (`npm run reset*`) outside explicit authorization — it deletes personnel data.
 - 🔴 Destructive SQL (DROP/TRUNCATE/UPDATE with broad WHERE/DELETE) requires an explicit plan and user approval in the task report.
 
@@ -112,7 +112,7 @@ Frontend (`frontend/`, ESM, Vite):
 ## 8. Frontend development rules — see [FRONTEND_GUIDE.md](FRONTEND_GUIDE.md)
 
 - 🟠 Pages route through `src/routes/index.jsx`; add new routes with `protectedroute` wrapping. Reuse `MainLayout` and the existing contexts.
-- 🟠 All API calls go through a module in `src/api/` using `apiFetch` (never raw `fetch` — you would lose credentials/headers/logging/timeout).
+- 🟠 API calls go through a module in `src/api/` using `apiFetch`; raw `fetch` is limited to the public template loaders that need blob/arrayBuffer responses.
 - 🟠 Forms use `components/FormFields.jsx` + `utils/validation.js` (`validateForm` → `{fields, isValid}`, `buildPayload`, `mapServerFieldErrors`). Draft autosave via `hooks/useDraft.js` where the pattern already exists.
 - 🟠 Snake_case/camelCase: backend speaks snake_case for personnel fields; frontend normalizes. When touching an API contract, check both sides (see [BACKEND_GUIDE.md](BACKEND_GUIDE.md) §"Field casing").
 - 🟠 Feedback states use the stock components: `EmptyState`, `LoadStateMessage`, `PageLoader`, `ToastHost`, `ConfirmDialog` (+ `useConfirmCountdown`).
@@ -128,15 +128,13 @@ Frontend (`frontend/`, ESM, Vite):
 
 ## 11. Testing requirements — see [WORKFLOW.md](WORKFLOW.md)
 
-🟠 Tests: frontend `npm test` (node:test, 48 files); backend standalone scripts `ENV_FILE=.env.test node tests/<file>.test.js` (no npm script — the package.json stub prints an error). DB-backed tests use the disposable `hris_test` schema via `backend/.env.test`; plain `node ...` deliberately targets `.env.local`/live data. Refresh `hris_test` after any `hris` schema/reference-data change before running DB-backed tests (see [DATABASE_GUIDE.md](DATABASE_GUIDE.md)); never copy employee-owned rows into it. New backend business logic gets a small test in `backend/tests/` following the existing style; critical frontend helpers get a `tests/*.test.mjs` importing the module directly.
+🟠 Tests: frontend `npm test` (node:test, 107 files / 628 tests passing on 2026-11-30); backend standalone scripts `ENV_FILE=.env.test node tests/<file>.test.js` (no npm script — the package.json stub prints an error). DB-backed tests use the disposable `hris_test` schema via `backend/.env.test`; plain `node ...` deliberately targets `.env.local`/live data. Refresh `hris_test` after any `hris` schema/reference-data change before running DB-backed tests (see [DATABASE_GUIDE.md](DATABASE_GUIDE.md)); never copy employee-owned rows into it. New backend business logic gets a small test in `backend/tests/` following the existing style; critical frontend helpers get a `tests/*.test.mjs` importing the module directly.
 
-## 12. Git and version-control practices
+## 12. Git and version-control practices — see [AGENTS.md](../AGENTS.md) §Git safety
 
-- 🔴 **Never create a commit unless the user explicitly asks for one.** "Implement it", "fix it", "make the change" and "finish the task" are not a request to commit. Leave the work in the working tree and report what changed; the user stages and commits, or asks the agent to, when they want it. The same applies to `git add`, `git stash`, `git tag`, branch creation and any history rewrite — wait for an explicit instruction.
-- 🟠 **Commit messages use Conventional Commits** — `feat:`, `fix:`, `docs:`, `refactor:`, `perf:`, `test:`, `build:`, `chore:`, `style:`, `revert:`, optionally with a scope (`fix(leave):`, `feat(auth):`). Subject line in the imperative mood, roughly 72 characters or fewer; add a body only when it explains *why*. One logical change per commit — never mix unrelated files.
+- 🟠 Git-safety, commit-request, commit-message, unrelated-change and uncommitted-change rules are owned by [AGENTS.md](../AGENTS.md) §Git safety; do not duplicate them here.
 - 🟠 Branch workflow uses PRs (`backend` and `frontend` branches merged by PR, per git history).
-- 🔴 Never commit: `backend/.env.local`, `backend/.env.test`, `backend/.env.aiven`, `frontend/.env`, `backend/storage/`, logs, worktree primaries. The `.env.example` files are the templates to update when new env vars appear.
-- 🔴 Never discard or overwrite the user's uncommitted changes (see [AGENTS.md](../AGENTS.md) §Git safety — includes running `git status` first and no destructive Git commands without authorization).
+- 🔴 Never commit secrets/env files or generated artifacts: `backend/.env.local`, `backend/.env.test`, `backend/.env.aiven`, `frontend/.env`, `backend/storage/`, logs, worktree primaries. The `.env.example` files are the templates to update when new env vars appear; see [SECURITY_RULES.md](SECURITY_RULES.md) §Environment variables.
 - 🟠 Root `opencode.json` is machine-local (per `.gitignore`); shared agent config lives in `.opencode/` (committed) — see §14.
 
 ## 13. Documentation maintenance
@@ -174,7 +172,7 @@ Required steps: understand → inspect → find existing implementations → pla
 - [ ] All affected areas were inspected before coding, and the change reuses existing patterns.
 - [ ] Implementation complete including callers/tests the change breaks — not just the happy path.
 - [ ] 🔴 No secrets committed; no destructive operation executed without authorization; historical records intact.
-- [ ] Relevant tests executed; results reported truthfully (including pre-existing failures, e.g. the currently failing `frontend/tests/tinValidation.test.mjs`).
+- [ ] Relevant tests executed; results reported truthfully (including any pre-existing failures).
 - [ ] Regression check done on neighboring functionality touched.
 - [ ] Documentation synchronized per [AGENTS.md](../AGENTS.md): affected guides updated, [PROJECT_KNOWLEDGE.md](PROJECT_KNOWLEDGE.md) received any reusable discovery/decision (and [CURRENT_STATE.md](CURRENT_STATE.md) refreshed for status changes, [TASK_TRACKER.md](TASK_TRACKER.md) for task statuses), [CHANGELOG.md](CHANGELOG.md) has the entry.
 - [ ] `node docs/check-docs.mjs` passes (required files present, links resolve).

@@ -1,5 +1,7 @@
 # Automatic Data Refresh with Configurable Settings Implementation Plan
 
+> **Superseded 2026-11-30:** the automatic refresh scheduler and its settings were removed; WebSocket push with targeted refresh is the current design. This plan is historical and must not be executed as written. See [FRONTEND_GUIDE.md](../../FRONTEND_GUIDE.md) and [PROJECT_KNOWLEDGE.md](../../PROJECT_KNOWLEDGE.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Give the navbar refresh icon a real manual-refresh action and add a user-configurable automatic background refresh under Settings → Appearance & Preferences.
@@ -125,7 +127,7 @@
 **Files:** Modify `docs/FRONTEND_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`, `docs/CHANGELOG.md`.
 
 - [ ] **Step 1:** Update navigation/refresh docs: one configurable central scheduler, navbar button behavior, preferences keys.
-- [ ] **Step 2:** Run `npm test`, `npm run lint`, `npm run build`, `node docs/check-docs.mjs`; record real results and the known pre-existing failure.
+- [ ] **Step 2:** Run `npm test`, `npm run lint`, `npm run build`, `node docs/check-docs.mjs`; record real results; the old TIN pre-existing failure is gone as of the 2026-11-30 audit.
 - [ ] **Step 3:** Review `git diff`; leave all changes uncommitted.
 
 ## Execution Handoff
