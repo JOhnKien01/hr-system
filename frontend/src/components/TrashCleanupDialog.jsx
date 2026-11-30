@@ -394,33 +394,35 @@ const scopeOptions = (
         )}
 
         {/* ── IDENTITY — server-verified before the purge request ── */}
-        {isPin ? (
-          <PinInput
-            id="trashCleanupPin"
-            label="PIN"
-            value={passcode}
-            onChange={(nextValue) => {
-              setPasscode(nextValue);
-              setPasscodeError("");
-            }}
-            error={lockout.locked ? lockout.message : passcodeError}
-            disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
-            inputRef={inputRef}
-          />
-        ) : (
-          <SecurityPasscodeField
-            id="trashCleanupPasscode"
-            value={passcode}
-            onChange={(nextValue) => {
-              setPasscode(nextValue);
-              setPasscodeError("");
-            }}
-            error={lockout.locked ? lockout.message : passcodeError}
-            disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
-            inputRef={inputRef}
-            onEnter={handleDelete}
-          />
-        )}
+        <form onSubmit={(event) => event.preventDefault()}>
+          {isPin ? (
+            <PinInput
+              id="trashCleanupPin"
+              label="PIN"
+              value={passcode}
+              onChange={(nextValue) => {
+                setPasscode(nextValue);
+                setPasscodeError("");
+              }}
+              error={lockout.locked ? lockout.message : passcodeError}
+              disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
+              inputRef={inputRef}
+            />
+          ) : (
+            <SecurityPasscodeField
+              id="trashCleanupPasscode"
+              value={passcode}
+              onChange={(nextValue) => {
+                setPasscode(nextValue);
+                setPasscodeError("");
+              }}
+              error={lockout.locked ? lockout.message : passcodeError}
+              disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
+              inputRef={inputRef}
+              onEnter={handleDelete}
+            />
+          )}
+        </form>
 
         <div className="trash-cleanup-actions">
           <button

@@ -189,33 +189,35 @@ export default function SecurityPasscodeConfirmDialog({
           <strong>WARNING: This is a destructive operation. Data cannot be recovered.</strong>
         </div>
 
-        {isPin ? (
-          <PinInput
-            id="trashPurgePin"
-            label="PIN"
-            value={passcode}
-            onChange={(nextValue) => {
-              setPasscode(nextValue);
-              setError("");
-            }}
-            error={lockout.locked ? lockout.message : error}
-            disabled={busy || submitting || lockout.locked}
-            inputRef={inputRef}
-          />
-        ) : (
-          <SecurityPasscodeField
-            id="trashPurgePasscode"
-            value={passcode}
-            onChange={(nextValue) => {
-              setPasscode(nextValue);
-              setError("");
-            }}
-            error={lockout.locked ? lockout.message : error}
-            disabled={busy || submitting || lockout.locked}
-            inputRef={inputRef}
-            onEnter={handleConfirm}
-          />
-        )}
+        <form onSubmit={(event) => event.preventDefault()}>
+          {isPin ? (
+            <PinInput
+              id="trashPurgePin"
+              label="PIN"
+              value={passcode}
+              onChange={(nextValue) => {
+                setPasscode(nextValue);
+                setError("");
+              }}
+              error={lockout.locked ? lockout.message : error}
+              disabled={busy || submitting || lockout.locked}
+              inputRef={inputRef}
+            />
+          ) : (
+            <SecurityPasscodeField
+              id="trashPurgePasscode"
+              value={passcode}
+              onChange={(nextValue) => {
+                setPasscode(nextValue);
+                setError("");
+              }}
+              error={lockout.locked ? lockout.message : error}
+              disabled={busy || submitting || lockout.locked}
+              inputRef={inputRef}
+              onEnter={handleConfirm}
+            />
+          )}
+        </form>
 
         <div className="trash-cleanup-actions">
           <button
