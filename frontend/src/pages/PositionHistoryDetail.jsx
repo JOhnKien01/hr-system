@@ -40,31 +40,26 @@ const HISTORY_STORAGE_KEY = "positionHistory:listUrl";
 
 const EXPORT_ERROR = "Could not export the Position History. Please try again.";
 
-function createEmptyForm(position = {}) {
+function createEmptyForm() {
   return {
-    holderName: "",
-    positionTitle: position.positionTitle || "",
-    appointmentPeriod: "",
-    officeAssignment: position.operatingUnit || "",
-    plantillaItemNumber: position.itemNumber || "",
-    positionId: "",
+    firstName: "",
+    middleName: "",
+    lastName: "",
+    suffixName: "",
     startDate: "",
     endDate: "",
-    remarks: "",
   };
 }
 
 function holderToForm(holder) {
   return {
-    holderName: holder.holderName || "",
-    positionTitle: holder.positionTitle || "",
-    appointmentPeriod: holder.appointmentPeriod || "",
-    officeAssignment: holder.officeAssignment || "",
-    plantillaItemNumber: holder.plantillaItemNumber || "",
-    positionId: holder.positionId || "",
+    firstName: holder.firstName || "",
+    middleName: holder.middleName || "",
+    lastName: holder.lastName || "",
+    suffixName: holder.suffixName || "",
+    holderName: holder.holderName || holder.fullName || "",
     startDate: holder.startDate || "",
     endDate: holder.endDate || "",
-    remarks: holder.remarks || "",
   };
 }
 
@@ -141,6 +136,20 @@ export default function PositionHistoryDetail() {
     setFormOpen(true);
   };
 
+  const handleDrawerSave = async (payload) => {
+    if (!viewingRecord?.manualHolderId) return;
+    try {
+      await updateManualHolder(plantillaId, viewingRecord.manualHolderId, payload);
+      showSuccess("Previous position holder updated.", { key: "position-history" });
+      await load();
+    } catch (err) {
+      showError(err.message || "Could not update the previous position holder.", {
+        key: "position-history",
+      });
+      throw err;
+    }
+  };
+
   const closeForm = useCallback(() => {
     setFormOpen(false);
     setEditingRecord(null);
@@ -148,15 +157,13 @@ export default function PositionHistoryDetail() {
 
   const handleFormSubmit = async (values) => {
     const payload = {
+      firstName: toUpperName(values.firstName),
+      middleName: toUpperName(values.middleName),
+      lastName: toUpperName(values.lastName),
+      suffixName: toUpperName(values.suffixName),
       holderName: toUpperName(values.holderName),
-      positionTitle: toUpperName(values.positionTitle),
-      plantillaItemNumber: values.plantillaItemNumber || position.itemNumber || null,
-      positionId: values.positionId || null,
-      officeAssignment: values.officeAssignment || null,
-      appointmentPeriod: values.appointmentPeriod || null,
       startDate: values.startDate || null,
       endDate: values.endDate || null,
-      remarks: values.remarks || null,
     };
 
     try {
@@ -296,13 +303,13 @@ export default function PositionHistoryDetail() {
             <div className="phd-summary-row">
               <span className="phd-pill is-blue">
                 <Users size={14} aria-hidden="true" />
-                <strong>{detail?.counts?.totalHolders ?? summary.total}</strong> Total Holders
+                <strong>{detail?.counts?.totalHolders ?? summary.total}</strong> Total Incumbents
               </span>
 
               <span className="phd-pill">
                 <History size={14} aria-hidden="true" />
                 <strong>{summary.previous}</strong>{" "}
-                {summary.previous === 1 ? "Previous Holder" : "Previous Holders"}
+                {summary.previous === 1 ? "Former Incumbent" : "Former Incumbents"}
               </span>
 
               <p className="phd-sort-note">{sortNote}</p>
@@ -322,6 +329,7 @@ export default function PositionHistoryDetail() {
         <PositionHolderFormModal
           mode={editingRecord ? "edit" : "add"}
           initialValues={editingRecord ? holderToForm(editingRecord) : createEmptyForm(position)}
+          position={position}
           onClose={closeForm}
           onSubmit={handleFormSubmit}
         />
@@ -330,7 +338,9 @@ export default function PositionHistoryDetail() {
       {viewingRecord && (
         <PositionHolderViewModal
           holder={viewingRecord}
+          position={position}
           onClose={() => setViewingRecord(null)}
+          onSave={handleDrawerSave}
         />
       )}
 

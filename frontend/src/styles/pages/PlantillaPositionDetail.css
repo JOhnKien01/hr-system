@@ -13,8 +13,17 @@
   color: var(--text-primary);
 }
 
-.ppd-page * {
+/* The edit actions are portaled to a fixed bottom bar; leave room for it. */
+.ppd-page.ppd-page--editing {
+  padding-bottom: 76px;
+}
+
+.ppd-page *,
+.ppd-page *::before,
+.ppd-page *::after {
+  box-sizing: border-box;
   min-width: 0;
+  max-width: 100%;
 }
 
 /* ── HEADER ─────────────────────────────────────────────── */
@@ -145,7 +154,7 @@
 }
 
 .ppd-section-head {
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .ppd-section-head h2 {
@@ -156,17 +165,19 @@
   letter-spacing: 0.01em;
 }
 
-.ppd-section-head p {
-  margin: 4px 0 0;
-  color: var(--text-muted);
-  font-size: 12.5px;
-}
-
 .ppd-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 18px 24px;
+  gap: 16px 20px;
   margin: 0;
+  align-items: start;
+}
+
+.ppd-grid--four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ppd-grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 /* View mode: plain text, no fake inputs. */
@@ -186,6 +197,7 @@
   font-weight: 600;
   line-height: 1.45;
   overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .ppd-detail-field dd.is-empty {
@@ -247,6 +259,7 @@
   padding: 0 34px 0 12px;
   border-radius: 8px;
   font-size: 14px;
+  width: 100%;
 }
 
 .ppd-field .combo-dropdown {
@@ -259,26 +272,61 @@
   font-size: 12px;
 }
 
-.ppd-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  flex-wrap: wrap;
+.ppd-action-dock-overlay {
+  bottom: 12px;
+  padding: 0 15px;
+}
+
+.ppd-action-dock.bulk-bar {
+  width: min(100%, 1200px);
+  max-width: 1200px;
+  min-height: 52px;
+  padding: 8px 12px;
+  gap: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-secondary) 96%, transparent);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  backdrop-filter: blur(8px);
+}
+
+.ppd-action-dock .ppd-cancel-btn,
+.ppd-action-dock .ppd-save-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.ppd-action-dock .ppd-cancel-btn {
+  background: transparent;
+}
+
+.ppd-action-dock .ppd-cancel-btn:hover:not(:disabled) {
+  background: var(--bg-tertiary, var(--bg-primary));
+  border-color: var(--text-muted);
+  color: var(--text-primary);
 }
 
 .ppd-dirty-note {
-  margin-right: auto;
+  min-height: 1.2em;
   color: var(--text-muted);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 /* ── RESPONSIVE ─────────────────────────────────────────── */
 
+@media (max-width: 1200px) {
+  .ppd-grid--four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
-  .ppd-grid {
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  .ppd-grid--three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -292,7 +340,8 @@
     padding: 16px;
   }
 
-  .ppd-grid {
+  .ppd-grid--four,
+  .ppd-grid--three {
     grid-template-columns: 1fr;
   }
 
@@ -306,13 +355,26 @@
     width: 100%;
   }
 
-  .ppd-actions {
-    flex-direction: column;
-    align-items: stretch;
+  .ppd-action-dock-overlay {
+    bottom: 10px;
+    padding: 0 12px;
+  }
+
+  .ppd-action-dock.bulk-bar {
+    padding: 8px 10px;
+  }
+
+  .ppd-action-dock .bulk-bar-actions {
+    width: 100%;
+  }
+
+  .ppd-action-dock .ppd-cancel-btn,
+  .ppd-action-dock .ppd-save-btn {
+    flex: 1;
   }
 
   .ppd-dirty-note {
-    margin-right: 0;
+    width: 100%;
     text-align: center;
   }
 }

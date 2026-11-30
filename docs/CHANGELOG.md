@@ -19,6 +19,53 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-11-30 - Documentation consistency audit and fact corrections
+
+- **Module:** docs + `.opencode/commands/test.md`. No application code changed.
+- **Summary:** verified active documentation against current source and test runs; corrected stale themes/test counts/failures, Electron and passcode-bypass claims, pagination, position-history matching, refresh-bus behavior, route/API paths, CSS import model, scheduler counts, and database-guide drift. Duplicated rules were removed and historical/obsolete plans were flagged rather than executed. Live `information_schema` facts remain marked `[unverified]`.
+- **Checks:** `node docs/check-docs.mjs` after the edits; frontend `npm test` 628/628. Unverified: live DB schema/row counts/triggers and browser behavior.
+
+## 2026-11-30 - Manual previous holders as standalone plantilla-tied records
+
+- **Module:** backend - migrations/migrate_position_history_manual.js, controllers/positionHistoryController.js, middleware/validators.js; frontend - components/position-history/PositionHolderFormModal.jsx, pages/PositionHistoryDetail.jsx, utils/positionHistory.js, utils/positionHistoryAdapter.js, styles/pages/PositionHistoryDetail.css; tests/docs updated.
+- **Cause:** Manual previous-holder form used one full-name field and accepted editable position context, risking poorly structured historical records not clearly tied to the selected plantilla item.
+- **Summary:** Manual holders are standalone historical records (no employee/service-record link). Form now captures First/Middle/Last/Suffix, appointment period, dates, remarks; plantilla position/item/office are read-only and snapshotted server-side from the selected plantilla_id. Added idempotent migration for structured name columns.
+- **API/database changes:** position_history_manual adds nullable first_name, middle_name, last_name, suffix_name; manual-holder POST/PUT now require split names and start date; position-context fields are server-snapshotted.
+- **Checks:** node --check backend/controllers/positionHistoryController.js; frontend focused/manual-holder tests pass; full frontend npm test 628/628. Migration not run here.
+
+
+## 2026-11-30 - Position History uses explicit plantilla links; old holders are manual
+
+- **Module:** backend - controllers/positionHistoryController.js; frontend - pages/PositionHistory.jsx, components/position-history/PositionHistoryOverview.jsx, styles/pages/PositionHistoryDetail.css; docs - BACKEND_GUIDE.md, FRONTEND_GUIDE.md, PROJECT_KNOWLEDGE.md, CHANGELOG.md.
+- **Cause:** Legacy service records often lack a plantilla-item link and old title/station inference produced inaccurate "previous holders". Client confirmed old holders should be recorded manually via Add Previous Position Holder.
+- **Summary:** Automatic history now counts only service records explicitly linked to the plantilla item (service_record.plantilla_id); title/station/potential/conflicting inference removed. Manual position_history_manual rows remain previous-only holders and count in history/search. Detail overview shows "Current Holder" (name or Vacant). Position History list count shows recorded previous holders only.
+- **API/database changes:** none.
+- **Checks:** node --check backend/controllers/positionHistoryController.js; frontend positionHistoryManual 16/16, positionManagement 11/11, plantillaPositionDetail 6/6; full frontend npm test 628/628. Browser not checked.
+
+## 2026-11-29 - Position Management rows open the editor directly
+
+- **Module:** frontend - `pages/PlantillaPositions.jsx`, `styles/pages/PlantillaPositions.css`, `tests/positionManagement.test.mjs`; docs - `FRONTEND_GUIDE.md`, `CHANGELOG.md`.
+- **Cause:** Position Management still showed a View/Edit Actions column, so editing a record needed an extra target and the row itself was not the primary action.
+- **Summary:** Removed the Actions column and made each plantilla row clickable; the row and its position-title button open `/positions/detail/:plantillaId` in view mode. Editing stays on the detail page's existing "Edit position" button. No filters, sort, save path or history drawer changed.
+- **API/database changes:** none.
+- **Checks:** focused `positionManagement` + `plantillaPositionDetail` 17/17; full frontend `npm test`, `npm run build`, `node docs/check-docs.mjs` and `git diff --check` results in the final report. No browser click-through.
+
+## 2026-11-29 - Reusable floating bar for position edit actions
+
+- **Module:** frontend - `components/FloatingActionBar.jsx`, `pages/PlantillaPositionDetail.jsx`, `styles/pages/PlantillaPositionDetail.css`, `tests/plantillaPositionDetail.test.mjs`; docs - `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CHANGELOG.md`.
+- **Cause:** Cancel/Save Changes sat at the end of the long Plantilla Position edit page, so users had to scroll to reach them. The existing `BulkActionBar` already had the right portal/visual treatment but is selection-specific (count, Clear, `actions[]`), so it could not be reused as-is.
+- **Summary:** Added `FloatingActionBar`, a small portal wrapper that renders caller-supplied `children` in the existing `BulkActionBar.css` bottom bar (`open`, `label`). `PlantillaPositionDetail` now puts its unchanged Cancel/Save Changes buttons in that bar while editing, with `.ppd-page--editing` bottom padding so the bar does not cover the last section. No save handler, validation, route or blocker change.
+- **API/database changes:** none.
+- **Checks:** focused `plantillaPositionDetail` 6/6; full frontend `npm test`, `npm run build`, `node docs/check-docs.mjs` and `git diff --check` results in the final report. No browser click-through.
+
+## 2026-11-29 - Password/PIN inputs own a form (console warning fix)
+
+- **Module:** frontend - `components/PinInput.jsx`, `styles/components/SecurityPasscode.css`, `components/SecurityPasscodeScreen.jsx`, `components/ConfirmDialog.jsx`, `components/ArchiveConfirmDialog.jsx`, `components/SecurityPasscodeConfirmDialog.jsx`, `components/TrashCleanupDialog.jsx`, `components/HistoryCleanupDialog.jsx`, `components/ExportPreviewModal.jsx`, `pages/LoginPage.jsx`, `tests/securityPasscodeUnlockForm.test.mjs`, `tests/pinAutoSubmit.test.mjs`; docs - `PROJECT_KNOWLEDGE.md`, `CHANGELOG.md`.
+- **Cause:** Both warnings come from Chrome's password-manager DOM analysis. `[DOM] Password field is not contained in a form` fires once per password input without a form owner (the six PIN boxes, the login password field, the identity prompts and password fields in portal dialogs). After those inputs were wrapped, the same analyser logged `[DOM] Multiple forms should be contained in their own form elements` for the unlock form: its heuristic treats more than three password fields (or three alternating text/password groups) in one `<form>` as several forms, and six PIN boxes exceeded it. It was never a nested-form error, despite the wording.
+- **Summary:** `PinInput` now renders its six boxes as `type="text"` with `inputMode="numeric"` and masks them with `.pin-box--masked { -webkit-text-security: disc; }`; the eye toggle and brief per-digit flash still reveal digits. The unlock screen owns a real `<form onSubmit={handleSubmit}>` with a submit button, closing before the "Forgot Passcode?" recovery form. The login password field, `ConfirmDialog` children (certificate-history password delete), the identity blocks of `ArchiveConfirmDialog`, `SecurityPasscodeConfirmDialog`, `TrashCleanupDialog`, `HistoryCleanupDialog` and `ExportPreviewModal`'s password field are wrapped in `<form onSubmit={(e) => e.preventDefault()}>`, so Enter still reaches each dialog's existing key handler. No behavior, API, DB or validation change.
+- **API/database changes:** none.
+- **Checks:** full frontend `npm test` 626/626, `npm run build` OK (pre-existing chunk-size warning), touched-file lint clean except the pre-existing `react-hooks/set-state-in-effect` errors in `SecurityPasscodeScreen.jsx` and `LoginPage.jsx`. No browser run.
+
 ## 2026-11-29 — Settings descriptive copy removed; bolded labels stand alone
 
 - **Module:** frontend — `pages/SettingsPage.jsx`, `pages/BackupRecoveryPage.jsx`, `pages/SettingsAbout.jsx`, `pages/SettingsSecurity.jsx`, `pages/SettingsLeaveEntitlements.jsx`, `pages/SettingsRetirement.jsx`, `components/AccountSecurity.jsx`, `components/ChangePasscodeModal.jsx`; docs — `CHANGELOG.md`.

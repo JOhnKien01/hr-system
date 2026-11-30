@@ -1059,7 +1059,10 @@ export default function ExportPreviewModal({
                 ))}
               </ul>
 
-              <div className="export-confirm-field">
+              <form
+                className="export-confirm-field"
+                onSubmit={(event) => event.preventDefault()}
+              >
                 <label htmlFor="export-confirm-password">Account password</label>
                 <input
                   id="export-confirm-password"
@@ -1077,7 +1080,7 @@ export default function ExportPreviewModal({
                     }
                   }}
                 />
-              </div>
+              </form>
 
               {confirmError && (
                 <p className="export-confirm-error">{confirmError}</p>

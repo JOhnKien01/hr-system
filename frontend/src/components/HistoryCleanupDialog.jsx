@@ -412,33 +412,35 @@ export default function HistoryCleanupDialog({ busy, onConfirm, onCancel }) {
         </label>
 
         {/* ── IDENTITY — server-verified before the purge request ── */}
-        {isPin ? (
-          <PinInput
-            id="historyCleanupPin"
-            label="PIN"
-            value={passcode}
-            onChange={(nextValue) => {
-              setPasscode(nextValue);
-              setPasscodeError("");
-            }}
-            error={lockout.locked ? lockout.message : passcodeError}
-            disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
-            inputRef={passcodeRef}
-          />
-        ) : (
-          <SecurityPasscodeField
-            id="historyCleanupPasscode"
-            value={passcode}
-            onChange={(nextValue) => {
-              setPasscode(nextValue);
-              setPasscodeError("");
-            }}
-            error={lockout.locked ? lockout.message : passcodeError}
-            disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
-            inputRef={passcodeRef}
-            onEnter={handleConfirm}
-          />
-        )}
+        <form onSubmit={(event) => event.preventDefault()}>
+          {isPin ? (
+            <PinInput
+              id="historyCleanupPin"
+              label="PIN"
+              value={passcode}
+              onChange={(nextValue) => {
+                setPasscode(nextValue);
+                setPasscodeError("");
+              }}
+              error={lockout.locked ? lockout.message : passcodeError}
+              disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
+              inputRef={passcodeRef}
+            />
+          ) : (
+            <SecurityPasscodeField
+              id="historyCleanupPasscode"
+              value={passcode}
+              onChange={(nextValue) => {
+                setPasscode(nextValue);
+                setPasscodeError("");
+              }}
+              error={lockout.locked ? lockout.message : passcodeError}
+              disabled={busy || submitting || lockout.locked || !preview || preview.count === 0}
+              inputRef={passcodeRef}
+              onEnter={handleConfirm}
+            />
+          )}
+        </form>
 
         <div className="history-cleanup-actions">
           <button

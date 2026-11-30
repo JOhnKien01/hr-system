@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const read = (name) => fs.readFileSync(path.resolve(testDirectory, `../src/${name}`), "utf8");
 const pin = read("components/PinInput.jsx");
+const pinCss = read("styles/components/SecurityPasscode.css");
 const screen = read("components/SecurityPasscodeScreen.jsx");
 const unlockStart = screen.indexOf("function UnlockScreen");
 
@@ -17,6 +18,15 @@ test("PinInput accepts a completion callback and a first-box ref", () => {
   assert.match(pin, /onComplete/);
   assert.match(pin, /inputRef/);
   assert.match(pin, /if \(index === 0 && inputRef\) inputRef\.current = el/);
+});
+
+test("PIN boxes are text inputs, not six password fields in one form", () => {
+  // Chrome's password manager flags >3 password fields per form as "multiple
+  // forms"; the visual mask must come from CSS, not type=password.
+  assert.match(pin, /type="text"/);
+  assert.doesNotMatch(pin, /"password"/);
+  assert.match(pin, /className=\{`pin-box\$\{visible \|\| flashIndex === index \? "" : " pin-box--masked"\}`\}/);
+  assert.match(pinCss, /\.pin-box--masked \{\s*-webkit-text-security: disc;/);
 });
 
 test("PinInput reports completion only when all six boxes are filled", () => {

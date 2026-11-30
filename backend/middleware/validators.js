@@ -687,24 +687,20 @@ exports.manualHolderIdParams = [
 
 exports.positionManualHolderRules = [
   ...exports.plantillaIdParams,
-  body('holderName').trim().notEmpty().withMessage('Holder name is required').bail()
+  body('firstName').trim().notEmpty().withMessage('First name is required').bail()
+    .isLength({ max: 100 }).withMessage('First name must be 100 characters or fewer'),
+  body('middleName').optional({ values: 'falsy' }).trim()
+    .isLength({ max: 100 }).withMessage('Middle name must be 100 characters or fewer'),
+  body('lastName').trim().notEmpty().withMessage('Last name is required').bail()
+    .isLength({ max: 100 }).withMessage('Last name must be 100 characters or fewer'),
+  body('suffixName').optional({ values: 'falsy' }).trim()
+    .isLength({ max: 50 }).withMessage('Suffix must be 50 characters or fewer'),
+  body('holderName').optional({ values: 'falsy' }).trim()
     .isLength({ max: 200 }).withMessage('Holder name must be 200 characters or fewer'),
-  body('positionTitle').optional({ values: 'falsy' }).trim()
-    .isLength({ max: 200 }).withMessage('Position title must be 200 characters or fewer'),
-  body('plantillaItemNumber').optional({ values: 'falsy' }).trim()
-    .isLength({ max: 60 }).withMessage('Plantilla item number must be 60 characters or fewer'),
-  body('positionId').optional({ values: 'falsy' }).trim()
-    .isLength({ max: 60 }).withMessage('Position id must be 60 characters or fewer'),
-  body('officeAssignment').optional({ values: 'falsy' }).trim()
-    .isLength({ max: 255 }).withMessage('Office / place of assignment must be 255 characters or fewer'),
-  body('appointmentPeriod').optional({ values: 'falsy' }).trim()
-    .isLength({ max: 100 }).withMessage('Appointment period must be 100 characters or fewer'),
-  body('startDate').optional({ values: 'falsy' }).trim()
+  body('startDate').trim().notEmpty().withMessage('Service start date is required').bail()
     .custom(isValidDateString).withMessage('Enter a valid start date'),
   body('endDate').optional({ values: 'falsy' }).trim()
     .custom(isValidDateString).withMessage('Enter a valid end date'),
-  body('remarks').optional({ values: 'falsy' }).trim()
-    .isLength({ max: 2000 }).withMessage('Remarks must be 2000 characters or fewer'),
 ];
 
 // PUT /positions/:plantillaId — partial edit of an existing plantilla row.

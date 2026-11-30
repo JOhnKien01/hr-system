@@ -359,7 +359,13 @@ export default function EmployeeLogin() {
           </div>
 
           {/* Password field */}
-          <div className="login-field" style={{ marginBottom: "8px" }}>
+          {/* The field owns a form so Chrome doesn't warn that the password
+              input has no form owner; Enter stays on handleKeyDown. */}
+          <form
+            className="login-field"
+            style={{ marginBottom: "8px" }}
+            onSubmit={(e) => e.preventDefault()}
+          >
             <div
               className={`login-input-group floating-input${
                 passwordFailure ? " login-input-invalid" : ""
@@ -395,7 +401,7 @@ export default function EmployeeLogin() {
 
             </div>
             {fieldError(passwordFailure?.message)}
-          </div>
+          </form>
 
 
           {/* Options row */}
