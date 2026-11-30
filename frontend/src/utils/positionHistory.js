@@ -107,12 +107,32 @@ export function sortHolders(holders = [], direction = SORT_DIRECTION.recent) {
   });
 }
 
+export function manualHolderDisplayName(form = {}) {
+  const first = String(form.firstName || "").trim();
+  const middle = String(form.middleName || "").trim();
+  const last = String(form.lastName || "").trim();
+  const suffix = String(form.suffixName || "").trim();
+  const explicit = String(form.holderName || form.fullName || "").trim();
+  if (first || last) {
+    const base = [first, middle, last].filter(Boolean).join(" ");
+    return suffix ? `${base}, ${suffix}` : base;
+  }
+  return explicit;
+}
+
 export function validateHolderForm(form = {}) {
   const errors = {};
+  const usesSplitName =
+    Object.prototype.hasOwnProperty.call(form, "firstName") ||
+    Object.prototype.hasOwnProperty.call(form, "lastName");
 
-  if (!String(form.holderName || "").trim()) {
+  if (usesSplitName) {
+    if (!String(form.firstName || "").trim()) errors.firstName = "First name is required.";
+    if (!String(form.lastName || "").trim()) errors.lastName = "Last name is required.";
+  } else if (!String(form.holderName || form.fullName || "").trim()) {
     errors.holderName = "Full name is required.";
   }
+
   if (!String(form.startDate || "").trim()) {
     errors.startDate = "Service start date is required.";
   }

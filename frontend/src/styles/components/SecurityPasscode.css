@@ -1071,6 +1071,10 @@
   caret-color: var(--primary-color, #2563eb);
 }
 
+.pin-box--masked {
+  -webkit-text-security: disc;
+}
+
 .pin-box:focus {
   border-color: var(--primary-color, #2563eb);
   box-shadow: 0 0 0 3px var(--primary-soft, #e8f0fe);

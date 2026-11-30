@@ -13,7 +13,7 @@
 }
 
 .plantilla-positions .ph-col-title {
-  width: 23%;
+  width: 28%;
 }
 
 .plantilla-positions .ph-col-grade {
@@ -25,11 +25,28 @@
 }
 
 .plantilla-positions .pp-col-level {
-  width: 18%;
+  width: 23%;
 }
 
-.plantilla-positions .ph-col-actions {
-  width: 10%;
+/* The whole row opens the detail page; the title button is the keyboard entry. */
+.plantilla-positions .ph-row--clickable {
+  cursor: pointer;
+}
+
+.plantilla-positions .ph-position-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.plantilla-positions .ph-position-link:hover {
+  color: var(--primary-color);
 }
 
 .plantilla-positions .ph-sort-header.is-active {

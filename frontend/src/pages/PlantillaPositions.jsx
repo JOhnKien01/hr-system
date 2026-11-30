@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowDown, ArrowUp, Eye, Pencil } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 
 import EmptyState from "../components/EmptyState";
 import SearchBar from "../components/SearchBar";
@@ -93,8 +93,8 @@ export default function PlantillaPositions() {
     setSalaryGrade("");
   };
 
-  const openDetail = (plantillaId, edit = false) => {
-    const url = `/positions/detail/${plantillaId}${edit ? "?edit=1" : ""}`;
+  const openDetail = (plantillaId) => {
+    const url = `/positions/detail/${plantillaId}`;
     navigate(url, {
       state: {
         listUrl: `${location.pathname}${location.search || "?section=positions"}`,
@@ -165,7 +165,6 @@ export default function PlantillaPositions() {
                 <col className="ph-col-grade" />
                 <col className="ph-col-unit" />
                 <col className="pp-col-level" />
-                <col className="ph-col-actions" />
               </colgroup>
               <thead>
                 <tr>
@@ -175,18 +174,26 @@ export default function PlantillaPositions() {
                   <SortHeader label="Salary Grade" columnKey="salaryGrade" sort={sort} onSort={(key) => setSort((previous) => nextSortConfig(previous, key))} className="ph-col-grade" />
                   <SortHeader label="Operating Unit" columnKey="operatingUnit" sort={sort} onSort={(key) => setSort((previous) => nextSortConfig(previous, key))} className="ph-col-unit" />
                   <SortHeader label="Position Level" columnKey="levelName" sort={sort} onSort={(key) => setSort((previous) => nextSortConfig(previous, key))} className="pp-col-level" />
-                  <th scope="col" className="ph-col-actions">Actions</th>
                 </tr>
               </thead>
 
               <tbody>
                 {sorted.map((position, index) => (
-                  <tr key={position.plantillaId} className="ph-row">
+                  <tr
+                    key={position.plantillaId}
+                    className="ph-row ph-row--clickable"
+                    title="Click to view this plantilla record"
+                    onClick={() => openDetail(position.plantillaId)}
+                  >
                     <td className="ph-col-no">{index + 1}</td>
                     <td className="ph-item-number">
                       {position.itemNumber || <span className="ph-missing">Not available</span>}
                     </td>
-                    <td className="ph-position-title">{position.positionTitle}</td>
+                    <td className="ph-position-title">
+                      <button type="button" className="ph-position-link">
+                        {position.positionTitle}
+                      </button>
+                    </td>
                     <td className="ph-col-grade">
                       {position.salaryGrade !== null && position.salaryGrade !== undefined ? (
                         position.salaryGrade
@@ -196,34 +203,12 @@ export default function PlantillaPositions() {
                     </td>
                     <td>{position.operatingUnit || <span className="ph-missing">Not recorded</span>}</td>
                     <td>{position.levelName || <span className="ph-missing">Not recorded</span>}</td>
-                    <td className="ph-col-actions">
-                      <div className="ph-row-actions">
-                        <button
-                          type="button"
-                          className="ph-action-btn"
-                          aria-label={`View ${position.positionTitle}`}
-                          title="View plantilla details"
-                          onClick={() => openDetail(position.plantillaId)}
-                        >
-                          <Eye size={15} aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          className="ph-action-btn"
-                          aria-label={`Edit ${position.positionTitle}`}
-                          title="Edit plantilla record"
-                          onClick={() => openDetail(position.plantillaId, true)}
-                        >
-                          <Pencil size={15} aria-hidden="true" />
-                        </button>
-                      </div>
-                    </td>
                   </tr>
                 ))}
 
                 {sorted.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="ph-empty-cell">
+                    <td colSpan={6} className="ph-empty-cell">
                       <EmptyState
                         title="No plantilla positions found"
                         description="Adjust the search or filters to see more plantilla records."

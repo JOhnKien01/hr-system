@@ -276,7 +276,10 @@ export default function ArchiveConfirmDialog({
           )}
 
           {requireIdentity ? (
-            <div className="archive-identity-field">
+            <form
+              className="archive-identity-field"
+              onSubmit={(event) => event.preventDefault()}
+            >
               {isPin ? (
                 <PinInput
                   id="archive-identity-pin"
@@ -306,7 +309,7 @@ export default function ArchiveConfirmDialog({
                   onEnter={handleConfirm}
                 />
               )}
-            </div>
+            </form>
           ) : (
             <>
               <label className="archive-modal-prompt" htmlFor="archive-confirm-input">

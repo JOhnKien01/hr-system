@@ -63,7 +63,7 @@ export default function BulkActionBar({
       aria-label="Bulk actions"
     >
       <div
-        className="bulk-bar"
+        className="bulk-bar bulk-bar--selection"
         ref={barRef}
         onClick={(e) => e.stopPropagation()}
       >
