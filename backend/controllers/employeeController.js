@@ -2792,7 +2792,7 @@ exports.appendServiceRecord = async (req, res) => {
     logEmployeeEvent({
       personnelId: req.params.id,
       employeeName: emp ? `${emp.first_name} ${emp.last_name}` : `Employee #${req.params.id}`,
-      action: b.plantillaId ? 'promotion approved' : 'service record updated',
+      action: b.plantillaId ? 'promotion recorded' : 'service record updated',
       category: MODULES.serviceRecord,
       newValue: `${designation || 'Position unchanged'} — effective ${dateFrom}`,
       actor: resolveAuditActor(req.user),
