@@ -146,9 +146,6 @@ export default function BackupRecoveryPage() {
 
           <div className="backup-page-header-text">
             <h2 className="settings-content-title">Backup &amp; Restore</h2>
-            <p className="settings-content-description">
-              Create, restore and manage system backups of HRIS data.
-            </p>
           </div>
 
           <button

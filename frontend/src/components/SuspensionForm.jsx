@@ -5,15 +5,15 @@ import ConfirmDialog from "./ConfirmDialog";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import "../styles/components/Promote.css";
 
-export default function SuspensionForm({ employee, onClose, onSubmit, saving = false }) {
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [remarks, setRemarks] = useState("");
+export default function SuspensionForm({ employee, suspension = null, onClose, onSubmit, saving = false }) {
+  const [startDate, setStartDate] = useState(suspension?.start_date || "");
+  const [endDate, setEndDate] = useState(suspension?.end_date || "");
+  const [remarks, setRemarks] = useState(suspension?.remarks || "");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isSubmittingRef = useRef(false);
   const [idempotencyKey] = useState(() =>
-    `suspension-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    suspension ? null : `suspension-${Date.now()}-${Math.random().toString(36).slice(2)}`,
   );
   const [fieldErrors, setFieldErrors] = useState({});
   const dirtyRef = useRef(false);
@@ -85,7 +85,7 @@ export default function SuspensionForm({ employee, onClose, onSubmit, saving = f
         <div className="promote-modal">
           <div className="promote-header">
             <div className="promote-header-content">
-              <h2>Add Suspension</h2>
+              <h2>{suspension ? "Edit Suspension" : "Add Suspension"}</h2>
             </div>
             <button type="button" className="promote-close-button" onClick={handleClose} disabled={saving || isSubmitting}>
               <X size={20} />
@@ -179,7 +179,7 @@ export default function SuspensionForm({ employee, onClose, onSubmit, saving = f
                       Saving...
                     </>
                   ) : (
-                    "Add Suspension"
+                    suspension ? "Save Changes" : "Add Suspension"
                   )}
                 </button>
               </div>

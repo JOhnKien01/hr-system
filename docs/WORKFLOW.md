@@ -8,7 +8,7 @@ Restate the goal in one sentence before coding. If the request is vague ("build 
 
 ## 2. Inspect the affected modules and dependencies
 
-- Check `git status` first: existing uncommitted user changes are preserved, never overwritten (see [AGENTS.md](../AGENTS.md) §Git safety).
+- Check `git status` first and preserve uncommitted user changes (see [AGENTS.md](../AGENTS.md) §Git safety).
 - Identify which layer(s) the change hits: frontend page/component/util ↔ api module ↔ backend route/validator/controller ↔ schema.
 - Read the matching guide first: [BACKEND_GUIDE.md](BACKEND_GUIDE.md), [FRONTEND_GUIDE.md](FRONTEND_GUIDE.md), [DATABASE_GUIDE.md](DATABASE_GUIDE.md), [SECURITY_RULES.md](SECURITY_RULES.md), [CODING_CONVENTIONS.md](CODING_CONVENTIONS.md).
 - DB-related? Query or read the real schema (`information_schema` against the configured database) — do not assume columns.
@@ -54,12 +54,11 @@ Then the mandatory synchronization steps (details in [AGENTS.md](../AGENTS.md) �
 The final report states:
 
 - Files modified/created, and the implementation approach.
-- Tests/commands actually run and their real results — including pre-existing failures (e.g. currently failing `frontend/tests/tinValidation.test.mjs`) and `node docs/check-docs.mjs` for doc-affecting changes.
+- Tests/commands actually run and their real results — including any pre-existing failures, plus `node docs/check-docs.mjs` for doc-affecting changes.
 - Known limitations, incomplete work, and `[unverified]` claims.
 - Documentation updated (guides, PROJECT_KNOWLEDGE, CHANGELOG, CURRENT_STATE/TASK_TRACKER where applicable), and destructive/irreversible operations requested (not executed) for approval.
 
-The work is left **uncommitted** in the working tree unless the user explicitly asked for a commit. If they did ask, the commit message follows Conventional Commits (`feat:`, `fix:`, `docs:`, …, optionally with a scope) — see [AI_GUIDEBOOK.md](AI_GUIDEBOOK.md) §12 and [AGENTS.md](../AGENTS.md) §Git safety.
-
+The work is left **uncommitted** in the working tree unless the user explicitly asked for a commit; commit-request and message rules are in [AGENTS.md](../AGENTS.md) §Git safety.
 ## Anti-patterns (explicitly prohibited)
 
 - Generating whole files from memory of "typical Express/React apps" without reading this project's equivalents.

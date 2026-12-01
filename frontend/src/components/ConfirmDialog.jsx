@@ -127,7 +127,9 @@ export default function ConfirmDialog({
 
         {message && <p className="confirm-message">{message}</p>}
 
-        {children}
+        <form onSubmit={(event) => event.preventDefault()}>
+          {children}
+        </form>
 
         <div className="confirm-actions">
           <button

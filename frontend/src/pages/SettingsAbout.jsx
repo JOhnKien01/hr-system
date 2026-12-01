@@ -9,9 +9,6 @@ export default function SettingsAbout() {
     <div className="settings-content-card">
       <div className="settings-content-header">
         <h2 className="settings-content-title">About</h2>
-        <p className="settings-content-description">
-          Application information for the DOTr-Human Resource Information System.
-        </p>
       </div>
 
       <dl className="settings-about-list">

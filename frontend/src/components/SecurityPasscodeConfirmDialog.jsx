@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Loader, Trash2, X } from "lucide-react";
 
+import PinInput from "./PinInput";
 import SecurityPasscodeField from "./SecurityPasscodeField";
 import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 import useLockoutCountdown from "../hooks/useLockoutCountdown";
@@ -11,11 +12,11 @@ import "../styles/components/TrashCleanupDialog.css";
 import "../styles/components/SecurityPasscodeConfirmDialog.css";
 
 // Permanent-delete confirmation for the Trash Bin. The user re-enters the
-// Security Passcode, which is verified against the stored hash by the server
-// before the delete is requested.
+// configured Application Lock (6-digit PIN or alphanumeric Security Passcode),
+// verified against the stored hash by the server before the delete is requested.
 //
 // Reuses the Clean up Trash Bin modal shell so all three permanent-deletion
-// flows share one look, one field, and one message.
+// flows share one look, one warning and one lock-type-aware field.
 
 export default function SecurityPasscodeConfirmDialog({
   open,
@@ -32,7 +33,7 @@ export default function SecurityPasscodeConfirmDialog({
   onConfirm,
   onCancel,
 }) {
-  const { verifyPasscode, lockoutUntil } = useSecurityPasscode();
+  const { verifyPasscode, passcodeType, lockoutUntil } = useSecurityPasscode();
   const lockout = useLockoutCountdown(lockoutUntil);
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState("");
@@ -44,6 +45,8 @@ export default function SecurityPasscodeConfirmDialog({
   const submitLock = useRef(createSubmitLock()).current;
 
   const label = count === 1 ? itemLabel : itemLabelPlural;
+  const isPin = passcodeType === "pin";
+  const credentialLabel = isPin ? "6-digit PIN" : "Security Passcode";
 
   // Fresh passcode + untouched error each time the dialog opens.
   useEffect(() => {
@@ -80,7 +83,7 @@ export default function SecurityPasscodeConfirmDialog({
       return;
     }
     if (!passcode.trim()) {
-      setError("Enter your Security Passcode.");
+      setError(`Enter your ${credentialLabel}.`);
       inputRef.current?.focus();
       return;
     }
@@ -95,7 +98,7 @@ export default function SecurityPasscodeConfirmDialog({
     } catch (err) {
       setSubmitting(false);
       submitLock.finish();
-      setError(err?.message || "Could not verify the Security Passcode.");
+      setError(err?.message || `Could not verify your ${credentialLabel}.`);
       inputRef.current?.focus();
       return;
     }
@@ -104,7 +107,7 @@ export default function SecurityPasscodeConfirmDialog({
       submitLock.finish();
       // A locked account is not an "incorrect" passcode: the dialog shows the
       // same server-provided countdown as the unlock screen and stays disabled.
-      if (!verified.locked) setError("Incorrect Security Passcode.");
+      if (!verified.locked) setError(`Incorrect ${credentialLabel}.`);
       setPasscode("");
       inputRef.current?.focus();
       return;
@@ -186,18 +189,35 @@ export default function SecurityPasscodeConfirmDialog({
           <strong>WARNING: This is a destructive operation. Data cannot be recovered.</strong>
         </div>
 
-        <SecurityPasscodeField
-          id="trashPurgePasscode"
-          value={passcode}
-          onChange={(nextValue) => {
-            setPasscode(nextValue);
-            setError("");
-          }}
-          error={lockout.locked ? lockout.message : error}
-          disabled={busy || submitting || lockout.locked}
-          inputRef={inputRef}
-          onEnter={handleConfirm}
-        />
+        <form onSubmit={(event) => event.preventDefault()}>
+          {isPin ? (
+            <PinInput
+              id="trashPurgePin"
+              label="PIN"
+              value={passcode}
+              onChange={(nextValue) => {
+                setPasscode(nextValue);
+                setError("");
+              }}
+              error={lockout.locked ? lockout.message : error}
+              disabled={busy || submitting || lockout.locked}
+              inputRef={inputRef}
+            />
+          ) : (
+            <SecurityPasscodeField
+              id="trashPurgePasscode"
+              value={passcode}
+              onChange={(nextValue) => {
+                setPasscode(nextValue);
+                setError("");
+              }}
+              error={lockout.locked ? lockout.message : error}
+              disabled={busy || submitting || lockout.locked}
+              inputRef={inputRef}
+              onEnter={handleConfirm}
+            />
+          )}
+        </form>
 
         <div className="trash-cleanup-actions">
           <button

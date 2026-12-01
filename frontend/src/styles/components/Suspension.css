@@ -120,9 +120,16 @@
 
 
 /* =========================
-   DELETE BUTTON
+   ROW ACTIONS
    ========================= */
 
+.suspension-history-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.suspension-history-edit-btn,
 .suspension-history-delete-btn {
     display: inline-flex;
     align-items: center;
@@ -146,10 +153,22 @@
         color 0.15s ease;
 }
 
-.suspension-history-table tbody tr:hover .suspension-history-delete-btn {
+.suspension-history-edit-btn {
+    color: var(--primary-color);
+}
+
+.suspension-history-table tbody tr:hover .suspension-history-edit-btn,
+.suspension-history-table tbody tr:hover .suspension-history-delete-btn,
+.suspension-history-edit-btn:focus-visible,
+.suspension-history-delete-btn:focus-visible {
     opacity: 1;
     visibility: visible;
     transform: scale(1);
+}
+
+.suspension-history-edit-btn:hover {
+    background: var(--bg-tertiary);
+    color: var(--primary-color);
 }
 
 .suspension-history-delete-btn:hover {
@@ -157,6 +176,7 @@
     color: var(--danger-color);
 }
 
+.suspension-history-edit-btn:active,
 .suspension-history-delete-btn:active {
     transform: scale(0.92);
 }
@@ -527,17 +547,17 @@
 }
 
 
-/* ONGOING */
+/* ACTIVE */
 
-.suspension-status-ongoing {
+.suspension-status-active {
     background: var(--info-bg);
     color: var(--info-color);
 }
 
 
-/* UPCOMING (start date in the future) */
+/* PENDING (start date in the future) */
 
-.suspension-status-upcoming {
+.suspension-status-pending {
     background: var(--bg-tertiary);
     color: var(--text-secondary);
 }
@@ -551,9 +571,9 @@
 }
 
 
-/* COMPLETED */
+/* SERVED */
 
-.suspension-status-completed {
+.suspension-status-served {
     background: var(--success-bg);
     color: var(--success-color);
 }
@@ -630,10 +650,10 @@
    Soft-removed suspensions
    stay in the history table,
    struck through with a
-   muted "Removed" badge.
+   "Lifted" or "Served" badge.
    ========================= */
 
-.suspension-status-removed {
+.suspension-status-lifted {
     background: var(--danger-bg);
     color: var(--danger-color);
 }
@@ -644,6 +664,6 @@
     text-decoration-color: rgba(156, 163, 175, 0.55);
 }
 
-.suspension-history-row-removed .suspension-status-removed {
+.suspension-history-row-removed .suspension-status {
     text-decoration: none;
 }

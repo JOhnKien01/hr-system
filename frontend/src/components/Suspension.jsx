@@ -1,26 +1,27 @@
 import { useRef, useState } from "react";
-import { ShieldOff, Trash2 } from "lucide-react";
+import { Pencil, ShieldOff, Trash2 } from "lucide-react";
 
 import EmptyState from "./EmptyState";
-import ConfirmDialog from "./ConfirmDialog";
-import SecurityPasscodeField from "./SecurityPasscodeField";
-import { removeSuspension } from "../api/employeeApi";
-import { showSuccess } from "../utils/toast";
+import ServiceRecordAuthDialog from "./ServiceRecordAuthDialog";
+import useServiceRecordAuth from "../hooks/useServiceRecordAuth";
+import { deleteSuspension, removeSuspension } from "../api/employeeApi";
+import { showError, showSuccess } from "../utils/toast";
 import {
   getSuspensionEnd,
   getSuspensionStart,
   getSuspensionStatus,
   isSuspensionRemoved,
+  SUSPENSION_STATUS,
   suspensionStatusClass,
 } from "../utils/suspensionStatus";
 import "../styles/components/Suspension.css";
-import "../styles/components/ConfirmDialog.css";
-import "../styles/components/SecurityPasscodeField.css";
 
 export default function Suspension({
   suspensionHistory = [],
   formatDateValue,
   onDelete,
+  onEdit,
+  readOnly = false,
 }) {
   /*
    * ----------------------------------------------------
@@ -49,45 +50,57 @@ export default function Suspension({
    * ----------------------------------------------------
    */
 
-  const [suspensionToDelete, setSuspensionToDelete] = useState(null);
-  const [deletePassword, setDeletePassword] = useState("");
-  const [deleteError, setDeleteError] = useState("");
+  const { authPrompt, requireAuth, finishAuth } = useServiceRecordAuth();
+
   const [deleting, setDeleting] = useState(false);
   const deleteInFlightRef = useRef(false);
 
-  const openDeleteConfirmation = (item) => {
-    setSuspensionToDelete(item);
-    setDeletePassword("");
-    setDeleteError("");
-  };
+  const handleDelete = async (item) => {
+    if (deleteInFlightRef.current) return;
+    deleteInFlightRef.current = true;
+    setDeleting(true);
 
-  const closeDeleteConfirmation = () => {
-    if (deleting) return;
-    setSuspensionToDelete(null);
-    setDeletePassword("");
-    setDeleteError("");
-  };
-
-  const handleDelete = async () => {
-    if (!suspensionToDelete || deleteInFlightRef.current) return;
-    if (!deletePassword) {
-      setDeleteError("Enter your current password to continue.");
+    // The shared prompt mirrors the configured Application Lock: a 6-digit
+    // PIN or an alphanumeric passcode. Verification is immediate feedback;
+    // suspension writes stay session-gated as before.
+    const verified = await requireAuth(
+      isRemoved(item)
+        ? "permanently delete this suspension history record"
+        : "remove this suspension from active records (it stays in history)",
+    );
+    if (!verified) {
+      deleteInFlightRef.current = false;
+      setDeleting(false);
       return;
     }
 
-    deleteInFlightRef.current = true;
-    setDeleting(true);
-    setDeleteError("");
     try {
-      await removeSuspension(suspensionToDelete.personnel_id, suspensionToDelete.suspension_id, deletePassword);
-      if (onDelete) await onDelete(suspensionToDelete);
-      setSuspensionToDelete(null);
-      setDeletePassword("");
-      setDeleteError("");
-      showSuccess("Suspension history record deleted.", { key: "suspension" });
+      // A live suspension is soft-removed (it stays in history); an already
+      // removed row is history that can only be deleted permanently.
+      if (isRemoved(item)) {
+        await deleteSuspension(item.personnel_id, item.suspension_id);
+      } else {
+        await removeSuspension(
+          item.personnel_id,
+          item.suspension_id,
+          "Removed from Suspension Records",
+        );
+      }
+      if (onDelete) await onDelete(item);
+      showSuccess(
+        isRemoved(item)
+          ? "Suspension history record deleted."
+          : "Suspension removed from active records (kept in history).",
+        { key: "suspension" },
+      );
     } catch (err) {
-      setDeleteError(err?.message || "Could not delete this suspension record. Please try again.");
-      if (err?.status === 401) setDeletePassword("");
+      showError(
+        err?.message ||
+          (isRemoved(item)
+            ? "Could not delete this suspension record. Please try again."
+            : "Could not remove this suspension. Please try again."),
+        { key: "suspension" },
+      );
     } finally {
       deleteInFlightRef.current = false;
       setDeleting(false);
@@ -102,9 +115,8 @@ export default function Suspension({
   });
 
   // Status is derived by the shared helper (utils/suspensionStatus) so this
-  // table and the Service Record table always agree on Upcoming / Ongoing /
-  // Completed / Removed. No backend field is assumed beyond removed_at +
-  // the start/end dates.
+  // table and the Service Record table always agree on Pending / Active /
+  // Served / Lifted. The backend supplies the recorded removal_action too.
   const statusFor = (item) => getSuspensionStatus(item);
 
   return (
@@ -180,13 +192,18 @@ export default function Suspension({
 
                   const status = statusFor(item);
 
-                  // Only a live DB suspension row can be removed here: a
-                  // derived row belongs to the service history (no
-                  // suspension_id) and an already removed row is archived in
-                  // the ledger. Rendering the action for those would call the
-                  // API with an id that does not exist.
-                  const canDelete =
-                    Boolean(item.suspension_id) && !isRemoved(item);
+                  // Only rows owned by this module can be managed: derived
+                  // rows belong to the Service Record (no suspension_id).
+                  // Editing stops once the event has happened; a removed row
+                  // is history and can only be deleted permanently.
+                  const hasSuspensionId = Boolean(item.suspension_id);
+                  const canEdit =
+                    !readOnly &&
+                    hasSuspensionId &&
+                    Boolean(onEdit) &&
+                    !isRemoved(item) &&
+                    status !== SUSPENSION_STATUS.SERVED;
+                  const canDelete = !readOnly && hasSuspensionId;
 
                   const rowKey = item.suspension_id
                     ? `suspension-${item.suspension_id}`
@@ -241,22 +258,43 @@ export default function Suspension({
 
                       <td>
                         {canDelete ? (
-                          <button
-                            type="button"
-                            className="suspension-history-delete-btn"
-                            onClick={() => openDeleteConfirmation(item)}
-                            disabled={deleting}
-                            title="Delete Suspension Record"
-                            aria-label={`Delete suspension record starting ${itemStartDate || "unknown date"}`}
-                          >
-                            <Trash2 size={15} />
-                          </button>
+                          <div className="suspension-history-actions">
+                            {canEdit && (
+                              <button
+                                type="button"
+                                className="suspension-history-edit-btn"
+                                onClick={() => onEdit(item)}
+                                title="Edit active suspension"
+                                aria-label={`Edit suspension record starting ${itemStartDate || "unknown date"}`}
+                              >
+                                <Pencil size={14} />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="suspension-history-delete-btn"
+                              onClick={() => handleDelete(item)}
+                              disabled={deleting}
+                              title={
+                                isRemoved(item)
+                                  ? "Delete suspension history"
+                                  : "Remove from active suspensions (kept in history)"
+                              }
+                              aria-label={
+                                isRemoved(item)
+                                  ? `Delete suspension history record starting ${itemStartDate || "unknown date"}`
+                                  : `Remove suspension from active records starting ${itemStartDate || "unknown date"} (kept in history)`
+                              }
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
                         ) : (
                           <span
                             className="suspension-history-action-note"
                             title={
-                              isRemoved(item)
-                                ? "Removed suspensions stay in the history ledger."
+                              readOnly
+                                ? "Historical records are read-only."
                                 : "This entry comes from the Service Record and is managed there."
                             }
                           >
@@ -279,35 +317,12 @@ export default function Suspension({
 
       </div>
 
-      {suspensionToDelete && (
-        <ConfirmDialog
-          open
-          title="Delete suspension record?"
-          message={`This will permanently remove the suspension history record for ${suspensionToDelete.employee_name || "this employee"} starting ${suspensionToDelete.start_date || ""}${suspensionToDelete.end_date ? ` ending ${suspensionToDelete.end_date}` : ""}. This cannot be undone.`}
-          subject={`Suspension ${suspensionToDelete.start_date || ""}`}
-          confirmLabel="Delete Permanently"
-          cancelLabel="Cancel"
-          danger
-          busy={deleting}
-          onConfirm={handleDelete}
-          onCancel={closeDeleteConfirmation}
-        >
-          <div className="confirm-field suspension-delete-field">
-            <SecurityPasscodeField
-              id="suspension-delete-password"
-              label="Security Passcode"
-              value={deletePassword}
-              onChange={(value) => {
-                setDeletePassword(value);
-                setDeleteError("");
-              }}
-              error={deleteError}
-              disabled={deleting}
-              onEnter={handleDelete}
-            />
-          </div>
-        </ConfirmDialog>
-      )}
+      <ServiceRecordAuthDialog
+        open={Boolean(authPrompt)}
+        action={authPrompt?.action}
+        onVerified={finishAuth}
+        onCancel={() => finishAuth(null)}
+      />
 
     </div>
   );

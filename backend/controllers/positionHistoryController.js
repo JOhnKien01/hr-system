@@ -1,12 +1,11 @@
 const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
 const { resolveAuditActor } = require('../utils/auditActor');
+const { logSystemEvent } = require('../utils/auditLogger');
 const {
   analyzeTitle,
   formatPlantillaNumber,
   normalizeItemNumber,
-  stationMatches,
-  titlesAlign,
 } = require('../utils/positionMatching');
 
 const log = createLogger('position-history');
@@ -16,10 +15,9 @@ const MS_PER_DAY = 86400000;
 // Shown on the detail page so the page never implies more certainty than the
 // data supports. Deliberately short — it is a footnote, not a banner.
 const POSITION_HISTORY_LIMITATION =
-  'Previous holders are matched from the designation and station recorded in each service record. ' +
-  'Service records kept before a plantilla item was stored on the record cannot prove which of two ' +
-  'items sharing the same title and station a holder occupied, so those matches are shown as potential. ' +
-  'Previous-holder counts include them, because the service records place them on the item in succession.';
+  'Automatic history uses only service records explicitly linked to this plantilla item. ' +
+  'Older service records without a plantilla link are not inferred from position title or station; ' +
+  'record those holders manually with “Add Previous Position Holder”.';
 
 // ── DATASET ─────────────────────────────────────────────────────────────────
 //
@@ -93,6 +91,56 @@ const SERVICE_RECORDS_SQL = `
   WHERE sr.voided_at IS NULL
     AND p.deleted_at IS NULL
   ORDER BY oe.personnel_id, sr.date_from, sr.service_record_id
+`;
+
+// Direct plantilla edit uses the raw schema columns and IDs, not the
+// history-facing display row. The lookup joins only decorate the form; every
+// write is a whitelisted UPDATE of plantilla_information itself.
+const POSITION_EDIT_SQL = `
+  SELECT pl.plantilla_id, pl.position_id, pl.item_number, pl.plantilla_year,
+         pl.salary_grade, pl.ppa_attribution_id, pl.operating_unit_id,
+         pl.area_id, pl.area_type_id, pl.place_assignment_id,
+         pl.position_level_id, pl.organizational_unit_id,
+         pos.position_code, pos.position_title,
+         ou.unit_code, ou.unit_name,
+         opu.operating_unit_name, pa.place_name, plv.position_level_name,
+         ppa.attribute_value AS ppa_name,
+         ac.area_code_number, ac.area_name,
+         atc.area_initial, atc.area_type_name
+  FROM plantilla_information pl
+  JOIN positions pos ON pos.position_id = pl.position_id
+  LEFT JOIN organizational_units ou ON ou.id = pl.organizational_unit_id
+  LEFT JOIN operating_unit opu ON opu.operating_unit_id = pl.operating_unit_id
+  LEFT JOIN place_assignment pa ON pa.place_assignment_id = pl.place_assignment_id
+  LEFT JOIN position_level plv ON plv.position_level_id = pl.position_level_id
+  LEFT JOIN ppa_attribution ppa ON ppa.ppa_attribution_id = pl.ppa_attribution_id
+  LEFT JOIN area_code ac ON ac.area_id = pl.area_id
+  LEFT JOIN area_type_code atc ON atc.area_type_id = pl.area_type_id
+  WHERE pl.plantilla_id = ?
+`;
+
+const POSITION_OCCUPANT_SQL = `
+  SELECT oe.personnel_id,
+         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+         es.status_name AS employment_status_name
+  FROM official_employment oe
+  JOIN personnel p ON p.personnel_id = oe.personnel_id
+  LEFT JOIN service_record sr ON sr.official_employment_id = oe.official_employment_id
+    AND sr.voided_at IS NULL
+    AND sr.service_record_id = (
+      SELECT service_record_id
+      FROM service_record
+      WHERE official_employment_id = oe.official_employment_id
+        AND voided_at IS NULL
+      ORDER BY (date_to IS NULL) DESC, date_from DESC, service_record_id DESC
+      LIMIT 1
+    )
+  LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
+  WHERE oe.plantilla_id = ?
+    AND p.deleted_at IS NULL
+    AND p.archived_at IS NULL
+    AND p.trashed_at IS NULL
+  LIMIT 1
 `;
 
 // ── DATE HELPERS ────────────────────────────────────────────────────────────
@@ -225,11 +273,15 @@ function serializePeriod(period) {
   };
 }
 
-function buildHolder({ personnelId, isCurrent, confidence, matchBasis, periods }) {
-  const stints = groupStints(periods);
-  const latestStint = stints.length ? stints[stints.length - 1] : [];
-  const first = latestStint[0] || null;
-  const last = latestStint[latestStint.length - 1] || null;
+function buildHolderFromStint({
+  personnelId,
+  isCurrent,
+  confidence,
+  matchBasis,
+  stint,
+}) {
+  const first = stint[0] || null;
+  const last = stint[stint.length - 1] || null;
   const latestRecord = last?.record || null;
 
   // A current holder is ongoing by definition (the plantilla assignment is
@@ -237,11 +289,12 @@ function buildHolder({ personnelId, isCurrent, confidence, matchBasis, periods }
   // previous holder the recorded separation wins over the derived period end.
   const separationDate = isCurrent
     ? null
-    : dateOnly(latestRecord?.separation_date) || (last?.end !== null ? isoFromDayNumber(last?.end) : null);
+    : dateOnly(latestRecord?.separation_date) ||
+      (last?.end !== null ? isoFromDayNumber(last?.end) : null);
 
   return {
     personnelId,
-    employeeName: periods.length ? employeeName(latestRecord) : null,
+    employeeName: stint.length ? employeeName(latestRecord) : null,
     isCurrent,
     confidence,
     matchBasis,
@@ -251,54 +304,41 @@ function buildHolder({ personnelId, isCurrent, confidence, matchBasis, periods }
     inclusiveFrom: isoFromDayNumber(first?.start),
     inclusiveTo: isCurrent ? null : isoFromDayNumber(last?.end),
     isOngoing: isCurrent,
-    salary: latestRecord?.salary === null || latestRecord?.salary === undefined
-      ? null
-      : String(latestRecord.salary),
+    salary:
+      latestRecord?.salary === null || latestRecord?.salary === undefined
+        ? null
+        : String(latestRecord.salary),
     separationDate,
     separationCause: isCurrent ? null : separationCauseLabel(latestRecord?.separation_cause),
     archived: Boolean(latestRecord?.archived_at || latestRecord?.trashed_at),
-    periods: periods
+    periods: stint
       .slice()
       .sort((a, b) => (a.start ?? Infinity) - (b.start ?? Infinity))
       .map(serializePeriod),
   };
 }
 
+function buildHolder({ personnelId, isCurrent, confidence, matchBasis, periods }) {
+  const stints = groupStints(periods);
+  const latestStint = stints.length ? stints[stints.length - 1] : [];
+  return buildHolderFromStint({
+    personnelId,
+    isCurrent,
+    confidence,
+    matchBasis,
+    stint: latestStint,
+  });
+}
+
 // ── MATCHING ────────────────────────────────────────────────────────────────
 
 function matchPeriod(position, record) {
-  // A record written after the plantilla link was added is authoritative: no
-  // title/station guessing is needed, and a different item is a different
-  // position even when the title matches.
-  if (record.plantilla_id !== null && record.plantilla_id !== undefined) {
-    return String(record.plantilla_id) === String(position.plantilla_id)
-      ? { confidence: 'confirmed', basis: 'Plantilla item recorded on the service record' }
-      : null;
-  }
-
-  if (!titlesAlign(record.titleInfo, position.titleInfo)) return null;
-
-  const station = String(record.station_name || '').trim();
-  if (!station) {
-    return {
-      confidence: 'potential',
-      basis: 'Position title only — the service record has no station',
-    };
-  }
-
-  if (!stationMatches(position, station)) return null;
-
-  if ((position.titleUnitCount || 1) > 1) {
-    return {
-      confidence: 'potential',
-      basis: 'Title and station match, but several plantilla items share this title in the same unit',
-    };
-  }
-
-  return {
-    confidence: 'confirmed',
-    basis: 'Position title and station (unique plantilla item)',
-  };
+  // Only an explicit plantilla link can prove a service record belongs to this
+  // exact item. Title/station matching is intentionally disabled: older records
+  // did not carry plantilla IDs, so guessing produced inaccurate history.
+  if (record.plantilla_id === null || record.plantilla_id === undefined) return null;
+  if (String(record.plantilla_id) !== String(position.plantilla_id)) return null;
+  return { confidence: 'confirmed', basis: 'Plantilla item recorded on the service record' };
 }
 
 // A plantilla item reached by title alone is still ambiguous when another item
@@ -308,13 +348,19 @@ function titleUnitKey(position) {
   return `${position.titleInfo.key}|${position.organizationalUnitId ?? 'none'}`;
 }
 
-function buildPositionHistory(position, employeePeriods, occupantsByPlantilla, positionsByPlantilla, occupantsByPersonnel) {
+function buildPositionHistory(
+  position,
+  employeePeriods,
+  occupantsByPlantilla,
+  positionsByPlantilla,
+  occupantsByPersonnel,
+  manualHolderCount = 0,
+) {
   const occupant = occupantsByPlantilla.get(String(position.plantilla_id)) || null;
   const currentPersonnelId = occupant ? String(occupant.personnel_id) : null;
 
   const currentPeriods = [];
   const confirmed = [];
-  const potential = [];
 
   for (const [personnelId, employee] of employeePeriods) {
     const matches = [];
@@ -324,41 +370,22 @@ function buildPositionHistory(position, employeePeriods, occupantsByPlantilla, p
     }
     if (!matches.length) continue;
 
-    // An employee who currently occupies a DIFFERENT item with the same title
-    // in the same unit is almost certainly the holder of that sibling item, not
-    // a previous holder of this one. Listing them would merge two identical
-    // titles into one history, which the records cannot justify.
-    const heldItem = occupantsByPersonnel.get(personnelId);
-    if (heldItem !== undefined && String(heldItem) !== String(position.plantilla_id)) {
-      const sibling = positionsByPlantilla.get(String(heldItem));
-      if (sibling && sibling.unitKey === position.unitKey) continue;
-    }
-
     if (personnelId === currentPersonnelId) {
-      // The current occupant is confirmed by the plantilla assignment itself;
-      // station matching is only used to locate the appointment's start date.
-      const currentMatches = employee.periods.filter(
-        (period) =>
-          (period.record.plantilla_id !== null &&
-            period.record.plantilla_id !== undefined &&
-            String(period.record.plantilla_id) === String(position.plantilla_id)) ||
-          titlesAlign(period.record.titleInfo, position.titleInfo),
-      );
-      currentPeriods.push(...(currentMatches.length ? currentMatches : matches));
+      currentPeriods.push(...matches);
       continue;
     }
 
-    const confirmedMatches = matches.filter((match) => match.confidence === 'confirmed');
-    const basis = confirmedMatches[0]?.basis || matches[0]?.basis || null;
-    const entry = buildHolder({
-      personnelId,
-      isCurrent: false,
-      confidence: confirmedMatches.length ? 'confirmed' : 'potential',
-      matchBasis: basis,
-      periods: matches,
-    });
-    if (entry.confidence === 'confirmed') confirmed.push(entry);
-    else potential.push(entry);
+    // Each stint is a separate appointment on this item.
+    for (const stint of groupStints(matches)) {
+      const entry = buildHolderFromStint({
+        personnelId,
+        isCurrent: false,
+        confidence: 'confirmed',
+        matchBasis: stint[0]?.basis || 'Plantilla item recorded on the service record',
+        stint,
+      });
+      confirmed.push(entry);
+    }
   }
 
   const currentHolder = currentPeriods.length
@@ -392,66 +419,34 @@ function buildPositionHistory(position, employeePeriods, occupantsByPlantilla, p
 
   if (currentHolder) currentHolder.employeeName = occupant?.full_name || currentHolder.employeeName;
 
-  // ── SUCCESSION ORDER ──
-  // One plantilla item has one occupant at a time, so a service record whose
-  // stint overlaps the current holder's recorded tenure cannot describe this
-  // item's succession — it belongs to a sibling item that carries the same
-  // designation and station. Such a match is downgraded to potential instead of
-  // being counted as a holder. Records with no end date count as overlapping
-  // when the current holder's start is known, because two open appointments
-  // cannot share one item.
-  const currentStart = dayNumber(currentHolder?.inclusiveFrom);
-  const chronologicalPrevious = [];
-  const chronologicalPotential = [];
-  const conflicting = [];
+  const chronologicalPrevious = confirmed
+    .filter((entry) => entry.personnelId !== currentHolder?.personnelId)
+    .sort((a, b) => {
+      const left = dateOnly(a.inclusiveFrom) || '';
+      const right = dateOnly(b.inclusiveFrom) || '';
+      if (left === right) {
+        return String(a.employeeName || '').localeCompare(String(b.employeeName || ''));
+      }
+      if (!left) return 1;
+      if (!right) return -1;
+      return right.localeCompare(left);
+    });
 
-  for (const entry of [...confirmed, ...potential]) {
-    const end = dayNumber(entry.separationDate) ?? dayNumber(entry.inclusiveTo);
-    const overlapsCurrent =
-      currentHolder && currentStart !== null && (end === null || end >= currentStart);
-
-    if (overlapsCurrent) {
-      // Not part of this item's succession: the occupant recorded by the
-      // plantilla assignment already held the item during those dates.
-      entry.confidence = 'potential';
-      entry.matchBasis =
-        'Designation and station match, but the recorded dates overlap the current holder';
-      conflicting.push(entry);
-      continue;
-    }
-
-    if (entry.confidence === 'confirmed') chronologicalPrevious.push(entry);
-    else chronologicalPotential.push(entry);
-  }
-
-  // Most recent appointment first; entries without a recorded start sink to
-  // the end so a missing date never outranks a real one.
-  const byRecency = (a, b) => {
-    const left = dateOnly(a.inclusiveFrom) || '';
-    const right = dateOnly(b.inclusiveFrom) || '';
-    if (left === right) {
-      return String(a.employeeName || '').localeCompare(String(b.employeeName || ''));
-    }
-    if (!left) return 1;
-    if (!right) return -1;
-    return right.localeCompare(left);
-  };
-  chronologicalPrevious.sort(byRecency);
-  chronologicalPotential.sort(byRecency);
-
-  // Only holders the records can place on this exact item are counted. A
-  // designation + station match stays a potential holder: the same record can
-  // match several items that share a title, and counting it on each of them
-  // would report one person as the previous holder of dozens of positions.
+  const detectedPreviousCount = chronologicalPrevious.length;
   return {
     currentHolder,
     previousHolders: chronologicalPrevious,
-    potentialHolders: chronologicalPotential,
-    conflictingHolders: conflicting,
-    previousCount: chronologicalPrevious.length,
-    potentialCount: chronologicalPotential.length,
-    conflictingCount: conflicting.length,
-    hasHistory: chronologicalPrevious.length > 0,
+    potentialHolders: [],
+    conflictingHolders: [],
+    previousCount: detectedPreviousCount + manualHolderCount,
+    detectedPreviousCount,
+    manualCount: manualHolderCount,
+    potentialCount: 0,
+    conflictingCount: 0,
+    hasHistory:
+      Boolean(currentHolder) ||
+      detectedPreviousCount > 0 ||
+      manualHolderCount > 0,
   };
 }
 
@@ -488,13 +483,6 @@ async function loadDataset() {
   // the plantilla listing and the dashboard's overview show).
   for (const position of positions) {
     position.unitKey = titleUnitKey(position);
-  }
-  const titleUnitCounts = new Map();
-  for (const position of positions) {
-    titleUnitCounts.set(position.unitKey, (titleUnitCounts.get(position.unitKey) || 0) + 1);
-  }
-  for (const position of positions) {
-    position.titleUnitCount = titleUnitCounts.get(position.unitKey) || 1;
   }
 
   // Only a non-archived, non-trashed, non-deleted employee can occupy an item.
@@ -564,11 +552,12 @@ function serializeListing(position, history) {
   };
 }
 
-function holderNames(history) {
+function holderNames(history, manualHolders = []) {
   return [
     history.currentHolder?.employeeName,
     ...history.previousHolders.map((holder) => holder.employeeName),
     ...history.potentialHolders.map((holder) => holder.employeeName),
+    ...manualHolders.map((holder) => holder.holder_name),
   ].filter(Boolean);
 }
 
@@ -579,30 +568,211 @@ function matchesQuery(value, query) {
   return needle.split(/\s+/).every((token) => haystack.includes(token));
 }
 
+// ── DIRECT PLANTILLA EDIT ───────────────────────────────────────────────────
+
+// Only these existing plantilla_information columns are writable. The map is
+// the whitelist for the dynamic UPDATE: no request key ever becomes SQL.
+const POSITION_EDIT_COLUMNS = {
+  itemNumber: 'item_number',
+  plantillaYear: 'plantilla_year',
+  positionId: 'position_id',
+  salaryGrade: 'salary_grade',
+  ppaAttributionId: 'ppa_attribution_id',
+  operatingUnitId: 'operating_unit_id',
+  areaId: 'area_id',
+  areaTypeId: 'area_type_id',
+  placeAssignmentId: 'place_assignment_id',
+  positionLevelId: 'position_level_id',
+  organizationalUnitId: 'organizational_unit_id',
+};
+
+const POSITION_EDIT_LABELS = {
+  item_number: 'Plantilla item number',
+  plantilla_year: 'Plantilla year',
+  position_id: 'Position title',
+  salary_grade: 'Salary grade',
+  ppa_attribution_id: 'P/P/A attribution',
+  operating_unit_id: 'Operating unit',
+  area_id: 'Area code',
+  area_type_id: 'Area type',
+  place_assignment_id: 'Place of assignment',
+  position_level_id: 'Position level',
+  organizational_unit_id: 'Organizational unit',
+};
+
+const POSITION_FK_CHECKS = {
+  position_id: { table: 'positions', column: 'position_id', label: 'position title' },
+  ppa_attribution_id: { table: 'ppa_attribution', column: 'ppa_attribution_id', label: 'P/P/A attribution' },
+  operating_unit_id: { table: 'operating_unit', column: 'operating_unit_id', label: 'operating unit' },
+  area_id: { table: 'area_code', column: 'area_id', label: 'area code' },
+  area_type_id: { table: 'area_type_code', column: 'area_type_id', label: 'area type' },
+  place_assignment_id: { table: 'place_assignment', column: 'place_assignment_id', label: 'place of assignment' },
+  position_level_id: { table: 'position_level', column: 'position_level_id', label: 'position level' },
+  organizational_unit_id: { table: 'organizational_units', column: 'id', label: 'organizational unit' },
+};
+
+const nullableNumber = (value) =>
+  value === null || value === undefined || value === '' ? null : Number(value);
+
+async function loadPositionEditRow(plantillaId) {
+  const [rows] = await pool.query(POSITION_EDIT_SQL, [plantillaId]);
+  return rows[0] || null;
+}
+
+function positionOptions(rows, valueKey, label) {
+  return rows.map((row) => ({ value: row[valueKey], label: label(row) }));
+}
+
+async function loadPositionOptions() {
+  const [
+    [positions],
+    [operatingUnits],
+    [placeAssignments],
+    [areaCodes],
+    [areaTypes],
+    [positionLevels],
+    [ppaAttributions],
+    [organizationalUnits],
+  ] = await Promise.all([
+    pool.query('SELECT position_id, position_code, position_title FROM positions ORDER BY position_title, position_code'),
+    pool.query('SELECT operating_unit_id, operating_unit_initial, operating_unit_name FROM operating_unit ORDER BY operating_unit_name'),
+    pool.query('SELECT place_assignment_id, place_name FROM place_assignment ORDER BY place_name'),
+    pool.query('SELECT area_id, area_code_number, area_name FROM area_code ORDER BY area_code_number, area_name'),
+    pool.query('SELECT area_type_id, area_initial, area_type_name FROM area_type_code ORDER BY area_initial, area_type_name'),
+    pool.query('SELECT position_level_id, position_level_initial, position_level_name FROM position_level ORDER BY position_level_initial, position_level_name'),
+    pool.query('SELECT ppa_attribution_id, attribute_value FROM ppa_attribution ORDER BY attribute_value'),
+    pool.query('SELECT id, unit_code, unit_name FROM organizational_units ORDER BY unit_code, unit_name'),
+  ]);
+
+  return {
+    positions: positionOptions(positions, 'position_id', (row) =>
+      `${row.position_code} — ${row.position_title}`),
+    operatingUnits: positionOptions(operatingUnits, 'operating_unit_id', (row) =>
+      `${row.operating_unit_initial} — ${row.operating_unit_name}`),
+    placeAssignments: positionOptions(placeAssignments, 'place_assignment_id', (row) =>
+      row.place_name),
+    areaCodes: positionOptions(areaCodes, 'area_id', (row) =>
+      `${row.area_code_number} — ${row.area_name}`),
+    areaTypes: positionOptions(areaTypes, 'area_type_id', (row) =>
+      `${row.area_initial} — ${row.area_type_name}`),
+    positionLevels: positionOptions(positionLevels, 'position_level_id', (row) =>
+      `${row.position_level_initial} — ${row.position_level_name}`),
+    ppaAttributions: positionOptions(ppaAttributions, 'ppa_attribution_id', (row) =>
+      row.attribute_value),
+    organizationalUnits: positionOptions(organizationalUnits, 'id', (row) =>
+      `${row.unit_code} — ${row.unit_name}`),
+  };
+}
+
+function serializePositionForEdit(row, occupant) {
+  return {
+    plantillaId: row.plantilla_id,
+    itemNumber: row.item_number || '',
+    plantillaNumber: formatPlantillaNumber(row),
+    plantillaYear: nullableNumber(row.plantilla_year),
+    positionId: Number(row.position_id),
+    positionCode: row.position_code,
+    positionTitle: row.position_title,
+    salaryGrade: nullableNumber(row.salary_grade),
+    ppaAttributionId: nullableNumber(row.ppa_attribution_id),
+    ppaAttribution: row.ppa_name || null,
+    operatingUnitId: nullableNumber(row.operating_unit_id),
+    operatingUnit: row.operating_unit_name || null,
+    areaId: nullableNumber(row.area_id),
+    areaCode: nullableNumber(row.area_code_number),
+    areaName: row.area_name || null,
+    areaTypeId: nullableNumber(row.area_type_id),
+    areaTypeCode: row.area_initial || null,
+    areaTypeName: row.area_type_name || null,
+    placeAssignmentId: nullableNumber(row.place_assignment_id),
+    placeName: row.place_name || null,
+    positionLevelId: nullableNumber(row.position_level_id),
+    positionLevelName: row.position_level_name || null,
+    organizationalUnitId: nullableNumber(row.organizational_unit_id),
+    organizationalUnit: row.unit_name || null,
+    currentEmployee: occupant
+      ? {
+          personnelId: occupant.personnel_id,
+          fullName: occupant.full_name,
+          employmentStatus: occupant.employment_status_name || null,
+        }
+      : null,
+    positionStatus: occupant ? 'Occupied' : 'Vacant',
+  };
+}
+
+function positionEditPayload(req) {
+  const body = req.body || {};
+  const payload = {};
+  for (const [key, column] of Object.entries(POSITION_EDIT_COLUMNS)) {
+    if (!Object.prototype.hasOwnProperty.call(body, key)) continue;
+    const raw = body[key];
+    if (raw === '' || raw === null || raw === undefined) {
+      payload[column] = null;
+      continue;
+    }
+    payload[column] = key === 'itemNumber' ? String(raw).trim() : Number(raw);
+  }
+  return payload;
+}
+
+async function invalidPositionForeignKey(connection, payload) {
+  for (const [column, check] of Object.entries(POSITION_FK_CHECKS)) {
+    if (!Object.prototype.hasOwnProperty.call(payload, column) || payload[column] === null) continue;
+    const [rows] = await connection.query(
+      `SELECT 1 FROM ${check.table} WHERE ${check.column} = ? LIMIT 1`,
+      [payload[column]],
+    );
+    if (!rows.length) return check.label;
+  }
+  return null;
+}
+
+// The schema has UNIQUE(position_id, item_number, plantilla_year). Editing any
+// part of that tuple must not silently collide with another plantilla row.
+async function duplicatePlantillaItem(connection, plantillaId, before, payload) {
+  const next = { ...before, ...payload };
+  const [rows] = await connection.query(
+    `SELECT plantilla_id FROM plantilla_information
+      WHERE position_id = ? AND item_number <=> ? AND plantilla_year <=> ?
+        AND plantilla_id <> ?
+      LIMIT 1`,
+    [next.position_id, next.item_number, next.plantilla_year, plantillaId],
+  );
+  return rows.length > 0;
+}
+
 // ── HANDLERS ────────────────────────────────────────────────────────────────
 
 exports.POSITION_HISTORY_LIMITATION = POSITION_HISTORY_LIMITATION;
 
 exports.getPositionHistoryList = async (req, res) => {
   try {
-    const {
-      positions,
-      occupantsByPlantilla,
-      occupantsByPersonnel,
-      positionsByPlantilla,
-      employeePeriods,
-    } = await loadDataset();
+    const filters = req.validatedQuery || req.query;
+    const [
+      {
+        positions,
+        occupantsByPlantilla,
+        occupantsByPersonnel,
+        positionsByPlantilla,
+        employeePeriods,
+      },
+      manualByPlantilla,
+    ] = await Promise.all([loadDataset(), loadAllManualHolders()]);
 
     const histories = new Map();
     for (const position of positions) {
+      const key = String(position.plantillaId);
+      const manualCount = (manualByPlantilla.get(key) || []).length;
       histories.set(
-        String(position.plantillaId),
+        key,
         buildPositionHistory(
           position,
           employeePeriods,
           occupantsByPlantilla,
           positionsByPlantilla,
           occupantsByPersonnel,
+          manualCount,
         ),
       );
     }
@@ -638,7 +808,7 @@ exports.getPositionHistoryList = async (req, res) => {
       operatingUnit,
       employmentStatus,
       occupancy,
-    } = req.query;
+    } = filters;
     const itemNeedle = normalizeItemNumber(item);
     const searchText = String(search ?? '').trim();
     // Item numbers are compared without punctuation/spacing; titles and names
@@ -647,14 +817,18 @@ exports.getPositionHistoryList = async (req, res) => {
 
     const filtered = positions.filter((position) => {
       const history = histories.get(String(position.plantillaId));
+      const manualHolders = manualByPlantilla.get(String(position.plantillaId)) || [];
 
       // One search box covers the three old fields: position title, plantilla
-      // item number, or the name of any current/previous holder.
+      // item number, or the name of any current/previous/manual holder.
       if (searchText) {
         const titleHit = matchesQuery(position.positionTitle, searchText);
-        const itemHit = searchItemNeedle
-          && normalizeItemNumber(position.itemNumber).includes(searchItemNeedle);
-        const nameHit = holderNames(history).some((name) => matchesQuery(name, searchText));
+        const itemHit =
+          searchItemNeedle &&
+          normalizeItemNumber(position.itemNumber).includes(searchItemNeedle);
+        const nameHit = holderNames(history, manualHolders).some((name) =>
+          matchesQuery(name, searchText),
+        );
         if (!titleHit && !itemHit && !nameHit) return false;
       }
 
@@ -670,7 +844,7 @@ exports.getPositionHistoryList = async (req, res) => {
       if (occupancy === 'vacant' && history.currentHolder) return false;
 
       if (employee) {
-        const names = holderNames(history);
+        const names = holderNames(history, manualHolders);
         if (!names.some((name) => matchesQuery(name, employee))) return false;
       }
 
@@ -724,12 +898,16 @@ exports.getPositionHistoryDetail = async (req, res) => {
       return res.status(404).json({ error: 'Plantilla position not found.' });
     }
 
+    const manualHolders = (await loadManualHolders(plantillaId)).map(
+      serializeManualHolder
+    );
     const history = buildPositionHistory(
       position,
       employeePeriods,
       occupantsByPlantilla,
       positionsByPlantilla,
       occupantsByPersonnel,
+      manualHolders.length,
     );
 
     const detectedHolders = [
@@ -747,48 +925,21 @@ exports.getPositionHistoryDetail = async (req, res) => {
 
     // Manual records are additional previous holders only. They are appended
     // after the detected ones and can never become the current holder.
-    const manualHolders = (await loadManualHolders(plantillaId)).map(
-      serializeManualHolder
-    );
     const holders = [...detectedHolders, ...manualHolders];
 
     const occupant = occupantsByPlantilla.get(String(plantillaId)) || null;
 
     const notes = [];
-    if ((position.titleUnitCount || 1) > 1) {
-      notes.push(
-        'More than one plantilla item in this unit carries this position title, so service records ' +
-          'that only match by title and station are listed as potential holders.',
-      );
-    }
-    if (history.potentialCount > 0) {
-      notes.push(
-        `${history.potentialCount} potential holder${history.potentialCount === 1 ? '' : 's'} ` +
-          'could not be confirmed as the occupant of this exact item with the records on file.',
-      );
-    }
-    if (history.conflictingCount > 0) {
-      const names = history.conflictingHolders
-        .map((holder) => holder.employeeName)
-        .filter(Boolean);
-      const who = names.length ? names.join(', ') : 'A matching record';
-      notes.push(
-        `${who}${names.length === 1 ? ' has' : ' have'} service records that overlap the current ` +
-          `holder's recorded dates, so ${names.length === 1 ? 'it is' : 'they are'} not counted as ` +
-          'a previous holder.',
-      );
-    }
     if (manualHolders.length > 0) {
       notes.push(
         `${manualHolders.length} previous holder${manualHolders.length === 1 ? '' : 's'} ` +
-          'were entered manually because no employee record exists for them. They are never ' +
-          'used to determine the current holder.',
+          'were entered manually. They are not used to determine the current holder.',
       );
     }
     if (!history.previousCount) {
       notes.push(
-        'No earlier holder could be established from the service records on file. Service records ' +
-          'only exist for employees whose appointment history has been recorded.',
+        'No earlier holder is recorded for this plantilla item. Automatic history only uses service ' +
+          'records explicitly linked to this item; older records can be added manually.',
       );
     }
 
@@ -810,9 +961,7 @@ exports.getPositionHistoryDetail = async (req, res) => {
             }
           : null,
         positionStatus: occupant ? 'Occupied' : 'Vacant',
-        assignmentStatus: occupant
-          ? history.currentHolder?.employmentStatus || 'Assigned'
-          : 'Unassigned',
+        assignmentStatus: occupant ? history.currentHolder?.employmentStatus || null : null,
         dateAssigned: history.currentHolder?.inclusiveFrom || null,
       },
       holders,
@@ -820,8 +969,7 @@ exports.getPositionHistoryDetail = async (req, res) => {
         totalHolders:
           (history.currentHolder ? 1 : 0) +
           history.previousCount +
-          history.potentialCount +
-          manualHolders.length,
+          history.potentialCount,
         currentHolders: history.currentHolder ? 1 : 0,
         previousHolders: history.previousCount,
         potentialHolders: history.potentialCount,
@@ -839,6 +987,112 @@ exports.getPositionHistoryDetail = async (req, res) => {
   }
 };
 
+exports.getPositionForEdit = async (req, res) => {
+  const plantillaId = Number(req.params.plantillaId);
+  try {
+    const [row, [occupants], options] = await Promise.all([
+      loadPositionEditRow(plantillaId),
+      pool.query(POSITION_OCCUPANT_SQL, [plantillaId]),
+      loadPositionOptions(),
+    ]);
+
+    if (!row) {
+      return res.status(404).json({ error: 'Plantilla position not found.' });
+    }
+
+    res.json({
+      position: serializePositionForEdit(row, occupants[0]),
+      options,
+    });
+  } catch (err) {
+    log.error('get_position_for_edit_failed', {
+      plantillaId,
+      error: formatError(err),
+    });
+    res.status(500).json({ error: 'Could not load this position for editing. Please try again.' });
+  }
+};
+
+exports.updatePosition = async (req, res) => {
+  const plantillaId = Number(req.params.plantillaId);
+  const payload = positionEditPayload(req);
+  const columns = Object.keys(payload);
+
+  if (!columns.length) {
+    return res.status(400).json({ error: 'No position fields were provided.' });
+  }
+  if (payload.position_id === null) {
+    return res.status(400).json({
+      error: 'Choose a valid position title.',
+      fields: { positionId: 'Choose a valid position title.' },
+    });
+  }
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [beforeRows] = await connection.query(
+      'SELECT * FROM plantilla_information WHERE plantilla_id = ?',
+      [plantillaId],
+    );
+    if (!beforeRows.length) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Plantilla position not found.' });
+    }
+
+    const badForeignKey = await invalidPositionForeignKey(connection, payload);
+    if (badForeignKey) {
+      await connection.rollback();
+      const message = `Choose a valid ${badForeignKey}.`;
+      return res.status(400).json({ error: message });
+    }
+    if (await duplicatePlantillaItem(connection, plantillaId, beforeRows[0], payload)) {
+      await connection.rollback();
+      return res.status(409).json({
+        error: 'A plantilla item with this position, item number, and year already exists.',
+      });
+    }
+
+    const before = beforeRows[0];
+    const changed = columns.filter(
+      (column) => String(before[column] ?? '') !== String(payload[column] ?? ''),
+    );
+    // The SELECT above already proved the row exists. affectedRows is 0 when a
+    // save sends identical values, which must still answer 200, not 404.
+    await connection.query(
+      `UPDATE plantilla_information
+          SET ${columns.map((column) => `${column} = ?`).join(', ')}
+        WHERE plantilla_id = ?`,
+      [...columns.map((column) => payload[column]), plantillaId],
+    );
+    await connection.commit();
+
+    const [[row], [occupants]] = await Promise.all([
+      loadPositionEditRow(plantillaId),
+      pool.query(POSITION_OCCUPANT_SQL, [plantillaId]),
+    ]);
+    const position = serializePositionForEdit(row, occupants[0]);
+
+    await logSystemEvent({
+      action: 'updated position',
+      description: `Plantilla item ${position.plantillaNumber}: ${
+        changed.length
+          ? changed.map((column) => POSITION_EDIT_LABELS[column] || column).join(', ')
+          : 'no field changes'
+      }`,
+      actor: resolveAuditActor(req.user),
+    });
+
+    res.json({ message: 'Position updated successfully.', position });
+  } catch (err) {
+    await connection.rollback().catch(() => {});
+    log.error('update_position_failed', { plantillaId, error: formatError(err) });
+    res.status(500).json({ error: 'Could not save this position. Please try again.' });
+  } finally {
+    connection.release();
+  }
+};
+
 // ── MANUALLY ENTERED PREVIOUS HOLDERS ───────────────────────────────────────
 //
 // These rows are stored separately from personnel/service_record on purpose.
@@ -846,17 +1100,50 @@ exports.getPositionHistoryDetail = async (req, res) => {
 // they are never used to decide who currently occupies the plantilla item.
 
 async function loadManualHolders(plantillaId) {
-  const [rows] = await pool.query(
-    `SELECT manual_holder_id, plantilla_id, holder_name, position_title,
-            plantilla_item_number, position_id, office_assignment,
-            appointment_period, start_date, end_date, remarks, created_by,
-            created_at, updated_at
-       FROM position_history_manual
+  const sql =
+    `SELECT * FROM position_history_manual
       WHERE plantilla_id = ? AND deleted_at IS NULL
-      ORDER BY COALESCE(end_date, start_date) DESC, manual_holder_id DESC`,
-    [plantillaId]
+      ORDER BY COALESCE(end_date, start_date) DESC, manual_holder_id DESC`;
+  try {
+    const [rows] = await pool.query(sql, [plantillaId]);
+    return rows;
+  } catch (err) {
+    if (err?.code !== 'ER_BAD_FIELD_ERROR') throw err;
+    const [rows] = await pool.query(
+      `SELECT manual_holder_id, plantilla_id, holder_name, position_title,
+              plantilla_item_number, position_id, office_assignment, appointment_period,
+              start_date, end_date, remarks, created_by, created_at, updated_at
+         FROM position_history_manual
+        WHERE plantilla_id = ? AND deleted_at IS NULL
+        ORDER BY COALESCE(end_date, start_date) DESC, manual_holder_id DESC`,
+      [plantillaId]
+    );
+    return rows;
+  }
+}
+
+async function loadAllManualHolders() {
+  const [rows] = await pool.query(
+    `SELECT manual_holder_id, plantilla_id, holder_name
+       FROM position_history_manual
+      WHERE deleted_at IS NULL`
   );
-  return rows;
+  const byPlantilla = new Map();
+  for (const row of rows) {
+    const key = String(row.plantilla_id);
+    if (!byPlantilla.has(key)) byPlantilla.set(key, []);
+    byPlantilla.get(key).push(row);
+  }
+  return byPlantilla;
+}
+
+function buildManualHolderName({ firstName, middleName, lastName, suffixName }) {
+  const first = String(firstName || '').trim();
+  const middle = String(middleName || '').trim();
+  const last = String(lastName || '').trim();
+  const suffix = String(suffixName || '').trim();
+  const base = [first, middle, last].filter(Boolean).join(' ');
+  return suffix ? `${base}, ${suffix}` : base;
 }
 
 function serializeManualHolder(row) {
@@ -866,6 +1153,10 @@ function serializeManualHolder(row) {
     manualHolderId: row.manual_holder_id,
     plantillaId: row.plantilla_id,
     employeeName: row.holder_name,
+    firstName: row.first_name || null,
+    middleName: row.middle_name || null,
+    lastName: row.last_name || null,
+    suffixName: row.suffix_name || null,
     personnelId: null,
     employeeId: null,
     isCurrent: false,
@@ -878,16 +1169,14 @@ function serializeManualHolder(row) {
     plantillaItemNumber: row.plantilla_item_number || null,
     positionId: row.position_id || null,
     officeAssignment: row.office_assignment || null,
-    appointmentPeriod: row.appointment_period || null,
     employmentStatus: null,
-    appointmentType: row.appointment_period || null,
+    appointmentType: null,
     inclusiveFrom: startDate,
     inclusiveTo: endDate,
     separationDate: endDate,
     separationCause: null,
     isOngoing: !endDate,
     salary: null,
-    remarks: row.remarks || null,
     createdBy: row.created_by || null,
     periods: [],
   };
@@ -914,16 +1203,19 @@ function periodsOverlap(leftStart, leftEnd, rightStart, rightEnd) {
 function manualPayload(req) {
   const b = req.body || {};
   const text = (key) => (b[key] === undefined || b[key] === null ? null : String(b[key]).trim() || null);
+  const firstName = text('firstName');
+  const middleName = text('middleName');
+  const lastName = text('lastName');
+  const suffixName = text('suffixName');
+  const holderName = text('holderName') || buildManualHolderName({ firstName, middleName, lastName, suffixName });
   return {
-    holderName: text('holderName'),
-    positionTitle: text('positionTitle'),
-    plantillaItemNumber: text('plantillaItemNumber'),
-    positionId: text('positionId'),
-    officeAssignment: text('officeAssignment'),
-    appointmentPeriod: text('appointmentPeriod'),
+    holderName,
+    firstName,
+    middleName,
+    lastName,
+    suffixName,
     startDate: text('startDate'),
     endDate: text('endDate'),
-    remarks: text('remarks'),
   };
 }
 
@@ -992,14 +1284,15 @@ exports.createManualHolder = async (req, res) => {
 
   const connection = await pool.getConnection();
   try {
-    const [positions] = await connection.query(
-      'SELECT plantilla_id FROM plantilla_information WHERE plantilla_id = ?',
-      [plantillaId]
-    );
-    if (!positions.length) {
-      return res.status(404).json({ error: 'Plantilla position not found.' });
-    }
-    await connection.beginTransaction();
+    const [positionRows] = await connection.query(
+    'SELECT pl.plantilla_id, pos.position_title, pl.item_number AS plantilla_item_number, opu.operating_unit_name AS office_assignment FROM plantilla_information pl JOIN positions pos ON pos.position_id = pl.position_id LEFT JOIN operating_unit opu ON opu.operating_unit_id = pl.operating_unit_id WHERE pl.plantilla_id = ?',
+    [plantillaId]
+  );
+  if (!positionRows.length) {
+    return res.status(404).json({ error: 'Plantilla position not found.' });
+  }
+  const position = positionRows[0];
+  await connection.beginTransaction();
     if (await dateRangeConflict(connection, plantillaId, payload)) {
       await connection.rollback();
       return res.status(409).json({
@@ -1009,22 +1302,24 @@ exports.createManualHolder = async (req, res) => {
 
     const [result] = await connection.query(
       `INSERT INTO position_history_manual
-        (plantilla_id, holder_name, position_title, plantilla_item_number,
-         position_id, office_assignment, appointment_period, start_date,
-         end_date, remarks, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (plantilla_id, holder_name, first_name, middle_name, last_name, suffix_name,
+          position_title, plantilla_item_number, position_id, office_assignment,
+          start_date, end_date, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         plantillaId,
         payload.holderName,
-        payload.positionTitle,
-        payload.plantillaItemNumber,
-        payload.positionId,
-        payload.officeAssignment,
-        payload.appointmentPeriod,
+        payload.firstName,
+        payload.middleName,
+        payload.lastName,
+        payload.suffixName,
+        position.position_title,
+        position.plantilla_item_number,
+        String(position.plantilla_id),
+        position.office_assignment,
         payload.startDate,
         payload.endDate,
-        payload.remarks,
-        resolveAuditActor(req.user),
+         resolveAuditActor(req.user),
       ]
     );
     await connection.commit();
@@ -1077,23 +1372,35 @@ exports.updateManualHolder = async (req, res) => {
       });
     }
 
+    const [positionRows] = await connection.query(
+      'SELECT pl.plantilla_id, pos.position_title, pl.item_number AS plantilla_item_number, opu.operating_unit_name AS office_assignment FROM plantilla_information pl JOIN positions pos ON pos.position_id = pl.position_id LEFT JOIN operating_unit opu ON opu.operating_unit_id = pl.operating_unit_id WHERE pl.plantilla_id = ?',
+      [plantillaId]
+    );
+    const position = positionRows[0];
+    if (!position) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Plantilla position not found.' });
+    }
+
     await connection.query(
       `UPDATE position_history_manual
-          SET holder_name = ?, position_title = ?, plantilla_item_number = ?,
-              position_id = ?, office_assignment = ?, appointment_period = ?,
-              start_date = ?, end_date = ?, remarks = ?
+          SET holder_name = ?, first_name = ?, middle_name = ?, last_name = ?, suffix_name = ?,
+              position_title = ?, plantilla_item_number = ?, position_id = ?, office_assignment = ?,
+              start_date = ?, end_date = ?
         WHERE manual_holder_id = ? AND plantilla_id = ? AND deleted_at IS NULL`,
       [
         payload.holderName,
-        payload.positionTitle,
-        payload.plantillaItemNumber,
-        payload.positionId,
-        payload.officeAssignment,
-        payload.appointmentPeriod,
+        payload.firstName,
+        payload.middleName,
+        payload.lastName,
+        payload.suffixName,
+        position.position_title,
+        position.plantilla_item_number,
+        String(position.plantilla_id),
+        position.office_assignment,
         payload.startDate,
         payload.endDate,
-        payload.remarks,
-        manualId,
+         manualId,
         plantillaId,
       ]
     );

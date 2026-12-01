@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+<<<<<<< HEAD
 import { CalendarDays, ChevronDown, ChevronRight, Download, FileSignature, FileSpreadsheet, FileText, Search, X } from "lucide-react";
+=======
+import { CalendarDays, ChevronDown, ChevronRight, Download, FileSignature, FileSpreadsheet, FileText, KeyRound, X } from "lucide-react";
+>>>>>>> 9f6c1d1cb42149966279220b16e4f08465ca5877
 
+import SearchBar from "./SearchBar";
 import {
   filterEmployees,
   selectionSummary,
@@ -864,16 +869,12 @@ export default function ExportPreviewModal({
                   <span className="export-employee-count">{summary.label}</span>
                 </div>
 
-                <div className="export-employee-search">
-                  <Search size={14} />
-                  <input
-                    type="text"
-                    value={employeeSearch}
-                    onChange={(event) => setEmployeeSearch(event.target.value)}
-                    placeholder="Search employees by name or item no..."
-                    aria-label="Search employees by name or item number"
-                  />
-                </div>
+                <SearchBar
+                  value={employeeSearch}
+                  onChange={(event) => setEmployeeSearch(event.target.value)}
+                  placeholder="Search employees by name or item no..."
+                  ariaLabel="Search employees by name or item number"
+                />
 
                 <label className="export-employee-selectall">
                   <span className="employee-checkbox-wrap">
@@ -1013,6 +1014,7 @@ export default function ExportPreviewModal({
           </button>
         </div>
 
+<<<<<<< HEAD
         {/* CONFIRMATION — one HRIS Security Passcode check for the whole batch. */}
         <ServiceRecordAuthDialog
           open={Boolean(pendingChange)}
@@ -1022,6 +1024,86 @@ export default function ExportPreviewModal({
           onVerified={handleConfirmedChange}
           onCancel={handleCancelChange}
         />
+=======
+        {/* CONFIRMATION — apply the entire edited batch after one password
+            check. */}
+
+        {pendingChange && (
+          <div className="export-confirm-overlay">
+            <div
+              className="export-confirm"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Confirm saved changes"
+            >
+              <h3 className="export-confirm-title">Confirm saved changes</h3>
+
+              <p className="export-confirm-text">
+                {pendingChange.length} field
+                {pendingChange.length === 1 ? "" : "s"} will be saved. Review
+                the changes and enter your account password to apply them.
+              </p>
+
+              <ul className="export-confirm-changes">
+                {pendingChange.map((change) => (
+                  <li key={change.key}>
+                    <strong>{change.label}</strong>: {change.before || "—"} to{" "}
+                    {change.after || "—"}
+                  </li>
+                ))}
+              </ul>
+
+              <form
+                className="export-confirm-field"
+                onSubmit={(event) => event.preventDefault()}
+              >
+                <label htmlFor="export-confirm-password">Account password</label>
+                <input
+                  id="export-confirm-password"
+                  type="password"
+                  autoFocus
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setConfirmError("");
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      handleConfirmChange();
+                    }
+                  }}
+                />
+              </form>
+
+              {confirmError && (
+                <p className="export-confirm-error">{confirmError}</p>
+              )}
+
+              <div className="export-confirm-actions">
+                <button
+                  type="button"
+                  className="coe-btn coe-btn-ghost"
+                  onClick={handleCancelChange}
+                  disabled={confirming}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  className="coe-btn coe-btn-primary"
+                  onClick={handleConfirmChange}
+                  disabled={confirming || !password}
+                >
+                  <KeyRound size={14} />
+                  {confirming ? "Checking..." : "Confirm"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+>>>>>>> 9f6c1d1cb42149966279220b16e4f08465ca5877
       </div>
     </div>
   );

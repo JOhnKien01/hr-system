@@ -1,9 +1,11 @@
-import { BriefcaseBusiness, FileText, Layers, Users } from "lucide-react";
+import { BriefcaseBusiness, FileText, Layers, UserRound, Users } from "lucide-react";
 
 // Compact horizontal summary of the plantilla item the history belongs to.
 // Deliberately omits Date Created and any "Current Holder" badge.
 export default function PositionHistoryOverview({ position }) {
   const occupied = String(position?.occupancy || "").toLowerCase() === "occupied";
+  const currentHolderName =
+    position?.currentEmployee?.fullName || position?.currentHolderName || null;
 
   return (
     <section className="phd-overview" aria-label="Plantilla position overview">
@@ -29,6 +31,17 @@ export default function PositionHistoryOverview({ position }) {
             </span>
             <span>{position.officeAssignment}</span>
           </p>
+          <div className="phd-overview-holder-card">
+            <span className="phd-overview-holder-icon" aria-hidden="true">
+              <UserRound size={16} />
+            </span>
+            <div className="phd-overview-holder-text">
+              <span className="phd-overview-holder-label">Current Holder</span>
+              <span className="phd-overview-holder-name">
+                {currentHolderName || "Vacant"}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 

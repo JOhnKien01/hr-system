@@ -78,6 +78,7 @@ At the start of every task, read this file plus the specific guide for the area 
 - 🔴 **Never create a commit unless the user explicitly asks for it.** "Finish the task", "implement it", "fix it" and "make the changes" are NOT a request to commit. Leave the work in the working tree and report what changed; the user stages and commits (or asks the agent to) when they want it. The same applies to `git add`, `git stash`, `git tag`, branch creation and any history rewrite — wait for an explicit instruction.
 - 🔴 When the user does ask for a commit, use a **Conventional Commits** message: `feat:`, `fix:`, `docs:`, `refactor:`, `perf:`, `test:`, `build:`, `chore:`, `style:`, `revert:` — optionally with a scope, e.g. `fix(leave): ...`. Keep the subject line in the imperative mood, under ~72 characters, and add a body only when it explains *why*. Never commit secrets, credentials or `.env` files, and never include unrelated changes in the same commit.
 - 🟠 Avoid unrelated changes; a change to docs/tooling must not touch application files.
+- 🟠 Branch workflow uses PRs (`backend` and `frontend` branches merged by PR, per git history).
 
 ## Dependency and impact analysis
 

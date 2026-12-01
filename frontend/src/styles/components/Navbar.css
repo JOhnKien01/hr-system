@@ -1027,40 +1027,6 @@
 }
 
 /* ==========================================
-   NAVBAR AUTO-REFRESH
-========================================== */
-
-.navbar .auto-refresh-indicator {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-
-    /* Fixed light tint: the themed green/secondary colours are too dark
-       to read against the banner artwork. */
-    color: rgba(255, 255, 255, 0.85);
-    flex-shrink: 0;
-}
-
-.navbar .auto-refresh-indicator.is-active {
-    color: #ffffff;
-
-    animation: navbar-auto-refresh-rotate
-        0.9s linear infinite;
-}
-
-@keyframes navbar-auto-refresh-rotate {
-    from {
-        transform: rotate(0deg);
-    }
-
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-/* ==========================================
    DROPDOWN ANIMATION
 ========================================== */
 

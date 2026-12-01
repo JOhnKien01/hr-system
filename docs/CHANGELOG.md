@@ -19,6 +19,7 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+<<<<<<< HEAD
 ## 2026-11-25 — Service Record XLSX uses service-record-template.xlsx
 
 - **Module:** frontend — `src/utils/exportServiceRecordXLSX.js`, `tests/serviceRecordPersonalInfo.test.mjs`, `tests/profileXLSX.test.mjs`, `tests/exportPreview.test.mjs`, `tests/xlsxPreview.test.mjs`, `tests/employeeListExport.test.mjs`.
@@ -131,6 +132,292 @@
 - **Module:** frontend — `src/utils/employeeExport.js`, `src/utils/exportEmployeeDataOnlyXLSX.js`, `tests/employeeListExport.test.mjs`.
 - **Summary:** reordered the eight existing Employee Data Only columns to No., Employee Name, Plantilla Item Number, Position Title, Operating Unit, Place of Assignment, Sex, Status. Both the PDF roster and the fixed-width XLSX follow it: the workbook relabels its template header row at build time and writes values in the same order, keeping the template's widths, styles, freeze pane and filter. No fields added or removed.
 - **Checks:** two new tests parse the generated PDF text and XLSX header/data cells; related suites 20/20; full suite 570/571 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+=======
+## 2026-11-30 - Documentation consistency audit and fact corrections
+
+- **Module:** docs + `.opencode/commands/test.md`. No application code changed.
+- **Summary:** verified active documentation against current source and test runs; corrected stale themes/test counts/failures, Electron and passcode-bypass claims, pagination, position-history matching, refresh-bus behavior, route/API paths, CSS import model, scheduler counts, and database-guide drift. Duplicated rules were removed and historical/obsolete plans were flagged rather than executed. Live `information_schema` facts remain marked `[unverified]`.
+- **Checks:** `node docs/check-docs.mjs` after the edits; frontend `npm test` 628/628. Unverified: live DB schema/row counts/triggers and browser behavior.
+
+## 2026-11-30 - Manual previous holders as standalone plantilla-tied records
+
+- **Module:** backend - migrations/migrate_position_history_manual.js, controllers/positionHistoryController.js, middleware/validators.js; frontend - components/position-history/PositionHolderFormModal.jsx, pages/PositionHistoryDetail.jsx, utils/positionHistory.js, utils/positionHistoryAdapter.js, styles/pages/PositionHistoryDetail.css; tests/docs updated.
+- **Cause:** Manual previous-holder form used one full-name field and accepted editable position context, risking poorly structured historical records not clearly tied to the selected plantilla item.
+- **Summary:** Manual holders are standalone historical records (no employee/service-record link). Form now captures First/Middle/Last/Suffix, appointment period, dates, remarks; plantilla position/item/office are read-only and snapshotted server-side from the selected plantilla_id. Added idempotent migration for structured name columns.
+- **API/database changes:** position_history_manual adds nullable first_name, middle_name, last_name, suffix_name; manual-holder POST/PUT now require split names and start date; position-context fields are server-snapshotted.
+- **Checks:** node --check backend/controllers/positionHistoryController.js; frontend focused/manual-holder tests pass; full frontend npm test 628/628. Migration not run here.
+
+
+## 2026-11-30 - Position History uses explicit plantilla links; old holders are manual
+
+- **Module:** backend - controllers/positionHistoryController.js; frontend - pages/PositionHistory.jsx, components/position-history/PositionHistoryOverview.jsx, styles/pages/PositionHistoryDetail.css; docs - BACKEND_GUIDE.md, FRONTEND_GUIDE.md, PROJECT_KNOWLEDGE.md, CHANGELOG.md.
+- **Cause:** Legacy service records often lack a plantilla-item link and old title/station inference produced inaccurate "previous holders". Client confirmed old holders should be recorded manually via Add Previous Position Holder.
+- **Summary:** Automatic history now counts only service records explicitly linked to the plantilla item (service_record.plantilla_id); title/station/potential/conflicting inference removed. Manual position_history_manual rows remain previous-only holders and count in history/search. Detail overview shows "Current Holder" (name or Vacant). Position History list count shows recorded previous holders only.
+- **API/database changes:** none.
+- **Checks:** node --check backend/controllers/positionHistoryController.js; frontend positionHistoryManual 16/16, positionManagement 11/11, plantillaPositionDetail 6/6; full frontend npm test 628/628. Browser not checked.
+
+## 2026-11-29 - Position Management rows open the editor directly
+
+- **Module:** frontend - `pages/PlantillaPositions.jsx`, `styles/pages/PlantillaPositions.css`, `tests/positionManagement.test.mjs`; docs - `FRONTEND_GUIDE.md`, `CHANGELOG.md`.
+- **Cause:** Position Management still showed a View/Edit Actions column, so editing a record needed an extra target and the row itself was not the primary action.
+- **Summary:** Removed the Actions column and made each plantilla row clickable; the row and its position-title button open `/positions/detail/:plantillaId` in view mode. Editing stays on the detail page's existing "Edit position" button. No filters, sort, save path or history drawer changed.
+- **API/database changes:** none.
+- **Checks:** focused `positionManagement` + `plantillaPositionDetail` 17/17; full frontend `npm test`, `npm run build`, `node docs/check-docs.mjs` and `git diff --check` results in the final report. No browser click-through.
+
+## 2026-11-29 - Reusable floating bar for position edit actions
+
+- **Module:** frontend - `components/FloatingActionBar.jsx`, `pages/PlantillaPositionDetail.jsx`, `styles/pages/PlantillaPositionDetail.css`, `tests/plantillaPositionDetail.test.mjs`; docs - `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CHANGELOG.md`.
+- **Cause:** Cancel/Save Changes sat at the end of the long Plantilla Position edit page, so users had to scroll to reach them. The existing `BulkActionBar` already had the right portal/visual treatment but is selection-specific (count, Clear, `actions[]`), so it could not be reused as-is.
+- **Summary:** Added `FloatingActionBar`, a small portal wrapper that renders caller-supplied `children` in the existing `BulkActionBar.css` bottom bar (`open`, `label`). `PlantillaPositionDetail` now puts its unchanged Cancel/Save Changes buttons in that bar while editing, with `.ppd-page--editing` bottom padding so the bar does not cover the last section. No save handler, validation, route or blocker change.
+- **API/database changes:** none.
+- **Checks:** focused `plantillaPositionDetail` 6/6; full frontend `npm test`, `npm run build`, `node docs/check-docs.mjs` and `git diff --check` results in the final report. No browser click-through.
+
+## 2026-11-29 - Password/PIN inputs own a form (console warning fix)
+
+- **Module:** frontend - `components/PinInput.jsx`, `styles/components/SecurityPasscode.css`, `components/SecurityPasscodeScreen.jsx`, `components/ConfirmDialog.jsx`, `components/ArchiveConfirmDialog.jsx`, `components/SecurityPasscodeConfirmDialog.jsx`, `components/TrashCleanupDialog.jsx`, `components/HistoryCleanupDialog.jsx`, `components/ExportPreviewModal.jsx`, `pages/LoginPage.jsx`, `tests/securityPasscodeUnlockForm.test.mjs`, `tests/pinAutoSubmit.test.mjs`; docs - `PROJECT_KNOWLEDGE.md`, `CHANGELOG.md`.
+- **Cause:** Both warnings come from Chrome's password-manager DOM analysis. `[DOM] Password field is not contained in a form` fires once per password input without a form owner (the six PIN boxes, the login password field, the identity prompts and password fields in portal dialogs). After those inputs were wrapped, the same analyser logged `[DOM] Multiple forms should be contained in their own form elements` for the unlock form: its heuristic treats more than three password fields (or three alternating text/password groups) in one `<form>` as several forms, and six PIN boxes exceeded it. It was never a nested-form error, despite the wording.
+- **Summary:** `PinInput` now renders its six boxes as `type="text"` with `inputMode="numeric"` and masks them with `.pin-box--masked { -webkit-text-security: disc; }`; the eye toggle and brief per-digit flash still reveal digits. The unlock screen owns a real `<form onSubmit={handleSubmit}>` with a submit button, closing before the "Forgot Passcode?" recovery form. The login password field, `ConfirmDialog` children (certificate-history password delete), the identity blocks of `ArchiveConfirmDialog`, `SecurityPasscodeConfirmDialog`, `TrashCleanupDialog`, `HistoryCleanupDialog` and `ExportPreviewModal`'s password field are wrapped in `<form onSubmit={(e) => e.preventDefault()}>`, so Enter still reaches each dialog's existing key handler. No behavior, API, DB or validation change.
+- **API/database changes:** none.
+- **Checks:** full frontend `npm test` 626/626, `npm run build` OK (pre-existing chunk-size warning), touched-file lint clean except the pre-existing `react-hooks/set-state-in-effect` errors in `SecurityPasscodeScreen.jsx` and `LoginPage.jsx`. No browser run.
+
+## 2026-11-29 — Settings descriptive copy removed; bolded labels stand alone
+
+- **Module:** frontend — `pages/SettingsPage.jsx`, `pages/BackupRecoveryPage.jsx`, `pages/SettingsAbout.jsx`, `pages/SettingsSecurity.jsx`, `pages/SettingsLeaveEntitlements.jsx`, `pages/SettingsRetirement.jsx`, `components/AccountSecurity.jsx`, `components/ChangePasscodeModal.jsx`; docs — `CHANGELOG.md`.
+- **Cause:** Settings screens were text-heavy; bolded labels/headings were enough without long descriptive subtitles, helper text and repetitive explanations.
+- **Summary:** Removed redundant static descriptive copy under bolded settings titles (Settings, Backup & Restore, About, Security, Application Protection, Leave Entitlements, Retirement Auto-Archiving). Security settings was further decluttered: removed explanatory/helper text under Login Credentials, Login Email, Account Password, Security Passcode, Manual Lock, Automatic Inactivity Lock, inactivity timeout options and the save row; kept essential labels, current values, status indicators, controls, action buttons, and important security warnings (e.g. password change signs out other devices). Trimmed verbose copy in the change-password/change-passcode flows. Made `/settings` default to Appearance & Preferences (`display`) instead of Backup & Restore, and organized the settings nav into groups (General, Security & Privacy, Data Management, HR Configuration). No functionality, API, DB or backend change.
+- **API/database changes:** none.
+
+## 2026-11-29 — Plantilla Position Details becomes a full page
+
+- **Module:** frontend — new `pages/PlantillaPositionDetail.jsx`, `styles/pages/PlantillaPositionDetail.css`, `tests/plantillaPositionDetail.test.mjs`; changed `pages/PlantillaPositions.jsx`, `routes/index.jsx`, `tests/positionManagement.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CHANGELOG.md`.
+- **Cause:** The Positions list opened a cramped modal editor for both View and Edit, with mixed floating-label fields and no dedicated place to read a position.
+- **Summary:** Added `/positions/detail/:plantillaId` (`?edit=1` opens the form). View mode shows the existing 11 plantilla fields as text in Basic Information, Organizational Assignment and Position Classification cards; edit mode uses plain text inputs plus searchable `ComboField` dropdowns for the eight FK fields, reusing `getPositionForEdit`, `updatePosition`, `validatePositionEdit` and `buildPositionEditPayload`. Header carries Back to Positions (restoring the list URL/filters) and a prominent Edit action; Save Changes/Cancel sit below the form. `useBlocker` and `beforeunload` warn about unsaved edits. The legacy Position History drawers are unchanged.
+- **API/database changes:** none — same session-gated endpoints, same `plantilla_information` columns, no new tables or records.
+- **Checks:** focused position-detail/management suites pass; full frontend `npm test` 625/625, build OK (pre-existing chunk-size warning), touched-file lint clean, docs check and `git diff --check` in the final pass.
+
+## 2026-11-29 — Settings categories and route-driven navigation
+
+- **Module:** frontend — `pages/SettingsPage.jsx`, `routes/index.jsx`, `styles/pages/Settings.css`; new `tests/settingsNavigation.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CHANGELOG.md`.
+- **Cause:** The Settings rail grouped features by convenience (e.g. Retirement under HR while System Settings mixed planned global options), and the selected item never changed: the layout is a static-route parent, so `useParams()` had no category and always fell back to `display`.
+- **Summary:** Reorganized into five logical groups — General, Account & Security, Data Management, HR Configuration (Leave Entitlements, Retirement & Archiving) and System Configuration (four planned pages). Replaced the split `system` preview route with four explicit coming-soon routes matching the new items (old `/settings/system` redirects to General System Settings); no existing page was moved and no duplicate created. Active state now comes from `useMatch("/settings/:category")` so refresh, direct URLs and back/forward highlight exactly one item. Added group separators and a responsive grid rail at ≤768px; blue active styling unchanged. System activity remains on `/history` (System tab) because it is not a Settings feature today.
+- **API/database changes:** none.
+- **Checks:** focused settings/leave/passcode suites passed; full frontend `npm test`, build, lint, docs check and `git diff --check` in the final verification pass.
+
+## 2026-11-29 — Reserved backup storage folder
+
+- **Module:** backend — new `storage/backups/README.md` and `backend/.gitignore` exception; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** Backup & Restore had no designated place for backup artifacts; the page is still mock UI, so no backup files existed anywhere.
+- **Summary:** Added `backend/storage/backups/` alongside `certificates/` and `exports/` with a short README; `.gitignore` changed from `storage/` to `storage/*` with a README-only exception so the folder exists on a fresh clone while backup files stay ignored, like certificates and exports. Nothing writes there yet; generated backups belong there (outside the web root, downloads only via authenticated endpoints). No API, UI or DB change.
+- **API/database changes:** none.
+- **Checks:** folder and README verified on disk; no tests or build needed because no application code changed.
+
+## 2026-11-29 — Restore confirmations use the configured Application Lock
+
+- **Module:** frontend — `components/ArchiveConfirmDialog.jsx`, `styles/components/ArchiveConfirmDialog.css`, `pages/Archive.jsx`, `pages/TrashBin.jsx`; new `tests/restoreIdentityDialog.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `SECURITY_RULES.md`.
+- **Cause:** Restore confirmations in Archive and Trash Bin (single and bulk) still asked the user to type `restore`, while destructive confirmations had moved to the account's configured Application Lock — the same account got two different confirmation styles.
+- **Summary:** `ArchiveConfirmDialog` gained an opt-in `requireIdentity` mode. The four restore dialogs render `PinInput` (6-digit PIN) or `SecurityPasscodeField` (alphanumeric) from `passcodeType`, verify via the shared `verifyPasscode` call before invoking the restore handler, and reuse the same lockout/error feedback as the delete dialogs. Restore titles, body text and the green theme are unchanged; archive/trash/move confirmations still use their typed word. No restore request payload or endpoint guard changed — restore endpoints remain session-gated.
+- **API/database changes:** none.
+- **Checks:** focused restore/identity suites 9/9, full frontend `npm test` 616/616, `npm run build` OK (pre-existing CSS minify and chunk-size warnings), touched-file lint clean. No browser click-through with a PIN-configured account.
+
+## 2026-11-29 — Destructive confirmations follow the configured Application Lock
+
+- **Module:** frontend — `components/SecurityPasscodeConfirmDialog.jsx`, `components/HistoryCleanupDialog.jsx`, `components/TrashCleanupDialog.jsx`; new `tests/destructiveAuthDialogs.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `SECURITY_RULES.md`.
+- **Cause:** Permanent-delete confirmations (Trash Bin single/bulk purge and cleanup, History cleanup) always rendered the alphanumeric `SecurityPasscodeField`, even for accounts configured with a 6-digit PIN. Service Record, COS/JO and Suspension prompts already switched on `passcodeType`, so the same account got two different confirmation UIs for destructive actions.
+- **Summary:** The three permanent-delete dialogs now read `passcodeType` from `SecurityPasscodeContext` and render `PinInput` for PIN accounts or `SecurityPasscodeField` for alphanumeric accounts; labels and inline errors say "6-digit PIN" or "Security Passcode" accordingly. The `WARNING: This is a destructive operation. Data cannot be recovered.` banner, the confirm word, preview counts, lockout handling and submit locks are unchanged. Server behavior is untouched: `requirePasscodeForDestructiveAction` compares the submitted value against the same stored bcrypt hash for either type, and the dialog's `/verify` call remains immediate feedback only. Certificate deletions still use the account password and were deliberately left alone.
+- **API/database changes:** none.
+- **Checks:** focused destructive/auth/suspension suites 12/12, full frontend `npm test` 613/613, `npm run build` OK (pre-existing CSS minify and chunk-size warnings), touched-file lint clean. No browser click-through with a PIN-configured account.
+
+## 2026-11-28 — One shared SearchBar and right-anchored filter toolbars
+
+- **Module:** frontend — new `components/SearchBar.jsx` and `styles/components/SearchBar.css`; updated `components/EmployeeToolbar.jsx`, `components/ContractofServiceToolbar.jsx`, `components/CertificateHistory.jsx`, `components/ExportPreviewModal.jsx`, `components/RetirementMonitoringCard.jsx`, `components/organizational-unit/OrganizationalUnitSidebar.jsx`, `components/organizational-unit/PlantillaItemsTable.jsx`, `pages/Archive.jsx`, `pages/TrashBin.jsx`, `pages/Dashboard.jsx`, `pages/History.jsx`, `pages/PositionHistory.jsx`, `pages/PlantillaPositions.jsx`, `styles/pages/History.css`; new `tests/searchBar.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** Each page had its own search wrapper, width, icon placement and clear button (some had no icon), so the same filter control looked inconsistent across the app; in the shared flex toolbars the search could also grow and push the Filters/Sort controls sideways.
+- **Summary:** One 40px / 420px-max pill with a leading magnifier and trailing clear button now owns the markup and CSS for every typed list/toolbar search. Pages keep their own state, filtering, debounce, placeholder and `ariaLabel`; the four uppercase toolbars opt into `.search-bar--uppercase`. Toolbars with adjacent controls add `.search-filter-row`: search occupies the left column and everything from the second child onward is pinned right, so filter buttons stay put. The rule relaxes when toolbars wrap at ≤1100px and the search fills the row at ≤700px. Searchable combos and password/date/PIN inputs are deliberately out of scope. No filtering, API, route or DB behavior changed.
+- **API/database changes:** none.
+- **Checks:** focused search/layout/certificate/org-unit/position suites 27/27, full frontend `npm test` 611/611, `npm run build` OK (pre-existing CSS minify and chunk-size warnings), `git diff --check` clean apart from pre-existing CRLF warnings. Touched-file lint shows only pre-existing errors/warnings in `ContractofServiceToolbar.jsx`, `EmployeeToolbar.jsx`, `RetirementMonitoringCard.jsx` and `PositionHistory.jsx`. No browser click-through.
+
+## 2026-11-28 — Removed self-explanatory header subtitles from Positions
+
+- **Module:** frontend — `pages/PositionManagement.jsx`, `pages/PositionHistory.jsx`, `pages/PlantillaPositions.jsx`, `pages/PositionHistoryDetail.jsx`, `styles/pages/PositionHistory.css`, revised `tests/positionManagement.test.mjs` and `tests/positionHistoryManual.test.mjs`; docs — `PROJECT_KNOWLEDGE.md`.
+- **Cause:** The shell, both tab pages and the detail page repeated what the visible controls and columns already say (e.g. "Recorded position history and official plantilla position records."). A follow-up found `PositionHistory.jsx` still had a default "Registry of plantilla positions, their occupants, and recorded holders." subtitle, which rendered in the embedded tab even after the shell stopped passing one.
+- **Summary:** Removed the shell subtitle, the Position Management page subtitle and the detail-page header subtitle; removed the `subtitle` prop, default copy, render path and unused CSS from `pages/PositionHistory.jsx`. No route, API, DB or behavior changed. Guards pin that no subtitle markup or default copy returns.
+- **API/database changes:** none.
+- **Checks:** focused position suites 26/26, full frontend suite 618/618, touched JS lint clean, docs check OK, build OK (pre-existing CSS minify/chunk warnings). No browser click-through.
+
+## 2026-11-28 — Notification Center tab bar pill + category filter
+
+- **Module:** frontend — `styles/components/NotificationItem.css`, `styles/pages/NotificationCenter.css`, `pages/NotificationCenterPage.jsx`, `utils/notificationCenter.js`, `tests/notificationCenter.test.mjs`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** The Notification Center tab bar rendered as a full-width underlined strip, visually longer than the compact pill tabs used by the Archive/Trash Bin pages.
+- **Summary:** `.notification-tabs` now uses the same pill container as `.archive-tabs` (`width: fit-content`, 4px padding, 12px radius); tabs use the archive tab shape (9px radius, content-sized, active with shadow). At ≤700px the tabs go full-width/equal-split like Archive. Added a Category dropdown (`NOTIFICATION_CATEGORY_OPTIONS` in `utils/notificationCenter.js`) to the existing filter row, filtering the visible list by notification event `type` (Birthday, Retirement, Optional Retirement, Archive, Contract Expiration, Contract Ended, Suspension Ended); `filterNotifications` takes an optional `category`, `emptyStateCopy` takes the category. No API, DB or backend change.
+- **API/database changes:** none.
+- **Checks:** focused notification suites 6/6 (incl. new category-filter test); full frontend suite 618/618 pass; eslint clean on touched files.
+
+## 2026-11-28 — Automatic Data Refresh removed; WebSocket realtime is the refresh path
+
+- **Module:** frontend — `contexts/RefreshContext.jsx`, `context/ThemeContext.jsx`, `utils/refreshPreferences.js`, `components/DisplaySettings.jsx`, `styles/components/DisplaySettings.css`, `components/Navbar.jsx`, `styles/components/Navbar.css`, deleted `tests/displaySettingsAutoRefresh.test.mjs`, `tests/navbarManualRefresh.test.mjs`, `components/AutoRefreshIndicator.jsx`, `styles/components/AutoRefreshIndicator.css`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
+- **Cause:** The authenticated WebSocket hub (`realtimeClient` + `RealtimeProvider`, post-commit mutation hints → targeted `RefreshContext` refreshes, reconnect re-fetch) already covers push-driven sync, so the separate Automatic Data Refresh polling feature was redundant.
+- **Summary:** Removed the automatic refresh feature: the `RefreshContext` polling scheduler (interval timer, hidden-tab skip, in-flight guard, next-refresh tracking), the Settings → Appearance & Preferences "Automatic Data Refresh" card (toggle, interval dropdown, status lines), the auto-refresh preference plumbing (`autoRefreshEnabled`, `refreshIntervalMs`, `REFRESH_INTERVAL_OPTIONS` in user preferences), and the navbar refresh button (`AutoRefreshIndicator` + wiring + CSS). The WebSocket realtime push is now the only refresh path; the manual refresh bus (`refresh`/`refreshAll`/`isRefreshing`/`lastSyncedAt`) remains for the WebSocket provider and future callers. Stored preferences may keep stale `autoRefresh*` keys until trimmed by the (now theme-only) normalizer on the next preferences save. No backend change.
+- **API/database changes:** none. No new endpoint or schema change; user preferences JSON may retain legacy auto-refresh keys until overwritten.
+
+## 2026-11-28 — Sidebar is Positions; editable tab is Position Management
+
+- **Module:** frontend — `components/Sidebar.jsx`, `pages/PositionManagement.jsx`, `pages/PlantillaPositions.jsx`, `pages/PositionHistoryDetail.jsx`, `components/position-history/PositionDetailsDrawer.jsx`, `styles/components/PositionManagement.css`, revised `tests/positionManagement.test.mjs`; docs — `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `CURRENT_STATE.md`, `TASK_TRACKER.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** "Plantilla Management" named both the sidebar entry and the editable tab, which was redundant; the user wants the sidebar to say Positions and the editing tab to say Position Management.
+- **Summary:** Sidebar and shell title are now "Positions"; the tab, its page heading and the details drawer note say "Position Management"; the detail page back button says "Back to Positions". Position History stays first/default and unchanged. No route, API, DB or behavior change.
+- **API/database changes:** none.
+- **Checks:** focused position suites 29/29; full frontend suite and docs check follow. Pre-existing `Sidebar.jsx` lint errors were not touched.
+
+## 2026-11-28 — Removed the invented "Assigned" employment status
+
+- **Module:** backend — `controllers/positionHistoryController.js`; frontend — `utils/positionHistoryAdapter.js`, `components/position-history/PositionDetailsDrawer.jsx`; tests — `backend/tests/positionManualHolders.test.js`, `frontend/tests/positionManagement.test.mjs`; docs — `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** `GET /positions/history/:plantillaId` fabricated `assignmentStatus: 'Assigned'` / `'Unassigned'` when no real status was available, and the adapter fed that into the "Employment Status" field, showing a label that does not exist in `employment_statuses`.
+- **Summary:** `assignmentStatus` now uses the real `history.currentHolder.employmentStatus` or `null`; the adapter prefers `position.currentEmployee.employmentStatus` (from `employment_statuses`) and falls back to "Not recorded"; the drawer shows "Not recorded" for an empty assignment status. No endpoint, table or label data was added.
+- **API/database changes:** response field `assignmentStatus` can now be `null` instead of a synthetic string; no schema change.
+- **Checks:** backend position suites 9/9, focused frontend suites 26/26, live detail controller still 200 with real "Permanent" status, docs check OK. No browser click-through.
+
+## 2026-11-28 — Position detail restored to the committed profile + table layout
+
+- **Module:** frontend — `pages/PositionHistoryDetail.jsx`, `styles/pages/PositionHistoryDetail.css`, `tests/positionHistoryManual.test.mjs`.
+- **Cause:** Converting the detail page from the committed mock fixture to real API data also added a backend-notes block and renamed the "Previous Holder(s)" summary pill to "Manually Recorded", so the page no longer matched the committed layout the user expected.
+- **Summary:** Removed the notes block and its CSS and restored the original pill label/count (`summary.previous`, singular/plural). Kept the real `GET /positions/history/:plantillaId` loader, loading/error states, profile overview, holder table, exports and real manual-holder writes. A source-level guard in `positionHistoryManual.test.mjs` pins the committed layout while still requiring the API-backed data path.
+- **API/database changes:** none.
+- **Checks:** focused position suites 26/26, frontend `npm test` 617/617, touched JS lint clean. No browser click-through or build rerun.
+
+## 2026-11-28 — Applied the missing manual-holder table migration
+
+- **Module:** database — applied existing `backend/migrations/migrate_position_history_manual.js` to `hris` and `hris_test`; docs — `DATABASE_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
+- **Cause:** `GET /positions/history/:plantillaId` always 500'd with "Could not load this position history" because `loadManualHolders()` queries `position_history_manual`, but the migration that creates it had never been run on the live schema (source-level tests only asserted that the migration file existed).
+- **Summary:** Ran the idempotent migration on both schemas; it created the table in each and reports "already exists" on a second run. No existing table or row was altered. The dedicated profile + holder-table page now loads: direct controller reproduction against `hris` returned 200 with holders for plantilla 1. The row click itself was not the cause.
+- **API/database changes:** new table `position_history_manual` (manual previous holders only, FK → `plantilla_information`, soft-delete `deleted_at`); no endpoint or code change.
+- **Checks:** controller-level reproduction 200 / 1 holder; migration idempotency re-run OK; frontend and backend position suites unchanged. No browser click-through.
+
+## 2026-11-28 — Position History row click restored to the position profile page
+
+- **Module:** frontend — `pages/PositionHistory.jsx`, `tests/positionManagement.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** The earlier two-tab work rewired the history row's click/keyboard handler to the read-only details drawer, so clicking a position no longer opened its dedicated profile + holder table; only the History row-action button still did.
+- **Summary:** Row click and Enter/Space now call `openFullHistory(position)` again and navigate to `/position-history/:plantillaId`, which renders `PositionHistoryOverview` (position profile) and `PositionHistoryTable` (holder table) from `GET /positions/history/:plantillaId`. The Eye button still opens the drawer as an extra; no data, columns, filters or endpoints changed. Guarded by a source-level regression assertion in `positionManagement.test.mjs`.
+- **API/database changes:** none.
+- **Checks:** focused position suites pass; full frontend suite and docs check pass. No browser click-through.
+
+## 2026-11-28 — Plantilla Management separates history from plantilla-only editing
+
+- **Module:** frontend — `pages/PositionManagement.jsx`, new `pages/PlantillaPositions.jsx`, new `utils/plantillaPositions.js`, new `styles/pages/PlantillaPositions.css`, `components/position-history/PositionEditDrawer.jsx`, `styles/components/PositionEditDrawer.css`, `components/position-history/PositionDetailsDrawer.jsx`, `components/Sidebar.jsx`, revised `tests/positionManagement.test.mjs`; docs — `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`, `TASK_TRACKER.md`.
+- **Cause:** Module naming and tab order no longer matched the work: Position History is a dedicated record of past holders, while direct edits concern only the official plantilla row. Reusing the history table for both mixed occupancy/historical columns into the plantilla workflow.
+- **Summary:** Renamed the module to Plantilla Management. `/positions` now has exactly two tabs: Position History (first/default, with `pages/PositionHistory.jsx` left unchanged) and Plantilla Positions. The new plantilla-only page reuses `GET /positions/history` with no employee/occupancy filters, filters/sorts on plantilla fields only, shows item number, title, grade, operating unit and position level, and opens the prepopulated drawer for details/direct edits. Current employee, previous holders, occupancy, status and history links are gone from that page/editor. No request/approval workflow exists or is shown.
+- **API/database changes:** none — no table, column, endpoint or workflow was added; the existing `GET /positions/history`, `GET /positions/:plantillaId/edit` and `PUT /positions/:plantillaId` contracts and the existing detail/manual-holder endpoints are unchanged.
+- **Checks:** focused position suites 28/28; full suite, build and docs checks were not rerun for this change yet.
+
+## 2026-11-28 — Position Management reduced to Positions and Position History
+
+- **Module:** frontend — `pages/PositionManagement.jsx`, `components/position-history/PositionDetailsDrawer.jsx`, `styles/components/PositionManagement.css`, revised `tests/positionManagement.test.mjs`; docs — `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`, `TASK_TRACKER.md`.
+- **Cause:** Position Registry was the same live listing as Positions, and Modification Requests had no backend contract, so both tabs were dead weight. The details drawer also carried a Modifications tab that could only report its own absence.
+- **Summary:** `/positions` now has exactly two sections: Positions (default, with direct editing) and Position History (read-only). Registry information stays in the shared listing's item number, title, salary grade, operating unit, current employee and status columns. The unused EmptyState panel, its icons/imports and `.pm-unavailable` CSS were removed; the details drawer now shows Overview, Assignment and History only. Legacy `/position-history` URLs, the history API, the edit API and manual-holder workflows are untouched.
+- **API/database changes:** none — no table, column, endpoint or workflow was added.
+- **Checks:** frontend position suites 27/27, full `npm test` 615/615, `npm run build` OK (pre-existing CSS minify/chunk warnings), docs check and `git diff --check` clean apart from pre-existing CRLF warnings; the two touched JSX files lint clean. No backend, API or database change was made, so backend suites were not rerun.
+
+## 2026-11-28 — Positions section edits existing plantilla records directly
+
+- **Module:** backend — `routes/positionHistoryRoutes.js`, `controllers/positionHistoryController.js`, `middleware/validators.js`, `tests/positionEdit.test.js`; frontend — `pages/PositionManagement.jsx`, `pages/PositionHistory.jsx`, `components/position-history/PositionEditDrawer.jsx`, `components/position-history/PositionDetailsDrawer.jsx`, `api/positionHistoryApi.js`, `utils/positionEdit.js`, `styles/components/PositionEditDrawer.css`, `tests/positionEdit.test.mjs`, revised `tests/positionManagement.test.mjs`; docs — `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`, `TASK_TRACKER.md`.
+- **Cause:** Positions and Position Registry were the same read-only list, and the only writes in the module concerned manually entered previous holders. Users needed to edit an existing plantilla item's own fields without creating a second catalog, duplicating records, or inventing an approval queue.
+- **Summary:** `/positions` now has distinct Positions, Position Registry, Modification Requests and Position History sections over the same live listing. Only Positions adds a Pencil action opening a prepopulated drawer: it fetches the real row plus lookup options, validates every field locally, saves through the real backend, reports success/failure with keyed toasts and refreshes the list. The drawer also shows the current occupant, vacancy and a full-history link. Registry and History stay observational; holder data still comes only from `GET /positions/history/:plantillaId` and manual-holder endpoints are unchanged. Modification requests and assignment stay explicitly unavailable because those contracts still do not exist.
+- **API/database changes:** additive session-gated `GET /api/positions/:plantillaId/edit` → `{ position, options }` and `PUT /api/positions/:plantillaId` → `{ message, position }`. The PUT is a whitelisted partial UPDATE of 11 existing `plantilla_information` columns; no new table/column, record, employee, service record, holder or history write. Validation mirrors the schema (item ≤30, year 1901–2155, grade 1–127, valid FK ids), the existing `unique_plantilla_item` tuple is checked before write (409 on collision), and the change is attributed in `system_log` through the session actor. No role middleware was added.
+- **Checks:** backend `positionEdit` + `positionManualHolders` 8/8 and syntax checks OK; frontend position suites 27/27, full `npm test` 615/615, `npm run build` OK (pre-existing CSS minify/chunk warnings), docs check and `git diff --check` clean. New frontend files lint clean; `PositionHistory.jsx` retains its two pre-existing `set-state-in-effect` errors. No browser click-through or live PUT was run against production data.
+
+## 2026-11-28 — Position Management wraps the existing history module with real API data
+
+- **Module:** frontend — `src/pages/PositionManagement.jsx`, `src/pages/PositionHistory.jsx`, `src/pages/PositionHistoryDetail.jsx`, `src/components/position-history/*`, `src/utils/positionHistoryAdapter.js`, `src/utils/positionHistory.js`, `src/routes/index.jsx`, `src/components/Sidebar.jsx`, `src/styles/components/PositionManagement.css`, `src/styles/components/PositionDetailsDrawer.css`; tests — `frontend/tests/positionManagement.test.mjs`, revised `positionHistoryManual.test.mjs`; docs — `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`, `TASK_TRACKER.md`.
+- **Cause:** Position Title History exposed real plantilla/holder data, but the redesigned detail view was still mock-only and there was no module-level navigation for registry, requests and history; the requested workflow had to be built without inventing contracts.
+- **Summary:** `/positions` is the sidebar entry and a `?section=` shell for Registry, Modification Requests and Position History. Registry/History reuse the live listing (URL-preserved search/filters/sort, API record count, sortable columns and row actions). View Details opens a desktop side drawer / mobile full-screen dialog with Overview, Assignment, History and Modifications tabs; View Position History keeps the dedicated page. Both detail views read `GET /positions/history/:plantillaId`; `positionHistoryAdapter.js` maps the API fields onto the existing tables/forms. Only manual previous holders are created/edited/deleted through the three existing `manual-holders` endpoints; detected/system holders stay read-only. No Edit Position or Manage Employee Assignment action is exposed: there is no position-edit request, approval/RBAC or dedicated assignment API, so those sections/tabs show explicit unavailable/read-only states instead of simulating writes. Legacy `/position-history` and `/position-history/:plantillaId` URLs still work. `data/positionHistoryDetail.js` is now a test fixture only.
+- **API/database changes:** none; no backend field renames or schema writes.
+- **Checks:** targeted position suites 23/23, frontend `npm test` 611/611, `npm run build` OK, docs check OK, `git diff --check` clean. New/changed position files lint clean except the pre-existing `set-state-in-effect` errors in `PositionHistory.jsx`. No browser click-through or live API smoke test.
+- **Blocked follow-up:** F-003 needs an agreed request/status/approval + assignment contract and authorization before the unsupported workflows can be implemented.
+
+## 2026-11-28 — Login validation now shows one field error instead of competing alerts
+
+- **Module:** frontend — `src/pages/LoginPage.jsx`, `src/styles/pages/login.css`; test — `frontend/tests/loginPasswordFeedback.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`, `CURRENT_STATE.md`.
+- **Cause:** an incorrect password produced three messages for the same failure — a top-of-card "Sign-in failed" popup, a red input border, and a second inline banner — plus a generic combined message for empty fields.
+- **Summary:** a 401 now produces exactly one inline error under the password field: a 400 ms ±6 px shake, a border transition to the danger token, and a 200 ms fade-in of an `AlertCircle` icon plus message. No validation popup and no top banner for wrong credentials. Empty/malformed fields get field-specific messages through the same inline helper; server/network failures go to the app-wide toast (`showError` with a `login` key), account restrictions to one dedicated `AccountStatusNotice`, and the existing `?backend=down` banner stays for a failed session check. Editing a field clears its own error; the password is never cleared. A `useRef` guard blocks double submits before `busy` commits, and `prefers-reduced-motion` disables the animation. The earlier `className` hook added to `AccountStatusNotice` was reverted — the shared component is unchanged.
+- **API/database changes:** none.
+- **Checks:** targeted `loginPasswordFeedback.test.mjs` 8/8, frontend `npm test` 603/603, `npm run build` OK, docs check OK. One pre-existing ESLint error remains in `LoginPage.jsx` (`setGoogleStatus` in effect); the unused `Link` import was removed and no new lint findings were added. No browser click-through.
+
+## 2026-11-27 — Suspended Service Record row omits an empty reason and centres its badge
+
+- **Module:** frontend — `src/components/ServiceRecordTable.jsx`, `styles/components/ServiceRecordTable.css`; test — `frontend/tests/serviceRecordSuspensionRow.test.mjs`.
+- **Cause:** the dedicated Suspended row always rendered a "Not Specified" reason beside the badge, which misaligned the label when the suspension had no remarks; the badge also hugged the left edge of the Date / Cause cell.
+- **Summary:** the reason span is rendered only when a cause exists; an undetailed suspension now shows just the SUSPENDED badge, centred by `justify-content: center` on the cause-content wrapper. Other Service Record columns keep their existing Not Specified placeholders.
+- **API/database changes:** none.
+- **Checks:** targeted `serviceRecordSuspensionRow.test.mjs` 7/7, ESLint clean. No browser visual check.
+
+## 2026-11-27 — Suspension remove wording clarified without a new icon
+
+- **Module:** frontend — `src/components/Suspension.jsx`, `styles/components/Suspension.css`; test — `frontend/tests/suspensionManagement.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** a live suspension's soft-remove used a trash icon with a vague "Remove suspension" label. A short-lived Archive icon was reverted: soft-removed rows stay in the same table (`removed_at` is set), so nothing is archived and there is no archive destination to imply.
+- **Summary:** both rows keep the `Trash2` icon; the live-row tooltip, aria-label, confirmation prompt and success toast say "Remove from active suspensions (kept in history)", while an already-removed row says "Delete suspension history". Behavior is unchanged: the first soft-removes, the second permanently deletes.
+- **API/database changes:** none.
+- **Checks:** targeted `suspensionManagement.test.mjs` + `suspensionStatus.test.mjs` 16/16, ESLint clean. No browser hover check.
+
+## 2026-11-27 — Suspension end states are recorded and renamed
+
+- **Module:** backend — `migrations/migrate_suspension_removal_action.js`, `controllers/employeeController.js`, `middleware/validators.js`; frontend — `api/employeeApi.js`, `pages/EmployeeProfile.jsx`, `utils/suspensionStatus.js`, `components/Suspension.jsx`, `styles/components/Suspension.css`; tests — `backend/tests/suspensionSync.test.js`, `frontend/tests/suspensionStatus.test.mjs`, `frontend/tests/suspensionManagement.test.mjs`; docs — `BACKEND_GUIDE.md`, `DATABASE_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** the Remove form's Completed Suspension / Early Lifting choice was dropped before the API call and survived only in the audit reason, so a soft-removed row could only be labelled "Removed".
+- **Summary:** soft-remove now accepts a validated `action` and stores it in `personnel_suspension.removal_action`; the shared derivation shows Active / Pending / Served / Lifted (plus No Record) in both the Suspension tab and Service Record. Legacy rows without an action show Served; no date-based guessing or audit-text backfill.
+- **API/database changes:** additive nullable `removal_action` ENUM column; `POST .../remove` gained an optional action field, `GET .../suspensions` returns it. No endpoint removed; old callers still work.
+- **Checks:** migration applied to `hris` and `hris_test` (both 40 tables / 2 triggers, column matches); `ENV_FILE=.env.test node tests/suspensionSync.test.js` 15/15; frontend `npm test` 595/595; ESLint clean on touched frontend files; `node docs/check-docs.mjs` OK. No browser click-through. Quick-remove paths that do not collect an action still show Served.
+
+## 2026-11-25 — Unlock screen no longer nests a form
+
+- **Module:** frontend — `src/components/SecurityPasscodeScreen.jsx`; test — `frontend/tests/securityPasscodeUnlockForm.test.mjs`; docs — `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** Chrome reported `[DOM] Multiple forms should be contained in their own form elements` with `<form class="security-passcode-unlock-form">` as the nested form. That markup was not part of the suspension edits (the file had no diff) — the lock screen's own inner form can be treated as nested when a stale HMR tree or another surrounding form is present.
+- **Summary:** the unlock input group is now a plain `<div class="security-passcode-unlock-form">` with a `type="button"` Unlock button and an Enter-key handler that calls the same `handleSubmit`. PIN auto-complete, lockout/error rendering, recovery form and setup form are unchanged. No account-loading or auth behavior was altered.
+- **API/database changes:** none.
+- **Checks:** focused passcode suites 18/18, frontend `npm test` 594/594, `npm run build` OK, `node docs/check-docs.mjs` OK. ESLint on `SecurityPasscodeScreen.jsx` still reports the one pre-existing `set-state-in-effect` warning in `AccountIdentity` (line 171), untouched by this change. Unverified: no browser confirmation that the Chrome issue is gone; `docs/FRONTEND_GUIDE.md` remains conflicted and was intentionally untouched.
+
+## 2026-11-25 — Suspension identity prompt follows the configured lock type
+
+- **Module:** frontend — `src/components/Suspension.jsx`; test — `frontend/tests/suspensionManagement.test.mjs`; docs — `docs/SECURITY_RULES.md`, `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** the Suspension tab's remove/delete confirmation still rendered the old alphanumeric-only `SecurityPasscodeField`, so a user whose Application Lock was a 6-digit PIN was asked for a "Security Passcode" instead of their PIN.
+- **Summary:** Suspension now reuses `useServiceRecordAuth` + `ServiceRecordAuthDialog`, the same modal already used by Service Record actions. It reads `passcodeType` from `SecurityPasscodeContext` and renders `PinInput` when the configured lock is `pin`, otherwise the alphanumeric field. The in-dialog error state and inline passcode field were removed; backend failures now surface through the shared toast. The delete button is disabled while the identity prompt is open, and cancelling leaves the record untouched. Both live soft-remove and permanent history delete go through this prompt.
+- **API/database changes:** none. The suspension write endpoints stay session-gated exactly as before; the modal's `/security-passcode/verify` call remains immediate feedback, not a replacement server guard.
+- **Checks:** focused frontend suspension suites 22/22, frontend `npm test` 592/592, `npm run build` succeeds, `npx eslint` on `Suspension.jsx` and the focused test clean, `node docs/check-docs.mjs` OK. Unverified: no browser click-through with an actual PIN-configured account; `docs/FRONTEND_GUIDE.md` remains conflicted and was intentionally untouched.
+
+## 2026-11-25 — Suspension history can be managed from the Suspension tab
+
+- **Module:** frontend — `src/components/Suspension.jsx`, `src/components/SuspensionForm.jsx`, `src/components/ServiceRecordTable.jsx`, `src/pages/EmployeeProfile.jsx`, `src/api/employeeApi.js`, `src/styles/components/Suspension.css`; backend — `routes/employeeRoutes.js`, `controllers/employeeController.js`; tests — `frontend/tests/suspensionManagement.test.mjs`, `serviceRecordSuspensionRow.test.mjs`, `backend/tests/suspensionSync.test.js`; docs — `docs/BACKEND_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** a removed suspension still produced a locked `SUSPENDED` row in Service Record, while the Suspension tab only listed history — no Edit at all, and no way to delete a Removed row — so the event could not be managed or cleaned up from either screen.
+- **Summary:** Service Record now excludes soft-removed suspensions (they stay in Suspension History only), matching the backend's removal of the mirror row. Every Suspension-history row owned by that module has a Delete action: live rows use the existing soft-remove, Removed rows use permanent history deletion. Edit is offered only while a suspension is active — completed or Removed rows are immutable. The form prefills the selected row and updates that exact `suspension_id`; the passcode is a confirmation gate and is no longer written into the audit reason. Historical/archived profiles get read-only rows. This supersedes the earlier "soft-removed suspensions keep a dated Service Record row" behaviour.
+- **API/database changes:** adds `DELETE /api/employees/:id/suspensions/:suspensionId`, restricted server-side to rows with `removed_at IS NOT NULL`; live rows still get 404 so the soft-remove flow cannot be bypassed. No schema change.
+- **Checks:** `backend/tests/suspensionSync.test.js` 15/15 (new live-delete-404 / history-delete case); focused frontend suspension suites 21/21; frontend `npm test` 591/591; `npm run build` succeeds; `npx eslint` on touched source files clean. `node docs/check-docs.mjs` OK. Unverified: no browser click-through of the new row actions, edit form or passcode dialog; `docs/FRONTEND_GUIDE.md` remains conflicted and was intentionally untouched.
+
+## 2026-11-25 — Dedicated Suspension rows in Service Record
+
+- **Module:** frontend — `src/pages/ServiceRecord.jsx`, `src/components/ServiceRecordTable.jsx`, `src/utils/suspensionStatus.js`, `src/styles/components/ServiceRecordTable.css`; tests — `frontend/tests/serviceRecordSuspensionRow.test.mjs`, `suspensionStatus.test.mjs`; docs — `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** suspension entries were rendered as ordinary appointment rows with a status pill, so a suspension could look like part of an employment row and an ongoing/soft-removed suspension had no Service Record row at all.
+- **Summary:** the page now keeps the full `GET /suspensions` history and hides only the linked, non-Original-Appointment mirror rows from the appointment list. `ServiceRecordTable` emits one dedicated `service-suspension-row` per suspension and merges it into the appointment stream by From date, so a service record added after the suspension appears below it; soft-removed suspensions keep their dated place and undated rows go last. From/To and duration stay in their own columns, while the red `SUSPENDED` badge sits inside Date / Cause beside the user's reason (or `Not Specified`); Status, Designation, Salary and Station stay blank so the badge never repurposes the appointment Status column. The row has its own three-dot menu that only opens the existing "Go to Suspension Records" dialog for that specific suspension; Separation and all appointment edit/view/delete paths are unchanged. Duration uses the mirror's `leave_without_pay` when present and otherwise the same inclusive `"<n> day(s)"` calculation the backend writes, so a one-month suspension reads `30 days`.
+- **API/database changes:** none — reads the existing suspension endpoint only; no service-record, suspension or separation row is written or deleted.
+- **Checks:** focused suspension suites 16/16 (including badge placement and date-ordered interleaving); frontend `npm test` 586/586; `npm run build` succeeds; `npx eslint` on the three touched source files reports only the two pre-existing `setState`-in-effect warnings in `ServiceRecord.jsx`. `node docs/check-docs.mjs` OK. Unverified: no browser click-through of the dedicated rows, action popup or narrow-width table; `docs/FRONTEND_GUIDE.md` was conflicted and intentionally left untouched.
+
+## 2026-11-25 — Block Service Record creation during suspension
+
+- **Module:** backend — `controllers/employeeController.js`, `tests/serviceRecordSuspensionGuard.test.js`; docs — `docs/BACKEND_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** nothing stopped a manual promotion, step increment or historical entry from being appended while an employee was under suspension; only suspension-owned mirror rows were protected from direct edit/delete.
+- **Summary:** `rejectSuspendedWrite()` now runs at the top of `appendServiceRecord()` and `addPreviousServiceRecord()` and returns 409 before any transaction. It reuses the same "currently suspended" expression as the Employees `suspension` filter: effective status name contains "suspend" or a non-removed `personnel_suspension` row covers today. Upcoming/completed suspensions and the suspension sync's mirror writes are unaffected; corrections, voids and contract records untouched. Existing frontend error displays show the 409 message, so no UI change was needed.
+- **API change:** two creation endpoints gain a 409 conflict response with `{ error }`; no new fields, route or schema change.
+- **Checks:** `ENV_FILE=.env.test node tests/serviceRecordSuspensionGuard.test.js` 6/6 (allowed, dated suspension, removed, status-name, ended, mirror still works); regression `appendServiceRecord` 9/9, `suspensionSync` 14/14, `serviceRecordReconciliation` 9/9, `serviceRecordCorrections` 7/7. No browser click-through.
+
+## 2026-11-25 — Leave ledger schema migrations applied
+
+- **Module:** database — `migrations/migrate_leave_entitlements.js` and `migrations/migrate_leave_ledger_particulars.js`; docs — `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** Leave Records showed "Couldn't load the leave ledger" because `getEmployeeLeaveLedger()` reads `leave_type_entitlements` and the PARTICULARS columns on `employee_leave_ledger`; neither existed in the local `hris` schema. The API and frontend code were already present.
+- **Summary:** ran the two existing idempotent migrations on `hris` and on the disposable `hris_test` schema. `leave_type_entitlements` now has FL/ML, SPL and Wellness Leave seeded at 0; `employee_leave_ledger` has `vl_fl_days`, `sl_days`, `spl_days`, `wl_days` and `others_days`. No application code changed.
+- **Database changes:** additive only — `CREATE TABLE IF NOT EXISTS`, guarded `ADD COLUMN`, and three config rows at 0. No personnel, service-record, leave, user or audit rows were written. Entitlements still need real values entered under Settings → Leave Entitlements.
+- **Checks:** read-only probes confirmed the three entitlement rows and five columns in both schemas; `annualLeaveOverview()` returns the three categories with zero totals; `ENV_FILE=.env.test node tests/leaveLedger.test.js` 13/13, `ENV_FILE=.env.test node tests/leaveEntitlements.test.js` 2/2, frontend `annualLeaveOverview`/`leaveInlineEdit` suites 18/18. No browser click-through; other databases (e.g. Aiven) were not migrated.
+
+## 2026-11-25 — Promote station now comes from the plantilla
+
+- **Module:** frontend — `src/components/Promote.jsx`, `src/pages/EmployeeProfile.jsx`, new `tests/promotePlantillaPlace.test.mjs`; comments in `backend/controllers/employeeController.js`; docs — `docs/PROJECT_KNOWLEDGE.md`.
+- **Cause:** relabelling the editable "Office/Entity Division" field to "Station / Place of Assignment" collided with the Promote form's read-only "Place of Assignment" field, which is fixed on the selected plantilla item. Two fields with the same meaning would have been shown together.
+- **Summary:** removed the editable field entirely — its state, handler, submit validation, payload key, focus anchor and reset effect — and stopped forwarding `officeEntityDivision` from `EmployeeProfile.jsx`. `appendServiceRecord()` still accepts `stationName` / legacy `officeEntityDivision` from other callers and tests; with no value supplied it uses the selected plantilla's `place_assignment.place_name`, the same fixed place shown read-only in the form. No API, schema or DB change.
+- **Checks:** `node --test tests/promotePlantillaPlace.test.mjs`, `node --test tests/plantillaRegistrationTypes.test.mjs`, `node docs/check-docs.mjs`. No browser click-through of a live promotion.
+>>>>>>> 9f6c1d1cb42149966279220b16e4f08465ca5877
 
 ## 2026-11-25 — Fix Organizational Overview stuck on loading in StrictMode
 

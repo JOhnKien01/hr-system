@@ -327,18 +327,30 @@ export async function updateSuspension(employeeId, suspensionId, suspensionData)
 }
 
 // POST /employees/:id/suspensions/:suspensionId/remove — soft-remove one
-// suspension record: it stays in history (flagged removed) but no longer
+// suspension record: it stays in history (Served or Lifted) but no longer
 // counts as the employee's current suspension. The optional reason is
-// recorded in the audit history, and the backend drops the linked
-// Service Record entry in the same transaction.
-export async function removeSuspension(employeeId, suspensionId, reason = "") {
+// recorded in the audit history, the action on the row, and the backend
+// drops the linked Service Record entry in the same transaction.
+export async function removeSuspension(employeeId, suspensionId, reason = "", action = "") {
   const response = await apiFetch(
     `${API_URL}/employees/${employeeId}/suspensions/${suspensionId}/remove`,
       { credentials: "include",
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ reason, action }),
       },
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
+// DELETE /employees/:id/suspensions/:suspensionId — permanently delete one
+// already-removed suspension history record. Live suspensions must use the
+// soft-remove endpoint above so they stay in history.
+export async function deleteSuspension(employeeId, suspensionId) {
+  const response = await apiFetch(
+    `${API_URL}/employees/${employeeId}/suspensions/${suspensionId}`,
+    { credentials: "include", method: "DELETE" },
   );
   if (!response.ok) throw await extractError(response);
   return response.json();

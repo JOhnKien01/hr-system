@@ -1,15 +1,15 @@
 import {useNavigate, useLocation, useSearchParams} from "react-router-dom";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet-async";
-import { Eye, EyeOff, Mail, Lock } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Mail, Lock } from "lucide-react";
 import "../styles/pages/login.css";
 import dotrLogo from "../assets/Dotr_logo.png";
-import {Link} from "react-router-dom";
 import { login, resendVerification, getMe, getGoogleAuthStatus, startGoogleAuth } from "../api/authApi";
 import { setActor } from "../api/historyApi";
 import AccountStatusNotice from "../components/AccountStatusNotice";
-import { validateRecoveryEmail } from "../utils/recoveryEmail";
+import { EMAIL_PATTERN, validateRecoveryEmail } from "../utils/recoveryEmail";
 import { TONE, registrationOutcome, resendOutcome } from "../utils/registrationStatus";
+import { showError } from "../utils/toast";
 
 export default function EmployeeLogin() {
   const location = useLocation();
@@ -20,10 +20,14 @@ export default function EmployeeLogin() {
   const [email, setEmail] = useState(location.state?.email?.trim() || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
+  // One error slot per field. The password error is an object (not a string)
+  // so a repeat attempt with the same message still re-runs the shake timer.
+  const [emailError, setEmailError] = useState("");
+  const [passwordFailure, setPasswordFailure] = useState(null);
+  const [passwordShaking, setPasswordShaking] = useState(false);
+  const loginInFlight = useRef(false);
   const [pending, setPending] = useState(""); // "email_unverified" banner state
   const [busy, setBusy] = useState(false);
-  const [forgotError, setForgotError] = useState("");
   const [cooldownUntil, setCooldownUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
 
@@ -97,21 +101,24 @@ export default function EmployeeLogin() {
     setGoogleStatus(messages[code] || messages.failed);
   }, [searchParams]);
 
-  // URL-driven banners are derived during render rather than flushed through
-  // state-in-effect: ?backend=down (from ProtectedRoute when the session
-  // check physically failed). The `error` state only carries messages from
-  // the user's own actions (failed login attempt, etc.) and wins over the
-  // URL texts.
+  // URL-driven notice: ?backend=down (from ProtectedRoute when the session
+  // check physically failed). Every other failure uses a field error, a toast
+  // or a dedicated account alert — never a second banner here.
   const backendDown = searchParams.get("backend") === "down";
-  const pageError = backendDown
-    ? "Can't reach the server. Check your connection and that the backend is running, then reload this page."
-    : error;
 
   useEffect(() => {
     if (!cooldownUntil || cooldownUntil <= Date.now()) return undefined;
     const id = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(id);
   }, [cooldownUntil]);
+
+  // The shake is deliberately short-lived; editing the password clears both
+  // the error and this timer, so no stale styling can reappear.
+  useEffect(() => {
+    if (!passwordFailure) return undefined;
+    const shakeTimer = window.setTimeout(() => setPasswordShaking(false), 400);
+    return () => window.clearTimeout(shakeTimer);
+  }, [passwordFailure]);
 
   // The URL code is also a signal that no session exists — clean the audit
   // actor (an external system) accordingly.
@@ -122,14 +129,31 @@ export default function EmployeeLogin() {
   }, [backendDown]);
 
   const handleLogin = async () => {
-    if (busy || cooldownActive) return;
-    if (!email.trim() || !password.trim()) {
-      setError("Enter your email address and password to continue.");
-      return;
+    // Ref closes the gap before React commits `busy` (Enter can fire twice).
+    if (loginInFlight.current || busy || cooldownActive) return;
+
+    // Field-specific validation: one message on the field that is wrong.
+    const address = email.trim();
+    let valid = true;
+    if (!address) {
+      setEmailError("Enter your email address.");
+      valid = false;
+    } else if (!EMAIL_PATTERN.test(address)) {
+      setEmailError("Enter a valid email address.");
+      valid = false;
     }
-    setError("");
+    if (!password.trim()) {
+      setPasswordFailure({ message: "Enter your password." });
+      valid = false;
+    }
+    if (!valid) return;
+
+    setEmailError("");
+    setPasswordFailure(null);
+    setPasswordShaking(false);
     setPending("");
     setStatus(null);
+    loginInFlight.current = true;
     setBusy(true);
     try {
       await login({ email, password, rememberMe });
@@ -141,8 +165,9 @@ export default function EmployeeLogin() {
       // Catch that here instead of bouncing the user back to this page.
       const account = await getMe();
       if (!account) {
-        setError(
+        showError(
           "Signed in, but the browser did not keep the session. The app and the API must share one origin — set VITE_API_URL=/api so the session cookie is sent.",
+          { key: "login" },
         );
         return;
       }
@@ -152,19 +177,32 @@ export default function EmployeeLogin() {
       if (err.code === "EMAIL_NOT_VERIFIED") {
         // The account exists but still needs its 6-digit code: an
         // informational status, not a failure.
-        setPending(email.trim());
+        setPending(address);
         setStatus({
-          ...registrationOutcome({ emailSent: true, pending: true, email: email.trim() }),
+          ...registrationOutcome({ emailSent: true, pending: true, email: address }),
           message: err.message,
         });
-      } else {
-        const seconds = err.status === 429 ? 15 * 60 : 5;
-        const cooldown = Date.now() + seconds * 1000;
+      } else if (err.status === 403 || err.code === "ACCOUNT_DISABLED") {
+        // Account restrictions get one dedicated explanatory alert.
+        setStatus({ tone: TONE.error, title: "Account unavailable", message: err.message });
+        setCooldownUntil(Date.now() + 5 * 1000);
+        setNow(Date.now());
+      } else if (err.status === 401) {
+        // Wrong credentials: one animated field error, no popup or toast.
+        setPasswordFailure({ message: err.message });
+        setPasswordShaking(true);
+        const cooldown = Date.now() + 5 * 1000;
         setCooldownUntil(cooldown);
         setNow(Date.now());
-        setError(err.message);
+      } else {
+        // Network / server failures use the app's single toast channel.
+        const seconds = err.status === 429 ? 15 * 60 : 5;
+        setCooldownUntil(Date.now() + seconds * 1000);
+        setNow(Date.now());
+        showError(err.message, { key: "login" });
       }
     } finally {
+      loginInFlight.current = false;
       setBusy(false);
     }
   };
@@ -174,12 +212,11 @@ export default function EmployeeLogin() {
     setBusy(true);
     try {
       await resendVerification(pending);
-      setError("");
       setStatus(resendOutcome(pending));
       // The PIN is typed on the confirmation screen, not here.
       navigate(`/verify?email=${encodeURIComponent(pending)}&sent=1`);
     } catch (err) {
-      setError(err.message);
+      showError(err.message, { key: "login-resend" });
     } finally {
       setBusy(false);
     }
@@ -194,12 +231,20 @@ export default function EmployeeLogin() {
   const handleForgotPassword = () => {
     const result = validateRecoveryEmail(email);
     if (!result.ok) {
-      setForgotError(result.message);
+      setEmailError(result.message);
       return;
     }
-    setForgotError("");
+    setEmailError("");
     navigate(`/reset-password?email=${encodeURIComponent(result.email)}`);
   };
+
+  const fieldError = (message) =>
+    message ? (
+      <div className="login-error login-error-inline" role="alert">
+        <AlertCircle size={14} aria-hidden="true" />
+        <span>{message}</span>
+      </div>
+    ) : null;
 
   return (
     <>
@@ -277,21 +322,29 @@ export default function EmployeeLogin() {
             />
           )}
 
-          {/* Real authentication errors only */}
-          {pageError && (
+          {/* Backend-down notice from the route; every other error has one
+              owner: field message, toast, or the account alert above. */}
+          {backendDown && (
             <div className="login-error">
-              {pageError}
+              Can't reach the server. Check your connection and that the backend is running, then reload this page.
             </div>
           )}
 
           {/* Email field */}
           <div className="login-field">
-            <div className="login-input-group floating-input">
+            <div
+              className={`login-input-group floating-input${
+                emailError ? " login-input-invalid" : ""
+              }`}
+            >
               <Mail size={16} className="login-input-icon" />
               <input
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setEmailError("");
+                }}
                 onKeyDown={handleKeyDown}
                 placeholder=" "
                 className="login-input"
@@ -302,18 +355,33 @@ export default function EmployeeLogin() {
                 Email address
               </label>
             </div>
+            {fieldError(emailError)}
           </div>
 
           {/* Password field */}
-          <div className="login-field" style={{ marginBottom: "8px" }}>
-            <div className="login-input-group floating-input">
+          {/* The field owns a form so Chrome doesn't warn that the password
+              input has no form owner; Enter stays on handleKeyDown. */}
+          <form
+            className="login-field"
+            style={{ marginBottom: "8px" }}
+            onSubmit={(e) => e.preventDefault()}
+          >
+            <div
+              className={`login-input-group floating-input${
+                passwordFailure ? " login-input-invalid" : ""
+              }${passwordShaking ? " login-password-shaking" : ""}`}
+            >
 
                 <Lock size={16} className="login-input-icon" />
 
                 <input
                     type={showPassword ? "text" : "password"}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setPasswordFailure(null);
+                      setPasswordShaking(false);
+                    }}
                     onKeyDown={handleKeyDown}
                     placeholder=" "
                     className="login-input"
@@ -332,7 +400,8 @@ export default function EmployeeLogin() {
                   </div>
 
             </div>
-          </div>
+            {fieldError(passwordFailure?.message)}
+          </form>
 
 
           {/* Options row */}
@@ -356,14 +425,6 @@ export default function EmployeeLogin() {
             Forgot Password?
             </div>
           </div>
-
-          {/* The recovery screen is tied to THIS email address - so the
-              address has to be there (and valid) before we go there. */}
-          {forgotError && (
-            <div className="login-error">
-              {forgotError}
-            </div>
-          )}
 
           {/* Login button */}
           <button
@@ -404,7 +465,9 @@ export default function EmployeeLogin() {
                 });
                 return;
               }
-              setError("");
+              setEmailError("");
+              setPasswordFailure(null);
+              setPasswordShaking(false);
               setGoogleStatus(null);
               setGoogleBusy(true);
               try {

@@ -3,6 +3,8 @@ import { createBrowserRouter, Navigate } from "react-router-dom";
 import LoginPage from "../pages/LoginPage";
 import Dashboard from "../pages/Dashboard";
 import Employees from "../pages/Employees";
+import PositionManagement from "../pages/PositionManagement";
+import PlantillaPositionDetail from "../pages/PlantillaPositionDetail";
 import PositionHistory from "../pages/PositionHistory";
 import PositionHistoryDetail from "../pages/PositionHistoryDetail";
 import EmployeeProfile from "../pages/EmployeeProfile";
@@ -96,7 +98,20 @@ export const router = createBrowserRouter([
             element: <Employees />,
           },
 
-          // POSITION TITLE HISTORY
+          // POSITION MANAGEMENT
+          {
+            path: "/positions",
+            element: <PositionManagement />,
+          },
+
+          // Dedicated full-page detail/edit view for one plantilla item.
+          // Replaces the cramped editor modal in the Positions listing.
+          {
+            path: "/positions/detail/:plantillaId",
+            element: <PlantillaPositionDetail />,
+          },
+
+          // Legacy URL retained: the original Position Title History listing.
           {
             path: "/position-history",
             element: <PositionHistory />,
@@ -161,7 +176,7 @@ export const router = createBrowserRouter([
             children: [
               {
                 index: true,
-                element: <Navigate to="backup-recovery" replace />,
+                element: <Navigate to="display" replace />,
               },
               {
                 path: "backup-recovery",
@@ -186,14 +201,45 @@ export const router = createBrowserRouter([
                 ),
               },
               {
-                path: "system",
+                path: "general-system",
                 element: (
                   <SettingsComingSoon
-                    title="System Settings"
-                    description="General system configuration and administrative options will be available here in a future update."
-                    items={["General System Settings", "Regional and Date Settings", "Application Configuration", "Maintenance Options"]}
+                    title="General System Settings"
+                    description="Global application preferences will be available here in a future update."
                   />
                 ),
+              },
+              {
+                path: "regional-date",
+                element: (
+                  <SettingsComingSoon
+                    title="Regional & Date Settings"
+                    description="Time zone, date format and regional preferences will be available here in a future update."
+                  />
+                ),
+              },
+              {
+                path: "application-config",
+                element: (
+                  <SettingsComingSoon
+                    title="Application Configuration"
+                    description="Application-level configuration will be available here in a future update."
+                  />
+                ),
+              },
+              {
+                path: "maintenance",
+                element: (
+                  <SettingsComingSoon
+                    title="Maintenance Options"
+                    description="Maintenance and system administration controls will be available here in a future update."
+                  />
+                ),
+              },
+              {
+                // Old bookmarked URL; there was never a real page behind it.
+                path: "system",
+                element: <Navigate to="general-system" replace />,
               },
               {
                 path: "retirement",
