@@ -25,7 +25,7 @@ const TEMPLATE_BYTES = fs.readFileSync(
   ),
 );
 const SERVICE_TEMPLATE_BYTES = fs.readFileSync(
-  path.join(here, "..", "public", "templates", "Service_Record-1.xlsx"),
+  path.join(here, "..", "public", "templates", "service-record-template.xlsx"),
 );
 
 const OPTIONS = {
@@ -115,6 +115,94 @@ test("the personal sheet is the personal export, unchanged", async () => {
   );
 });
 
+test("the personal sheet follows the four-section profile order", async () => {
+  const rows = grid(
+    await buildPersonalXLSX(TEMPLATE_BYTES, {
+      ...EMPLOYEE,
+      sex: "Female",
+      civil_status_code: "Married",
+      maiden_name: "Jane Santos",
+      birthplace: "Baguio City",
+    }),
+    "Export-template-with-header",
+  ).rows;
+  const labels = rows.map((row) => row[0]);
+  const at = (label) => {
+    const index = labels.indexOf(label);
+    assert.ok(index >= 0, `${label} must be a row`);
+    return index;
+  };
+
+  const order = [
+    "PERSONAL INFORMATION",
+    "Full Name",
+    "Maiden Name",
+    "Last Name",
+    "First Name",
+    "Middle Name",
+    "Sex",
+    "Date of Birth",
+    "Birthplace",
+    "Civil Status",
+    "Citizenship",
+    "TIN",
+    "Eligibility",
+    "PLANTILLA INFORMATION",
+    "Plantilla Item No.",
+    "Position Title",
+    "Salary Grade",
+    "Step",
+    "Annual Salary",
+    "Area",
+    "Area Type",
+    "Position Level",
+    "P/A Attribute",
+    "Operating Unit",
+    "Place of Assignment",
+    "APPOINTMENT INFORMATION",
+    "Original Appointment",
+    "Last Promotion",
+    "Employment Status",
+    "CONTACT INFORMATION",
+    "Email Address",
+    "Mobile Number",
+    "Residential Address",
+  ].map(at);
+
+  assert.deepEqual(
+    [...order].sort((a, b) => a - b),
+    order,
+    "sections and fields must use profile order",
+  );
+
+  for (const removed of ["Employment Type", "Designation", "Last Promotion Designation"]) {
+    assert.ok(!labels.includes(removed), `${removed} must be removed`);
+  }
+});
+
+test("the personal sheet keeps split names and adds maiden name and birthplace", async () => {
+  const employee = {
+    ...EMPLOYEE,
+    sex: "Female",
+    civil_status_code: "Married",
+    maiden_name: "Jane Santos",
+    birthplace: "Baguio City",
+  };
+  const rows = grid(await buildPersonalXLSX(TEMPLATE_BYTES, employee), "Export-template-with-header").rows;
+  // The template's label sits in column D and its value in column G; with
+  // blank rows removed those are indexes 0 and 3 of the parsed row.
+  const valueOfLabel = (label) => rows.find((row) => row[0] === label)?.[3];
+
+  for (const label of ["Last Name", "First Name", "Middle Name", "Maiden Name", "Birthplace"]) {
+    assert.ok(valueOfLabel(label) !== undefined, `${label} must remain a column`);
+  }
+  assert.equal(valueOfLabel("Last Name"), "Dela Cruz");
+  assert.equal(valueOfLabel("First Name"), "Juan");
+  assert.equal(valueOfLabel("Middle Name"), "Santos");
+  assert.equal(valueOfLabel("Maiden Name"), "Jane Santos");
+  assert.equal(valueOfLabel("Birthplace"), "Baguio City");
+});
+
 test("the service sheet is the official Service Record workbook", async () => {
   const merged = await buildProfileAllDataXLSX(EMPLOYEE, RELATED, OPTIONS);
   const standalone = await buildServiceRecordXLSX(
@@ -181,22 +269,22 @@ test("the service form keeps each field's name under its value", async () => {
     "(Middle Name)",
   ]);
 
-  // Date and place of birth follow the labels straight away — no blank row
-  // between them — and their own names print directly beneath.
-  assert.deepEqual(rows[12].slice(0, 4), [
+  // Date and place of birth are the row after the name labels in this
+  // template, with their own names printed directly beneath.
+  assert.deepEqual(rows[13].slice(0, 4), [
     "",
     "April 12, 1990",
     "",
     "Baguio City",
   ]);
-  assert.deepEqual(rows[13].slice(0, 4), [
+  assert.deepEqual(rows[14].slice(0, 4), [
     "",
     "(Date of Birth)",
     "",
     "(Place)",
   ]);
   assert.deepEqual(
-    rows[14].slice(0, 4),
+    rows[15].slice(0, 4),
     ["", "", "", ""],
     "nothing is pushed below the labels",
   );
@@ -204,8 +292,8 @@ test("the service form keeps each field's name under its value", async () => {
   // The values keep the form's own boxes: family name beside the date, the
   // rest beside the place.
   const merges = sheet["!merges"].map((merge) => XLSX.utils.encode_range(merge));
-  assert.ok(merges.includes("B13:C13"));
-  assert.ok(merges.includes("D13:F13"));
+  assert.ok(merges.includes("B14:C14"));
+  assert.ok(merges.includes("D14:F14"));
 
   // The typography is the forced standard font: the value in bold Arial 12,
   // its field name under it in Arial 8.
@@ -259,14 +347,14 @@ test("the service form keeps each field's name under its value", async () => {
   });
 
   // The date and place: bold, centred, above the second rule.
-  assert.deepEqual(look("B13"), {
+  assert.deepEqual(look("B14"), {
     ...names,
     centered: true,
     rule: false,
     underline: false,
     vertical: false,
   });
-  assert.deepEqual(look("B14"), {
+  assert.deepEqual(look("B15"), {
     bold: false,
     size: 8,
     family: "Arial",
@@ -281,16 +369,16 @@ test("the service form keeps each field's name under its value", async () => {
   for (const ref of ["C12", "D12", "E12", "F12"]) {
     assert.deepEqual(look(ref), look("B12"), `${ref} carries the name rule`);
   }
-  for (const ref of ["C13", "E13", "F13"]) {
-    assert.deepEqual(look(ref), look("B13"), `${ref} carries no rule of its own`);
-  }
   for (const ref of ["C14", "E14", "F14"]) {
-    assert.deepEqual(look(ref), look("B14"), `${ref} carries the birthdate rule`);
+    assert.deepEqual(look(ref), look("B14"), `${ref} carries no rule of its own`);
+  }
+  for (const ref of ["C15", "E15", "F15"]) {
+    assert.deepEqual(look(ref), look("B15"), `${ref} carries the birthdate rule`);
   }
 
   // Two rules in all: none above the names, none above the birthdate, no box
   // around the margin note — and the sheet's grid switched off.
-  for (const ref of ["B10", "C10", "D10", "E10", "F10", "B11", "D11", "F11", "G11", "B13"]) {
+  for (const ref of ["B10", "C10", "D10", "E10", "F10", "B11", "D11", "F11", "G11", "B14"]) {
     assert.equal(look(ref).rule, false, `${ref} has no rule above it`);
     assert.equal(look(ref).underline, false, `${ref} has no rule under it`);
   }

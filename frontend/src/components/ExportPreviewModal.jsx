@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronDown, ChevronRight, Download, FileSignature, FileSpreadsheet, FileText, KeyRound, Search, X } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronRight, Download, FileSignature, FileSpreadsheet, FileText, Search, X } from "lucide-react";
 
 import {
   filterEmployees,
@@ -14,11 +14,11 @@ import {
   toggleOptionSelection,
   toggleSectionSelection,
 } from "../utils/dashboardReport";
-import { verifyPassword } from "../api/authApi";
 import { createSubmitLock } from "../utils/submitLock";
 import { showError, showSuccess } from "../utils/toast";
 import CheckboxCheckIcon from "./CheckboxCheckIcon";
 import SelectDropdown from "./SelectDropdown";
+import ServiceRecordAuthDialog from "./ServiceRecordAuthDialog";
 
 // The row-select checkbox follows the app's own component styles.
 import "../styles/components/EmployeeCheckbox.css";
@@ -322,8 +322,7 @@ export default function ExportPreviewModal({
   orgUnitOptions = [],
   // Optional: the document's content, editable in the sidebar.
   //   { fields: [{ key, label, group? }], values: { key: value }, onChange }
-  // Draft edits are applied together when the signed-in account's password
-  // confirms them.
+  // Draft edits are applied together after one HRIS Security Passcode check.
   details = null,
 }) {
   const [format, setFormat] = useState(formats[0] || "pdf");
@@ -341,14 +340,11 @@ export default function ExportPreviewModal({
   const [openSections, setOpenSections] = useState({});
 
   // The content as it is edited in the sidebar, and the batch waiting for
-  // the password that confirms it.
+  // the HRIS Security Passcode that confirms it.
   const detailsValues = details?.values;
 
   const [draft, setDraft] = useState(detailsValues || {});
   const [pendingChange, setPendingChange] = useState(null);
-  const [password, setPassword] = useState("");
-  const [confirmError, setConfirmError] = useState("");
-  const [confirming, setConfirming] = useState(false);
 
   // The committed values changed (the parent accepted an edit, or a
   // different document was opened): the draft follows them.
@@ -424,35 +420,18 @@ export default function ExportPreviewModal({
 
   const handleSaveChanges = () => {
     if (changedDetails.length === 0) return;
-
     setPendingChange(changedDetails);
-    setPassword("");
-    setConfirmError("");
   };
 
-  const handleConfirmChange = async () => {
+  // ServiceRecordAuthDialog verifies with the same Security Passcode / PIN
+  // mechanism as the Unlock HRIS screen before these edits are applied.
+  const handleConfirmedChange = () => {
     if (!pendingChange || !details) return;
-
-    setConfirming(true);
-    setConfirmError("");
-
-    try {
-      await verifyPassword(password);
-      details.onChange(draft);
-      setPendingChange(null);
-      setPassword("");
-    } catch (error) {
-      setConfirmError(error.message || "Incorrect password.");
-    } finally {
-      setConfirming(false);
-    }
-  };
-
-  const handleCancelChange = () => {
+    details.onChange(draft);
     setPendingChange(null);
-    setPassword("");
-    setConfirmError("");
   };
+
+  const handleCancelChange = () => setPendingChange(null);
 
   // Newest preview Blob's URL, revoked when replaced or on close.
   const urlRef = useRef("");
@@ -810,7 +789,7 @@ export default function ExportPreviewModal({
             )}
 
             {/* DOCUMENT PREVIEW — edit fields here, then save all changes
-                together after one account-password confirmation. */}
+                together after one HRIS Security Passcode confirmation. */}
 
             {details && (
               <div className="export-details-panel">
@@ -869,7 +848,7 @@ export default function ExportPreviewModal({
                 </button>
 
                 <p className="export-details-note">
-                  Save your edits together, then confirm once with your account password.
+                  Save your edits together, then confirm once with your HRIS Security Passcode.
                 </p>
               </div>
             )}
@@ -1034,81 +1013,15 @@ export default function ExportPreviewModal({
           </button>
         </div>
 
-        {/* CONFIRMATION — apply the entire edited batch after one password
-            check. */}
-
-        {pendingChange && (
-          <div className="export-confirm-overlay">
-            <div
-              className="export-confirm"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Confirm saved changes"
-            >
-              <h3 className="export-confirm-title">Confirm saved changes</h3>
-
-              <p className="export-confirm-text">
-                {pendingChange.length} field
-                {pendingChange.length === 1 ? "" : "s"} will be saved. Review
-                the changes and enter your account password to apply them.
-              </p>
-
-              <ul className="export-confirm-changes">
-                {pendingChange.map((change) => (
-                  <li key={change.key}>
-                    <strong>{change.label}</strong>: {change.before || "—"} to{" "}
-                    {change.after || "—"}
-                  </li>
-                ))}
-              </ul>
-
-              <div className="export-confirm-field">
-                <label htmlFor="export-confirm-password">Account password</label>
-                <input
-                  id="export-confirm-password"
-                  type="password"
-                  autoFocus
-                  value={password}
-                  onChange={(event) => {
-                    setPassword(event.target.value);
-                    setConfirmError("");
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      handleConfirmChange();
-                    }
-                  }}
-                />
-              </div>
-
-              {confirmError && (
-                <p className="export-confirm-error">{confirmError}</p>
-              )}
-
-              <div className="export-confirm-actions">
-                <button
-                  type="button"
-                  className="coe-btn coe-btn-ghost"
-                  onClick={handleCancelChange}
-                  disabled={confirming}
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="button"
-                  className="coe-btn coe-btn-primary"
-                  onClick={handleConfirmChange}
-                  disabled={confirming || !password}
-                >
-                  <KeyRound size={14} />
-                  {confirming ? "Checking..." : "Confirm"}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        {/* CONFIRMATION — one HRIS Security Passcode check for the whole batch. */}
+        <ServiceRecordAuthDialog
+          open={Boolean(pendingChange)}
+          action={`save ${pendingChange?.length ?? 0} field${
+            pendingChange?.length === 1 ? "" : "s"
+          }`}
+          onVerified={handleConfirmedChange}
+          onCancel={handleCancelChange}
+        />
       </div>
     </div>
   );
