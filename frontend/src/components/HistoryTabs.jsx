@@ -1,9 +1,8 @@
-import { LayoutGrid, Server, UsersRound, Briefcase, Building2 } from "lucide-react";
+import { Server, UsersRound, Briefcase, Building2 } from "lucide-react";
 
 const TABS = [
-  { key: "all", label: "All Activity", icon: LayoutGrid },
-  { key: "system", label: "System", icon: Server },
-  { key: "employee", label: "Employee", icon: UsersRound },
+  { key: "employee", label: "User Logs", icon: UsersRound },
+  { key: "system", label: "Technical Logs", icon: Server },
 ];
 
 export default function HistoryTabs({
