@@ -3,24 +3,26 @@ import * as XLSX from "xlsx";
 import { formatDisplayDate } from "./date.js";
 import { cellXml, fetchTemplateBuffer, forceArial, saveBytes, wrapLines } from "./templateXLSX.js";
 import { showError } from "./toast.js";
+import { maidenNameForExport } from "./employeeExport.js";
 
 // Service Record export, built by filling the official template
-// (public/templates/Service_Record-1.xlsx): everything about the look
+// (public/templates/service-record-template.xlsx): everything about the look
 // (logos, merges, fonts, borders, certification block) comes from the
 // template — only the white cells are written per employee.
 //
 // Cell map (read off the template):
 //   B11 family name · D11 given name · F11 middle name (names on B12/D12/F12)
-//   B13 date of birth · D13 place of birth (names on B14/D14)
-//   rows 22–40 record rows (A From, B To, C Designation, D Status, E Salary,
-//   F Station, G W/O Pay, H Date/Cause) · row 41 note · row 44 certified
-//   correct · B47 date · E47 signatory · E48 signatory position
+//   G11 maiden name, just above the instruction on G12/G13
+//   B14 date of birth · D14 place of birth (names on B15/D15)
+//   rows 24–25 record rows (A From, B To, C Designation, D Status, E Salary,
+//   F Station, G W/O Pay, H Date/Cause) · row 26 note · row 29 certified
+//   correct · B32 date · E32 signatory · E33 signatory position
 
 const SHEET_PATH = "xl/worksheets/sheet1.xml";
-export const SERVICE_RECORD_TEMPLATE_NAME = "Service_Record-1.xlsx";
+export const SERVICE_RECORD_TEMPLATE_NAME = "service-record-template.xlsx";
 
-const FIRST_ROW = 22;
-const LAST_ROW = 40;
+const FIRST_ROW = 24;
+const LAST_ROW = 25;
 const NOTE_ROW = LAST_ROW + 1;
 const COLS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 
@@ -72,10 +74,12 @@ const NAME_LABELS = [
 // The date and place of birth sit in the empty ruled row just above the
 // template's own "(Date of Birth)" / "(Place)" labels, so those two read as
 // value-on-top, name-beneath without any row of their own being moved.
-const DATE_OF_BIRTH_CELL = "B13";
-const PLACE_OF_BIRTH_CELL = "D13";
-const DATE_OF_BIRTH_LABEL_CELL = "B14";
-const PLACE_OF_BIRTH_LABEL_CELL = "D14";
+const DATE_OF_BIRTH_CELL = "B14";
+const PLACE_OF_BIRTH_CELL = "D14";
+const DATE_OF_BIRTH_LABEL_CELL = "B15";
+const PLACE_OF_BIRTH_LABEL_CELL = "D15";
+// The blank cell above the template's "(If married woman...)" note.
+const MAIDEN_NAME_CELL = "G11";
 
 // The form's typography, as the PDF form prints it: the filled-in value in
 // bold Times New Roman, the field's name under it small — the same pairing
@@ -208,9 +212,9 @@ export async function buildServiceRecordXLSX(templateBuffer, employee, records =
     type: "array",
   });
   const templateSheet = templateWorkbook.Sheets[templateWorkbook.SheetNames[0]];
-  const labels = NAME_LABELS.map(([from, to]) => ({
+  const labels = NAME_LABELS.map(([, to]) => ({
     to,
-    text: String(templateSheet[from]?.v ?? ""),
+    text: String(templateSheet[to]?.v ?? ""),
   }));
   const birthLabels = [
     DATE_OF_BIRTH_LABEL_CELL,
@@ -236,10 +240,6 @@ export async function buildServiceRecordXLSX(templateBuffer, employee, records =
   for (const ref of ["B10", "C10", "D10", "E10", "F10"]) {
     xml = setCell(xml, ref, "", { style: nameValueStyle }); // above the names
   }
-  const noteStyle = styleOfCell(xml, "G12"); // Times New Roman 8, no rule
-  xml = setCell(xml, "G11", "", { style: noteStyle });
-  xml = setCell(xml, "H11", "", { style: styleOfCell(xml, "A11") });
-
   const values = details || {};
   const names = [
     ["B11", values.familyName ?? employee?.last_name ?? ""],
@@ -249,6 +249,9 @@ export async function buildServiceRecordXLSX(templateBuffer, employee, records =
   for (const [cell, text] of names) {
     xml = setCell(xml, cell, text, { style: nameValueStyle });
   }
+  xml = setCell(xml, MAIDEN_NAME_CELL, maidenNameForExport(employee), {
+    style: nameValueStyle,
+  });
 
   xml = setCell(
     xml,
@@ -256,16 +259,18 @@ export async function buildServiceRecordXLSX(templateBuffer, employee, records =
     formatDisplayDate(values.dateOfBirth ?? employee?.date_of_birth),
     { style: birthValueStyle },
   );
-  xml = setCell(xml, PLACE_OF_BIRTH_CELL, values.placeOfBirth ?? "", {
+  const placeOfBirth =
+    String(values.placeOfBirth ?? "").trim() || String(employee?.birthplace ?? "").trim();
+  xml = setCell(xml, PLACE_OF_BIRTH_CELL, placeOfBirth, {
     style: birthValueStyle,
   });
 
   // A merged box draws its edge one cell at a time, so every cell of the
   // box carries the same rule — otherwise the line stops at the merge.
-  for (const ref of ["C13", "E13", "F13"]) {
+  for (const ref of ["C14", "E14", "F14"]) {
     xml = setCell(xml, ref, "", { style: birthValueStyle });
   }
-  for (const ref of ["C14", "E14", "F14"]) {
+  for (const ref of ["C15", "E15", "F15"]) {
     xml = setCell(xml, ref, "", { style: birthLabelStyle });
   }
 
@@ -283,13 +288,13 @@ export async function buildServiceRecordXLSX(templateBuffer, employee, records =
 
   // The certification block: the date on the left, the signatory on the right.
   if (values.certificationDate) {
-    xml = setCell(xml, "B47", values.certificationDate);
+    xml = setCell(xml, "B32", values.certificationDate);
   }
   if (values.signatoryName) {
-    xml = setCell(xml, "E47", values.signatoryName);
+    xml = setCell(xml, "E32", values.signatoryName);
   }
   if (values.signatoryPosition) {
-    xml = setCell(xml, "E48", values.signatoryPosition);
+    xml = setCell(xml, "E33", values.signatoryPosition);
   }
 
   // The record rows take the style of the template's own empty row, with

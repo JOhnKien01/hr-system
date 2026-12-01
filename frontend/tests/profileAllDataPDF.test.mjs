@@ -96,6 +96,120 @@ const allPageText = async (doc) => {
   return pages;
 };
 
+test("the profile PDF preview never passes null service records", () => {
+  const page = fs.readFileSync(
+    path.join(here, "..", "src", "pages", "EmployeeProfile.jsx"),
+    "utf8",
+  );
+  const historyPreview = page.match(
+    /if \(exportTarget === "history"\) \{[\s\S]*?exportEmployeeServiceRecordsPDF\(([\s\S]*?)\);/,
+  );
+  assert.ok(historyPreview, "the history PDF preview branch must exist");
+  assert.match(
+    historyPreview[1],
+    /serviceRecords \|\| \[\]/,
+    "the preview must use an empty list until history loads",
+  );
+});
+
+test("the personal PDF follows the four-section profile order", async () => {
+  const blob = await exportEmployeePersonalPDF(
+    {
+      ...EMPLOYEE,
+      sex: "Female",
+      civil_status_code: "Married",
+      maiden_name: "Jane Smith",
+      birthplace: "Baguio City",
+    },
+    { save: false, templateBytes: TEMPLATE_BYTES },
+  );
+  const text = await pageText(await PDFDocument.load(await bytesOf(blob)), 0);
+
+  const at = (label) => {
+    const index = text.indexOf(label);
+    assert.ok(index >= 0, `${label} must print`);
+    return index;
+  };
+
+  const order = [
+    "PERSONAL INFORMATION",
+    "Full Name",
+    "Maiden Name",
+    "Sex",
+    "Date of Birth",
+    "Birthplace",
+    "Civil Status",
+    "Citizenship",
+    "TIN",
+    "Eligibility",
+    "PLANTILLA INFORMATION",
+    "Plantilla Item No.",
+    "Position Title",
+    "Salary Grade",
+    "Step",
+    "Annual Salary",
+    "Area",
+    "Area Type",
+    "Position Level",
+    "P/A Attribute",
+    "Operating Unit",
+    "Place of Assignment",
+    "APPOINTMENT INFORMATION",
+    "Original Appointment",
+    "Last Promotion",
+    "Employment Status",
+    "CONTACT INFORMATION",
+    "Email Address",
+    "Mobile Number",
+    "Residential Address",
+  ].map(at);
+
+  assert.deepEqual(
+    [...order].sort((a, b) => a - b),
+    order,
+    "sections and fields must print in profile order",
+  );
+
+  for (const removed of ["Employment Type", "Designation", "Last Promotion Designation"]) {
+    assert.ok(!text.includes(removed), `${removed} must not print`);
+  }
+});
+
+test("the personal PDF shows one full name and an optional maiden name", async () => {
+  const withMaiden = {
+    ...EMPLOYEE,
+    sex: "Female",
+    civil_status_code: "Married",
+    maiden_name: "Jane Smith",
+    birthplace: "Baguio City",
+  };
+  const blob = await exportEmployeePersonalPDF(withMaiden, {
+    save: false,
+    templateBytes: TEMPLATE_BYTES,
+  });
+  const text = await pageText(await PDFDocument.load(await bytesOf(blob)), 0);
+
+  assert.ok(text.includes("Full Name"), "the full-name field prints");
+  assert.ok(text.includes("Juan Dela Cruz"), "the whole name is one value");
+  assert.ok(text.includes("Maiden Name"), "a stored maiden name prints");
+  assert.ok(text.includes("Jane Smith"), "the maiden value prints");
+  assert.ok(text.includes("Birthplace"), "birthplace is exported");
+  assert.ok(text.includes("Baguio City"), "the birthplace value prints");
+  assert.ok(!text.includes("Last Name"), "no separate last-name field");
+  assert.ok(!text.includes("First Name"), "no separate first-name field");
+  assert.ok(!text.includes("Middle Name"), "no separate middle-name field");
+
+  const withoutMaiden = await exportEmployeePersonalPDF(EMPLOYEE, {
+    save: false,
+    templateBytes: TEMPLATE_BYTES,
+  });
+  const noMaidenText = await pageText(
+    await PDFDocument.load(await bytesOf(withoutMaiden)),
+    0,
+  );
+  assert.ok(!noMaidenText.includes("Maiden Name"), "empty maiden name is omitted");
+});
+
 test("the All Data PDF is the three profile documents, page for page", async () => {
   const personal = await exportEmployeePersonalPDF(EMPLOYEE, {
     save: false,

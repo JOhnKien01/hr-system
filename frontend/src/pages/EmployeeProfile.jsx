@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
   getEmployeeById,
@@ -40,6 +40,7 @@ import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
 import { normalizeMobileNumber, formatMobileDisplay } from "../utils/validation";
 import { toUpperName, upperTextFields } from "../utils/nameFormat";
+import { previewSignature } from "../utils/employeeSelection";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
   exportEmployeePersonalPDF,
@@ -238,6 +239,13 @@ const [promoting, setPromoting] = useState(false);
   const [error, setError] = useState(null);
 
   const [serviceRecords, setServiceRecords] = useState(null);
+  // The history fetch runs alongside the profile load. Key the preview on the
+  // rows it covers so it rebuilds when they arrive (or change) — otherwise the
+  // modal keeps showing the empty table it generated on open.
+  const serviceRecordPreviewKey = useMemo(
+    () => previewSignature(exportTarget, serviceRecords || []),
+    [exportTarget, serviceRecords],
+  );
   const [openAddServiceRecord, setOpenAddServiceRecord] = useState(false);
 
   const handleAddServiceRecord = () => {
@@ -394,11 +402,17 @@ const [promoting, setPromoting] = useState(false);
         setHistoricalLoaded(true);
       }
 
-      // The Service Record form's details start from the employee's own
-      // values — but an edit the officer already made is kept.
-      setServiceRecordDetails(
-        (previous) => previous ?? createServiceRecordDetails(data),
-      );
+      // The Service Record form's personal fields follow the saved record;
+      // edits to the certification block are kept.
+      setServiceRecordDetails((previous) => ({
+        ...createServiceRecordDetails(data),
+        ...(previous || {}),
+        familyName: data.last_name || "",
+        givenName: data.first_name || "",
+        middleName: data.middle_name || "",
+        dateOfBirth: data.date_of_birth ? data.date_of_birth.substring(0, 10) : "",
+        placeOfBirth: data.birthplace || "",
+      }));
 
       let historyRows = [];
       try {
@@ -980,6 +994,14 @@ const [promoting, setPromoting] = useState(false);
         mobile_number: refreshed.mobile_number || "",
         residential_address: refreshed.residential_address || "",
       });
+      setServiceRecordDetails((previous) => ({
+        ...(previous || createServiceRecordDetails(refreshed)),
+        familyName: refreshed.last_name || "",
+        givenName: refreshed.first_name || "",
+        middleName: refreshed.middle_name || "",
+        dateOfBirth: refreshed.date_of_birth ? refreshed.date_of_birth.substring(0, 10) : "",
+        placeOfBirth: refreshed.birthplace || "",
+      }));
 
       setEditingBox(null);
       setPersonalDraft(null);
@@ -1172,7 +1194,10 @@ const [promoting, setPromoting] = useState(false);
     }
 
     if (exportTarget === "history") {
-      return exportEmployeeServiceRecordsPDF(employeeData, serviceRecords, {
+      // The history fetch may still be in flight (serviceRecords is null).
+      // The preview must render the blank form; the final download path is
+      // deliberately untouched.
+      return exportEmployeeServiceRecordsPDF(employeeData, serviceRecords || [], {
         save: false,
         details: serviceRecordDetails,
       });
@@ -2274,6 +2299,7 @@ const [promoting, setPromoting] = useState(false);
           formats={exportOptions.formats}
           buildPdf={buildExportPreviewPdf}
           buildXlsxPreview={buildExportPreviewXlsx}
+          previewKey={serviceRecordPreviewKey}
           onDownload={exportHandlers[exportTarget]}
           details={
             // The Service Record details are part of both documents: the

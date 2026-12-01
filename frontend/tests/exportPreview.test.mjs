@@ -278,7 +278,7 @@ test("the XLSX preview shows the workbook's own cells", async () => {
   const sheet = preview.sheets[0];
   assert.ok(sheet.name, "the worksheet must be named");
   // The record table starts at the template's header row.
-  assert.equal(sheet.startRow, 21);
+  assert.equal(sheet.startRow, 23);
   assert.equal(sheet.rows.length, SERVICE_RECORDS.length + 1);
 
   // The column captions come from the template.

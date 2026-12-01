@@ -10,6 +10,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
 import { formatDisplayDate } from "./date.js";
 import { fetchTemplateBuffer } from "./templateXLSX.js";
+import { maidenNameForExport } from "./employeeExport.js";
 
 export const SERVICE_RECORD_TEMPLATE_NAME = "SERVICE RECORD-template.pdf";
 
@@ -36,6 +37,8 @@ const FORM = {
     { left: 252.2, right: 405.8 },
   ],
   birthBaseline: 768,
+  // The blank beside the Middle Name, above the "(If married woman...)" note.
+  maidenName: { left: 431.6, right: 558 },
   fieldSize: 9.4,
   middleNameLabel: { x: 335.3, y: 786, width: 96.3, height: 16 },
   middleNameUnderline: { left: 335.3, right: 431.6, y: 797.03 },
@@ -102,7 +105,7 @@ export function createServiceRecordDetails(record = {}) {
     givenName: safe(record.first_name),
     middleName: safe(record.middle_name),
     dateOfBirth: birthDateText(record.date_of_birth),
-    placeOfBirth: "",
+    placeOfBirth: safe(record.birthplace).trim(),
     certificationDate: currentDateInputValue(),
     signatoryName: safe(record.signatory_name) || SERVICE_RECORD_DEFAULTS.signatoryName,
     signatoryPosition:
@@ -183,6 +186,9 @@ export async function buildServiceRecordPDF(
   const values = {
     ...createServiceRecordDetails(record),
     ...(details || {}),
+    // A detail loaded before Personal Information changed can still hold the
+    // old (or blank) birthplace — the saved record wins when it is empty.
+    placeOfBirth: safe(details?.placeOfBirth).trim() || safe(record.birthplace).trim(),
     signatoryName: details?.signatoryName ?? SERVICE_RECORD_DEFAULTS.signatoryName,
     signatoryPosition:
       details?.signatoryPosition ?? SERVICE_RECORD_DEFAULTS.signatoryPosition,
@@ -220,14 +226,14 @@ export async function buildServiceRecordPDF(
 
   const pages = pdfDoc.getPages();
   const firstPage = pages[0];
-  const drawField = (page, text, field, baseline, { centered = true } = {}) => {
+  const drawField = (page, text, field, baseline, { centered = true, minSize = 6.5 } = {}) => {
     const value = safe(text);
     if (!value) return;
 
     const center = (field.left + field.right) / 2;
     const maxWidth = field.right - field.left - 8;
     let size = FORM.fieldSize;
-    while (size > 6.5 && boldFont.widthOfTextAtSize(value, size) > maxWidth) {
+    while (size > minSize && boldFont.widthOfTextAtSize(value, size) > maxWidth) {
       size -= 0.25;
     }
 
@@ -272,8 +278,13 @@ export async function buildServiceRecordPDF(
 
   const birthValues = [birthDateText(values.dateOfBirth), values.placeOfBirth];
   birthValues.forEach((value, index) =>
-    drawField(firstPage, value, FORM.birthFields[index], FORM.birthBaseline),
+    drawField(firstPage, value, FORM.birthFields[index], FORM.birthBaseline, {
+      minSize: 5.5,
+    }),
   );
+  // The form leaves a blank to the right of Middle Name, on the name baseline
+  // and above the maiden-name note. Use it only when the record qualifies.
+  drawField(firstPage, maidenNameForExport(record), FORM.maidenName, FORM.nameBaseline);
   const {
     columns,
     headerTop,
