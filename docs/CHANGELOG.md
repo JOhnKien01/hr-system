@@ -19,120 +19,13 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
-<<<<<<< HEAD
-## 2026-11-25 — Service Record XLSX uses service-record-template.xlsx
+## 2026-12-01 — Remove committed merge conflict markers
 
-- **Module:** frontend — `src/utils/exportServiceRecordXLSX.js`, `tests/serviceRecordPersonalInfo.test.mjs`, `tests/profileXLSX.test.mjs`, `tests/exportPreview.test.mjs`, `tests/xlsxPreview.test.mjs`, `tests/employeeListExport.test.mjs`.
-- **Summary:** switched the Service Record workbook template to `public/templates/service-record-template.xlsx` and remapped its cell layout: names stay at row 11/12, maiden name `G11` above the `G12`/`G13` note, birth values row 14 with labels row 15, record rows 24–25 (header 23), and certification `B32`/`E32`/`E33`. Name labels are now read from the label cells (the new template does not store placeholders in the value cells). Row shifting and preview constants follow the new note row. PDF export and all other templates are unchanged.
-- **Checks:** focused Service Record/XLSX suites 67/67; full `npm test` 637/638 (only the pre-existing passcode CRLF-regex failure); touched files lint clean; `npm run build` OK.
-- **DB/breaking changes:** none.
+- **Module:** frontend — `src/components/ExportPreviewModal.jsx`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`. No application logic changed.
+- **Cause:** merge commit `9973c89` was created while three files still held conflict markers. `git status` was clean, but Vite failed with `[PARSE_ERROR] Encountered diff marker` on the JSX import.
+- **Summary:** kept the passcode-dialog side of both JSX conflicts (the account-password block referenced handlers and state that no longer exist). Kept every entry from both sides of the documentation conflicts; the CHANGELOG now follows its merge policy (newest date first) and the Handoff is ordered newest first. No export behavior, template or employee data changed.
+- **Checks:** `npm run build` OK; `node docs/check-docs.mjs` OK; frontend `npm test` 696/697 (only the pre-existing passcode CRLF-regex failure); no markers remain in the repository. Unverified: no browser click-through.
 
-## 2026-11-25 — Service Record PDF preview rebuilds with loaded history
-
-- **Module:** frontend — `src/pages/EmployeeProfile.jsx`, `tests/serviceRecordExportSidebar.test.mjs`, `tests/serviceRecordTableLayout.test.mjs`.
-- **Cause:** `EmployeeProfile` never passed `previewKey` to `ExportPreviewModal`. The history fetch runs in parallel with the profile load, so the preview was generated once with an empty record list before the rows arrived. `ExportPreviewModal` rebuilds only on `format`, `previewKey`, `alwaysShowPdf` or `detailsValues` — none changed when `serviceRecords` resolved — so the preview kept an empty table while the download used the fresh rows.
-- **Summary:** reuse `previewSignature` from `utils/employeeSelection` to key the modal on the loaded service records. The PDF/XLSX preview now rebuilds when rows load or change, matching the download. Table geometry verified for one, several, sparse and wrapped records: row text prints, column borders stop at the last row, and certification sits below it. No template or table-rendering code changed.
-- **Checks:** new layout suite 3/3; sidebar suite 4/4; focused Service Record suites 51/51; full `npm test` 635/636 (only the pre-existing passcode CRLF-regex failure); touched files lint clean; `npm run build` OK.
-- **DB/breaking changes:** none.
-
-## 2026-11-25 — Service Record editor, maiden alignment and passcode save
-
-- **Module:** frontend — `src/pages/EmployeeProfile.jsx`, `src/components/ExportPreviewModal.jsx`, `src/utils/serviceRecordForm.js`, `tests/serviceRecordPersonalInfo.test.mjs`, `tests/serviceRecordExportSidebar.test.mjs`.
-- **Cause:** the Service Record editor seeded Place of Birth as an empty string and kept stale details after a Personal Information save; the PDF maiden value sat on the birth row instead of beside Middle Name; Save Changes still asked for the account password.
-- **Summary:** editor personal fields (names, DOB, birthplace) are now rebuilt from the saved employee record on load and after a personal save, while certification edits survive. `createServiceRecordDetails` seeds birthplace from `birthplace`. The PDF maiden value moved to the name-field baseline (y 803), right of Middle Name. Save Changes now uses the shared `ServiceRecordAuthDialog` (`verifyPasscode`, PIN-aware) and the sidebar instruction names the HRIS Security Passcode. PDF preview and download still pass the same details.
-- **Checks:** new sidebar suite 3/3; Service Record suites 48/48 focused; full `npm test` 631/632 (only the pre-existing passcode CRLF-regex failure); touched files lint clean; `npm run build` OK.
-- **DB/breaking changes:** none. Service history, template, signatures and employee records untouched.
-
-## 2026-11-25 — Service Record exports include saved Maiden Name and Birthplace
-
-- **Module:** frontend — `src/utils/serviceRecordForm.js`, `src/utils/exportServiceRecordXLSX.js`, `src/utils/employeeExport.js`, `tests/serviceRecordPersonalInfo.test.mjs`.
-- **Summary:** both Service Record exports now read the employee record directly. An eligible maiden name (female + Married/Widowed/Separated/Divorced + non-blank) prints in the blank rule right above the "(If married woman...)" note in the PDF and in cell `G10` of the XLSX; the note itself is kept intact. The saved `birthplace` fills Place of Birth in both formats when details do not carry a manual value, with long PDF values shrunk to fit. The eligibility helper is shared with the profile exports instead of duplicated.
-- **Checks:** new PDF/XLSX suites 21/21; focused suites 70/70; full `npm test` 627/628 (only the pre-existing passcode CRLF-regex failure); touched files lint clean; `npm run build` OK.
-- **DB/breaking changes:** none. Service histories, certification block, other profile exports and saved employee data are unchanged.
-
-## 2026-11-25 — Profile exports gate Maiden Name on sex and civil status
-
-- **Module:** frontend — `src/utils/employeeExport.js`, `tests/maidenNameExport.test.mjs`, `tests/profileAllDataPDF.test.mjs`, `tests/profileXLSX.test.mjs`.
-- **Cause:** the shared profile field catalog omitted Maiden Name only when its value was empty, so a stored name printed for men and for every civil status.
-- **Summary:** `maidenNameForExport` now reads the employee record passed to each export, trims the value and returns it only for female employees whose civil status is Married, Widowed, Separated or Divorced. Sex and status are trimmed and lowercased before comparison; both key spellings (`civil_status_code` / `civil_status`) are accepted. PDF drops the whole row via the existing `pdfOnlyWhenSet` filter; XLSX keeps the column but writes a blank cell. No employee data is changed and no re-entry is needed — each export re-evaluates the freshest saved record.
-- **Checks:** 12 table-driven PDF/XLSX cases plus placement and re-evaluation tests (`maidenNameExport.test.mjs` 26/26); focused suites 41/41; full `npm test` 606/607 (only the pre-existing passcode CRLF-regex failure); touched files lint clean; `npm run build` OK.
-- **DB/breaking changes:** none.
-
-## 2026-11-25 — Restore Service Record PDF preview on the profile
-
-- **Module:** frontend — `src/pages/EmployeeProfile.jsx`, `tests/profileAllDataPDF.test.mjs`.
-- **Cause:** the profile keeps `serviceRecords` as `null` until its fetch resolves, and the Service Record PDF preview passed that directly to the builder, which threw `records is not iterable` and left the modal on an error/spinner.
-- **Summary:** only the preview branch now normalizes the not-yet-loaded list with `serviceRecords || []`. The final download handler, `buildServiceRecordPDF` and the generated document are unchanged.
-- **Checks:** source assertion added; `profileAllDataPDF.test.mjs` 5/5; full suite 580/581 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
-
-## 2026-11-25 — Annual Salary moved after Step in profile exports
-
-- **Module:** frontend — `src/utils/employeeExport.js`, `tests/profileAllDataPDF.test.mjs`, `tests/profileXLSX.test.mjs`.
-- **Summary:** Plantilla Information order is now Plantilla Item Number → Position Title → Salary Grade → Step → Annual Salary → Area… in both PDF and XLSX.
-- **Checks:** both order tests updated; focused suites 15/15; full suite 580/581 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
-
-## 2026-11-25 — Retain Annual Salary in profile exports
-
-- **Module:** frontend — `src/utils/employeeExport.js`, `tests/profileAllDataPDF.test.mjs`, `tests/profileXLSX.test.mjs`.
-- **Summary:** restored `Annual Salary` to the Plantilla Information section, immediately after Salary Grade, in the shared `PROFILE_SECTIONS` catalog so PDF and XLSX both print it again.
-- **Checks:** both order tests updated; focused suites 15/15; full suite 580/581 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
-
-## 2026-11-25 — Profile exports follow the profile's four-section order
-
-- **Module:** frontend — `src/utils/employeeExport.js`, `tests/profileAllDataPDF.test.mjs`, `tests/profileXLSX.test.mjs`.
-- **Summary:** replaced the flat profile field list with `PROFILE_SECTIONS` (Personal → Plantilla → Appointment → Contact) in the exact requested field order. PDF renders one section block each; XLSX writes a section row plus its label/value rows from the same catalog. Employment Type, Designation and Last Promotion Designation were removed from both formats. XLSX retains split Last/First/Middle Name columns; PDF keeps consolidated Full Name and conditional Maiden Name.
-- **Checks:** order/removal tests for both formats; focused suites 15/15; full suite 580/581 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
-
-## 2026-11-25 — Fix Service Record PDF preview before history loads
-
-- **Module:** frontend — `src/utils/serviceRecordForm.js`, `tests/profileAllDataPDF.test.mjs`.
-- **Cause:** `EmployeeProfile` keeps `serviceRecords` as `null` until its fetch resolves. The Service Record PDF preview passed that straight through; `paginateRows(null)` threw `records is not iterable`, so the modal showed "Could not load the export preview."
-- **Summary:** `buildServiceRecordPDF` now normalizes a missing record list to `[]` before pagination, rendering the blank official form instead of throwing. The download path and document output are unchanged.
-- **Checks:** regression test added; `profileAllDataPDF.test.mjs` 4/4; full suite 578/579 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
-
-## 2026-11-25 — Profile exports include maiden name and birthplace
-
-- **Module:** frontend — `src/utils/employeeExport.js`, `tests/profileAllDataPDF.test.mjs`, `tests/profileXLSX.test.mjs`.
-- **Summary:** the shared profile field catalog gained `maiden_name` and `birthplace`. The PDF drops separate Last/First/Middle Name rows and prints Maiden Name directly below Full Name only when the record has one; the XLSX keeps all three split name columns and adds Maiden Name and Birthplace. The service-record form's own name fields are untouched. Empty maiden names are omitted from the PDF rather than printed blank.
-- **Checks:** PDF and XLSX field assertions added; focused suites 32/32; full suite 577/578 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
-
-## 2026-11-25 — Full Employee Data PDF retitled
-
-- **Module:** frontend — `src/utils/employeeExport.js`, `tests/employeeListExport.test.mjs`.
-- **Summary:** the merged Full Employee Data PDF now carries title and subject `Plantilla Employee Data`, matching the Data Only export. Page content, document order, file name and the XLSX export are unchanged.
-- **Checks:** PDF metadata assertion added to the existing Full Employee Data test; `employeeListExport.test.mjs` 17/17; full suite 575/576 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
-
-## 2026-11-25 — Employee Data Only PDF retitled
-
-- **Module:** frontend — `src/utils/employeeExport.js`, `tests/employeeListExport.test.mjs`.
-- **Summary:** the Employee Data Only PDF metadata title and subject are now `Plantilla Employee Data` instead of `Employee Roster`. File name, table heading and data are unchanged.
-- **Checks:** PDF metadata assertion added; `employeeListExport.test.mjs` 17/17; full suite 575/576 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
-
-## 2026-11-25 — Employee Data Only uppercases Operating Unit, Sex and Status
-
-- **Module:** frontend — `src/utils/employeeExport.js`, `src/utils/exportEmployeeDataOnlyXLSX.js`, `tests/employeeListExport.test.mjs`.
-- **Summary:** the three values are normalized to uppercase in both outputs: the PDF uses `upper: true` on those `CORE_FIELDS`, and the XLSX writer uppercases the same three columns. The Status column gained one weight point (Place of Assignment lost one) so uppercase `PERMANENT` fits on one line in the compact PDF. Employee Name, Plantilla Item No., Position Title and Place of Assignment are unchanged.
-- **Checks:** PDF and XLSX cell assertions added; `employeeListExport.test.mjs` 16/16; full suite 574/575 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
-
-## 2026-11-25 — Employee Data Only PDF cells are top-aligned
-
-- **Module:** frontend — `src/utils/exportTemplatePDF.js`, `src/utils/employeeExport.js`, `tests/employeeListExport.test.mjs`.
-- **Cause:** non-grid cells positioned each line using its own line count, so a single-line value sat on the bottom baseline of a row whose tallest cell wrapped to two lines.
-- **Summary:** `block.topAlignCells` makes header and cell baselines use the row's maximum line count, so every column starts at the same top line. Employee Data Only opts in; other tables, grid cells, row heights, widths, borders and wrapping are unchanged.
-- **Checks:** PDF-geometry test compares the y baselines of wrapped and single-line values; `employeeListExport.test.mjs` 14/14; full suite 572/573 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
-
-## 2026-11-25 — Employee Data Only PDF cell text is centered
-
-- **Module:** frontend — `src/utils/exportTemplatePDF.js`, `src/utils/employeeExport.js`, `tests/employeeListExport.test.mjs`.
-- **Summary:** tables can set `centerCells` to centre text in non-grid cells without switching to the grid style. The Employee Data Only roster opts in, so headers and employee values are centred in their columns; zebra fill, rules and page layout are unchanged.
-- **Checks:** source/wiring test added; `employeeListExport.test.mjs` 13/13; full suite 571/572 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
-
-## 2026-11-25 — Employee Data Only puts the name before the plantilla item
-
-- **Module:** frontend — `src/utils/employeeExport.js`, `src/utils/exportEmployeeDataOnlyXLSX.js`, `tests/employeeListExport.test.mjs`.
-- **Summary:** reordered the eight existing Employee Data Only columns to No., Employee Name, Plantilla Item Number, Position Title, Operating Unit, Place of Assignment, Sex, Status. Both the PDF roster and the fixed-width XLSX follow it: the workbook relabels its template header row at build time and writes values in the same order, keeping the template's widths, styles, freeze pane and filter. No fields added or removed.
-- **Checks:** two new tests parse the generated PDF text and XLSX header/data cells; related suites 20/20; full suite 570/571 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
-=======
 ## 2026-11-30 - Documentation consistency audit and fact corrections
 
 - **Module:** docs + `.opencode/commands/test.md`. No application code changed.
@@ -417,7 +310,119 @@
 - **Cause:** relabelling the editable "Office/Entity Division" field to "Station / Place of Assignment" collided with the Promote form's read-only "Place of Assignment" field, which is fixed on the selected plantilla item. Two fields with the same meaning would have been shown together.
 - **Summary:** removed the editable field entirely — its state, handler, submit validation, payload key, focus anchor and reset effect — and stopped forwarding `officeEntityDivision` from `EmployeeProfile.jsx`. `appendServiceRecord()` still accepts `stationName` / legacy `officeEntityDivision` from other callers and tests; with no value supplied it uses the selected plantilla's `place_assignment.place_name`, the same fixed place shown read-only in the form. No API, schema or DB change.
 - **Checks:** `node --test tests/promotePlantillaPlace.test.mjs`, `node --test tests/plantillaRegistrationTypes.test.mjs`, `node docs/check-docs.mjs`. No browser click-through of a live promotion.
->>>>>>> 9f6c1d1cb42149966279220b16e4f08465ca5877
+
+## 2026-11-25 — Service Record XLSX uses service-record-template.xlsx
+
+- **Module:** frontend — `src/utils/exportServiceRecordXLSX.js`, `tests/serviceRecordPersonalInfo.test.mjs`, `tests/profileXLSX.test.mjs`, `tests/exportPreview.test.mjs`, `tests/xlsxPreview.test.mjs`, `tests/employeeListExport.test.mjs`.
+- **Summary:** switched the Service Record workbook template to `public/templates/service-record-template.xlsx` and remapped its cell layout: names stay at row 11/12, maiden name `G11` above the `G12`/`G13` note, birth values row 14 with labels row 15, record rows 24–25 (header 23), and certification `B32`/`E32`/`E33`. Name labels are now read from the label cells (the new template does not store placeholders in the value cells). Row shifting and preview constants follow the new note row. PDF export and all other templates are unchanged.
+- **Checks:** focused Service Record/XLSX suites 67/67; full `npm test` 637/638 (only the pre-existing passcode CRLF-regex failure); touched files lint clean; `npm run build` OK.
+- **DB/breaking changes:** none.
+
+## 2026-11-25 — Service Record PDF preview rebuilds with loaded history
+
+- **Module:** frontend — `src/pages/EmployeeProfile.jsx`, `tests/serviceRecordExportSidebar.test.mjs`, `tests/serviceRecordTableLayout.test.mjs`.
+- **Cause:** `EmployeeProfile` never passed `previewKey` to `ExportPreviewModal`. The history fetch runs in parallel with the profile load, so the preview was generated once with an empty record list before the rows arrived. `ExportPreviewModal` rebuilds only on `format`, `previewKey`, `alwaysShowPdf` or `detailsValues` — none changed when `serviceRecords` resolved — so the preview kept an empty table while the download used the fresh rows.
+- **Summary:** reuse `previewSignature` from `utils/employeeSelection` to key the modal on the loaded service records. The PDF/XLSX preview now rebuilds when rows load or change, matching the download. Table geometry verified for one, several, sparse and wrapped records: row text prints, column borders stop at the last row, and certification sits below it. No template or table-rendering code changed.
+- **Checks:** new layout suite 3/3; sidebar suite 4/4; focused Service Record suites 51/51; full `npm test` 635/636 (only the pre-existing passcode CRLF-regex failure); touched files lint clean; `npm run build` OK.
+- **DB/breaking changes:** none.
+
+## 2026-11-25 — Service Record editor, maiden alignment and passcode save
+
+- **Module:** frontend — `src/pages/EmployeeProfile.jsx`, `src/components/ExportPreviewModal.jsx`, `src/utils/serviceRecordForm.js`, `tests/serviceRecordPersonalInfo.test.mjs`, `tests/serviceRecordExportSidebar.test.mjs`.
+- **Cause:** the Service Record editor seeded Place of Birth as an empty string and kept stale details after a Personal Information save; the PDF maiden value sat on the birth row instead of beside Middle Name; Save Changes still asked for the account password.
+- **Summary:** editor personal fields (names, DOB, birthplace) are now rebuilt from the saved employee record on load and after a personal save, while certification edits survive. `createServiceRecordDetails` seeds birthplace from `birthplace`. The PDF maiden value moved to the name-field baseline (y 803), right of Middle Name. Save Changes now uses the shared `ServiceRecordAuthDialog` (`verifyPasscode`, PIN-aware) and the sidebar instruction names the HRIS Security Passcode. PDF preview and download still pass the same details.
+- **Checks:** new sidebar suite 3/3; Service Record suites 48/48 focused; full `npm test` 631/632 (only the pre-existing passcode CRLF-regex failure); touched files lint clean; `npm run build` OK.
+- **DB/breaking changes:** none. Service history, template, signatures and employee records untouched.
+
+## 2026-11-25 — Service Record exports include saved Maiden Name and Birthplace
+
+- **Module:** frontend — `src/utils/serviceRecordForm.js`, `src/utils/exportServiceRecordXLSX.js`, `src/utils/employeeExport.js`, `tests/serviceRecordPersonalInfo.test.mjs`.
+- **Summary:** both Service Record exports now read the employee record directly. An eligible maiden name (female + Married/Widowed/Separated/Divorced + non-blank) prints in the blank rule right above the "(If married woman...)" note in the PDF and in cell `G10` of the XLSX; the note itself is kept intact. The saved `birthplace` fills Place of Birth in both formats when details do not carry a manual value, with long PDF values shrunk to fit. The eligibility helper is shared with the profile exports instead of duplicated.
+- **Checks:** new PDF/XLSX suites 21/21; focused suites 70/70; full `npm test` 627/628 (only the pre-existing passcode CRLF-regex failure); touched files lint clean; `npm run build` OK.
+- **DB/breaking changes:** none. Service histories, certification block, other profile exports and saved employee data are unchanged.
+
+## 2026-11-25 — Profile exports gate Maiden Name on sex and civil status
+
+- **Module:** frontend — `src/utils/employeeExport.js`, `tests/maidenNameExport.test.mjs`, `tests/profileAllDataPDF.test.mjs`, `tests/profileXLSX.test.mjs`.
+- **Cause:** the shared profile field catalog omitted Maiden Name only when its value was empty, so a stored name printed for men and for every civil status.
+- **Summary:** `maidenNameForExport` now reads the employee record passed to each export, trims the value and returns it only for female employees whose civil status is Married, Widowed, Separated or Divorced. Sex and status are trimmed and lowercased before comparison; both key spellings (`civil_status_code` / `civil_status`) are accepted. PDF drops the whole row via the existing `pdfOnlyWhenSet` filter; XLSX keeps the column but writes a blank cell. No employee data is changed and no re-entry is needed — each export re-evaluates the freshest saved record.
+- **Checks:** 12 table-driven PDF/XLSX cases plus placement and re-evaluation tests (`maidenNameExport.test.mjs` 26/26); focused suites 41/41; full `npm test` 606/607 (only the pre-existing passcode CRLF-regex failure); touched files lint clean; `npm run build` OK.
+- **DB/breaking changes:** none.
+
+## 2026-11-25 — Restore Service Record PDF preview on the profile
+
+- **Module:** frontend — `src/pages/EmployeeProfile.jsx`, `tests/profileAllDataPDF.test.mjs`.
+- **Cause:** the profile keeps `serviceRecords` as `null` until its fetch resolves, and the Service Record PDF preview passed that directly to the builder, which threw `records is not iterable` and left the modal on an error/spinner.
+- **Summary:** only the preview branch now normalizes the not-yet-loaded list with `serviceRecords || []`. The final download handler, `buildServiceRecordPDF` and the generated document are unchanged.
+- **Checks:** source assertion added; `profileAllDataPDF.test.mjs` 5/5; full suite 580/581 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Annual Salary moved after Step in profile exports
+
+- **Module:** frontend — `src/utils/employeeExport.js`, `tests/profileAllDataPDF.test.mjs`, `tests/profileXLSX.test.mjs`.
+- **Summary:** Plantilla Information order is now Plantilla Item Number → Position Title → Salary Grade → Step → Annual Salary → Area… in both PDF and XLSX.
+- **Checks:** both order tests updated; focused suites 15/15; full suite 580/581 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Retain Annual Salary in profile exports
+
+- **Module:** frontend — `src/utils/employeeExport.js`, `tests/profileAllDataPDF.test.mjs`, `tests/profileXLSX.test.mjs`.
+- **Summary:** restored `Annual Salary` to the Plantilla Information section, immediately after Salary Grade, in the shared `PROFILE_SECTIONS` catalog so PDF and XLSX both print it again.
+- **Checks:** both order tests updated; focused suites 15/15; full suite 580/581 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Profile exports follow the profile's four-section order
+
+- **Module:** frontend — `src/utils/employeeExport.js`, `tests/profileAllDataPDF.test.mjs`, `tests/profileXLSX.test.mjs`.
+- **Summary:** replaced the flat profile field list with `PROFILE_SECTIONS` (Personal → Plantilla → Appointment → Contact) in the exact requested field order. PDF renders one section block each; XLSX writes a section row plus its label/value rows from the same catalog. Employment Type, Designation and Last Promotion Designation were removed from both formats. XLSX retains split Last/First/Middle Name columns; PDF keeps consolidated Full Name and conditional Maiden Name.
+- **Checks:** order/removal tests for both formats; focused suites 15/15; full suite 580/581 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Fix Service Record PDF preview before history loads
+
+- **Module:** frontend — `src/utils/serviceRecordForm.js`, `tests/profileAllDataPDF.test.mjs`.
+- **Cause:** `EmployeeProfile` keeps `serviceRecords` as `null` until its fetch resolves. The Service Record PDF preview passed that straight through; `paginateRows(null)` threw `records is not iterable`, so the modal showed "Could not load the export preview."
+- **Summary:** `buildServiceRecordPDF` now normalizes a missing record list to `[]` before pagination, rendering the blank official form instead of throwing. The download path and document output are unchanged.
+- **Checks:** regression test added; `profileAllDataPDF.test.mjs` 4/4; full suite 578/579 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Profile exports include maiden name and birthplace
+
+- **Module:** frontend — `src/utils/employeeExport.js`, `tests/profileAllDataPDF.test.mjs`, `tests/profileXLSX.test.mjs`.
+- **Summary:** the shared profile field catalog gained `maiden_name` and `birthplace`. The PDF drops separate Last/First/Middle Name rows and prints Maiden Name directly below Full Name only when the record has one; the XLSX keeps all three split name columns and adds Maiden Name and Birthplace. The service-record form's own name fields are untouched. Empty maiden names are omitted from the PDF rather than printed blank.
+- **Checks:** PDF and XLSX field assertions added; focused suites 32/32; full suite 577/578 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Full Employee Data PDF retitled
+
+- **Module:** frontend — `src/utils/employeeExport.js`, `tests/employeeListExport.test.mjs`.
+- **Summary:** the merged Full Employee Data PDF now carries title and subject `Plantilla Employee Data`, matching the Data Only export. Page content, document order, file name and the XLSX export are unchanged.
+- **Checks:** PDF metadata assertion added to the existing Full Employee Data test; `employeeListExport.test.mjs` 17/17; full suite 575/576 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Employee Data Only PDF retitled
+
+- **Module:** frontend — `src/utils/employeeExport.js`, `tests/employeeListExport.test.mjs`.
+- **Summary:** the Employee Data Only PDF metadata title and subject are now `Plantilla Employee Data` instead of `Employee Roster`. File name, table heading and data are unchanged.
+- **Checks:** PDF metadata assertion added; `employeeListExport.test.mjs` 17/17; full suite 575/576 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Employee Data Only uppercases Operating Unit, Sex and Status
+
+- **Module:** frontend — `src/utils/employeeExport.js`, `src/utils/exportEmployeeDataOnlyXLSX.js`, `tests/employeeListExport.test.mjs`.
+- **Summary:** the three values are normalized to uppercase in both outputs: the PDF uses `upper: true` on those `CORE_FIELDS`, and the XLSX writer uppercases the same three columns. The Status column gained one weight point (Place of Assignment lost one) so uppercase `PERMANENT` fits on one line in the compact PDF. Employee Name, Plantilla Item No., Position Title and Place of Assignment are unchanged.
+- **Checks:** PDF and XLSX cell assertions added; `employeeListExport.test.mjs` 16/16; full suite 574/575 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Employee Data Only PDF cells are top-aligned
+
+- **Module:** frontend — `src/utils/exportTemplatePDF.js`, `src/utils/employeeExport.js`, `tests/employeeListExport.test.mjs`.
+- **Cause:** non-grid cells positioned each line using its own line count, so a single-line value sat on the bottom baseline of a row whose tallest cell wrapped to two lines.
+- **Summary:** `block.topAlignCells` makes header and cell baselines use the row's maximum line count, so every column starts at the same top line. Employee Data Only opts in; other tables, grid cells, row heights, widths, borders and wrapping are unchanged.
+- **Checks:** PDF-geometry test compares the y baselines of wrapped and single-line values; `employeeListExport.test.mjs` 14/14; full suite 572/573 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Employee Data Only PDF cell text is centered
+
+- **Module:** frontend — `src/utils/exportTemplatePDF.js`, `src/utils/employeeExport.js`, `tests/employeeListExport.test.mjs`.
+- **Summary:** tables can set `centerCells` to centre text in non-grid cells without switching to the grid style. The Employee Data Only roster opts in, so headers and employee values are centred in their columns; zebra fill, rules and page layout are unchanged.
+- **Checks:** source/wiring test added; `employeeListExport.test.mjs` 13/13; full suite 571/572 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
+
+## 2026-11-25 — Employee Data Only puts the name before the plantilla item
+
+- **Module:** frontend — `src/utils/employeeExport.js`, `src/utils/exportEmployeeDataOnlyXLSX.js`, `tests/employeeListExport.test.mjs`.
+- **Summary:** reordered the eight existing Employee Data Only columns to No., Employee Name, Plantilla Item Number, Position Title, Operating Unit, Place of Assignment, Sex, Status. Both the PDF roster and the fixed-width XLSX follow it: the workbook relabels its template header row at build time and writes values in the same order, keeping the template's widths, styles, freeze pane and filter. No fields added or removed.
+- **Checks:** two new tests parse the generated PDF text and XLSX header/data cells; related suites 20/20; full suite 570/571 (only the pre-existing passcode CRLF failure); ESLint clean; `npm run build` OK.
 
 ## 2026-11-25 — Fix Organizational Overview stuck on loading in StrictMode
 
