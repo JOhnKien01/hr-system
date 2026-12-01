@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import {
   ArrowDown,
@@ -8,9 +8,11 @@ import {
 } from "lucide-react";
 
 import EmptyState from "../components/EmptyState";
+import SearchBar from "../components/SearchBar";
 import FilterDropdown from "../components/FilterDropdown";
 import LoadStateMessage from "../components/LoadStateMessage";
 import PageLoader from "../components/PageLoader";
+/* Action column removed: rows open full history; details drawer/edit were unused here. */
 import { getPositionHistory } from "../api/positionHistoryApi";
 import { nextSortConfig } from "../utils/tableSort";
 import useDropdown from "../hooks/useDropdown";
@@ -67,7 +69,7 @@ function sortableValue(position, key) {
     case "currentEmployee":
       return position.currentEmployee?.fullName || "";
     case "previousCount":
-      return position.previousHoldersCount ?? 0;
+      return (position.currentEmployee ? 1 : 0) + (position.previousHoldersCount ?? 0);
     case "status":
       return position.positionStatus || "";
     default:
@@ -116,8 +118,12 @@ function SortHeader({ label, columnKey, sort, onSort, className = "" }) {
   );
 }
 
-export default function PositionHistory() {
+export default function PositionHistory({
+  embedded = false,
+  title = "Position Title History",
+}) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const filters = useMemo(() => readFilters(searchParams), [searchParams]);
@@ -275,7 +281,9 @@ export default function PositionHistory() {
 
   const clearFilters = () => {
     setDraft({ ...EMPTY_FILTERS });
-    setSearchParams(new URLSearchParams(), { replace: true });
+    const next = new URLSearchParams(searchParams);
+    for (const key of FILTER_KEYS) next.delete(key);
+    setSearchParams(next, { replace: true });
   };
 
   const [advancedOpen, setAdvancedOpen] = useDropdown();
@@ -359,48 +367,49 @@ export default function PositionHistory() {
     setSort((previous) => nextSortConfig(previous, key));
   };
 
-  const openPosition = (position) => {
+  const currentListUrl = `${location.pathname}${
+    searchParams.toString() ? `?${searchParams}` : ""
+  }`;
+
+  const openFullHistory = (position) => {
     if (position.plantillaId === undefined || position.plantillaId === null) return;
 
-    const query = searchParams.toString();
-    const listUrl = `/position-history${query ? `?${query}` : ""}`;
     try {
-      sessionStorage.setItem(HISTORY_STORAGE_KEY, listUrl);
+      sessionStorage.setItem(HISTORY_STORAGE_KEY, currentListUrl);
     } catch {
       // Storage is a convenience only; router state still carries the URL.
     }
 
-    navigate(`/position-history/${position.plantillaId}${query ? `?${query}` : ""}`, {
-      state: { listUrl },
+    navigate(`/position-history/${position.plantillaId}${location.search || ""}`, {
+      state: { listUrl: currentListUrl },
     });
   };
 
   return (
     <>
-      <Helmet>
-        <title>Position Title History | DOTr Human Resource Information System</title>
-      </Helmet>
+      {!embedded && (
+        <Helmet>
+          <title>Position Title History | DOTr Human Resource Information System</title>
+        </Helmet>
+      )}
 
       <div className="ph-list-page">
         <header className="ph-header">
           <div className="ph-heading">
-            <h1 className="ph-title">Position Title History</h1>
-            <span className="contract-service-total-number">{positions.length}</span>
+            <h1 className="ph-title">{title}</h1>
+            <span className="contract-service-total-number">{summary.total}</span>
           </div>
         </header>
 
         <div className="contract-service-toolbar-wrapper">
-          <div className="contract-service-toolbar">
-            <div className="contract-service-search employees-search-wrap">
-              <input
-                type="text"
-                className="contract-service-search-input"
-                value={draft.search}
-                onChange={(event) => setFilter("search", event.target.value)}
-                placeholder="Search position title, plantilla item number, or employee name"
-                aria-label="Search by position title, plantilla item number, or employee name"
-              />
-            </div>
+          <div className="contract-service-toolbar search-filter-row">
+            <SearchBar
+              className="search-bar--uppercase"
+              value={draft.search}
+              onChange={(event) => setFilter("search", event.target.value)}
+              placeholder="Search position title, plantilla item number, or employee name"
+              ariaLabel="Search by position title, plantilla item number, or employee name"
+            />
 
             <div className="contract-service-filter">
               <FilterDropdown
@@ -565,9 +574,8 @@ export default function PositionHistory() {
                     <SortHeader label="Salary Grade" columnKey="salaryGrade" sort={sort} onSort={handleSort} />
                     <SortHeader label="Operating Unit" columnKey="operatingUnit" sort={sort} onSort={handleSort} />
                     <SortHeader label="Current Employee" columnKey="currentEmployee" sort={sort} onSort={handleSort} />
-                    <SortHeader label="Previous Holders" columnKey="previousCount" sort={sort} onSort={handleSort} />
+                    <SortHeader label="Total Incumbents" columnKey="previousCount" sort={sort} onSort={handleSort} />
                     <SortHeader label="Position Status" columnKey="status" sort={sort} onSort={handleSort} />
-                    <th scope="col" className="ph-col-action"></th>
                   </tr>
                 </thead>
 
@@ -577,11 +585,11 @@ export default function PositionHistory() {
                       key={position.plantillaId}
                       className="ph-row"
                       tabIndex={0}
-                      onClick={() => openPosition(position)}
+                      onClick={() => openFullHistory(position)}
                       onKeyDown={(event) => {
                         if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault();
-                          openPosition(position);
+                          openFullHistory(position);
                         }
                       }}
                     >
@@ -604,11 +612,7 @@ export default function PositionHistory() {
                             <Link
                               className="ph-person-link"
                               to={`/employee/${position.currentEmployee.personnelId}`}
-                              state={{
-                                returnTo: `/position-history${
-                                  searchParams.toString() ? `?${searchParams}` : ""
-                                }`,
-                              }}
+                              state={{ returnTo: currentListUrl }}
                               onClick={(event) => event.stopPropagation()}
                             >
                               {position.currentEmployee.fullName}
@@ -621,24 +625,23 @@ export default function PositionHistory() {
                         )}
                       </td>
                       <td>
-                        <span
-                          className={`ph-count-badge${
-                            position.previousHoldersCount + position.potentialHoldersCount > 0 ? " has-history" : ""
-                          }`}
-                          title={
-                            position.previousHoldersCount + position.potentialHoldersCount > 0
-                              ? `${position.previousHoldersCount + position.potentialHoldersCount} previous/potential holder${
-                                  position.previousHoldersCount + position.potentialHoldersCount === 1 ? "" : "s"
-                                }${
-                                  position.potentialHoldersCount > 0
-                                    ? ` (${position.potentialHoldersCount} potential)`
-                                    : ""
-                                }`
-                              : "No previous holder is recorded in the service records on file"
-                          }
-                        >
-                          {position.previousHoldersCount + position.potentialHoldersCount}
-                        </span>
+                        {(() => {
+                          const totalIncumbents =
+                            (position.currentEmployee ? 1 : 0) +
+                            (position.previousHoldersCount || 0);
+                          return (
+                            <span
+                              className={`ph-count-badge${totalIncumbents > 0 ? " has-history" : ""}`}
+                              title={
+                                totalIncumbents > 0
+                                  ? `${totalIncumbents} total incumbent${totalIncumbents === 1 ? "" : "s"}`
+                                  : "No incumbents recorded"
+                              }
+                            >
+                              {totalIncumbents}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td>
                         <span className={`ph-status ph-status-${position.positionStatus.toLowerCase()}`}>
@@ -681,6 +684,7 @@ export default function PositionHistory() {
             </div>
           </div>
         )}
+
       </div>
     </>
   );

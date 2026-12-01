@@ -46,6 +46,11 @@ test('writes are session-guarded, validated, and reject bad date ranges', () => 
   assert.match(controller, /End date cannot be earlier than the start date/);
 });
 
+test('assignment status is never invented when no employment status exists', () => {
+  assert.doesNotMatch(controller, /\|\|\s*'Assigned'/);
+  assert.doesNotMatch(controller, /'Unassigned'/);
+});
+
 test('duplicate manual holders and system-detected holders are prevented', () => {
   assert.match(controller, /dateRangeConflict/);
   assert.match(controller, /normalizeHolderName/);

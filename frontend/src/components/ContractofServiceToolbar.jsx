@@ -3,6 +3,7 @@ import "../styles/pages/ContractOfService.css";
 import "../styles/components/ContractServiceToolbar.css";
 import "../styles/components/EmployeeToolbar.css";
 import FilterDropdown from "./FilterDropdown";
+import SearchBar from "./SearchBar";
 import useDropdown from "../hooks/useDropdown";
 import { EXPIRATION_FILTER_OPTIONS, EXPIRATION_FILTER } from "../utils/contractExpiration";
 
@@ -132,16 +133,13 @@ export default function ContractofServiceToolbar({
 
   return (
     <div className="contract-service-toolbar-wrapper">
-      <div className="contract-service-toolbar">
-        <div className="contract-service-search employees-search-wrap">
-          <input
-            type="text"
-            className="contract-service-search-input"
-            placeholder="Search by Name "
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
+      <div className="contract-service-toolbar search-filter-row">
+        <SearchBar
+          className="search-bar--uppercase"
+          placeholder="Search by Name "
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
 
         <div className="contract-service-filter contract-service-sex-filter">
           <FilterDropdown

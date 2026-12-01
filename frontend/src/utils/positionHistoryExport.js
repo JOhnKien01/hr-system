@@ -32,7 +32,6 @@ export const POSITION_HISTORY_COLUMNS = [
     weight: 13,
     get: (holder) => (holder.endDate ? formatServiceDate(holder.endDate) : "Present"),
   },
-  { label: "Remarks", weight: 22, get: (holder) => holder.remarks || "" },
   {
     label: "Type",
     weight: 9,

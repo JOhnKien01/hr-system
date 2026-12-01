@@ -19,5 +19,5 @@ The office MySQL runs in `Asia/Manila` while cloud MySQL hosts (Aiven) may run U
 
 ## Consequences
 
-- Zero timezone-dependent behavior differences between hosts; business dates render/WAIT consistently.
-- Any new code must follow the rules (string dates, `+08:00`, no `Date` bindings) or silently re-introduce the shift bug; the guidebook makes this a 🔴 rule.
+- Zero timezone-dependent behavior differences between hosts; business dates render consistently.
+- Any new code must follow the rules (string dates, `+08:00`, no `Date` bindings for business dates) or silently re-introduce the shift bug; the guidebook makes this a 🔴 rule.

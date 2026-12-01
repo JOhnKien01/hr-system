@@ -8,6 +8,7 @@ import RetirementMonitoringCard from "../components/RetirementMonitoringCard";
 import OrganizationalUnitDashboard from "../components/organizational-unit/OrganizationalUnitDashboard";
 import LoadStateMessage from "../components/LoadStateMessage";
 import EmptyState from "../components/EmptyState";
+import SearchBar from "../components/SearchBar";
 
 import {
   Briefcase,
@@ -1304,35 +1305,14 @@ export default function Dashboard() {
                     </div>
 
                     <div className="dashboard-vacancy-search">
-                      <div className="dashboard-vacancy-search-field">
-                        <Search
-                          size={16}
-                          className="dashboard-vacancy-search-icon"
-                          aria-hidden="true"
-                        />
-
-                        <input
-                          type="text"
-                          className="dashboard-vacancy-search-input"
-                          placeholder="Search by name or position"
-                          aria-label="Search employees"
-                          value={employeeDirectorySearch}
-                          onChange={(event) =>
-                            setEmployeeDirectorySearch(event.target.value)
-                          }
-                        />
-
-                        {employeeDirectorySearch && (
-                          <button
-                            type="button"
-                            className="dashboard-vacancy-search-clear"
-                            aria-label="Clear search"
-                            onClick={() => setEmployeeDirectorySearch("")}
-                          >
-                            <X size={14} />
-                          </button>
-                        )}
-                      </div>
+                      <SearchBar
+                        placeholder="Search by name or position"
+                        ariaLabel="Search employees"
+                        value={employeeDirectorySearch}
+                        onChange={(event) =>
+                          setEmployeeDirectorySearch(event.target.value)
+                        }
+                      />
                     </div>
 
                     <div className="dashboard-vacancy-list">
@@ -1387,35 +1367,14 @@ export default function Dashboard() {
                     !vacantPositionsError &&
                     vacantPositions.length > 0 && (
                       <div className="dashboard-vacancy-search">
-                        <div className="dashboard-vacancy-search-field">
-                          <Search
-                            size={16}
-                            className="dashboard-vacancy-search-icon"
-                            aria-hidden="true"
-                          />
-
-                          <input
-                            type="text"
-                            className="dashboard-vacancy-search-input"
-                            placeholder="Search vacant positions"
-                            aria-label="Search vacant positions"
-                            value={vacantSearch}
-                            onChange={(event) =>
-                              setVacantSearch(event.target.value)
-                            }
-                          />
-
-                          {vacantSearch && (
-                            <button
-                              type="button"
-                              className="dashboard-vacancy-search-clear"
-                              aria-label="Clear search"
-                              onClick={() => setVacantSearch("")}
-                            >
-                              <X size={14} />
-                            </button>
-                          )}
-                        </div>
+                        <SearchBar
+                          placeholder="Search vacant positions"
+                          ariaLabel="Search vacant positions"
+                          value={vacantSearch}
+                          onChange={(event) =>
+                            setVacantSearch(event.target.value)
+                          }
+                        />
                       </div>
                     )}
 

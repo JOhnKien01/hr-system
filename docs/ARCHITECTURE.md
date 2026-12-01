@@ -1,12 +1,12 @@
 # Architecture
 
-> Verified against the codebase (2026-11-07). For setup/run commands see the [README](../README.md); for module rules see the [AI Guidebook](AI_GUIDEBOOK.md).
+> Verified against the codebase (source audited 2026-11-30). For setup/run commands see the [README](../README.md); for module rules see the [AI Guidebook](AI_GUIDEBOOK.md).
 
 ## Real-time synchronization (2026-11-19)
 
 - The authoritative store is **MySQL 8** (the request's "PostgreSQL" label does not match this codebase). REST remains the only CRUD path. One `ws` hub (`backend/utils/realtime.js`) attaches to the HTTP server returned by `app.listen()` in `backend/server.js`; no module starts its own server or socket.
 - Events are small hints — `{type, payload:{id…}, timestamp, eventId}` — never database rows. Event types are fixed: employee/leave/client (types registered, no client entity exists yet)/notification. Broadcasts happen only after the DB commits; controller rollbacks and duplicate-key notification no-ops emit nothing.
-- Clients keep **one** connection (`frontend/src/api/realtimeClient.js`) started by `RealtimeProvider` under `AccountProvider` in `MainLayout`. It maps an event to specific `RefreshContext` keys (`employees`, `contracts`, `dashboard`, `employee-detail`, `leave`, `archive`, `trash`) and reuses the existing `notifications-changed` bus; it does not refetch every query. Reconnect re-runs all mounted loaders because missed events cannot be replayed. There is no durable outbox: delivery is at-most-once, and REST re-fetch is the recovery mechanism.
+- Clients keep **one** connection (`frontend/src/api/realtimeClient.js`) started by `RealtimeProvider` under `AccountProvider` in `MainLayout`. It maps employee events to `employees`, `contracts`, `dashboard`, `employee-detail`, `archive`, `trash`, leave events to `leave`, `employee-detail`, and `client.*` events to `clients` (no loader is registered for `clients` yet); it reuses the existing `notifications-changed` bus and does not refetch every query. Reconnect re-runs all mounted loaders because missed events cannot be replayed. There is no durable outbox: delivery is at-most-once, and REST re-fetch is the recovery mechanism.
 - Vite proxies `/ws` with `ws: true` so the browser uses the same origin and the httpOnly session cookie; see `docs/BACKEND_GUIDE.md` and `docs/SECURITY_RULES.md`.
 
 ## System architecture
@@ -21,7 +21,7 @@ Vite dev server (5173, host: true) ──proxy /api──▶ Express 5 API (:500
                                                     │  bcrypt + passport session auth
                                                     │  controllers ──▶ mysql2 pool ──▶ MySQL 8
                                                     │  nodemailer ──▶ Gmail SMTP
-                                                    └─ hourly schedulers (6 jobs) + maintenance service
+                                                    └─ periodic schedulers (7 jobs; leave accrual monthly) + maintenance service
 ```
 
 - **Single origin in dev:** the Vite dev server proxies `/api` to the backend, so the browser sees one origin per LAN host. `VITE_API_PROXY_TARGET` (default `http://localhost:5000`) points the proxy at the backend; `VITE_API_URL` overrides the base the SPA calls directly (default `/api`).
@@ -43,7 +43,7 @@ Backend (CommonJS, Express 5):
 | `routes/accountRoutes.js`, `routes/securityPasscodeRoutes.js` | Profile, preferences, password, login-email change; per-user passcode app-lock |
 | `routes/employeeRoutes.js` + `controllers/employeeController.js` | Personnel CRUD, bulk create, service records, promotions/step-ups, suspensions, contract profile/decisions/history |
 | `routes/employeeRoutes.js` + `controllers/recordStateController.js` | Archive/trash/restore/purge lifecycle + historical record view |
-| `routes/positionHistoryRoutes.js` + `controllers/positionHistoryController.js` | Position Title History: plantilla listing + combined search/filter, and one item's current/previous/potential holders (matching helpers in `utils/positionMatching.js`) |
+| `routes/positionHistoryRoutes.js` + `controllers/positionHistoryController.js` | Position Title History: plantilla listing + combined search/filter, and one item's current/previous holders; only explicit `service_record.plantilla_id` links count (title/station inference disabled) |
 | `routes/activityLogRoutes.js` + `controllers/activityLogController.js` | History feed, system log intake, history purge |
 | `routes/auditHistoryRoutes.js` + `controllers/auditHistoryController.js` | Certificate history (metadata + stored file, sha256-verified) |
 | `routes/notificationRoutes.js` + `controllers/notificationController.js` | Notification Center (per-user read/archive state in `user_notifications`; active + archived inboxes; no permanent delete) + manual maintenance trigger |
@@ -55,8 +55,8 @@ Frontend:
 | --- | --- |
 | `src/routes/index.jsx` | Route map; public (login, register, verify, reset, support) vs protected (dashboard, employees, contract-of-service, archive, trash-bin, history, settings, profile) |
 | `src/layout/mainlayout.jsx` | Providers + Navbar/Sidebar shell |
-| `src/context/*`, `src/contexts/RefreshContext.jsx` | Account profile, 2 themes — Light/Blue, persisted server-side, security-passcode lock with inactivity timer, 60 s refresh bus |
-| `src/pages/Dashboard.jsx`, `Employees.jsx`, `EmployeeProfile.jsx`, `ContractServiceProfile.jsx` | The four large working pages (each 35–75 KB, logic kept inline) |
+| `src/context/*`, `src/contexts/RefreshContext.jsx` | Account profile, 2 themes — Light/Blue, persisted server-side, security-passcode lock with inactivity timer, WebSocket-driven refresh bus |
+| `src/pages/Dashboard.jsx`, `Employees.jsx`, `EmployeeProfile.jsx`, `ContractServiceProfile.jsx` | Four large working pages (logic kept inline) |
 | `src/utils/*` export/certificate generators | pdf-lib template fills (DOTr letterhead), SheetJS XLSX, jsPDF |
 
 ## Data flow (example: promotion)
@@ -67,9 +67,9 @@ Frontend:
 
 ## Major dependencies
 
-Backend: express 5, express-session, passport (session serialization only, no strategy), bcryptjs, mysql2, nodemailer, express-validator, express-rate-limit, cors, csv-parse, xlsx (import scripts), dotenv. Dev: nodemon.
+Backend: express 5, express-session, passport (session serialization only, no strategy), bcryptjs, mysql2, nodemailer, express-validator, express-rate-limit, cors, cookie-signature, google-auth-library, ws, csv-parse, xlsx (import scripts), dotenv. Dev: nodemon.
 
-Frontend: react 19, react-router-dom 7, lucide-react (icons, 82 files), chart.js + react-chartjs-2, pdf-lib + jsPDF + jszip, SheetJS xlsx (CDN build), react-helmet-async. Dev: vite 8, esbuild, eslint 10 (+react-hooks/react-refresh plugins).
+Frontend: react 19, react-router-dom 7, lucide-react (icons, 108 files), chart.js + react-chartjs-2, pdf-lib + jsPDF + jszip, SheetJS xlsx (CDN build), react-helmet-async. Dev: vite 8, esbuild, eslint 10 (+react-hooks/react-refresh plugins).
 
 ## Important architectural decisions
 
@@ -77,5 +77,5 @@ Frontend: react 19, react-router-dom 7, lucide-react (icons, 82 files), chart.js
 2. **Soft-delete lifecycle** (`archived_at`, `trashed_at`) before any hard delete; purge requires confirmation (and re-verified password for destructive certificate deletes).
 3. **Append-only history** for service records and contract periods (`contract_service_record`; promotion/step-increment close the previous row). Historical accuracy is a stated requirement of the HR domain.
 4. **Timezone pinning** — every connection runs `SET time_zone = '+08:00'`; DATE columns arrive as strings (`dateStrings: ['DATE']`) to avoid JS Date timezone drift (see [DATABASE_GUIDE.md](DATABASE_GUIDE.md)).
-5. **Server-side hourly schedulers** instead of browser timers for separations/retirements/notifications.
+5. **Server-side periodic schedulers** instead of browser timers for separations/retirements/notifications and monthly leave accrual.
 6. **Single-part front/back deployment on a LAN** with CORS patterns for localhost/private ranges rather than token-based auth.

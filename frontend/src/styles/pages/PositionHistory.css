@@ -43,9 +43,9 @@
 
 .ph-header {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
+  gap: 6px;
 
   flex: 0 0 auto;
 
@@ -133,31 +133,31 @@
 }
 
 .ph-col-item {
-  width: 16%;
+  width: 14%;
 }
 
 .ph-col-title {
-  width: 17%;
+  width: 16%;
 }
 
 .ph-col-grade {
-  width: 7%;
+  width: 6%;
 }
 
 .ph-col-unit {
-  width: 17%;
+  width: 15%;
 }
 
 .ph-col-holder {
-  width: 19%;
+  width: 17%;
 }
 
 .ph-col-count {
-  width: 9%;
+  width: 8%;
 }
 
 .ph-col-status {
-  width: 11%;
+  width: 12%;
 }
 
 .ph-table thead {
@@ -212,9 +212,7 @@
   text-align: center;
 }
 
-.ph-table .ph-col-action {
-  text-align: right;
-}
+/* History rows are fully clickable; action-column buttons removed. */
 
 .ph-sort-header {
   display: inline-flex;

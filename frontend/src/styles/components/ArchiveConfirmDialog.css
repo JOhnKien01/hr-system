@@ -210,8 +210,12 @@
 }
 
 /* ==========================================
-   TYPE-TO-CONFIRM
+   TYPE-TO-CONFIRM / IDENTITY
 ========================================== */
+
+.archive-identity-field {
+  margin-top: 18px;
+}
 
 .archive-modal-prompt {
   display: block;

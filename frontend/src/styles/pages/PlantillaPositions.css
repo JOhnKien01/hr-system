@@ -1,0 +1,54 @@
+/* Plantilla-only table: same HRIS list chrome, no occupancy/history columns. */
+
+.plantilla-positions .ph-table {
+  min-width: 820px;
+}
+
+.plantilla-positions .ph-col-no {
+  width: 4%;
+}
+
+.plantilla-positions .ph-col-item {
+  width: 17%;
+}
+
+.plantilla-positions .ph-col-title {
+  width: 28%;
+}
+
+.plantilla-positions .ph-col-grade {
+  width: 8%;
+}
+
+.plantilla-positions .ph-col-unit {
+  width: 20%;
+}
+
+.plantilla-positions .pp-col-level {
+  width: 23%;
+}
+
+/* The whole row opens the detail page; the title button is the keyboard entry. */
+.plantilla-positions .ph-row--clickable {
+  cursor: pointer;
+}
+
+.plantilla-positions .ph-position-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.plantilla-positions .ph-position-link:hover {
+  color: var(--primary-color);
+}
+
+.plantilla-positions .ph-sort-header.is-active {
+  color: var(--primary-color);
+}

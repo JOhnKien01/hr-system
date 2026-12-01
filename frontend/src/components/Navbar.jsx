@@ -13,15 +13,12 @@ import {
 } from "lucide-react";
 
 import dotrLogo from "../assets/Dotr_logo.png";
-import AutoRefreshIndicator from "./AutoRefreshIndicator";
 import { logout } from "../api/authApi";
 import { useAccountDisplay } from "../context/account";
 import useNotifications from "../hooks/useNotifications";
 import NotificationItem from "../components/NotificationItem";
 import useDropdown from "../hooks/useDropdown";
 import { getNotificationTarget } from "../utils/notificationCenter";
-import { useRefresh } from "../contexts/RefreshContext";
-import { showSuccess, showError } from "../utils/toast";
 
 import "../styles/components/Navbar.css";
 import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
@@ -131,19 +128,6 @@ export default function Navbar() {
     };
   }, [isNotificationOpen, setIsNotificationOpen]);
 
-
-  // =========================================================
-  // REFRESH — central bus drives both status and manual clicks
-  // =========================================================
-
-  const { isRefreshing, refreshAll } = useRefresh();
-
-  const handleManualRefresh = async () => {
-    if (isRefreshing) return;
-    const succeeded = await refreshAll();
-    if (succeeded) showSuccess("Data synchronized.");
-    else showError("Could not refresh data.");
-  };
 
   // =========================================================
   // TOGGLE PROFILE
@@ -281,15 +265,6 @@ export default function Navbar() {
           />
 
           <span className="navbar-divider" aria-hidden="true" />
-
-          {/* =================================================
-              AUTO REFRESH
-          ================================================= */}
-
-          <AutoRefreshIndicator
-            active={isRefreshing}
-            onClick={handleManualRefresh}
-          />
 
           {/* =================================================
               NOTIFICATION

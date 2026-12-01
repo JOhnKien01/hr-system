@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { Search, SearchX, X } from "lucide-react";
+import { SearchX } from "lucide-react";
 
 import EmptyState from "../EmptyState";
+import SearchBar from "../SearchBar";
 import FilterDropdown from "../FilterDropdown";
 import { POSITION_LEVELS } from "../../utils/organizationalUnits";
 
@@ -71,27 +72,14 @@ export default function PlantillaItemsTable({ unit }) {
           </span>
         </div>
 
-        <div className="ou-table-controls">
-          <div className="ou-search">
-            <Search size={14} className="ou-search-icon" aria-hidden="true" />
-            <input
-              type="text"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search plantilla item or position title..."
-              aria-label="Search plantilla items by item number or position title"
-            />
-            {search && (
-              <button
-                type="button"
-                className="ou-search-clear"
-                aria-label="Clear plantilla item search"
-                onClick={() => setSearch("")}
-              >
-                <X size={12} />
-              </button>
-            )}
-          </div>
+        <div className="ou-table-controls search-filter-row">
+          <SearchBar
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search plantilla item or position title..."
+            ariaLabel="Search plantilla items by item number or position title"
+            clearLabel="Clear plantilla item search"
+          />
 
           <FilterDropdown
             label="All Position Levels"

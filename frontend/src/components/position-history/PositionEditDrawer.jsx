@@ -1,0 +1,230 @@
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
+
+import { ComboField } from "../FormFields";
+import LoadStateMessage from "../LoadStateMessage";
+import { getPositionForEdit, updatePosition } from "../../api/positionHistoryApi";
+import {
+  buildPositionEditPayload,
+  validatePositionEdit,
+} from "../../utils/positionEdit";
+import { showError, showSuccess } from "../../utils/toast";
+
+import "../../styles/components/ConfirmDialog.css";
+import "../../styles/pages/PositionHistoryDetail.css";
+import "../../styles/components/PositionEditDrawer.css";
+
+const DROPDOWNS = [
+  { key: "positionId", label: "Position Title", options: "positions" },
+  { key: "ppaAttributionId", label: "P/P/A Attribution", options: "ppaAttributions" },
+  { key: "operatingUnitId", label: "Operating Unit", options: "operatingUnits" },
+  { key: "areaId", label: "Area Code", options: "areaCodes" },
+  { key: "areaTypeId", label: "Area Type", options: "areaTypes" },
+  { key: "placeAssignmentId", label: "Place of Assignment", options: "placeAssignments" },
+  { key: "positionLevelId", label: "Position Level", options: "positionLevels" },
+  { key: "organizationalUnitId", label: "Organizational Unit", options: "organizationalUnits" },
+];
+
+function toValues(position) {
+  return {
+    itemNumber: position.itemNumber || "",
+    plantillaYear: position.plantillaYear || "",
+    positionId: position.positionId || "",
+    salaryGrade: position.salaryGrade || "",
+    ppaAttributionId: position.ppaAttributionId || "",
+    operatingUnitId: position.operatingUnitId || "",
+    areaId: position.areaId || "",
+    areaTypeId: position.areaTypeId || "",
+    placeAssignmentId: position.placeAssignmentId || "",
+    positionLevelId: position.positionLevelId || "",
+    organizationalUnitId: position.organizationalUnitId || "",
+  };
+}
+
+function EditInput({ label, name, value, error, onChange, type = "text" }) {
+  return (
+    <label className="phd-field" htmlFor={`position-edit-${name}`}>
+      <span>{label}</span>
+      <input
+        id={`position-edit-${name}`}
+        className={`phd-input${error ? " is-invalid" : ""}`}
+        type={type}
+        value={value}
+        onChange={(event) => onChange(name, event.target.value)}
+      />
+      {error && <span className="phd-field-error">{error}</span>}
+    </label>
+  );
+}
+
+export default function PositionEditDrawer({ position, onClose, onSaved }) {
+  const plantillaId = position?.plantillaId;
+  const [data, setData] = useState(null);
+  const [values, setValues] = useState(null);
+  const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const result = await getPositionForEdit(plantillaId);
+        if (!cancelled) {
+          setData(result);
+          setValues(toValues(result.position));
+        }
+      } catch (err) {
+        if (!cancelled) setLoadError(err.message || "Could not load this position for editing.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    if (plantillaId !== undefined && plantillaId !== null) load();
+    return () => {
+      cancelled = true;
+    };
+  }, [plantillaId]);
+
+  const setField = (key, value) => {
+    setValues((previous) => ({ ...previous, [key]: value }));
+    setErrors((previous) => {
+      if (!previous[key]) return previous;
+      const next = { ...previous };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const handleSubmit = async () => {
+    if (!values || saving) return;
+    const nextErrors = validatePositionEdit(values);
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    setSaving(true);
+    try {
+      await updatePosition(plantillaId, buildPositionEditPayload(values));
+      showSuccess("Position updated successfully.", { key: "position-edit" });
+      onSaved?.();
+      onClose();
+    } catch (err) {
+      if (err.fields) setErrors(err.fields);
+      showError(
+        err.message || "Could not save this position. Please try again.",
+        { key: "position-edit" },
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      className="phd-modal-overlay force-light-theme"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <aside
+        className="phd-modal pm-edit-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="position-edit-title"
+      >
+        <header className="phd-modal-head">
+          <div className="phd-modal-heading">
+            <h2 id="position-edit-title">Plantilla Position Details</h2>
+            <p className="phd-modal-sub">
+              Official plantilla fields for this item. Changes are saved directly to the
+              existing record.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="phd-modal-close"
+            aria-label="Close position editor"
+            onClick={onClose}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </header>
+
+        <div className="phd-modal-body">
+          {loading ? (
+            <LoadStateMessage variant="loading" title="Loading position details..." />
+          ) : loadError ? (
+            <LoadStateMessage variant="error" title="Couldn't load position" detail={loadError} />
+          ) : (
+            <>
+              <div className="phd-form-grid">
+                <EditInput
+                  label="Plantilla Item Number"
+                  name="itemNumber"
+                  value={values?.itemNumber ?? ""}
+                  error={errors.itemNumber}
+                  onChange={setField}
+                />
+                <EditInput
+                  label="Plantilla Year"
+                  name="plantillaYear"
+                  value={values?.plantillaYear ?? ""}
+                  error={errors.plantillaYear}
+                  onChange={setField}
+                />
+                <EditInput
+                  label="Salary Grade"
+                  name="salaryGrade"
+                  type="number"
+                  value={values?.salaryGrade ?? ""}
+                  error={errors.salaryGrade}
+                  onChange={setField}
+                />
+
+                {DROPDOWNS.map(({ key, label, options }) => (
+                  <div className="phd-field" key={key}>
+                    <ComboField
+                      name={key}
+                      label={label}
+                      value={values?.[key] ?? ""}
+                      options={data?.options?.[options] || []}
+                      onSelect={setField}
+                      error={errors[key]}
+                      showChevron
+                    />
+                    {errors[key] && <span className="phd-field-error">{errors[key]}</span>}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        <footer className="phd-modal-foot">
+          <button type="button" className="confirm-cancel-btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="confirm-primary-btn"
+            disabled={loading || Boolean(loadError) || saving}
+            onClick={handleSubmit}
+          >
+            {saving ? "Saving..." : "Save Changes"}
+          </button>
+        </footer>
+      </aside>
+    </div>,
+    document.body,
+  );
+}

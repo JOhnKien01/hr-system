@@ -1,7 +1,8 @@
 /* =========================================================
-   BULK ACTION BAR — floating centered bottom bar with gap
-   Rounded corners, margin from screen edges, fade animation.
-   No backdrop overlay. Generic actions via .bulk-bar-action.
+   FLOATING ACTION BAR — compact sticky bottom bar.
+   Shared by BulkActionBar (selection) and FloatingActionBar (forms).
+   pointer-events: none on the overlay so the transparent strip never
+   blocks page content; the bar itself re-enables pointer events.
    ========================================================= */
 
 .bulk-bar-overlay {
@@ -9,20 +10,17 @@
   bottom: 16px;
   left: 0;
   right: 0;
-
-  /* no background overlay */
-
   z-index: 1000;
 
   display: flex;
   align-items: flex-end;
   justify-content: center;
 
-  padding: 0 16px 16px;
+  padding: 0 16px;
+  pointer-events: none;
 
   opacity: 0;
   visibility: hidden;
-  pointer-events: none;
 
   transition:
     opacity 0.18s ease,
@@ -32,6 +30,10 @@
 .bulk-bar-overlay:has(.bulk-bar-visible) {
   opacity: 1;
   visibility: visible;
+}
+
+/* Selection bar keeps click-outside-to-clear; the overlay padding is small. */
+.bulk-bar-overlay:has(.bulk-bar--selection) {
   pointer-events: auto;
 }
 
@@ -43,25 +45,25 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 16px;
   flex-wrap: wrap;
 
   width: 100%;
-  max-width: calc(98% - 200px);
+  max-width: min(1120px, calc(100% - 32px));
+  min-height: 56px;
+  box-sizing: border-box;
+  padding: 10px 16px;
 
-  padding: 14px 24px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
 
-  border: 1px solid var(--primary-color);
-  border-radius: 16px;
-
-  background: var(--bg-primary);
-  box-shadow:
-    var(--card-shadow);
+  background: color-mix(in srgb, var(--bg-secondary) 94%, transparent);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
 
   opacity: 0;
-
-  transition:
-    opacity 0.18s ease;
+  transition: opacity 0.18s ease;
 }
 
 .bulk-bar-visible {
@@ -73,10 +75,10 @@
    ========================================================= */
 
 .bulk-bar-count {
-  color: var(--primary-color, #185fa5);
+  color: var(--text-primary);
   font-family: var(--font-family-base);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -89,6 +91,7 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  margin-left: auto;
 }
 
 .bulk-bar-clear,
@@ -96,13 +99,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
 
-  height: 38px;
-  padding: 0 18px;
+  height: 36px;
+  padding: 0 14px;
+  box-sizing: border-box;
 
   border: 1px solid transparent;
-  border-radius: 22px;
+  border-radius: 8px;
 
   font-family: var(--font-family-base);
   font-size: 13px;
@@ -115,53 +119,43 @@
     background 0.15s ease,
     border-color 0.15s ease,
     color 0.15s ease,
-    box-shadow 0.15s ease,
-    transform 0.1s ease;
+    box-shadow 0.15s ease;
 }
 
 .bulk-bar-clear {
   border-color: var(--border-color);
-  background: var(--bg-secondary);
+  background: transparent;
   color: var(--text-secondary);
 }
 
 .bulk-bar-clear:hover:not(:disabled) {
-  border-color: var(--primary-color);
+  border-color: var(--text-muted);
   color: var(--text-primary);
   background: var(--bg-tertiary);
 }
 
 /* Default action style (blue primary) */
 .bulk-bar-action {
-  border-color: var(--primary-color, #185fa5);
-  background: var(--primary-color, #185fa5);
-  color: var(--on-accent);
+  border-color: var(--primary-color);
+  background: var(--primary-color);
+  color: #fff;
 }
 
 .bulk-bar-action:hover:not(:disabled) {
-  background: var(--primary-hover);
-  border-color: var(--primary-hover);
-  box-shadow: 0 4px 14px rgba(24, 95, 165, 0.3); /* theme-independent: accent glow, no matching token */
-  transform: translateY(-1px);
+  background: var(--primary-hover, var(--primary-color));
+  border-color: var(--primary-hover, var(--primary-color));
 }
 
 /* Red destructive variant */
 .bulk-bar-action.bulk-bar-destructive {
   border-color: var(--danger-color);
   background: var(--danger-color);
-  color: var(--on-accent);
+  color: #fff;
 }
 
 .bulk-bar-action.bulk-bar-destructive:hover:not(:disabled) {
-  background: var(--danger-hover);
-  border-color: var(--danger-hover);
-  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.3); /* theme-independent: accent glow, no matching token */
-}
-
-/* Active/disabled states */
-.bulk-bar-clear:active:not(:disabled),
-.bulk-bar-action:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
+  background: var(--danger-hover, var(--danger-color));
+  border-color: var(--danger-hover, var(--danger-color));
 }
 
 .bulk-bar-clear:disabled,
@@ -171,18 +165,13 @@
 }
 
 /* =========================================================
-   SIDEBAR STATE ADJUSTMENTS — content column stays fixed
+   SIDEBAR STATE ADJUSTMENTS — bar stays in the content column
    ========================================================= */
 
 .layout.sidebar-open .bulk-bar-overlay,
 .layout.sidebar-close .bulk-bar-overlay {
   left: var(--sidebar-column-width, 78px);
   right: 0;
-}
-
-/* Bar width constrained to content area */
-.layout .bulk-bar {
-  max-width: calc(100% - 200px);
 }
 
 
@@ -192,31 +181,29 @@
 
 @media (max-width: 600px) {
   .bulk-bar-overlay {
-    padding: 0 12px 12px;
+    bottom: 12px;
+    padding: 0 12px;
   }
 
   .bulk-bar {
     max-width: 100%;
-    padding: 12px 16px;
-    gap: 10px;
+    padding: 10px 12px;
+    gap: 8px;
   }
 
   .bulk-bar-count {
     flex: 1 1 100%;
-    margin-bottom: 4px;
-    text-align: center;
-    order: -1;
+    font-size: 12px;
   }
 
   .bulk-bar-actions {
     width: 100%;
-    justify-content: space-between;
   }
 
   .bulk-bar-clear,
   .bulk-bar-action {
     flex: 1;
+    min-height: 38px;
     padding: 0 12px;
-    font-size: 12px;
   }
 }

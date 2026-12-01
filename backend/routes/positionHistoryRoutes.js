@@ -7,6 +7,7 @@ const {
   positionHistoryQueryRules,
   manualHolderIdParams,
   positionManualHolderRules,
+  positionUpdateRules,
 } = require('../middleware/validators');
 const { requireSession } = require('../middleware/auth');
 
@@ -29,6 +30,22 @@ router.get(
   plantillaIdParams,
   handleValidationErrors,
   positionHistoryController.getPositionHistoryDetail
+);
+
+// Direct edit of the existing plantilla row. Both routes are session-gated by
+// router.use above; no request/approval workflow or new entity is introduced.
+router.get(
+  '/positions/:plantillaId/edit',
+  plantillaIdParams,
+  handleValidationErrors,
+  positionHistoryController.getPositionForEdit
+);
+
+router.put(
+  '/positions/:plantillaId',
+  positionUpdateRules,
+  handleValidationErrors,
+  positionHistoryController.updatePosition
 );
 
 // Manually entered PREVIOUS holders only. These routes can never touch an

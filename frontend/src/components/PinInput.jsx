@@ -100,7 +100,9 @@ export default function PinInput({
                 if (index === 0 && inputRef) inputRef.current = el;
               }}
               id={index === 0 ? id : undefined}
-              type={visible || flashIndex === index ? "text" : "password"}
+              // Chrome's password manager warns when a form has more than three
+              // password fields; mask a text input instead of using type=password.
+              type="text"
               inputMode="numeric"
               pattern="[0-9]*"
               maxLength={1}
@@ -108,7 +110,7 @@ export default function PinInput({
               disabled={disabled}
               autoFocus={autoFocus && index === 0}
               autoComplete="one-time-code"
-              className="pin-box"
+              className={`pin-box${visible || flashIndex === index ? "" : " pin-box--masked"}`}
               aria-label={`Digit ${index + 1}`}
               onChange={(e) => handleChange(index, e.target.value)}
               onKeyDown={(e) => handleKeyDown(index, e)}

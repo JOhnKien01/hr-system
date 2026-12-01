@@ -626,13 +626,19 @@ exports.updateSuspensionRules = [
 ];
 
 // POST /employees/:id/suspensions/:suspensionId/remove — soft-remove. The
-// removal reason is optional free text recorded in the audit history.
+// removal reason is optional free text recorded in the audit history; the
+// optional action is stored on the row so history can show Served vs Lifted.
 exports.removeSuspensionRules = [
   ...suspensionParams,
   body('reason')
     .optional({ values: 'falsy' })
     .trim()
     .isLength({ max: 255 }).withMessage('Removal reason must be 255 characters or fewer'),
+  body('action')
+    .optional({ values: 'falsy' })
+    .trim()
+    .customSanitizer((value) => String(value).toUpperCase())
+    .isIn(['COMPLETED', 'LIFTED']).withMessage('Removal action must be COMPLETED or LIFTED'),
 ];
 
 // DELETE /employees/:id and GET /employees/:id & /:id/service-record
@@ -681,24 +687,44 @@ exports.manualHolderIdParams = [
 
 exports.positionManualHolderRules = [
   ...exports.plantillaIdParams,
-  body('holderName').trim().notEmpty().withMessage('Holder name is required').bail()
+  body('firstName').trim().notEmpty().withMessage('First name is required').bail()
+    .isLength({ max: 100 }).withMessage('First name must be 100 characters or fewer'),
+  body('middleName').optional({ values: 'falsy' }).trim()
+    .isLength({ max: 100 }).withMessage('Middle name must be 100 characters or fewer'),
+  body('lastName').trim().notEmpty().withMessage('Last name is required').bail()
+    .isLength({ max: 100 }).withMessage('Last name must be 100 characters or fewer'),
+  body('suffixName').optional({ values: 'falsy' }).trim()
+    .isLength({ max: 50 }).withMessage('Suffix must be 50 characters or fewer'),
+  body('holderName').optional({ values: 'falsy' }).trim()
     .isLength({ max: 200 }).withMessage('Holder name must be 200 characters or fewer'),
-  body('positionTitle').optional({ values: 'falsy' }).trim()
-    .isLength({ max: 200 }).withMessage('Position title must be 200 characters or fewer'),
-  body('plantillaItemNumber').optional({ values: 'falsy' }).trim()
-    .isLength({ max: 60 }).withMessage('Plantilla item number must be 60 characters or fewer'),
-  body('positionId').optional({ values: 'falsy' }).trim()
-    .isLength({ max: 60 }).withMessage('Position id must be 60 characters or fewer'),
-  body('officeAssignment').optional({ values: 'falsy' }).trim()
-    .isLength({ max: 255 }).withMessage('Office / place of assignment must be 255 characters or fewer'),
-  body('appointmentPeriod').optional({ values: 'falsy' }).trim()
-    .isLength({ max: 100 }).withMessage('Appointment period must be 100 characters or fewer'),
-  body('startDate').optional({ values: 'falsy' }).trim()
+  body('startDate').trim().notEmpty().withMessage('Service start date is required').bail()
     .custom(isValidDateString).withMessage('Enter a valid start date'),
   body('endDate').optional({ values: 'falsy' }).trim()
     .custom(isValidDateString).withMessage('Enter a valid end date'),
-  body('remarks').optional({ values: 'falsy' }).trim()
-    .isLength({ max: 2000 }).withMessage('Remarks must be 2000 characters or fewer'),
+];
+
+// PUT /positions/:plantillaId — partial edit of an existing plantilla row.
+// Fields are validated only when present, so a caller cannot overwrite an
+// unrelated field by omitting it. Lengths and ranges come from the schema:
+// item_number varchar(30), plantilla_year YEAR, salary_grade TINYINT.
+exports.positionUpdateRules = [
+  ...exports.plantillaIdParams,
+  body('itemNumber').if(bodyHas('itemNumber')).trim().notEmpty()
+    .withMessage('Plantilla item number is required').bail()
+    .isLength({ max: 30 }).withMessage('Plantilla item number must be 30 characters or fewer'),
+  body('plantillaYear').if(bodyHas('plantillaYear')).toInt()
+    .isInt({ min: 1901, max: 2155 }).withMessage('Plantilla year must be between 1901 and 2155'),
+  body('positionId').if(bodyHas('positionId')).toInt()
+    .isInt({ min: 1 }).withMessage('Choose a valid position title'),
+  body('salaryGrade').if(bodyHas('salaryGrade')).toInt()
+    .isInt({ min: 1, max: 127 }).withMessage('Salary grade must be between 1 and 127'),
+  optionalIntegerRule('ppaAttributionId', 'P/P/A attribution'),
+  optionalIntegerRule('operatingUnitId', 'Operating unit'),
+  optionalIntegerRule('areaId', 'Area code'),
+  optionalIntegerRule('areaTypeId', 'Area type'),
+  optionalIntegerRule('placeAssignmentId', 'Place of assignment'),
+  optionalIntegerRule('positionLevelId', 'Position level'),
+  optionalIntegerRule('organizationalUnitId', 'Organizational unit'),
 ];
 
 exports.serviceRecordParams = serviceRecordParams;

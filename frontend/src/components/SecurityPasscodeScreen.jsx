@@ -624,7 +624,11 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
 
           <AccountIdentity />
 
-          <form className="security-passcode-unlock-form" onSubmit={handleSubmit} noValidate>
+          <form
+            className="security-passcode-unlock-form"
+            onSubmit={handleSubmit}
+            noValidate
+          >
           {passcodeType === "pin" ? (
             <PinInput
               id="unlock-security-passcode"

@@ -27,8 +27,8 @@ const NAV_ITEMS = [
   },
   {
     id: "position-history",
-    to: "/position-history",
-    label: "Position History",
+    to: "/positions",
+    label: "Positions",
     Icon: BriefcaseBusiness,
   },
   { id: "archive", to: "/archive", label: "Archive", Icon: Archive },
@@ -44,7 +44,7 @@ const NAV_ITEMS = [
 const SIDEBAR_ROUTE_MAP = [
   { id: "overview", bases: ["/dashboard"] },
   { id: "employees", bases: ["/employees", "/employee"] },
-  { id: "position-history", bases: ["/position-history"] },
+  { id: "position-history", bases: ["/positions", "/position-history"] },
   { id: "contract-of-service", bases: ["/contract-of-service"] },
   { id: "archive", bases: ["/archive"] },
   { id: "trash-bin", bases: ["/trash-bin"] },
