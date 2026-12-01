@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
 const { resolveAuditActor } = require('../utils/auditActor');
-const { logEmployeeEvent } = require('../utils/auditLogger');
+const { logEmployeeEvent, logSystemEvent } = require('../utils/auditLogger');
 const { publish } = require('../utils/realtime');
 const {
   LEAVE_TYPES,
@@ -468,6 +468,11 @@ exports.updateLeaveEntitlement = async (req, res) => {
     if (!result.affectedRows) {
       return res.status(404).json({ error: 'Leave category not found.' });
     }
+    await logSystemEvent({
+      action: 'leave entitlement updated',
+      description: `Updated leave entitlement for ${code} to ${days} days.`,
+      actor: resolveAuditActor(req.user),
+    });
     const entitlement = (await loadEntitlements(pool)).find((row) => row.code === code);
     res.json({ message: 'Leave entitlement saved.', entitlement });
   } catch (err) {
