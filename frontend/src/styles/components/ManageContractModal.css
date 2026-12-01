@@ -437,6 +437,118 @@
 }
 
 /* =========================================================
+   ACTION CARDS (outcome selection)
+========================================================= */
+.manage-contract-action-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.manage-contract-action-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+
+  padding: 12px;
+
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+
+  text-align: left;
+
+  cursor: pointer;
+
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.manage-contract-action-card:hover {
+  border-color: var(--primary-color);
+  background: var(--hover-bg);
+}
+
+.manage-contract-action-card:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+}
+
+.manage-contract-action-card.is-selected {
+  border-color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 8%, var(--bg-tertiary));
+  box-shadow: 0 0 0 1px var(--primary-color);
+}
+
+.manage-contract-action-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 32px;
+  height: 32px;
+
+  border-radius: 8px;
+
+  background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+  color: var(--primary-color);
+}
+
+.manage-contract-action-card.is-selected .manage-contract-action-card-icon {
+  background: var(--primary-color);
+  color: var(--on-accent);
+}
+
+.manage-contract-action-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.manage-contract-action-card-description {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.manage-contract-info-note {
+  margin: 0 0 10px;
+
+  padding: 8px 10px;
+
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+
+  background: var(--bg-tertiary);
+
+  color: var(--text-secondary);
+
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.manage-contract-warning-note {
+  margin: 0 0 10px;
+
+  padding: 8px 10px;
+
+  border: 1px solid color-mix(in srgb, var(--danger-color) 30%, var(--border-color));
+  border-radius: 8px;
+
+  background: color-mix(in srgb, var(--danger-color) 6%, var(--bg-tertiary));
+
+  color: var(--text-secondary);
+
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+/* =========================================================
    ERROR + NOTE
 ========================================================= */
 
@@ -642,6 +754,12 @@
     .manage-contract-submit {
         width: 100%;
     }
+}
+
+@media (max-width: 520px) {
+  .manage-contract-action-cards {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* =========================================================
