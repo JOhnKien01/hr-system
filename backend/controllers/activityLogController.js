@@ -57,6 +57,12 @@ function mapAuditRow(row) {
   const categoryModule = row.category || 'Employee Management';
   const employeeCategory = categoryModule === 'Contract of Service' ? 'contract' : 'official';
   const action = row.action || '';
+  // Promotions are recorded by the user who owns the account; there is no
+  // separate approval step, so history never says "approved".
+  const displayAction = action.toLowerCase().includes('promotion')
+    ? 'promotion recorded'
+    : action;
+  const actorName = row.performed_by || 'System';
   const method = actionMethod(action);
   const severity = actionSeverity(action);
 
@@ -65,20 +71,20 @@ function mapAuditRow(row) {
   if (action.startsWith('updated')) {
     fields = row.new_value ? row.new_value.split(', ').filter(Boolean) : [];
     description = fields.length
-      ? `${fields.join(', ')} ${fields.length === 1 ? 'was' : 'were'} updated for ${employeeName || 'an employee'}.`
-      : `The profile of ${employeeName || 'an employee'} was updated.`;
+      ? `${actorName} updated ${fields.join(', ')} for ${employeeName || 'an employee'}.`
+      : `${actorName} updated the profile of ${employeeName || 'an employee'}.`;
   } else if (action.startsWith('added') || action.startsWith('created')) {
     description = employeeName
-      ? `A new record was created for ${employeeName}.`
-      : 'A new employee record was created.';
+      ? `${actorName} created a new record for ${employeeName}.`
+      : `${actorName} created a new employee record.`;
   } else if (action.startsWith('removed') || action.startsWith('deleted') || action.startsWith('archived')) {
-    description = `The employee record of ${row.old_value || employeeName || 'an employee'} was removed and archived.`;
-  } else if (action.includes('promotion')) {
+    description = `${actorName} removed and archived the employee record of ${row.old_value || employeeName || 'an employee'}.`;
+  } else if (displayAction.includes('promotion')) {
     description = row.new_value
-      ? `A service record entry was approved — ${row.new_value}.`
-      : 'A service record entry was approved.';
+      ? `${actorName} recorded a service record entry — ${row.new_value}.`
+      : `${actorName} recorded a service record entry.`;
   } else {
-    description = row.new_value || row.old_value || `${titleFromAction(action)}.`;
+    description = row.new_value || row.old_value || `${actorName} ${titleFromAction(action)}.`;
   }
 
   return {
@@ -86,9 +92,9 @@ function mapAuditRow(row) {
     type: 'employee',
     employeeCategory,
     method,
-    title: titleFromAction(action),
+    title: titleFromAction(displayAction),
     description,
-    actor: row.performed_by || 'System',
+    actor: actorName,
     employee: employeeName,
     severity,
     timestamp: row.created_at,

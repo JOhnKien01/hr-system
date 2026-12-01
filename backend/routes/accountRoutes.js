@@ -29,6 +29,7 @@ const { lanHost, refreshLanAddress } = require('../utils/appUrl');
 const { sendEmailChangeVerification, sendPasswordChangeOtp } = require('../utils/mailer');
 const { destroyUserSessions } = require('../utils/sessionStore');
 const { resolveEffectivePicture } = require('../utils/avatar');
+const { resolveAuditActor } = require('../utils/auditActor');
 const {
   validEmail,
   invalidPasswordReason,
@@ -207,6 +208,11 @@ router.post('/update-profile', requireSession, async (req, res, next) => {
 
     const [rows] = await pool.execute('SELECT * FROM users WHERE id = ?', [req.user.id]);
     log.info('profile_updated', { id: req.user.id });
+    await logSystemEvent({
+      action: 'account profile updated',
+      description: 'Updated account profile details.',
+      actor: resolveAuditActor(req.user),
+    });
     return res.json(sanitizeUser(rows[0]));
   } catch (err) {
     return next(err);
@@ -243,6 +249,11 @@ router.put('/preferences', requireSession, async (req, res, next) => {
       [prefs === null ? null : JSON.stringify(prefs), req.user.id]
     );
     log.info('preferences_updated', { id: req.user.id });
+    await logSystemEvent({
+      action: 'account preferences updated',
+      description: 'Updated account preferences.',
+      actor: resolveAuditActor(req.user),
+    });
     return res.json({ message: 'Preferences saved.', preferences: prefs });
   } catch (err) {
     return next(err);
@@ -424,6 +435,11 @@ router.post('/change-password', requireSession, changePasswordLimiter, async (re
     const revoked = await destroyUserSessions(req.user.id, { exceptSessionId: req.sessionID });
 
     log.info('password_changed', { id: req.user.id, otpVerified: true, sessionsRevoked: revoked });
+    await logSystemEvent({
+      action: 'account password changed',
+      description: 'Changed the account password and revoked other sessions.',
+      actor: resolveAuditActor(req.user),
+    });
     return res.json({ message: 'Password updated. Other devices have been signed out.' });
   } catch (err) {
     if (connection) await connection.rollback().catch(() => {});
