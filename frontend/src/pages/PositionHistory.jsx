@@ -213,67 +213,7 @@ export default function PositionHistory({
     return [...positions].sort((a, b) => comparePositions(a, b, sort.key) * factor);
   }, [positions, sort]);
 
-  const PAGE_SIZE = 10;
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [loadingMore, setLoadingMore] = useState(false);
   const tableScrollRef = useRef(null);
-  const loadMoreSentinelRef = useRef(null);
-  const loadingMoreRef = useRef(false);
-
-  useEffect(() => {
-    setVisibleCount(PAGE_SIZE);
-    setLoadingMore(false);
-  }, [filters, sort.key, sort.direction, data]);
-
-  useEffect(() => {
-    setVisibleCount((count) =>
-      Math.min(Math.max(PAGE_SIZE, count), Math.max(PAGE_SIZE, sortedPositions.length || PAGE_SIZE)),
-    );
-  }, [sortedPositions.length]);
-
-  const visiblePositions = useMemo(
-    () => sortedPositions.slice(0, Math.min(visibleCount, sortedPositions.length)),
-    [sortedPositions, visibleCount],
-  );
-
-  const loadMorePositions = useCallback(() => {
-    if (loadingMore) return;
-    setVisibleCount((count) => {
-      if (count >= sortedPositions.length) return count;
-      setLoadingMore(true);
-      return Math.min(count + PAGE_SIZE, sortedPositions.length);
-    });
-  }, [loadingMore, sortedPositions.length]);
-
-  useEffect(() => {
-    if (!loadingMore) return;
-    const id = window.requestAnimationFrame(() => setLoadingMore(false));
-    return () => window.cancelAnimationFrame(id);
-  }, [loadingMore, visibleCount]);
-
-  useEffect(() => {
-    loadingMoreRef.current = false;
-  }, [visiblePositions.length]);
-
-  useEffect(() => {
-    if (visiblePositions.length >= sortedPositions.length || loading) return;
-    const root = tableScrollRef.current;
-    const target = loadMoreSentinelRef.current;
-    if (!root || !target || typeof IntersectionObserver === "undefined") return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting) && !loadingMoreRef.current) {
-          loadingMoreRef.current = true;
-          loadMorePositions();
-        }
-      },
-      { root, rootMargin: "0px 0px 120px 0px", threshold: 0 },
-    );
-
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [visiblePositions.length, sortedPositions.length, loadMorePositions, loading]);
 
   const setFilter = (key, value) => {
     setDraft((previous) => ({ ...previous, [key]: value }));
@@ -580,7 +520,7 @@ export default function PositionHistory({
                 </thead>
 
                 <tbody>
-                  {visiblePositions.map((position, index) => (
+                  {sortedPositions.map((position, index) => (
                     <tr
                       key={position.plantillaId}
                       className="ph-row"
@@ -669,18 +609,6 @@ export default function PositionHistory({
                 </tbody>
               </table>
 
-              {visiblePositions.length < sortedPositions.length && !loading && (
-                <div ref={loadMoreSentinelRef} className="employees-load-more" aria-live="polite">
-                  {loadingMore ? (
-                    <>
-                      <span className="employees-load-more-spinner" aria-hidden="true"></span>
-                      <span>Loading more positions...</span>
-                    </>
-                  ) : (
-                    <span className="employees-load-more-sentinel" aria-hidden="true"></span>
-                  )}
-                </div>
-              )}
             </div>
           </div>
         )}
