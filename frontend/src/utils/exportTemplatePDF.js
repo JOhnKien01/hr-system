@@ -584,11 +584,19 @@ export async function buildExportPDF(
     });
 
     const padX = 3;
+    // A table can ask to centre its text in non-grid cells too (the Employee
+    // Data Only roster does). Grid tables already centre via drawGridCell.
+    const cellX = (index, text, textFont, size) => {
+      const textWidth = textFont.widthOfTextAtSize(text, size);
+      if (!block.centerCells) return xs[index] + padX;
+      return xs[index] + Math.max(padX, (widths[index] - textWidth) / 2);
+    };
+
     const headerLines = headers.map((header, index) =>
       wrapText(String(header), widths[index] - padX * 2, boldFont, cellSize)
     );
-    const headerHeight =
-      Math.max(...headerLines.map((lines) => lines.length)) * cellLineHeight + 6;
+    const maxHeaderLines = Math.max(...headerLines.map((lines) => lines.length));
+    const headerHeight = maxHeaderLines * cellLineHeight + 6;
 
     // A grid cell is centred: horizontally inside its column, and as a block
     // vertically inside the row when the value wraps onto several lines.
@@ -647,12 +655,13 @@ export async function buildExportPDF(
           }
 
           page.drawText(line, {
-            x: xs[index] + padX,
+            x: cellX(index, line, boldFont, cellSize),
             y:
               y -
               headerHeight +
               4 +
-              (lines.length - 1 - lineIndex) * cellLineHeight,
+              ((block.topAlignCells ? maxHeaderLines : lines.length) - 1 - lineIndex) *
+                cellLineHeight,
             size: cellSize,
             font: boldFont,
             color: COLORS.sectionText,
@@ -679,8 +688,8 @@ export async function buildExportPDF(
       const cellLines = values.map((value, index) =>
         wrapText(String(value ?? ""), widths[index] - padX * 2, font, cellSize)
       );
-      const rowHeight =
-        Math.max(...cellLines.map((lines) => lines.length)) * cellLineHeight + 5;
+      const maxLines = Math.max(...cellLines.map((lines) => lines.length));
+      const rowHeight = maxLines * cellLineHeight + 5;
 
       if (y - rowHeight < MARGIN.bottom) {
         await addPage();
@@ -719,12 +728,13 @@ export async function buildExportPDF(
           }
 
           page.drawText(line, {
-            x: xs[index] + padX,
+            x: cellX(index, line, font, cellSize),
             y:
               y -
               rowHeight +
               3 +
-              (lines.length - 1 - lineIndex) * cellLineHeight,
+              ((block.topAlignCells ? maxLines : lines.length) - 1 - lineIndex) *
+                cellLineHeight,
             size: cellSize,
             font,
             color: COLORS.bodyText,

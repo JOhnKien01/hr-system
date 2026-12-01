@@ -36,7 +36,7 @@ const XLSX_TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "Export-template-with-header.csv.xlsx")
 );
 const SERVICE_RECORD_XLSX_TEMPLATE_BYTES = fs.readFileSync(
-  path.join(here, "..", "public", "templates", "Service_Record-1.xlsx")
+  path.join(here, "..", "public", "templates", "service-record-template.xlsx")
 );
 
 // Node cannot fetch, so the workbook builders are handed the templates.
@@ -194,7 +194,162 @@ async function pageText(doc, index) {
   });
 }
 
+// Text runs with their PDF baseline, for vertical-alignment checks.
+async function textPositions(doc, index = 0) {
+  const page = doc.getPage(index);
+  const resolved = doc.context.lookup(page.node.Contents());
+  const refs = resolved instanceof PDFArray ? resolved.asArray() : [resolved];
+  let raw = "";
+  for (const ref of refs) {
+    const stream = doc.context.lookup(ref);
+    if (stream instanceof PDFRawStream) {
+      raw += Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1");
+    }
+  }
+
+  const positions = [];
+  for (const block of raw.match(/BT[\s\S]*?ET/g) ?? []) {
+    const y = /1 0 0 1 [\d.]+ ([\d.]+) Tm/.exec(block)?.[1];
+    const hex = /<([0-9A-Fa-f\s]+)>\s*Tj/.exec(block)?.[1];
+    if (!y || !hex) continue;
+    const clean = hex.replace(/\s+/g, "");
+    let text = "";
+    for (let i = 0; i < clean.length; i += 2) {
+      text += String.fromCharCode(parseInt(clean.slice(i, i + 2), 16));
+    }
+    positions.push({ y: Number(y), text });
+  }
+  return positions;
+}
+
 // ── Employee Data Only ────────────────────────────────────────────────────
+
+test("the Employee Data Only PDF is titled Plantilla Employee Data", async () => {
+  const blob = await exportEmployeeListPDF(EMPLOYEES, "core", {
+    save: false,
+    templateBytes: TEMPLATE_BYTES,
+  });
+  const doc = await PDFDocument.load(await bytesOf(blob));
+
+  assert.equal(doc.getTitle(), "Plantilla Employee Data");
+  assert.equal(doc.getSubject(), "Plantilla Employee Data");
+});
+
+test("Operating Unit, Sex and Status values print uppercase in the PDF", async () => {
+  const employee = {
+    ...EMPLOYEE,
+    operating_unit_name: "regional office",
+    sex: "male",
+    employment_status_name: "permanent",
+  };
+  const blob = await exportEmployeeListPDF([employee], "core", {
+    save: false,
+    templateBytes: TEMPLATE_BYTES,
+  });
+  const doc = await PDFDocument.load(await bytesOf(blob));
+  const text = await pageText(doc, 0);
+
+  assert.ok(text.includes("REGIONAL OFFICE"), "operating unit must be uppercase");
+  assert.ok(text.includes("MALE"), "sex must be uppercase");
+  assert.ok(text.includes("PERMANENT"), "status must be uppercase");
+  assert.ok(!text.includes("regional office"), "raw lowercase value must not print");
+});
+
+test("Operating Unit, Sex and Status values are uppercase in the XLSX", async () => {
+  const employee = {
+    ...EMPLOYEE,
+    operating_unit_name: "regional office",
+    sex: "male",
+    employment_status_name: "permanent",
+  };
+  const bytes = await buildEmployeeDataOnlyXLSX(DATA_ONLY_TEMPLATE_BYTES, [employee]);
+  const zip = await JSZip.loadAsync(bytes);
+  const xml = await zip.file("xl/worksheets/sheet1.xml").async("string");
+  const cellText = (ref) =>
+    new RegExp(`<c r="${ref}"[^>]*>(?:<is><t[^>]*>([^<]*)</t></is>|<v>([^<]*)</v>)`).exec(xml)?.[1] ?? "";
+
+  assert.equal(cellText("E2"), "REGIONAL OFFICE");
+  assert.equal(cellText("G2"), "MALE");
+  assert.equal(cellText("H2"), "PERMANENT");
+});
+
+test("single-line cells share the top baseline of wrapped cells", async () => {
+  const employee = {
+    ...EMPLOYEE,
+    place_name: "Cordillera Administrative Region (DOTr - CAR)",
+    sex: "Male",
+    employment_status_name: "Permanent",
+  };
+  const blob = await exportEmployeeListPDF([employee], "core", {
+    save: false,
+    templateBytes: TEMPLATE_BYTES,
+  });
+  const doc = await PDFDocument.load(await bytesOf(blob));
+  const positions = await textPositions(doc);
+
+  const wrappedFirstLine = positions.find((item) => item.text.includes("Cordillera"));
+  const singleValue = positions.find((item) => item.text === "MALE");
+  const statusValue = positions.find((item) => item.text === "PERMANENT");
+
+  assert.ok(wrappedFirstLine && singleValue && statusValue, "all cells must print");
+  assert.ok(
+    Math.abs(wrappedFirstLine.y - singleValue.y) < 0.2 &&
+      Math.abs(wrappedFirstLine.y - statusValue.y) < 0.2,
+    `top-aligned cells should share a baseline, got ${wrappedFirstLine.y}/${singleValue.y}/${statusValue.y}`,
+  );
+});
+
+test("the Employee Data Only PDF centers its table cell text", () => {
+  const source = fs.readFileSync(
+    path.join(here, "..", "src", "utils", "employeeExport.js"),
+    "utf8",
+  );
+  assert.match(source, /centerCells:\s*true/);
+
+  const renderer = fs.readFileSync(
+    path.join(here, "..", "src", "utils", "exportTemplatePDF.js"),
+    "utf8",
+  );
+  assert.match(renderer, /const cellX = \(index, text, textFont, size\)/);
+  assert.match(renderer, /x: cellX\(index, line, boldFont, cellSize\)/);
+  assert.match(renderer, /x: cellX\(index, line, font, cellSize\)/);
+});
+
+test("the Employee Data Only PDF puts the name before the plantilla item", async () => {
+  const blob = await exportEmployeeListPDF(EMPLOYEES, "core", {
+    save: false,
+    templateBytes: TEMPLATE_BYTES,
+  });
+  const doc = await PDFDocument.load(await bytesOf(blob));
+  const text = await pageText(doc, 0);
+
+  const no = text.indexOf("No.");
+  const name = text.indexOf("EMPLOYEE NAME");
+  // The compact roster wraps the long header across lines.
+  const item = text.indexOf("PLANTILLA ITEM");
+  const position = text.indexOf("POSITION TITLE");
+
+  assert.ok(no >= 0 && name > no && item > name && position > item,
+    `expected No. < Employee Name < Plantilla Item < Position Title, got ${no}/${name}/${item}/${position}`);
+});
+
+test("the Employee Data Only XLSX header and rows follow the same order", async () => {
+  const bytes = await buildEmployeeDataOnlyXLSX(DATA_ONLY_TEMPLATE_BYTES, EMPLOYEES);
+  const zip = await JSZip.loadAsync(bytes);
+  const xml = await zip.file("xl/worksheets/sheet1.xml").async("string");
+  const cellText = (ref) =>
+    new RegExp(`<c r="${ref}"[^>]*>(?:<is><t[^>]*>([^<]*)</t></is>|<v>([^<]*)</v>)`).exec(xml)?.[1] ?? "";
+
+  assert.equal(cellText("A1"), "No.");
+  assert.equal(cellText("B1"), "EMPLOYEE NAME");
+  assert.equal(cellText("C1"), "PLANTILLA ITEM NUMBER");
+  assert.equal(cellText("D1"), "POSITION TITLE");
+
+  assert.ok(cellText("B2").includes("Dela Cruz"), "name is in column B");
+  assert.ok(cellText("C2").includes("OSEC"), "plantilla item is in column C");
+  assert.ok(cellText("D2").includes("Assistant"), "position is in column D");
+});
+
 
 test("the Employee Data Only PDF is a roster on the letterhead", async () => {
   const blob = await exportEmployeeListPDF(EMPLOYEES, "core", {
@@ -258,6 +413,9 @@ test("the Full Employee Data PDF is the profile's documents per employee", async
     suspensions,
   });
   const doc = await PDFDocument.load(await bytesOf(blob));
+
+  assert.equal(doc.getTitle(), "Plantilla Employee Data");
+  assert.equal(doc.getSubject(), "Plantilla Employee Data");
 
   // Every employee gets their own Personal, Service Record and Suspension
   // documents — never mixed with the next employee's.

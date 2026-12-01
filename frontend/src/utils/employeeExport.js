@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { PDFDocument } from "pdf-lib";
 import JSZip from "jszip";
 import { downloadCSVFile, savePDFBlob } from "./exportFile.js";
 import { mergePDFBlobs } from "./mergePDF.js";
@@ -28,6 +29,15 @@ import { showError } from "./toast.js";
 //   pdfFormat   value formatter used only in PDFs (CSV stays raw)
 //   section     Full Details / Profile group
 // ─────────────────────────────────────────────────────────────
+
+// The Full Employee Data export joins the profile's own documents. Set the
+// report-level metadata on the merged result without touching page content.
+const withExportTitle = async (blob, title) => {
+  const doc = await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()));
+  doc.setTitle(title);
+  doc.setSubject(title);
+  return new Blob([await doc.save()], { type: "application/pdf" });
+};
 
 const money = (value) => {
   if (value === null || value === undefined || value === "") return "—";
@@ -114,19 +124,19 @@ const EXPORTED_FIELDS = EMPLOYEE_FIELDS.filter(
 // "No." is a generated sequence number (not Employee ID).
 const CORE_FIELDS = [
   { key: "__seq__", label: "No.", weight: 8, core: true, get: (row) => row?.__seq__ ?? "" },
+  { key: "full_name", label: "EMPLOYEE NAME", weight: 24, core: true, get: formatEmployeeName },
   { key: "plantilla_item_no", label: "PLANTILLA ITEM NUMBER", weight: 26, core: true, forceText: true },
   { key: "position_title", label: "POSITION TITLE", weight: 30, core: true },
-  { key: "full_name", label: "EMPLOYEE NAME", weight: 24, core: true, get: formatEmployeeName },
-  { key: "operating_unit_name", label: "OPERATING UNIT", weight: 26, core: true },
-  { key: "place_name", label: "PLACE OF ASSIGNMENT", weight: 28, core: true },
-  { key: "sex", label: "SEX", weight: 12, core: true },
-  { key: "employment_status_name", label: "STATUS", weight: 16, core: true },
+  { key: "operating_unit_name", label: "OPERATING UNIT", weight: 26, core: true, upper: true },
+  { key: "place_name", label: "PLACE OF ASSIGNMENT", weight: 27, core: true },
+  { key: "sex", label: "SEX", weight: 12, core: true, upper: true },
+  { key: "employment_status_name", label: "STATUS", weight: 17, core: true, upper: true },
 ];
 
 // Keys whose values are identifiers — exported as TEXT everywhere so Excel
 // never renders them as scientific notation, drops leading zeros, or opens a
 // numeric format. Checked in csvCell IN ADDITION to a field's own forceText
-// flag, so any field catalog (including PERSONAL_SECTION_FIELDS below) is
+// flag, so any field catalog (including PROFILE_SECTIONS below) is
 // covered automatically without repeating the flag on every entry. Only keys
 // a catalog still exports belong here — the internal id columns are no longer
 // catalogued, so they are gone from this list too.
@@ -151,7 +161,8 @@ const rawString = (value) =>
 const pdfString = (employee, field) => {
   if (field.pdfFormat) return field.pdfFormat(valueOf(employee, field));
   const value = valueOf(employee, field);
-  return value === null || value === undefined || value === "" ? "—" : String(value);
+  if (value === null || value === undefined || value === "") return "—";
+  return field.upper ? String(value).toUpperCase() : String(value);
 };
 
 // CSV cell. Identifiers (TIN, employee ID, item/plantilla numbers, codes)
@@ -332,6 +343,8 @@ export async function exportEmployeeListPDF(
         {
           kind: "table",
           title: "Employee Data",
+          centerCells: true,
+          topAlignCells: true,
           headers: CORE_FIELDS.map((field) => field.label),
           colWeights: CORE_FIELDS.map((field) => field.weight),
           rows: employees.map((employee, idx) =>
@@ -341,8 +354,8 @@ export async function exportEmployeeListPDF(
           ),
         },
       ],
-      title: "Employee Roster",
-      subject: "Employee Roster",
+      title: "Plantilla Employee Data",
+      subject: "Plantilla Employee Data",
       fileName: employeeListFileName("core", "pdf"),
       save,
       templateBytes,
@@ -385,7 +398,8 @@ export async function exportEmployeeListPDF(
     );
   }
 
-  const blob = parts.length === 1 ? parts[0] : await mergePDFBlobs(parts);
+  const merged = parts.length === 1 ? parts[0] : await mergePDFBlobs(parts);
+  const blob = await withExportTitle(merged, "Plantilla Employee Data");
 
   if (save) {
     const saved = await savePDFBlob(blob, fileName);
@@ -431,39 +445,93 @@ export async function exportEmployeeProfileAllDataPDF(
 // SECTION-SPECIFIC EXPORTS (Employee Profile tabs)
 // ─────────────────────────────────────────────────────────────
 
-// Personal Information + Plantilla + Appointment
-const PERSONAL_SECTION_FIELDS = [
-  { key: "full_name", label: "Full Name", get: formatEmployeeName },
-  { key: "last_name", label: "Last Name" },
-  { key: "first_name", label: "First Name" },
-  { key: "middle_name", label: "Middle Name" },
-  { key: "sex", label: "Sex" },
-  { key: "date_of_birth", label: "Date of Birth", pdfFormat: displayDate },
-  { key: "civil_status_code", label: "Civil Status" },
-  { key: "citizenship_code", label: "Citizenship" },
-  { key: "tin", label: "TIN", get: tinValue },
-  { key: "eligibility", label: "Eligibility" },
-  { key: "email_address", label: "Email Address" },
-  { key: "mobile_number", label: "Mobile Number" },
-  { key: "residential_address", label: "Residential Address" },
-  { key: "position_title", label: "Position Title" },
-  { key: "salary_grade", label: "Salary Grade" },
-  { key: "step", label: "Step" },
-  { key: "plantilla_item_no", label: "Plantilla Item No." },
+// A maiden name belongs on the report only for women whose stored civil
+// status qualifies. Read the record passed to the export itself: edits saved
+// through Personal Information must show up on the next export, and an old
+// value left on the record must never qualify on its own.
+const MAIDEN_NAME_CIVIL_STATUSES = new Set([
+  "married",
+  "widowed",
+  "separated",
+  "divorced",
+]);
 
-  { key: "position_level_name", label: "Position Level" },
-  { key: "p_pa_attribute", label: "P/A Attribute" },
-  { key: "operating_unit_name", label: "Operating Unit" },
-  { key: "place_name", label: "Place of Assignment" },
-  { key: "area_name", label: "Area" },
-  { key: "area_type_name", label: "Area Type" },
-  { key: "employment_type", label: "Employment Type" },
-  { key: "employment_status_name", label: "Employment Status" },
-  { key: "designation", label: "Designation" },
-  { key: "salary", label: "Annual Salary", pdfFormat: money },
-  { key: "origin_appointment", label: "Original Appointment", pdfFormat: displayDate },
-  { key: "last_promotion", label: "Last Promotion", pdfFormat: displayDate },
-  { key: "last_promotion_designation", label: "Last Promotion Designation" },
+export const maidenNameForExport = (employee) => {
+  const sex = String(employee?.sex ?? "").trim().toLowerCase();
+  const civilStatus = String(
+    employee?.civil_status_code || employee?.civil_status || "",
+  )
+    .trim()
+    .toLowerCase();
+  const maidenName = String(employee?.maiden_name ?? "").trim();
+  if (sex !== "female" || !MAIDEN_NAME_CIVIL_STATUSES.has(civilStatus)) {
+    return "";
+  }
+  return maidenName;
+};
+
+// Profile export field catalog, in the order the Plantilla Employee Profile
+// presents it. Both PDF and XLSX read these sections; only name presentation
+// differs (see pdfExclude / pdfOnlyWhenSet). Employment Type, Designation and
+// Last Promotion Designation are deliberately not exported any more.
+const PROFILE_SECTIONS = [
+  {
+    title: "Personal Information",
+    fields: [
+      { key: "full_name", label: "Full Name", get: formatEmployeeName },
+      // The PDF prints the full name as one field; the workbook keeps split
+      // name columns. Both read this accessor, so an ineligible maiden name
+      // is blank in the XLSX and drops its whole row from the PDF.
+      {
+        key: "maiden_name",
+        label: "Maiden Name",
+        get: maidenNameForExport,
+        pdfOnlyWhenSet: true,
+      },
+      { key: "last_name", label: "Last Name", pdfExclude: true },
+      { key: "first_name", label: "First Name", pdfExclude: true },
+      { key: "middle_name", label: "Middle Name", pdfExclude: true },
+      { key: "sex", label: "Sex" },
+      { key: "date_of_birth", label: "Date of Birth", pdfFormat: displayDate },
+      { key: "birthplace", label: "Birthplace" },
+      { key: "civil_status_code", label: "Civil Status" },
+      { key: "citizenship_code", label: "Citizenship" },
+      { key: "tin", label: "TIN", get: tinValue },
+      { key: "eligibility", label: "Eligibility" },
+    ],
+  },
+  {
+    title: "Plantilla Information",
+    fields: [
+      { key: "plantilla_item_no", label: "Plantilla Item No." },
+      { key: "position_title", label: "Position Title" },
+      { key: "salary_grade", label: "Salary Grade" },
+      { key: "step", label: "Step" },
+      { key: "salary", label: "Annual Salary", pdfFormat: money },
+      { key: "area_name", label: "Area" },
+      { key: "area_type_name", label: "Area Type" },
+      { key: "position_level_name", label: "Position Level" },
+      { key: "p_pa_attribute", label: "P/A Attribute" },
+      { key: "operating_unit_name", label: "Operating Unit" },
+      { key: "place_name", label: "Place of Assignment" },
+    ],
+  },
+  {
+    title: "Appointment Information",
+    fields: [
+      { key: "origin_appointment", label: "Original Appointment", pdfFormat: displayDate },
+      { key: "last_promotion", label: "Last Promotion", pdfFormat: displayDate },
+      { key: "employment_status_name", label: "Employment Status" },
+    ],
+  },
+  {
+    title: "Contact Information",
+    fields: [
+      { key: "email_address", label: "Email Address" },
+      { key: "mobile_number", label: "Mobile Number" },
+      { key: "residential_address", label: "Residential Address" },
+    ],
+  },
 ];
 
 // ─────────────────────────────────────────────────────────────
@@ -517,8 +585,8 @@ const PERSONAL_XLSX_STYLES_PATH = "xl/styles.xml";
 const PERSONAL_XLSX_HEADER_ROW = 10;
 const PERSONAL_XLSX_COLUMNS = ["D", "E", "F", "G", "H", "I", "J", "K", "L"];
 
-// Same PERSONAL_SECTION_FIELDS as the CSV. Text cells keep identifiers such
-// as TIN, employee ID and mobile number from becoming scientific notation.
+// Same PROFILE_SECTIONS as the PDF. Text cells keep identifiers such as TIN,
+// employee ID and mobile number from becoming scientific notation.
 //
 // A row is either a section heading — { section: "PERSONAL INFORMATION" } —
 // or a label/value pair. A section heading is data, not a fixed first row:
@@ -537,13 +605,14 @@ const isTableRow = (row) =>
   !Array.isArray(row) &&
   ("table" in row || "row" in row);
 
-const personalXlsxRows = (employee) => [
-  { section: "PERSONAL INFORMATION" },
-  ...PERSONAL_SECTION_FIELDS.map((field) => [
-    field.label,
-    rawString(valueOf(employee, field)),
-  ]),
-];
+const personalXlsxRows = (employee) =>
+  PROFILE_SECTIONS.flatMap((section) => [
+    { section: section.title.toUpperCase() },
+    ...section.fields.map((field) => [
+      field.label,
+      rawString(valueOf(employee, field)),
+    ]),
+  ]);
 
 function appendStyleEntries(stylesXml, collection, entries) {
   const openingTag = new RegExp(`<${collection}\\b[^>]*>`).exec(stylesXml)?.[0];
@@ -850,14 +919,23 @@ export function exportEmployeePersonalPDF(
   employee,
   { save = true, templateBytes = null } = {}
 ) {
-  const blocks = [{
+  const blocks = PROFILE_SECTIONS.map((section) => ({
     kind: "fields",
-    title: "Personal Information",
-    fields: PERSONAL_SECTION_FIELDS.map((field) => ({
-      label: field.label,
-      value: field.pdfFormat ? field.pdfFormat(employee?.[field.key]) : pdfString(employee, field),
-    })),
-  }];
+    title: section.title,
+    fields: section.fields
+      .filter((field) => {
+        if (field.pdfExclude) return false;
+        if (!field.pdfOnlyWhenSet) return true;
+        const value = valueOf(employee, field);
+        return value !== null && value !== undefined && String(value).trim() !== "";
+      })
+      .map((field) => ({
+        label: field.label,
+        value: field.pdfFormat
+          ? field.pdfFormat(employee?.[field.key])
+          : pdfString(employee, field),
+      })),
+  })).filter((block) => block.fields.length > 0);
 
   return exportTemplatePDF({
     blocks,

@@ -19,7 +19,7 @@ const PERSONAL_TEMPLATE_BYTES = fs.readFileSync(
   path.join(here, "..", "public", "templates", "Export-template-with-header.csv.xlsx")
 );
 const SERVICE_TEMPLATE_BYTES = fs.readFileSync(
-  path.join(here, "..", "public", "templates", "Service_Record-1.xlsx")
+  path.join(here, "..", "public", "templates", "service-record-template.xlsx")
 );
 
 const RELATED = {
