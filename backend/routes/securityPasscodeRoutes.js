@@ -23,6 +23,7 @@ const { pool } = require('../config/db');
 const { createLogger } = require('../utils/logger');
 const { requireSession } = require('../middleware/auth');
 const { resolveAuditActor } = require('../utils/auditActor');
+const { logSystemEvent } = require('../utils/auditLogger');
 const {
   MAX_FAILED_ATTEMPTS,
   LOCKOUT_MESSAGE,
@@ -206,6 +207,11 @@ router.post('/security-passcode', requireSession, registerPasscodeLimiter, async
     }
 
     log.info('security_passcode_registered', { id: req.user.id });
+    await logSystemEvent({
+      action: 'security passcode registered',
+      description: `Registered a ${type} Security Passcode.`,
+      actor: resolveAuditActor(req.user),
+    });
     return res.status(201).json({ message: 'Security Passcode registered.', hasPasscode: true });
   } catch (err) {
     return next(err);
@@ -369,6 +375,11 @@ router.put('/security-passcode', requireSession, changeLimiter, async (req, res,
     );
 
     log.info('security_passcode_changed', { id: req.user.id });
+    await logSystemEvent({
+      action: 'security passcode changed',
+      description: `Changed the Security Passcode to ${type}.`,
+      actor: resolveAuditActor(req.user),
+    });
     return res.json({ message: 'Security Passcode updated.' });
   } catch (err) {
     return next(err);
@@ -432,6 +443,11 @@ router.post('/security-passcode/reset', requireSession, resetLimiter, async (req
     );
 
     log.info('security_passcode_reset', { id: req.user.id });
+    await logSystemEvent({
+      action: 'security passcode reset',
+      description: `Reset the Security Passcode to ${type}.`,
+      actor: resolveAuditActor(req.user),
+    });
     return res.json({ message: 'Security Passcode reset.', hasPasscode: true });
   } catch (err) {
     return next(err);
@@ -461,6 +477,11 @@ router.put('/security-settings', requireSession, async (req, res, next) => {
     );
 
     log.info('security_settings_updated', { id: req.user.id, enabled, minutes: rounded });
+    await logSystemEvent({
+      action: 'security settings updated',
+      description: `Updated Application Lock settings: ${enabled ? 'enabled' : 'disabled'}, ${rounded} minutes.`,
+      actor: resolveAuditActor(req.user),
+    });
     return res.json({
       message: 'Application Lock Settings saved.',
       automaticLockEnabled: enabled,
@@ -487,6 +508,11 @@ router.put('/security-passcode/type', requireSession, async (req, res, next) => 
       [type, req.user.id]
     );
     log.info('security_passcode_type_changed', { id: req.user.id, type });
+    await logSystemEvent({
+      action: 'security passcode type changed',
+      description: `Changed the Application Lock type to ${type} and cleared the existing passcode.`,
+      actor: resolveAuditActor(req.user),
+    });
     return res.json({ message: 'Lock type updated.', passcodeType: type, hasPasscode: false });
   } catch (err) {
     return next(err);

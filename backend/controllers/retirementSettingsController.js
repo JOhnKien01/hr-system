@@ -2,6 +2,7 @@ const pool = require('../config/db').pool;
 const { createLogger, formatError } = require('../utils/logger');
 const { loadRetirementSettings } = require('../utils/retirementSettings');
 const { resolveAuditActor } = require('../utils/auditActor');
+const { logSystemEvent } = require('../utils/auditLogger');
 
 const log = createLogger('retirement_settings');
 
@@ -90,6 +91,11 @@ exports.updateRetirementSettings = async (req, res) => {
     const [rows] = await pool.query('SELECT enabled, grace_period_days, execution_time, timezone, updated_at, updated_by FROM retirement_settings WHERE id = 1');
     const r = rows[0];
     log.info('retirement_settings_updated', { actor, enabled: r.enabled, grace: r.grace_period_days });
+    await logSystemEvent({
+      action: 'retirement settings updated',
+      description: 'Updated retirement automation settings.',
+      actor,
+    });
     res.json({
       enabled: Boolean(r.enabled),
       grace_period_days: Number(r.grace_period_days),
