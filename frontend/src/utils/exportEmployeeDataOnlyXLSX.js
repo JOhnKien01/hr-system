@@ -17,7 +17,9 @@ export { TEMPLATE_NAME as DATA_ONLY_TEMPLATE_NAME };
 const FIRST_ROW = 2;
 const LINE_HEIGHT = 15;
 
-// Column → position per template (A No., B plantilla, C–H text).
+// Column → position per template. The workbook's fixed widths/styles stay
+// where the template put them; only the header labels and values are reordered
+// so the XLSX matches the Employee Data Only PDF.
 const COLS = [
   { col: "A", width: 7, style: 2, number: true },
   { col: "B", width: 27, style: 3 },
@@ -29,25 +31,43 @@ const COLS = [
   { col: "H", width: 20, style: 4 },
 ];
 
+const HEADERS = [
+  "No.",
+  "EMPLOYEE NAME",
+  "PLANTILLA ITEM NUMBER",
+  "POSITION TITLE",
+  "OPERATING UNIT",
+  "PLACE OF ASSIGNMENT",
+  "SEX",
+  "STATUS",
+];
+
 const valuesOf = (employee, seq) => [
   seq,
+  formatEmployeeName(employee),
   employee?.plantilla_item_no ?? "",
   employee?.position_title ?? "",
-  formatEmployeeName(employee),
-  employee?.operating_unit_name ?? "",
+  String(employee?.operating_unit_name ?? "").toUpperCase(),
   employee?.place_name ?? "",
-  employee?.sex ?? "",
-  employee?.employment_status_name ?? "",
+  String(employee?.sex ?? "").toUpperCase(),
+  String(employee?.employment_status_name ?? "").toUpperCase(),
 ];
 
 export function buildEmployeeDataOnlyXLSX(templateBuffer, employees = []) {
   return JSZip.loadAsync(templateBuffer).then(async (zip) => {
     let xml = await zip.file(SHEET_PATH).async("string");
 
-    // Drop the template's blank data rows (keep the header row exactly).
+    // Drop the template's blank data rows, then relabel the header row to the
+    // Employee Data Only order. The template keeps its widths and styles.
     xml = xml.replace(/<row r="\d+"(?:[^>]*)>[\s\S]*?<\/row>/g, (row) =>
       row.startsWith('<row r="1"') ? row : "",
     );
+
+    const headerRow = `<row r="1" ht="38" customHeight="1">${HEADERS.map(
+      (label, index) =>
+        `<c r="${COLS[index].col}1" s="1" t="inlineStr"><is><t>${label}</t></is></c>`,
+    ).join("")}</row>`;
+    xml = xml.replace(/<row r="1"[^>]*>[\s\S]*?<\/row>/, headerRow);
 
     const rows = employees.map((employee, idx) => {
       const r = FIRST_ROW + idx;
