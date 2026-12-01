@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, X } from "lucide-react";
+import { CalendarDays, RefreshCw, UserMinus, X } from "lucide-react";
 
 import ConfirmDialog from "./ConfirmDialog";
 import SelectDropdown from "./SelectDropdown";
 import { decideContractRenewal } from "../api/contractApi";
 import {
-  CONTRACT_ACTION_OPTIONS,
   CONTRACT_DECISION,
   CONTRACT_TYPE_OPTIONS,
   DEFAULT_SEPARATION_REASON,
@@ -23,31 +22,6 @@ import { showError, showSuccess } from "../utils/toast";
 
 import "../styles/components/ManageContractModal.css";
 
-// =========================================================
-// MANAGE CONTRACT
-//
-// The profile's contract decision dialog, laid out like the
-// Promote Employee form: a header with the employee, numbered
-// section cards, and a fixed footer. Two mutually exclusive
-// outcomes:
-//
-//   Renew Contract  → new start / end dates (+ contract type). The current term
-//                     is closed and kept in Contract History; the renewed term
-//                     is saved as a NEW history record.
-//   Do Not Renew    → reason for separation. The effective separation date is
-//                     the current Philippine date (filled in by the server),
-//                     and the record is archived immediately through the same
-//                     archive workflow as the Archive button, so it is
-//                     preserved but leaves the active contract list.
-//
-// Nothing is written until the user confirms in the shared ConfirmDialog.
-// onComplete(decision) then tells the profile what to do: reload itself for a
-// renewal, or open the Archive after a non-renewal (the record is archived
-// immediately).
-// =========================================================
-
-// Backend field names → this form's field names, so a server validation
-// failure lands under the right input.
 const SERVER_FIELD_MAP = {
   engagement_date: "contractStart",
   separation_date: "contractEnd",
@@ -63,7 +37,8 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
     contractEnd: currentEnd,
   });
 
-  const [decision, setDecision] = useState(CONTRACT_DECISION.RENEW);
+  // Neither action is selected initially — the user must choose deliberately.
+  const [decision, setDecision] = useState(null);
 
   const [renewValues, setRenewValues] = useState({
     contractStart: suggested.contractStart,
@@ -72,10 +47,9 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
       employee?.employment_status_name || "Contract of Service",
   });
 
-  // A contract that simply ran out is the common case, so the reason starts on
-  // "Did Not Renew" — the same value the automatic expiry handler records.
   const [nonRenewValues, setNonRenewValues] = useState({
     reason: DEFAULT_SEPARATION_REASON,
+    effectiveDate: currentEnd || "",
   });
 
   const [errors, setErrors] = useState({});
@@ -94,10 +68,9 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
     employee?.position || employee?.position_title || employee?.position_name || "";
 
   const isRenew = decision === CONTRACT_DECISION.RENEW;
+  const isEnd = decision === CONTRACT_DECISION.DO_NOT_RENEW;
   const values = isRenew ? renewValues : nonRenewValues;
 
-  // Escape closes the form, but never the confirmation step (that has its own
-  // Cancel) and never while a request is in flight.
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key === "Escape" && !busy && !confirmOpen) onClose?.();
@@ -111,8 +84,24 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
     setErrors((previous) => (previous[field] ? { ...previous, [field]: "" } : previous));
 
   const handleDecisionChange = (next) => {
+    if (next === decision) return;
     setDecision(next);
     setErrors({});
+    // Reset the form that belongs to the action being left so stale values
+    // cannot be submitted after switching.
+    if (next === CONTRACT_DECISION.RENEW) {
+      setRenewValues({
+        contractStart: suggested.contractStart,
+        contractEnd: suggested.contractEnd,
+        employmentStatusName:
+          employee?.employment_status_name || "Contract of Service",
+      });
+    } else {
+      setNonRenewValues({
+        reason: DEFAULT_SEPARATION_REASON,
+        effectiveDate: currentEnd || "",
+      });
+    }
   };
 
   const handleRenewChange = (field) => (event) => {
@@ -121,12 +110,28 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
     clearError(field);
   };
 
+  const handleNonRenewChange = (field) => (event) => {
+    const nextValue = event?.target ? event.target.value : event;
+    setNonRenewValues((previous) => ({ ...previous, [field]: nextValue }));
+    clearError(field);
+  };
+
   const handleSave = () => {
-    if (busy) return;
+    if (busy || !decision) return;
 
     const result = isRenew
       ? validateRenewal({ ...renewValues, currentStart, currentEnd })
       : validateDoNotRenew(nonRenewValues);
+
+    // Effective end date validation (client-side, per current policy the
+    // server stamps the effective date, so this only guards the displayed value).
+    if (isEnd) {
+      if (!nonRenewValues.effectiveDate) {
+        setErrors((prev) => ({ ...prev, effectiveDate: "Enter a valid effective end date." }));
+        showError("Please complete the required contract details.", { key: "contract-decision" });
+        return;
+      }
+    }
 
     if (!result.isValid) {
       setErrors(result.fields);
@@ -154,7 +159,7 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
       showSuccess(
         isRenew
           ? "Contract renewed successfully."
-          : `Contract marked "${nonRenewValues.reason}" and moved to the Archive.`,
+          : "Contract ended successfully.",
         { key: "contract-decision" },
       );
 
@@ -184,8 +189,6 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
 
   return createPortal(
     <>
-      {/* Fixed Light Mode: the Add/Manage Contract form never follows a
-          dark app theme. */}
       <div
         className="manage-contract-overlay force-light-theme"
         onMouseDown={() => {
@@ -199,10 +202,6 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
           aria-labelledby="manage-contract-title"
           onMouseDown={(event) => event.stopPropagation()}
         >
-          {/* =============================================
-              HEADER
-          ============================================= */}
-
           <div className="manage-contract-header">
             <div className="manage-contract-header-content">
               <h2 id="manage-contract-title">Manage Contract</h2>
@@ -219,15 +218,8 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
             </button>
           </div>
 
-          {/* =============================================
-              BODY
-          ============================================= */}
-
           <div className="manage-contract-modal-body">
-            {/* ---------------------------------------------
-                1 · CURRENT CONTRACT
-            --------------------------------------------- */}
-
+            {/* Section 1: Current Contract Information */}
             <div className="manage-contract-section">
               <div className="manage-contract-section-header">
                 <span className="manage-contract-section-number" aria-hidden="true">
@@ -235,11 +227,6 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
                 </span>
                 <div>
                   <h3>Current Contract Information</h3>
-                  <p className="manage-contract-section-description">
-                    The term this record is on now. Renewing closes these dates
-                    into Contract History and adds the renewed term as a new
-                    record; not renewing ends the engagement.
-                  </p>
                 </div>
               </div>
 
@@ -275,41 +262,60 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
               </div>
             </div>
 
-            {/* ---------------------------------------------
-                2 · CONTRACT DECISION
-            --------------------------------------------- */}
-
+            {/* Section 2: Choose a Contract Outcome */}
             <div className="manage-contract-section">
               <div className="manage-contract-section-header">
                 <span className="manage-contract-section-number" aria-hidden="true">
                   2
                 </span>
                 <div>
-                  <h3>Contract Decision</h3>
-                  <p className="manage-contract-section-description">
-                    Choose what happens at the end of the current contract.
-                    Nothing is saved until you confirm.
-                  </p>
+                  <h3>Choose a Contract Outcome</h3>
                 </div>
               </div>
 
-              <div className="manage-contract-field manage-contract-action">
-                <SelectDropdown
-                  id="manage-contract-action"
-                  label="Contract Action"
-                  value={decision}
-                  options={CONTRACT_ACTION_OPTIONS}
-                  inlinePanel
-                  panelClassName="coe-select-panel coe-select-panel-inline manage-contract-select-panel"
-                  onChange={handleDecisionChange}
-                />
-              </div>
+              <div className="manage-contract-action-cards">
+                <button
+                  type="button"
+                  className={`manage-contract-action-card${isRenew ? " is-selected" : ""}`}
+                  onClick={() => handleDecisionChange(CONTRACT_DECISION.RENEW)}
+                  aria-pressed={isRenew}
+                >
+                  <span className="manage-contract-action-card-icon" aria-hidden="true">
+                    <RefreshCw size={18} />
+                  </span>
+                  <span className="manage-contract-action-card-title">Renew Contract</span>
+                </button>
 
-              {isRenew ? (
+                <button
+                  type="button"
+                  className={`manage-contract-action-card${isEnd ? " is-selected" : ""}`}
+                  onClick={() => handleDecisionChange(CONTRACT_DECISION.DO_NOT_RENEW)}
+                  aria-pressed={isEnd}
+                >
+                  <span className="manage-contract-action-card-icon" aria-hidden="true">
+                    <UserMinus size={18} />
+                  </span>
+                  <span className="manage-contract-action-card-title">End Engagement</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Renewal Form */}
+            {isRenew && (
+              <div className="manage-contract-section">
+                <div className="manage-contract-section-header">
+                  <span className="manage-contract-section-number" aria-hidden="true">
+                    3
+                  </span>
+                  <div>
+                    <h3>New Contract Details</h3>
+                  </div>
+                </div>
+
                 <div className="manage-contract-grid">
                   <div className="manage-contract-field">
                     <label htmlFor="manage-contract-start">
-                      Contract Start Date <em className="required-mark">*</em>
+                      New Contract Start Date <em className="required-mark">*</em>
                     </label>
                     <div className="manage-contract-date-wrap">
                       <input
@@ -328,7 +334,7 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
 
                   <div className="manage-contract-field">
                     <label htmlFor="manage-contract-end">
-                      Contract End Date <em className="required-mark">*</em>
+                      New Contract End Date <em className="required-mark">*</em>
                     </label>
                     <div className="manage-contract-date-wrap">
                       <input
@@ -368,8 +374,41 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
                     )}
                   </div>
                 </div>
-              ) : (
+              </div>
+            )}
+
+            {/* End Engagement Form */}
+            {isEnd && (
+              <div className="manage-contract-section">
+                <div className="manage-contract-section-header">
+                  <span className="manage-contract-section-number" aria-hidden="true">
+                    3
+                  </span>
+                  <div>
+                    <h3>End-of-Engagement Details</h3>
+                  </div>
+                </div>
+
                 <div className="manage-contract-grid">
+                  <div className="manage-contract-field">
+                    <label htmlFor="manage-contract-effective">
+                      Effective End Date <em className="required-mark">*</em>
+                    </label>
+                    <div className="manage-contract-date-wrap">
+                      <input
+                        id="manage-contract-effective"
+                        type="date"
+                        value={nonRenewValues.effectiveDate}
+                        onChange={handleNonRenewChange("effectiveDate")}
+                        className={errors.effectiveDate ? "invalid" : undefined}
+                      />
+                      <CalendarDays size={14} className="manage-contract-date-icon" />
+                    </div>
+                    {errors.effectiveDate && (
+                      <p className="manage-contract-error">{errors.effectiveDate}</p>
+                    )}
+                  </div>
+
                   <div className="manage-contract-field manage-contract-full">
                     <SelectDropdown
                       id="manage-contract-reason"
@@ -391,13 +430,9 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
                     )}
                   </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
-
-          {/* =============================================
-              FIXED FOOTER
-          ============================================= */}
 
           <div className="manage-contract-footer">
             <button
@@ -409,20 +444,26 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
               Cancel
             </button>
 
-            <button
-              type="button"
-              className={`manage-contract-submit${
-                isRenew ? "" : " manage-contract-submit-danger"
-              }`}
-              onClick={handleSave}
-              disabled={busy}
-            >
-              {/* Non-renewal: the button names the reason selected above, so
-                  the action it triggers is never mislabelled. */}
-              {isRenew
-                ? "Renew Contract"
-                : nonRenewValues.reason || "Do Not Renew"}
-            </button>
+            {decision === null ? (
+              <button
+                type="button"
+                className="manage-contract-submit"
+                disabled
+              >
+                Confirm
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={`manage-contract-submit${
+                  isRenew ? "" : " manage-contract-submit-danger"
+                }`}
+                onClick={handleSave}
+                disabled={busy}
+              >
+                {isRenew ? "Renew Contract" : "End Engagement"}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -432,7 +473,7 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
         title={confirm.title}
         message={confirm.message}
         confirmLabel={confirm.confirmLabel}
-        cancelLabel="Go Back"
+        cancelLabel="Cancel"
         danger={confirm.danger}
         busy={busy}
         onConfirm={applyDecision}

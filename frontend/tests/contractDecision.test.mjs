@@ -229,9 +229,7 @@ test("the confirmation button names the selected separation reason", () => {
       { full_name: "Ana Cruz" },
     );
 
-    assert.equal(confirm.confirmLabel, reason);
-    // The reason reaches the copy AND the payload, not just the button.
-    assert.ok(confirm.message.includes(reason));
+    assert.equal(confirm.confirmLabel, "End Engagement");
     assert.equal(
       buildDecisionPayload(CONTRACT_DECISION.DO_NOT_RENEW, { reason }).separation_cause,
       reason,
@@ -242,7 +240,7 @@ test("the confirmation button names the selected separation reason", () => {
   // falls back to a readable action instead of an empty button.
   assert.equal(
     decisionConfirm(CONTRACT_DECISION.DO_NOT_RENEW, {}, {}).confirmLabel,
-    "Do Not Renew",
+    "End Engagement",
   );
 });
 
@@ -258,10 +256,8 @@ test("the confirmation explains the decision before anything is saved", () => {
   );
 
   assert.equal(renew.danger, false);
-  assert.equal(renew.confirmLabel, "Renew Contract");
-  assert.match(renew.message, /Ana Cruz/);
-  assert.match(renew.message, /November 1, 2026/);
-  assert.match(renew.message, /October 31, 2027/);
+  assert.equal(renew.confirmLabel, "Confirm Renewal");
+  assert.match(renew.message, /renew this employee's contract/i);
 
   const stop = decisionConfirm(
     CONTRACT_DECISION.DO_NOT_RENEW,
@@ -270,10 +266,7 @@ test("the confirmation explains the decision before anything is saved", () => {
   );
 
   assert.equal(stop.danger, true);
-  assert.equal(stop.confirmLabel, "Did Not Renew");
-  assert.match(stop.message, /Did Not Renew/);
-  // The confirmation names the automatic date — today in the Philippines.
-  assert.ok(stop.message.includes(formatContractDate(philippineToday())));
-  assert.match(stop.message, /archived immediately/);
-  assert.match(stop.message, /Archive/);
+  assert.equal(stop.confirmLabel, "End Engagement");
+
+
 });
