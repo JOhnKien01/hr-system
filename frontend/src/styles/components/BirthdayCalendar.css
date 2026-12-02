@@ -14,7 +14,7 @@
     min-height: 0;
     display: grid;
     grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
-    gap: 24px;
+    gap: 32px;
 }
 
 /* LEFT — calendar, centered within its area */
@@ -25,10 +25,10 @@
 }
 .bday-cal {
     width: 100%;
-    max-width: 720px;
+    max-width: 860px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 16px;
 }
 
 /* MONTH NAV */
@@ -40,7 +40,7 @@
 }
 .bday-nav h4 {
     margin: 0;
-    font-size: 1.08rem;
+    font-size: 1.2rem;
     font-weight: 700;
     color: var(--text-primary);
 }
@@ -64,37 +64,48 @@
 }
 
 /* GRID */
-.bday-grid {
+.bday-grid,
+.bday-weekdays,
+.bday-days {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 2px;
+    gap: 6px;
+    width: 100%;
+    margin: 0;
+    padding-inline: 0;
+    box-sizing: border-box;
 }
 
 /* WEEKDAY LABELS */
 .bday-weekday {
-    text-align: center;
-    font-size: 0.7rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    font-size: 0.78rem;
     font-weight: 700;
     letter-spacing: 0.03em;
     color: var(--text-muted);
-    padding-bottom: 4px;
+    padding-bottom: 8px;
+    text-align: center;
 }
 
 /* DAY CELLS */
 .bday-cell {
     position: relative;
     height: auto;
-    min-height: 48px;
-    max-height: 68px;
+    min-height: 58px;
+    max-height: 84px;
     aspect-ratio: 1.5;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 2px;
+    min-width: 0;
     padding: 0;
     border: 1px solid transparent;
-    border-radius: 10px;
+    border-radius: 12px;
     background: transparent;
     font-family: var(--font-family);
     color: var(--text-primary);
@@ -108,7 +119,7 @@
     background: var(--hover-bg);
 }
 .bday-day-number {
-    font-size: 15px;
+    font-size: 17px;
     font-weight: 600;
     line-height: 1;
 }
@@ -268,7 +279,7 @@
 .bday-side h5 {
     flex: 0 0 auto;
     margin: 0 0 10px;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 700;
     color: var(--text-primary);
 }
@@ -341,18 +352,13 @@
     background: var(--bg-secondary);
     min-width: 0;
 }
-.bday-cake {
-    flex-shrink: 0;
-    font-size: 1rem;
-    line-height: 1;
-}
 .bday-li-info {
     display: flex;
     flex-direction: column;
     min-width: 0;
 }
 .bday-li-info strong {
-    font-size: 14px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--text-primary);
     white-space: nowrap;
@@ -360,7 +366,7 @@
     text-overflow: ellipsis;
 }
 .bday-li-info span {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-muted);
     white-space: nowrap;
     overflow: hidden;

@@ -556,21 +556,22 @@ export default function ServiceRecordTable({
             separation columns. */}
         <td colSpan={8} className="service-suspension-cell">
           <div className="service-suspension-record">
-            {/* One line — the label, the period with its duration, and the
-                remarks. The grid tracks follow the appointment row's rhythm so
-                the record reads as part of the table, not a separate panel. */}
+            {/* One line — the label, the period, the duration, and the
+                remarks. Each section gets its own centered grid track, so the
+                duration never reads as part of the period text. */}
             <div className="service-suspension-line service-suspension-line-main">
               <span className="service-suspension-title">
                 <ShieldOff size={13} />
-                SUSPENSION RECORD
+                SUSPENDED
               </span>
 
               <span className="service-suspension-period">
                 <span>{`${periodStart} – ${periodEnd}`}</span>
-                {duration ? (
-                  <span className="service-suspension-duration">{duration}</span>
-                ) : null}
               </span>
+
+              {duration ? (
+                <span className="service-suspension-duration">{duration}</span>
+              ) : null}
 
               <span className="service-suspension-remarks" title={remarks}>
                 <span className="service-suspension-note-label">Remarks:</span>{" "}

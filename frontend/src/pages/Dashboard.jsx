@@ -27,16 +27,6 @@ import {
 // Builds display initials from first + last name ("Juan Dela Cruz" -> "JD").
 // Falls back to the full name (first + last token) when the split fields are
 // missing, so the avatar never degrades to "?" for a personnel with a name.
-const getInitials = (firstName, lastName, fullName) => {
-  const first = (firstName || "").trim();
-  const last = (lastName || "").trim();
-  if (first || last) return `${first[0] || ""}${last[0] || ""}`.toUpperCase();
-  const parts = (fullName || "").trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  const head = parts[0][0];
-  const tail = parts.length > 1 ? parts[parts.length - 1][0] : parts[0][1] || "";
-  return `${head}${tail}`.toUpperCase();
-};
 
 import "../utils/chartSetup";
 
@@ -227,8 +217,8 @@ export default function Dashboard() {
   const [birthdaysError, setBirthdaysError] = useState(null);
 
   // Export-only: when set (0-11), the report prints only that month's
-  // birthdays instead of the dashboard's period-filtered list.
-  const [birthdayExportMonth, setBirthdayExportMonth] = useState(null);
+  // birthdays. Defaults to the current month on export open.
+  const [birthdayExportMonth, setBirthdayExportMonth] = useState(() => new Date().getMonth());
 
   // Recent-Promotions period filter. Server-side windows vs the real current
   // calendar, so a month/year rollover is picked up by the 30s auto-refresh
@@ -342,6 +332,7 @@ export default function Dashboard() {
   const openExportPreview = () => {
     setExportSections(DEFAULT_OVERVIEW_SECTIONS);
     setExportOrgLevelCode("ALL");
+    setBirthdayExportMonth(new Date().getMonth());
     setExportPreviewOpen(true);
     loadExportDetails();
   };
@@ -903,7 +894,7 @@ export default function Dashboard() {
                   aria-labelledby="dashboard-tab-analytics"
                 >
                   <div className="dashboard-grid dashboard-grid--tab">
-              <div className="dashboard-card">
+              <div className="dashboard-card dashboard-card--analytics-compact dashboard-card--official-status">
                 <div className="card-header">
                   <h3>Official Employee Status</h3>
                 
@@ -958,7 +949,7 @@ export default function Dashboard() {
               </div>
 
               <div
-                className="dashboard-card"
+                className="dashboard-card dashboard-card--analytics-compact"
                 id="recent-promotions"
                 ref={recentPromotionsRef}
                 tabIndex={-1}
@@ -983,39 +974,47 @@ export default function Dashboard() {
                     ))}
                   </div>
                 </div>
-                <div className="list-group">
-                  {promotionsLoading ? (
-                    <LoadStateMessage variant="loading" title="Loading promotions..." />
-                  ) : promotionsError ? (
-                    <LoadStateMessage
-                      variant="error"
-                      title="Couldn't load promotions"
-                      detail={promotionsError}
-                    />
-                  ) : recentPromotions.length > 0 ? (
-                    recentPromotions.map((employee) => (
-                      <div className="list-item" key={employee.id}>
-                        <span className="list-avatar list-avatar-promotion">
-                          {getInitials(employee.first_name, employee.last_name, employee.name)}
-                        </span>
-                        <div>
-                          <h4>{employee.name}</h4>
-                          <p>{employee.position}</p>
+                {promotionsLoading ? (
+                  <LoadStateMessage variant="loading" title="Loading promotions..." />
+                ) : promotionsError ? (
+                  <LoadStateMessage
+                    variant="error"
+                    title="Couldn't load promotions"
+                    detail={promotionsError}
+                  />
+                ) : recentPromotions.length > 0 ? (
+                  <div className="rp-table-wrap">
+                    <div className="rp-table-header">
+                      <span className="rp-col rp-col--name">Employee Name</span>
+                      <span className="rp-col rp-col--position">New Position</span>
+                      <span className="rp-col rp-col--date">Date Promoted</span>
+                    </div>
+                    <div className="rp-table-body">
+                      {recentPromotions.map((employee) => (
+                        <div className="rp-row" key={employee.id}>
+                          <span className="rp-col rp-col--name rp-name" title={employee.name || ""}>
+                            {employee.name}
+                          </span>
+                          <span className="rp-col rp-col--position" title={employee.position || ""}>
+                            {employee.position}
+                          </span>
+                          <span className="rp-col rp-col--date">
+                            {employee.date || "No effective date"}
+                          </span>
                         </div>
-                        <span className="list-item-date">{employee.date || "No effective date"}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <EmptyState
-                      icon={TrendingUp}
-                      title="No promotions found for this period."
-                      compact
-                    />
-                  )}
-                </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <EmptyState
+                    icon={TrendingUp}
+                    title="No promotions found for this period."
+                    compact
+                  />
+                )}
               </div>
 
-              <div className="dashboard-card">
+              <div className="dashboard-card dashboard-card--analytics-compact">
                 <div className="card-header">
                   <h3>Plantilla Employee Population</h3>
                   <span>Male vs. Female</span>
@@ -1073,51 +1072,38 @@ export default function Dashboard() {
                 </div>
               </div>
 
-              <div className="dashboard-card">
+              <div className="dashboard-card dashboard-card--analytics-compact">
                 <div className="card-header">
                   <h3>Contract of Service/Job Order Population</h3>
                   <span>Male vs. Female</span>
                 </div>
 
-                <div className="cos-jo-body">
-                  <div className="cos-jo-donut">
-                    <div className="chart-container gender-chart-container">
-                      {combinedPopulation > 0 ? (
-                        <Doughnut data={cosJoDonutChart} options={sexDoughnutOptions} />
-                      ) : (
-                        <div className="cos-jo-empty">No records</div>
-                      )}
-                    </div>
-                    <div className="chart-breakdown cos-jo-legend">
-                      {cosJoDonutRows.map((row) => (
-                        <div
-                          key={row.label}
-                          className="breakdown-item"
-                          style={{ "--item-color": row.color }}
-                        >
-                          <span className="breakdown-dot" />
-                          <span className="breakdown-label">{row.label}</span>
-                          <span className="breakdown-value">
-                            {row.count} ({row.pctBase > 0 ? formatPercent((row.count / row.pctBase) * 100) : "0%"})
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                <div className="chart-container gender-chart-container">
+                  {combinedPopulation > 0 ? (
+                    <Doughnut data={cosJoDonutChart} options={sexDoughnutOptions} />
+                  ) : (
+                    <div className="cos-jo-empty">No records</div>
+                  )}
+                </div>
+                <div className="chart-details">
+                  <div className="chart-total">
+                    <span className="total-label">Total Employees</span>
+                    <span className="total-value">{combinedPopulation}</span>
                   </div>
-
-                  <div className="cos-jo-summary">
-                    <div className="cos-jo-summary-item">
-                      <span className="cos-jo-summary-label">Combined Total Population</span>
-                      <span className="cos-jo-summary-value">{combinedPopulation}</span>
-                    </div>
-                    <div className="cos-jo-summary-item">
-                      <span className="cos-jo-summary-label">Total COS Population</span>
-                      <span className="cos-jo-summary-value">{cosSexTotal}</span>
-                    </div>
-                    <div className="cos-jo-summary-item">
-                      <span className="cos-jo-summary-label">Total JO Population</span>
-                      <span className="cos-jo-summary-value">{joSexTotal}</span>
-                    </div>
+                  <div className="chart-breakdown">
+                    {cosJoDonutRows.map((row) => (
+                      <div
+                        key={row.label}
+                        className="breakdown-item"
+                        style={{ "--item-color": row.color }}
+                      >
+                        <span className="breakdown-dot" />
+                        <span className="breakdown-label">{row.label}</span>
+                        <span className="breakdown-value">
+                          {row.count} ({row.pctBase > 0 ? formatPercent((row.count / row.pctBase) * 100) : "0%"})
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
