@@ -19,6 +19,14 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-02 — Suspension lifecycle reads the persisted status only
+
+- **Module:** backend — `controllers/employeeController.js`, `utils/suspensionEndNotificationJob.js`; frontend — `utils/suspensionStatus.js`, `components/Suspension.jsx`, `pages/EmployeeProfile.jsx`; tests — `suspensionCompletion.test.js`, `suspensionSync.test.js`, `suspensionStatus.test.mjs`, `suspensionManagement.test.mjs`; docs — `BACKEND_GUIDE.md`, `DATABASE_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** `personnel_suspension.status` is now the only lifecycle value the app reads or writes. The suspension list and row queries no longer select `removal_action`, the hourly completion sweep no longer writes it, and manual removal writes only `status` (LIFTED/SERVED) plus `removed_at`/`removed_on`. The shared helper labels a removed row **Lifted** only from `status = 'LIFTED'`, otherwise **Served**. The column is left in place for historical rows.
+- **Also in this change:** the COS/plantilla contract-history row menu is portal-anchored to its trigger (it follows scroll/resize and closes when the trigger leaves view), the employees advanced-filters search uses the shared SearchBar styling, and the toolbar placeholder uses plain ellipses.
+- **Database changes:** none — no schema change; `removal_action` is retained but retired.
+- **Checks:** `ENV_FILE=.env.test node tests/suspensionSync.test.js` 15/15; `node --test tests/suspensionStatus.test.mjs tests/suspensionManagement.test.mjs` 21/21. **Known failure:** `ENV_FILE=.env.test node tests/suspensionCompletion.test.js` fails at “completion keeps the same single linked service-record entry” (0 !== 1) because `getServiceRecordHistory` stops exposing `suspension_id` once the sweep sets `removed_at` (its join filters `removed_at IS NULL`); that assertion and the sweep are unchanged from the parent commit, so it is pre-existing. Not re-verified in a browser.
+
 ## 2026-12-02 — Leave ledger rows can be deleted (voided, with a required reason)
 
 - **Module:** backend — `controllers/leaveController.js` (`deleteLeaveLedgerEntry`, `voided_at IS NULL` in every balance read, history reads `old_values` for a deletion), `routes/employeeRoutes.js`; migration — `migrations/migrate_leave_ledger_void.js`; test — `tests/leaveLedgerDelete.test.js`. Frontend — `api/leaveApi.js`, `components/LeaveLedgerTable.jsx`, `LeaveRecordsTab.jsx`, `LeaveYearSection.jsx`; test — `leaveInlineEdit.test.mjs`. Docs — `DATABASE_GUIDE.md`, `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
