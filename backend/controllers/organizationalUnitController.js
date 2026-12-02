@@ -44,7 +44,7 @@ exports.getOrganizationalUnitsOverview = async (req, res) => {
          plv.position_level_initial AS position_level_code,
          plv.position_level_name,
          (
-           SELECT CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name)
+           SELECT CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, ''))
            FROM official_employment oe
            JOIN personnel p ON p.personnel_id = oe.personnel_id
            WHERE oe.plantilla_id = pl.plantilla_id

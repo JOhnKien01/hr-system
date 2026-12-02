@@ -46,7 +46,7 @@ const POSITIONS_SQL = `
 
 const OCCUPANTS_SQL = `
   SELECT oe.plantilla_id, oe.official_employment_id, oe.personnel_id,
-         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
          p.archived_at, p.trashed_at,
          es.employment_status_id, es.status_name AS employment_status_name
   FROM official_employment oe
@@ -121,7 +121,7 @@ const POSITION_EDIT_SQL = `
 
 const POSITION_OCCUPANT_SQL = `
   SELECT oe.personnel_id,
-         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
          es.status_name AS employment_status_name
   FROM official_employment oe
   JOIN personnel p ON p.personnel_id = oe.personnel_id
@@ -176,7 +176,7 @@ function separationCauseLabel(value) {
 }
 
 function employeeName(row) {
-  return [row.first_name, row.middle_name, row.last_name]
+  return [row.first_name, row.middle_name, row.last_name, row.suffix_name]
     .filter((part) => part && String(part).trim())
     .join(' ')
     .trim();
@@ -1249,7 +1249,7 @@ async function dateRangeConflict(connection, plantillaId, payload, excludeId = n
   // An employee with the same name already assigned to this item is already
   // represented by automatic detection; do not add a second manual copy.
   const [detectedRows] = await connection.query(
-    `SELECT p.first_name, p.middle_name, p.last_name, sr.date_from, sr.date_to
+    `SELECT p.first_name, p.middle_name, p.last_name, p.suffix_name, sr.date_from, sr.date_to
        FROM service_record sr
        JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
        JOIN personnel p ON p.personnel_id = oe.personnel_id
@@ -1258,7 +1258,7 @@ async function dateRangeConflict(connection, plantillaId, payload, excludeId = n
   );
   return detectedRows.some((row) => {
     const detectedName = normalizeHolderName(
-      [row.first_name, row.middle_name, row.last_name].filter(Boolean).join(' ')
+      [row.first_name, row.middle_name, row.last_name, row.suffix_name].filter(Boolean).join(' ')
     );
     return (
       detectedName === name &&

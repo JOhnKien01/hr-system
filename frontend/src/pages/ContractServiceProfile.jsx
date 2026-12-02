@@ -27,6 +27,7 @@ import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, normalizeTin } from "../utils/tin";
 import { normalizeMobileNumber, formatMobileDisplay } from "../utils/validation";
 import { toUpperName, upperNameValue, upperTextFields } from "../utils/nameFormat";
+import { formatEmployeeName } from "../utils/display";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
   contractExportRecord,
@@ -61,9 +62,10 @@ const CONTRACT_PROFILE_TABS = [
 // Personal Information fields this record edits, in display order. Keys match
 // the PUT /employees/contract/:id payload (tin_id / civil_status / citizenship).
 const CONTRACT_PERSONAL_FIELDS = [
+  "last_name",
   "first_name",
   "middle_name",
-  "last_name",
+  "suffix_name",
   "maiden_last_name",
   "maiden_first_name",
   "maiden_middle_name",
@@ -84,6 +86,7 @@ const CONTRACT_SERVER_FIELD_MAP = {
   first_name: "first_name",
   middle_name: "middle_name",
   last_name: "last_name",
+  suffix_name: "suffix_name",
   sex: "sex",
   date_of_birth: "date_of_birth",
   birthplace: "birthplace",
@@ -605,11 +608,11 @@ export default function ContractServiceProfile() {
     first_name: employee.first_name || "",
     middle_name: employee.middle_name || "",
     last_name: employee.last_name || "",
+    suffix_name: employee.suffix_name || "",
     sex: employee.sex || "",
     date_of_birth: (employee.date_of_birth || "").slice(0, 10),
     birthplace: employee.birthplace || "",
     civil_status: employee.civil_status || "",
-    maiden_name: employee.maiden_name || "",
     maiden_first_name: employee.maiden_first_name || "",
     maiden_middle_name: employee.maiden_middle_name || "",
     maiden_last_name: employee.maiden_last_name || "",
@@ -638,7 +641,6 @@ export default function ContractServiceProfile() {
   const [savingBox, setSavingBox] = useState(false);
   const [personalDraft, setPersonalDraft] = useState(null);
   const [maidenFirstNameTouched, setMaidenFirstNameTouched] = useState(false);
-  const [maidenHadSplitValues, setMaidenHadSplitValues] = useState(false);
   // Per-field messages shown beneath the Personal Information controls.
   const [personalErrors, setPersonalErrors] = useState({});
   const [contactDraft, setContactDraft] = useState(null);
@@ -666,11 +668,11 @@ export default function ContractServiceProfile() {
         first_name: employee.first_name || "",
         middle_name: employee.middle_name || "",
         last_name: employee.last_name || "",
+        suffix_name: employee.suffix_name || "",
         sex: employee.sex || "",
         date_of_birth: (employee.date_of_birth || "").slice(0, 10),
         birthplace: employee.birthplace || "",
         civil_status: employee.civil_status || "",
-        maiden_name: employee.maiden_name || "",
         maiden_first_name: employee.maiden_first_name || "",
         maiden_middle_name: employee.maiden_middle_name || "",
         maiden_last_name: employee.maiden_last_name || "",
@@ -698,11 +700,11 @@ export default function ContractServiceProfile() {
         first_name: employee.first_name || "",
         middle_name: employee.middle_name || "",
         last_name: employee.last_name || "",
+        suffix_name: employee.suffix_name || "",
         sex: employee.sex || "",
         date_of_birth: (employee.date_of_birth || "").slice(0, 10),
         birthplace: employee.birthplace || "",
         civil_status: employee.civil_status || "",
-        maiden_name: employee.maiden_name || "",
         maiden_first_name: employee.maiden_first_name || "",
         maiden_middle_name: employee.maiden_middle_name || "",
         maiden_last_name: employee.maiden_last_name || "",
@@ -713,13 +715,6 @@ export default function ContractServiceProfile() {
       setMaidenFirstNameTouched(
         !!employee.maiden_first_name &&
           employee.maiden_first_name !== employee.first_name,
-      );
-      setMaidenHadSplitValues(
-        !!(
-          employee.maiden_first_name ||
-          employee.maiden_middle_name ||
-          employee.maiden_last_name
-        ),
       );
     } else if (box === "contact") {
       setContactDraft({
@@ -753,7 +748,6 @@ export default function ContractServiceProfile() {
     setPersonalDraft(null);
     setPersonalErrors({});
     setMaidenFirstNameTouched(false);
-    setMaidenHadSplitValues(false);
     setContactDraft(null);
     setContactErrors({});
   };
@@ -812,21 +806,11 @@ export default function ContractServiceProfile() {
           first_name: personalDraft.first_name,
           middle_name: personalDraft.middle_name,
           last_name: personalDraft.last_name,
+          suffix_name: personalDraft.suffix_name,
           sex: personalDraft.sex,
           date_of_birth: personalDraft.date_of_birth || "",
           birthplace: personalDraft.birthplace || "",
           civil_status: personalDraft.civil_status,
-          maiden_name: (() => {
-            const parts = [
-              personalDraft.maiden_first_name,
-              personalDraft.maiden_middle_name,
-              personalDraft.maiden_last_name,
-            ];
-            if (parts.some((p) => p && String(p).trim())) {
-              return parts.filter(Boolean).join(" ");
-            }
-            return maidenHadSplitValues ? "" : (employee.maiden_name || "");
-          })(),
           maiden_first_name: personalDraft.maiden_first_name,
           maiden_middle_name: personalDraft.maiden_middle_name,
           maiden_last_name: personalDraft.maiden_last_name,
@@ -1074,12 +1058,7 @@ export default function ContractServiceProfile() {
       // accepts "Male"/"Female"); still editable in the modal.
       namePrefix: employee.sex === "Male" ? "Mr." : "Ms.",
 
-      fullName: toUpperName(
-        employee.full_name ||
-          [employee.first_name, employee.middle_name, employee.last_name]
-            .filter(Boolean)
-            .join(" "),
-      ),
+      fullName: toUpperName(formatEmployeeName(employee)),
 
       // Position comes from the record's own Position field — still editable
       // in the modal.
@@ -1100,15 +1079,7 @@ export default function ContractServiceProfile() {
     });
   };
 
-  const fullName = employee
-    ? [
-        toUpperName(employee.first_name),
-        toUpperName(employee.middle_name),
-        toUpperName(employee.last_name),
-      ]
-        .filter(Boolean)
-        .join(" ")
-    : "";
+  const fullName = employee ? toUpperName(formatEmployeeName(employee)) : "";
 
   /*
   =========================================================
@@ -1457,10 +1428,15 @@ export default function ContractServiceProfile() {
                     {fullName || <NotSpecified />}
                   </EditableRow>
 
-                  {/* Maiden Name shows only for married employees; hiding the
-                      row never deletes the stored value. */}
-                  {employee.civil_status === "Married" &&
-                    employee.sex === "Female" && (
+                  {/* Offered for any female; the row still shows the married-wife
+                      prompt, and appears for any female with a stored maiden
+                      name. Hiding the row never deletes the stored value. */}
+                  {employee.sex === "Female" &&
+                    (employee.civil_status === "Married" ||
+                      employee.maiden_name ||
+                      employee.maiden_first_name ||
+                      employee.maiden_middle_name ||
+                      employee.maiden_last_name) && (
                     <EditableRow readOnly label="Maiden Name">
                       {displayValue("maiden_name")}
                     </EditableRow>

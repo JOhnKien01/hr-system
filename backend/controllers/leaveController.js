@@ -65,7 +65,7 @@ function amount(value) {
 }
 
 function employeeName(employee) {
-  return [employee.first_name, employee.middle_name, employee.last_name]
+  return [employee.first_name, employee.middle_name, employee.last_name, employee.suffix_name]
     .filter(Boolean)
     .join(' ');
 }
@@ -946,7 +946,7 @@ exports.getLeaveLedgerSummary = async (req, res) => {
     const todayPeriod = currentPeriod();
     const cutoff = cutoffForYear(year, todayPeriod);
     const [rows] = await pool.query(
-      `SELECT p.personnel_id, p.first_name, p.middle_name, p.last_name,
+      `SELECT p.personnel_id, p.first_name, p.middle_name, p.last_name, p.suffix_name,
               ela.leave_type,
               COALESCE(SUM(l.earned - l.absence_with_pay), 0) AS balance
          FROM personnel p
@@ -955,7 +955,7 @@ exports.getLeaveLedgerSummary = async (req, res) => {
          LEFT JOIN employee_leave_ledger l
            ON l.leave_account_id = ela.leave_account_id AND l.period <= ?
         WHERE p.deleted_at IS NULL
-        GROUP BY p.personnel_id, p.first_name, p.middle_name, p.last_name, ela.leave_type
+        GROUP BY p.personnel_id, p.first_name, p.middle_name, p.last_name, p.suffix_name, ela.leave_type
         ORDER BY p.last_name, p.first_name`,
       [cutoff]
     );
@@ -965,7 +965,7 @@ exports.getLeaveLedgerSummary = async (req, res) => {
       if (!byEmployee.has(row.personnel_id)) {
         byEmployee.set(row.personnel_id, {
           personnelId: row.personnel_id,
-          fullName: [row.first_name, row.middle_name, row.last_name].filter(Boolean).join(' '),
+          fullName: [row.first_name, row.middle_name, row.last_name, row.suffix_name].filter(Boolean).join(' '),
           vl: 0,
           sl: 0,
         });

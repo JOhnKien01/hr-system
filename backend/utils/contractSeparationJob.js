@@ -153,7 +153,7 @@ function isDueForAutomaticSeparation(endDate, today = philippineToday()) {
 const DUE_CONTRACTS_SQL = `
   SELECT p.personnel_id AS employee_id,
          p.first_name, p.middle_name, p.last_name,
-         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
          cet.type_name AS contract_type,
          cinf.contract_information_id,
          cur.contract_service_record_id,
