@@ -19,6 +19,68 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-02 — Space date roller arrows from options
+
+- **Module:** frontend — `DatePicker.css` and `datePickerSpacing.test.mjs`; frontend guide and knowledge log. No behavior, data or API change.
+- **Summary:** added mirrored 8px internal padding to the top and bottom arrow controls, spacing their icons from the options without changing control dimensions. Month, Day and Year columns remain aligned at 148px; the selected date, popup dimensions, colors and typography stay unchanged.
+- **Checks:** focused DatePicker spacing test and targeted lint pass; build and docs check pass. Full frontend suite: 707/708, with the existing `securityPasscodeProgressive.test.mjs` context assertion failure. Full lint reports 72 errors and 7 warnings across frontend files.
+
+## 2026-12-01 — Add date roller spacing without enlarging the picker
+
+- **Module:** frontend — `DatePicker.css` and `datePickerSpacing.test.mjs`; frontend guide and knowledge log. No behavior, data or API change.
+- **Summary:** added equal 2px vertical gaps between roller options and retained equal 7px horizontal insets. Original option/highlight heights, popup width and roller column height stay unchanged.
+- **Checks:** DatePicker spacing and fit tests pass; targeted ESLint, production build and docs check pass.
+
+## 2026-12-01 — Center Service Record suspension sections evenly
+
+- **Module:** frontend — `ServiceRecordTable.css` and suspension row test; frontend guide and knowledge log. No backend, schema or data change.
+- **Summary:** the suspension label, period and remarks each occupy an equal-width centered section with equal gaps. Narrow screens stack the sections and keep them centered; long remarks remain ellipsised.
+- **Checks:** focused suspension row/status tests 24/24; targeted ESLint, production build and docs check pass. Full frontend tests retain one unrelated failure in `securityPasscodeProgressive.test.mjs` (`the context stores and exposes the attempt state`).
+
+## 2026-12-01 — Keep the red suspension tint only for active rows
+
+- **Module:** frontend — `ServiceRecordTable.jsx`, its CSS and row test; frontend guide and knowledge log. No backend, schema or data change.
+- **Summary:** the existing status helper adds an active-row modifier. Active suspensions retain the light-red information-band, hover tint and red horizontal rules; Pending, Served and Lifted rows use the normal table surface and borders. Layout and actions stay unchanged.
+- **Checks:** focused suspension row/status tests 24/24; targeted ESLint and production build pass. Full frontend tests retain one unrelated failure in `securityPasscodeProgressive.test.mjs` (`the context stores and exposes the attempt state`).
+
+## 2026-12-01 — Suspension row is one line: period, duration and remarks
+
+- **Module:** frontend — `components/ServiceRecordTable.jsx`, `pages/ServiceRecord.jsx`, `styles/components/ServiceRecordTable.css`; tests and docs. No backend, schema or data change.
+- **Cause:** the row repeated information across two lines and three extra labels — the word `Suspension` (redundant with the `SUSPENSION RECORD` label), the `SERVED`/`ACTIVE` status pill and a `Completed:` / `Lifted:` date — which made each entry taller than an appointment row and duplicated the Suspension tab's status.
+- **Summary:** the merged band now holds a single line: icon + `SUSPENSION RECORD`, the period (`from – to`) with its inclusive duration, then `Remarks:`. The type word, the status pill and the closing date are gone. `.service-suspension-line` became a three-track grid (label, period + duration, remarks), long notes are ellipsised (`text-overflow`) so the row always stays one line, and at ≤640px the three tracks stack instead of scrolling. The three-section structure (row number, tinted band, white action cell with the same three-dots menu) is unchanged.
+- **Summary (plumbing):** the row no longer reads a status, so `ServiceRecordTable` dropped the `suspensionStatusByRecordId` prop and its status imports, and `pages/ServiceRecord.jsx` no longer builds the `service_record_id → status` map it existed to feed. The Suspension tab keeps the pill and the shared `utils/suspensionStatus.js` derivation untouched.
+- **Checks:** `serviceRecordSuspensionRow` 11/11, `suspensionStatus` + `suspensionManagement` green (32/32 focused); full `npm test` 705/706 (the pre-existing `securityPasscodeProgressive` CRLF-regex failure); `npm run build` OK. No browser visual check.
+
+## 2026-12-01 — Suspension row split into number, information band and action sections
+
+- **Module:** frontend — `components/ServiceRecordTable.jsx`, `styles/components/ServiceRecordTable.css`; test `tests/serviceRecordSuspensionRow.test.mjs`. No backend, schema or data change.
+- **Cause:** the suspension row was one merged `colSpan={10}` cell whose light-red background covered the whole row, including the row number and the three-dots menu, so it read as a tinted panel rather than a Service Record row.
+- **Summary:** the row now has three aligned sections. First column: the row number in its own cell (`.service-suspension-select`), on the table's normal surface and positioned exactly like the appointment rows' numbers. Middle: the same merged cell as before but spanning 8 of the 10 columns, carrying the light-red band with both information lines (label, period + duration, type, status pill; `Remarks:` and `Completed:` / `Lifted:`). Last column: `service-record-actions service-suspension-actions` on the plain surface, holding only the same hover-revealed three-dots button and its unchanged dropdown. The tint and the red top/bottom rules moved from `tr.service-suspension-row` to `td.service-suspension-cell`, so the background never reaches the number or the action cell; `.service-suspension-end` became `.service-suspension-status`. Layout still uses one shared grid template for both lines, never gains horizontal scroll, and create/edit/remove, status syncing and the menu's actions are untouched.
+- **Checks:** `serviceRecordSuspensionRow` 13/13, focused suspension suites 34/34; full `npm test` 707/708 (the pre-existing `securityPasscodeProgressive` CRLF-regex failure); ESLint clean on the component and test; `npm run build` OK. No browser visual check.
+
+## 2026-12-01 — Add Suspension failure fixed: the lifecycle columns were missing from the live schema
+
+- **Module:** backend — `controllers/employeeController.js` (suspension error messages), `migrations/migrate_suspension_status.js` applied to `hris`; frontend — `components/SuspensionForm.jsx`, `pages/EmployeeProfile.jsx`; tests and docs.
+- **Cause:** the Add Suspension modal failed with "Could not complete the employee request. Please try again." because `createSuspension` inserts `status` (and the removal route writes `status`/`removed_on`), but the additive `migrate_suspension_status.js` had never been applied to the live `hris` schema. The INSERT died with `ER_BAD_FIELD_ERROR: Unknown column 'status' in 'field list'`; `GET /suspensions` failed the same way, which is also why the Suspension Records tab and the Service Record suspension rows were empty. Payload, dates, employee id, routes, validators and the session guard were all correct.
+- **Summary:** applied the additive migration to `hris` (two nullable columns, backfill of the 3 already-removed rows; rerun changes nothing). Verified every suspension SQL path executes — create INSERT, mirror service-record INSERT/adopt, the API response SELECT, the sweep UPDATE and the list SELECT — inside a transaction that was rolled back, so no test data was written. The suspension endpoints now answer with suspension-specific 500 text instead of the employee-list wording, `SuspensionForm` maps `err.fields` onto the exact input (`suspension_start`/`suspension_end`/`remarks`) instead of one banner, and the create request now sends the modal's `idempotencyKey` (previously dropped, which made the backend's duplicate protection inert).
+- **Database:** `hris.personnel_suspension` gained `status` ENUM('ACTIVE','SERVED','LIFTED') and `removed_on` DATE; the 3 history rows were backfilled to SERVED with their removal dates. No row deleted or rewritten.
+- **Checks:** focused suspension suites 33/33; ESLint on the two frontend files clean; `npm run build` OK; `node --check` on the controller. Not run: a live browser submit, which would append an audit row to the production DB.
+
+## 2026-12-01 — Suspension rows in the Service Record read like table rows
+
+- **Module:** frontend — `components/ServiceRecordTable.jsx`, `styles/components/ServiceRecordTable.css`; tests and docs. No backend, schema or data change.
+- **Cause:** the merged suspension cell stacked uppercase field labels above their values, so each suspension rendered as a tall, left-aligned pink panel instead of a Service Record entry.
+- **Summary:** the cell now holds exactly two compact lines built from one shared grid track template. Line 1 — icon + `SUSPENSION RECORD`, period (+ duration), type, status pill and the three-dots menu at the right edge; line 2 — `Remarks:` and, when closed, `Completed:` / `Lifted:` with the recorded date. The merged cell is vertically centred with 4px/12px padding and the table's own 13px font, keeping the existing light-red background and red top rule; below 640px the type is dropped and the period wraps under the label so the row never forces horizontal scroll. Suspension create/edit/remove, status syncing and the action menu are untouched.
+- **Checks:** focused suspension suites 33/33 (`serviceRecordSuspensionRow`, `suspensionStatus`, `suspensionManagement`, toolbar uppercase); ESLint clean on the component; `npm run build` OK. No browser visual check.
+
+## 2026-12-01 — Suspensions complete automatically and stay in the Service Record
+
+- **Module:** backend — `migrations/migrate_suspension_status.js`, `controllers/employeeController.js`, `middleware/validators.js`, `utils/suspensionEndNotificationJob.js`; frontend — `components/ServiceRecordTable.jsx`, `utils/suspensionStatus.js`, `pages/EmployeeProfile.jsx`, `api/employeeApi.js`, `styles/components/ServiceRecordTable.css`; tests and docs.
+- **Cause:** the suspension end date only produced a notification — no status was persisted — and the Service Record scattered each suspension across the appointment columns and filtered out removed ones, so a finished suspension was never recorded and could vanish from the employee's history.
+- **Summary:** `personnel_suspension.status` (ACTIVE/SERVED/LIFTED) plus `removed_on` now store the lifecycle. The existing hourly suspension-end sweep completes fully elapsed terms (Philippine date, end date inclusive) idempotently before its notification dedup, and the removal route stores SERVED/LIFTED with the actual removal date. Every suspension renders as ONE full-width `colSpan` row (period + duration, type, status pill, closing date, remarks) and Served/Lifted rows are no longer filtered out of the ledger.
+- **Database:** additive migration adds two nullable columns and backfills already-removed rows from `removal_action`/`removed_at`; no record is deleted or rewritten. **Must be applied before starting the backend**, because the suspension queries now select `status`/`removed_on`.
+- **Checks:** focused frontend suspension suites 28/28; touched-file ESLint clean; `node --check` on every changed backend file. Full `npm test` still has the one pre-existing passcode CRLF-regex failure. DB-backed `backend/tests/suspensionCompletion.test.js` was added but not run (no `.env.test` in this environment). No browser visual check.
+
 ## 2026-12-01 — Remove committed merge conflict markers
 
 - **Module:** frontend — `src/components/ExportPreviewModal.jsx`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`. No application logic changed.
