@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 
 import AddForm from "../components/Addform";
@@ -631,6 +631,26 @@ export default function EmployeesPage() {
   };
 
   // ==========================================
+  // PLANTILLA ITEM NUMBER → POSITION HISTORY
+  // ==========================================
+
+  const navigate = useNavigate();
+
+  // The Plantilla Item Number cell routes to that item's
+  // Position Title History page.
+  const openPlantillaHistory = (employee) => {
+    const plantillaId = employee?.plantilla_id;
+
+    if (plantillaId === null || plantillaId === undefined || plantillaId === "") {
+      return;
+    }
+
+    navigate(`/position-history/${plantillaId}`, {
+      state: { listUrl: "/employees" },
+    });
+  };
+
+  // ==========================================
   // TABLE COLUMNS
   // ==========================================
 
@@ -652,6 +672,23 @@ export default function EmployeesPage() {
       key: "plantilla_item_no",
       label: "Plantilla Item Number",
       sortable: true,
+      render: (employee) =>
+        employee?.plantilla_id ? (
+          <button
+            type="button"
+            className="employee-plantilla-link"
+            onClick={(event) => {
+              // Stop at the cell: the row click opens the profile.
+              event.preventDefault();
+              event.stopPropagation();
+              openPlantillaHistory(employee);
+            }}
+          >
+            {employee.plantilla_item_no}
+          </button>
+        ) : (
+          employee.plantilla_item_no
+        ),
     },
 
     {
