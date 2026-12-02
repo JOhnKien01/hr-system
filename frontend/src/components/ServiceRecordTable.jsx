@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Flag, Ellipsis, Lock, Pencil, ScrollText, Trash2, TrendingUp, X } from "lucide-react";
+import { Check, Flag, Ellipsis, Lock, Pencil, ScrollText, ShieldOff, Trash2, TrendingUp, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import "../styles/pages/Employees.css";
 import "../styles/components/Suspension.css";
@@ -8,7 +8,6 @@ import {
   getSuspensionEnd,
   getSuspensionStart,
   getSuspensionStatus,
-  isSuspensionRemoved,
 } from "../utils/suspensionStatus";
 import { getDropdownOptions, removeServiceRecordSeparation, updateServiceRecord, voidServiceRecord } from "../api/employeeApi";
 import { formatDisplayDate } from "../utils/date";
@@ -67,10 +66,6 @@ export default function ServiceRecordTable({
   // End-of-service details (display model from utils/separationDetails) —
   // rendered as the table's concluding row, never as an appointment.
   separationDetails = null,
-  // Suspension status keyed by service_record_id (utils/suspensionStatus).
-  // Only suspension-linked entries read it, so an appointment status is never
-  // relabelled and the suspension's own state stays visible after it ends.
-  suspensionStatusByRecordId = {},
   // Full suspension history (GET /suspensions). Each row becomes its own
   // dedicated Service Record row; the page hides the linked mirror row so a
   // suspension is never shown twice or as an appointment.
@@ -514,11 +509,10 @@ export default function ServiceRecordTable({
   // Suspensions stay in ledger order (oldest first) even though the API
   // returns history newest first. They are merged into the appointment list by
   // start date, so a record added after a suspension lands below its row.
-  // Removed suspensions are soft-removed from the ledger by the backend too,
-  // so they belong to the Suspension tab's history only — not here. Undated
-  // rows go last.
+  // Every suspension is kept — Pending, Active, Served and Lifted — because
+  // the Service Record is the employee's permanent history, not a list of
+  // current events only. Undated rows go last.
   const suspensionRows = suspensionRecords
-    .filter((item) => !isSuspensionRemoved(item))
     .sort((a, b) => {
       const fromA = getSuspensionStart(a) || "";
       const fromB = getSuspensionStart(b) || "";
@@ -534,48 +528,63 @@ export default function ServiceRecordTable({
     ).trim();
     const duration =
       item?.leave_without_pay || formatSuspensionDuration(start, end);
-    const detailStatus =
-      (item?.service_record_id
-        ? suspensionStatusByRecordId[String(item.service_record_id)]
-        : null) || getSuspensionStatus(item);
+    const remarks = cause || "No remarks recorded.";
     const rowKey = item?.suspension_id
       ? `suspension-${item.suspension_id}`
       : `service-record-${item?.service_record_id || `${start}-${index}`}`;
 
+    const periodStart = start ? formatDisplayDate(start) : "No start date recorded";
+    const periodEnd = end ? formatDisplayDate(end) : "No end date recorded";
+
     return (
-      <tr key={rowKey} className="service-suspension-row">
-        <td className="service-select-cell">
+      <tr
+        key={rowKey}
+        className={`service-suspension-row ${getSuspensionStatus(item) === "Active" ? "service-suspension-row--active" : ""}`}
+        aria-label={`Suspension record ${number}`}
+      >
+        {/* First column — the row number on the table's own surface, placed
+            exactly where the appointment rows' numbers sit. */}
+        <td className="service-select-cell service-suspension-select">
           <div className="service-select-wrap">
             <span className="service-row-number">{number}</span>
           </div>
         </td>
-        <td className="service-suspension-from">{formatDate(start)}</td>
-        <td className="service-suspension-to">{formatDate(end)}</td>
-        <td />
-        <td />
-        <td />
-        <td />
-        <td title="Duration">{renderValue(duration)}</td>
-        <td className="service-suspension-cause">
-          <div className="service-suspension-cause-content">
-            <span
-              className="service-suspension-status service-suspended-badge"
-              title={`Suspension record (${detailStatus})`}
-            >
-              SUSPENDED
-            </span>
-            {cause && <span className="service-suspension-reason">{cause}</span>}
+
+        {/* Middle section — one merged cell (8 of the 10 columns) holding the
+            suspension's two information lines, so its dates, details, remarks
+            and status never land in the appointment, salary, station or
+            separation columns. */}
+        <td colSpan={8} className="service-suspension-cell">
+          <div className="service-suspension-record">
+            {/* One line — the label, the period with its duration, and the
+                remarks. The grid tracks follow the appointment row's rhythm so
+                the record reads as part of the table, not a separate panel. */}
+            <div className="service-suspension-line service-suspension-line-main">
+              <span className="service-suspension-title">
+                <ShieldOff size={13} />
+                SUSPENSION RECORD
+              </span>
+
+              <span className="service-suspension-period">
+                <span>{`${periodStart} – ${periodEnd}`}</span>
+                {duration ? (
+                  <span className="service-suspension-duration">{duration}</span>
+                ) : null}
+              </span>
+
+              <span className="service-suspension-remarks" title={remarks}>
+                <span className="service-suspension-note-label">Remarks:</span>{" "}
+                {remarks}
+              </span>
+            </div>
           </div>
         </td>
-        <td className="service-record-actions">
+
+        {/* Last column — the white action cell, holding only the same
+            three-dots menu the appointment rows use (dropdown unchanged). */}
+        <td className="service-record-actions service-suspension-actions">
           {readOnly ? null : (
             <div className="service-row-actions">
-              <span
-                className="service-lock-badge"
-                title="Managed by Suspension Records"
-              >
-                <Lock size={13} />
-              </span>
               <button
                 type="button"
                 className="service-action-menu"

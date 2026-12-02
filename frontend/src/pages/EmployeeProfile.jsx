@@ -675,9 +675,16 @@ const [promoting, setPromoting] = useState(false);
         remarks: data.remarks || null,
       };
 
+      // The idempotency key belongs to the modal's Add session; the backend
+      // caches the created record against it, so retrying a submit that
+      // actually succeeded (for example after a timeout) can never add a
+      // second suspension row.
       const response = target?.suspension_id
         ? await updateSuspension(id, target.suspension_id, payload)
-        : await createSuspension(id, payload);
+        : await createSuspension(id, {
+            ...payload,
+            idempotencyKey: data.idempotencyKey || undefined,
+          });
       const saved = response?.suspension || null;
 
       // Update local history from the saved record instead of refetching
@@ -690,6 +697,9 @@ const [promoting, setPromoting] = useState(false);
           end_date: saved.end_date || null,
           remarks: saved.remarks || null,
           removed_at: saved.removed_at || null,
+          removal_action: saved.removal_action || null,
+          status: saved.status || null,
+          removed_on: saved.removed_on || null,
           created_at: saved.created_at || null,
           service_record_id: saved.service_record_id ?? null,
           mirror_created: saved.mirror_created ?? 0,
@@ -725,7 +735,13 @@ const [promoting, setPromoting] = useState(false);
     if (!targetId) {
       throw new Error("No active suspension to remove.");
     }
-    await removeSuspension(id, targetId, data.reason || data.remarks || "", data.action);
+    await removeSuspension(
+      id,
+      targetId,
+      data.reason || data.remarks || "",
+      data.action,
+      data.removalDate || "",
+    );
     const rows = await getSuspensions(id);
     applySuspensionState(normalizeSuspensionHistory(rows));
     setRefreshKey((k) => k + 1);

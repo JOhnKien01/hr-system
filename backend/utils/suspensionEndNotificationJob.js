@@ -59,12 +59,73 @@ async function hasSuspensionEndNotificationToday(db = pool, now = new Date()) {
   }
 }
 
+// =========================================================================
+// AUTOMATIC COMPLETION
+//
+// A suspension ends on its own: once its end date has fully elapsed the row is
+// stamped SERVED here instead of waiting for an administrator to edit or
+// reopen it. The end date is inclusive (a term ending today is still Active),
+// the comparison uses the Philippine business date, and only live rows are
+// touched — so an hourly run, or two runs in a row, can never complete a row
+// twice or create another record. The linked service-record mirror is neither
+// recreated nor deleted: the Service Record renders the suspension from this
+// same personnel_suspension row.
+async function completeDueSuspensions({ db = pool, logger = log, now = new Date() } = {}) {
+  // Philippine calendar date; suspension_end is a DATE, so a UTC 'today'
+  // would mark a term served up to eight hours early.
+  const today = philippineToday(now);
+  const completed = [];
+
+  try {
+    const [due] = await db.query(
+      `SELECT suspension_id, personnel_id,
+              DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
+              DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date
+       FROM personnel_suspension
+       WHERE removed_at IS NULL
+         AND suspension_end IS NOT NULL
+         AND suspension_end < ?
+         AND (status IS NULL OR status = 'ACTIVE')
+       ORDER BY suspension_id`,
+      [today]
+    );
+
+    for (const row of due) {
+      // Guarded again in the UPDATE so a concurrent manual removal wins
+      // cleanly instead of being overwritten.
+      const [result] = await db.query(
+        `UPDATE personnel_suspension
+            SET status = 'SERVED',
+                removal_action = COALESCE(removal_action, 'COMPLETED'),
+                removed_on = COALESCE(removed_on, suspension_end),
+                removed_at = COALESCE(removed_at, NOW())
+          WHERE suspension_id = ?
+            AND removed_at IS NULL
+            AND (status IS NULL OR status = 'ACTIVE')`,
+        [row.suspension_id]
+      );
+      if (!result.affectedRows) continue;
+      completed.push(row);
+      logger.info('suspension_auto_completed', {
+        suspensionId: row.suspension_id,
+        endDate: row.end_date,
+      });
+    }
+
+    return { scanned: due.length, completed };
+  } catch (err) {
+    logger.error('suspension_auto_completion_failed', { error: formatError(err) });
+    return { scanned: 0, completed: [], error: formatError(err).message };
+  }
+}
+
 async function processSuspensionEndNotifications({ db = pool, logger = log, now = new Date() } = {}) {
   const executionId = `suspend_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   const today = philippineToday(now);
   const summary = {
     today,
     scanned: 0,
+    completed: 0,
     notified: 0,
     skipped: 0,
     failed: 0,
@@ -84,6 +145,29 @@ async function processSuspensionEndNotifications({ db = pool, logger = log, now 
   }
 
   try {
+    // Completion runs before — and independently of — the notification dedup:
+    // a finished term must be persisted even when today's notification was
+    // already sent (or another sweep already found nothing to notify about).
+    const completion = await completeDueSuspensions({ db, logger, now });
+    summary.completed = completion.completed.length;
+
+    for (const row of completion.completed) {
+      try {
+        await recordMaintenanceExecutionDetail({
+          executionId,
+          actionPerformed: 'suspension_marked_served',
+          personnelId: row.personnel_id,
+          relatedRecordId: row.suspension_id?.toString(),
+          relatedRecordType: 'suspension',
+          reason: `Suspension ended on ${row.end_date}`,
+          success: true,
+          db,
+        });
+      } catch (detailErr) {
+        logger.error('record_suspension_completion_detail_failed', { error: formatError(detailErr) });
+      }
+    }
+
     if (await hasSuspensionEndNotificationToday(db, now)) {
       summary.skipped = 1;
       try {
@@ -253,6 +337,7 @@ function startSuspensionEndNotificationScheduler({ intervalMs = sweepIntervalMs(
 }
 
 module.exports = {
+  completeDueSuspensions,
   processSuspensionEndNotifications,
   startSuspensionEndNotificationScheduler,
   getSuspensionsEndingToday,

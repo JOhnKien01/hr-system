@@ -1,8 +1,12 @@
 // Single source of truth for a suspension's display status.
 //
-// `personnel_suspension` carries suspension_start / suspension_end, `removed_at`
-// (soft removal) and `removal_action` (COMPLETED or LIFTED, recorded when the
-// row is removed). The business rule is derived, never guessed from a date:
+// `personnel_suspension` carries suspension_start / suspension_end, `status`
+// (ACTIVE / SERVED / LIFTED, persisted by the backend), `removed_on` (the date
+// the suspension stopped applying), `removed_at` (soft removal) and
+// `removal_action` (COMPLETED or LIFTED, recorded when the row is removed).
+// A terminal stored status is authoritative; anything else is derived from the
+// dates, never guessed:
+//   stored status SERVED / LIFTED     -> that value
 //   removed_at + action LIFTED       -> Lifted (ended early)
 //   removed_at (any other action)    -> Served (term completed normally)
 //   no start date                    -> No Record (incomplete legacy row)
@@ -40,6 +44,13 @@ export function isSuspensionRemoved(row) {
 // by the API are already formatted the same way, so string comparison avoids
 // timezone drift.
 export function getSuspensionStatus(row, todayKey = philippineToday()) {
+  // A terminal state recorded by the backend (the hourly suspension-end sweep
+  // or the manual removal route) wins: one stored value, shown unchanged by
+  // both the Suspension tab and the Service Record.
+  const persisted = String(row?.status || "").toUpperCase();
+  if (persisted === "LIFTED") return SUSPENSION_STATUS.LIFTED;
+  if (persisted === "SERVED") return SUSPENSION_STATUS.SERVED;
+
   if (isSuspensionRemoved(row)) {
     // Legacy rows have no recorded action; do not infer one from dates.
     return String(row?.removal_action || "").toUpperCase() === "LIFTED"

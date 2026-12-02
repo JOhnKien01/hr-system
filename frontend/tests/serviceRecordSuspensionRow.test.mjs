@@ -12,11 +12,13 @@ const tableSource = source("../src/components/ServiceRecordTable.jsx");
 const pageSource = source("../src/pages/ServiceRecord.jsx");
 const stylesSource = source("../src/styles/components/ServiceRecordTable.css");
 
-const rowStart = tableSource.indexOf('<tr key={rowKey} className="service-suspension-row">');
-const rowEnd = tableSource.indexOf("</tr>", rowStart);
-const rowSource = tableSource.slice(rowStart, rowEnd);
+// The whole helper (dates, status and JSX), not just the <tr> element, so the
+// computed label strings are covered too.
+const helperStart = tableSource.indexOf("const renderSuspensionRow");
+const helperEnd = tableSource.indexOf("\n  };", helperStart) + "\n  };".length;
+const rowSource = tableSource.slice(helperStart, helperEnd);
 
-test("each suspension renders its own dedicated row inside the table body", () => {
+test("each suspension renders as its own dedicated row inside the table body", () => {
   const tbody = tableSource.slice(
     tableSource.indexOf("<tbody>"),
     tableSource.indexOf("</tbody>"),
@@ -37,40 +39,126 @@ test("suspension rows are interleaved by From date, not appended after appointme
   assert.doesNotMatch(tableSource, /let suspensionCursor/);
 });
 
-test("removed suspensions stay in history, not in the Service Record ledger", () => {
-  assert.match(tableSource, /isSuspensionRemoved,/);
-  assert.match(tableSource, /\.filter\(\(item\) => !isSuspensionRemoved\(item\)\)/);
-  assert.doesNotMatch(rowSource, /REMOVED/);
-});
+// The three sections of the row, in DOM order.
+const bandStart = rowSource.indexOf("<td colSpan=");
+const actionStart = rowSource.indexOf(
+  "service-record-actions service-suspension-actions",
+);
+const numberSection = rowSource.slice(0, bandStart);
+const bandEnd = rowSource.lastIndexOf("<td", actionStart);
+const bandSection = rowSource.slice(bandStart, bandEnd);
+const actionSection = rowSource.slice(actionStart);
 
-test("the dedicated row puts each value under its own column", () => {
-  const cells = (rowSource.match(/<td/g) || []).length;
+test("each suspension is ONE row split into number, information and action sections", () => {
   const colgroup = tableSource.slice(
     tableSource.indexOf("<colgroup>"),
     tableSource.indexOf("</colgroup>"),
   );
-  assert.equal(cells, (colgroup.match(/<col /g) || []).length);
+  const columnCount = (colgroup.match(/<col /g) || []).length;
 
-  assert.match(rowSource, /className="service-suspension-from"/);
-  assert.match(rowSource, /className="service-suspension-to"/);
-  assert.match(rowSource, /service-suspended-badge/);
-  assert.match(rowSource, /title="Duration"/);
-  assert.match(tableSource, /item\?\.leave_without_pay \|\| formatSuspensionDuration/);
-  assert.match(rowSource, /className="service-suspension-cause"/);
-  assert.match(rowSource, /SUSPENDED/);
+  assert.equal((rowSource.match(/<tr/g) || []).length, 1, "one row element");
+  assert.equal((rowSource.match(/<td/g) || []).length, 3, "number, band and action cells");
+
+  // First column: the row number, aligned like the appointment rows.
+  assert.match(numberSection, /className="service-select-cell service-suspension-select"/);
+  assert.match(numberSection, /service-row-number">\{number\}/);
+
+  // Middle section: one merged cell covering every remaining column but the
+  // action cell.
+  assert.match(bandSection, /className="service-suspension-cell"/);
+  assert.match(bandSection, new RegExp(`colSpan=\\{${columnCount - 2}\\}`));
+
+  // Last column: the three-dots menu only.
+  assert.match(actionSection, /service-record-actions service-suspension-actions/);
+  assert.match(actionSection, /openSuspensionActionMenu/);
+  assert.doesNotMatch(bandSection, /openSuspensionActionMenu/, "the menu stays out of the band");
 });
 
-test("the SUSPENDED badge and reason live in Date / Cause, not Status", () => {
-  const causeCellStart = rowSource.indexOf('className="service-suspension-cause"');
-  const badgeStart = rowSource.indexOf("service-suspended-badge");
-  const blankCells = (rowSource.match(/<td \/>/g) || []).length;
+test("suspension details never land in the appointment, salary or separation columns", () => {
+  assert.doesNotMatch(rowSource, /service-suspension-from/);
+  assert.doesNotMatch(rowSource, /service-suspension-to/);
+  assert.doesNotMatch(rowSource, /service-suspension-cause/);
+  assert.doesNotMatch(rowSource, /<td \/>/, "no per-column filler cells");
+  assert.equal(
+    (bandSection.match(/<td/g) || []).length,
+    1,
+    "the band is a single merged cell",
+  );
+  assert.doesNotMatch(bandSection, /service-checkbox/);
+});
 
-  assert.ok(causeCellStart > -1, "the Date / Cause cell is present");
-  assert.ok(badgeStart > causeCellStart, "the badge is inside that cell");
-  assert.match(rowSource, /cause && <span className="service-suspension-reason">\{cause\}<\/span>/);
-  assert.doesNotMatch(rowSource, /NotSpecified/, "an undetailed suspension shows only the badge");
-  assert.equal(blankCells, 4, "Designation, Status, Salary and Station stay blank");
-  assert.doesNotMatch(rowSource, /renderValue\(""\)/, "no stray Not Specified in employment columns");
+test("suspension content is arranged in one compact line", () => {
+  assert.equal(
+    (rowSource.match(/className="service-suspension-line /g) || []).length,
+    1,
+    "one content line",
+  );
+  assert.match(rowSource, /service-suspension-line-main/);
+  assert.doesNotMatch(rowSource, /service-suspension-line-meta/);
+  // No stacked per-field blocks (the old card layout).
+  assert.doesNotMatch(rowSource, /service-suspension-fields/);
+  assert.doesNotMatch(rowSource, /service-suspension-field"/);
+});
+
+test("the line carries the label, the period with its duration, and the remarks", () => {
+  const mainLine = bandSection.slice(bandSection.indexOf("service-suspension-line-main"));
+
+  assert.match(mainLine, /SUSPENSION RECORD/);
+  assert.match(mainLine, /\$\{periodStart\} – \$\{periodEnd\}/);
+  assert.match(rowSource, /periodStart = start \? formatDisplayDate\(start\) : "No start date recorded"/);
+  assert.match(rowSource, /periodEnd = end \? formatDisplayDate\(end\) : "No end date recorded"/);
+  assert.match(mainLine, /service-suspension-duration/);
+  assert.match(mainLine, /service-suspension-note-label">Remarks:/);
+  assert.match(mainLine, /\{remarks\}/);
+  assert.match(rowSource, /No remarks recorded\./);
+  assert.match(actionSection, /openSuspensionActionMenu/);
+  assert.ok(
+    actionStart > bandStart,
+    "the three-dots menu sits in the last column, after the information band",
+  );
+});
+
+test("the type word, the status badge and the completion label are gone", () => {
+  assert.doesNotMatch(rowSource, /service-suspension-type/);
+  assert.doesNotMatch(rowSource, /suspension-status/);
+  assert.doesNotMatch(rowSource, /suspensionStatusClass|SUSPENSION_STATUS/);
+  assert.doesNotMatch(rowSource, /\{detailStatus\}/);
+  assert.doesNotMatch(rowSource, /"Completed:"|"Lifted:"/);
+  assert.doesNotMatch(rowSource, /removed_on/, "no closing date on the row");
+});
+
+test("only Active suspensions keep the red information-band background", () => {
+  assert.match(
+    rowSource,
+    /getSuspensionStatus\(item\) === "Active" \? "service-suspension-row--active" : ""/,
+  );
+  assert.match(
+    stylesSource,
+    /tr\.service-suspension-row--active td\.service-suspension-cell \{[^}]*background: color-mix/,
+  );
+  assert.match(
+    stylesSource,
+    /tr\.service-suspension-row--active:hover td\.service-suspension-cell \{[^}]*background: color-mix/,
+  );
+  assert.match(
+    stylesSource,
+    /tr\.service-suspension-row td\.service-suspension-cell \{[^}]*background: var\(--bg-secondary\)/,
+  );
+  const activeCellStyle = stylesSource.match(
+    /tr\.service-suspension-row--active td\.service-suspension-cell \{([^}]*)\}/,
+  )?.[1] || "";
+  const defaultCellStyle = stylesSource.match(
+    /tr\.service-suspension-row td\.service-suspension-cell \{([^}]*)\}/,
+  )?.[1] || "";
+  assert.match(activeCellStyle, /border-top: 1px solid var\(--danger-color\)/);
+  assert.match(activeCellStyle, /border-bottom: 1px solid var\(--danger-color\)/);
+  assert.doesNotMatch(defaultCellStyle, /border-(top|bottom): 1px solid var\(--danger-color\)/);
+});
+
+test("Served and Lifted suspensions are never filtered out of the ledger", () => {
+  assert.doesNotMatch(tableSource, /isSuspensionRemoved/);
+  assert.doesNotMatch(tableSource, /\.filter\(\(item\) => !isSuspensionRemoved/);
+  assert.match(tableSource, /const suspensionRows = suspensionRecords\s*\n\s*\.sort/);
 });
 
 test("the page hides mirrored rows and passes the suspension history to the table", () => {
@@ -80,23 +168,68 @@ test("the page hides mirrored rows and passes the suspension history to the tabl
   assert.match(pageSource, /suspensionRecords=\{suspensionRecords\}/);
 });
 
-test("the dedicated row has its own special-row styling and badge", () => {
+test("the merged row centers its text group without card styling", () => {
   const rowStyleStart = stylesSource.indexOf("tr.service-suspension-row {");
-  const badgeStyleStart = stylesSource.indexOf(".service-suspended-badge {");
-  const causeContentStart = stylesSource.indexOf(".service-suspension-cause-content {");
+  const cellStyleStart = stylesSource.indexOf("td.service-suspension-cell {");
+  const recordStyleStart = stylesSource.indexOf(".service-suspension-record {");
+  const lineStyleStart = stylesSource.indexOf(".service-suspension-line {");
 
   assert.ok(rowStyleStart > -1, "the row has a scoped background rule");
-  assert.ok(badgeStyleStart > -1, "the badge has a scoped style");
-  assert.ok(causeContentStart > -1, "the cause cell wraps badge and reason");
+  assert.ok(cellStyleStart > -1, "the merged cell has its own padding rule");
+  assert.ok(recordStyleStart > -1, "the content stacks its two lines");
+  assert.ok(lineStyleStart > -1, "each line uses equal-width centered sections");
+
   const rowStyle = stylesSource.slice(rowStyleStart, stylesSource.indexOf("}", rowStyleStart));
-  assert.match(rowStyle, /color-mix/);
-  const badgeStyle = stylesSource.slice(badgeStyleStart, stylesSource.indexOf("}", badgeStyleStart));
-  const causeContentStyle = stylesSource.slice(
-    causeContentStart,
-    stylesSource.indexOf("}", causeContentStart),
+  assert.doesNotMatch(rowStyle, /color-mix|--danger/, "the tint belongs to the middle section only");
+  assert.match(rowStyle, /var\(--bg-secondary\)/);
+
+  const cellStyle = stylesSource.slice(cellStyleStart, stylesSource.indexOf("}", cellStyleStart));
+  assert.match(cellStyle, /var\(--bg-secondary\)/, "the band defaults to the table surface");
+  assert.match(cellStyle, /padding: 0/);
+  assert.match(cellStyle, /vertical-align: middle/);
+
+  const recordStyle = stylesSource.slice(
+    recordStyleStart,
+    stylesSource.indexOf("}", recordStyleStart),
   );
-  assert.match(badgeStyle, /border-radius: 999px/);
-  assert.match(badgeStyle, /var\(--danger-color\)/);
-  assert.match(causeContentStyle, /flex-wrap: wrap/);
-  assert.match(causeContentStyle, /justify-content: center/, "the badge is centred in the cell");
+  assert.match(recordStyle, /flex-direction: column/);
+  assert.match(recordStyle, /padding: 4px 12px/);
+  assert.doesNotMatch(recordStyle, /border-radius/, "no card styling");
+
+  const lineStyle = stylesSource.slice(lineStyleStart, stylesSource.indexOf("}", lineStyleStart));
+  assert.match(lineStyle, /display: grid/);
+  assert.match(lineStyle, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(lineStyle, /justify-items: center/);
+  assert.match(lineStyle, /align-items: center/);
+  assert.match(lineStyle, /gap: 0 16px/);
+  assert.match(lineStyle, /font-size: var\(--font-size-table\)/);
+
+  // A long note is ellipsised, so the entry stays one line and the fixed table
+  // layout never gains horizontal scroll.
+  const remarkStyleStart = stylesSource.indexOf(".service-suspension-remarks {");
+  const remarkStyle = stylesSource.slice(
+    remarkStyleStart,
+    stylesSource.indexOf("}", remarkStyleStart),
+  );
+  assert.match(remarkStyle, /text-overflow: ellipsis/);
+  assert.match(remarkStyle, /white-space: nowrap/);
+
+  const mobileQueryStart = stylesSource.indexOf("@media (max-width: 640px)");
+  const mobileLineStart = stylesSource.indexOf(".service-suspension-line {", mobileQueryStart);
+  const mobileLineStyle = stylesSource.slice(
+    mobileLineStart,
+    stylesSource.indexOf("}", mobileLineStart),
+  );
+  assert.match(mobileLineStyle, /grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(mobileLineStyle, /justify-items: center/);
+});
+
+test("the number and action sections stay on the plain table surface", () => {
+  const start = stylesSource.indexOf("td.service-suspension-select,");
+  assert.ok(start > -1, "both plain sections share one rule");
+
+  const plainStyle = stylesSource.slice(start, stylesSource.indexOf("}", start));
+  assert.match(plainStyle, /td\.service-suspension-actions/);
+  assert.match(plainStyle, /var\(--bg-secondary\)/);
+  assert.doesNotMatch(plainStyle, /color-mix|--danger/);
 });
