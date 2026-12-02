@@ -1,4 +1,5 @@
 ﻿import { apiFetch } from "../utils/logger";
+import { fetchWithTimeout } from "../utils/fetchWithTimeout";
 import { getActorEmail } from "./historyApi";
 import API_URL from "./apiBase.js";
 
@@ -78,6 +79,12 @@ function readLocalProfile() {
   }
 }
 
+// Synchronous read of the last successfully loaded account, so the UI can paint
+// the real name/role/avatar while /auth/me is re-checked. Cleared on logout.
+export function readCachedAccount() {
+  return readLocalProfile();
+}
+
 function writeLocalProfile(profile) {
   try {
     localStorage.setItem(LOCAL_PROFILE_KEY, JSON.stringify(profile));
@@ -138,7 +145,10 @@ export async function updatePreferences(preferences) {
 export async function getAccount() {
   if (API_URL) {
     try {
-      const response = await apiFetch(ME_URL, { credentials: "include" });
+      // Bounded: after a network change a hung socket must not block the
+      // profile forever — the caller retries, and the cached profile shows
+      // in the meantime.
+      const response = await fetchWithTimeout(ME_URL, { credentials: "include" });
       if (response.ok) {
         const account = withActorEmail(normalizeAccount(await response.json()));
         writeLocalProfile(account);
