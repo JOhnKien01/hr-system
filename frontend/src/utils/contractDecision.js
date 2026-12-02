@@ -203,24 +203,21 @@ export function decisionConfirm(decision, values = {}, employee = {}) {
   if (decision === CONTRACT_DECISION.RENEW) {
     const type = values.employmentStatusName || employee.employment_status_name || "Contract of Service";
     return {
-      title: "Renew this contract?",
-      message: `${name}'s contract will be renewed as ${type}, running from ${formatContractDate(values.contractStart)} to ${formatContractDate(values.contractEnd)}. The new dates replace the current contract and the renewal is recorded in Contract History.`,
-      confirmLabel: "Renew Contract",
+      title: "Confirm Contract Renewal",
+      message:
+        "You are about to renew this employee's contract. The current contract will be preserved in Contract History and a new contract period will be created. Do you want to continue?",
+      confirmLabel: "Confirm Renewal",
       danger: false,
     };
   }
 
-  // The selected reason IS the action: "Did Not Renew", "End of Contract",
-  // "Non-renewal" and "Resignation" all end the engagement, but each records
-  // its own wording as the separation cause, so the confirmation button must
-  // name the selected reason instead of one fixed label.
   const selectedReason = String(values.reason ?? "").trim();
-  const reason = selectedReason || "not renewed";
 
   return {
-    title: "Mark this contract as not renewed?",
-    message: `${name}'s contract will be marked "${reason}", effective today, ${formatContractDate(philippineToday())}. The record is archived immediately — the same archive workflow as the Archive button — so it leaves the active contract list but stays, with its full history, in the Archive.`,
-    confirmLabel: selectedReason || "Do Not Renew",
+    title: "Confirm End of Engagement",
+    message:
+      "You are about to end this employee's current contract. This action will close the current contract period and record the separation details. Do you want to continue?",
+    confirmLabel: "End Engagement",
     danger: true,
   };
 }
