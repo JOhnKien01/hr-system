@@ -68,10 +68,44 @@ test("the DELETE endpoint only accepts already-removed history rows", () => {
   assert.match(deleteController, /history record not found/);
 });
 
+test("the create request carries the modal's idempotency key", () => {
+  assert.match(form, /idempotencyKey/);
+  assert.match(profile, /idempotencyKey: data\.idempotencyKey \|\| undefined/);
+  assert.match(profile, /\.\.\.payload,/);
+  assert.match(controller, /req\.body\.idempotencyKey/);
+  assert.match(controller, /suspensionIdempotencyCache\.set\(idempotencyId, \{ response \}\)/);
+});
+
+test("backend field errors land on the exact input, not one generic banner", () => {
+  assert.match(form, /err\?\.fields/);
+  assert.match(form, /backendFields\.suspension_start\) mapped\.startDate/);
+  assert.match(form, /backendFields\.suspension_end\) mapped\.endDate/);
+  assert.match(form, /backendFields\.remarks\) mapped\.remarks/);
+  assert.match(form, /setFieldErrors\(mapped\)/);
+});
+
+test("suspension requests fail with a suspension message, not an employee one", () => {
+  const suspensionHandlers = controller.slice(
+    controller.indexOf("// SUSPENSION RECORDS (personnel_suspension)"),
+  );
+  assert.match(suspensionHandlers, /Could not add the suspension record\. Please try again\./);
+  assert.match(suspensionHandlers, /Could not load the suspension records\. Please try again\./);
+  assert.match(suspensionHandlers, /Could not update the suspension record\. Please try again\./);
+  assert.match(suspensionHandlers, /Could not remove the suspension record\. Please try again\./);
+  assert.doesNotMatch(
+    suspensionHandlers,
+    /Could not complete the employee request/,
+    "suspension failures must not reuse the employee list/detail message",
+  );
+});
+
 test("the removal action is validated, sent and stored — not inferred from dates", () => {
   const validator = source("backend/middleware/validators.js");
-  assert.match(profile, /removeSuspension\(id, targetId, data\.reason \|\| data\.remarks \|\| "", data\.action\)/);
-  assert.match(api, /body: JSON\.stringify\(\{ reason, action \}\)/);
+  assert.match(profile, /await removeSuspension\(/);
+  assert.match(profile, /data\.action,/);
+  assert.match(profile, /data\.removalDate \|\| ""/);
+  assert.match(api, /body: JSON\.stringify\(\{ reason, action, removalDate \}\)/);
+  assert.match(api, /action = "", removalDate = ""/);
   assert.match(validator, /isIn\(\['COMPLETED', 'LIFTED'\]\)/);
   assert.match(controller, /removal_action = \?/);
 });

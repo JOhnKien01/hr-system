@@ -69,7 +69,19 @@ export default function SuspensionForm({ employee, suspension = null, onClose, o
       });
       onClose();
     } catch (err) {
-      setError(err?.message || "Failed to save suspension.");
+      // The backend answers validation failures with { error, fields }. Show
+      // those on the exact input so the administrator can see which date was
+      // rejected; server, network and auth failures keep the banner.
+      const backendFields = err?.fields || {};
+      const mapped = {};
+      if (backendFields.suspension_start) mapped.startDate = backendFields.suspension_start;
+      if (backendFields.suspension_end) mapped.endDate = backendFields.suspension_end;
+      if (backendFields.remarks) mapped.remarks = backendFields.remarks;
+      if (Object.keys(mapped).length) {
+        setFieldErrors(mapped);
+      } else {
+        setError(err?.message || "Failed to save suspension.");
+      }
     } finally {
       setIsSubmitting(false);
       isSubmittingRef.current = false;
