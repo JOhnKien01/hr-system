@@ -413,7 +413,7 @@ export default function EmployeeToolbar({
           </div>
 
           <SearchBar
-            placeholder="Search filters…"
+            placeholder="Search filters..."
             value={advancedSearch}
             onChange={(e) => setAdvancedSearch(e.target.value)}
           />
