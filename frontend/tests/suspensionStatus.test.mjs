@@ -96,11 +96,19 @@ test("only a passed end date makes the suspension Served", () => {
   );
 });
 
-test("suspension duration matches the mirror's inclusive W/O Pay day count", () => {
-  assert.equal(formatSuspensionDuration("2026-11-01", "2026-11-05"), "5 days");
-  assert.equal(formatSuspensionDuration("2026-11-01", "2026-11-01"), "1 day");
-  assert.equal(formatSuspensionDuration("2026-02-01", "2026-03-02"), "30 days");
-  assert.equal(formatSuspensionDuration("2026-01-01", "2026-03-10"), "69 days");
+test("suspension duration is complete calendar months plus remaining days", () => {
+  // Dec 2, 2026 -> Jan 2, 2027: one complete month, zero remaining days.
+  assert.equal(formatSuspensionDuration("2026-12-02", "2027-01-02"), "1 month");
+  // Dec 2, 2026 -> Jan 5, 2027: one complete month plus three elapsed days.
+  assert.equal(formatSuspensionDuration("2026-12-02", "2027-01-05"), "1 month and 3 days");
+  // Nov 1 -> Nov 5 is four elapsed days.
+  assert.equal(formatSuspensionDuration("2026-11-01", "2026-11-05"), "4 days");
+  // Same start and end: no elapsed time.
+  assert.equal(formatSuspensionDuration("2026-11-01", "2026-11-01"), "0 days");
+  // Feb 1 -> Mar 2: one complete month plus one elapsed day.
+  assert.equal(formatSuspensionDuration("2026-02-01", "2026-03-02"), "1 month and 1 day");
+  // Jan 1 -> Mar 10: two complete months plus nine elapsed days.
+  assert.equal(formatSuspensionDuration("2026-01-01", "2026-03-10"), "2 months and 9 days");
   assert.equal(formatSuspensionDuration("2026-11-01", null), "");
   assert.equal(formatSuspensionDuration("2026-11-10", "2026-11-01"), "");
 });

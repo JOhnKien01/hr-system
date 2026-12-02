@@ -375,8 +375,8 @@ test("lists keep the dashboard's rows, including the retirement filter", () => {
   ]);
 
   const birthdays = block(report, "table", "October Birthdays");
-  assert.equal(birthdays.note, "October 2026", "the month the card opens on");
-  assert.deepEqual(birthdays.rows[0], ["Ana Cruz", "Not Specified", "October 15"]);
+  assert.equal(birthdays.note, undefined, "no month-year subheading");
+  assert.deepEqual(birthdays.rows[0], ["October 15", "Ana Cruz", "Not Specified"]);
 
   const retirement = block(report, "table", "Retirement Monitoring");
   assert.match(retirement.note, /Optional Retirement \(60–64\)/);
@@ -439,20 +439,20 @@ test("the default prints only the current month and the next one", () => {
   ]);
 
   const october = block(report, "table", "October Birthdays");
-  assert.equal(october.note, "October 2026");
+  assert.equal(october.note, undefined);
   // Birthday lists print with the same grid style as the employee tables.
   assert.equal(october.bordered, true);
   // Day ascending — and one row per person even when the source repeats them.
   // The second column is the place of assignment; the fixture has none, so
   // the report prints its missing-value label.
   assert.deepEqual(october.rows, [
-    ["Bea Dizon", "Not Specified", "October 3"],
-    ["Ana Cruz", "Not Specified", "October 15"],
-    ["Carlo Reyes", "Not Specified", "October 28"],
+    ["October 3", "Bea Dizon", "Not Specified"],
+    ["October 15", "Ana Cruz", "Not Specified"],
+    ["October 28", "Carlo Reyes", "Not Specified"],
   ]);
 
   assert.deepEqual(block(report, "table", "November Birthdays").rows, [
-    ["Deo Lim", "Not Specified", "November 12"],
+    ["November 12", "Deo Lim", "Not Specified"],
   ]);
 });
 
@@ -466,10 +466,10 @@ test("All prints every month, January through December in calendar order", () =>
 
   // Past months stay in, and the current month does not reorder them.
   assert.deepEqual(block(report, "table", "January Birthdays").rows, [
-    ["Ella Santos", "Not Specified", "January 5"],
+    ["January 5", "Ella Santos", "Not Specified"],
   ]);
   assert.deepEqual(
-    block(report, "table", "March Birthdays").rows.map((row) => row[2]),
+    block(report, "table", "March Birthdays").rows.map((row) => row[0]),
     ["March 3", "March 12"],
   );
 
@@ -494,7 +494,7 @@ test("a specific month prints only that month", () => {
   assert.deepEqual(birthdayTitles(birthdayReport(11)), ["December Birthdays"]);
 
   const march = birthdayReport(2);
-  assert.deepEqual(block(march, "table", "March Birthdays").note, "March 2026");
+  assert.equal(block(march, "table", "March Birthdays").note, undefined);
   assert.deepEqual(block(march, "table", "April Birthdays"), undefined,
     "selecting March must not print April");
 });
@@ -545,7 +545,7 @@ test("the downloaded PDF carries the month sections the preview shows", async ()
   assert.ok(!text.includes("Ivan NoDate"));
 });
 
-test("the default adds current month and upcoming birthday headings", () => {
+test("the default adds the current month heading only", () => {
   const report = birthdayReport(null);
 
   assert.deepEqual(birthdayTitles(report), [
@@ -553,28 +553,20 @@ test("the default adds current month and upcoming birthday headings", () => {
     "November Birthdays",
   ]);
 
-  // Current month heading (plain) before October; upcoming heading (band)
-  // before November.
   assert.deepEqual(
     report.blocks.map((item) => [item.kind, item.title || item.text || null]),
     [
       ["title", "HUMAN RESOURCE DASHBOARD"],
       ["heading", "Current Month"],
       ["table", "October Birthdays"],
-      ["heading", "Upcoming Birthday"],
       ["table", "November Birthdays"],
     ],
   );
 
-  // Current month heading is plain text; upcoming keeps its band.
   const currentHeading = report.blocks.find(
     (item) => item.kind === "heading" && item.text === "Current Month",
   );
-  const upcomingHeading = report.blocks.find(
-    (item) => item.kind === "heading" && item.text === "Upcoming Birthday",
-  );
   assert.equal(currentHeading.section, true, "current month heading keeps its band");
-  assert.equal(upcomingHeading.section, true, "upcoming heading keeps its band");
 });
 
 test("the current month heading appears wherever that month is shown", () => {
@@ -613,7 +605,7 @@ test("All and a specific month selection carry no upcoming birthday heading", ()
   }
 });
 
-test("the downloaded PDF prints the current month and upcoming headings", async () => {
+test("the downloaded PDF prints the current month heading only", async () => {
   const blob = await exportOverviewPDF(
     {
       allBirthdays: BIRTHDAYS,
@@ -630,7 +622,7 @@ test("the downloaded PDF prints the current month and upcoming headings", async 
 
   const { text } = await documentText(blob);
   assert.ok(text.includes("CURRENT MONTH"), "the current month heading must be printed");
-  assert.ok(text.includes("UPCOMING BIRTHDAY"), "the upcoming heading must be printed");
+  assert.ok(!text.includes("UPCOMING BIRTHDAY"), "upcoming heading must not be printed");
 });
 
 test("empty dashboard data still lays out a complete report", () => {
@@ -790,7 +782,7 @@ test("the checklist is a tree of the dashboard's own categories", () => {
       "Contract of Service / Job Order Employees",
       "Vacant Positions",
       "Recent Promotions",
-      "Upcoming Birthdays",
+      "Birthday Celebrants",
       "Retirement Monitoring",
     ],
   );
@@ -901,7 +893,6 @@ test("the PDF prints sections in the export panel's HR reporting order", () => {
       "Recent Promotions",
       "Current Month",
       "October Birthdays",
-      "Upcoming Birthday",
       "November Birthdays",
       "Retirement Monitoring",
     ],
@@ -960,7 +951,6 @@ test("every top-level category still prints its original report", () => {
   assert.deepEqual(titlesFor(["birthdays"]), [
     "heading",
     "October Birthdays",
-    "heading",
     "November Birthdays",
   ]);
   assert.deepEqual(titlesFor(["population"]), [
@@ -1730,7 +1720,8 @@ test("the organizational overview prints the selected unit's own figures", () =>
     { now: NOW },
   );
 
-  assert.ok(report.blocks[0].note.includes("Reporting period: This Year"));
+  assert.equal(report.blocks[0].note, "Generated: October 23, 2026 at 2:05 PM");
+  assert.ok(!report.blocks[0].note.includes("Reporting period"));
 
   const info = block(report, "fields", "Organizational Overview");
   assert.deepEqual(
