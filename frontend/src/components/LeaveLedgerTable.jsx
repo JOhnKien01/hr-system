@@ -1,17 +1,25 @@
-import { Fragment, useEffect, useRef, useState } from "react";
-import { Check, Ellipsis, Eye, History, Loader2, Pencil, X } from "lucide-react";
-import { formatDisplayDate } from "../utils/date";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Ellipsis, Eye, History, Loader2, Pencil, Trash2, X } from "lucide-react";
+import { formatDisplayDate, formatMonthName, MONTH_NAMES } from "../utils/date";
 import { dateInputValue } from "../utils/dateInput";
+import {
+  absenceWithPayOf,
+  amountError,
+  ledgerStartBalances,
+  projectLedger,
+} from "../utils/leaveLedgerCalc";
 import { showError } from "../utils/toast";
 import AutoGrowTextarea from "./AutoGrowTextarea";
+import ConfirmDialog from "./ConfirmDialog";
 
 function toNum(value) {
   const number = parseFloat(value);
   return Number.isFinite(number) ? number : 0;
 }
 
-// The PARTICULARS block is five leave-type day columns. They describe the
-// entry; they never feed the VL/SL balance computation.
+// The PARTICULARS block is five leave-type day columns. VL/FL is the source of
+// the Vacation Leave "Abs Und w/ Pay" figure and SL the source of the Sick
+// Leave one; SPL, WL and Others stay informational.
 const PARTICULARS_FIELDS = [
   { key: "vlFlDays", label: "VL/FL" },
   { key: "slDays", label: "SL" },
@@ -20,13 +28,18 @@ const PARTICULARS_FIELDS = [
   { key: "othersDays", label: "Others" },
 ];
 
+// The PARTICULARS count that feeds each leave type's own deduction. SPL, WL
+// and Others have no linked absence.
+const PARTICULAR_KEY = { VL: "vlFlDays", SL: "slDays" };
+const ABSENCE_KEY = { VL: "vlAbsWithPay", SL: "slAbsWithPay" };
+
 // A grouped row shows both VL and SL columns, but each ledger line belongs to
 // one leave type. The editor works on one line at a time.
 function lineValues(record, leaveType) {
   const isVl = leaveType === "VL";
   return {
     earned: toNum(isVl ? record?.vlEarned : record?.slEarned),
-    absenceWithPay: toNum(isVl ? record?.vlAbsWithPay : record?.slAbsWithPay),
+    absenceWithPay: absenceWithPayOf(record, leaveType),
     absenceWithoutPay: toNum(isVl ? record?.vlAbsWithoutPay : record?.slAbsWithoutPay),
     particulars: record?.particulars || "",
     reference: record?.reference || "",
@@ -68,27 +81,21 @@ function validateDraft(draft) {
     errors.reason = "Enter a reason of at least 5 characters.";
   }
 
+  // An empty amount is zero, not an error: opening a row whose stored absence
+  // is 0 must not block the save with a "valid number" message for a field the
+  // user never touched.
   for (const [field, label] of [
     ["earned", "Earned credits"],
     ["absenceWithPay", "Absence with pay"],
     ["absenceWithoutPay", "Absence without pay"],
   ]) {
-    const value = draft[field];
-    if (value === "" || !Number.isFinite(Number(value))) {
-      errors[field] = `${label} must be a valid number.`;
-    } else if (Number(value) < 0) {
-      errors[field] = `${label} must not be negative.`;
-    }
+    const message = amountError(draft[field], label);
+    if (message) errors[field] = message;
   }
 
   for (const { key, label } of PARTICULARS_FIELDS) {
-    const value = draft[key];
-    if (value === "" || value === undefined) continue;
-    if (!Number.isFinite(Number(value))) {
-      errors[key] = `${label} days must be a valid number.`;
-    } else if (Number(value) < 0) {
-      errors[key] = `${label} days must not be negative.`;
-    }
+    const message = amountError(draft[key], `${label} days`);
+    if (message) errors[key] = message;
   }
 
   if (!/^\d{4}-\d{2}$/.test(draft.period)) errors.period = "Select a valid period.";
@@ -162,7 +169,8 @@ function newRowLines(draft) {
 function validateNewDraft(draft) {
   const errors = {};
   if (!/^\d{4}-\d{2}$/.test(draft.period)) errors.period = "Select a valid period.";
-  if (!draft.particulars.trim()) errors.particulars = "Particulars are required.";
+  // The new row has no particulars text field - it is derived from the day
+  // counts below - so only the period and the entered values are required.
   if (draft.dateTaken && !/^\d{4}-\d{2}-\d{2}$/.test(draft.dateTaken)) {
     errors.dateTaken = "Enter a valid date taken.";
   }
@@ -175,23 +183,13 @@ function validateNewDraft(draft) {
     ["slAbsWithPay", "SL absence with pay"],
     ["slAbsWithoutPay", "SL absence without pay"],
   ]) {
-    const value = draft[field];
-    if (value === "") continue;
-    if (!Number.isFinite(Number(value))) {
-      errors[field] = `${label} must be a valid number.`;
-    } else if (Number(value) < 0) {
-      errors[field] = `${label} must not be negative.`;
-    }
+    const message = amountError(draft[field], label);
+    if (message) errors[field] = message;
   }
 
   for (const { key, label } of PARTICULARS_FIELDS) {
-    const value = draft[key];
-    if (value === "") continue;
-    if (!Number.isFinite(Number(value))) {
-      errors[key] = `${label} days must be a valid number.`;
-    } else if (Number(value) < 0) {
-      errors[key] = `${label} days must not be negative.`;
-    }
+    const message = amountError(draft[key], `${label} days`);
+    if (message) errors[key] = message;
   }
 
   if (newRowLines(draft).length === 0) {
@@ -199,6 +197,36 @@ function validateNewDraft(draft) {
   }
 
   return errors;
+}
+
+// The Period column is a month of the year being viewed, so it is a month-word
+// picker rather than the native month input (which always renders a year too).
+function monthYearOf(period) {
+  return /^\d{4}/.test(period || "") ? period.slice(0, 4) : String(new Date().getFullYear());
+}
+
+function MonthSelect({ value, invalid = false, disabled = false, onChange }) {
+  const month = /^\d{4}-(\d{2})$/.exec(value || "")?.[1] || "01";
+  return (
+    <select
+      className={
+        invalid ? "leave-inline-input leave-inline-input--invalid" : "leave-inline-input"
+      }
+      value={month}
+      disabled={disabled}
+      aria-label="Period"
+      onChange={(event) => onChange(`${monthYearOf(value)}-${event.target.value}`)}
+    >
+      {MONTH_NAMES.map((name, index) => {
+        const optionValue = String(index + 1).padStart(2, "0");
+        return (
+          <option key={optionValue} value={optionValue}>
+            {name}
+          </option>
+        );
+      })}
+    </select>
+  );
 }
 
 function projectedBalance(summaryValue, earned, absenceWithPay) {
@@ -217,7 +245,6 @@ function NewLedgerRow({
   summary,
   onChange,
   onPeriodChange,
-  onDateChange,
   onSave,
   onCancel,
 }) {
@@ -276,17 +303,11 @@ function NewLedgerRow({
     <tr ref={rowRef} className="service-record-editing leave-new-row">
         <td className="leave-period">
           <div className="leave-inline-cell">
-            <input
-              type="month"
-              className={
-                errors.period
-                  ? "leave-inline-input leave-inline-input--invalid"
-                  : "leave-inline-input"
-              }
+            <MonthSelect
               value={draft.period}
+              invalid={Boolean(errors.period)}
               disabled={saving}
-              aria-label="Period"
-              onChange={(event) => onPeriodChange(event.target.value)}
+              onChange={onPeriodChange}
             />
             {errors.period && <small className="leave-inline-error">{errors.period}</small>}
           </div>
@@ -315,30 +336,15 @@ function NewLedgerRow({
         {numberCell("slAbsWithoutPay", "SL absence without pay")}
 
         <td className="leave-date leave-date-action">
-          <div className="leave-inline-cell leave-inline-cell--stacked">
-            <input
-              type="text"
-              className={
-                errors.dateTaken
-                  ? "leave-inline-input leave-inline-input--invalid"
-                  : "leave-inline-input"
-              }
-              value={draft.dateTaken}
-              disabled={saving}
-              aria-label="Taken on"
-              placeholder="YYYY-MM-DD"
-              onChange={(event) => onDateChange(event.target.value)}
-            />
-            {errors.dateTaken && (
-              <small className="leave-inline-error">{errors.dateTaken}</small>
-            )}
+          <div className="leave-inline-cell">
             <input
               type="text"
               className="leave-inline-input"
               value={draft.reference}
               disabled={saving}
-              aria-label="Application for Leave"
-              placeholder="Application for Leave"
+              aria-label="Application for Leave / Remarks"
+              placeholder="Enter leave application remarks..."
+              maxLength={120}
               onChange={(event) => onChange("reference", event.target.value)}
             />
           </div>
@@ -380,6 +386,8 @@ export default function LeaveLedgerTable({
   onCreate,
   onRowAction,
   onSaveEdit,
+  onDeleteEntry,
+  onBalancesChange,
   readOnly = false,
 }) {
   const [contextMenu, setContextMenu] = useState(null);
@@ -391,9 +399,51 @@ export default function LeaveLedgerTable({
   const [newDraft, setNewDraft] = useState(null);
   const [newErrors, setNewErrors] = useState({});
   const [savingNew, setSavingNew] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const menuRef = useRef(null);
   const newRowRef = useRef(null);
   const handledRequest = useRef(newRowRequest);
+
+  // The table behaves like a live spreadsheet: an open draft is merged onto
+  // its saved record, the PARTICULARS counts feed the matching absences and
+  // every balance is re-derived from the preceding row's balance.
+  const startBalances = useMemo(() => ledgerStartBalances(records), [records]);
+  const displayRecords = useMemo(() => {
+    if (!draft || editingId === null) return projectLedger(records, startBalances);
+    const prefix = editLineType === "SL" ? "sl" : "vl";
+    const merged = records.map((record) =>
+      record.id !== editingId
+        ? record
+        : {
+            ...record,
+            [`${prefix}Earned`]: draft.earned,
+            [`${prefix}AbsWithPay`]: draft.absenceWithPay,
+            [`${prefix}AbsWithoutPay`]: draft.absenceWithoutPay,
+            ...Object.fromEntries(
+              PARTICULARS_FIELDS.map(({ key }) => [key, draft[key]])
+            ),
+          }
+    );
+    return projectLedger(merged, startBalances);
+  }, [records, startBalances, draft, editingId, editLineType]);
+  const lastBalance = displayRecords.length
+    ? displayRecords[displayRecords.length - 1]
+    : null;
+  // A new row is projected from the balance the table currently shows.
+  const runningSummary = lastBalance
+    ? { vl: lastBalance.vlBalance, sl: lastBalance.slBalance }
+    : summary;
+
+  // The summary cards above the table (and any other balance surface) follow
+  // the same live projection, so they never disagree with the row on screen.
+  const liveVl = lastBalance ? lastBalance.vlBalance : toNum(summary?.vl);
+  const liveSl = lastBalance ? lastBalance.slBalance : toNum(summary?.sl);
+  useEffect(() => {
+    onBalancesChange?.({ vl: liveVl, sl: liveSl });
+  }, [onBalancesChange, liveVl, liveSl]);
 
   useEffect(() => {
     if (!contextMenu) return undefined;
@@ -437,7 +487,7 @@ export default function LeaveLedgerTable({
     e.stopPropagation();
     const rect = e.currentTarget.getBoundingClientRect();
     const menuWidth = 200;
-    const menuHeight = 150;
+    const menuHeight = 200;
     let x = rect.right + 4;
     let y = rect.top;
     if (x + menuWidth > window.innerWidth) x = Math.max(8, rect.left - menuWidth - 4);
@@ -468,7 +518,21 @@ export default function LeaveLedgerTable({
   };
 
   const updateField = (field, value) => {
-    setDraft((previous) => ({ ...previous, [field]: value }));
+    setDraft((previous) => {
+      const next = { ...previous, [field]: value };
+      // The PARTICULARS count is the single source of truth for the matching
+      // absence: typing VL/FL fills the Vacation Leave absence (and SL the
+      // Sick Leave one), and editing that absence keeps the count in step so
+      // the same deduction is never entered twice. A count for the other leave
+      // type only previews on that column until the row is saved.
+      const linkedKey = PARTICULAR_KEY[editLineType || "VL"];
+      if (field === linkedKey) {
+        next.absenceWithPay = value;
+      } else if (field === "absenceWithPay" && previous[linkedKey] !== "") {
+        next[linkedKey] = value;
+      }
+      return next;
+    });
     setErrors((previous) => {
       if (!previous[field]) return previous;
       const next = { ...previous };
@@ -495,20 +559,6 @@ export default function LeaveLedgerTable({
     });
   };
 
-  const updateEditDate = (value) => {
-    setDraft((previous) => ({
-      ...previous,
-      effectiveDate: value,
-      period: /^\d{4}-\d{2}/.test(value) ? value.slice(0, 7) : previous.period,
-    }));
-    setErrors((previous) => {
-      const next = { ...previous };
-      delete next.effectiveDate;
-      delete next.period;
-      return next;
-    });
-  };
-
   const changeLine = (record, lineType) => {
     setEditLineType(lineType);
     setDraft((previous) => ({
@@ -524,26 +574,64 @@ export default function LeaveLedgerTable({
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    const activeType = editLineType || record.leaveType || "VL";
+    // `record` is the projected display row, whose absences already carry the
+    // PARTICULARS mapping. The extra line is only needed when its SAVED absence
+    // differs from the mapped one, so compare against the untouched record.
+    const savedRecord = records.find((row) => row.id === record.id) || record;
+    const storedAbsence = (type) => toNum(savedRecord?.[ABSENCE_KEY[type]]);
+    // A filled PARTICULARS count is the deduction for its own leave type. An
+    // empty one keeps the absence the user typed (active line) or the stored
+    // value (the other line of a grouped entry).
+    const derivedAbsence = (type) => {
+      const days = draft[PARTICULAR_KEY[type]];
+      if (days !== null && days !== undefined && days !== "") return toNum(days);
+      return type === activeType ? toNum(draft.absenceWithPay) : storedAbsence(type);
+    };
+    const shared = {
+      particulars: draft.particulars.trim(),
+      referenceNumber: draft.reference.trim(),
+      effectiveDate: draft.effectiveDate || `${draft.period}-01`,
+      reason: draft.reason.trim(),
+      ...Object.fromEntries(
+        PARTICULARS_FIELDS.map(({ key }) => [
+          key,
+          draft[key] === "" ? null : toNum(draft[key]),
+        ])
+      ),
+    };
+    const activePayload = {
+      ...shared,
+      leaveType: activeType,
+      ledgerId: lineId(savedRecord, activeType),
+      earned: toNum(draft.earned),
+      absenceWithPay: derivedAbsence(activeType),
+      absenceWithoutPay: toNum(draft.absenceWithoutPay),
+    };
+    // A grouped row shares one PARTICULARS block, so a count typed for the
+    // other leave type must be written to that line as well. Otherwise the
+    // stored absence (and the server balance) would disagree with the preview,
+    // and the deduction would look doubled on the next load.
+    const extraPayloads = (savedRecord.transactions || [])
+      .filter((line) => line.leaveType !== activeType)
+      .filter((line) => derivedAbsence(line.leaveType) !== storedAbsence(line.leaveType))
+      .map((line) => ({
+        ...shared,
+        leaveType: line.leaveType,
+        ledgerId: line.leaveLedgerId,
+        earned: toNum(line.leaveType === "VL" ? savedRecord.vlEarned : savedRecord.slEarned),
+        absenceWithPay: derivedAbsence(line.leaveType),
+        absenceWithoutPay: toNum(
+          line.leaveType === "VL" ? savedRecord.vlAbsWithoutPay : savedRecord.slAbsWithoutPay
+        ),
+      }));
+
     setSaving(true);
     try {
-      const lineType = editLineType || record.leaveType;
-      await onSaveEdit?.(record.id, {
-        leaveType: lineType,
-        ledgerId: lineId(record, lineType),
-        earned: toNum(draft.earned),
-        absenceWithPay: toNum(draft.absenceWithPay),
-        absenceWithoutPay: toNum(draft.absenceWithoutPay),
-        particulars: draft.particulars.trim(),
-        referenceNumber: draft.reference.trim(),
-        effectiveDate: draft.effectiveDate || `${draft.period}-01`,
-        reason: draft.reason.trim(),
-        ...Object.fromEntries(
-          PARTICULARS_FIELDS.map(({ key }) => [
-            key,
-            draft[key] === "" ? null : toNum(draft[key]),
-          ])
-        ),
-      });
+      await onSaveEdit?.(
+        record.id,
+        extraPayloads.length ? [activePayload, ...extraPayloads] : activePayload
+      );
       cancelEdit();
     } catch (err) {
       showError(err?.message || "Failed to save the leave ledger entry.", {
@@ -560,8 +648,58 @@ export default function LeaveLedgerTable({
     setNewErrors({});
   };
 
+  const openDelete = (record) => {
+    setContextMenu(null);
+    setDeleteTarget(record);
+    setDeleteReason("");
+    setDeleteError("");
+  };
+
+  const closeDelete = () => {
+    if (deleting) return;
+    setDeleteTarget(null);
+    setDeleteReason("");
+    setDeleteError("");
+  };
+
+  // Deletes the whole row (both lines of a grouped VL+SL entry). The server
+  // voids it instead of erasing the transaction, so the balances drop it while
+  // the reason and old values stay in the change history.
+  const handleDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    const reason = deleteReason.trim();
+    if (reason.length < 5) {
+      setDeleteError("Enter a reason of at least 5 characters.");
+      return;
+    }
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await onDeleteEntry?.(deleteTarget.id, { reason });
+      setDeleteTarget(null);
+      setDeleteReason("");
+    } catch (err) {
+      setDeleteError(err?.message || "Failed to delete the leave ledger entry.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const updateNewField = (field, value) => {
-    setNewDraft((previous) => ({ ...previous, [field]: value }));
+    setNewDraft((previous) => {
+      const next = { ...previous, [field]: value };
+      // A new row follows the same mapping as an edited one: VL/FL fills the VL
+      // absence and SL the SL absence, without entering the days twice.
+      if (field === "vlFlDays") next.vlAbsWithPay = value;
+      if (field === "slDays") next.slAbsWithPay = value;
+      if (field === "vlAbsWithPay" && previous.vlFlDays !== "") {
+        next.vlFlDays = value;
+      }
+      if (field === "slAbsWithPay" && previous.slDays !== "") {
+        next.slDays = value;
+      }
+      return next;
+    });
     setNewErrors((previous) => {
       const next = { ...previous };
       delete next[field];
@@ -590,20 +728,6 @@ export default function LeaveLedgerTable({
       const next = { ...previous };
       delete next.period;
       delete next.dateTaken;
-      return next;
-    });
-  };
-
-  const updateNewDate = (value) => {
-    setNewDraft((previous) => ({
-      ...previous,
-      dateTaken: value,
-      period: /^\d{4}-\d{2}/.test(value) ? value.slice(0, 7) : previous.period,
-    }));
-    setNewErrors((previous) => {
-      const next = { ...previous };
-      delete next.dateTaken;
-      delete next.period;
       return next;
     });
   };
@@ -722,13 +846,12 @@ export default function LeaveLedgerTable({
             <th className="leave-sub leave-balance leave-balance--sl">Balance</th>
             <th className="leave-sub">Abs Und w/o Pay</th>
             <th className="leave-sub leave-date-action">
-              <span>Taken on</span>
-              <span>Application for Leave</span>
+              Application for Leave / Remarks
             </th>
           </tr>
         </thead>
         <tbody>
-          {records.map((record) => {
+          {displayRecords.map((record) => {
             const isEditing = editingId === record.id;
             const isGrouped = (record.transactions || []).length > 1;
 
@@ -740,26 +863,18 @@ export default function LeaveLedgerTable({
                   <td className="leave-period">
                     {isEditing ? (
                       <div className="leave-inline-cell">
-                        <input
-                          type="month"
-                          className={
-                            errors.period
-                              ? "leave-inline-input leave-inline-input--invalid"
-                              : "leave-inline-input"
-                          }
+                        <MonthSelect
                           value={draft.period}
+                          invalid={Boolean(errors.period)}
                           disabled={saving}
-                          aria-label="Period"
-                          onChange={(event) => updateEditPeriod(event.target.value)}
+                          onChange={updateEditPeriod}
                         />
                         {errors.period && (
                           <small className="leave-inline-error">{errors.period}</small>
                         )}
                       </div>
-                    ) : record.effectiveDate ? (
-                      record.effectiveDate.slice(0, 7)
                     ) : (
-                      ""
+                      formatMonthName(record.effectiveDate || record.period)
                     )}
                   </td>
                   {PARTICULARS_FIELDS.map(({ key, label }) => (
@@ -839,30 +954,15 @@ export default function LeaveLedgerTable({
 
                   <td className="leave-date leave-date-action">
                     {isEditing ? (
-                      <div className="leave-inline-cell leave-inline-cell--stacked">
-                        <input
-                          type="text"
-                          className={
-                            errors.effectiveDate
-                              ? "leave-inline-input leave-inline-input--invalid"
-                              : "leave-inline-input"
-                          }
-                          value={draft.effectiveDate}
-                          disabled={saving}
-                          aria-label="Taken on"
-                          placeholder="YYYY-MM-DD"
-                          onChange={(event) => updateEditDate(event.target.value)}
-                        />
-                        {errors.effectiveDate && (
-                          <small className="leave-inline-error">{errors.effectiveDate}</small>
-                        )}
+                      <div className="leave-inline-cell">
                         <input
                           type="text"
                           className="leave-inline-input"
                           value={draft.reference}
                           disabled={saving}
-                          aria-label="Application for Leave"
-                          placeholder="Application for Leave"
+                          aria-label="Application for Leave / Remarks"
+                          placeholder="Enter leave application remarks..."
+                          maxLength={120}
                           onChange={(event) => updateField("reference", event.target.value)}
                         />
                       </div>
@@ -978,10 +1078,9 @@ export default function LeaveLedgerTable({
               draft={newDraft}
               errors={newErrors}
               saving={savingNew}
-              summary={summary}
+              summary={runningSummary}
               onChange={updateNewField}
               onPeriodChange={updateNewPeriod}
-              onDateChange={updateNewDate}
               onSave={handleSaveNew}
               onCancel={cancelNewRow}
             />
@@ -1037,8 +1136,65 @@ export default function LeaveLedgerTable({
             <span className="context-menu-icon"><History size={15} /></span>
             <span>View Change History</span>
           </button>
+          <div className="context-menu-divider" />
+          <button
+            type="button"
+            className="context-delete"
+            disabled={readOnly || Boolean(editingId) || Boolean(newDraft)}
+            title={
+              readOnly
+                ? "This ledger is read-only"
+                : newDraft
+                  ? "Save or cancel the new row first"
+                  : editingId
+                    ? "Save or cancel the current edit first"
+                    : "Remove this entry from the ledger"
+            }
+            onClick={() => openDelete(contextMenu.record)}
+          >
+            <span className="context-menu-icon"><Trash2 size={15} /></span>
+            <span>Delete Entry</span>
+          </button>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete this leave ledger entry?"
+        message={
+          deleteTarget
+            ? `${formatMonthName(deleteTarget.effectiveDate || deleteTarget.period)}${
+                deleteTarget.particulars ? ` — ${deleteTarget.particulars}` : ""
+              }. It is removed from the ledger and no longer counts toward the VL/SL balance; its values stay in the audit trail with the reason below.`
+            : ""
+        }
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        icon={Trash2}
+        danger
+        busy={deleting}
+        onConfirm={handleDelete}
+        onCancel={closeDelete}
+      >
+        <label className="confirm-field">
+          <span>
+            Reason for deleting <em>(required)</em>
+          </span>
+          <AutoGrowTextarea
+            className="confirm-textarea"
+            rows={3}
+            maxLength={255}
+            placeholder="e.g. Duplicate entry, encoded by mistake"
+            value={deleteReason}
+            onChange={(event) => {
+              setDeleteReason(event.target.value);
+              if (deleteError) setDeleteError("");
+            }}
+            autoFocus
+          />
+        </label>
+        {deleteError && <small className="leave-inline-error">{deleteError}</small>}
+      </ConfirmDialog>
     </div>
   );
 }

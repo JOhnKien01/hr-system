@@ -13,6 +13,33 @@ const READABLE_DATE_OPTIONS = {
   day: "numeric",
 };
 
+export const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/**
+ * Month name for a "YYYY-MM" period or a "YYYY-MM-DD" date (e.g. "November").
+ * The leave ledger is viewed one year at a time, so its Period column shows the
+ * month word only - the year comes from the filter/section around the table.
+ */
+export function formatMonthName(value) {
+  if (!value) return "";
+  const match = /^(\d{4})-(\d{2})/.exec(String(value).trim());
+  if (!match) return String(value);
+  return MONTH_NAMES[Number(match[2]) - 1] || String(value);
+}
+
 export function formatDisplayDate(value) {
   if (!value) return "";
   const date = value instanceof Date ? value : new Date(value);
