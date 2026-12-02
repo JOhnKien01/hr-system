@@ -19,6 +19,31 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-02 — Show birthday sidebar entries on one line
+
+- **Module:** frontend — `BirthdayCalendar.jsx`, `BirthdayCalendar.css`, and `birthdaySidebarLayout.test.mjs`; frontend guide and knowledge log. Presentation-only; no database or API change.
+- **Cause:** birthday sidebar entries stacked each name above its date, selected-day entries showed the employee position instead of the birthday date, and the date column stayed beside the name because its grid wrapper did not fill the row.
+- **Summary:** all sidebar lists show the name in the first column and the existing Month day format at the right edge in the second, including Birthday Today and selected-day results. Existing colors, borders, typography, and date handling are preserved.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** focused sidebar tests 2/2; full frontend tests 734/737 (three unrelated failures: contract-history layout, DatePicker spacing, passcode context); targeted ESLint passes; production build passes with the existing large-chunk warning.
+
+## 2026-12-02 — Expand birthday calendar rows to fill desktop card
+
+- **Module:** frontend — `BirthdayCalendar.css`, `Dashboard.css`, and `birthdayCalendarAlignment.test.mjs`; frontend guide and knowledge log. No behavior, data or API change.
+- **Cause:** the dashboard birthday calendar left unused vertical space, making date cells appear too small after their weekday alignment was corrected.
+- **Summary:** the date grid now takes the remaining height in the fixed desktop dashboard and distributes it evenly across five- or six-week months. Date cells fill those rows; the height clamp and natural sizing remain in place outside the fixed-height desktop layout. Colors, borders, typography, and date behavior are unchanged.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** focused calendar regression passes; full frontend tests 732/735 (three unrelated failures: contract-history layout, DatePicker spacing, passcode context); production build passes with a large-chunk warning; full lint reports 72 errors and 7 warnings in files outside this change.
+
+## 2026-12-02 — Align birthday dates under weekday labels
+
+- **Module:** frontend — `BirthdayCalendar.css` and `birthdayCalendarAlignment.test.mjs`; frontend guide and knowledge log. No behavior, data or API change.
+- **Cause:** aspect-ratio-constrained day cells were narrower than their grid tracks and aligned to the left, while weekday labels were centered across each track.
+- **Summary:** centered each day cell within its existing seven-column track. Cell dimensions, calendar styling, and date behavior stay unchanged.
+- **Checks:** focused alignment test passes. Full suite, build, and docs check were not run after execution permission was denied.
+
 ## 2026-12-02 — Dashboard export: Birthday Celebrants sidebar, no default period
 
 - **Module:** frontend — `utils/dashboardReport.js` (section label, remove upcoming heading), `components/ExportPreviewModal.jsx` (month picker), `pages/Dashboard.jsx` (auto-select current month); tests — `dashboardReport.test.mjs`, `exportBirthdayMonth.test.mjs`.

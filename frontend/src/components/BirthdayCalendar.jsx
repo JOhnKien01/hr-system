@@ -225,11 +225,11 @@ export default function BirthdayCalendar({ birthdays = [] }) {
                 <h5 className="bday-side-h5">{sideHeading}</h5>
                 {showDayList ? (
                   <ul>
-                    {selectedItems.map(({ employee }) => (
+                    {selectedItems.map(({ employee, bd }) => (
                       <li key={employee.id}>
                         <div className="bday-li-info">
                           <strong>{employee.name}</strong>
-                          <span>{employee.position}</span>
+                          <span>{`${MONTHS[bd.month]} ${bd.day}`}</span>
                         </div>
                       </li>
                     ))}
