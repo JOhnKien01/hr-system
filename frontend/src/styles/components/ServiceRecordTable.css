@@ -874,55 +874,141 @@
 
 
 /* ==========================================
-   DEDICATED SUSPENSION ROW
+   SUSPENSION RECORD ROW
 
-   A suspension is shown in its own row instead of being merged into an
-   appointment. The cell layout stays identical to the service rows above so
-   From, To, W/O Pay (duration) and Date/Cause keep their columns. The red
-   SUSPENDED badge belongs to Date/Cause, never to the appointment Status cell.
+   Each suspension owns ONE row split into three sections: the row number, the
+   merged information band (8 of the 10 columns) and the three-dots action
+   cell. Only active information bands get a red tint and red horizontal rules;
+   the number and action menu stay on the table's own surface. Nothing is
+   written into the appointment, salary, station or separation columns, and
+   the content stays on one ellipsised line so the fixed table layout never
+   gains horizontal scroll.
 ========================================== */
 
 .service-table tbody tr.service-suspension-row {
-    background: color-mix(in srgb, var(--danger-color) 7%, var(--bg-secondary));
+    background: var(--bg-secondary);
 }
 
-.service-table tbody tr.service-suspension-row:hover {
+/* Middle section — the information band carrying the one line. */
+.service-table tbody tr.service-suspension-row td.service-suspension-cell {
+    padding: 0;
+
+    background: var(--bg-secondary);
+
+    text-align: left;
+    vertical-align: middle;
+
+}
+
+.service-table tbody tr.service-suspension-row--active td.service-suspension-cell {
+    background: color-mix(in srgb, var(--danger-color) 7%, var(--bg-secondary));
+    border-top: 1px solid var(--danger-color);
+    border-bottom: 1px solid var(--danger-color);
+}
+
+.service-table tbody tr.service-suspension-row--active:hover td.service-suspension-cell {
     background: color-mix(in srgb, var(--danger-color) 10%, var(--bg-secondary));
 }
 
-.service-table tbody tr.service-suspension-row td {
-    border-top: 1px solid var(--danger-color);
+/* First and last sections keep their own plain surface, so the tint stops at
+   the information band and never reaches the row number or the action menu. */
+.service-table tbody tr.service-suspension-row td.service-suspension-select,
+.service-table tbody tr.service-suspension-row td.service-suspension-actions {
+    background: var(--bg-secondary);
+
+    vertical-align: middle;
 }
 
-.service-suspension-cause-content {
+.service-suspension-record {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
+
+    padding: 4px 12px;
+
+    text-align: left;
+}
+
+/* Give the label, period and remarks equal-width centered sections. */
+.service-suspension-line {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-items: center;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
+    gap: 0 16px;
+
     min-width: 0;
+
+    font-size: var(--font-size-table);
+    line-height: 1.35;
 }
 
-.service-suspension-reason {
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.service-suspended-badge {
+.service-suspension-title {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    max-width: 100%;
-    padding: 3px 10px;
-    border: 1px solid var(--danger-color);
-    border-radius: 999px;
-    background: var(--danger-bg);
+    gap: 6px;
+
     color: var(--danger-color);
+
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.06em;
     white-space: nowrap;
-    flex-shrink: 0;
+}
+
+.service-suspension-period {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 6px;
+
+    min-width: 0;
+
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+.service-suspension-duration {
+    color: var(--text-muted);
+
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+/* Remarks close the line. A long note is ellipsised instead of wrapping, so the
+   entry always stays one line and never widens the fixed table layout. */
+.service-suspension-remarks {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+}
+
+.service-suspension-note-label {
+    color: var(--text-muted);
+
+    font-size: 12px;
+    font-weight: 600;
+}
+
+
+/* Narrow screens: the centered group stacks without forcing horizontal scroll. */
+
+@media (max-width: 640px) {
+
+    .service-suspension-line {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+        gap: 2px 10px;
+    }
+
+    .service-suspension-remarks {
+        max-width: 100%;
+    }
 }
 
 

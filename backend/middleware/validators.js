@@ -639,6 +639,10 @@ exports.removeSuspensionRules = [
     .trim()
     .customSanitizer((value) => String(value).toUpperCase())
     .isIn(['COMPLETED', 'LIFTED']).withMessage('Removal action must be COMPLETED or LIFTED'),
+  body('removalDate')
+    .optional({ values: 'falsy' })
+    .trim()
+    .custom(isValidDateString).withMessage('Enter a valid removal date.'),
 ];
 
 // DELETE /employees/:id and GET /employees/:id & /:id/service-record
