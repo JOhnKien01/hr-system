@@ -3872,7 +3872,7 @@ const suspensionListQuery = `
   SELECT s.suspension_id, s.personnel_id,
     DATE_FORMAT(s.suspension_start, '%Y-%m-%d') AS start_date,
     DATE_FORMAT(s.suspension_end, '%Y-%m-%d') AS end_date,
-    s.remarks, s.removed_at, s.removal_action, s.created_at,
+    s.remarks, s.removed_at, s.removal_action, s.status, s.removed_on, s.created_at,
     s.service_record_id, s.mirror_created
   FROM personnel_suspension s
   WHERE s.personnel_id = ?
@@ -4142,7 +4142,8 @@ const suspensionRowSelect = `
   SELECT suspension_id, personnel_id,
     DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
     DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date,
-    remarks, removed_at, created_at, service_record_id, mirror_created
+    remarks, removed_at, removal_action, status, removed_on, created_at,
+    service_record_id, mirror_created
   FROM personnel_suspension WHERE suspension_id = ?`;
 
 // GET /employees/:id/suspensions — full history, newest first. Includes
@@ -4208,7 +4209,7 @@ exports.getSuspensions = async (req, res) => {
       return res.status(err.status).json({ error: err.message, code: err.code });
     }
     log.error('list_suspensions_failed', { employeeId: req.params.id, error: formatError(err) });
-    res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
+    res.status(500).json({ error: 'Could not load the suspension records. Please try again.' });
   }
 };
 
@@ -4229,6 +4230,12 @@ exports.removeSuspension = async (req, res) => {
     const employee = await requireActiveEmployee(connection, req.params.id);
     const reason = req.body && req.body.reason ? String(req.body.reason).trim().slice(0, 255) : '';
     const action = req.body && req.body.action ? String(req.body.action).trim().toUpperCase() : null;
+    // The date the administrator actually lifted the suspension (the form's
+    // Removal Date) is stored in its own DATE column: `removed_at` is a
+    // timestamp, and a timezone conversion could shift the business date.
+    const removalDate = req.body && /^\d{4}-\d{2}-\d{2}$/.test(String(req.body.removalDate || ''))
+      ? String(req.body.removalDate)
+      : null;
     await connection.beginTransaction();
     const [beforeRows] = await connection.query(
       `SELECT suspension_id,
@@ -4286,9 +4293,19 @@ exports.removeSuspension = async (req, res) => {
     }
     const [updateRes] = await connection.query(
       `UPDATE personnel_suspension
-       SET removed_at = NOW(), removal_action = ?, service_record_id = NULL
+       SET removed_at = NOW(), removal_action = ?, status = ?,
+           removed_on = COALESCE(?, removed_on, CURDATE()),
+           service_record_id = NULL
        WHERE suspension_id = ? AND personnel_id = ? AND removed_at IS NULL`,
-      [action, req.params.suspensionId, req.params.id]
+      [
+        action,
+        // The terminal state is persisted so both tabs read one value: an
+        // early lifting is LIFTED, any other close is SERVED.
+        action === 'LIFTED' ? 'LIFTED' : 'SERVED',
+        removalDate,
+        req.params.suspensionId,
+        req.params.id,
+      ]
     );
     if (!updateRes.affectedRows) {
       // Lost a race with another remove — undo the mirror delete.
@@ -4320,7 +4337,7 @@ exports.removeSuspension = async (req, res) => {
       return res.status(err.status).json({ error: err.message, code: err.code });
     }
     log.error('remove_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
-    if (!res.headersSent) res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
+    if (!res.headersSent) res.status(500).json({ error: 'Could not remove the suspension record. Please try again.' });
   } finally {
     connection.release();
   }
@@ -4345,8 +4362,8 @@ exports.createSuspension = async (req, res) => {
     const b = req.body;
     await connection.beginTransaction();
     const [result] = await connection.query(
-      'INSERT INTO personnel_suspension (personnel_id, suspension_start, suspension_end, remarks) VALUES (?, ?, ?, ?)',
-      [req.params.id, b.suspension_start, b.suspension_end || null, b.remarks || null]
+      'INSERT INTO personnel_suspension (personnel_id, suspension_start, suspension_end, remarks, status) VALUES (?, ?, ?, ?, ?)',
+      [req.params.id, b.suspension_start, b.suspension_end || null, b.remarks || null, 'ACTIVE']
     );
     await syncSuspensionServiceRecord(connection, {
       suspension_id: result.insertId,
@@ -4381,7 +4398,7 @@ exports.createSuspension = async (req, res) => {
       return res.status(err.status).json({ error: err.message, code: err.code });
     }
     log.error('create_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
-    if (!res.headersSent) res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
+    if (!res.headersSent) res.status(500).json({ error: 'Could not add the suspension record. Please try again.' });
   } finally {
     connection.release();
   }
@@ -4447,7 +4464,7 @@ exports.updateSuspension = async (req, res) => {
       return res.status(err.status).json({ error: err.message, code: err.code });
     }
     log.error('update_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
-    if (!res.headersSent) res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
+    if (!res.headersSent) res.status(500).json({ error: 'Could not update the suspension record. Please try again.' });
   } finally {
     connection.release();
   }
@@ -4505,7 +4522,7 @@ exports.deleteSuspension = async (req, res) => {
       return res.status(err.status).json({ error: err.message, code: err.code });
     }
     log.error('delete_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
-    if (!res.headersSent) res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
+    if (!res.headersSent) res.status(500).json({ error: 'Could not delete the suspension record. Please try again.' });
   } finally {
     connection.release();
   }

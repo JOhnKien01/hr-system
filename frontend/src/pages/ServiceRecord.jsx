@@ -14,7 +14,6 @@ import {
   getSuspensions,
 } from "../api/employeeApi";
 import { buildSeparationDetails } from "../utils/separationDetails";
-import { suspensionStatusByServiceRecord } from "../utils/suspensionStatus";
 
 export default function ServiceRecord({
   employeeId,
@@ -33,11 +32,6 @@ export default function ServiceRecord({
   const [showPreviousServiceForm, setShowPreviousServiceForm] = useState(false);
   // End-of-service details saved by the Add Service Record form (null = none).
   const [separation, setSeparation] = useState(null);
-  // suspension status keyed by service_record_id — the mirrored entry carries
-  // the suspension's `suspension_id`, so the row can show whether that
-  // suspension is Upcoming / Ongoing / Completed from the same data the
-  // Suspension tab reads. A failure here never blocks the record table.
-  const [suspensionStatuses, setSuspensionStatuses] = useState({});
   // Full suspension history — each row gets its own dedicated table row, and
   // its service_record_id hides the backend's mirrored copy from the list of
   // appointments below.
@@ -101,17 +95,14 @@ export default function ServiceRecord({
     if (firstLoad) {
       suspensionEmployeeIdRef.current = id;
       setSuspensionRecords([]);
-      setSuspensionStatuses({});
     }
     try {
       const rows = await getSuspensions(id);
       if (suspensionEmployeeIdRef.current !== id) return;
       setSuspensionRecords(Array.isArray(rows) ? rows : []);
-      setSuspensionStatuses(suspensionStatusByServiceRecord(rows));
     } catch {
       if (suspensionEmployeeIdRef.current !== id) return;
       setSuspensionRecords([]);
-      setSuspensionStatuses({});
     }
   }, []);
 
@@ -223,7 +214,6 @@ export default function ServiceRecord({
               employeeId={employeeId}
               separationDetails={separationDisplay}
               suspensionRecords={suspensionRecords}
-              suspensionStatusByRecordId={suspensionStatuses}
               onSeparationChanged={() => loadSeparation(employeeId)}
               onUpdated={handleRecordsUpdated}
               onDeleted={handleRecordDeleted}
