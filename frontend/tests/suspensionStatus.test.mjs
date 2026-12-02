@@ -17,6 +17,38 @@ const source = (relativePath) =>
 
 const TODAY = "2026-11-21";
 
+test("a persisted SERVED / LIFTED status wins over any date derivation", () => {
+  const live = { start_date: "2026-11-01", end_date: "2026-11-30" };
+  assert.equal(getSuspensionStatus({ ...live, status: "SERVED" }, TODAY), "Served");
+  assert.equal(getSuspensionStatus({ ...live, status: "LIFTED" }, TODAY), "Lifted");
+  // A lift date in the future still reads Lifted, never Pending/Active.
+  assert.equal(
+    getSuspensionStatus(
+      { start_date: "2026-12-01", end_date: "2026-12-31", status: "LIFTED" },
+      TODAY,
+    ),
+    "Lifted",
+  );
+});
+
+test("a stale stored ACTIVE never hides a passed end date", () => {
+  assert.equal(
+    getSuspensionStatus(
+      { start_date: "2026-10-01", end_date: "2026-11-20", status: "ACTIVE" },
+      TODAY,
+    ),
+    "Served",
+    "the hourly sweep persists Served; until it runs the dates still win",
+  );
+  assert.equal(
+    getSuspensionStatus(
+      { start_date: "2026-11-01", end_date: "2026-11-30", status: "ACTIVE" },
+      TODAY,
+    ),
+    "Active",
+  );
+});
+
 test("a removed suspension is Lifted only when its recorded action says so", () => {
   const row = {
     start_date: "2026-12-01",
@@ -94,7 +126,7 @@ test("statuses map to service-record entries by the stored record id only", () =
   assert.equal(Object.keys(map).length, 2, "rows without a link are skipped");
 });
 
-test("both views share the derivation and the mirrored row shows the pill", () => {
+test("the Suspension tab owns the status pill and the Service Record keeps the rows", () => {
   const suspensionSource = source("../src/components/Suspension.jsx");
   const tableSource = source("../src/components/ServiceRecordTable.jsx");
   const pageSource = source("../src/pages/ServiceRecord.jsx");
@@ -103,10 +135,11 @@ test("both views share the derivation and the mirrored row shows the pill", () =
   assert.match(suspensionSource, /getSuspensionStatus/);
   assert.doesNotMatch(suspensionSource, /if \(!end\) \{[\s\S]*return "Active"/);
   assert.match(suspensionSource, /canDelete/);
-  assert.match(tableSource, /suspensionStatusByRecordId/);
-  assert.match(tableSource, /service-suspension-status/);
+  // The Service Record row shows the period, duration and remarks only; the
+  // status pill lives in the Suspension tab.
+  assert.match(tableSource, /service-suspension-row/);
+  assert.doesNotMatch(tableSource, /suspensionStatusByRecordId|suspensionStatusClass/);
   assert.match(pageSource, /getSuspensions/);
-  assert.match(pageSource, /suspensionStatusByServiceRecord/);
   // Pill metrics match the Service Record module's status badges.
   assert.match(css, /padding: 5px 12px;/);
   assert.match(css, /border-radius: 999px;/);
