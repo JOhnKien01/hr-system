@@ -13,7 +13,7 @@ async function getOptionalRetirementEligible(db = pool, now = new Date()) {
   const [rows] = await db.query(`
     SELECT 
       p.personnel_id,
-      CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+      CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
       p.date_of_birth,
       p.employment_type,
       TIMESTAMPDIFF(YEAR, p.date_of_birth, STR_TO_DATE(?, '%Y-%m-%d')) AS age

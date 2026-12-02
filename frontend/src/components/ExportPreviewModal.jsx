@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronRight, Download, FileSignature, FileSpreadsheet, FileText, Search, X } from "lucide-react";
 
 import SearchBar from "./SearchBar";
+import { formatEmployeeName } from "../utils/display";
 import {
   filterEmployees,
   selectionSummary,
@@ -912,10 +913,7 @@ export default function ExportPreviewModal({
                         </span>
                         <span className="export-employee-row-text">
                           <span className="export-employee-name">
-                            {employee.full_name ||
-                              [employee.first_name, employee.last_name]
-                                .filter(Boolean)
-                                .join(" ")}
+                            {employee.full_name || formatEmployeeName(employee)}
                           </span>
                           <span className="export-employee-id">
                             {employee.plantilla_item_no || "—"}

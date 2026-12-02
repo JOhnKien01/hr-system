@@ -101,7 +101,7 @@ const NOT_ALREADY_RETIRED_SQL = `NOT EXISTS (
 const DUE_MANDATORY_RETIREMENTS_SQL = `
   SELECT p.personnel_id AS employee_id,
          p.first_name, p.middle_name, p.last_name,
-         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
          ${EFFECTIVE_DATE_ISO_SQL} AS retirement_effective_date,
          oe.official_employment_id,
          oe.plantilla_id,
@@ -135,7 +135,7 @@ async function retireOne(db, employee, { today, processedAt }) {
       `SELECT p.personnel_id AS employee_id,
               p.employment_type,
               p.first_name, p.middle_name, p.last_name,
-              CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+              CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
               p.mandatory_retirement_effective_date,
               ${EFFECTIVE_DATE_ISO_SQL} AS retirement_effective_date,
               p.archived_at, p.trashed_at, p.deleted_at,

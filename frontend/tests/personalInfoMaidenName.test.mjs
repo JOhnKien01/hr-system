@@ -9,15 +9,17 @@ const read = (relPath) =>
     "utf8",
   );
 
-test("PersonalInfoForm renders maiden_name only when civil status is Married", () => {
+test("PersonalInfoForm offers the maiden name section for any female", () => {
   const source = read("../src/components/PersonalInfoForm.jsx");
 
-  // Field is registered next to the other name fields...
-  assert.match(source, /maiden_name:\s*\{\s*label:\s*"Maiden Name"/);
-  // ...and skipped when the civil status (either page's key) is not Married.
+  // The structured parts are the only maiden-name fields the form edits.
+  assert.doesNotMatch(source, /maiden_name:\s*\{\s*label:/);
+  assert.match(source, /maiden_first_name:\s*\{\s*label:\s*"Maiden First Name"/);
+  // ...and the shared rule decides visibility from Sex, not civil status.
+  assert.match(source, /showMaidenName\(values\)/);
   assert.match(
     source,
-    /field === "maiden_name"[\s\S]{0,400}?civilStatus !== "Married"[\s\S]{0,80}return null/,
+    /const MAIDEN_FIELDS = new Set\(\[[\s\S]*?"maiden_last_name",[\s\S]*?\]\);/,
   );
 });
 
@@ -25,15 +27,15 @@ test("Maiden Name sits below Full Name in both profile pages", () => {
   for (const page of ["EmployeeProfile.jsx", "ContractServiceProfile.jsx"]) {
     const source = read(`../src/pages/${page}`);
 
-    // The edit form list carries maiden fields right after the name fields.
+    // The edit form list carries suffix, then maiden fields, right after the
+    // primary name fields.
     assert.match(
       source,
-      /"last_name",\s*\n\s*"maiden_(first_name|middle_name|last_name)",\s*\n/,
-      `${page}: maiden fields not directly below the name fields`,
+      /"last_name",\s*\n\s*"first_name",\s*\n\s*"middle_name",\s*\n\s*"suffix_name",\s*\n\s*"maiden_(first_name|middle_name|last_name)",\s*\n/,
+      `${page}: name fields are not in Last/First/Middle/Suffix/maiden order`,
     );
 
-    // The view-mode row renders only for Married civil status, right below
-    // Full Name.
+    // The view-mode row renders right below Full Name.
     const fullNameIndex = source.indexOf('label="Full Name"');
     const maidenIndex = source.indexOf('label="Maiden Name"');
     assert.notEqual(fullNameIndex, -1, `${page}: Full Name view row missing`);
@@ -42,23 +44,27 @@ test("Maiden Name sits below Full Name in both profile pages", () => {
   }
 });
 
-test("Add Employee form (Addform) conditionally renders Maiden Name", () => {
+test("Add Employee form (Addform) offers Maiden Name for any female", () => {
   const source = read("../src/components/Addform.jsx");
 
   // State carries the values so they survive hiding.
   assert.match(source, /maidenLastName:\s*""/);
   assert.match(source, /maidenFirstName:\s*""/);
   assert.match(source, /maidenMiddleName:\s*""/);
-  // Field is gated on Married and appears right after the Civil Status field.
-  assert.match(source, /formData\.civilStatus === "Married" && formData\.sex === "Female" && \(/);
+  // Suffix is its own optional field next to the name fields.
+  assert.match(source, /suffixName:\s*""/);
+  assert.match(source, /name="suffixName"/);
+  // Visibility comes from the shared female rule, not from Married.
+  assert.match(source, /showMaidenName\(formData\)/);
+  assert.doesNotMatch(source, /formData\.civilStatus === "Married" && formData\.sex === "Female"/);
   assert.match(source, /label="Maiden Last Name"/);
   assert.match(source, /name="maidenLastName"/);
   // Auto-population of Maiden First Name from Current First Name.
   assert.match(source, /name === "firstName" && !maidenFirstNameTouched/);
   assert.match(source, /next = \{ \.\.\.next, maidenFirstName: value \}/);
   // Expand/collapse labels.
-  assert.match(source, /\+ Add maiden name \(Optional\)/);
-  assert.match(source, /− Hide maiden name \(Optional\)/);
+  assert.match(source, /\+ Add maiden name \(optional\)/);
+  assert.match(source, /− Hide maiden name \(optional\)/);
 });
 
 test("Validation utilities carry maiden name end to end", () => {
@@ -68,17 +74,21 @@ test("Validation utilities carry maiden name end to end", () => {
   assert.match(validation, /maiden_last_name:\s*"maidenLastName"/);
 });
 
-test("Backend persists maiden_name on both update endpoints", () => {
+test("Backend derives maiden_name from the three parts instead of storing it", () => {
   const controller = read("../../backend/controllers/employeeController.js");
 
-  // Official PUT writes the column (nullable: empty string -> NULL).
+  // Both GET queries expose the parts joined as `maiden_name`.
+  assert.match(
+    controller,
+    /const MAIDEN_FULL_NAME_SQL = `CONCAT_WS\(' ', NULLIF\(p\.maiden_first_name, ''\)/,
+  );
+  assert.equal((controller.match(/\$\{MAIDEN_FULL_NAME_SQL\},/g) || []).length, 2);
+  // Official PUT writes the parts only; the single column no longer exists.
   assert.match(controller, /maiden_first_name = \?, maiden_middle_name = \?, maiden_last_name = \?/);
-  // Contract PUT whitelists the column.
-  assert.match(controller, /key: 'maiden_name', column: 'maiden_name'/);
-  // Both GET queries return it.
-  assert.match(controller, /p\.first_name, p\.middle_name, p\.maiden_name, p\.last_name/);
-  assert.match(controller, /p\.civil_status, p\.maiden_name, p\.citizenship/);
+  assert.doesNotMatch(controller, /maiden_name = \?/);
+  // Contract PUT never whitelists the removed column.
+  assert.doesNotMatch(controller, /key: 'maiden_name', column: 'maiden_name'/);
 
   const validators = read("../../backend/middleware/validators.js");
-  assert.match(validators, /optionalNameRule\('maiden_name', 'Maiden name'\)/);
+  assert.doesNotMatch(validators, /'maiden_name'/);
 });

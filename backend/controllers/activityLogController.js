@@ -151,7 +151,7 @@ exports.getActivityLogs = async (req, res) => {
       pool.query(
         `SELECT a.audit_log_id, a.personnel_id, a.category, a.old_value, a.new_value,
                 a.action, a.performed_by, a.created_at,
-                CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS employee_name
+                CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS employee_name
          FROM audit_log a
          LEFT JOIN personnel p ON p.personnel_id = a.personnel_id
          ORDER BY a.audit_log_id DESC

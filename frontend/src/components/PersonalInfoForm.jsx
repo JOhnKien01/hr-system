@@ -1,3 +1,4 @@
+import { Fragment, useState } from "react";
 import DatePicker from "./DatePicker";
 import SexRadio from "./SexRadio";
 import AutoGrowTextarea from "./AutoGrowTextarea";
@@ -10,6 +11,13 @@ import {
 import { formatTinInput, TIN_MAX_DIGITS } from "../utils/tin";
 import { formatMobileSubscriber, mobileDigits } from "../utils/validation";
 import { upperOptions, upperTextValue } from "../utils/nameFormat";
+import {
+  maidenHintStyle,
+  maidenToggleStyle,
+  showMaidenName,
+  showMaidenNameHint,
+  SUFFIX_MAX,
+} from "../utils/personnelName";
 import "../styles/components/PersonalInfoForm.css";
 
 /*
@@ -27,6 +35,7 @@ const FIELD_META = {
   first_name: { label: "First Name", control: "text" },
   middle_name: { label: "Middle Name", control: "text" },
   last_name: { label: "Last Name", control: "text" },
+  suffix_name: { label: "Suffix (Optional)", control: "text", maxLength: SUFFIX_MAX },
   sex: { label: "Sex", control: "sex" },
   date_of_birth: { label: "Date of Birth", control: "date" },
   birthplace: { label: "Birthplace", control: "text" },
@@ -40,7 +49,6 @@ const FIELD_META = {
     control: "combo",
     options: upperOptions(CIVIL_STATUS_OPTIONS),
   },
-  maiden_name: { label: "Maiden Name", control: "text" },
   maiden_first_name: { label: "Maiden First Name", control: "text" },
   maiden_middle_name: { label: "Maiden Middle Name", control: "text" },
   maiden_last_name: { label: "Maiden Last Name", control: "text" },
@@ -185,9 +193,16 @@ function FieldControl({ field, meta, value, error, onChange }) {
       placeholder={`Enter ${meta.label.toLowerCase()}`}
       aria-label={meta.label}
       aria-invalid={Boolean(error)}
+      maxLength={meta.maxLength}
     />
   );
 }
+
+const MAIDEN_FIELDS = new Set([
+  "maiden_first_name",
+  "maiden_middle_name",
+  "maiden_last_name",
+]);
 
 export default function PersonalInfoForm({
   values,
@@ -195,37 +210,70 @@ export default function PersonalInfoForm({
   errors = {},
   fields = [],
 }) {
+  // Maiden fields are offered for any female, kept collapsed until the user
+  // opts in, and preserved (never cleared here) if Sex is changed away from
+  // Female. `maidenField` is the first maiden field in this page's order, so
+  // the disclosure renders directly under the primary name fields.
+  const maidenField = fields.find((field) => MAIDEN_FIELDS.has(field));
+  const maidenAvailable = Boolean(maidenField) && showMaidenName(values);
+  const [maidenExpanded, setMaidenExpanded] = useState(() =>
+    Boolean(
+      values?.maiden_first_name ||
+        values?.maiden_middle_name ||
+        values?.maiden_last_name,
+    ),
+  );
+
   return (
     <div className="personal-info-edit">
       {fields.map((field) => {
         const meta = FIELD_META[field];
         if (!meta) return null;
 
-        // Maiden Name renders only for married employees. Pages name their
-        // civil-status key differently (civil_status_code vs civil_status), so
-        // accept either. Hiding the row never deletes the stored value — the
-        // page keeps it in its draft/state and the backend preserves it.
-        if (field === "maiden_name" || field === "maiden_first_name" ||
-            field === "maiden_middle_name" || field === "maiden_last_name") {
-          const civilStatus =
-            values?.civil_status_code ?? values?.civil_status ?? "";
-          const sex = values?.sex ?? "";
-          if (civilStatus !== "Married" || sex !== "Female") return null;
-        }
+        const isMaiden = MAIDEN_FIELDS.has(field);
+        if (isMaiden && !maidenAvailable) return null;
+
+        // Rendered once, immediately before the first maiden field.
+        const disclosure =
+          isMaiden && field === maidenField ? (
+            <div key="maiden-disclosure" className="personal-info-maiden-disclosure">
+              <button
+                type="button"
+                style={maidenToggleStyle}
+                aria-expanded={maidenExpanded}
+                onClick={() => setMaidenExpanded((previous) => !previous)}
+              >
+                {maidenExpanded
+                  ? "− Hide maiden name (optional)"
+                  : "+ Add maiden name (optional)"}
+              </button>
+
+              {!maidenExpanded && showMaidenNameHint(values) && (
+                <p style={maidenHintStyle}>
+                  Married? You may enter the maiden name if applicable.
+                </p>
+              )}
+            </div>
+          ) : null;
+
+        if (isMaiden && !maidenExpanded) return disclosure;
 
         const value = values?.[field] ?? "";
         const error = errors[field];
 
         return (
-          <PersonalField key={field} label={meta.label} error={error}>
-            <FieldControl
-              field={field}
-              meta={meta}
-              value={value}
-              error={error}
-              onChange={onChange}
-            />
-          </PersonalField>
+          <Fragment key={field}>
+            {disclosure}
+            <PersonalField label={meta.label} error={error}>
+              <FieldControl
+                field={field}
+                meta={meta}
+                value={value}
+                error={error}
+                onChange={onChange}
+              />
+            </PersonalField>
+          </Fragment>
         );
       })}
     </div>

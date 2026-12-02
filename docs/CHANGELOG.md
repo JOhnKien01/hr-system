@@ -19,6 +19,22 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-02 — Drop redundant `personnel.maiden_name`; derive it from the three split parts
+
+- **Module:** backend — `migrations/migrate_personnel_drop_maiden_name.js` (new), `controllers/employeeController.js`, `middleware/validators.js`; frontend — `pages/EmployeeProfile.jsx`, `pages/ContractServiceProfile.jsx`, `components/PersonalInfoForm.jsx`; tests — `personalInfoMaidenName.test.mjs`; docs — `DATABASE_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** `personnel.maiden_name` duplicated `maiden_last_name`/`maiden_first_name`/`maiden_middle_name`; every write concatenated the parts into it, so it was a second source of truth with drift risk.
+- **Summary:** Removed the stored `maiden_name` column and stopped writing/validating it. The employee GET queries now return `CONCAT_WS(maiden_first_name, maiden_middle_name, maiden_last_name) AS maiden_name`, so the profile maiden row and PDF/XLSX exports keep the same field unchanged. The migration aborts and lists personnel ids if any row holds a `maiden_name` the split parts cannot reproduce.
+- **Database changes:** drops `personnel.maiden_name` (`migrate_personnel_drop_maiden_name.js`, idempotent, orphan-guarded). **Run on `hris_test` only; `hris` not migrated without explicit authorization** (destructive `DROP COLUMN`). **Breaking changes:** any external consumer reading/writing `personnel.maiden_name` directly must use the three parts / derived alias.
+- **Checks:** frontend `npm test` 704/704; backend `contractProfileSave`/`updateEmployeeTransaction` pass under `ENV_FILE=.env.test`; migration ran on `hris_test`. Unverified: migration not applied to `hris`; no browser click-through.
+
+## 2026-12-02 — Optional name suffix + Female-driven maiden name in every personnel form
+
+- **Module:** backend — `migrations/migrate_personnel_suffix_name.js` (new), `controllers/employeeController.js`, `middleware/validators.js`, the other name-query controllers/jobs (recordState, positionHistory, organizationalUnit, activityLog, birthday/contract/retirement/suspension notification jobs, `utils/plantillaGuard.js`); frontend — `utils/personnelName.js` (new), `utils/display.js`, `utils/nameFormat.js`, `utils/validation.js`, `utils/contractValidation.js`, `components/Addform.jsx`, `components/ContractServiceAddForm.jsx`, `components/PersonalInfoForm.jsx`, `pages/EmployeeProfile.jsx`, `pages/ContractServiceProfile.jsx`; tests — `employeeNameSort.test.mjs`, `personalInfoMaidenName.test.mjs`; docs — `DATABASE_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** Suffix had no column, so HR typed "Jr." into Last Name and displays/EXCELS printed it twice; the maiden-name section only appeared for Married females in the creation forms, and the COS/JO form dropped entered maiden names on create.
+- **Summary:** Added an optional Suffix field (plain text, max 50, uppercased like other names) directly after Last/First/Middle in the Plantilla, COS/JO and both profile edit forms, stored in its own column and included once in every complete-name display/export (deduped when a legacy surname already ends with it). The maiden-name section is now offered for any `Female`, collapsed behind `+ Add maiden name (optional)`, with `Married` adding only a subtle hint; hidden values are preserved and changing Sex away from Female does not delete them. The COS/JO create now sends the entered maiden names. Backend validators, create/update/audit, the contract partial-update whitelist and all employee name `CONCAT_WS` queries were updated together.
+- **Database changes:** `personnel.suffix_name VARCHAR(50) NULL AFTER last_name` (idempotent `migrate_personnel_suffix_name.js`, run against `hris` and `hris_test`). **Breaking changes:** none — existing rows stay untouched and legacy suffixes inside `last_name` keep rendering.
+- **Checks:** frontend `npm test` 704/704 (new suffix dedupe cases); `npx vite build` OK; backend `node --check` clean on touched files; backend suite 60/61 — the only failure is the pre-existing date-dependent `serviceRecordReconciliation` fixture (moved to 2026-12-01, now in the past; see PROJECT_KNOWLEDGE §4), while `contractProfileSave`, `updateEmployeeTransaction`, `contractCreateAddress`, `historicalRecord`, `pagination`, `trashListState`, `purgeTrashSelected`, `plantillaRegistrationTypes`, `positionMatching`, `tinStorage`, `organizationalUnits`, `contractRenewal`, `contractSeparation`, `leaveLedger` and `leaveEntitlements` pass under `ENV_FILE=.env.test`; migration verified in `information_schema`. Unverified: no browser click-through of the new fields or the profile suffix row.
+
 ## 2026-12-02 — Space date roller arrows from options
 
 - **Module:** frontend — `DatePicker.css` and `datePickerSpacing.test.mjs`; frontend guide and knowledge log. No behavior, data or API change.
@@ -87,6 +103,14 @@
 - **Summary:** The Plantilla Item Number cell on the Plantilla Employees table (`columns` entry `plantilla_item_no`) now renders a link-styled button (`employee-plantilla-link`) that routes to `/position-history/:plantillaId` for that employee's plantilla assignment (the plantilla PK the employee row already carries). The click stops propagation so it does not also open the employee profile; rows without a plantilla assignment (`plantilla_id` null) keep the plain item label. Styling mirrors the `.employee-name-link` hover/focus treatment but keeps normal weight and no underline at rest. No backend change.
 - **API/database changes:** none.
 - **Checks:** frontend `npm test` 703/703 (new `employeePlantillaHistoryLink` 2/2); `npx vite build` OK; `npx eslint` clean on touched files (2 pre-existing `react-hooks/set-state-in-effect` errors in untouched effects); `node docs/check-docs.mjs` OK. Unverified: no browser click-through.
+
+## 2026-12-02 — COS Manage Contract date fields use the shared DatePicker
+
+- **Module:** frontend — `src/components/ManageContractModal.jsx`, `src/styles/components/ManageContractModal.css`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** The COS Manage Contract (contract decision) form drew its three date fields from native `<input type="date">` and layered a manual `CalendarDays` icon — the native input already renders its own calendar icon, so two icons showed; the fields also bypassed the shared `DatePicker` used by the rest of the forms.
+- **Summary:** The three date fields (New Contract Start Date, New Contract End Date, Effective End Date) now render the shared `DatePicker` (own calendar icon via the component; native input and manual icon removed). Values flow through the existing `YYYY-MM-DD` state unchanged; the existing change handlers already read the `{ target: { name, value } }` event shape the picker emits; errors keep the existing inline message plus the picker's error state; required marks come from the picker's `required` prop. The modal's date fields are scoped to the shared picker's compact 34px/12px surface (documented pattern) instead of the removed native-input styles. No API, validation or submission logic changed.
+- **API/database changes:** none.
+- **Checks:** frontend `npm test` 703/703; `npx vite build` OK; `npx eslint` clean on touched files; `node docs/check-docs.mjs` OK. Unverified: no browser check of the picker inside the modal.
 
 ## 2026-12-02 — Account profile: cached first paint + reload on socket reconnect
 

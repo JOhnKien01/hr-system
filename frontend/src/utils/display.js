@@ -12,9 +12,22 @@ export function cleanDisplayLabel(label) {
     .trim();
 }
 
+// The suffix is its own column (personnel.suffix_name). Legacy rows may still
+// carry it at the end of last_name, so only append the column value when the
+// surname does not already end with it — that is what prevents "JR. JR.".
+function storedSuffix(employee) {
+  return (employee?.suffix_name || employee?.suffixName || "").trim();
+}
+
+function suffixToAppend(surname, suffix) {
+  if (!suffix) return "";
+  const clean = (value) => value.replace(/[.,]/g, "").toUpperCase();
+  return clean(surname).endsWith(clean(suffix)) ? "" : suffix;
+}
+
 /**
  * Builds a display name from the separate name fields the employee API
- * returns: "First Middle Last" (e.g. "Evelyn Sapuay Dela Rosa").
+ * returns: "First Middle Last Suffix" (e.g. "Evelyn Sapuay Dela Rosa Jr.").
  * Falls back to the pre-composed full_name when the parts are missing, so
  * snapshot records (e.g. the Archive page) still render a readable name.
  */
@@ -29,7 +42,9 @@ export function formatEmployeeName(employee) {
     return (employee.full_name || "").trim();
   }
 
-  return [given, middle, surname].filter(Boolean).join(" ");
+  return [given, middle, surname, suffixToAppend(surname, storedSuffix(employee))]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /**
@@ -58,7 +73,10 @@ export function formatEmployeeNameByLastName(employee) {
   if (!surname) return formatEmployeeName(employee);
 
   const rest = [given, middle].filter(Boolean).join(" ");
-  return rest ? `${surname}, ${rest}` : surname;
+  const suffix = suffixToAppend(surname, storedSuffix(employee));
+
+  if (!rest) return [surname, suffix].filter(Boolean).join(" ");
+  return `${surname}, ${[rest, suffix].filter(Boolean).join(" ")}`;
 }
 
 /**
