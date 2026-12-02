@@ -4,6 +4,7 @@ const { createLogger, formatError } = require('../utils/logger');
 const { resolveAuditActor } = require('../utils/auditActor');
 const { logEmployeeEvent, logSystemEvent } = require('../utils/auditLogger');
 const { publish } = require('../utils/realtime');
+const { rejectActiveSuspension } = require('../utils/suspensionGuard');
 const {
   LEAVE_TYPES,
   MONTHLY_ACCRUAL,
@@ -491,6 +492,7 @@ exports.updateLeaveEntitlement = async (req, res) => {
 exports.createLeaveLedgerEntry = async (req, res) => {
   const connection = await pool.getConnection();
   try {
+    if (await rejectActiveSuspension(res, req.params.id, connection)) return;
     const employee = await requireEligibleEmployee(connection, req.params.id);
     const entries = normalizeEntryLines(req.body);
 
@@ -583,6 +585,7 @@ exports.createLeaveLedgerEntry = async (req, res) => {
 exports.updateLeaveLedgerEntry = async (req, res) => {
   const connection = await pool.getConnection();
   try {
+    if (await rejectActiveSuspension(res, req.params.id, connection)) return;
     const employee = await requireEligibleEmployee(connection, req.params.id);
     const b = req.body;
     const reason = String(b.reason ?? '').trim();
@@ -793,6 +796,7 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
 exports.deleteLeaveLedgerEntry = async (req, res) => {
   const connection = await pool.getConnection();
   try {
+    if (await rejectActiveSuspension(res, req.params.id, connection)) return;
     const employee = await requireEligibleEmployee(connection, req.params.id);
     const reason = String(req.body?.reason ?? '').trim();
     if (reason.length < 5) {

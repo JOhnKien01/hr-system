@@ -23,7 +23,8 @@ import InfoRow from "../components/InfoRow";
 import EditableRow from "../components/EditableRow";
 import AutoGrowTextarea from "../components/AutoGrowTextarea";
 import ServiceRecord from "./ServiceRecord";
-import { philippineToday } from "../utils/contractExpiration";
+import usePhilippineToday from "../hooks/usePhilippineToday";
+import { isActiveSuspension } from "../utils/suspensionStatus";
 import { plantillaFromEmployee } from "../utils/employeeRecord";
 import LeaveRecordsTab from "../components/LeaveRecordsTab";
 import Promote from "../components/Promote";
@@ -236,6 +237,11 @@ const [promoting, setPromoting] = useState(false);
   const [historicalLoaded, setHistoricalLoaded] = useState(false);
 
   const [suspensionHistory, setSuspensionHistory] = useState([]);
+  const todayKey = usePhilippineToday();
+  const activeSuspension = (suspensionHistory || []).find(
+    (row) => row.suspension_id && isActiveSuspension(row, todayKey),
+  ) || null;
+  const suspensionRestrictionActive = Boolean(activeSuspension);
 
   const [loading, setLoading] = useState(true);
 
@@ -250,6 +256,19 @@ const [promoting, setPromoting] = useState(false);
     [exportTarget, serviceRecords],
   );
   const [openAddServiceRecord, setOpenAddServiceRecord] = useState(false);
+
+  useEffect(() => {
+    if (!suspensionRestrictionActive) return;
+    // Close any restricted flow that was opened before another session added a suspension.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCertificateValues(null);
+    setShowPromoteForm(false);
+    setShowPromoteConfirm(false);
+    setPendingPromotionData(null);
+    setShowDeleteConfirm(false);
+    setShowArchiveConfirm(false);
+    setArchiveError(null);
+  }, [suspensionRestrictionActive]);
 
   const handleAddServiceRecord = () => {
     setActiveTab("history");
@@ -424,6 +443,9 @@ const [promoting, setPromoting] = useState(false);
       } catch {
         if (isStale()) return;
         historyRows = normalizeSuspensionHistory(data.suspension);
+        showError("Could not load suspension records. Please try again.", {
+          key: "suspension-history",
+        });
       }
       if (isStale()) return;
       setSuspensionHistory(historyRows);
@@ -515,9 +537,20 @@ const [promoting, setPromoting] = useState(false);
   // it is still the newest detail response.
   const refreshEmployeeDetail = useCallback(async () => {
     const seq = ++detailSeqRef.current;
-    const data = await getEmployeeById(id);
+    const [data, suspensionRows] = await Promise.all([
+      getEmployeeById(id),
+      getSuspensions(id).catch(() => {
+        showError("Could not refresh suspension records. Please try again.", {
+          key: "suspension-history",
+        });
+        return null;
+      }),
+    ]);
     if (seq !== detailSeqRef.current) return null;
     applyEmployeeDetail(data);
+    if (Array.isArray(suspensionRows)) {
+      setSuspensionHistory(suspensionRows.filter(Boolean));
+    }
     return data;
   }, [id, applyEmployeeDetail]);
 
@@ -776,6 +809,18 @@ const [promoting, setPromoting] = useState(false);
     setPendingBoxEdit(null);
   }, [id]);
 
+  useEffect(() => {
+    if (!suspensionRestrictionActive) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- close write flows when suspension becomes active
+    setEditingBox(null);
+    setPersonalDraft(null);
+    setPersonalErrors({});
+    setContactDraft(null);
+    setContactErrors({});
+    setShowBoxDiscardDialog(false);
+    setPendingBoxEdit(null);
+  }, [suspensionRestrictionActive]);
+
   const isBoxEditing = (box) => editingBox === box;
 
   const hasUnsavedBoxChanges = () => {
@@ -847,6 +892,7 @@ const [promoting, setPromoting] = useState(false);
   };
 
   const handleBoxEdit = (box) => {
+    if (suspensionRestrictionActive) return;
     const historical = !!(
       employeeData?.archived_at ||
       employeeData?.trashed_at ||
@@ -902,7 +948,7 @@ const [promoting, setPromoting] = useState(false);
   };
 
   const handleBoxSave = async (box) => {
-    if (savingBox) return;
+    if (savingBox || suspensionRestrictionActive) return;
     if (box === "personal" && personalDraft) {
       // Same rule as before (first + last name required), now surfaced under
       // the offending inputs instead of only in a toast.
@@ -1047,10 +1093,12 @@ const [promoting, setPromoting] = useState(false);
   // =========================================================
 
   const handleDelete = () => {
+    if (suspensionRestrictionActive) return;
     setShowDeleteConfirm(true);
   };
 
   const confirmDelete = async () => {
+    if (suspensionRestrictionActive) return;
     setDeletingEmployee(true);
 
     try {
@@ -1075,11 +1123,13 @@ const [promoting, setPromoting] = useState(false);
   };
 
   const handleArchive = () => {
+    if (suspensionRestrictionActive) return;
     setArchiveError(null);
     setShowArchiveConfirm(true);
   };
 
   const confirmArchive = async () => {
+    if (suspensionRestrictionActive) return;
     // Ignore extra clicks while the request is in flight.
     if (deletingEmployee) return;
     setDeletingEmployee(true);
@@ -1110,12 +1160,14 @@ const [promoting, setPromoting] = useState(false);
   // =========================================================
 
   const handlePromotion = (promotionData) => {
+    if (suspensionRestrictionActive) return;
     setPendingPromotionData(promotionData);
     setPromotionError(null);
     setShowPromoteConfirm(true);
   };
 
   const confirmPromotion = async () => {
+    if (suspensionRestrictionActive) return;
     setPromoting(true);
     setPromotionError(null);
     try {
@@ -1522,6 +1574,13 @@ const [promoting, setPromoting] = useState(false);
       return;
     }
 
+    if (suspensionRestrictionActive) {
+      showError("Action unavailable: This employee is currently under suspension.", {
+        key: "certificate",
+      });
+      return;
+    }
+
     // Archived and trashed records are historical and read-only, so neither
     // can generate a certificate. The header hides the button; this guard also
     // keeps the handler itself unavailable.
@@ -1658,17 +1717,6 @@ const [promoting, setPromoting] = useState(false);
     : employeeData.trashed_at || employeeData.deleted_at
       ? "trashed"
       : null;
-  const todayKey = philippineToday();
-  const activeSuspension = (suspensionHistory || []).find((row) => {
-    if (row.removed_at) return false;
-    const start = row.start_date || row.startDate;
-    const end = row.end_date || row.endDate;
-    if (!start) return false;
-    if (start > todayKey) return false;
-    if (end && end < todayKey) return false;
-    return true;
-  }) || null;
-
   const isHistorical = Boolean(historicalState);
   const historicalBackTo =
     historicalState === "trashed" ? "/trash-bin" : historicalState === "archived" ? "/archive" : listReturnTo;
@@ -1730,9 +1778,11 @@ const [promoting, setPromoting] = useState(false);
             setShowSuspensionForm(true);
           }}
           hasActiveSuspension={Boolean(activeSuspension)}
+          suspensionActive={suspensionRestrictionActive}
           onRemoveSuspension={() => setShowRemoveSuspensionForm(true)}
           underSuspension={Boolean(activeSuspension)}
           onStepIncrement={() => {
+            if (suspensionRestrictionActive) return;
             setPromotionMode("same-position");
             setShowPromoteForm(true);
           }}
@@ -1786,24 +1836,44 @@ const [promoting, setPromoting] = useState(false);
                       >
                         Cancel
                       </button>
-<button
-                        type="button"
-                        className="box-save-btn"
-                        onClick={() => handleBoxSave("personal")}
-                        disabled={savingBox}
-                      >
-                        {savingBox ? "Saving…" : "Save Changes"}
-                      </button>
+<span
+  className={suspensionRestrictionActive ? "suspension-disabled-action-wrapper" : undefined}
+  title={suspensionRestrictionActive
+    ? "Action unavailable: This employee is currently under suspension."
+    : undefined}
+>
+  <button
+    type="button"
+    className={`box-save-btn${suspensionRestrictionActive ? " suspension-action-disabled" : ""}`}
+    onClick={() => handleBoxSave("personal")}
+    disabled={savingBox || suspensionRestrictionActive}
+    title={suspensionRestrictionActive
+      ? "Action unavailable: This employee is currently under suspension."
+      : undefined}
+  >
+    {savingBox ? "Saving…" : "Save Changes"}
+  </button>
+</span>
                     </>
                   ) : (
-                    <button
-                      type="button"
-                      className="box-edit-btn"
-                      onClick={() => handleBoxEdit("personal")}
-                      disabled={savingBox}
+                    <span
+                      className={suspensionRestrictionActive ? "suspension-disabled-action-wrapper" : undefined}
+                      title={suspensionRestrictionActive
+                        ? "Action unavailable: This employee is currently under suspension."
+                        : undefined}
                     >
-                      <Pencil size={13} strokeWidth={2.2} /> Edit
-                    </button>
+                      <button
+                        type="button"
+                        className={`box-edit-btn${suspensionRestrictionActive ? " suspension-action-disabled" : ""}`}
+                        onClick={() => handleBoxEdit("personal")}
+                        disabled={savingBox || suspensionRestrictionActive}
+                        title={suspensionRestrictionActive
+                          ? "Action unavailable: This employee is currently under suspension."
+                          : undefined}
+                      >
+                        <Pencil size={13} strokeWidth={2.2} /> Edit
+                      </button>
+                    </span>
                   )
                 )
               }
@@ -2056,24 +2126,44 @@ const [promoting, setPromoting] = useState(false);
                       >
                         Cancel
                       </button>
-<button
-                        type="button"
-                        className="box-save-btn"
-                        onClick={() => handleBoxSave("contact")}
-                        disabled={savingBox}
-                      >
-                        {savingBox ? "Saving…" : "Save Changes"}
-                      </button>
+<span
+  className={suspensionRestrictionActive ? "suspension-disabled-action-wrapper" : undefined}
+  title={suspensionRestrictionActive
+    ? "Action unavailable: This employee is currently under suspension."
+    : undefined}
+>
+  <button
+    type="button"
+    className={`box-save-btn${suspensionRestrictionActive ? " suspension-action-disabled" : ""}`}
+    onClick={() => handleBoxSave("contact")}
+    disabled={savingBox || suspensionRestrictionActive}
+    title={suspensionRestrictionActive
+      ? "Action unavailable: This employee is currently under suspension."
+      : undefined}
+  >
+    {savingBox ? "Saving…" : "Save Changes"}
+  </button>
+</span>
                     </>
                   ) : (
-                    <button
-                      type="button"
-                      className="box-edit-btn"
-                      onClick={() => handleBoxEdit("contact")}
-                      disabled={savingBox}
+                    <span
+                      className={suspensionRestrictionActive ? "suspension-disabled-action-wrapper" : undefined}
+                      title={suspensionRestrictionActive
+                        ? "Action unavailable: This employee is currently under suspension."
+                        : undefined}
                     >
-                      <Pencil size={13} strokeWidth={2.2} /> Edit
-                    </button>
+                      <button
+                        type="button"
+                        className={`box-edit-btn${suspensionRestrictionActive ? " suspension-action-disabled" : ""}`}
+                        onClick={() => handleBoxEdit("contact")}
+                        disabled={savingBox || suspensionRestrictionActive}
+                        title={suspensionRestrictionActive
+                          ? "Action unavailable: This employee is currently under suspension."
+                          : undefined}
+                      >
+                        <Pencil size={13} strokeWidth={2.2} /> Edit
+                      </button>
+                    </span>
                   )
                 )
               }
@@ -2132,11 +2222,16 @@ const [promoting, setPromoting] = useState(false);
             readOnly={isHistorical}
             openAdd={openAddServiceRecord}
             onAddOpened={() => setOpenAddServiceRecord(false)}
+            suspensionRestricted={suspensionRestrictionActive}
           />
         )}
 
         {activeTab === "leave" && (
-          <LeaveRecordsTab employeeId={id} readOnly={isHistorical} />
+          <LeaveRecordsTab
+            employeeId={id}
+            readOnly={isHistorical}
+            suspensionRestricted={suspensionRestrictionActive}
+          />
         )}
 
         {activeTab === "certificates" && (
@@ -2155,7 +2250,7 @@ const [promoting, setPromoting] = useState(false);
       ===================================================== */}
 
       <ConfirmDialog
-        open={showDeleteConfirm}
+        open={showDeleteConfirm && !suspensionRestrictionActive}
         title="Move this employee to Trash?"
         subject={employee.fullName}
         message={`${employee.fullName || "This employee record"} will be moved to the Trash Bin. The record and its related data will be excluded from all active lists, but you can restore it — or delete it permanently — from there.`}
@@ -2175,7 +2270,7 @@ const [promoting, setPromoting] = useState(false);
       ===================================================== */}
 
       <ConfirmDialog
-        open={showArchiveConfirm}
+        open={showArchiveConfirm && !suspensionRestrictionActive}
         title={archiveError ? "Failed to archive employee" : "Archive this employee?"}
         subject={employee.fullName}
         message={
@@ -2237,7 +2332,7 @@ const [promoting, setPromoting] = useState(false);
           PROMOTION FORM
       ===================================================== */}
 
-      {showPromoteForm && (
+      {showPromoteForm && !suspensionRestrictionActive && (
         <Promote
           employee={employee}
           currentSalary={promotionBaseline?.salary}
@@ -2271,7 +2366,7 @@ const [promoting, setPromoting] = useState(false);
       )}
 
 
-      {certificateValues && (
+      {certificateValues && !suspensionRestrictionActive && (
         <CertificateModal
           employeeId={id}
           initialValues={certificateValues}
@@ -2312,7 +2407,7 @@ const [promoting, setPromoting] = useState(false);
       ===================================================== */}
 
       <ConfirmDialog
-        open={showPromoteConfirm}
+        open={showPromoteConfirm && !suspensionRestrictionActive}
         title={
           promotionError
             ? pendingPromotionData?.isSamePosition

@@ -70,6 +70,10 @@ export function getSuspensionStatus(row, todayKey = philippineToday()) {
   return SUSPENSION_STATUS.SERVED;
 }
 
+export function isActiveSuspension(row, todayKey = philippineToday()) {
+  return getSuspensionStatus(row, todayKey) === SUSPENSION_STATUS.ACTIVE;
+}
+
 // Suspension duration: complete calendar months from start to end, plus the
 // remaining elapsed days after the last full month. Month arithmetic uses UTC
 // date parts so Philippine date strings ("YYYY-MM-DD") never shift.

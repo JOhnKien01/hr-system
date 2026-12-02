@@ -1,7 +1,5 @@
-// Write guard: no manual Service Record entry while an employee is suspended.
-// Uses the same "currently suspended" rule as the Employees filter: a
-// suspension-ish current status, or a dated suspension covering today.
-// Suspension-owned mirrors are a separate path and must still be written.
+// Employee-initiated Service Record writes use the active suspension guard;
+// suspension-owned mirrors remain available.
 //
 // Run with:  ENV_FILE=.env.test node tests/serviceRecordSuspensionGuard.test.js
 require('dotenv').config({ path: process.env.ENV_FILE || '.env.local' });
@@ -106,7 +104,7 @@ async function test(name, fn) {
     });
 
     let activeSuspensionId = null;
-    await test('blocks previous entries and promotions while a dated suspension covers today', async () => {
+    await test('blocks promotion and historical entries while a dated suspension covers today', async () => {
       const [row] = await addSuspension(today.yesterday, today.tomorrow);
       activeSuspensionId = row.insertId;
       const before = await countRecords();
@@ -114,6 +112,7 @@ async function test(name, fn) {
       const previous = await call(addPreviousServiceRecord, personnelId, previousBody());
       assert.strictEqual(previous.statusCode, 409, `got ${previous.statusCode}: ${JSON.stringify(previous.body)}`);
       assert.match(previous.body.error, /under suspension/i);
+      assert.strictEqual(await countRecords(), before, 'no historical Service Record was written');
 
       const promote = await call(appendServiceRecord, personnelId, {
         dateFrom: today.iso,
@@ -134,13 +133,13 @@ async function test(name, fn) {
       await removeExtraRecords();
     });
 
-    await test('blocks entries when the current status name itself says suspended', async () => {
+    await test('allows entries when status text says suspended but no suspension record is active', async () => {
       await pool.query('UPDATE service_record SET employment_status_id = ? WHERE service_record_id = ?', [statusId, baselineId]);
       const before = await countRecords();
       const res = await call(addPreviousServiceRecord, personnelId, previousBody());
-      assert.strictEqual(res.statusCode, 409, `got ${res.statusCode}: ${JSON.stringify(res.body)}`);
-      assert.match(res.body.error, /under suspension/i);
-      assert.strictEqual(await countRecords(), before);
+      assert.strictEqual(res.statusCode, 201, `got ${res.statusCode}: ${JSON.stringify(res.body)}`);
+      assert.strictEqual(await countRecords(), before + 1);
+      await removeExtraRecords();
       await pool.query('UPDATE service_record SET employment_status_id = NULL WHERE service_record_id = ?', [baselineId]);
     });
 

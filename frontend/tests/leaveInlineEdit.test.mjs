@@ -300,7 +300,7 @@ test("a saved row can be deleted with a required reason", () => {
   assert.match(table, /const openDelete = \(record\) =>/);
   assert.match(
     table,
-    /disabled=\{readOnly \|\| Boolean\(editingId\) \|\| Boolean\(newDraft\)\}/
+    /disabled=\{writeRestricted \|\| Boolean\(editingId\) \|\| Boolean\(newDraft\)\}/
   );
 
   // The reason is required here too; the server re-checks it.
