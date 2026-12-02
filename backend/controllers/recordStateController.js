@@ -19,7 +19,7 @@ const employeeSelect = `
     p.civil_status AS civil_status_code, p.citizenship AS citizenship_code,
     p.tin_number AS tin, p.employment_type,
     p.deleted_at, p.archived_at, p.trashed_at,
-    CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+    CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
     oe.official_employment_id, oe.step,
     pl.plantilla_id, pl.item_number, pl.plantilla_year, pl.salary_grade,
     pos.position_id, pos.position_code, pos.position_title,
@@ -37,7 +37,7 @@ const employeeSelect = `
         AND occ.deleted_at IS NULL AND occ.archived_at IS NULL AND occ.trashed_at IS NULL
     ) AS plantilla_occupant_count,
     (
-      SELECT CONCAT_WS(' ', occ.first_name, NULLIF(occ.middle_name, ''), occ.last_name)
+      SELECT CONCAT_WS(' ', occ.first_name, NULLIF(occ.middle_name, ''), occ.last_name, NULLIF(occ.suffix_name, ''))
       FROM official_employment occ_oe
       JOIN personnel occ ON occ.personnel_id = occ_oe.personnel_id
       WHERE occ_oe.plantilla_id = pl.plantilla_id
@@ -61,9 +61,9 @@ const employeeSelect = `
 // search box and column sort have to run in the database — filtering or
 // ordering only the rows already downloaded silently ignores later pages.
 const STATE_NAME_SQL =
-  "CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name)";
+  "CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, ''))";
 const STATE_LISTED_NAME_SQL =
-  "CONCAT_WS(', ', p.last_name, CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, '')))";
+  "CONCAT_WS(', ', p.last_name, CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), NULLIF(p.suffix_name, '')))";
 const STATE_ITEM_NUMBER_SQL =
   "CONCAT_WS('-', pos.position_code, pl.item_number, pl.plantilla_year)";
 
@@ -332,7 +332,7 @@ exports.getEmployeeHistoricalRecord = async (req, res) => {
 
     const [rows] = await pool.query(
       `SELECT p.personnel_id,
-         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
          p.employment_type, p.archived_at, p.trashed_at, p.deleted_at,
          oe.official_employment_id, oe.plantilla_id, oe.step,
          pl.item_number, pl.plantilla_year, pl.salary_grade,
@@ -403,7 +403,7 @@ exports.getEmployeeHistoricalRecord = async (req, res) => {
       if (plantillaExists) {
         const [occupants] = await pool.query(
           `SELECT occ.personnel_id,
-             CONCAT_WS(' ', occ.first_name, NULLIF(occ.middle_name, ''), occ.last_name) AS full_name
+             CONCAT_WS(' ', occ.first_name, NULLIF(occ.middle_name, ''), occ.last_name, NULLIF(occ.suffix_name, '')) AS full_name
            FROM official_employment occ_oe
            JOIN personnel occ ON occ.personnel_id = occ_oe.personnel_id
            WHERE occ_oe.plantilla_id = ?
@@ -622,11 +622,11 @@ exports.archiveEmployee = async (req, res) => {
     }
 
     const [rows] = await pool.query(
-      'SELECT first_name, middle_name, last_name FROM personnel WHERE personnel_id = ?',
+      'SELECT first_name, middle_name, last_name, suffix_name FROM personnel WHERE personnel_id = ?',
       [req.params.id]
     );
     const row = rows[0];
-    const employeeName = row ? shortName(`${row.first_name} ${row.last_name}`) : `Employee #${req.params.id}`;
+    const employeeName = row ? shortName([row.first_name, row.last_name, row.suffix_name].filter(Boolean).join(' ')) : `Employee #${req.params.id}`;
 
     publish('employee.updated', { id: req.params.id });
     log.info('archive_employee_ok', { employeeId: req.params.id });
@@ -661,7 +661,7 @@ exports.restoreEmployee = async (req, res) => {
     // transaction that does the restore.
     const [rows] = await connection.query(
       `SELECT p.personnel_id, p.employment_type,
-         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
          oe.plantilla_id, pl.item_number, pl.plantilla_year,
          pos.position_code, pos.position_title
        FROM personnel p
@@ -830,7 +830,7 @@ exports.restoreTrashBulk = async (req, res) => {
 
     const placeholders = ids.map(() => '?').join(',');
     const [victims] = await connection.query(
-      `SELECT personnel_id, CONCAT(first_name, ' ', last_name) AS full_name
+      `SELECT personnel_id, CONCAT_WS(' ', first_name, NULLIF(last_name, ''), NULLIF(suffix_name, '')) AS full_name
        FROM personnel
        WHERE personnel_id IN (${placeholders})
          AND ${TRASHED_WHERE}`,
@@ -901,7 +901,7 @@ exports.restoreArchivedBulk = async (req, res) => {
 
     const placeholders = ids.map(() => '?').join(',');
     const [victims] = await connection.query(
-      `SELECT personnel_id, CONCAT(first_name, ' ', last_name) AS full_name
+      `SELECT personnel_id, CONCAT_WS(' ', first_name, NULLIF(last_name, ''), NULLIF(suffix_name, '')) AS full_name
        FROM personnel
        WHERE personnel_id IN (${placeholders})
          AND archived_at IS NOT NULL
@@ -980,11 +980,13 @@ exports.trashEmployee = async (req, res) => {
     }
 
     const [rows] = await pool.query(
-      'SELECT first_name, last_name FROM personnel WHERE personnel_id = ?',
+      'SELECT first_name, last_name, suffix_name FROM personnel WHERE personnel_id = ?',
       [req.params.id]
     );
     const row = rows[0];
-    const employeeName = row ? shortName(`${row.first_name} ${row.last_name}`) : `Employee #${req.params.id}`;
+    const employeeName = row
+      ? shortName([row.first_name, row.last_name, row.suffix_name].filter(Boolean).join(' '))
+      : `Employee #${req.params.id}`;
 
     publish('employee.deleted', { id: req.params.id });
     log.info('trash_employee_ok', { employeeId: req.params.id });
@@ -1083,7 +1085,7 @@ exports.purgeTrashSelected = async (req, res) => {
 
     const placeholders = ids.map(() => '?').join(',');
     const [victims] = await connection.query(
-      `SELECT personnel_id, CONCAT(first_name, ' ', last_name) AS full_name
+      `SELECT personnel_id, CONCAT_WS(' ', first_name, NULLIF(last_name, ''), NULLIF(suffix_name, '')) AS full_name
        FROM personnel
        WHERE personnel_id IN (${placeholders}) AND ${TRASHED_WHERE}
        FOR UPDATE`,
@@ -1197,7 +1199,7 @@ exports.purgeEmployee = async (req, res) => {
 
     // Only a trashed employee can be purged — never an active/archived one.
     const [rows] = await connection.query(
-      `SELECT first_name, last_name FROM personnel
+      `SELECT first_name, last_name, suffix_name FROM personnel
        WHERE personnel_id = ? AND ${TRASHED_WHERE}`,
       [employeeId]
     );
@@ -1206,7 +1208,9 @@ exports.purgeEmployee = async (req, res) => {
       return res.status(404).json({ error: 'Trashed employee not found' });
     }
     const row = rows[0];
-    const employeeName = shortName(`${row.first_name} ${row.last_name}`);
+    const employeeName = shortName(
+      [row.first_name, row.last_name, row.suffix_name].filter(Boolean).join(' ')
+    );
 
     await purgeOneEmployee(connection, employeeId);
 
@@ -1289,7 +1293,7 @@ exports.previewTrashCleanup = async (req, res) => {
     );
 
     const [samples] = await pool.query(
-      `SELECT CONCAT(first_name, ' ', last_name) AS full_name
+      `SELECT CONCAT_WS(' ', first_name, NULLIF(last_name, ''), NULLIF(suffix_name, '')) AS full_name
        FROM personnel
        WHERE ${TRASHED_WHERE} AND ${filter.where}
        ORDER BY COALESCE(trashed_at, deleted_at) ASC
@@ -1324,7 +1328,7 @@ exports.purgeTrash = async (req, res) => {
     // Snapshot the victims first (for the audit trail), inside the same
     // transaction that deletes them.
     const [victims] = await connection.query(
-      `SELECT personnel_id, CONCAT(first_name, ' ', last_name) AS full_name
+      `SELECT personnel_id, CONCAT_WS(' ', first_name, NULLIF(last_name, ''), NULLIF(suffix_name, '')) AS full_name
        FROM personnel
        WHERE ${TRASHED_WHERE} AND ${filter.where}`,
       filter.params

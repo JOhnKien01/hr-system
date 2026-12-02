@@ -1,5 +1,6 @@
 ﻿import { exportTemplatePDF } from "./exportTemplatePDF.js";
 import { formatDisplayDate } from "./date.js";
+import { formatEmployeeName } from "./display.js";
 import { formatLongDate } from "./retirement.js";
 import {
   POSITION_LEVELS,
@@ -298,7 +299,7 @@ const positionLevelName = (item) =>
 
 const employeeName = (employee) =>
   employee.full_name ||
-  [employee.first_name, employee.last_name].filter(Boolean).join(" ") ||
+  formatEmployeeName(employee) ||
   "—";
 
 const contractType = (employee) =>

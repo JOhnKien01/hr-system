@@ -25,7 +25,7 @@ const connection = {
   },
   async query(sql, values = []) {
     connectionCalls.push(['query', sql, values]);
-    if (sql.includes('SELECT personnel_id, CONCAT(first_name')) {
+    if (sql.includes('SELECT personnel_id, CONCAT_WS(')) {
       return [queryRows, []];
     }
     if (sql.includes('SELECT contract_information_id FROM contract_employment')) {

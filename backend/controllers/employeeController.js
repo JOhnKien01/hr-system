@@ -92,7 +92,7 @@ async function findDuplicateTin(connection, tin, excludePersonnelId = null) {
     params.push(excludePersonnelId);
   }
   const [rows] = await connection.query(
-    `SELECT personnel_id, first_name, middle_name, last_name
+    `SELECT personnel_id, first_name, middle_name, last_name, suffix_name
      FROM personnel
      WHERE deleted_at IS NULL AND archived_at IS NULL AND trashed_at IS NULL
        AND REPLACE(REPLACE(REPLACE(COALESCE(tin_number, ''), '-', ''), ' ', ''), ',', '') = ?${excludeClause}
@@ -101,7 +101,7 @@ async function findDuplicateTin(connection, tin, excludePersonnelId = null) {
   );
   if (!rows.length) return null;
   const row = rows[0];
-  const fullName = [row.first_name, row.middle_name, row.last_name].filter(Boolean).join(' ');
+  const fullName = [row.first_name, row.middle_name, row.last_name, row.suffix_name].filter(Boolean).join(' ');
   return fullName || true;
 }
 
@@ -333,16 +333,28 @@ function deriveCurrentStep(recordRows, baselineDateFrom) {
   return applicable[applicable.length - 1].step;
 }
 
+// The single maiden name is derived from the three structured parts. It is not
+// stored twice: there is no personnel.maiden_name column any more.
+const MAIDEN_FULL_NAME_SQL = `CONCAT_WS(' ', NULLIF(p.maiden_first_name, ''), NULLIF(p.maiden_middle_name, ''), NULLIF(p.maiden_last_name, '')) AS maiden_name`;
+
+// JS twin of MAIDEN_FULL_NAME_SQL, for rows already fetched (audit compare).
+function maidenNameOf(row) {
+  return [row.maiden_first_name, row.maiden_middle_name, row.maiden_last_name]
+    .filter((part) => part && String(part).trim())
+    .join(' ') || null;
+}
+
 // Shared SELECT that joins a personnel row with employment, plantilla,
 // latest service record, eligibility, and contact details.
 const employeeQuery = `
   SELECT p.personnel_id AS employee_id,
-    p.first_name, p.middle_name, p.maiden_name, p.last_name, p.sex, p.date_of_birth,
+    p.first_name, p.middle_name, p.last_name, p.suffix_name, p.sex, p.date_of_birth,
     p.birthplace, p.maiden_last_name, p.maiden_first_name, p.maiden_middle_name,
     p.civil_status AS civil_status_code, p.citizenship AS citizenship_code,
     p.tin_number AS tin, p.employment_type,
     p.archived_at, p.trashed_at, p.deleted_at,
-    CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+    CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
+    ${MAIDEN_FULL_NAME_SQL},
     oe.official_employment_id,
     ${derivedStepSql},
     pl.plantilla_id, pl.item_number, pl.plantilla_year, pl.salary_grade,
@@ -449,8 +461,8 @@ function employeeSearchClause(rawQuery) {
   const escaped = term.slice(0, 100).replace(/[\\%_]/g, (match) => `\\${match}`);
   const like = `%${escaped}%`;
 
-  const fullName = "CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name)";
-  const listedName = "CONCAT_WS(', ', p.last_name, CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, '')))";
+  const fullName = "CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, ''))";
+  const listedName = "CONCAT_WS(', ', p.last_name, CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), NULLIF(p.suffix_name, '')))";
   const itemNumber = `CONCAT_WS('-', '${PLANTILLA_OFFICE_CODE}', pos.position_code, pl.item_number, pl.plantilla_year)`;
 
   return {
@@ -824,10 +836,11 @@ exports.getAllEmployees = async (req, res) => {
 // contract_information row only anchors contract_information_id / position.
 const contractQuery = `
   SELECT p.personnel_id AS employee_id,
-    p.first_name, p.middle_name, p.last_name,
-    CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
-    p.sex, p.date_of_birth, p.birthplace, p.civil_status, p.maiden_name, p.citizenship,
+    p.first_name, p.middle_name, p.last_name, p.suffix_name,
+    CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
+    p.sex, p.date_of_birth, p.birthplace, p.civil_status, p.citizenship,
     p.maiden_last_name, p.maiden_first_name, p.maiden_middle_name,
+    ${MAIDEN_FULL_NAME_SQL},
     p.tin_number AS tin_id, p.deleted_at, p.archived_at, p.trashed_at,
     ci.email_address AS email, ci.mobile_number AS contact_number,
     ci.address AS residential_address,
@@ -931,10 +944,10 @@ const CONTRACT_PERSONNEL_FIELDS = [
   { key: 'first_name', column: 'first_name', normalize: (v) => v || null },
   { key: 'middle_name', column: 'middle_name', normalize: (v) => v || null },
   { key: 'last_name', column: 'last_name', normalize: (v) => v || null },
+  { key: 'suffix_name', column: 'suffix_name', normalize: (v) => v || null },
   { key: 'sex', column: 'sex', normalize: (v) => v || null },
   { key: 'date_of_birth', column: 'date_of_birth', normalize: nullableDate },
   { key: 'civil_status', column: 'civil_status', normalize: (v) => v || null },
-  { key: 'maiden_name', column: 'maiden_name', normalize: (v) => v || null },
   { key: 'maiden_first_name', column: 'maiden_first_name', normalize: (v) => v || null },
   { key: 'maiden_middle_name', column: 'maiden_middle_name', normalize: (v) => v || null },
   { key: 'maiden_last_name', column: 'maiden_last_name', normalize: (v) => v || null },
@@ -1018,7 +1031,7 @@ exports.updateContractEmployee = async (req, res) => {
     await connection.beginTransaction();
 
     const [beforeRows] = await connection.query(
-      'SELECT first_name, middle_name, last_name FROM personnel WHERE personnel_id = ? AND employment_type = \'Contract\'',
+      'SELECT first_name, middle_name, last_name, suffix_name FROM personnel WHERE personnel_id = ? AND employment_type = \'Contract\'',
       [req.params.id]
     );
     if (!beforeRows.length) {
@@ -1167,7 +1180,7 @@ exports.updateContractEmployee = async (req, res) => {
     res.json({ message: 'Contract employee updated successfully' });
 
     const before = beforeRows[0];
-    const employeeName = [before.first_name, before.middle_name, before.last_name].filter(Boolean).join(' ');
+    const employeeName = [before.first_name, before.middle_name, before.last_name, before.suffix_name].filter(Boolean).join(' ');
     logEmployeeEvent({
       personnelId: req.params.id,
       employeeName,
@@ -1295,7 +1308,7 @@ exports.updateContractDecision = async (req, res) => {
     // never interleave and record a renewal twice. The current contract period
     // is the LATEST contract_service_record row.
     const [[person]] = await connection.query(
-      `SELECT CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name
+      `SELECT CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name
        FROM personnel p
        WHERE p.personnel_id = ? AND p.employment_type = 'Contract'`,
       [req.params.id]
@@ -1813,14 +1826,11 @@ async function createOneEmployee(connection, b) {
   // 1) Base personnel row.
   const [personnel] = await connection.query(
     `INSERT INTO personnel
-     (first_name, middle_name, last_name, sex, date_of_birth, civil_status, citizenship, tin_number, employment_type,
-      maiden_name, maiden_last_name, maiden_first_name, maiden_middle_name, birthplace)
+     (first_name, middle_name, last_name, suffix_name, sex, date_of_birth, civil_status, citizenship, tin_number, employment_type,
+      maiden_last_name, maiden_first_name, maiden_middle_name, birthplace)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [b.firstName, b.middleName || null, b.lastName, b.sex, nullableDate(b.dateOfBirth),
+    [b.firstName, b.middleName || null, b.lastName, b.suffixName || null, b.sex, nullableDate(b.dateOfBirth),
      b.civilStatus || null, b.citizenship || null, normalizeTin(b.tinNumber || b.tin) || null, b.employmentType || 'Official',
-     (b.maidenLastName || b.maidenFirstName || b.maidenMiddleName)
-       ? [b.maidenFirstName, b.maidenMiddleName, b.maidenLastName].filter(Boolean).join(' ') || null
-       : null,
      b.maidenLastName || null, b.maidenFirstName || null, b.maidenMiddleName || null,
      b.birthplace || null]
   );
@@ -1916,6 +1926,7 @@ exports.createEmployee = async (req, res) => {
     if (b.first_name && !b.firstName) b.firstName = b.first_name;
     if (b.middle_name && !b.middleName) b.middleName = b.middle_name;
     if (b.last_name && !b.lastName) b.lastName = b.last_name;
+    if (b.suffix_name && !b.suffixName) b.suffixName = b.suffix_name;
     if (b.date_of_birth && !b.dateOfBirth) b.dateOfBirth = b.date_of_birth;
     if (b.civil_status && !b.civilStatus) b.civilStatus = b.civil_status;
     if (b.tin_id && !b.tinNumber && !b.tin) b.tinNumber = b.tin_id;
@@ -1952,7 +1963,7 @@ exports.createEmployee = async (req, res) => {
     // Audit trail (fire-and-forget): recorded AFTER the response is sent so a
     // slow/failed audit insert never delays or breaks the create itself.
     const actor = resolveAuditActor(req.user);
-    const employeeName = [b.firstName, b.lastName].filter(Boolean).join(' ');
+    const employeeName = [b.firstName, b.lastName, b.suffixName].filter(Boolean).join(' ');
     logEmployeeEvent({
       personnelId,
       employeeName,
@@ -2162,7 +2173,7 @@ exports.deleteEmployee = async (req, res) => {
     res.json({ message: 'Employee deleted successfully' });
 
     const [rows] = await pool.query(
-      'SELECT first_name, last_name FROM personnel WHERE personnel_id = ?',
+      'SELECT first_name, last_name, suffix_name FROM personnel WHERE personnel_id = ?',
       [req.params.id]
     );
     const row = rows[0];
@@ -2170,7 +2181,9 @@ exports.deleteEmployee = async (req, res) => {
       personnelId: req.params.id,
       action: 'removed employee record',
       category: MODULES.employee,
-      oldValue: row ? `${row.first_name} ${row.last_name}` : `Employee #${req.params.id}`,
+      oldValue: row
+        ? [row.first_name, row.last_name, row.suffix_name].filter(Boolean).join(' ')
+        : `Employee #${req.params.id}`,
       actor: resolveAuditActor(req.user),
     });
   } catch (err) {
@@ -2225,22 +2238,19 @@ exports.updateEmployee = async (req, res) => {
     // Snapshot the employee's name + current values BEFORE the update so the
     // audit entry can show who was changed and which fields moved.
     const [beforeRows] = await connection.query(
-      'SELECT first_name, middle_name, maiden_name, last_name, sex, date_of_birth, civil_status, citizenship, tin_number FROM personnel WHERE personnel_id = ?',
+      'SELECT first_name, middle_name, last_name, suffix_name, maiden_first_name, maiden_middle_name, maiden_last_name, sex, date_of_birth, civil_status, citizenship, tin_number FROM personnel WHERE personnel_id = ?',
       [req.params.id]
     );
     const before = beforeRows[0];
 
     // 1) Update basic personnel fields.
     const [result] = await connection.query(`UPDATE personnel SET
-        first_name = ?, middle_name = ?, maiden_name = ?, last_name = ?, sex = ?, date_of_birth = ?,
+        first_name = ?, middle_name = ?, last_name = ?, suffix_name = ?, sex = ?, date_of_birth = ?,
         civil_status = ?, citizenship = ?, tin_number = ?,
         maiden_first_name = ?, maiden_middle_name = ?, maiden_last_name = ?, birthplace = ?
        WHERE personnel_id = ?`,
       [b.first_name, b.middle_name || null,
-       ((b.maiden_first_name || b.maiden_middle_name || b.maiden_last_name)
-         ? [b.maiden_first_name, b.maiden_middle_name, b.maiden_last_name].filter(Boolean).join(" ")
-         : (b.maiden_name || null)),
-       b.last_name, b.sex, b.date_of_birth,
+       b.last_name, b.suffix_name || null, b.sex, b.date_of_birth,
        b.civil_status_code || null, b.citizenship_code || null, normalizeTin(b.tin) || null,
        b.maiden_first_name || null, b.maiden_middle_name || null, b.maiden_last_name || null,
        b.birthplace || null, req.params.id]);
@@ -2364,6 +2374,7 @@ exports.updateEmployee = async (req, res) => {
         middle_name: 'Middle Name',
         maiden_name: 'Maiden Name',
         last_name: 'Last Name',
+        suffix_name: 'Suffix',
         sex: 'Sex',
         date_of_birth: 'Date of Birth',
         civil_status: 'Civil Status',
@@ -2373,18 +2384,20 @@ exports.updateEmployee = async (req, res) => {
       const after = {
         first_name: b.first_name,
         middle_name: b.middle_name || null,
-        maiden_name: b.maiden_name || null,
+        maiden_name: maidenNameOf(b),
         last_name: b.last_name,
+        suffix_name: b.suffix_name || null,
         sex: b.sex,
         date_of_birth: b.date_of_birth,
         civil_status: b.civil_status_code || null,
         citizenship: b.citizenship_code || null,
         tin_number: normalizeTin(b.tin) || null,
       };
+      const beforeView = { ...before, maiden_name: maidenNameOf(before) };
       const changedFields = Object.keys(FIELD_LABELS).filter(
-        (key) => String(before[key] ?? '') !== String(after[key] ?? '')
+        (key) => String(beforeView[key] ?? '') !== String(after[key] ?? '')
       );
-      const employeeName = [before.first_name, before.middle_name, before.last_name]
+      const employeeName = [before.first_name, before.middle_name, before.last_name, before.suffix_name]
         .filter(Boolean).join(' ');
       logEmployeeEvent({
         personnelId: req.params.id,
@@ -2785,13 +2798,15 @@ exports.appendServiceRecord = async (req, res) => {
 
     // Audit trail: promotion / step increment / new service entry.
     const [empRows] = await pool.query(
-      'SELECT first_name, middle_name, last_name FROM personnel WHERE personnel_id = ?',
+      'SELECT first_name, middle_name, last_name, suffix_name FROM personnel WHERE personnel_id = ?',
       [req.params.id]
     );
     const emp = empRows[0];
     logEmployeeEvent({
       personnelId: req.params.id,
-      employeeName: emp ? `${emp.first_name} ${emp.last_name}` : `Employee #${req.params.id}`,
+      employeeName: emp
+        ? [emp.first_name, emp.last_name, emp.suffix_name].filter(Boolean).join(' ')
+        : `Employee #${req.params.id}`,
       action: b.plantillaId ? 'promotion recorded' : 'service record updated',
       category: MODULES.serviceRecord,
       newValue: `${designation || 'Position unchanged'} — effective ${dateFrom}`,
@@ -3680,7 +3695,7 @@ exports.getDashboardStats = async (req, res) => {
         FROM (
           SELECT
             p.personnel_id AS id,
-            CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
+            CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS name,
             p.sex,
             COALESCE(pos.position_title, cet.type_name, '—') AS position,
             p.date_of_birth,
@@ -3720,7 +3735,7 @@ exports.getDashboardStats = async (req, res) => {
           pr.service_record_id AS id,
           p.first_name,
           p.last_name,
-          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
+          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS name,
           p.sex,
           COALESCE(NULLIF(pr.designation, ''), pos.position_title, '—') AS position,
           DATE_FORMAT(pr.date_from, '%M %e, %Y') AS date
@@ -3745,7 +3760,7 @@ exports.getDashboardStats = async (req, res) => {
         SELECT
           p.personnel_id AS employee_id,
           p.employment_type,
-          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+          CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
           p.date_of_birth,
           COALESCE(NULLIF(MAX(sr.station_name), ''), 'Unassigned') AS place
         FROM personnel p
@@ -3828,7 +3843,7 @@ exports.getRecentPromotions = async (req, res) => {
     const [promotions] = await pool.query(`
       SELECT
         MIN(pr.service_record_id) AS id,
-        CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name,
+        CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS name,
         COALESCE(NULLIF(pr.designation, ''), pos.position_title, '—') AS position,
         DATE_FORMAT(pr.date_from, '%M %e, %Y') AS date
       FROM (${promotionSource}) pr
@@ -3882,7 +3897,7 @@ const suspensionListQuery = `
 // historical views can still load separating records.
 async function requireEmployeeRow(connection, personnelId) {
   const [rows] = await connection.query(
-    `SELECT personnel_id, first_name, middle_name, last_name,
+    `SELECT personnel_id, first_name, middle_name, last_name, suffix_name,
             archived_at, trashed_at, deleted_at
      FROM personnel WHERE personnel_id = ?`,
     [personnelId]
@@ -3928,7 +3943,7 @@ async function rejectHistoricalWrite(res, employeeId, connection = pool) {
 
 
 function suspensionEmployeeName(row) {
-  return [row.first_name, row.middle_name, row.last_name].filter(Boolean).join(' ');
+  return [row.first_name, row.middle_name, row.last_name, row.suffix_name].filter(Boolean).join(' ');
 }
 
 // =========================================================================

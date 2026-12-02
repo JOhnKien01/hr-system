@@ -38,6 +38,20 @@ test("last name format puts the surname first, keeping the middle name", () => {
   assert.equal(formatEmployeeNameByLastName(JOHN), "ASUNCION, JOHN PAUL N");
 });
 
+test("suffix_name is appended once and never doubled with a legacy surname", () => {
+  const juan = { first_name: "JUAN", last_name: "DELA CRUZ", suffix_name: "JR." };
+
+  assert.equal(formatEmployeeName(juan), "JUAN DELA CRUZ JR.");
+  assert.equal(formatEmployeeNameByLastName(juan), "DELA CRUZ, JUAN JR.");
+  // Camel-case from the create payload, and a suffix already inside last_name.
+  assert.equal(
+    formatEmployeeName({ first_name: "JUAN", last_name: "DELA CRUZ", suffixName: "III" }),
+    "JUAN DELA CRUZ III",
+  );
+  assert.equal(formatEmployeeName(MARIA), "MARIA DELA CRUZ JR.");
+  assert.equal(formatEmployeeName({ ...MARIA, suffix_name: "JR." }), "MARIA DELA CRUZ JR.");
+});
+
 test("last name format handles missing middle names and suffixes safely", () => {
   assert.equal(formatEmployeeNameByLastName(MARIA), "DELA CRUZ JR., MARIA");
   assert.equal(formatEmployeeNameByLastName({ first_name: "", last_name: "" }), "");

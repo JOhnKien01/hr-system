@@ -13,10 +13,13 @@ const NAME_FIELDS = new Set([
   "maidenFirstName",
   "maidenMiddleName",
   "maidenLastName",
+  // Optional name suffix (Jr., Sr., II, III, IV)
+  "suffixName",
   // Contract form state and profile drafts (snake_case)
   "first_name",
   "middle_name",
   "last_name",
+  "suffix_name",
   "maiden_name",
   "maiden_first_name",
   "maiden_middle_name",

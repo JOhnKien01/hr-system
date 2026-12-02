@@ -29,6 +29,7 @@ const TIN_PATTERN = /^\d{12}$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const NAME_MAX = 255;
+const SUFFIX_MAX = 50;
 const EMAIL_MAX = 254;
 const ADDRESS_MAX = 255;
 const ELIGIBILITY_MAX = 150;
@@ -237,6 +238,7 @@ exports.createEmployeeRules = [
   optionalNameRule('maidenLastName', 'Maiden last name'),
   optionalNameRule('maidenFirstName', 'Maiden first name'),
   optionalNameRule('maidenMiddleName', 'Maiden middle name'),
+  optionalTextRule('suffixName', 'Suffix', SUFFIX_MAX),
   nameRule('lastName', 'Last name'),
   optionRule('sex', 'Sex', SEX_OPTIONS),
   // Civil status is optional (the personnel column is nullable).
@@ -325,6 +327,7 @@ exports.bulkCreateEmployeesRules = [
   optionalNameRule('employees.*.maidenLastName', 'Maiden last name'),
   optionalNameRule('employees.*.maidenFirstName', 'Maiden first name'),
   optionalNameRule('employees.*.maidenMiddleName', 'Maiden middle name'),
+  optionalTextRule('employees.*.suffixName', 'Suffix', SUFFIX_MAX),
   nameRule('employees.*.lastName', 'Last name'),
   optionRule('employees.*.sex', 'Sex', SEX_OPTIONS),
   // Civil status is optional (the personnel column is nullable).
@@ -359,10 +362,10 @@ exports.updateEmployeeRules = [
   ...employeeIdParams,
   nameRule('first_name', 'First name'),
   optionalNameRule('middle_name', 'Middle name'),
-  optionalNameRule('maiden_name', 'Maiden name'),
   optionalNameRule('maiden_first_name', 'Maiden first name'),
   optionalNameRule('maiden_middle_name', 'Maiden middle name'),
   optionalNameRule('maiden_last_name', 'Maiden last name'),
+  optionalTextRule('suffix_name', 'Suffix', SUFFIX_MAX),
   nameRule('last_name', 'Last name'),
   optionRule('sex', 'Sex', SEX_OPTIONS),
   // Civil status is optional (the personnel column is nullable).
@@ -393,10 +396,10 @@ exports.updateContractEmployeeRules = [
   // key leaves the stored value untouched (legacy records stay editable).
   nameRule('first_name', 'First name', bodyHas('first_name')),
   optionalNameRule('middle_name', 'Middle name'),
-  optionalNameRule('maiden_name', 'Maiden name'),
   optionalNameRule('maiden_first_name', 'Maiden first name'),
   optionalNameRule('maiden_middle_name', 'Maiden middle name'),
   optionalNameRule('maiden_last_name', 'Maiden last name'),
+  optionalTextRule('suffix_name', 'Suffix', SUFFIX_MAX),
   nameRule('last_name', 'Last name', bodyHas('last_name')),
   optionalOptionRule('sex', 'Sex', SEX_OPTIONS),
   optionalDateOfBirthRule('date_of_birth'),

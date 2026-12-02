@@ -296,60 +296,22 @@
     font-weight: 700;
 }
 
-.manage-contract-date-wrap {
-    position: relative;
-}
-
-.manage-contract-date-wrap input {
-    width: 100%;
-    min-width: 0;
-
+/* The shared DatePicker renders a 56px field; the Manage Contract modal's
+   date fields are 34px to match the shared SelectDropdown triggers. Scoped
+   here, never on the shared component (see PROJECT_KNOWLEDGE, 2026-11-21). */
+.manage-contract-field .date-picker-field .date-picker-input {
     height: 34px;
-
-    box-sizing: border-box;
-
-    padding: 0 30px 0 9px;
-
-    border: 1px solid var(--border-color);
+    padding: 0 40px 0 9px;
     border-radius: 8px;
-
-    outline: none;
-
-    background: var(--input-bg);
-    color: var(--text-primary);
-
-    font-family: var(--font-family-base);
     font-size: 12px;
-
-    transition:
-        border-color 0.2s ease,
-        box-shadow 0.2s ease,
-        background 0.2s ease;
 }
 
-.manage-contract-date-wrap input:focus {
-    border-color: var(--primary-color);
-
-    box-shadow: 0 0 0 3px var(--focus-ring);
+.manage-contract-field .date-picker-field .date-picker-icon {
+    width: 26px;
+    height: 26px;
+    right: 5px;
 }
 
-.manage-contract-date-wrap input.invalid {
-    border-color: var(--danger-color);
-
-    background: var(--danger-bg);
-}
-
-.manage-contract-date-icon {
-    position: absolute;
-    top: 50%;
-    right: 9px;
-
-    transform: translateY(-50%);
-
-    color: var(--text-muted);
-
-    pointer-events: none;
-}
 
 /* The shared SelectDropdown ships its own label and 13px trigger; resize it
    to the modal's 34px / 12px fields so Contract Action, Employment Status and

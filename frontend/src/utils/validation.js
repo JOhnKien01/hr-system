@@ -26,6 +26,7 @@
  */
 
 import { TIN_PATTERN, TIN_MAX_DIGITS } from "./tin.js";
+import { SUFFIX_MAX } from "./personnelName.js";
 
 // ── DB-derived constants ──────────────────────────────────────────────────────
 
@@ -33,6 +34,7 @@ const FIELD_LABELS = {
   lastName: "Last name",
   firstName: "First name",
   middleName: "Middle name",
+  suffixName: "Suffix",
   maidenLastName: "Maiden last name",
   maidenFirstName: "Maiden first name",
   maidenMiddleName: "Maiden middle name",
@@ -177,6 +179,14 @@ export function validateField(name, value, ctx) {
       return "";
     }
 
+    case "suffixName": {
+      // Optional; stored in personnel.suffix_name VARCHAR(50).
+      if (!trimmed) return "";
+      if (trimmed.length > SUFFIX_MAX)
+        return `${label} must be ${SUFFIX_MAX} characters or fewer.`;
+      return "";
+    }
+
     case "tin": {
       if (!trimmed) return "";
       // Dashes/spaces are display formatting; every other character must be
@@ -258,6 +268,7 @@ const VALIDATION_ORDER = [
   "lastName",
   "firstName",
   "middleName",
+  "suffixName",
   "maidenLastName",
   "maidenFirstName",
   "maidenMiddleName",
@@ -310,6 +321,7 @@ const FIELD_ALIASES = {
   last_name: "lastName",
   first_name: "firstName",
   middle_name: "middleName",
+  suffix_name: "suffixName",
   maiden_last_name: "maidenLastName",
   maiden_first_name: "maidenFirstName",
   maiden_middle_name: "maidenMiddleName",

@@ -19,6 +19,7 @@ import {
   validateRenewal,
 } from "./contractDecision.js";
 import { getContractExpiration } from "./contractExpiration.js";
+import { formatEmployeeName } from "./display.js";
 
 // Review-table state for one selected contract.
 export const BULK_RENEWAL_STATUS = {
@@ -85,10 +86,7 @@ export function employeeNameOf(contract = {}) {
   const fullName = String(contract.full_name ?? "").trim();
   if (fullName) return fullName;
 
-  const structured = [contract.first_name, contract.middle_name, contract.last_name]
-    .map((part) => String(part ?? "").trim())
-    .filter(Boolean)
-    .join(" ");
+  const structured = formatEmployeeName(contract);
 
   return structured || (contract.employee_id ? `Employee #${contract.employee_id}` : "Employee");
 }

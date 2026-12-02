@@ -15,7 +15,7 @@ async function getContractsEndingToday(db = pool, now = new Date()) {
     `
     SELECT p.personnel_id AS employee_id,
            p.first_name, p.middle_name, p.last_name,
-           CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+           CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
            cet.type_name AS contract_type,
            cur.contract_service_record_id,
            cur.date_from AS engagement_date,

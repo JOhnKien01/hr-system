@@ -13,6 +13,7 @@
  */
 
 import { TIN_PATTERN, TIN_MAX_DIGITS } from "./tin.js";
+import { SUFFIX_MAX } from "./personnelName.js";
 
 // ── DB-/backend-derived constants ─────────────────────────────────────────────
 
@@ -23,6 +24,7 @@ const FIELD_LABELS = {
   maiden_middle_name: "Maiden middle name",
   maiden_last_name: "Maiden last name",
   last_name: "Last name",
+  suffix_name: "Suffix",
   sex: "Sex",
   civil_status: "Civil status",
   citizenship: "Citizenship",
@@ -154,6 +156,14 @@ export function validateContractField(name, value, formData = {}) {
       return "";
     }
 
+    case "suffix_name": {
+      // Optional; stored in personnel.suffix_name VARCHAR(50).
+      if (!trimmed) return "";
+      if (trimmed.length > SUFFIX_MAX)
+        return `${label} must be ${SUFFIX_MAX} characters or fewer.`;
+      return "";
+    }
+
     case "tin_id": {
       if (!trimmed) return "";
       // Dashes/spaces are display formatting; every other character must be
@@ -249,6 +259,7 @@ const VALIDATION_ORDER = [
   "maiden_middle_name",
   "maiden_last_name",
   "last_name",
+  "suffix_name",
   "sex",
   "civil_status",
   "citizenship",
@@ -304,6 +315,8 @@ const SERVER_FIELD_ALIASES = {
   maiden_last_name: "maiden_last_name",
   lastName: "last_name",
   last_name: "last_name",
+  suffixName: "suffix_name",
+  suffix_name: "suffix_name",
   sex: "sex",
   civilStatus: "civil_status",
   civil_status: "civil_status",

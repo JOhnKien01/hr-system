@@ -30,7 +30,7 @@ Legend: FK = `FOREIGN KEY`; U = `UNIQUE`. Several base tables (including `users`
 
 | Table | Responsibility | Notable structure |
 | --- | --- | --- |
-| `personnel` | One row per employee (official + contract) | Name (incl. nullable `maiden_name` + `maiden_last_name`/`maiden_first_name`/`maiden_middle_name`, added by `migrate_personnel_maiden_name.js` and `migrate_personnel_maiden_name_parts.js`), DOB, nullable `birthplace` (added by `migrate_personnel_birthplace.js`), sex, citizenship, civil status, TIN, contact; `archived_at`, `trashed_at` soft-state; `mandatory_retirement_effective_date` (indexed) |
+| `personnel` | One row per employee (official + contract) | Name (incl. nullable `suffix_name` - added by `migrate_personnel_suffix_name.js` - and nullable `maiden_last_name`/`maiden_first_name`/`maiden_middle_name`; the old single `maiden_name` column was dropped by `migrate_personnel_drop_maiden_name.js` and is now derived from those three parts in the API's employee queries), DOB, nullable `birthplace` (added by `migrate_personnel_birthplace.js`), sex, citizenship, civil status, TIN, contact; `archived_at`, `trashed_at` soft-state; `mandatory_retirement_effective_date` (indexed) |
 | `official_employment` | Plantilla employment data for official staff | FK → personnel; references plantilla |
 | `contract_employment` | Contract employment (COS/JO) per employee | FK → personnel; type FK → `contract_employment_types` |
 | `contract_information` | Legacy/current contract period details | FK → contract employment |

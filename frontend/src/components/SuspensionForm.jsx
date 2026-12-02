@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import DatePicker from "./DatePicker";
 import ConfirmDialog from "./ConfirmDialog";
 import AutoGrowTextarea from "./AutoGrowTextarea";
+import { formatEmployeeName } from "../utils/display";
 import "../styles/components/Promote.css";
 
 export default function SuspensionForm({ employee, suspension = null, onClose, onSubmit, saving = false }) {
@@ -21,7 +22,7 @@ export default function SuspensionForm({ employee, suspension = null, onClose, o
 
   const employeeName =
     employee?.fullName ||
-    [employee?.first_name, employee?.middle_name, employee?.last_name].filter(Boolean).join(" ") ||
+    formatEmployeeName(employee) ||
     "";
 
   const handleClose = () => {

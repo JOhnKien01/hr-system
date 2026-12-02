@@ -71,7 +71,7 @@ function effectiveEndDate(row) {
 
 const eligibilitySelect = `
   SELECT p.personnel_id,
-         p.first_name, p.middle_name, p.last_name,
+         p.first_name, p.middle_name, p.last_name, p.suffix_name,
          oe.official_employment_id,
          (SELECT MIN(sr.date_from) FROM service_record sr
            WHERE sr.official_employment_id = oe.official_employment_id
