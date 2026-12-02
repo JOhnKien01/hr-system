@@ -4,6 +4,7 @@ import DatePicker from "./DatePicker";
 import SelectDropdown from "./SelectDropdown";
 import ConfirmDialog from "./ConfirmDialog";
 import AutoGrowTextarea from "./AutoGrowTextarea";
+import { formatEmployeeName } from "../utils/display";
 import "../styles/components/Promote.css";
 
 const ACTIONS = [
@@ -22,7 +23,7 @@ export default function RemoveSuspensionForm({ employee, suspensionId, onClose, 
 
   const employeeName =
     employee?.fullName ||
-    [employee?.first_name, employee?.middle_name, employee?.last_name].filter(Boolean).join(" ") ||
+    formatEmployeeName(employee) ||
     "";
 
   const handleClose = () => {

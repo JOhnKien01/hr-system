@@ -18,7 +18,7 @@ async function getSuspensionsEndingToday(db = pool, now = new Date()) {
       ps.suspension_start,
       ps.suspension_end,
       ps.remarks,
-      CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name
+      CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name
     FROM personnel_suspension ps
     JOIN personnel p ON p.personnel_id = ps.personnel_id
     WHERE p.deleted_at IS NULL 

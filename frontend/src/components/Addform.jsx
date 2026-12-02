@@ -31,6 +31,13 @@ import {
   upperTextFields,
   upperTextValue,
 } from "../utils/nameFormat";
+import {
+  maidenHintStyle,
+  maidenToggleStyle,
+  showMaidenName,
+  showMaidenNameHint,
+  SUFFIX_MAX,
+} from "../utils/personnelName";
 
 // PH-specific phone field: shows a fixed "+63" prefix and only accepts the
 // 10-digit subscriber number after it (starts with 9, e.g. 9171234567).
@@ -83,6 +90,7 @@ const initialFormData = {
   lastName: "",
   firstName: "",
   middleName: "",
+  suffixName: "",
   sex: "",
   civilStatus: "",
   maidenLastName: "",
@@ -246,17 +254,17 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
   const handleComboSelect = (name, val) => {
     let next = { ...formDataRef.current, [name]: val };
-    const nowMarried =
-      name === "civilStatus" ? val === "Married" : formDataRef.current.civilStatus === "Married";
+    // The maiden section is offered to any female (civil status is only a hint),
+    // so the maiden first name mirrors the current one for any female.
     const nowFemale = name === "sex" ? val === "Female" : formDataRef.current.sex === "Female";
-    if (nowMarried && nowFemale && !maidenFirstNameTouched && !(next.maidenFirstName || "").trim()) {
+    if (nowFemale && !maidenFirstNameTouched && !(next.maidenFirstName || "").trim()) {
       next = { ...next, maidenFirstName: toUpperName(next.firstName) };
     }
     formDataRef.current = next;
     setFormData(next);
     draft.scheduleSave();
     runLiveValidation(name, next);
-    if (nowMarried && nowFemale && (next.maidenFirstName || "").trim()) {
+    if (nowFemale && (next.maidenFirstName || "").trim()) {
       runLiveValidation("maidenFirstName", next);
     }
   };
@@ -492,32 +500,37 @@ const today = formatToday();
               />
             </div>
 
-            {formData.civilStatus === "Married" && formData.sex === "Female" && (
+            <div className="form-row">
+              <Field
+                label="Suffix (Optional)"
+                name="suffixName"
+                value={formData.suffixName}
+                onChange={handleChange}
+                autoComplete="off"
+                maxLength={SUFFIX_MAX}
+                error={fieldErrors.suffixName}
+                wrapperStyle={{ flex: "0 1 260px" }}
+              />
+            </div>
+
+            {showMaidenName(formData) && (
               <>
                 <button
                   type="button"
-                  onClick={() => {
-                    setMaidenExpanded((v) => !v);
-                  }}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "4px",
-                    background: "transparent",
-                    border: "none",
-                    padding: "4px 0",
-                    margin: "0 0 8px 0",
-                    cursor: "pointer",
-                    color: "var(--primary-color)",
-                    fontSize: "13px",
-                    fontWeight: 500,
-                    alignSelf: "flex-start",
-                  }}
+                  style={maidenToggleStyle}
+                  aria-expanded={maidenExpanded}
+                  onClick={() => setMaidenExpanded((v) => !v)}
                 >
                   {maidenExpanded
-                    ? "− Hide maiden name (Optional)"
-                    : "+ Add maiden name (Optional)"}
+                    ? "− Hide maiden name (optional)"
+                    : "+ Add maiden name (optional)"}
                 </button>
+
+                {!maidenExpanded && showMaidenNameHint(formData) && (
+                  <p style={maidenHintStyle}>
+                    Married? You may enter the maiden name if applicable.
+                  </p>
+                )}
 
                 {maidenExpanded && (
                   <div className="form-row">
@@ -802,7 +815,7 @@ const today = formatToday();
               <h3>Review Registration</h3>
               <h4 className="form-subheading">Personal Information</h4>
               <div className="review-grid">
-                <div><span>Name</span><strong>{[formData.lastName, formData.firstName, formData.middleName].filter(Boolean).join(", ")}</strong></div>
+                <div><span>Name</span><strong>{[[formData.lastName], [formData.firstName, formData.middleName, formData.suffixName].filter(Boolean).join(" ")].filter(Boolean).join(", ")}</strong></div>
                 <div><span>TIN</span><strong>{formData.tin || "—"}</strong></div>
                 <div><span>Sex</span><strong>{formData.sex || "—"}</strong></div>
                 <div><span>Citizenship</span><strong>{formData.citizenship || "—"}</strong></div>

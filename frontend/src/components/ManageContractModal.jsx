@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, RefreshCw, UserMinus, X } from "lucide-react";
+import { RefreshCw, UserMinus, X } from "lucide-react";
 
 import ConfirmDialog from "./ConfirmDialog";
 import SelectDropdown from "./SelectDropdown";
+import DatePicker from "./DatePicker";
 import { decideContractRenewal } from "../api/contractApi";
 import {
   CONTRACT_DECISION,
@@ -18,6 +19,7 @@ import {
   validateRenewal,
 } from "../utils/contractDecision";
 import { formatDisplayDate } from "../utils/date";
+import { formatEmployeeName } from "../utils/display";
 import { showError, showSuccess } from "../utils/toast";
 
 import "../styles/components/ManageContractModal.css";
@@ -58,7 +60,7 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
 
   const fullName =
     employee?.full_name ||
-    [employee?.first_name, employee?.last_name].filter(Boolean).join(" ") ||
+    formatEmployeeName(employee) ||
     "This employee";
 
   const contractType =
@@ -314,38 +316,30 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
 
                 <div className="manage-contract-grid">
                   <div className="manage-contract-field">
-                    <label htmlFor="manage-contract-start">
-                      New Contract Start Date <em className="required-mark">*</em>
-                    </label>
-                    <div className="manage-contract-date-wrap">
-                      <input
-                        id="manage-contract-start"
-                        type="date"
-                        value={renewValues.contractStart}
-                        onChange={handleRenewChange("contractStart")}
-                        className={errors.contractStart ? "invalid" : undefined}
-                      />
-                      <CalendarDays size={14} className="manage-contract-date-icon" />
-                    </div>
+                    <DatePicker
+                      label="New Contract Start Date"
+                      name="contractStart"
+                      value={renewValues.contractStart}
+                      onChange={handleRenewChange("contractStart")}
+                      error={errors.contractStart}
+                      required
+                      allowClear
+                    />
                     {errors.contractStart && (
                       <p className="manage-contract-error">{errors.contractStart}</p>
                     )}
                   </div>
 
                   <div className="manage-contract-field">
-                    <label htmlFor="manage-contract-end">
-                      New Contract End Date <em className="required-mark">*</em>
-                    </label>
-                    <div className="manage-contract-date-wrap">
-                      <input
-                        id="manage-contract-end"
-                        type="date"
-                        value={renewValues.contractEnd}
-                        onChange={handleRenewChange("contractEnd")}
-                        className={errors.contractEnd ? "invalid" : undefined}
-                      />
-                      <CalendarDays size={14} className="manage-contract-date-icon" />
-                    </div>
+                    <DatePicker
+                      label="New Contract End Date"
+                      name="contractEnd"
+                      value={renewValues.contractEnd}
+                      onChange={handleRenewChange("contractEnd")}
+                      error={errors.contractEnd}
+                      required
+                      allowClear
+                    />
                     {errors.contractEnd && (
                       <p className="manage-contract-error">{errors.contractEnd}</p>
                     )}
@@ -391,19 +385,15 @@ export default function ManageContractModal({ employee, onClose, onComplete }) {
 
                 <div className="manage-contract-grid">
                   <div className="manage-contract-field">
-                    <label htmlFor="manage-contract-effective">
-                      Effective End Date <em className="required-mark">*</em>
-                    </label>
-                    <div className="manage-contract-date-wrap">
-                      <input
-                        id="manage-contract-effective"
-                        type="date"
-                        value={nonRenewValues.effectiveDate}
-                        onChange={handleNonRenewChange("effectiveDate")}
-                        className={errors.effectiveDate ? "invalid" : undefined}
-                      />
-                      <CalendarDays size={14} className="manage-contract-date-icon" />
-                    </div>
+                    <DatePicker
+                      label="Effective End Date"
+                      name="effectiveDate"
+                      value={nonRenewValues.effectiveDate}
+                      onChange={handleNonRenewChange("effectiveDate")}
+                      error={errors.effectiveDate}
+                      required
+                      allowClear
+                    />
                     {errors.effectiveDate && (
                       <p className="manage-contract-error">{errors.effectiveDate}</p>
                     )}

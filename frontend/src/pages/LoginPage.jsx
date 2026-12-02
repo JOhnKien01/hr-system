@@ -501,6 +501,7 @@ export default function EmployeeLogin() {
 
                   <button
                     type="button"
+                    className="login-register-link"
                     onClick={() => navigate("/register")}
                 >
                       Register

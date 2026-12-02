@@ -25,6 +25,13 @@ import {
   upperTextFields,
   upperTextValue,
 } from "../utils/nameFormat";
+import {
+  maidenHintStyle,
+  maidenToggleStyle,
+  showMaidenName,
+  showMaidenNameHint,
+  SUFFIX_MAX,
+} from "../utils/personnelName";
 import { showSuccess, showWarning } from "../utils/toast";
 import { createEmployee } from "../api/employeeApi";
 import "../styles/components/ContractServiceAddForm.css";
@@ -80,6 +87,7 @@ const initialContractFormData = {
   first_name: "",
   middle_name: "",
   last_name: "",
+  suffix_name: "",
 
   maiden_first_name: "",
   maiden_middle_name: "",
@@ -269,6 +277,10 @@ export default function ContractServiceAddForm({
         firstName: payload.first_name,
         middleName: payload.middle_name || undefined,
         lastName: payload.last_name,
+        suffixName: payload.suffix_name || undefined,
+        maidenFirstName: payload.maiden_first_name || undefined,
+        maidenMiddleName: payload.maiden_middle_name || undefined,
+        maidenLastName: payload.maiden_last_name || undefined,
         sex: payload.sex,
         dateOfBirth: payload.date_of_birth,
         civilStatus: payload.civil_status,
@@ -509,31 +521,50 @@ export default function ContractServiceAddForm({
             </div>
 
 
-            {/* Maiden name — optional, married female employees only */}
-            {formData.civil_status === "Married" && formData.sex === "Female" && (
+            <div className="contract-service-form-row">
+              <div className={`contract-service-field${
+                fieldErrors.suffix_name ? " field-invalid" : ""
+              }`}>
+                <input
+                  type="text"
+                  name="suffix_name"
+                  value={formData.suffix_name}
+                  onChange={handleChange}
+                  autoComplete="off"
+                  maxLength={SUFFIX_MAX}
+                  placeholder=" "
+                />
+
+                <span className="contract-service-field-label">Suffix (Optional)</span>
+
+                {fieldErrors.suffix_name && (
+                  <span className="field-error-icon" tabIndex={0}>
+                    <AlertCircle size={16} />
+                    <span className="field-error-tooltip">{fieldErrors.suffix_name}</span>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Maiden name — optional, offered for any female employee */}
+            {showMaidenName(formData) && (
               <>
                 <button
                   type="button"
+                  style={maidenToggleStyle}
+                  aria-expanded={maidenExpanded}
                   onClick={() => setMaidenExpanded((v) => !v)}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "4px",
-                    background: "transparent",
-                    border: "none",
-                    padding: "4px 0",
-                    margin: "0 0 8px 0",
-                    cursor: "pointer",
-                    color: "var(--primary-color)",
-                    fontSize: "13px",
-                    fontWeight: 500,
-                    alignSelf: "flex-start",
-                  }}
                 >
                   {maidenExpanded
-                    ? "− Hide maiden name (Optional)"
-                    : "+ Add maiden name (Optional)"}
+                    ? "− Hide maiden name (optional)"
+                    : "+ Add maiden name (optional)"}
                 </button>
+
+                {!maidenExpanded && showMaidenNameHint(formData) && (
+                  <p style={maidenHintStyle}>
+                    Married? You may enter the maiden name if applicable.
+                  </p>
+                )}
 
                 {maidenExpanded && (
                   <div className="contract-service-form-row">

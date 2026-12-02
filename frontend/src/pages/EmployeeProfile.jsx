@@ -40,6 +40,7 @@ import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
 import { normalizeMobileNumber, formatMobileDisplay } from "../utils/validation";
 import { toUpperName, upperTextFields } from "../utils/nameFormat";
+import { formatEmployeeName } from "../utils/display";
 import { previewSignature } from "../utils/employeeSelection";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
@@ -85,9 +86,10 @@ import {
 // Personal Information fields this record edits, in display order. Keys match
 // the PUT /employees/:id payload.
 const EMPLOYEE_PERSONAL_FIELDS = [
+  "last_name",
   "first_name",
   "middle_name",
-  "last_name",
+  "suffix_name",
   "maiden_last_name",
   "maiden_first_name",
   "maiden_middle_name",
@@ -112,6 +114,7 @@ const PERSONAL_SERVER_FIELD_MAP = {
   first_name: "first_name",
   middle_name: "middle_name",
   last_name: "last_name",
+  suffix_name: "suffix_name",
   sex: "sex",
   date_of_birth: "date_of_birth",
   birthplace: "birthplace",
@@ -269,7 +272,6 @@ const [promoting, setPromoting] = useState(false);
     date_of_birth: "",
     birthplace: "",
     civil_status_code: "",
-    maiden_name: "",
     maiden_first_name: "",
     maiden_middle_name: "",
     maiden_last_name: "",
@@ -446,8 +448,6 @@ const [promoting, setPromoting] = useState(false);
           birthplace: data.birthplace || "",
 
           civil_status_code: data.civil_status_code || "",
-
-          maiden_name: data.maiden_name || "",
 
           maiden_first_name: data.maiden_first_name || "",
 
@@ -759,7 +759,6 @@ const [promoting, setPromoting] = useState(false);
   // Per-field messages shown beneath the Personal Information controls.
   const [personalErrors, setPersonalErrors] = useState({});
   const [maidenFirstNameTouched, setMaidenFirstNameTouched] = useState(false);
-  const [maidenHadSplitValues, setMaidenHadSplitValues] = useState(false);
   const [contactDraft, setContactDraft] = useState(null);
   const [contactErrors, setContactErrors] = useState({});
   const [pendingBoxEdit, setPendingBoxEdit] = useState(null); // box waiting for discard confirmation
@@ -788,11 +787,11 @@ const [promoting, setPromoting] = useState(false);
           first_name: personalData.first_name || "",
           middle_name: personalData.middle_name || "",
           last_name: personalData.last_name || "",
+          suffix_name: personalData.suffix_name || "",
           sex: personalData.sex || "",
           date_of_birth: personalData.date_of_birth || "",
           birthplace: personalData.birthplace || "",
           civil_status_code: personalData.civil_status_code || "",
-          maiden_name: personalData.maiden_name || "",
           maiden_first_name: personalData.maiden_first_name || "",
           maiden_middle_name: personalData.maiden_middle_name || "",
           maiden_last_name: personalData.maiden_last_name || "",
@@ -822,11 +821,11 @@ const [promoting, setPromoting] = useState(false);
         first_name: personalData.first_name || "",
         middle_name: personalData.middle_name || "",
         last_name: personalData.last_name || "",
+        suffix_name: personalData.suffix_name || "",
         sex: personalData.sex || "",
         date_of_birth: personalData.date_of_birth || "",
         birthplace: personalData.birthplace || "",
         civil_status_code: personalData.civil_status_code || "",
-        maiden_name: personalData.maiden_name || "",
         maiden_first_name: personalData.maiden_first_name || "",
         maiden_middle_name: personalData.maiden_middle_name || "",
         maiden_last_name: personalData.maiden_last_name || "",
@@ -837,13 +836,6 @@ const [promoting, setPromoting] = useState(false);
       setMaidenFirstNameTouched(
         !!personalData.maiden_first_name &&
           personalData.maiden_first_name !== personalData.first_name,
-      );
-      setMaidenHadSplitValues(
-        !!(
-          personalData.maiden_first_name ||
-          personalData.maiden_middle_name ||
-          personalData.maiden_last_name
-        ),
       );
     } else if (box === "contact") {
       setContactDraft({
@@ -881,7 +873,6 @@ const [promoting, setPromoting] = useState(false);
     setPersonalDraft(null);
     setPersonalErrors({});
     setMaidenFirstNameTouched(false);
-    setMaidenHadSplitValues(false);
     setContactDraft(null);
     setContactErrors({});
   };
@@ -939,23 +930,11 @@ const [promoting, setPromoting] = useState(false);
               first_name: personalDraft.first_name,
               middle_name: personalDraft.middle_name,
               last_name: personalDraft.last_name,
+              suffix_name: personalDraft.suffix_name,
               sex: personalDraft.sex,
               date_of_birth: personalDraft.date_of_birth,
               birthplace: personalDraft.birthplace,
               civil_status_code: personalDraft.civil_status_code,
-              maiden_name: (() => {
-                const parts = [
-                  personalDraft.maiden_first_name,
-                  personalDraft.maiden_middle_name,
-                  personalDraft.maiden_last_name,
-                ];
-                if (parts.some((p) => p && String(p).trim())) {
-                  return parts.filter(Boolean).join(" ");
-                }
-                // Preserve a legacy single maiden_name only if the split fields
-                // were empty when editing started; otherwise clearing is allowed.
-                return maidenHadSplitValues ? "" : (personalData.maiden_name || "");
-              })(),
               maiden_first_name: personalDraft.maiden_first_name,
               maiden_middle_name: personalDraft.maiden_middle_name,
               maiden_last_name: personalDraft.maiden_last_name,
@@ -997,7 +976,6 @@ const [promoting, setPromoting] = useState(false);
         date_of_birth: refreshed.date_of_birth ? refreshed.date_of_birth.substring(0, 10) : "",
         birthplace: refreshed.birthplace || "",
         civil_status_code: refreshed.civil_status_code || "",
-        maiden_name: refreshed.maiden_name || "",
         maiden_first_name: refreshed.maiden_first_name || "",
         maiden_middle_name: refreshed.maiden_middle_name || "",
         maiden_last_name: refreshed.maiden_last_name || "",
@@ -1363,17 +1341,7 @@ const [promoting, setPromoting] = useState(false);
   // FULL NAME
   // =========================================================
 
-  const fullName = [
-    toUpperName(personalData.first_name),
-
-    toUpperName(personalData.middle_name),
-
-    toUpperName(personalData.last_name),
-  ]
-
-    .filter(Boolean)
-
-    .join(" ");
+  const fullName = toUpperName(formatEmployeeName(personalData));
 
   const formatDateValue = (value) => {
     if (!value) {
@@ -1905,8 +1873,14 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              {personalData.civil_status_code === "Married" &&
-                personalData.sex === "Female" && (
+              {/* Offered for any female; the row still shows the married-wife
+                  prompt, and appears for any female with a stored maiden name. */}
+              {personalData.sex === "Female" &&
+                (personalData.civil_status_code === "Married" ||
+                  personalData.maiden_name ||
+                  personalData.maiden_first_name ||
+                  personalData.maiden_middle_name ||
+                  personalData.maiden_last_name) && (
                 <EditableRow readOnly label="Maiden Name" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                   {personalData.maiden_name ? toUpperName(personalData.maiden_name) : <NotSpecified />}
                 </EditableRow>

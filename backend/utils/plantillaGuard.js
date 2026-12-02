@@ -31,7 +31,7 @@ async function findPlantillaOccupant(connection, plantillaId, excludePersonnelId
 
   const [rows] = await connection.query(
     `SELECT p.personnel_id,
-       CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS full_name,
+       CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS full_name,
        pl.item_number, pl.plantilla_year, pos.position_code, pos.position_title
      FROM official_employment oe
      JOIN personnel p ON p.personnel_id = oe.personnel_id

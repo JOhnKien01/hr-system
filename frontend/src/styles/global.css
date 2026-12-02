@@ -675,9 +675,10 @@ button {
 
 }
 
-/* Base styling for native buttons that have not been assigned a component
-   variant. Component-level classes keep their own appearance. */
-button:not([class]) {
+/* Fallback for native buttons with no component class. :where() keeps this
+   at zero specificity so any page/component rule wins (e.g. link-style
+   buttons) regardless of stylesheet order. Prefer .ui-btn for new UI. */
+:where(button:not([class])) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -701,18 +702,18 @@ button:not([class]) {
     transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-button:not([class]):hover {
+:where(button:not([class])):hover {
     border-color: var(--primary-color);
     background: var(--hover-bg);
     color: var(--primary-color);
 }
 
-button:not([class]):focus-visible {
+:where(button:not([class])):focus-visible {
     outline: 2px solid var(--primary-color);
     outline-offset: 2px;
 }
 
-button:not([class]):disabled {
+:where(button:not([class])):disabled {
     opacity: 0.6;
     cursor: not-allowed;
 }

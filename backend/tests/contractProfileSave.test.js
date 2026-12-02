@@ -70,7 +70,7 @@ const connection = {
         deleted_at: null,
       }], []];
     }
-    if (text.includes('SELECT first_name, middle_name, last_name FROM personnel')) {
+    if (text.includes('SELECT first_name, middle_name, last_name')) {
       return [[{ first_name: 'Maria', middle_name: 'S', last_name: 'Santos' }], []];
     }
     if (text.includes('SELECT personnel_id FROM contact_information')) {
