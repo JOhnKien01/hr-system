@@ -119,7 +119,7 @@ export default function BirthdayCalendar({ birthdays = [] }) {
   // A specific day selection still shows everyone on that date, today
   // included, under a single heading.
   const sideHeading = showDayList
-    ? `🎂 Birthdays on ${MONTHS[view.month]} ${selectedDay}`
+    ? `Birthdays on ${MONTHS[view.month]} ${selectedDay}`
     : "Upcoming Birthdays";
 
   return (
@@ -186,7 +186,6 @@ export default function BirthdayCalendar({ birthdays = [] }) {
                   <ul>
                     {upcomingSection.map(({ employee, bd }) => (
                       <li key={employee.id}>
-                        <span className="bday-cake" aria-hidden="true">🎂</span>
                         <div className="bday-li-info">
                           <strong>{employee.name}</strong>
                           <span>{`${MONTHS[bd.month]} ${bd.day}`}</span>
@@ -211,7 +210,6 @@ export default function BirthdayCalendar({ birthdays = [] }) {
                     <ul>
                       {celebratedSection.map(({ employee, bd }) => (
                         <li key={employee.id}>
-                          <span className="bday-cake" aria-hidden="true">🎂</span>
                           <div className="bday-li-info">
                             <strong>{employee.name}</strong>
                             <span>{`${MONTHS[bd.month]} ${bd.day}`}</span>
@@ -227,9 +225,8 @@ export default function BirthdayCalendar({ birthdays = [] }) {
                 <h5 className="bday-side-h5">{sideHeading}</h5>
                 {showDayList ? (
                   <ul>
-                    {selectedItems.map(({ employee, bd }) => (
+                    {selectedItems.map(({ employee }) => (
                       <li key={employee.id}>
-                        <span className="bday-cake" aria-hidden="true">🎂</span>
                         <div className="bday-li-info">
                           <strong>{employee.name}</strong>
                           <span>{employee.position}</span>

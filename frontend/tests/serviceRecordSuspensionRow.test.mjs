@@ -100,10 +100,10 @@ test("suspension content is arranged in one compact line", () => {
   assert.doesNotMatch(rowSource, /service-suspension-field"/);
 });
 
-test("the line carries the label, the period with its duration, and the remarks", () => {
+test("the line carries the label, the period, the duration and the remarks", () => {
   const mainLine = bandSection.slice(bandSection.indexOf("service-suspension-line-main"));
 
-  assert.match(mainLine, /SUSPENSION RECORD/);
+  assert.match(mainLine, /SUSPENDED/);
   assert.match(mainLine, /\$\{periodStart\} – \$\{periodEnd\}/);
   assert.match(rowSource, /periodStart = start \? formatDisplayDate\(start\) : "No start date recorded"/);
   assert.match(rowSource, /periodEnd = end \? formatDisplayDate\(end\) : "No end date recorded"/);
@@ -115,6 +115,20 @@ test("the line carries the label, the period with its duration, and the remarks"
   assert.ok(
     actionStart > bandStart,
     "the three-dots menu sits in the last column, after the information band",
+  );
+});
+
+test("the duration is its own section, separate from the suspension period", () => {
+  const periodIndex = rowSource.indexOf('className="service-suspension-period"');
+  const durationIndex = rowSource.indexOf("service-suspension-duration");
+  const remarksIndex = rowSource.indexOf("service-suspension-remarks");
+
+  assert.ok(periodIndex > -1, "the period section exists");
+  assert.ok(durationIndex > -1, "the duration section exists");
+  assert.ok(remarksIndex > -1, "the remarks section exists");
+  assert.ok(
+    periodIndex < durationIndex && durationIndex < remarksIndex,
+    "the duration is its own section, between the period and the remarks",
   );
 });
 
@@ -168,6 +182,19 @@ test("the page hides mirrored rows and passes the suspension history to the tabl
   assert.match(pageSource, /suspensionRecords=\{suspensionRecords\}/);
 });
 
+test("a suspension mirror is classified from the history row itself, before the suspension history loads", () => {
+  // The service-history rows already carry the suspension link (backend
+  // exposes personnel_suspension.suspension_id on mirrored rows). The
+  // appointment list must hide a mirror as soon as that link is present —
+  // not wait for the separately fetched suspension history to resolve.
+  assert.match(pageSource, /suspensionRecordIds/);
+  assert.match(
+    pageSource,
+    /Boolean\(Number\(record\?\.suspension_id\)\)/,
+    "the filter must read the row's own suspension_id, not only the loaded history set",
+  );
+});
+
 test("the merged row centers its text group without card styling", () => {
   const rowStyleStart = stylesSource.indexOf("tr.service-suspension-row {");
   const cellStyleStart = stylesSource.indexOf("td.service-suspension-cell {");
@@ -198,7 +225,7 @@ test("the merged row centers its text group without card styling", () => {
 
   const lineStyle = stylesSource.slice(lineStyleStart, stylesSource.indexOf("}", lineStyleStart));
   assert.match(lineStyle, /display: grid/);
-  assert.match(lineStyle, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(lineStyle, /grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(lineStyle, /justify-items: center/);
   assert.match(lineStyle, /align-items: center/);
   assert.match(lineStyle, /gap: 0 16px/);

@@ -164,11 +164,17 @@ export default function ServiceRecord({
       .filter((id) => id !== null && id !== undefined)
       .map(String),
   );
-  const appointmentRecords = records.filter(
-    (record) =>
-      Number(record.is_original_appointment) > 0 ||
-      !suspensionRecordIds.has(String(record.service_record_id)),
-  );
+  // A mirrored row is suspension-managed as soon as the history row carries
+  // its suspension link (the backend exposes it on the mirrored service_record
+  // rows themselves) — not only once the separate suspension history resolves.
+  // Classify before rendering so a suspension never flashes as a regular
+  // appointment row while the supplementary fetch is still in flight.
+  const appointmentRecords = records.filter((record) => {
+    const isManagedBySuspension =
+      suspensionRecordIds.has(String(record.service_record_id)) ||
+      Boolean(Number(record?.suspension_id));
+    return Number(record.is_original_appointment) > 0 || !isManagedBySuspension;
+  });
 
   return (
     <>

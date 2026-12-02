@@ -19,6 +19,60 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-02 — Dashboard export: Birthday Celebrants sidebar, no default period
+
+- **Module:** frontend — `utils/dashboardReport.js` (section label, remove upcoming heading), `components/ExportPreviewModal.jsx` (month picker), `pages/Dashboard.jsx` (auto-select current month); tests — `dashboardReport.test.mjs`, `exportBirthdayMonth.test.mjs`.
+- **Cause:** export sidebar needed clearer label and simpler birthday month selection.
+- **Summary:** renamed export section label to `Birthday Celebrants`; removed `Dashboard period (default)` month option; export auto-selects current month on open (user can still pick any month or All). Removed `Upcoming Birthday` band heading from default birthday export. Dashboard card/tab labels unchanged.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** focused dashboard export tests pass (57/57 incl. birthday filter); `npx eslint` clean on touched files.
+
+## 2026-12-02 — Dashboard PDF: remove redundant birthday subheading and reporting period
+
+- **Module:** frontend — `utils/dashboardReport.js` (title/birthday table template); tests — `tests/dashboardReport.test.mjs`.
+- **Cause:** HR Dashboard export showed redundant date labels: month-year note above each birthday table and "Reporting period" in the report header.
+- **Summary:** removed birthday table `note` (month-year subheading) so tables begin directly at column headers, and removed `Reporting period` from the dashboard title note (header now shows `Generated: ...` only). Birthday records/dates, section headings, filters/sorting, letterhead and table styling unchanged.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** `node --test tests/dashboardReport.test.mjs` pass (51/51); full frontend `npm test` 715 pass / 2 pre-existing unrelated failures (`datePickerSpacing`, `securityPasscodeProgressive`); `npx eslint` clean on touched files.
+
+## 2026-12-02 — Dashboard PDF: reorder Upcoming Birthdays columns
+
+- **Module:** frontend — `utils/dashboardReport.js` (birthday table layout); tests — `tests/dashboardReport.test.mjs`.
+- **Cause:** Upcoming Birthdays PDF exported columns as Employee, Place of Assignment, Date, but the requested report order is Date first.
+- **Summary:** dashboard PDF Upcoming Birthdays sections now print columns as `Date | Employee Name | Place of Assignment` (weights 20/34/46) with matching row order; date format and missing POA fallback unchanged. Dashboard UI, filtering/sorting, and other exports untouched.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** `node --test tests/dashboardReport.test.mjs tests/exportBirthdayMonth.test.mjs` pass (54/54); full frontend `npm test` 715 pass / 2 pre-existing unrelated failures (`datePickerSpacing`, `securityPasscodeProgressive`); `npx eslint` clean on touched files.
+
+## 2026-12-02 — Service Record: hide suspension mirror as soon as history row carries the link
+
+- **Module:** frontend — `pages/ServiceRecord.jsx` (appointment/mirror classification), `components/ServiceRecordTable.jsx` (unchanged layout); tests — `tests/serviceRecordSuspensionRow.test.mjs`.
+- **Cause:** the Service Records tab filtered the fetched ledger down to appointment rows via `suspensionRecordIds`, a Set built only from the separately fetched `GET /employees/:id/suspensions` history. Until that supplementary fetch resolved, the set was empty, so a suspension mirror row (which already carries `suspension_id` from the service-history JOIN) passed the filter and rendered through the regular appointment row branch; once the suspension history landed, the mirror was filtered out and re-inserted as the full-width suspension row — the visible flicker.
+- **Summary:** classification now also reads the row's own `suspension_id` (`Boolean(Number(record?.suspension_id))`), so a mirrored service record is never treated as a regular appointment before the suspension information arrives; the Original Appointment exception and the suspension-history merge are unchanged. The approved suspension row (one full-width `colSpan={8}` band, aligned row number, single compact line, light-red tint for Active, white action cell, three-dot menu) is preserved as-is.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** frontend `npm test` related suites pass including new regression test (`tests/serviceRecordSuspensionRow.test.mjs`); full frontend suite 714 pass / 2 pre-existing unrelated failures (datePickerSpacing, securityPasscodeProgressive); `npx eslint` clean on changed region (2 pre-existing errors elsewhere in `ServiceRecord.jsx` untouched).
+
+## 2026-12-02 — Service Record: duration as its own suspension row section
+
+- **Module:** frontend — `components/ServiceRecordTable.jsx` (suspension line JSX), `styles/components/ServiceRecordTable.css` (grid tracks), tests — `tests/serviceRecordSuspensionRow.test.mjs`.
+- **Cause:** the suspension duration rendered nested inside the suspension-period cell, reading as one attached field.
+- **Summary:** the one-line suspension band now uses four independent grid sections — label, period, duration, remarks — so the duration has its own dedicated space, centered via the grid, with consistent gap spacing; full-width merged row, tint, row number, action cell and two-line layout unchanged. Duration calculation untouched.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** focused suspension suites pass (40/40 across the four suspension suites); full frontend suite 717 tests, 715 pass / 2 pre-existing unrelated failures.
+
+## 2026-12-02 — Service Record: suspension duration computed in months and days
+
+- **Module:** frontend — `utils/suspensionStatus.js` (`formatSuspensionDuration`), `components/ServiceRecordTable.jsx` (display only), tests — `tests/suspensionStatus.test.mjs`, `tests/serviceRecordSuspensionRow.test.mjs`.
+- **Cause:** the suspension row displayed the inclusive day count verbatim (`"69 days"`).
+- **Summary:** `formatSuspensionDuration` now computes complete calendar months from start to end plus remaining elapsed days (e.g. Dec 2, 2026 → Jan 2, 2027 = `"1 month"`; Dec 2, 2026 → Jan 5, 2027 = `"1 month and 3 days"`) instead of the day count; spans under one month keep the plain day wording. No backend, DB or status-logic change; the inclusive day count itself is unchanged.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** focused suspension suites pass (39/39); full frontend suite re-verified after the row-title change (714 pass / 2 pre-existing unrelated failures).
+
 ## 2026-12-02 — Drop redundant `personnel.maiden_name`; derive it from the three split parts
 
 - **Module:** backend — `migrations/migrate_personnel_drop_maiden_name.js` (new), `controllers/employeeController.js`, `middleware/validators.js`; frontend — `pages/EmployeeProfile.jsx`, `pages/ContractServiceProfile.jsx`, `components/PersonalInfoForm.jsx`; tests — `personalInfoMaidenName.test.mjs`; docs — `DATABASE_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
