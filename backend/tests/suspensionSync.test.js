@@ -68,7 +68,7 @@ async function test(name, fn) {
     (await pool.query(
       `SELECT suspension_id, DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
               DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date, remarks,
-              removed_at, removal_action, service_record_id, mirror_created
+              removed_at, status, service_record_id, mirror_created
        FROM personnel_suspension WHERE personnel_id = ? ORDER BY suspension_id`,
       [personnelId]
     ))[0];
@@ -200,7 +200,7 @@ async function test(name, fn) {
       const suspensions = await getSuspensionRows();
       const removedRow = suspensions.find((s) => s.suspension_id === firstSuspensionId);
       assert.ok(removedRow.removed_at, 'suspension is soft-removed (kept in history)');
-      assert.strictEqual(removedRow.removal_action, 'LIFTED', 'early lifting is stored, not guessed');
+      assert.strictEqual(removedRow.status, 'LIFTED', 'early lifting is stored in status');
       assert.strictEqual(removedRow.service_record_id, null, 'link cleared');
       const completedRow = suspensions.find((s) => s.suspension_id === completedSuspensionId);
       assert.strictEqual(completedRow.removed_at, null, 'other suspension untouched');
@@ -300,7 +300,7 @@ async function test(name, fn) {
           'removed suspension has no active service entry');
       }
       const lifted = suspRes.body.find((r) => r.suspension_id === firstSuspensionId);
-      assert.strictEqual(lifted.removal_action, 'LIFTED', 'GET exposes the recorded action');
+      assert.strictEqual(lifted.status, 'LIFTED', 'GET exposes the recorded status');
     });
 
     // ── 13. removing an unknown suspension → 404, nothing changes ─────────

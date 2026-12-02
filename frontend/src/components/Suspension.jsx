@@ -116,7 +116,7 @@ export default function Suspension({
 
   // Status is derived by the shared helper (utils/suspensionStatus) so this
   // table and the Service Record table always agree on Pending / Active /
-  // Served / Lifted. The backend supplies the recorded removal_action too.
+  // Served / Lifted from the persisted status.
   const statusFor = (item) => getSuspensionStatus(item);
 
   return (

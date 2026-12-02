@@ -65,7 +65,7 @@ const iso = (value) => (value === null || value === undefined ? null : String(va
               DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
               DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date,
               DATE_FORMAT(removed_on, '%Y-%m-%d') AS removed_on,
-              status, removal_action, removed_at, service_record_id, mirror_created
+              status, removed_at, service_record_id, mirror_created
        FROM personnel_suspension WHERE suspension_id = ?`,
       [suspensionId]
     ))[0][0];
@@ -140,7 +140,6 @@ const iso = (value) => (value === null || value === undefined ? null : String(va
 
       const elapsed = await suspensionRow(elapsedId);
       assert.strictEqual(elapsed.status, 'SERVED');
-      assert.strictEqual(elapsed.removal_action, 'COMPLETED', 'served, not lifted');
       assert.strictEqual(elapsed.removed_on, today.yesterday, 'closed on its real end date');
       assert.ok(elapsed.removed_at, 'removal timestamp recorded');
 
@@ -198,7 +197,6 @@ const iso = (value) => (value === null || value === undefined ? null : String(va
 
       const row = await suspensionRow(liftedId);
       assert.strictEqual(row.status, 'LIFTED');
-      assert.strictEqual(row.removal_action, 'LIFTED');
       assert.strictEqual(row.removed_on, today.today, 'the entered lift date is preserved');
       assert.strictEqual(row.start_date, today.today, 'original start date preserved');
       assert.strictEqual(row.end_date, today.in_ten_days, 'original end date preserved');
