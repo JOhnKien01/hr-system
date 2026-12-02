@@ -17,6 +17,25 @@ import {
 import { PROFILE_EXPORT_OPTIONS } from "../utils/employeeExport";
 import useDropdown from "../hooks/useDropdown";
 
+const SUSPENSION_ACTION_MESSAGE =
+  "Action unavailable: This employee is currently under suspension.";
+
+function SuspensionDisabledAction({ active, variant, children }) {
+  if (!active) return children;
+
+  return (
+    <span
+      className={`profile-action-suspension-wrap profile-action-suspension-wrap--${variant}`}
+      role="note"
+      tabIndex={0}
+      title={SUSPENSION_ACTION_MESSAGE}
+      aria-label={SUSPENSION_ACTION_MESSAGE}
+    >
+      {children}
+    </span>
+  );
+}
+
 // Personal and Contact information are edited field-by-field with an inline
 // pencil icon in each row (see EditableRow). While an inline editor is open
 // the page passes actionsDisabled so Delete / Promote can't fire.
@@ -94,6 +113,7 @@ export default function ProfileHeader({
   onSuspension,
   onRemoveSuspension,
   hasActiveSuspension = false,
+  suspensionActive = false,
   underSuspension = false,
   onAddServiceRecord,
   actionsDisabled = false,
@@ -251,15 +271,17 @@ export default function ProfileHeader({
         <div className="profile-right">
           <div className="profile-actions-grid">
             {!historical && (
-              <button
-                type="button"
-                className="profile-btn profile-certificate-btn"
-                onClick={onGenerateCertificate}
-                disabled={actionsDisabled}
-              >
-                <Award size={17} />
-                <span>Generate Certificate</span>
-              </button>
+              <SuspensionDisabledAction active={suspensionActive} variant="certificate">
+                <button
+                  type="button"
+                  className="profile-btn profile-certificate-btn"
+                  onClick={onGenerateCertificate}
+                  disabled={actionsDisabled || suspensionActive}
+                >
+                  <Award size={17} />
+                  <span>Generate Certificate</span>
+                </button>
+              </SuspensionDisabledAction>
             )}
 
             {!historical && (
@@ -274,18 +296,20 @@ export default function ProfileHeader({
                   if (!event.currentTarget.contains(event.relatedTarget))
                     scheduleClosePopover("promote");
                 }}
-                showPopover={promoteDisabled && !actionsDisabled}
+                showPopover={promoteDisabled && !actionsDisabled && !suspensionActive}
                 variant="promote"
               >
-                <button
-                  type="button"
-                  className="profile-promote-btn"
-                  onClick={onPromote}
-                  disabled={actionsDisabled || promoteDisabled}
-                >
-                  <ArrowUp size={17} />
-                  <span>Promote</span>
-                </button>
+                <SuspensionDisabledAction active={suspensionActive} variant="promote">
+                  <button
+                    type="button"
+                    className="profile-promote-btn"
+                    onClick={onPromote}
+                    disabled={actionsDisabled || suspensionActive || promoteDisabled}
+                  >
+                    <ArrowUp size={17} />
+                    <span>Promote</span>
+                  </button>
+                </SuspensionDisabledAction>
               </DisabledActionWithPopover>
             )}
 
@@ -389,18 +413,20 @@ export default function ProfileHeader({
                   if (!event.currentTarget.contains(event.relatedTarget))
                     scheduleClosePopover("step");
                 }}
-                showPopover={promoteDisabled && !actionsDisabled}
+                showPopover={promoteDisabled && !actionsDisabled && !suspensionActive}
                 variant="step"
               >
-                <button
-                  type="button"
-                  className="profile-stepincrement-btn"
-                  onClick={onStepIncrement}
-                  disabled={actionsDisabled || promoteDisabled}
-                >
-                  <TrendingUp size={17} />
-                  <span>Step Increment</span>
-                </button>
+                <SuspensionDisabledAction active={suspensionActive} variant="step">
+                  <button
+                    type="button"
+                    className="profile-stepincrement-btn"
+                    onClick={onStepIncrement}
+                    disabled={actionsDisabled || suspensionActive || promoteDisabled}
+                  >
+                    <TrendingUp size={17} />
+                    <span>Step Increment</span>
+                  </button>
+                </SuspensionDisabledAction>
               </DisabledActionWithPopover>
             )}
 
@@ -409,25 +435,29 @@ export default function ProfileHeader({
                 both change the employee's status. */}
             {!historical && (
               <div className="profile-danger-actions">
-                <button
-                  type="button"
-                  className="profile-btn archive-action-button"
-                  onClick={onArchive}
-                  disabled={actionsDisabled}
-                >
-                  <Archive size={18} />
-                  <span>Archive</span>
-                </button>
+                <SuspensionDisabledAction active={suspensionActive} variant="archive">
+                  <button
+                    type="button"
+                    className="profile-btn archive-action-button"
+                    onClick={onArchive}
+                    disabled={actionsDisabled || suspensionActive}
+                  >
+                    <Archive size={18} />
+                    <span>Archive</span>
+                  </button>
+                </SuspensionDisabledAction>
 
-                <button
-                  type="button"
-                  className="profile-btn delete-btn"
-                  onClick={onDelete}
-                  disabled={actionsDisabled}
-                >
-                  <Trash2 size={18} />
-                  <span>Delete</span>
-                </button>
+                <SuspensionDisabledAction active={suspensionActive} variant="delete">
+                  <button
+                    type="button"
+                    className="profile-btn delete-btn"
+                    onClick={onDelete}
+                    disabled={actionsDisabled || suspensionActive}
+                  >
+                    <Trash2 size={18} />
+                    <span>Delete</span>
+                  </button>
+                </SuspensionDisabledAction>
               </div>
             )}
           </div>

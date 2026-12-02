@@ -242,6 +242,7 @@ function NewLedgerRow({
   draft,
   errors,
   saving,
+  writeRestricted,
   summary,
   onChange,
   onPeriodChange,
@@ -354,10 +355,12 @@ function NewLedgerRow({
           <div className="service-record-edit-actions">
             <button
               type="button"
-              className="service-action-save"
+              className={`service-action-save${writeRestricted ? " suspension-action-disabled" : ""}`}
               onClick={onSave}
-              disabled={saving}
-              title="Save new entry"
+              disabled={saving || writeRestricted}
+              title={writeRestricted
+                ? "Action unavailable: This employee is currently under suspension."
+                : "Save new entry"}
               aria-label="Save new entry"
             >
               {saving ? <Loader2 size={16} className="spinner" /> : <Check size={16} />}
@@ -389,7 +392,9 @@ export default function LeaveLedgerTable({
   onDeleteEntry,
   onBalancesChange,
   readOnly = false,
+  suspensionRestricted = false,
 }) {
+  const writeRestricted = readOnly || suspensionRestricted;
   const [contextMenu, setContextMenu] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editLineType, setEditLineType] = useState(null);
@@ -466,6 +471,7 @@ export default function LeaveLedgerTable({
   useEffect(() => {
     if (!newRowRequest || newRowRequest === handledRequest.current) return;
     handledRequest.current = newRowRequest;
+    if (writeRestricted) return;
     if (editingId || newDraft) {
       showError("Save or cancel the row you are editing first.", { key: "leave" });
       return;
@@ -473,7 +479,22 @@ export default function LeaveLedgerTable({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- opens the inline row requested by the Add button
     setNewDraft(emptyNewDraft(defaultPeriod));
     setNewErrors({});
-  }, [newRowRequest, editingId, newDraft, defaultPeriod]);
+  }, [newRowRequest, editingId, newDraft, defaultPeriod, writeRestricted]);
+
+  useEffect(() => {
+    if (!suspensionRestricted) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- close write flows when suspension becomes active
+    setEditingId(null);
+    setEditLineType(null);
+    setDraft(null);
+    setErrors({});
+    setNewDraft(null);
+    setNewErrors({});
+    setContextMenu(null);
+    setDeleteTarget(null);
+    setDeleteReason("");
+    setDeleteError("");
+  }, [suspensionRestricted]);
 
   // The draft is the last row, so a long ledger would hide it below the fold.
   useEffect(() => {
@@ -496,6 +517,7 @@ export default function LeaveLedgerTable({
   };
 
   const startEdit = (record) => {
+    if (writeRestricted) return;
     if (newDraft) {
       showError("Save or cancel the new row first.", { key: "leave" });
       return;
@@ -569,6 +591,7 @@ export default function LeaveLedgerTable({
   };
 
   const handleSave = async (record) => {
+    if (writeRestricted) return;
     if (saving || !draft) return;
     const nextErrors = validateDraft(draft);
     setErrors(nextErrors);
@@ -649,6 +672,7 @@ export default function LeaveLedgerTable({
   };
 
   const openDelete = (record) => {
+    if (writeRestricted) return;
     setContextMenu(null);
     setDeleteTarget(record);
     setDeleteReason("");
@@ -666,6 +690,7 @@ export default function LeaveLedgerTable({
   // voids it instead of erasing the transaction, so the balances drop it while
   // the reason and old values stay in the change history.
   const handleDelete = async () => {
+    if (writeRestricted) return;
     if (!deleteTarget || deleting) return;
     const reason = deleteReason.trim();
     if (reason.length < 5) {
@@ -733,6 +758,7 @@ export default function LeaveLedgerTable({
   };
 
   const handleSaveNew = async () => {
+    if (writeRestricted) return;
     if (savingNew || !newDraft || !onCreate) return;
     const nextErrors = validateNewDraft(newDraft);
     setNewErrors(nextErrors);
@@ -985,8 +1011,10 @@ export default function LeaveLedgerTable({
                           type="button"
                           className="service-action-save"
                           onClick={() => handleSave(record)}
-                          disabled={saving}
-                          title="Save changes"
+                          disabled={saving || writeRestricted}
+                          title={suspensionRestricted
+                            ? "Action unavailable: This employee is currently under suspension."
+                            : "Save changes"}
                           aria-label="Save changes"
                         >
                           {saving ? <Loader2 size={16} className="spinner" /> : <Check size={16} />}
@@ -1078,6 +1106,7 @@ export default function LeaveLedgerTable({
               draft={newDraft}
               errors={newErrors}
               saving={savingNew}
+              writeRestricted={writeRestricted}
               summary={runningSummary}
               onChange={updateNewField}
               onPeriodChange={updateNewPeriod}
@@ -1112,13 +1141,15 @@ export default function LeaveLedgerTable({
           <button
             type="button"
             disabled={
-              readOnly ||
+              writeRestricted ||
               contextMenu.record.transactionType === "ACCRUAL" ||
               Boolean(editingId) ||
               Boolean(newDraft)
             }
             title={
-              newDraft
+              suspensionRestricted
+                ? "Action unavailable: This employee is currently under suspension."
+                : newDraft
                 ? "Save or cancel the new row first"
                 : editingId
                   ? "Save or cancel the current edit first"
@@ -1140,9 +1171,11 @@ export default function LeaveLedgerTable({
           <button
             type="button"
             className="context-delete"
-            disabled={readOnly || Boolean(editingId) || Boolean(newDraft)}
+            disabled={writeRestricted || Boolean(editingId) || Boolean(newDraft)}
             title={
-              readOnly
+              suspensionRestricted
+                ? "Action unavailable: This employee is currently under suspension."
+                : readOnly
                 ? "This ledger is read-only"
                 : newDraft
                   ? "Save or cancel the new row first"
@@ -1159,7 +1192,7 @@ export default function LeaveLedgerTable({
       )}
 
       <ConfirmDialog
-        open={Boolean(deleteTarget)}
+        open={Boolean(deleteTarget) && !writeRestricted}
         title="Delete this leave ledger entry?"
         message={
           deleteTarget
