@@ -19,6 +19,14 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-02 — Account profile: cached first paint + reload on socket reconnect
+
+- **Module:** frontend — `src/api/accountApi.js`, `src/context/AccountContext.jsx`; test `tests/accountProfileCache.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** after a network change the profile (name/role/Google photo) could sit on initials/placeholders until `/auth/me` resolved; the account fetch had no timeout and was not part of the realtime refresh bus.
+- **Summary:** `AccountProvider` seeds from the last successfully loaded account (`readCachedAccount`, localStorage `hris_account_profile`, already cleared on logout/401), shows it immediately, and re-fetches in the background. `/auth/me` now uses `fetchWithTimeout` (20 s) so a hung socket cannot block the profile forever, and a failed/empty load is retried every 5 s until a real account arrives. The profile is registered on `RefreshContext` as `account`, so the existing WebSocket reconnect (`RealtimeProvider.onReconnect` re-runs every loader) and the `online` listener refresh it without a profile-specific socket event.
+- **API/database changes:** none.
+- **Checks:** `npm test` 701/701 (new `accountProfileCache` 4/4), `npm run build` OK. Unverified: no browser run on a real network switch; the Google-hosted avatar image itself can still be slow on the new network.
+
 ## 2026-12-01 — Remove committed merge conflict markers
 
 - **Module:** frontend — `src/components/ExportPreviewModal.jsx`; docs — `CHANGELOG.md`, `PROJECT_KNOWLEDGE.md`. No application logic changed.
