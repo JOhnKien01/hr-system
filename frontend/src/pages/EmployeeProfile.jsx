@@ -697,7 +697,6 @@ const [promoting, setPromoting] = useState(false);
           end_date: saved.end_date || null,
           remarks: saved.remarks || null,
           removed_at: saved.removed_at || null,
-          removal_action: saved.removal_action || null,
           status: saved.status || null,
           removed_on: saved.removed_on || null,
           created_at: saved.created_at || null,

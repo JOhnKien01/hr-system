@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { ArrowLeft, Award, Check, Ellipsis, History, Pencil, Trash2, User, X } from "lucide-react";
@@ -323,19 +324,37 @@ export default function ContractServiceProfile() {
   // a time, anchored under the clicked button, closed on outside click/scroll.
   const openHistoryMenu = (event, record) => {
     event.stopPropagation();
-    const rect = event.currentTarget.getBoundingClientRect();
+    const trigger = event.currentTarget;
+    const rect = trigger.getBoundingClientRect();
     setHistoryMenu((previous) =>
-      previous ? null : { record, x: rect.right - 140, y: rect.bottom + 4 },
+      previous
+        ? null
+        : {
+            record,
+            trigger,
+            x: rect.right,
+            y: rect.bottom + 4,
+            anchorTop: rect.top,
+            anchorBottom: rect.bottom,
+            alignRight: true,
+          },
     );
   };
 
   // Right-clicking a row opens the same Edit/Delete menu, anchored at the
-  // pointer — mirrors ServiceRecordTable's handler. Archived/trashed profiles
+  // pointer - mirrors ServiceRecordTable's handler. Archived/trashed profiles
   // are read-only, so only the browser's own menu shows there.
   const openHistoryContextMenu = (event, record) => {
     event.preventDefault();
     if (isHistorical) return;
-    setHistoryMenu({ record, x: event.clientX, y: event.clientY });
+    setHistoryMenu({
+      record,
+      x: event.clientX,
+      y: event.clientY + 4,
+      anchorTop: event.clientY,
+      anchorBottom: event.clientY,
+      alignRight: false,
+    });
   };
 
   // Inline edit — a contract period is corrected in place through its
@@ -417,29 +436,88 @@ export default function ContractServiceProfile() {
   useEffect(() => {
     if (!historyMenu) return undefined;
     const close = () => setHistoryMenu(null);
+    const closeOnClick = (event) => {
+      if (historyMenuRef.current?.contains(event.target)) return;
+      close();
+    };
     const closeOnEscape = (event) => {
       if (event.key === "Escape") close();
     };
-    document.addEventListener("click", close);
-    document.addEventListener("scroll", close, true);
+    const syncPosition = () => {
+      if (!historyMenu.trigger) {
+        close();
+        return;
+      }
+      if (!document.contains(historyMenu.trigger)) {
+        close();
+        return;
+      }
+      const rect = historyMenu.trigger.getBoundingClientRect();
+      const outOfView =
+        rect.bottom < 0 ||
+        rect.top > window.innerHeight ||
+        rect.right < 0 ||
+        rect.left > window.innerWidth;
+      if (outOfView) {
+        close();
+        return;
+      }
+      setHistoryMenu((previous) =>
+        previous?.trigger === historyMenu.trigger
+          ? {
+              ...previous,
+              x: rect.right,
+              y: rect.bottom + 4,
+              anchorTop: rect.top,
+              anchorBottom: rect.bottom,
+              alignRight: true,
+            }
+          : previous,
+      );
+    };
+    document.addEventListener("click", closeOnClick);
+    document.addEventListener("scroll", syncPosition, true);
+    window.addEventListener("resize", syncPosition);
     document.addEventListener("keydown", closeOnEscape);
     return () => {
-      document.removeEventListener("click", close);
-      document.removeEventListener("scroll", close, true);
+      document.removeEventListener("click", closeOnClick);
+      document.removeEventListener("scroll", syncPosition, true);
+      window.removeEventListener("resize", syncPosition);
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [historyMenu]);
 
-  // Keep the popup inside the viewport.
+  // Keep the popup inside the viewport and anchored to its trigger.
   useEffect(() => {
     if (!historyMenu || !historyMenuRef.current) return;
     const { innerWidth, innerHeight } = window;
-    const rect = historyMenuRef.current.getBoundingClientRect();
-    if (historyMenu.x + rect.width > innerWidth) {
-      setHistoryMenu((previous) => ({ ...previous, x: innerWidth - rect.width - 8 }));
+    const menuRect = historyMenuRef.current.getBoundingClientRect();
+    let nextX = historyMenu.x;
+    let nextY = historyMenu.y;
+
+    if (historyMenu.alignRight) {
+      nextX = historyMenu.x - menuRect.width;
     }
-    if (historyMenu.y + rect.height > innerHeight) {
-      setHistoryMenu((previous) => ({ ...previous, y: innerHeight - rect.height - 8 }));
+
+    if (nextX + menuRect.width > innerWidth - 8) {
+      nextX = innerWidth - menuRect.width - 8;
+    }
+    if (nextX < 8) nextX = 8;
+
+    const spaceBelow = innerHeight - historyMenu.anchorBottom - 8;
+    const spaceAbove = historyMenu.anchorTop - 8;
+    if (nextY + menuRect.height > innerHeight - 8 && spaceAbove > spaceBelow) {
+      nextY = historyMenu.anchorTop - menuRect.height - 4;
+    }
+    if (nextY + menuRect.height > innerHeight - 8) {
+      nextY = Math.max(8, innerHeight - menuRect.height - 8);
+    }
+    if (nextY < 8) nextY = 8;
+
+    if (nextX !== historyMenu.x || nextY !== historyMenu.y) {
+      setHistoryMenu((previous) =>
+        previous ? { ...previous, x: nextX, y: nextY, alignRight: false } : previous,
+      );
     }
   }, [historyMenu]);
 
@@ -1595,9 +1673,9 @@ export default function ContractServiceProfile() {
               ) : historyRecords === null ? (
                 <LoadStateMessage variant="loading" title="Loading contract records..." />
               ) : (
-                <div className="service-table-wrapper contract-history-wrapper">
+                <>
                   {!isHistorical && selectedHistoryIds.length > 0 && (
-                    <div className="service-bulk-bar">
+                    <div className="service-bulk-bar contract-history-bulk-bar">
                       <span className="service-bulk-count">
                         {selectedHistoryIds.length} selected
                       </span>
@@ -1629,6 +1707,7 @@ export default function ContractServiceProfile() {
                       </div>
                     </div>
                   )}
+                  <div className="service-table-wrapper contract-history-wrapper">
                   <table className="service-table contract-history-table">
                     <colgroup>
                       <col className="service-col-select" />
@@ -1815,14 +1894,14 @@ export default function ContractServiceProfile() {
                                       className="service-action-menu"
                                       onClick={(event) => openHistoryMenu(event, record)}
                                       disabled={deletingHistory}
-                                      title="Record actions"
-                                      aria-label="Record actions"
+                                      title="More actions"
+                                      aria-label="More actions"
                                       aria-haspopup="menu"
                                       aria-expanded={Boolean(
                                         historyMenu && historyMenu.record === record,
                                       )}
                                     >
-                                      <Ellipsis size={16} />
+                                      <Ellipsis size={18} />
                                     </button>
                                   </div>
                                 )}
@@ -1834,59 +1913,62 @@ export default function ContractServiceProfile() {
                     </tbody>
                   </table>
 
-                  {historyMenu && (
-                    <div
-                      ref={historyMenuRef}
-                      className="employee-context-menu"
-                      role="menu"
-                      style={{
-                        position: "fixed",
-                        left: historyMenu.x,
-                        top: historyMenu.y,
-                      }}
-                      onClick={(event) => event.stopPropagation()}
-                      onContextMenu={(event) => event.preventDefault()}
-                    >
-<button
-  type="button"
-  role="menuitem"
-  onClick={async () => {
-    const record = historyMenu.record;
-    setHistoryMenu(null);
-    const passcode = await requireAuth("edit this contract record");
-    if (!passcode) return;
-    startHistoryEdit(record);
-  }}
->
-  <span className="context-menu-icon">
-    <Pencil size={15} />
-  </span>
-  <span>Edit</span>
-</button>
-                      <div className="context-menu-divider" />
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="context-delete"
-                        onClick={async () => {
-                          const record = historyMenu.record;
-                          setHistoryMenu(null);
-                          const passcode = await requireAuth(
-                            "delete this contract record",
-                          );
-                          if (!passcode) return;
-                          historyPasscodeRef.current = passcode;
-                          setHistoryRowDeleteTarget(record);
+                  {historyMenu &&
+                    createPortal(
+                      <div
+                        ref={historyMenuRef}
+                        className="employee-context-menu"
+                        role="menu"
+                        style={{
+                          position: "fixed",
+                          left: historyMenu.x,
+                          top: historyMenu.y,
                         }}
+                        onClick={(event) => event.stopPropagation()}
+                        onContextMenu={(event) => event.preventDefault()}
                       >
-                        <span className="context-menu-icon">
-                          <Trash2 size={15} />
-                        </span>
-                        <span>Delete</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={async () => {
+                            const record = historyMenu.record;
+                            setHistoryMenu(null);
+                            const passcode = await requireAuth("edit this contract record");
+                            if (!passcode) return;
+                            startHistoryEdit(record);
+                          }}
+                        >
+                          <span className="context-menu-icon">
+                            <Pencil size={15} />
+                          </span>
+                          <span>Edit</span>
+                        </button>
+                        <div className="context-menu-divider" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="context-delete"
+                          onClick={async () => {
+                            const record = historyMenu.record;
+                            setHistoryMenu(null);
+                            const passcode = await requireAuth(
+                              "delete this contract record",
+                            );
+                            if (!passcode) return;
+                            historyPasscodeRef.current = passcode;
+                            setHistoryRowDeleteTarget(record);
+                          }}
+                        >
+                          <span className="context-menu-icon">
+                            <Trash2 size={15} />
+                          </span>
+                          <span>Delete</span>
+                        </button>
+                      </div>,
+                      document.body,
+                    )}
+                  </div>
+                </>
               )}
             </InfoCard>
           </div>

@@ -9,7 +9,9 @@
 
     padding: 20px 24px;
 
-    background: transparent;
+    /* Subtle surface over the decorative app background so table/content stay readable. */
+    background: color-mix(in srgb, var(--bg-primary) 90%, transparent);
+    border-radius: 16px;
     color: var(--text-primary);
 
     font-family: var(--font-family-base);
@@ -682,9 +684,31 @@ select.contract-profile-input {
 /* Narrow screens: one column, stacked — the long Export label would
    otherwise squeeze the first column and overlap. */
 
-@media (max-width: 600px) {
+.profile-header-card--contract .profile-right {
+    max-width: 100%;
+}
+
+.profile-header-card--contract .profile-name,
+.profile-header-card--contract .profile-left-section,
+.profile-header-card--contract .profile-position {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Narrow screens: stack header actions before they overlap. */
+@media (max-width: 1200px) {
+    .profile-header-card--contract .profile-header-content {
+        gap: 20px;
+    }
+
+    .profile-header-card--contract .profile-right {
+        width: 100%;
+        flex: 1 1 100%;
+    }
+
     .contract-actions-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
     }
 
     .contract-actions-grid .profile-certificate-btn,
@@ -692,8 +716,25 @@ select.contract-profile-input {
     .contract-actions-grid .profile-export-menu,
     .contract-actions-grid .profile-danger-actions {
         grid-column: auto;
-
         grid-row: auto;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .contract-actions-grid .profile-btn,
+    .contract-actions-grid .profile-export-trigger {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 700px) {
+    .contract-actions-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .contract-actions-grid .profile-danger-actions {
+        flex-direction: column;
     }
 }
 
@@ -704,6 +745,10 @@ select.contract-profile-input {
 
 /* Section header: the same light-blue band and 2px accent rule as the
    Personal Information card, with a small history icon beside the title. */
+
+.contract-history-card {
+    overflow: hidden;
+}
 
 .contract-history-card .info-card-header {
     background: linear-gradient(
@@ -739,24 +784,33 @@ select.contract-profile-input {
 /* Full-bleed: the table spans the card edge to edge, so no width is lost
    to inner padding or a second border. */
 
-.contract-history-wrapper {
+.contract-service-profile .service-table-wrapper.contract-history-wrapper {
     width: 100%;
     flex: none;
     min-height: 0;
+    max-height: min(60vh, 520px);
 
-    overflow-x: auto;
-    overflow-y: auto;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
 
     margin: 0 -18px -18px;
+    border-radius: 0 0 10px 10px;
 }
 
-/* Column widths live on the header cells; the fixed layout makes long
-   remarks wrap inside their column instead of widening the table. */
+/* Column widths live on the header cells; fixed layout keeps columns stable
+   while remarks wrap and the table can scroll horizontally when needed. */
+.contract-service-profile .contract-history-bulk-bar {
+    margin: 0 -18px 12px;
+    padding: 10px 18px;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+}
 
-/* Full width: the table spans its wrapper (the card, edge to edge). */
-.contract-history-wrapper .contract-history-table {
+.contract-service-profile .contract-history-wrapper .contract-history-table {
     width: 100%;
-    min-width: 0;
+    min-width: 720px;
+    table-layout: fixed;
 }
 
 .contract-history-table .contract-history-col-number {
@@ -781,12 +835,78 @@ select.contract-profile-input {
     white-space: normal;
 }
 
-.contract-history-table th {
+.contract-service-profile .contract-history-table th,
+.contract-service-profile .contract-history-table td {
+    padding: 10px 12px;
+    vertical-align: middle;
+    font-size: var(--font-size-table, 13px);
+}
+
+.contract-service-profile .contract-history-table th {
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: var(--bg-secondary);
+}
+
+.contract-service-profile .contract-history-table td.contract-history-col-remarks,
+.contract-service-profile .contract-history-table th.contract-history-col-remarks {
+    text-align: left;
+    white-space: normal;
+    word-break: break-word;
+}
+
+.contract-service-profile .contract-history-table td.contract-history-col-number,
+.contract-service-profile .contract-history-table td.contract-history-col-date,
+.contract-service-profile .contract-history-table td.contract-history-col-end {
     white-space: nowrap;
 }
 
+.contract-service-profile .contract-history-table tbody tr {
+    min-height: 52px;
+}
+
+.contract-service-profile .contract-history-table th.service-col-select,
+.contract-service-profile .contract-history-table td.service-select-cell {
+    padding: 10px 4px;
+    vertical-align: middle;
+    text-align: center;
+}
+
+.contract-service-profile .contract-history-table td.service-record-actions {
+    padding: 4px;
+    text-align: center;
+    vertical-align: middle;
+}
+
 .contract-history-table .contract-history-col-actions {
-    width: 48px;
+    width: 56px;
+}
+
+.contract-service-profile .contract-history-table .service-record-actions-cell {
+    padding: 4px;
+}
+
+.contract-service-profile .contract-history-table .service-action-menu {
+    opacity: 1;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    transform: none;
+}
+
+.contract-service-profile .contract-history-table .service-action-menu:hover {
+    background: var(--hover-bg);
+    border-color: color-mix(in srgb, var(--primary-color) 30%, var(--border-color));
+    color: var(--primary-color);
+}
+
+.contract-service-profile .contract-history-table .service-action-menu:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
 }
 
 /* Filler for the header's band row: it spans the four labelled columns so
@@ -1097,13 +1217,13 @@ select.contract-profile-input {
     }
 
 
-    .contract-profile-right {
+    .profile-header-card--contract .profile-right {
         width: 100%;
+        display: block;
     }
 
-
-    .contract-profile-btn {
-        flex: 1;
+    .profile-header-card--contract .contract-actions-grid {
+        width: 100%;
     }
 
 

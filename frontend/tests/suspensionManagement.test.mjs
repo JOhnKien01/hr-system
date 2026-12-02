@@ -107,5 +107,6 @@ test("the removal action is validated, sent and stored — not inferred from dat
   assert.match(api, /body: JSON\.stringify\(\{ reason, action, removalDate \}\)/);
   assert.match(api, /action = "", removalDate = ""/);
   assert.match(validator, /isIn\(\['COMPLETED', 'LIFTED'\]\)/);
-  assert.match(controller, /removal_action = \?/);
+  assert.match(controller, /SET removed_at = NOW\(\), status = \?/);
+  assert.doesNotMatch(controller, /removal_action = \?/);
 });

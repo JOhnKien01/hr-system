@@ -69,6 +69,23 @@ export async function editLeaveLedgerEntry(employeeId, entryId, entry) {
   return response.json();
 }
 
+// DELETE /employees/:id/leave-ledger/:entryId — removes the whole entry (both
+// lines of a grouped VL+SL row) from the ledger. The server voids it and keeps
+// its values in the change history, so the client sends the required reason.
+export async function deleteLeaveLedgerEntry(employeeId, entryId, payload) {
+  const response = await apiFetch(
+    `${API_URL}/employees/${encodeURIComponent(employeeId)}/leave-ledger/${encodeURIComponent(entryId)}`,
+    {
+      credentials: "include",
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 // GET /employees/:id/leave-ledger/:entryId/history
 export async function getLeaveEntryHistory(employeeId, entryId) {
   const response = await apiFetch(
