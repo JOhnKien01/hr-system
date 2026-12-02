@@ -634,7 +634,7 @@ export default function History() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [suggestOpen, setSuggestOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeTab, setActiveTab] = useState("employee");
   const [activeSubTab, setActiveSubTab] = useState("official");
   const [severityFilter, setSeverityFilter] = useState("all");
   const [sortOrder, setSortOrder] = useState("newest");
@@ -874,7 +874,7 @@ export default function History() {
     searchTerm ||
     severityFilter !== "all" ||
     sortOrder !== "newest" ||
-    activeTab !== "all" ||
+    activeTab !== "employee" ||
     (activeTab === "employee" && activeSubTab !== "official");
 
   const clearFilters = () => {
@@ -882,19 +882,17 @@ export default function History() {
     setSuggestOpen(false);
     setSeverityFilter("all");
     setSortOrder("newest");
-    setActiveTab("all");
+    setActiveTab("employee");
     setActiveSubTab("official");
     setVisibleCount(PAGE_SIZE);
   };
 
   const emptyText =
     activeTab === "system"
-      ? "No system activity matches your filters."
-      : activeTab === "employee"
-        ? activeSubTab === "official"
-          ? "No official employee changes match your filters."
-          : "No contract of service changes match your filters."
-        : "No logs match your current filters.";
+      ? "No technical activity matches your filters."
+      : activeSubTab === "official"
+        ? "No official employee changes match your filters."
+        : "No contract of service changes match your filters.";
 
   return (
     <>
@@ -957,7 +955,6 @@ export default function History() {
             activeSubTab={activeSubTab}
             setActiveSubTab={handleSubTabChange}
             counts={{
-              all: logs.length,
               system: logs.filter((l) => l.type === "system").length,
               employee: logs.filter((l) => l.type === "employee").length,
               official: logs.filter(

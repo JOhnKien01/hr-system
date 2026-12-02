@@ -80,6 +80,21 @@
 - **Summary:** `personnel_suspension.status` (ACTIVE/SERVED/LIFTED) plus `removed_on` now store the lifecycle. The existing hourly suspension-end sweep completes fully elapsed terms (Philippine date, end date inclusive) idempotently before its notification dedup, and the removal route stores SERVED/LIFTED with the actual removal date. Every suspension renders as ONE full-width `colSpan` row (period + duration, type, status pill, closing date, remarks) and Served/Lifted rows are no longer filtered out of the ledger.
 - **Database:** additive migration adds two nullable columns and backfills already-removed rows from `removal_action`/`removed_at`; no record is deleted or rewritten. **Must be applied before starting the backend**, because the suspension queries now select `status`/`removed_on`.
 - **Checks:** focused frontend suspension suites 28/28; touched-file ESLint clean; `node --check` on every changed backend file. Full `npm test` still has the one pre-existing passcode CRLF-regex failure. DB-backed `backend/tests/suspensionCompletion.test.js` was added but not run (no `.env.test` in this environment). No browser visual check.
+## 2026-12-02 — Plantilla Employees: Plantilla Item Number routes to Position Title History
+
+- **Module:** frontend — `src/pages/Employees.jsx`, `src/styles/pages/Employees.css`; test — `tests/employeePlantillaHistoryLink.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** HR had to open each employee's profile or search the Position History list to reach one plantilla item's history.
+- **Summary:** The Plantilla Item Number cell on the Plantilla Employees table (`columns` entry `plantilla_item_no`) now renders a link-styled button (`employee-plantilla-link`) that routes to `/position-history/:plantillaId` for that employee's plantilla assignment (the plantilla PK the employee row already carries). The click stops propagation so it does not also open the employee profile; rows without a plantilla assignment (`plantilla_id` null) keep the plain item label. Styling mirrors the `.employee-name-link` hover/focus treatment but keeps normal weight and no underline at rest. No backend change.
+- **API/database changes:** none.
+- **Checks:** frontend `npm test` 703/703 (new `employeePlantillaHistoryLink` 2/2); `npx vite build` OK; `npx eslint` clean on touched files (2 pre-existing `react-hooks/set-state-in-effect` errors in untouched effects); `node docs/check-docs.mjs` OK. Unverified: no browser click-through.
+
+## 2026-12-02 — Account profile: cached first paint + reload on socket reconnect
+
+- **Module:** frontend — `src/api/accountApi.js`, `src/context/AccountContext.jsx`; test `tests/accountProfileCache.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** after a network change the profile (name/role/Google photo) could sit on initials/placeholders until `/auth/me` resolved; the account fetch had no timeout and was not part of the realtime refresh bus.
+- **Summary:** `AccountProvider` seeds from the last successfully loaded account (`readCachedAccount`, localStorage `hris_account_profile`, already cleared on logout/401), shows it immediately, and re-fetches in the background. `/auth/me` now uses `fetchWithTimeout` (20 s) so a hung socket cannot block the profile forever, and a failed/empty load is retried every 5 s until a real account arrives. The profile is registered on `RefreshContext` as `account`, so the existing WebSocket reconnect (`RealtimeProvider.onReconnect` re-runs every loader) and the `online` listener refresh it without a profile-specific socket event.
+- **API/database changes:** none.
+- **Checks:** `npm test` 701/701 (new `accountProfileCache` 4/4), `npm run build` OK. Unverified: no browser run on a real network switch; the Google-hosted avatar image itself can still be slow on the new network.
 
 ## 2026-12-01 — Remove committed merge conflict markers
 

@@ -1323,6 +1323,11 @@ exports.createManualHolder = async (req, res) => {
       ]
     );
     await connection.commit();
+    await logSystemEvent({
+      action: 'position history manual holder added',
+      description: `Added a previous holder for plantilla item ${position.plantilla_item_number || plantillaId}: ${payload.holderName}.`,
+      actor: resolveAuditActor(req.user),
+    });
     const [rows] = await pool.query(
       'SELECT * FROM position_history_manual WHERE manual_holder_id = ?',
       [result.insertId]
@@ -1405,6 +1410,11 @@ exports.updateManualHolder = async (req, res) => {
       ]
     );
     await connection.commit();
+    await logSystemEvent({
+      action: 'position history manual holder updated',
+      description: `Updated a previous holder for plantilla item ${position.plantilla_item_number || plantillaId}: ${payload.holderName}.`,
+      actor: resolveAuditActor(req.user),
+    });
     const [rows] = await pool.query(
       'SELECT * FROM position_history_manual WHERE manual_holder_id = ?',
       [manualId]
@@ -1439,6 +1449,11 @@ exports.deleteManualHolder = async (req, res) => {
     if (!result.affectedRows) {
       return res.status(404).json({ error: 'Manual position holder not found.' });
     }
+    await logSystemEvent({
+      action: 'position history manual holder removed',
+      description: `Removed a previous holder from plantilla item ${plantillaId}.`,
+      actor: resolveAuditActor(req.user),
+    });
     res.json({ message: 'Previous position holder removed.' });
   } catch (err) {
     log.error('delete_manual_holder_failed', {
