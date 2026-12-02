@@ -49,18 +49,18 @@ test("a stale stored ACTIVE never hides a passed end date", () => {
   );
 });
 
-test("a removed suspension is Lifted only when its recorded action says so", () => {
+test("a removed suspension uses persisted status as the single source of truth", () => {
   const row = {
     start_date: "2026-12-01",
     end_date: "2026-12-31",
     removed_at: "2026-11-20T00:00:00Z",
   };
-  assert.equal(getSuspensionStatus({ ...row, removal_action: "LIFTED" }, TODAY), "Lifted");
-  assert.equal(getSuspensionStatus({ ...row, removal_action: "COMPLETED" }, TODAY), "Served");
+  assert.equal(getSuspensionStatus({ ...row, status: "LIFTED" }, TODAY), "Lifted");
+  assert.equal(getSuspensionStatus({ ...row, status: "SERVED" }, TODAY), "Served");
   assert.equal(
     getSuspensionStatus(row, TODAY),
     "Served",
-    "legacy rows without an action are not guessed from dates",
+    "legacy removed rows without a terminal status default to Served",
   );
 });
 

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const root = new URL("../src/", import.meta.url);
 const table = readFileSync(new URL("components/LeaveLedgerTable.jsx", root), "utf8");
 const tab = readFileSync(new URL("components/LeaveRecordsTab.jsx", root), "utf8");
+const cards = readFileSync(new URL("components/LeaveSummaryCards.jsx", root), "utf8");
 const css = readFileSync(
   new URL("styles/components/LeaveRecords.css", root),
   "utf8"
@@ -21,13 +22,27 @@ test("leave rows edit inline with a single editing id and no drawer", () => {
   assert.match(table, /Reason for this change/);
 });
 
-test("grouped VL+SL rows choose one line and send its ledger id", () => {
+test("grouped VL+SL rows choose one line and send each line's ledger id", () => {
   assert.match(table, /editLineType/);
   assert.match(table, /changeLine\(record, event\.target\.value\)/);
-  assert.match(table, /ledgerId: lineId\(record, lineType\)/);
+  assert.match(table, /ledgerId: lineId\(savedRecord, activeType\)/);
+  // Editing the other leave type's PARTICULARS count persists that line too,
+  // so the saved absence matches the live preview.
+  // Compared against the untouched record: the projected row already carries
+  // the mapped absence, so using it would always skip the second line.
+  assert.match(table, /const savedRecord = records\.find\(\(row\) => row\.id === record\.id\) \|\| record;/);
+  assert.match(table, /const extraPayloads = \(savedRecord\.transactions \|\| \[\]\)/);
+  assert.match(table, /ledgerId: line\.leaveLedgerId/);
+  assert.match(tab, /Array\.isArray\(payload\) \? payload : \[payload\]/);
 });
 
 test("invalid drafts stay in edit mode and errors do not close the row", () => {
+  assert.match(table, /derivedAbsence\(activeType\)/);
+  // Empty amounts are zero, not errors; only a filled-in invalid value is
+  // reported (the shared rule also accepts integers and decimals).
+  assert.match(table, /amountError\(draft\[field\], label\)/);
+  assert.match(table, /amountError\(draft\[key\], `\$\{label\} days`\)/);
+  assert.doesNotMatch(table, /value === "" \|\| !Number\.isFinite/);
   assert.match(table, /validateDraft\(draft\)/);
   assert.match(table, /if \(Object\.keys\(nextErrors\)\.length > 0\) return/);
   const catchBlock = table.slice(
@@ -57,15 +72,17 @@ test("the grouped header keeps five groups and their subcolumns", () => {
     table,
     /<th className="leave-colgroup leave-colgroup--da">Date &amp; Action<\/th>/
   );
-  assert.match(table, /<span>Taken on<\/span>\s*<span>Application for Leave<\/span>/);
+  assert.match(table, /Application for Leave \/ Remarks/);
+  // The date input is gone: one remarks input remains in the column.
+  assert.doesNotMatch(table, /aria-label="Taken on"/);
+  assert.doesNotMatch(table, /placeholder="YYYY-MM-DD"/);
+  assert.match(table, /placeholder="Enter leave application remarks\.\.\."/);
   // Nine literal sub-headers plus the five rendered from PARTICULARS_FIELDS.
   assert.equal((table.match(/className="leave-sub/g) || []).length, 10);
   assert.match(
     table,
     /\{PARTICULARS_FIELDS\.map\(\(\{ key, label \}\) => \(\s*<th key=\{key\} className="leave-sub leave-particulars-head">\{label\}<\/th>/
   );
-  // The date is a plain text input, not the calendar picker.
-  assert.match(table, /aria-label="Taken on"[\s\S]*?type="text"/);
   assert.doesNotMatch(table, /date-picker/);
   // The sub-header row uses the same band as the group headers.
   assert.match(css, /thead tr:nth-child\(2\) th\.leave-sub \{\s*background: #e7f0fb;/);
@@ -178,7 +195,7 @@ test("Add opens a blank editable row inside the table, not a modal", () => {
   assert.match(css, /\.leave-ledger \.leave-new-row td \{ background: #f0f6ff; \}/);
   // The draft row is appended after the saved records, never above them.
   assert.ok(
-    table.indexOf("{newDraft && (") > table.indexOf("{records.map((record) => {")
+    table.indexOf("{newDraft && (") > table.indexOf("{displayRecords.map((record) => {")
   );
   // The appended row is scrolled into view on a long ledger.
   assert.match(table, /scrollIntoView\(\{ block: "nearest"/);
@@ -229,8 +246,12 @@ test("the new row posts one line per filled leave type and no balance", () => {
 test("editing a saved row also edits its period, kept in step with the date", () => {
   assert.match(table, /period: \(values\.effectiveDate \|\| record\?\.period \|\| ""\)\.slice\(0, 7\)/);
   assert.match(table, /const updateEditPeriod = \(value\) =>/);
-  assert.match(table, /const updateEditDate = \(value\) =>/);
-  assert.match(table, /type="month"/);
+  // The remarks column has no date input any more; the period drives the date.
+  assert.doesNotMatch(table, /updateEditDate/);
+  // The period is picked and shown as a month word, never "YYYY-MM".
+  assert.doesNotMatch(table, /type="month"/);
+  assert.match(table, /MONTH_NAMES\.map\(\(name, index\)/);
+  assert.match(table, /formatMonthName\(record\.effectiveDate \|\| record\.period\)/);
   assert.match(table, /errors\.period/);
   // The saved payload still sends the date; the backend derives the period.
   assert.match(table, /effectiveDate: draft\.effectiveDate \|\| `\$\{draft\.period\}-01`/);
@@ -245,4 +266,61 @@ test("new-row balance cells are read-only and show the projection", () => {
   for (const cell of balanceCells) assert.doesNotMatch(cell, /<input/);
   assert.match(newRow, /projectedBalance\(summary\?\.vl/);
   assert.match(newRow, /projectedBalance\(summary\?\.sl/);
+});
+
+test("the summary cards follow the live projection", () => {
+  assert.match(table, /onBalancesChange\?\.\(\{ vl: liveVl, sl: liveSl \}\)/);
+  assert.match(tab, /onBalancesChange=\{handleBalancesChange\}/);
+  assert.match(tab, /vlBalance=\{liveBalances \? liveBalances\.vl : summary\.vl\}/);
+  assert.match(tab, /slBalance=\{liveBalances \? liveBalances\.sl : summary\.sl\}/);
+  // The cards print the projected value, so the same formula is visible there.
+  assert.match(cards, /\{days\(vlBalance\)\}/);
+  assert.match(cards, /\{days\(slBalance\)\}/);
+  assert.doesNotMatch(cards, /Math\.max\(0/);
+  // The new-row projection is the same previous + earned - absence rule.
+  const newRow = table.slice(
+    table.indexOf("function projectedBalance"),
+    table.indexOf("function NewLedgerRow")
+  );
+  assert.match(newRow, /return Number\(\(base \+ credits - used\)\.toFixed\(3\)\)/);
+});
+
+test("a saved row can be deleted with a required reason", () => {
+  const api = readFileSync(new URL("api/leaveApi.js", root), "utf8");
+  const yearSection = readFileSync(
+    new URL("components/LeaveYearSection.jsx", root),
+    "utf8"
+  );
+
+  // The menu entry opens a delete confirmation, disabled while a draft or an
+  // inline edit is open so the wrong row cannot be removed.
+  assert.match(table, /import ConfirmDialog from "\.\/ConfirmDialog"/);
+  assert.match(table, /Delete Entry/);
+  assert.match(table, /className="context-delete"/);
+  assert.match(table, /const openDelete = \(record\) =>/);
+  assert.match(
+    table,
+    /disabled=\{readOnly \|\| Boolean\(editingId\) \|\| Boolean\(newDraft\)\}/
+  );
+
+  // The reason is required here too; the server re-checks it.
+  assert.match(table, /title="Delete this leave ledger entry\?"/);
+  assert.match(table, /Reason for deleting/);
+  assert.match(table, /confirmLabel="Delete"/);
+  assert.match(table, /reason\.length < 5/);
+  assert.match(
+    table,
+    /await onDeleteEntry\?\.\(deleteTarget\.id, \{ reason \}\)/
+  );
+
+  // The row leaves the ledger and both balances, and the tab refreshes.
+  assert.match(api, /export async function deleteLeaveLedgerEntry/);
+  assert.match(api, /method: "DELETE"/);
+  assert.match(api, /leave-ledger\/\$\{encodeURIComponent\(entryId\)\}/);
+  assert.match(
+    tab,
+    /deleteLeaveLedgerEntry\(employeeId, recordId, payload\)/
+  );
+  assert.match(tab, /onDeleteEntry=\{handleDeleteEntry\}/);
+  assert.match(yearSection, /onDeleteEntry=\{onDeleteEntry\}/);
 });

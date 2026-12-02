@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import {
   createLeaveLedgerEntry,
+  deleteLeaveLedgerEntry,
   editLeaveLedgerEntry,
   getEmployeeLeaveLedger,
 } from "../api/leaveApi";
@@ -27,6 +28,9 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
   const [newRowRequest, setNewRowRequest] = useState(0);
   const [viewRecord, setViewRecord] = useState(null);
   const [historyRecord, setHistoryRecord] = useState(null);
+  // The table projects balances live while a row is being edited; the cards
+  // above it follow the same figures instead of lagging behind the save.
+  const [liveBalances, setLiveBalances] = useState(null);
   const requestId = useRef(0);
 
   const loadLedger = useCallback(async (id, year) => {
@@ -84,6 +88,16 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
 
   const reload = useCallback(() => setRefresh((value) => value + 1), []);
 
+  // Stable, and it ignores identical figures so the table's effect cannot
+  // re-render the tab in a loop.
+  const handleBalancesChange = useCallback((balances) => {
+    setLiveBalances((previous) =>
+      previous && previous.vl === balances.vl && previous.sl === balances.sl
+        ? previous
+        : balances
+    );
+  }, []);
+
   // Called by the table after the inline row passes its own validation; the
   // server remains the authority on amounts, period and balances.
   const handleCreate = async (payload) => {
@@ -92,9 +106,20 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
     reload();
   };
 
+  // A grouped entry saves its VL and SL lines in turn: the backend edits one
+  // line per request, but the user sees a single Save.
   const handleSaveEdit = async (recordId, payload) => {
-    await editLeaveLedgerEntry(employeeId, recordId, payload);
+    const payloads = Array.isArray(payload) ? payload : [payload];
+    for (const line of payloads) {
+      await editLeaveLedgerEntry(employeeId, recordId, line);
+    }
     showSuccess("Leave ledger entry updated.");
+    reload();
+  };
+
+  const handleDeleteEntry = async (recordId, payload) => {
+    await deleteLeaveLedgerEntry(employeeId, recordId, payload);
+    showSuccess("Leave ledger entry deleted.");
     reload();
   };
 
@@ -149,8 +174,8 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
         ) : (
           <>
             <LeaveSummaryCards
-              vlBalance={summary.vl}
-              slBalance={summary.sl}
+              vlBalance={liveBalances ? liveBalances.vl : summary.vl}
+              slBalance={liveBalances ? liveBalances.sl : summary.sl}
               caption={caption}
               annualOverview={visibleData?.annualOverview}
             />
@@ -163,6 +188,8 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
               onCreate={handleCreate}
               onRowAction={handleRowAction}
               onSaveEdit={handleSaveEdit}
+              onDeleteEntry={handleDeleteEntry}
+              onBalancesChange={handleBalancesChange}
               readOnly={readOnly}
             />
 
@@ -176,6 +203,7 @@ export default function LeaveRecordsTab({ employeeId, readOnly = false }) {
                     records={recordsByYear[year] || []}
                     onRowAction={handleRowAction}
                     onSaveEdit={handleSaveEdit}
+                    onDeleteEntry={handleDeleteEntry}
                     readOnly={readOnly}
                     defaultOpen={false}
                   />

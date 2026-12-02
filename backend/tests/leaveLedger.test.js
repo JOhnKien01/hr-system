@@ -352,6 +352,114 @@ function call(controller, { params, query = {}, body = {}, user = { first_name: 
       assert.strictEqual(res.body.sl, -15);
       assert.strictEqual(res.body.asOf, '2025-12');
     });
+
+    await test('deleting an entry requires a reason and is scoped to the employee', async () => {
+      const [[grouped]] = await pool.query(
+        `SELECT l.entry_group_id
+           FROM employee_leave_ledger l
+           JOIN employee_leave_accounts ela ON ela.leave_account_id = l.leave_account_id
+          WHERE ela.personnel_id = ? AND l.particulars = 'Mid-year leave credit'
+          LIMIT 1`,
+        [ids.B]
+      );
+
+      const noReason = await call(leaveController.deleteLeaveLedgerEntry, {
+        params: { id: String(ids.B), entryId: grouped.entry_group_id },
+        body: { reason: '   ' },
+      });
+      assert.strictEqual(noReason.statusCode, 400);
+      assert.match(noReason.body.error, /reason/i);
+
+      // Employee A cannot remove employee B's entry.
+      const foreign = await call(leaveController.deleteLeaveLedgerEntry, {
+        params: { id: String(ids.A), entryId: grouped.entry_group_id },
+        body: { reason: 'Wrong employee' },
+      });
+      assert.strictEqual(foreign.statusCode, 404);
+    });
+
+    await test('deleting voids both lines, drops them from the ledger and the balances, and keeps the audit trail', async () => {
+      const [[grouped]] = await pool.query(
+        `SELECT l.entry_group_id
+           FROM employee_leave_ledger l
+           JOIN employee_leave_accounts ela ON ela.leave_account_id = l.leave_account_id
+          WHERE ela.personnel_id = ? AND l.particulars = 'Mid-year leave credit'
+          LIMIT 1`,
+        [ids.B]
+      );
+      const groupId = grouped.entry_group_id;
+      const before = await call(leaveController.getEmployeeLeaveBalance, {
+        params: { id: String(ids.B) },
+      });
+
+      const res = await call(leaveController.deleteLeaveLedgerEntry, {
+        params: { id: String(ids.B), entryId: groupId },
+        body: { reason: 'Duplicate mid-year credit' },
+      });
+      assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
+      assert.strictEqual(res.body.deleted, 2);
+      assert.strictEqual(
+        res.body.balances.vl,
+        Number((before.body.vl - 1.5).toFixed(3)),
+        'the removed VL earned must leave the balance'
+      );
+      assert.strictEqual(
+        res.body.balances.sl,
+        Number((before.body.sl - 0.5).toFixed(3)),
+        'the removed SL earned must leave the balance'
+      );
+
+      // Gone from the ledger view but still stored, with the reason.
+      const ledger = await call(leaveController.getEmployeeLeaveLedger, {
+        params: { id: String(ids.B) },
+      });
+      assert.ok(
+        !ledger.body.records.some((record) => record.particulars === 'Mid-year leave credit'),
+        'the voided entry must not be listed'
+      );
+      const [lines] = await pool.query(
+        `SELECT l.voided_at, l.void_reason
+           FROM employee_leave_ledger l
+           JOIN employee_leave_accounts ela ON ela.leave_account_id = l.leave_account_id
+          WHERE ela.personnel_id = ? AND l.entry_group_id = ?`,
+        [ids.B, groupId]
+      );
+      assert.strictEqual(lines.length, 2);
+      assert.ok(
+        lines.every((line) => line.voided_at && line.void_reason === 'Duplicate mid-year credit')
+      );
+
+      const [audits] = await pool.query(
+        `SELECT a.action, a.old_values, a.reason
+           FROM employee_leave_ledger_audit a
+          WHERE a.leave_ledger_id IN (
+            SELECT l.leave_ledger_id FROM employee_leave_ledger l
+             WHERE l.entry_group_id = ?
+          )
+          ORDER BY a.audit_id`,
+        [groupId]
+      );
+      assert.strictEqual(audits.length, 2);
+      for (const audit of audits) {
+        assert.strictEqual(audit.action, 'deleted');
+        assert.strictEqual(audit.reason, 'Duplicate mid-year credit');
+        const values =
+          typeof audit.old_values === 'string' ? JSON.parse(audit.old_values) : audit.old_values;
+        assert.ok(
+          ['VL', 'SL'].includes(values.leaveType),
+          'the removed values stay in old_values'
+        );
+      }
+
+      // The change history still resolves for the voided entry.
+      const history = await call(leaveController.getLeaveLedgerEntryHistory, {
+        params: { id: String(ids.B), entryId: groupId },
+      });
+      assert.strictEqual(history.statusCode, 200, JSON.stringify(history.body));
+      const deleted = history.body.filter((entry) => entry.kind === 'deleted');
+      assert.strictEqual(deleted.length, 2);
+      assert.match(deleted[0].reason, /Duplicate mid-year credit/);
+    });
   } finally {
     const personnelIds = Object.values(ids).filter(Boolean);
     if (personnelIds.length) {
