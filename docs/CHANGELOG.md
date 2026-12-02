@@ -19,6 +19,14 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-02 — Plantilla Employees: Plantilla Item Number routes to Position Title History
+
+- **Module:** frontend — `src/pages/Employees.jsx`, `src/styles/pages/Employees.css`; test — `tests/employeePlantillaHistoryLink.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Cause:** HR had to open each employee's profile or search the Position History list to reach one plantilla item's history.
+- **Summary:** The Plantilla Item Number cell on the Plantilla Employees table (`columns` entry `plantilla_item_no`) now renders a link-styled button (`employee-plantilla-link`) that routes to `/position-history/:plantillaId` for that employee's plantilla assignment (the plantilla PK the employee row already carries). The click stops propagation so it does not also open the employee profile; rows without a plantilla assignment (`plantilla_id` null) keep the plain item label. Styling mirrors the `.employee-name-link` hover/focus treatment but keeps normal weight and no underline at rest. No backend change.
+- **API/database changes:** none.
+- **Checks:** frontend `npm test` 703/703 (new `employeePlantillaHistoryLink` 2/2); `npx vite build` OK; `npx eslint` clean on touched files (2 pre-existing `react-hooks/set-state-in-effect` errors in untouched effects); `node docs/check-docs.mjs` OK. Unverified: no browser click-through.
+
 ## 2026-12-02 — Account profile: cached first paint + reload on socket reconnect
 
 - **Module:** frontend — `src/api/accountApi.js`, `src/context/AccountContext.jsx`; test `tests/accountProfileCache.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
