@@ -928,10 +928,10 @@
     text-align: left;
 }
 
-/* Give the label, period and remarks equal-width centered sections. */
+/* Give the label, period, duration and remarks equal-width centered sections. */
 .service-suspension-line {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     justify-items: center;
     align-items: center;
     gap: 0 16px;

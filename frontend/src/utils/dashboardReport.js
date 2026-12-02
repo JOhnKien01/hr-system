@@ -91,7 +91,7 @@ export const OVERVIEW_SECTIONS = [
       { key: "promotions.dates", label: "Promotion dates", default: true },
     ],
   },
-  { key: "birthdays", label: "Upcoming Birthdays" },
+  { key: "birthdays", label: "Birthday Celebrants" },
   { key: "retirement", label: "Retirement Monitoring" },
 ];
 
@@ -455,7 +455,6 @@ export function buildOverviewReport(
   const distribution = positionLevelDistribution(unitSummary);
   const vacantTotal = distribution.at(-1)?.value ?? 0;
   const centerTotal = count(unitSummary?.recordCount ?? unit?.totalPlantillaItems);
-  const periodLabel = String(state.periodLabel || "").trim();
   const currentMonth = now.getMonth();
 
   const monthOf = (birthday) =>
@@ -506,12 +505,7 @@ export function buildOverviewReport(
     {
       kind: "title",
       text: "HUMAN RESOURCE DASHBOARD",
-      note: [
-        `Generated: ${generatedLabel(now)}`,
-        periodLabel ? `Reporting period: ${periodLabel}` : null,
-      ]
-        .filter(Boolean)
-        .join("  ·  "),
+      note: `Generated: ${generatedLabel(now)}`,
     },
 
     // A. The figures the dashboard opens with.
@@ -1008,25 +1002,19 @@ export function buildOverviewReport(
               String(a.name || "").localeCompare(String(b.name || "")),
           )
           .map((birthday) => [
+            birthday.date || "—",
             birthday.name || "—",
             birthday.placeOfAssignment || "Not Specified",
-            birthday.date || "—",
           ]);
 
-      const monthBlocks = months.map((month, index) => {
-        // The month after a December selection is next January.
-        const year =
-          birthdayExportMonth !== "all" && index === 1 && month < months[0]
-            ? now.getFullYear() + 1
-            : now.getFullYear();
+      const monthBlocks = months.map((month) => {
         return {
           when: ["birthdays"],
           kind: "table",
           bordered: true,
           title: `${MONTHS[month]} Birthdays`,
-          note: `${MONTHS[month]} ${year}`,
-          headers: ["Employee", "Place of Assignment", "Date"],
-          colWeights: [34, 46, 20],
+          headers: ["Date", "Employee Name", "Place of Assignment"],
+          colWeights: [20, 34, 46],
           rows: rowsForMonth(month),
           emptyText: "No birthdays in this month.",
         };
@@ -1044,19 +1032,6 @@ export function buildOverviewReport(
           });
         }
         birthdayBlocks.push(monthBlocks[i]);
-        // The dashboard period separates the next month with a band heading.
-        if (
-          birthdayExportMonth === null &&
-          i === 0 &&
-          months.length > 1
-        ) {
-          birthdayBlocks.push({
-            kind: "heading",
-            text: "Upcoming Birthday",
-            section: true,
-            when: ["birthdays"],
-          });
-        }
       }
 
       return birthdayBlocks;

@@ -415,20 +415,14 @@
 
 .card-header h3 {
     color: var(--text-primary);
-
-    font-size: 1.1rem;
-
+    font-size: 16px;
     font-weight: 700;
-
     margin: 0;
 }
 
-
 .card-header span {
     color: var(--text-muted);
-
-    font-size: 14px;
-
+    font-size: 12px;
     white-space: nowrap;
 }
 
@@ -1473,7 +1467,7 @@ button {
 
 .retirement-title h3 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: 16px;
     font-weight: 700;
 }
 
@@ -1630,7 +1624,7 @@ button {
 
 .retirement-name {
     display: block;
-    font-size: 0.95rem;
+    font-size: 12px;
     font-weight: var(--font-weight-bold);
     color: var(--text-primary);
     overflow-wrap: anywhere;
@@ -2114,6 +2108,148 @@ button {
 
 .dashboard-tabpanel--analytics .cos-jo-body {
     flex: 1 1 auto;
+}
+
+/* Employee Analytics: consistent card sizing and typography. */
+.dashboard-tabpanel--analytics > .dashboard-grid > .dashboard-card {
+    height: 400px;
+    padding: 18px 20px;
+}
+
+.dashboard-tabpanel--analytics .dashboard-card .card-header {
+    margin-bottom: 12px;
+}
+
+.dashboard-tabpanel--analytics .dashboard-card .card-header h3 {
+    font-size: 16px;
+    font-weight: var(--font-weight-bold);
+}
+
+.dashboard-tabpanel--analytics .dashboard-card .card-header span {
+    font-size: 12px;
+}
+
+.dashboard-tabpanel--analytics .dashboard-card--analytics-compact .chart-container,
+.dashboard-tabpanel--analytics .dashboard-card--analytics-compact .gender-chart-container {
+    height: 220px;
+    min-height: 220px;
+    padding: 4px 8px 8px;
+}
+
+.dashboard-tabpanel--analytics > .dashboard-grid > .dashboard-card > .chart-details {
+    margin-top: 10px;
+    padding-top: 10px;
+}
+
+.dashboard-tabpanel--analytics .dashboard-card .chart-total {
+    margin-bottom: 8px;
+    padding-bottom: 8px;
+}
+
+.dashboard-tabpanel--analytics .dashboard-card .total-label {
+    font-size: 12px;
+}
+
+.dashboard-tabpanel--analytics .dashboard-card .total-value {
+    font-size: 18px;
+}
+
+.dashboard-tabpanel--analytics .dashboard-card .breakdown-label,
+.dashboard-tabpanel--analytics .dashboard-card .breakdown-value {
+    font-size: 11px;
+}
+
+/* Recent Promotions: compact 3-column layout, OU typography. */
+.dashboard-tabpanel--analytics #recent-promotions .card-header h3 {
+    font-size: 16px;
+    font-weight: var(--font-weight-bold);
+    color: var(--text-primary);
+}
+
+.dashboard-tabpanel--analytics .rp-table-wrap {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1 1 auto;
+}
+
+.dashboard-tabpanel--analytics .rp-table-header,
+.dashboard-tabpanel--analytics .rp-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.45fr) minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: center;
+}
+
+.dashboard-tabpanel--analytics .rp-table-header {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-family: var(--font-family-base);
+    font-size: 10px;
+    font-weight: var(--font-weight-bold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.dashboard-tabpanel--analytics .rp-table-body {
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1 1 auto;
+}
+
+.dashboard-tabpanel--analytics .rp-row {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.dashboard-tabpanel--analytics .rp-row:last-child {
+    border-bottom: 0;
+}
+
+.dashboard-tabpanel--analytics .rp-col {
+    min-width: 0;
+}
+
+.dashboard-tabpanel--analytics .rp-name {
+    color: var(--text-primary);
+    font-family: var(--font-family-base);
+    font-size: 12px;
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+.dashboard-tabpanel--analytics .rp-col--position,
+.dashboard-tabpanel--analytics .rp-col--date {
+    color: var(--text-secondary);
+    font-family: var(--font-family-base);
+    font-size: 12px;
+    line-height: 1.3;
+}
+
+.dashboard-tabpanel--analytics .rp-col--position {
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+.dashboard-tabpanel--analytics .rp-col--date {
+    white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+    .dashboard-tabpanel--analytics .rp-table-header,
+    .dashboard-tabpanel--analytics .rp-row {
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 0.9fr);
+        column-gap: 8px;
+    }
+
+    .dashboard-tabpanel--analytics .rp-table-header,
+    .dashboard-tabpanel--analytics .rp-row {
+        padding-left: 6px;
+        padding-right: 6px;
+    }
 }
 
 
