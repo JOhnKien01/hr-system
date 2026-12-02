@@ -3882,12 +3882,13 @@ exports.getRecentPromotions = async (req, res) => {
 // Dates are formatted in SQL so the API always returns 'YYYY-MM-DD'.
 // removed_at is included so the UI can flag soft-removed records; "current
 // suspension" consumers (the JSON subqueries below) filter removed rows out.
-// removal_action distinguishes a served term from an early lifting.
+// `status` (ACTIVE/SERVED/LIFTED) is the canonical lifecycle state; the
+// legacy removal_action column is preserved in the DB but no longer read/written.
 const suspensionListQuery = `
   SELECT s.suspension_id, s.personnel_id,
     DATE_FORMAT(s.suspension_start, '%Y-%m-%d') AS start_date,
     DATE_FORMAT(s.suspension_end, '%Y-%m-%d') AS end_date,
-    s.remarks, s.removed_at, s.removal_action, s.status, s.removed_on, s.created_at,
+    s.remarks, s.removed_at, s.status, s.removed_on, s.created_at,
     s.service_record_id, s.mirror_created
   FROM personnel_suspension s
   WHERE s.personnel_id = ?
@@ -4157,7 +4158,7 @@ const suspensionRowSelect = `
   SELECT suspension_id, personnel_id,
     DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
     DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date,
-    remarks, removed_at, removal_action, status, removed_on, created_at,
+    remarks, removed_at, status, removed_on, created_at,
     service_record_id, mirror_created
   FROM personnel_suspension WHERE suspension_id = ?`;
 
@@ -4308,12 +4309,11 @@ exports.removeSuspension = async (req, res) => {
     }
     const [updateRes] = await connection.query(
       `UPDATE personnel_suspension
-       SET removed_at = NOW(), removal_action = ?, status = ?,
+       SET removed_at = NOW(), status = ?,
            removed_on = COALESCE(?, removed_on, CURDATE()),
            service_record_id = NULL
        WHERE suspension_id = ? AND personnel_id = ? AND removed_at IS NULL`,
       [
-        action,
         // The terminal state is persisted so both tabs read one value: an
         // early lifting is LIFTED, any other close is SERVED.
         action === 'LIFTED' ? 'LIFTED' : 'SERVED',

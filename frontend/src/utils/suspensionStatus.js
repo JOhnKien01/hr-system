@@ -2,17 +2,15 @@
 //
 // `personnel_suspension` carries suspension_start / suspension_end, `status`
 // (ACTIVE / SERVED / LIFTED, persisted by the backend), `removed_on` (the date
-// the suspension stopped applying), `removed_at` (soft removal) and
-// `removal_action` (COMPLETED or LIFTED, recorded when the row is removed).
-// A terminal stored status is authoritative; anything else is derived from the
-// dates, never guessed:
+// the suspension stopped applying) and `removed_at` (soft removal).
+// `status` is the canonical lifecycle value; dates are only a fallback for
+// legacy rows whose status is still null:
 //   stored status SERVED / LIFTED     -> that value
-//   removed_at + action LIFTED       -> Lifted (ended early)
-//   removed_at (any other action)    -> Served (term completed normally)
-//   no start date                    -> No Record (incomplete legacy row)
-//   start date after today           -> Pending (regardless of an end date)
-//   no end date, or today <= end     -> Active
-//   end date before today            -> Served
+//   removed_at with no terminal status -> Served (legacy removed row)
+//   no start date                     -> No Record (incomplete legacy row)
+//   start date after today            -> Pending (regardless of an end date)
+//   no end date, or today <= end      -> Active
+//   end date before today             -> Served
 //
 // A suspension is shared by the Suspension tab and the Service Record table
 // (the mirrored entry is linked by `suspension_id` / `service_record_id`), so
@@ -52,10 +50,9 @@ export function getSuspensionStatus(row, todayKey = philippineToday()) {
   if (persisted === "SERVED") return SUSPENSION_STATUS.SERVED;
 
   if (isSuspensionRemoved(row)) {
-    // Legacy rows have no recorded action; do not infer one from dates.
-    return String(row?.removal_action || "").toUpperCase() === "LIFTED"
-      ? SUSPENSION_STATUS.LIFTED
-      : SUSPENSION_STATUS.SERVED;
+    // A removed row without a terminal status is treated as served; lifted rows
+    // are identified by persisted status=LIFTED.
+    return SUSPENSION_STATUS.SERVED;
   }
 
   const start = getSuspensionStart(row);
