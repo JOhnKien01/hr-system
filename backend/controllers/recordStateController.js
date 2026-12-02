@@ -5,6 +5,7 @@ const { contractQuery, currentServiceRecordJoin } = require('./employeeControlle
 const { findPlantillaOccupant, plantillaConflictMessage } = require('../utils/plantillaGuard');
 const { archivePersonnelRecord } = require('../utils/personnelArchive');
 const { resolveAuditActor } = require('../utils/auditActor');
+const { rejectActiveSuspension } = require('../utils/suspensionGuard');
 
 const { parsePagination } = require('../utils/pagination');
 const { publish } = require('../utils/realtime');
@@ -616,6 +617,8 @@ exports.getEmployeeHistoricalRecord = async (req, res) => {
 
 exports.archiveEmployee = async (req, res) => {
   try {
+    if (await rejectActiveSuspension(res, req.params.id)) return;
+
     const archivedRows = await archivePersonnelRecord(pool, req.params.id);
     if (!archivedRows) {
       return res.status(404).json({ error: 'Active employee not found' });

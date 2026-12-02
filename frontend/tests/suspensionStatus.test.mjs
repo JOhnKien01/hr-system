@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   formatSuspensionDuration,
   getSuspensionStatus,
+  isActiveSuspension,
   suspensionStatusByServiceRecord,
   suspensionStatusClass,
 } from "../src/utils/suspensionStatus.js";
@@ -16,6 +17,58 @@ const source = (relativePath) =>
   fs.readFileSync(path.resolve(testDirectory, relativePath), "utf8");
 
 const TODAY = "2026-11-21";
+
+test("active suspension access follows lifecycle status and inclusive dates", () => {
+  assert.equal(
+    isActiveSuspension(
+      { start_date: "2026-11-01", end_date: TODAY, status: "ACTIVE" },
+      TODAY,
+    ),
+    true,
+  );
+  assert.equal(
+    isActiveSuspension(
+      { start_date: "2026-11-01", end_date: null, status: null, removed_at: null },
+      TODAY,
+    ),
+    true,
+  );
+  assert.equal(
+    isActiveSuspension(
+      { start_date: "2026-11-22", end_date: null, status: "ACTIVE" },
+      TODAY,
+    ),
+    false,
+  );
+  assert.equal(
+    isActiveSuspension(
+      { start_date: "2026-11-01", end_date: "2026-11-20", status: "ACTIVE" },
+      TODAY,
+    ),
+    false,
+  );
+  assert.equal(
+    isActiveSuspension(
+      { start_date: "2026-11-01", end_date: "2026-11-30", status: "SERVED" },
+      TODAY,
+    ),
+    false,
+  );
+  assert.equal(
+    isActiveSuspension(
+      { start_date: "2026-11-01", end_date: "2026-11-30", status: "LIFTED" },
+      TODAY,
+    ),
+    false,
+  );
+  assert.equal(
+    isActiveSuspension(
+      { start_date: "2026-11-01", end_date: null, status: "ACTIVE", removed_at: "2026-11-20" },
+      TODAY,
+    ),
+    false,
+  );
+});
 
 test("a persisted SERVED / LIFTED status wins over any date derivation", () => {
   const live = { start_date: "2026-11-01", end_date: "2026-11-30" };

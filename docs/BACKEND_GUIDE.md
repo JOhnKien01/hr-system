@@ -27,11 +27,13 @@
 - `PUT /api/employees/:id/suspensions/:suspensionId` still updates only live rows and syncs the same linked mirror. The frontend now offers Edit only while a suspension is active (Pending/Active); Served and Lifted rows are read-only. Historical/archived employee profiles get no suspension actions.
 - Test: `backend/tests/suspensionSync.test.js` covers live-delete 404 plus delete-after-remove; the reason passed by the Suspension tab is a fixed string, never the confirmation passcode.
 
-## No Service Record creation while suspended (2026-11-25)
+## Employee actions during active suspension (2026-12-02)
 
-- `POST /api/employees/:id/service-record` (promotion / step increment) and `POST /api/employees/:id/service-record/previous` (historical entries) now return **409 `{ error }`** with "Service records cannot be added while this employee is under suspension..." before any write. The guard reuses the Employees `suspension` filter rule: the effective current status name contains "suspend", **or** a non-removed `personnel_suspension` row covers today (`suspension_start <= CURDATE()` and no end or `suspension_end >= CURDATE()`). Upcoming and completed suspensions do not block writes; an open-ended (ongoing) suspension does.
-- Suspension sync (`createSuspension` / `updateSuspension`) deliberately does **not** use this guard: it owns the mirrored `service_record` row and must keep writing it for an active suspension. Corrections, voids and contract-service paths are unaffected — only the two creation endpoints above are blocked.
-- The existing Add Service Record form already renders the 409 `error` message; no frontend change was needed. Test: `backend/tests/serviceRecordSuspensionGuard.test.js` (allow / dated suspension / removed / status-name / ended / mirror still works).
+- `utils/suspensionGuard.js` is the server-side source of truth for restricted employee actions. It checks actual `personnel_suspension` rows: status must be `ACTIVE` or legacy `NULL`, `removed_at` must be empty, the start date must be on/before Manila today, and the end date must be empty or on/after today. End dates are inclusive. Future, expired, Served, Lifted, and removed records do not block.
+- The guard returns **409 `{ error }`** before writes on promotion/step increment (`POST /api/employees/:id/service-record`), profile archive, soft-delete, and certificate persistence. It uses the project Philippine-date helper; Export and the suspension remove/lift endpoint remain available.
+- It also blocks Personal Information updates (`PUT /api/employees/:id`), previous Service Record additions, corrections, voids, separation removal, and manual Leave Ledger create/edit/delete. Suspension-owned mirror writes and system accrual remain unaffected; active suspension removal/lifting remains available.
+- Employment-status text alone does not count as an active suspension. No schema or migration change was needed.
+- Tests: `backend/tests/suspensionActionRestrictions.test.js` covers date/lifecycle decisions and protected API paths; `backend/tests/serviceRecordSuspensionGuard.test.js` covers active-suspension blocking for employee-initiated Service Record writes (DB-backed).
 
 ## Plantilla registration is person + plantilla only (2026-11-19)
 

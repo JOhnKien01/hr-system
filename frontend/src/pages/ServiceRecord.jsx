@@ -23,9 +23,11 @@ export default function ServiceRecord({
   onGoToSuspensions,
   // Archived/trashed profiles show the stored ledger without write actions.
   readOnly = false,
+  suspensionRestricted = false,
   openAdd = false,
   onAddOpened,
 }) {
+  const writeRestricted = readOnly || suspensionRestricted;
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -109,6 +111,7 @@ export default function ServiceRecord({
   useEffect(() => {
     if (!employeeId) return;
     // Switching employees must not show the previous employee's details.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clear the prior employee's separation details
     setSeparation(null);
     loadRecords(employeeId);
     loadSeparation(employeeId);
@@ -118,11 +121,20 @@ export default function ServiceRecord({
   }, [employeeId, refreshKey, loadRecords, loadSeparation, loadSuspensionStatuses]);
 
   useEffect(() => {
-    if (openAdd && !readOnly) {
+    if (openAdd && !writeRestricted) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- consume the profile's add-service-record request
       setShowPreviousServiceForm(true);
       onAddOpened?.();
     }
-  }, [openAdd, readOnly, onAddOpened]);
+  }, [openAdd, writeRestricted, onAddOpened]);
+
+  useEffect(() => {
+    if (suspensionRestricted) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- close the write dialog when suspension becomes active
+      setShowPreviousServiceForm(false);
+      onAddOpened?.();
+    }
+  }, [suspensionRestricted, onAddOpened]);
 
   // Table edits (designation/status/salary of the current record) change the
   // employee's current appointment details too, so the Personal Information
@@ -133,6 +145,7 @@ export default function ServiceRecord({
   };
 
   const handlePreviousServiceSubmit = async (recordData) => {
+    if (writeRestricted) return;
     await addPreviousServiceRecord(employeeId, recordData);
     await loadRecords(employeeId);
     onUpdated?.();
@@ -192,14 +205,28 @@ export default function ServiceRecord({
               <p>Appointments, promotions, salary and station changes in one audited history.</p>
             </div>
             {!readOnly && (
-              <button
-                type="button"
-                className="service-record-add-button"
-                onClick={() => setShowPreviousServiceForm(true)}
+              <span
+                className={suspensionRestricted ? "suspension-disabled-action-wrapper" : undefined}
+                title={suspensionRestricted
+                  ? "Action unavailable: This employee is currently under suspension."
+                  : undefined}
               >
-                <Plus size={17} />
-                Add Service Record
-              </button>
+                <button
+                  type="button"
+                  className={`service-record-add-button${suspensionRestricted ? " suspension-action-disabled" : ""}`}
+                  onClick={() => {
+                    if (writeRestricted) return;
+                    setShowPreviousServiceForm(true);
+                  }}
+                  disabled={writeRestricted}
+                  title={suspensionRestricted
+                    ? "Action unavailable: This employee is currently under suspension."
+                    : undefined}
+                >
+                  <Plus size={17} />
+                  Add Service Record
+                </button>
+              </span>
             )}
           </div>
 
@@ -227,12 +254,13 @@ export default function ServiceRecord({
               onAdd={() => setShowPreviousServiceForm(true)}
               onGoToSuspensions={onGoToSuspensions}
               readOnly={readOnly}
+              suspensionRestricted={suspensionRestricted}
             />
           )}
         </div>
       </div>
 
-      {showPreviousServiceForm && !readOnly && (
+      {showPreviousServiceForm && !writeRestricted && (
         <AddServiceRecordForm
           employeeId={employeeId}
           employeeName={employeeName}
