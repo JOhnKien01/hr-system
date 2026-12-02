@@ -19,6 +19,23 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-02 — Block Employee Profile writes during active suspension
+
+- **Module:** backend + frontend — suspension guard, Personal Information, Service Record, Leave Ledger and focused regression tests.
+- **Summary:** active suspension now disables Personal/Contact edit and save, Service Record add/correct/void/separation removal, and manual Leave Ledger add/edit/delete. Tabs and read-only leave views remain available; open write flows close when suspension becomes active. Backend returns 409 for protected writes. Suspension-owned mirror writes, system accrual, Export and the active Remove Suspension workflow remain available.
+- **Key files:** `backend/controllers/employeeController.js`, `backend/controllers/leaveController.js`, `backend/utils/suspensionGuard.js`, `frontend/src/pages/EmployeeProfile.jsx`, `frontend/src/pages/ServiceRecord.jsx`, `frontend/src/components/ServiceRecordTable.jsx`, `frontend/src/components/LeaveRecordsTab.jsx`, `frontend/src/components/LeaveLedgerTable.jsx`, `frontend/src/components/LeaveYearSection.jsx`.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** backend guard tests 12/12; focused frontend write-control tests 31/31; full frontend tests 742/745 (three unrelated failures: contract-history layout, DatePicker spacing, and passcode context); changed-file ESLint passes; production build and docs consistency check pass. DB-backed `serviceRecordSuspensionGuard.test.js` not run (test database unavailable); no browser click-through.
+
+## 2026-12-02 — Restrict Employee Profile actions during active suspension
+
+- **Module:** backend + frontend — suspension guard, Employee Profile action controls, lifecycle tests and related guides.
+- **Summary:** active status is determined from real suspension records and Philippine business dates. Generate Certificate, Promote, Step Increment, Archive and Delete are disabled in the profile; Export remains available and an active Remove Suspension action stays enabled. Backend independently rejects promotion/step writes, certificate persistence, archive and soft-delete with 409. Historical service-record entry remains unchanged; realtime refresh and date-boundary updates restore actions automatically.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** backend guard tests 6/6; focused frontend tests 15/15; full frontend tests 737/740 with unrelated failures in contract-history layout, DatePicker spacing, and passcode context; changed-file ESLint passes; production build passes with the existing large-chunk warning. No browser click-through.
+
 ## 2026-12-02 — Show birthday sidebar entries on one line
 
 - **Module:** frontend — `BirthdayCalendar.jsx`, `BirthdayCalendar.css`, and `birthdaySidebarLayout.test.mjs`; frontend guide and knowledge log. Presentation-only; no database or API change.
