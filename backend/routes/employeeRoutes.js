@@ -209,6 +209,9 @@ router.get('/employees/:id/leave-balance', employeeIdParams, leaveYearQueryRules
 router.get('/employees/:id/leave-ledger/:entryId/history', leaveEntryParams, handleValidationErrors, leaveController.getLeaveLedgerEntryHistory);
 router.post('/employees/:id/leave-ledger', createLeaveEntryRules, handleValidationErrors, leaveController.createLeaveLedgerEntry);
 router.put('/employees/:id/leave-ledger/:entryId', editLeaveEntryRules, handleValidationErrors, leaveController.updateLeaveLedgerEntry);
+// Deleting a ledger row voids it (it leaves the balances but stays in the
+// audit trail); the whole entry group is removed, not one line of a VL+SL row.
+router.delete('/employees/:id/leave-ledger/:entryId', leaveEntryParams, handleValidationErrors, leaveController.deleteLeaveLedgerEntry);
 router.post('/employees/:id/leave-accrual', leaveAccrualRules, handleValidationErrors, leaveController.createEmployeeLeaveAccrual);
 
 router.get('/settings/retirement', requireSession, handleValidationErrors, retirementSettingsController.getRetirementSettings);

@@ -96,7 +96,6 @@ async function completeDueSuspensions({ db = pool, logger = log, now = new Date(
       const [result] = await db.query(
         `UPDATE personnel_suspension
             SET status = 'SERVED',
-                removal_action = COALESCE(removal_action, 'COMPLETED'),
                 removed_on = COALESCE(removed_on, suspension_end),
                 removed_at = COALESCE(removed_at, NOW())
           WHERE suspension_id = ?

@@ -88,6 +88,7 @@ const ledgerSelect = `
     FROM employee_leave_ledger l
     JOIN employee_leave_accounts ela ON ela.leave_account_id = l.leave_account_id
    WHERE ela.personnel_id = ?
+     AND l.voided_at IS NULL
    ORDER BY l.period, COALESCE(l.date_taken, l.period), l.leave_ledger_id`;
 
 async function loadLedgerRows(db, personnelId) {
@@ -110,7 +111,9 @@ async function accountsWithBalances(db, personnelId, cutoff) {
             COALESCE(SUM(l.earned - l.absence_with_pay), 0) AS balance
        FROM employee_leave_accounts ela
        LEFT JOIN employee_leave_ledger l
-         ON l.leave_account_id = ela.leave_account_id AND l.period <= ?
+         ON l.leave_account_id = ela.leave_account_id
+        AND l.period <= ?
+        AND l.voided_at IS NULL
       WHERE ela.personnel_id = ?
       GROUP BY ela.leave_account_id, ela.leave_type`,
     [cutoff, personnelId]
@@ -257,7 +260,7 @@ async function balanceForAccount(db, leaveAccountId) {
   const [[row]] = await db.query(
     `SELECT COALESCE(SUM(earned - absence_with_pay), 0) AS balance
        FROM employee_leave_ledger
-      WHERE leave_account_id = ?`,
+      WHERE leave_account_id = ? AND voided_at IS NULL`,
     [leaveAccountId]
   );
   return Number(Number(row.balance).toFixed(3));
@@ -280,7 +283,8 @@ async function currentAccountBalances(db, personnelId) {
     `SELECT ela.leave_type,
             COALESCE(SUM(l.earned - l.absence_with_pay), 0) AS balance
        FROM employee_leave_accounts ela
-       LEFT JOIN employee_leave_ledger l ON l.leave_account_id = ela.leave_account_id
+       LEFT JOIN employee_leave_ledger l
+         ON l.leave_account_id = ela.leave_account_id AND l.voided_at IS NULL
       WHERE ela.personnel_id = ?
       GROUP BY ela.leave_type`,
     [personnelId]
@@ -777,6 +781,110 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
 };
 
 // =========================================================================
+// DELETE /employees/:id/leave-ledger/:entryId — remove an entry from the ledger
+//
+// The row is voided, not physically deleted: it leaves the ledger view and
+// every balance sum, and the values before removal are written to
+// employee_leave_ledger_audit with the required reason. That keeps the ledger
+// id, the audit trail and the change-history pattern the module already uses.
+// A UI row can group the VL and SL lines under one entry group, so deleting
+// the row voids every line of that group.
+// =========================================================================
+exports.deleteLeaveLedgerEntry = async (req, res) => {
+  const connection = await pool.getConnection();
+  try {
+    const employee = await requireEligibleEmployee(connection, req.params.id);
+    const reason = String(req.body?.reason ?? '').trim();
+    if (reason.length < 5) {
+      return res.status(400).json({ error: 'A reason is required to delete a leave ledger entry.' });
+    }
+    if (reason.length > 255) {
+      return res.status(400).json({ error: 'The reason must be 255 characters or fewer.' });
+    }
+
+    await connection.beginTransaction();
+    const [rows] = await connection.query(
+      `SELECT l.*
+         FROM employee_leave_ledger l
+         JOIN employee_leave_accounts ela ON ela.leave_account_id = l.leave_account_id
+        WHERE ela.personnel_id = ? AND l.entry_group_id = ? AND l.voided_at IS NULL
+        FOR UPDATE`,
+      [employee.personnel_id, req.params.entryId]
+    );
+    if (!rows.length) throw fail(404, 'Leave ledger entry not found.');
+
+    const actor = resolveAuditActor(req.user);
+    await connection.query(
+      `UPDATE employee_leave_ledger
+          SET voided_at = NOW(), voided_by = ?, void_reason = ?
+        WHERE entry_group_id = ? AND voided_at IS NULL`,
+      [actor, reason, req.params.entryId]
+    );
+
+    // One audit row per line, holding the values as they were before removal.
+    for (const row of rows) {
+      const values = {
+        leaveType: row.leave_type,
+        period: row.period,
+        particulars: row.particulars,
+        dateTaken: row.date_taken,
+        referenceNumber: row.reference_number,
+        earned: Number(row.earned),
+        absenceWithPay: Number(row.absence_with_pay),
+        absenceWithoutPay: Number(row.absence_without_pay),
+        vlFlDays: nullableAmount(row.vl_fl_days),
+        slDays: nullableAmount(row.sl_days),
+        splDays: nullableAmount(row.spl_days),
+        wlDays: nullableAmount(row.wl_days),
+        othersDays: nullableAmount(row.others_days),
+      };
+      await connection.query(
+        `INSERT INTO employee_leave_ledger_audit
+           (leave_ledger_id, personnel_id, action, old_values, new_values, reason, performed_by)
+         VALUES (?, ?, 'deleted', ?, NULL, ?, ?)`,
+        [row.leave_ledger_id, employee.personnel_id, JSON.stringify(values), reason, actor]
+      );
+    }
+
+    const balances = await currentAccountBalances(connection, employee.personnel_id);
+    await connection.commit();
+    // `leave.updated` is the event the realtime client already accepts, so
+    // other signed-in sessions refetch the ledger without a new event type.
+    publish('leave.updated', { id: employee.personnel_id, userId: employee.personnel_id });
+
+    logEmployeeEvent({
+      personnelId: employee.personnel_id,
+      employeeName: employeeName(employee),
+      action: 'deleted leave ledger entry',
+      oldValue: `${rows.map((row) => row.leave_type).join('/')} ${rows[0].period}`.slice(0, 255),
+      newValue: null,
+      actor,
+    }).catch(() => {});
+    log.info('delete_leave_ledger_entry', {
+      employeeId: employee.personnel_id,
+      lines: rows.length,
+    });
+
+    res.json({
+      message: 'Leave ledger entry deleted.',
+      entryId: req.params.entryId,
+      deleted: rows.length,
+      balances,
+    });
+  } catch (err) {
+    await connection.rollback().catch(() => {});
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    log.error('delete_leave_ledger_entry_failed', {
+      employeeId: req.params.id,
+      error: formatError(err),
+    });
+    res.status(500).json({ error: 'Could not delete the leave ledger entry. Please try again.' });
+  } finally {
+    connection.release();
+  }
+};
+
+// =========================================================================
 // GET /employees/:id/leave-ledger/:entryId/history
 // =========================================================================
 exports.getLeaveLedgerEntryHistory = async (req, res) => {
@@ -808,7 +916,8 @@ exports.getLeaveLedgerEntryHistory = async (req, res) => {
 
     // Edits made in place (the audited trail of a corrected line).
     const [edits] = await pool.query(
-      `SELECT a.audit_id, a.leave_ledger_id, a.new_values, a.reason, a.performed_by,
+      `SELECT a.audit_id, a.leave_ledger_id, a.action, a.old_values, a.new_values,
+              a.reason, a.performed_by,
               DATE_FORMAT(a.performed_at, '%Y-%m-%d %H:%i:%s') AS performed_at
          FROM employee_leave_ledger_audit a
         WHERE a.leave_ledger_id IN (${placeholders})
@@ -831,7 +940,8 @@ exports.getLeaveLedgerEntryHistory = async (req, res) => {
         kind: 'correction',
       })),
       ...edits.map((row) => {
-        const values = parseAuditValues(row.new_values);
+        // A deletion stores the values that were removed in old_values.
+        const values = parseAuditValues(row.new_values || row.old_values);
         return {
           id: row.audit_id,
           at: row.performed_at,
@@ -843,7 +953,7 @@ exports.getLeaveLedgerEntryHistory = async (req, res) => {
           absenceWithPay: Number(values.absenceWithPay || 0),
           absenceWithoutPay: Number(values.absenceWithoutPay || 0),
           correctsLedgerId: row.leave_ledger_id,
-          kind: 'edit',
+          kind: row.action === 'deleted' ? 'deleted' : 'edit',
         };
       }),
     ].sort((a, b) => String(a.at).localeCompare(String(b.at)));

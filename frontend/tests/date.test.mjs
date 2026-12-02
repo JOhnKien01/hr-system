@@ -1,11 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { formatDisplayDate, formatInstantDate } from "../src/utils/date.js";
+import {
+  formatDisplayDate,
+  formatInstantDate,
+  formatMonthName,
+} from "../src/utils/date.js";
 
 test("formatDisplayDate keeps a business date on its own day (UTC-pinned)", () => {
   assert.equal(formatDisplayDate("2011-06-01"), "June 1, 2011");
   assert.equal(formatDisplayDate(""), "");
+});
+
+test("formatMonthName renders only the month word of a period or date", () => {
+  assert.equal(formatMonthName("2026-11"), "November");
+  assert.equal(formatMonthName("2026-11-10"), "November");
+  assert.equal(formatMonthName("2025-01-01"), "January");
+  assert.equal(formatMonthName("2026-12"), "December");
+  assert.equal(formatMonthName(""), "");
+  assert.equal(formatMonthName("2026-13"), "2026-13");
+  assert.equal(formatMonthName("not-a-date"), "not-a-date");
 });
 
 test("formatInstantDate renders the Philippine day of an instant", () => {
