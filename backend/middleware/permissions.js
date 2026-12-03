@@ -1,0 +1,188 @@
+const { pool } = require('../config/db');
+const { mergePermissions, hasPermission } = require('../utils/permissions');
+
+async function loadEffectivePermissions(user) {
+  if (!user?.id) return null;
+  const [overrides] = await pool.execute(
+    'SELECT module, action, allowed FROM user_permissions WHERE user_id = ?',
+    [user.id]
+  );
+  return mergePermissions(user.role, overrides);
+}
+
+function requirePermission(module, action) {
+  return async (req, res, next) => {
+    try {
+      const effective = await loadEffectivePermissions(req.user);
+      if (!effective || !hasPermission(effective, module, action)) {
+        return res.status(403).json({ error: 'You do not have permission to perform this action.' });
+      }
+      req.permissions = effective;
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+
+function inferEmployeePermission(req) {
+  const rawPath = String(req.path || '');
+  const path = rawPath.toLowerCase();
+  const method = String(req.method || 'GET').toUpperCase();
+  const body = req.body || {};
+
+  let module = 'employees';
+  if (path.includes('/leave')) module = 'leave';
+  else if (path.includes('/contract')) module = 'contracts';
+  else if (path.includes('/positions') || path.includes('/plantilla') || path.includes('/position-history') || path.includes('/organizational-units')) module = 'plantilla';
+  else if (path.includes('/reports') || path.includes('/dashboard')) module = 'reports';
+  else module = 'employees';
+
+  // Module-specific contract handling.
+  if (module === 'contracts') {
+    if (path.includes('/service-records')) {
+      if (method === 'GET') return { module, action: 'contractServiceRecordsView' };
+      if (method === 'PUT' || method === 'PATCH') return { module, action: 'contractServiceRecordsEdit' };
+      if (method === 'DELETE') return { module, action: 'contractServiceRecordsDelete' };
+      return { module, action: 'contractServiceRecordsView' };
+    }
+    if (path.includes('/decision')) return { module, action: 'contractDecision' };
+    if (path.includes('/history')) {
+      if (method === 'GET') return { module, action: 'contractHistoryView' };
+    }
+  }
+
+  // Restore endpoints.
+  if (path.includes('/restore')) {
+    return { module, action: 'restore' };
+  }
+  // Archive endpoints.
+  if (path.includes('/archive')) {
+    if (method === 'GET') return { module, action: 'view' };
+    return { module, action: 'archive' };
+  }
+  // Trash endpoints.
+  if (path.includes('/trash')) {
+    if (method === 'GET') return { module, action: 'view' };
+    if (path.includes('/purge')) return { module, action: 'delete' };
+    return { module, action: 'delete' };
+  }
+  // Permanent purge.
+  if (path.includes('/permanent')) {
+    return { module, action: 'delete' };
+  }
+
+  // Employee service records.
+  if (path.includes('/service-record')) {
+    if (path.includes('/separation')) {
+      if (method === 'GET') return { module, action: 'serviceRecordsView' };
+      return { module, action: 'serviceRecordsSeparation' };
+    }
+    if (path.includes('/void')) {
+      return { module, action: 'serviceRecordsVoid' };
+    }
+    if (method === 'GET') return { module, action: 'serviceRecordsView' };
+    if (method === 'POST') {
+      const actionType = String(body?.personnelActionType || body?.personnel_action_type || '').toUpperCase();
+      if (actionType === 'PROMOTION') return { module, action: 'promote' };
+      if (actionType === 'STEP_INCREMENT' || actionType === 'STEP INCREMENT') return { module, action: 'stepIncrement' };
+      if (body?.plantillaId || body?.plantilla_id) return { module, action: 'promote' };
+      if (body?.step !== undefined && body?.step !== null && body?.step !== '') return { module, action: 'stepIncrement' };
+      return { module, action: 'serviceRecordsAdd' };
+    }
+    if (method === 'PUT' || method === 'PATCH') return { module, action: 'serviceRecordsEdit' };
+    if (method === 'DELETE') return { module, action: 'serviceRecordsVoid' };
+    return { module, action: 'serviceRecordsView' };
+  }
+
+  // Suspensions.
+  if (path.includes('/suspensions')) {
+    if (path.includes('/remove')) return { module, action: 'removeSuspension' };
+    if (method === 'GET') return { module, action: 'suspensionsView' };
+    if (method === 'POST') return { module, action: 'createSuspension' };
+    if (method === 'PUT' || method === 'PATCH') return { module, action: 'updateSuspension' };
+    if (method === 'DELETE') return { module, action: 'deleteSuspension' };
+    return { module, action: 'suspensionsView' };
+  }
+
+  // Leave ledger.
+  if (path.includes('/leave-ledger')) {
+    if (method === 'GET') return { module, action: 'leaveLedgerView' };
+    if (method === 'POST') return { module, action: 'leaveLedgerAdd' };
+    if (method === 'PUT' || method === 'PATCH') return { module, action: 'leaveLedgerEdit' };
+    if (method === 'DELETE') return { module, action: 'leaveLedgerDelete' };
+    return { module, action: 'leaveLedgerView' };
+  }
+
+  // Certificates.
+  if (path.includes('/certificates')) {
+    if (method === 'GET') return { module, action: 'certificatesView' };
+    if (method === 'POST') return { module, action: 'certificatesCreate' };
+    if (method === 'DELETE') return { module, action: 'certificatesDelete' };
+    return { module, action: 'certificatesView' };
+  }
+
+  // Leave entitlements (settings) -> leave module.
+  if (path.includes('/leave-entitlements')) {
+    if (method === 'GET') return { module: 'leave', action: 'view' };
+    return { module: 'leave', action: 'edit' };
+  }
+
+  // Default method mapping.
+  let action = 'view';
+  if (method === 'POST') {
+    action = (module === 'reports') ? 'view' : 'create';
+  } else if (method === 'PUT' || method === 'PATCH') {
+    action = 'edit';
+  } else if (method === 'DELETE') {
+    action = 'delete';
+  } else {
+    action = 'view';
+  }
+
+  if (module === 'reports' && method === 'GET') action = 'view';
+  return { module, action };
+}
+
+async function enforceEmployeePermissions(req, res, next) {
+  if (!req.user) return next();
+  try {
+    const { module, action } = inferEmployeePermission(req);
+    const effective = await loadEffectivePermissions(req.user);
+    if (!effective || !hasPermission(effective, module, action)) {
+      return res.status(403).json({ error: 'You do not have permission to perform this action.' });
+    }
+    req.permissions = effective;
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function enforcePlantillaPermissions(req, res, next) {
+  if (!req.user) return next();
+  try {
+    const path = String(req.path || '').toLowerCase();
+    const method = String(req.method || 'GET').toUpperCase();
+    let action = 'view';
+    if (path.includes('manual-holders')) {
+      if (method === 'POST') action = 'manualHolderCreate';
+      else if (method === 'PUT' || method === 'PATCH') action = 'manualHolderEdit';
+      else if (method === 'DELETE') action = 'manualHolderDelete';
+      else action = 'positionHistoryView';
+    } else if (method === 'POST') action = 'create';
+    else if (method === 'PUT' || method === 'PATCH') action = 'edit';
+    else if (method === 'DELETE') action = 'delete';
+    else action = 'view';
+    const effective = await loadEffectivePermissions(req.user);
+    if (!effective || !hasPermission(effective, 'plantilla', action)) {
+      return res.status(403).json({ error: 'You do not have permission to perform this action.' });
+    }
+    req.permissions = effective;
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = { requirePermission, loadEffectivePermissions, enforceEmployeePermissions, enforcePlantillaPermissions };

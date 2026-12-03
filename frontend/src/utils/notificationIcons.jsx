@@ -1,5 +1,23 @@
 import { Bell, Archive, Cake, FileClock, UserRound, Settings, CheckCircle, AlertTriangle, XCircle } from "lucide-react";
 
+export function getNotificationAccent(type) {
+  const accents = {
+    suspension_ended: "#dc2626",
+    birthday: "#06b6d4",
+    retirement: "#d97706",
+    optional_retirement: "#d97706",
+    contract_expiration: "#2563eb",
+    contract_ended: "#2563eb",
+    archive: "#64748b",
+    personnel_update: "#0d9488",
+    system_maintenance: "#7c3aed",
+    success: "#16a34a",
+    warning: "#d97706",
+    error: "#dc2626",
+  };
+  return accents[type] || "#2563eb";
+}
+
 export function getNotificationIcon(type, icon) {
   if (icon === "Archive" || type === "archive" || type === "retirement") return <Archive size={18} />;
   if (icon === "Cake" || type === "birthday") return <Cake size={18} />;

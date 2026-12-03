@@ -1,6 +1,4 @@
-import { useEffect, useRef } from "react";
-
-import useDropdown from "../hooks/useDropdown";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Archive,
@@ -10,7 +8,7 @@ import {
 } from "lucide-react";
 
 import "../styles/components/NotificationItem.css";
-import { getNotificationIcon, formatNotificationDate } from "../utils/notificationIcons";
+import { getNotificationIcon, formatNotificationDate, getNotificationAccent } from "../utils/notificationIcons";
 
 // =========================================================
 // NOTIFICATION ITEM (shared row)
@@ -28,7 +26,7 @@ import { getNotificationIcon, formatNotificationDate } from "../utils/notificati
 // =========================================================
 
 function ActionMenu({ notification, actions, pending }) {
-  const [open, setOpen] = useDropdown();
+  const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
 
   useEffect(() => {
@@ -45,7 +43,7 @@ function ActionMenu({ notification, actions, pending }) {
       document.removeEventListener("mousedown", onOutside);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open, setOpen]);
+  }, [open]);
 
   const id = notification.id || notification.notification_id;
   const isPending = pending.has(id);
@@ -158,9 +156,11 @@ export default function NotificationItem({ notification, actions, pending, onOpe
   // Notification Center navigates only from the in-sentence name, so the action
   // menu and other controls are not mistaken for navigation.
   const rowClickable = compact;
+  const accent = getNotificationAccent(notification.type);
 
   return (
     <div
+      style={{ "--notification-accent": accent }}
       role={rowClickable ? "button" : undefined}
       tabIndex={rowClickable ? 0 : undefined}
       className={[

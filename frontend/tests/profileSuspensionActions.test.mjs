@@ -37,7 +37,14 @@ const built = await build({
           path: "dropdown",
           namespace: "profile-header-test",
         }));
+        buildApi.onResolve({ filter: /^react-router-dom$/ }, () => ({
+          path: "react-router-dom",
+          namespace: "profile-header-test",
+        }));
         buildApi.onLoad({ filter: /.*/, namespace: "profile-header-test" }, ({ path: mockPath }) => {
+          if (mockPath === "react-router-dom") {
+            return { contents: "export function useNavigate() { return () => {}; } export const Link = ({ children }) => children;" };
+          }
           if (mockPath === "icons") {
             const names = [
               "Archive",

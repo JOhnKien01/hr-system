@@ -347,6 +347,7 @@
 /* Header position/status and plantilla/hired lines are employee data. */
 .profile-header-card--employee .profile-position,
 .profile-header-card--employee .profile-meta span,
+.profile-header-card--employee .profile-meta .profile-meta-plantilla-link,
 .profile-header-card--contract .profile-position,
 .profile-header-card--contract .profile-meta span {
     text-transform: uppercase;
@@ -358,7 +359,8 @@
     gap: 6px;
 }
 
-.profile-meta span {
+.profile-meta span,
+.profile-meta .profile-meta-plantilla-link {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -366,6 +368,23 @@
     color: var(--text-muted);
 
     font-size: 12px;
+}
+
+.profile-meta .profile-meta-plantilla-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    text-transform: inherit;
+    text-decoration: none;
+    transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+.profile-meta .profile-meta-plantilla-link:hover,
+.profile-meta .profile-meta-plantilla-link:focus-visible {
+    color: var(--primary-color);
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 .profile-meta svg {
