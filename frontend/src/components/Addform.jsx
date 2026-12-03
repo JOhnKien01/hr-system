@@ -32,10 +32,8 @@ import {
   upperTextValue,
 } from "../utils/nameFormat";
 import {
-  maidenHintStyle,
   maidenToggleStyle,
   showMaidenName,
-  showMaidenNameHint,
   SUFFIX_MAX,
 } from "../utils/personnelName";
 
@@ -138,6 +136,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
   const [optionsError, setOptionsError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [attempted, setAttempted] = useState(false);
+  const [suffixExpanded, setSuffixExpanded] = useState(false);
   const [maidenExpanded, setMaidenExpanded] = useState(false);
   const [maidenFirstNameTouched, setMaidenFirstNameTouched] = useState(false);
   const [reviewing, setReviewing] = useState(false);
@@ -147,10 +146,11 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     formDataRef.current = formData;
   });
 
-  // Auto-expand the maiden-name section on first load if values already exist
+  // Auto-expand optional name sections on first load if values already exist
   // (e.g. a restored draft), so saved information is visible for editing.
   useEffect(() => {
     const d = formDataRef.current;
+    if (d.suffixName) setSuffixExpanded(true);
     if (d.maidenLastName || d.maidenFirstName || d.maidenMiddleName) {
       setMaidenExpanded(true);
     }
@@ -173,20 +173,25 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     formKey: "employee-add",
     loadDraftData: () => formDataRef.current,
     applyDraftData: (data) => {
-      formDataRef.current = { ...initialFormData, ...upperTextFields(data) };
-      setFormData(formDataRef.current);
-      if (data.maidenLastName || data.maidenFirstName || data.maidenMiddleName) {
+      const next = { ...initialFormData, ...upperTextFields(data) };
+      formDataRef.current = next;
+      setFormData(next);
+      if (next.suffixName) setSuffixExpanded(true);
+      if (next.maidenLastName || next.maidenFirstName || next.maidenMiddleName) {
         setMaidenExpanded(true);
       }
       // Treat a restored maiden first name that differs from the current one
       // as manually overridden so it is not clobbered by auto-population.
       setMaidenFirstNameTouched(
-        !!data.maidenFirstName && data.maidenFirstName !== data.firstName,
+        !!next.maidenFirstName && next.maidenFirstName !== next.firstName,
       );
     },
     clearData: () => {
       formDataRef.current = initialFormData;
       setFormData(initialFormData);
+      setSuffixExpanded(false);
+      setMaidenExpanded(false);
+      setMaidenFirstNameTouched(false);
     },
     // Fields restored to this shape are not user input, so a cleared form
     // never leaves a draft behind.
@@ -254,17 +259,19 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
 
   const handleComboSelect = (name, val) => {
     let next = { ...formDataRef.current, [name]: val };
-    // The maiden section is offered to any female (civil status is only a hint),
-    // so the maiden first name mirrors the current one for any female.
+    // Maiden name is only offered for married female personnel. Mirror the
+    // current first name when the section becomes applicable and the user has
+    // not manually overridden it. Values are preserved in state when hidden.
     const nowFemale = name === "sex" ? val === "Female" : formDataRef.current.sex === "Female";
-    if (nowFemale && !maidenFirstNameTouched && !(next.maidenFirstName || "").trim()) {
+    const nowMarried = name === "civilStatus" ? val === "Married" : formDataRef.current.civilStatus === "Married";
+    if (nowFemale && nowMarried && !maidenFirstNameTouched && !(next.maidenFirstName || "").trim()) {
       next = { ...next, maidenFirstName: toUpperName(next.firstName) };
     }
     formDataRef.current = next;
     setFormData(next);
     draft.scheduleSave();
     runLiveValidation(name, next);
-    if (nowFemale && (next.maidenFirstName || "").trim()) {
+    if (nowFemale && nowMarried && (next.maidenFirstName || "").trim()) {
       runLiveValidation("maidenFirstName", next);
     }
   };
@@ -500,70 +507,73 @@ const today = formatToday();
               />
             </div>
 
-            <div className="form-row">
-              <Field
-                label="Suffix (Optional)"
-                name="suffixName"
-                value={formData.suffixName}
-                onChange={handleChange}
-                autoComplete="off"
-                maxLength={SUFFIX_MAX}
-                error={fieldErrors.suffixName}
-                wrapperStyle={{ flex: "0 1 260px" }}
-              />
-            </div>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "2px", marginBottom: "8px" }}>
+              <button
+                type="button"
+                style={{ ...maidenToggleStyle, margin: 0 }}
+                aria-expanded={suffixExpanded}
+                onClick={() => setSuffixExpanded((v) => !v)}
+              >
+                {suffixExpanded ? "− Hide suffix" : "+ Add suffix (optional)"}
+              </button>
 
-            {showMaidenName(formData) && (
-              <>
+              {showMaidenName(formData) && (
                 <button
                   type="button"
-                  style={maidenToggleStyle}
+                  style={{ ...maidenToggleStyle, margin: 0 }}
                   aria-expanded={maidenExpanded}
                   onClick={() => setMaidenExpanded((v) => !v)}
                 >
-                  {maidenExpanded
-                    ? "− Hide maiden name (optional)"
-                    : "+ Add maiden name (optional)"}
+                  {maidenExpanded ? "− Hide maiden name" : "+ Add maiden name (optional)"}
                 </button>
+              )}
+            </div>
 
-                {!maidenExpanded && showMaidenNameHint(formData) && (
-                  <p style={maidenHintStyle}>
-                    Married? You may enter the maiden name if applicable.
-                  </p>
-                )}
+            {suffixExpanded && (
+              <div className="form-row">
+                <Field
+                  label="Suffix"
+                  name="suffixName"
+                  value={formData.suffixName}
+                  onChange={handleChange}
+                  autoComplete="off"
+                  maxLength={SUFFIX_MAX}
+                  error={fieldErrors.suffixName}
+                  wrapperStyle={{ flex: "0 1 260px" }}
+                />
+              </div>
+            )}
 
-                {maidenExpanded && (
-                  <div className="form-row">
-                    <Field
-                      label="Maiden Last Name"
-                      name="maidenLastName"
-                      value={formData.maidenLastName}
-                      onChange={handleChange}
-                      autoComplete="off"
-                      maxLength={255}
-                      error={fieldErrors.maidenLastName}
-                    />
-                    <Field
-                      label="Maiden First Name"
-                      name="maidenFirstName"
-                      value={formData.maidenFirstName}
-                      onChange={handleChange}
-                      autoComplete="off"
-                      maxLength={255}
-                      error={fieldErrors.maidenFirstName}
-                    />
-                    <Field
-                      label="Maiden Middle Name"
-                      name="maidenMiddleName"
-                      value={formData.maidenMiddleName}
-                      onChange={handleChange}
-                      autoComplete="off"
-                      maxLength={255}
-                      error={fieldErrors.maidenMiddleName}
-                    />
-                  </div>
-                )}
-              </>
+            {showMaidenName(formData) && maidenExpanded && (
+              <div className="form-row">
+                <Field
+                  label="Maiden Last Name"
+                  name="maidenLastName"
+                  value={formData.maidenLastName}
+                  onChange={handleChange}
+                  autoComplete="off"
+                  maxLength={255}
+                  error={fieldErrors.maidenLastName}
+                />
+                <Field
+                  label="Maiden First Name"
+                  name="maidenFirstName"
+                  value={formData.maidenFirstName}
+                  onChange={handleChange}
+                  autoComplete="off"
+                  maxLength={255}
+                  error={fieldErrors.maidenFirstName}
+                />
+                <Field
+                  label="Maiden Middle Name"
+                  name="maidenMiddleName"
+                  value={formData.maidenMiddleName}
+                  onChange={handleChange}
+                  autoComplete="off"
+                  maxLength={255}
+                  error={fieldErrors.maidenMiddleName}
+                />
+              </div>
             )}
 
             <h4 className="form-subheading">

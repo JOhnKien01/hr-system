@@ -1150,9 +1150,24 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
     } else {
       const [existingByEmail] = await pool.execute('SELECT * FROM users WHERE email = ? LIMIT 1', [profile.email]);
       if (existingByEmail.length > 0) {
-        // Do not auto-merge/link by email match.
-        return redirectFail('account_exists');
-      }
+        user = existingByEmail[0];
+        if (user.status !== 'active') return redirectFail('account_disabled');
+        const [existingGoogle] = await pool.execute(
+          "SELECT provider_user_id FROM user_auth_providers WHERE user_id = ? AND provider = 'google' LIMIT 1",
+          [user.id]
+        );
+        if (existingGoogle.length > 0 && existingGoogle[0].provider_user_id !== profile.sub) {
+          return redirectFail('google_account_conflict');
+        }
+        await upsertGoogleLinkForUser(user.id, profile, { preferGoogleNames: false });
+        user = await findUserById(user.id);
+        await logSystemEvent({
+          action: 'google_account_linked',
+          description: `Linked Google account on sign-in (${profile.email}).`,
+          actor: resolveAuditActor(user),
+        });
+        log.info('google_linked_by_email', { id: user.id, sub: profile.sub });
+      } else {
       let created = false;
       try {
         user = await createUserFromGoogle(profile);
@@ -1169,7 +1184,22 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
             if (user) await upsertGoogleLinkForUser(user.id, profile, { preferGoogleNames: false });
             user = user ? await findUserById(user.id) : null;
           } else {
-            return redirectFail('account_exists');
+            const [racedByEmail] = await pool.execute('SELECT * FROM users WHERE email = ? LIMIT 1', [profile.email]);
+            if (racedByEmail.length > 0) {
+              user = racedByEmail[0];
+              if (user.status !== 'active') return redirectFail('account_disabled');
+              const [existingGoogle] = await pool.execute(
+                "SELECT provider_user_id FROM user_auth_providers WHERE user_id = ? AND provider = 'google' LIMIT 1",
+                [user.id]
+              );
+              if (existingGoogle.length > 0 && existingGoogle[0].provider_user_id !== profile.sub) {
+                return redirectFail('google_account_conflict');
+              }
+              await upsertGoogleLinkForUser(user.id, profile, { preferGoogleNames: false });
+              user = await findUserById(user.id);
+            } else {
+              return redirectFail('account_exists');
+            }
           }
         } else {
           throw err;
@@ -1181,6 +1211,7 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
           description: `Account created via Google sign-in (${profile.email}).`,
           actor: profile.email,
         });
+      }
       }
     }
 

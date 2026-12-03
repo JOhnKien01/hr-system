@@ -118,7 +118,7 @@ export default function SettingsSecurity() {
                 <LockKeyhole size={16} />
               </span>
               <div>
-                <h3 className="settings-retirement-section-title">Security Passcode</h3>
+                <h3 className="settings-retirement-section-title">Application Lock Passcode</h3>
               </div>
               <span className={`settings-security-status-badge ${hasPasscode ? "is-registered" : "is-unregistered"}`}>
                 {hasPasscode ? (
@@ -148,14 +148,14 @@ export default function SettingsSecurity() {
                 disabled={!hasPasscode}
               >
                 <LockKeyhole size={16} aria-hidden="true" />
-                Change Passcode
+                Change Application Lock Passcode
               </button>
             </div>
           </section>
         </div>
 
         <section className="settings-security-card settings-security-application-lock">
-          <h3 className="settings-retirement-section-title">Application Lock Settings</h3>
+          <h3 className="settings-retirement-section-title">Application Lock Behavior</h3>
 
           <div className="settings-security-option-row">
             <div className="settings-preview-label">Manual Lock</div>

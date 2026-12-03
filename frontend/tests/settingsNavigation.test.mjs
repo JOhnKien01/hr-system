@@ -30,7 +30,6 @@ test("settings groups match the intended purpose and order", () => {
     "Account & Security",
     "Data Management",
     "HR Configuration",
-    "System Configuration",
   ]);
   assert.deepEqual(items, [
     ["display", "Appearance & Preferences"],
@@ -40,24 +39,24 @@ test("settings groups match the intended purpose and order", () => {
     ["backup-recovery", "Backup & Restore"],
     ["leave-entitlements", "Leave Entitlements"],
     ["retirement", "Retirement & Archiving"],
-    ["general-system", "General System Settings"],
-    ["regional-date", "Regional & Date Settings"],
-    ["application-config", "Application Configuration"],
-    ["maintenance", "Maintenance Options"],
   ]);
   assert.doesNotMatch(page, /key: "system"/);
+  for (const removed of ["general-system", "regional-date", "application-config", "maintenance"]) {
+    assert.doesNotMatch(page, new RegExp(`key: "${removed}"`));
+  }
 });
 
 test("every sidebar entry has a route and planned pages reuse the coming-soon body", () => {
   for (const [key] of items) {
     assert.match(routes, new RegExp(`path: "${key}"`));
   }
-  for (const key of ["privacy", "general-system", "regional-date", "application-config", "maintenance"]) {
-    const start = routes.indexOf(`path: "${key}"`);
-    assert.ok(start >= 0, `${key} route is missing`);
-    assert.match(routes.slice(start, start + 400), /<SettingsComingSoon/);
+  const privacyStart = routes.indexOf('path: "privacy"');
+  assert.ok(privacyStart >= 0, "privacy route is missing");
+  assert.match(routes.slice(privacyStart, privacyStart + 400), /<SettingsComingSoon/);
+  for (const removed of ["general-system", "regional-date", "application-config", "maintenance"]) {
+    assert.doesNotMatch(routes, new RegExp(`path: "${removed}"`));
   }
-  assert.match(routes, /path: "system",\s*element: <Navigate to="general-system" replace \/>/);
+  assert.match(routes, /path: "system",\s*element: <Navigate to="display" replace \/>/);
 });
 
 test("selection stays blue and the nav remains scannable on small screens", () => {

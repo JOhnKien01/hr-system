@@ -38,7 +38,7 @@ export default function SecurityPasscodeField({
           name={id}
           type={visible ? "text" : "password"}
           value={value}
-          placeholder="Enter your Security Passcode"
+          placeholder="Enter your application lock passcode"
           autoComplete="off"
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {

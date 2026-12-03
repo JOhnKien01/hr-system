@@ -76,6 +76,7 @@ export default function ProfileSetting() {
   const [googleMessage, setGoogleMessage] = useState(null);
   const [unlinkOpen, setUnlinkOpen] = useState(false);
   const [unlinkPassword, setUnlinkPassword] = useState("");
+  const [showUnlinkPassword, setShowUnlinkPassword] = useState(false);
   const [unlinkError, setUnlinkError] = useState("");
   const [unlinking, setUnlinking] = useState(false);
 
@@ -233,6 +234,7 @@ export default function ProfileSetting() {
       await unlinkGoogleAccount(unlinkPassword);
       setUnlinkOpen(false);
       setUnlinkPassword("");
+      setShowUnlinkPassword(false);
       await reload();
       setGoogleMessage({ type: "success", text: "Google account unlinked." });
     } catch (err) {
@@ -529,7 +531,7 @@ export default function ProfileSetting() {
                   <button
                     type="button"
                     className="profile-cancel-btn"
-                    onClick={() => { setUnlinkPassword(""); setUnlinkError(""); setUnlinkOpen(true); }}
+                    onClick={() => { setUnlinkPassword(""); setShowUnlinkPassword(false); setUnlinkError(""); setUnlinkOpen(true); }}
                     disabled={!account.password_hash && !account.hasPassword}
                   >
                     <Lock size={15} />
@@ -581,13 +583,21 @@ export default function ProfileSetting() {
                   <Lock size={16} className="profile-input-icon" />
                   <input
                     id="unlinkGooglePassword"
-                    type="password"
+                    type={showUnlinkPassword ? "text" : "password"}
                     value={unlinkPassword}
                     onChange={(e) => { setUnlinkPassword(e.target.value); setUnlinkError(""); }}
                     placeholder="Enter current password"
                     autoFocus
                     disabled={unlinking}
                   />
+                  <button
+                    type="button"
+                    className="profile-password-toggle"
+                    onClick={() => setShowUnlinkPassword((prev) => !prev)}
+                    aria-label={showUnlinkPassword ? "Hide password" : "Show password"}
+                  >
+                    {showUnlinkPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                 </div>
               </div>
               {unlinkError && <div className="profile-modal-error" role="alert"><AlertCircle size={15} />{unlinkError}</div>}

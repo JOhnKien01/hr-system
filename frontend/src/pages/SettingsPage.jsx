@@ -9,10 +9,6 @@ import {
   CalendarClock,
   CalendarDays,
   Info,
-  Cog,
-  Globe,
-  AppWindow,
-  Wrench,
 } from "lucide-react";
 
 import "../styles/pages/Settings.css";
@@ -43,15 +39,6 @@ const CATEGORY_GROUPS = [
     items: [
       { key: "leave-entitlements", label: "Leave Entitlements", Icon: CalendarDays, available: true },
       { key: "retirement", label: "Retirement & Archiving", Icon: CalendarClock, available: true },
-    ],
-  },
-  {
-    label: "System Configuration",
-    items: [
-      { key: "general-system", label: "General System Settings", Icon: Cog, available: false },
-      { key: "regional-date", label: "Regional & Date Settings", Icon: Globe, available: false },
-      { key: "application-config", label: "Application Configuration", Icon: AppWindow, available: false },
-      { key: "maintenance", label: "Maintenance Options", Icon: Wrench, available: false },
     ],
   },
 ];

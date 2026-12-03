@@ -422,7 +422,7 @@ Full list: `contractExport` (2), `dashboardReport` (3), `employeeListExport` (1)
 
 ### 44. 🟡 Concurrent first Google sign-ins race account creation
 
-**Status: ✅ Fixed 2026-11-17.** `createUserFromGoogle` is now wrapped in try/catch; on `ER_DUP_ENTRY` the loser re-reads the provider link the winner created (`findGoogleProviderLink`), upserts the link, and continues the normal login path. If no provider link exists (email-conflict case), it falls back to `account_exists`. `google_account_created` is logged only on actual creation.
+**Status: ✅ Fixed 2026-11-17, updated 2026-12-02.** `createUserFromGoogle` is wrapped in try/catch; on `ER_DUP_ENTRY` the loser re-reads the provider link by sub, or falls back to the email-match auto-link path (same guard as normal sign-in: different Google sub already linked -> `google_account_conflict`). `google_account_created` is logged only on actual creation.
 
 **Where:** `backend/middleware/auth.js` — login-mode branch: "no link + no account by email" → `createUserFromGoogle` outside any lock.
 

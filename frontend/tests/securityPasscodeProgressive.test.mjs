@@ -39,7 +39,7 @@ test("the context stores and exposes the attempt state", () => {
 test("the unlock screen disables input while locked and shows remaining attempts", () => {
   assert.match(screen, /disabled=\{checking \|\| locked\}/);
   assert.match(screen, /disabled=\{checking \|\| !value \|\| locked\}/);
-  assert.match(screen, /This account is temporarily locked; try again in/);
+  assert.match(screen, /Account temporarily locked\. Try again in/);
   assert.match(screen, /remainingAttempts < SECURITY_PASSCODE_MAX_ATTEMPTS/);
   assert.match(screen, /remaining before a temporary lockout/);
 });
@@ -53,7 +53,7 @@ test("the unlock screen shows a PIN error once", () => {
   assert.notEqual(start, -1, "missing unlock PIN field");
   const block = screen.slice(start, screen.indexOf("security-passcode-primary", start));
   assert.doesNotMatch(block, /error=\{error\}/, "the shared alert already renders the error");
-  assert.match(screen, /security-passcode-alert-slot/);
+  assert.match(screen, /\{feedback\}/);
 });
 
 test("a genuine 429 is returned as a separate rate-limit result, not a passcode failure", () => {
@@ -75,8 +75,8 @@ test("no layer calls a rate-limit response a lockout", () => {
 test("PIN and Alphanumeric share the same attempt hint and lockout banner", () => {
   const field = screen.indexOf('id="unlock-security-passcode"');
   const button = screen.indexOf("security-passcode-primary", field);
-  const alert = screen.indexOf("security-passcode-alert-slot", button);
-  const hint = screen.indexOf("security-passcode-attempts-hint", alert);
-  assert.ok(field > 0 && button > field && alert > button && hint > alert,
+  const feedback = screen.indexOf("{feedback}", button);
+  const hint = screen.indexOf("security-passcode-attempts-hint", feedback);
+  assert.ok(field > 0 && button > field && feedback > button && hint > feedback,
     "feedback must be rendered after the type ternary, not inside it");
 });
