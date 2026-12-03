@@ -23,6 +23,7 @@ import DisplaySettings from "../components/DisplaySettings";
 import BackupRecoveryPage from "../pages/BackupRecoveryPage";
 import ContactItSupport from "../pages/ContactItSupport";
 import NotFound from "../pages/NotFound";
+import AdminUsersPage from "../pages/AdminUsersPage";
 import ContractOfService from "../pages/ContractofService";
 import ContractServiceProfile from "../pages/ContractServiceProfile";
 import ArchivePage from "../pages/Archive";
@@ -32,6 +33,7 @@ import VerifyEmail from "../pages/VerifyEmail";
 
 import PublicRoute from "../routes/publicroute";
 import ProtectedRoute from "../routes/protectedroute";
+import AdminRoute from "../routes/adminroute";
 import MainLayout from "../layout/mainlayout";
 
 export const router = createBrowserRouter([
@@ -76,6 +78,17 @@ export const router = createBrowserRouter([
   {
     path: "/reset-password",
     element: <ResetPassword />,
+  },
+
+  // ADMIN ROUTE — simple user management, no sidebar.
+  {
+    element: <AdminRoute />,
+    children: [
+      {
+        path: "/admin",
+        element: <AdminUsersPage />,
+      },
+    ],
   },
 
   // PROTECTED ROUTES
@@ -201,45 +214,9 @@ export const router = createBrowserRouter([
                 ),
               },
               {
-                path: "general-system",
-                element: (
-                  <SettingsComingSoon
-                    title="General System Settings"
-                    description="Global application preferences will be available here in a future update."
-                  />
-                ),
-              },
-              {
-                path: "regional-date",
-                element: (
-                  <SettingsComingSoon
-                    title="Regional & Date Settings"
-                    description="Time zone, date format and regional preferences will be available here in a future update."
-                  />
-                ),
-              },
-              {
-                path: "application-config",
-                element: (
-                  <SettingsComingSoon
-                    title="Application Configuration"
-                    description="Application-level configuration will be available here in a future update."
-                  />
-                ),
-              },
-              {
-                path: "maintenance",
-                element: (
-                  <SettingsComingSoon
-                    title="Maintenance Options"
-                    description="Maintenance and system administration controls will be available here in a future update."
-                  />
-                ),
-              },
-              {
-                // Old bookmarked URL; there was never a real page behind it.
+                // Old bookmarked URL; redirect to the default Settings page.
                 path: "system",
-                element: <Navigate to="general-system" replace />,
+                element: <Navigate to="display" replace />,
               },
               {
                 path: "retirement",

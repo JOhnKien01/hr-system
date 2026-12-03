@@ -15,6 +15,7 @@ const employeeRoutes = require('./routes/employeeRoutes');
 const activityLogRoutes = require('./routes/activityLogRoutes');
 const accountRoutes = require('./routes/accountRoutes');
 const securityPasscodeRoutes = require('./routes/securityPasscodeRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 const auditHistoryRoutes = require('./routes/auditHistoryRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const positionHistoryRoutes = require('./routes/positionHistoryRoutes');
@@ -97,6 +98,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/account', accountRoutes);
 // Per-user Security Passcode (application unlock + lock settings)
 app.use('/api/account', securityPasscodeRoutes);
+// Admin-only user management
+app.use('/api/admin', adminRoutes);
 app.use('/api', employeeRoutes);
 app.use('/api', activityLogRoutes);
 app.use('/api', notificationRoutes);
