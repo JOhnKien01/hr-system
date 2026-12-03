@@ -19,8 +19,9 @@ function toNum(value) {
 
 // The PARTICULARS block is five leave-type day columns. VL/FL is the source of
 // the Vacation Leave "Abs Und w/ Pay" figure and SL the source of the Sick
-// Leave one; SPL and WL stay informational. Others is a remark field: it takes
-// numbers, letters or both and is never read as a day count.
+// Leave one; SPL and WL stay informational. Others is a name plus an optional
+// number; the number is folded into the Vacation Leave absence on save, never
+// into Sick Leave.
 const PARTICULARS_FIELDS = [
   { key: "vlFlDays", label: "VL/FL" },
   { key: "slDays", label: "SL" },
@@ -115,6 +116,9 @@ function draftFrom(record, leaveType) {
     effectiveDate: values.effectiveDate,
     period: (values.effectiveDate || record?.period || "").slice(0, 7),
     reason: "",
+    // A saved row carries the folded total in its VL absence, not a separate
+    // Others number, so the second box starts blank on reopen.
+    othersNumber: "",
     ...Object.fromEntries(
       PARTICULARS_FIELDS.map(({ key }) => [
         key,
@@ -148,6 +152,8 @@ function validateDraft(draft) {
     const message = amountError(draft[key], `${label} days`);
     if (message) errors[key] = message;
   }
+  const othersError = amountError(draft.othersNumber, "Others days");
+  if (othersError) errors.othersNumber = othersError;
 
   if (!/^\d{4}-\d{2}$/.test(draft.period)) errors.period = "Select a valid period.";
   if (typedDate(draft.effectiveDate) === undefined) {
@@ -182,6 +188,7 @@ function emptyNewDraft(period) {
     splDays: "",
     wlDays: "",
     othersDays: "",
+    othersNumber: "",
     vlEarned: DEFAULT_EARNED,
     vlAbsWithPay: "",
     vlAbsWithoutPay: "",
@@ -251,6 +258,8 @@ function validateNewDraft(draft) {
     const message = amountError(draft[key], `${label} days`);
     if (message) errors[key] = message;
   }
+  const othersError = amountError(draft.othersNumber, "Others days");
+  if (othersError) errors.othersNumber = othersError;
 
   if (newRowLines(draft).length === 0) {
     errors.values = "Enter earned credits or absence days.";
@@ -334,20 +343,41 @@ function NewLedgerRow({
     <td key={key} className="leave-num leave-particulars-count">
       <div className="leave-inline-cell">
         {text ? (
-          <input
-            type="text"
-            maxLength={MAX_FREE_TEXT}
-            placeholder="e.g. N/A"
-            className={
-              errors[key]
-                ? "leave-inline-input leave-inline-input--text leave-inline-input--invalid"
-                : "leave-inline-input leave-inline-input--text"
-            }
-            value={draft[key]}
-            disabled={saving}
-            aria-label={label}
-            onChange={(event) => onChange(key, event.target.value)}
-          />
+          <>
+            <input
+              type="text"
+              maxLength={MAX_FREE_TEXT}
+              placeholder="E.G. UT"
+              className={
+                errors[key]
+                  ? "leave-inline-input leave-inline-input--text leave-inline-input--invalid"
+                  : "leave-inline-input leave-inline-input--text"
+              }
+              value={draft[key]}
+              disabled={saving}
+              aria-label={`${label} name`}
+              onChange={(event) => onChange(key, event.target.value)}
+            />
+            <input
+              type="number"
+              step="0.001"
+              min="0"
+              inputMode="decimal"
+              placeholder="0"
+              className={
+                errors.othersNumber
+                  ? "leave-inline-input leave-inline-input--invalid"
+                  : "leave-inline-input"
+              }
+              value={draft.othersNumber}
+              disabled={saving}
+              aria-label={`${label} days`}
+              onChange={(event) => onChange("othersNumber", event.target.value)}
+            />
+            {errors.othersNumber && (
+              <small className="leave-inline-error">{errors.othersNumber}</small>
+            )}
+          </>
         ) : (
           <input
             type="number"
@@ -564,6 +594,10 @@ export default function LeaveLedgerTable({
             ...Object.fromEntries(
               PARTICULARS_FIELDS.map(({ key }) => [key, draft[key]])
             ),
+            // Others adds to VL even while the SL line is the one open.
+            ...(prefix === "sl"
+              ? { vlAbsWithPay: toNum(record.vlAbsWithPay) + toNum(draft.othersNumber) }
+              : {}),
           }
     );
     return projectLedger(merged, startBalances);
@@ -682,10 +716,25 @@ export default function LeaveLedgerTable({
       // the same deduction is never entered twice. A count for the other leave
       // type only previews on that column until the row is saved.
       const linkedKey = PARTICULAR_KEY[editLineType || "VL"];
+      // The Others number adds to Vacation Leave's Abs Und w/ Pay only. It is
+      // tracked separately just to keep later edits from counting it twice;
+      // saving folds the running total into the VL absence.
+      if (field === "othersNumber") {
+        if (linkedKey === "vlFlDays") {
+          const base = toNum(previous.absenceWithPay) - toNum(previous.othersNumber);
+          next.absenceWithPay = String(base + toNum(value));
+        }
+        return next;
+      }
       if (field === linkedKey) {
-        next.absenceWithPay = value;
+        next.absenceWithPay = String(
+          toNum(value) + (linkedKey === "vlFlDays" ? toNum(previous.othersNumber) : 0)
+        );
       } else if (field === "absenceWithPay" && previous[linkedKey] !== "") {
-        next[linkedKey] = value;
+        next[linkedKey] =
+          linkedKey === "vlFlDays"
+            ? String(Math.max(0, toNum(value) - toNum(previous.othersNumber)))
+            : value;
       }
       return next;
     });
@@ -738,9 +787,13 @@ export default function LeaveLedgerTable({
     // empty one keeps the absence the user typed (active line) or the stored
     // value (the other line of a grouped entry).
     const derivedAbsence = (type) => {
+      if (type === activeType) return toNum(draft.absenceWithPay);
+      if (type === "VL") {
+        return Math.max(storedAbsence("VL"), toNum(draft.vlFlDays)) + toNum(draft.othersNumber);
+      }
       const days = draft[PARTICULAR_KEY[type]];
       if (days !== null && days !== undefined && days !== "") return toNum(days);
-      return type === activeType ? toNum(draft.absenceWithPay) : storedAbsence(type);
+      return storedAbsence(type);
     };
     // A blank date is saved as blank: the reporting month comes from the Period
     // dropdown and nothing is auto-filled with today's date.
@@ -872,10 +925,17 @@ export default function LeaveLedgerTable({
       const next = { ...previous, [field]: value };
       // A new row follows the same mapping as an edited one: VL/FL fills the VL
       // absence and SL the SL absence, without entering the days twice.
-      if (field === "vlFlDays") next.vlAbsWithPay = value;
+      if (field === "othersNumber") {
+        const base = toNum(previous.vlAbsWithPay) - toNum(previous.othersNumber);
+        next.vlAbsWithPay = String(base + toNum(value));
+        return next;
+      }
+      if (field === "vlFlDays") {
+        next.vlAbsWithPay = String(toNum(value) + toNum(previous.othersNumber));
+      }
       if (field === "slDays") next.slAbsWithPay = value;
       if (field === "vlAbsWithPay" && previous.vlFlDays !== "") {
-        next.vlFlDays = value;
+        next.vlFlDays = String(Math.max(0, toNum(value) - toNum(previous.othersNumber)));
       }
       if (field === "slAbsWithPay" && previous.slDays !== "") {
         next.slDays = value;
@@ -1125,20 +1185,43 @@ export default function LeaveLedgerTable({
                       {isEditing ? (
                         <div className="leave-inline-cell">
                           {text ? (
-                            <input
-                              type="text"
-                              maxLength={MAX_FREE_TEXT}
-                              placeholder="e.g. N/A"
-                              className={
-                                errors[key]
-                                  ? "leave-inline-input leave-inline-input--text leave-inline-input--invalid"
-                                  : "leave-inline-input leave-inline-input--text"
-                              }
-                              value={draft[key]}
-                              disabled={saving}
-                              aria-label={label}
-                              onChange={(event) => updateField(key, event.target.value)}
-                            />
+                            <>
+                              <input
+                                type="text"
+                                maxLength={MAX_FREE_TEXT}
+                                placeholder="e.g. N/A"
+                                className={
+                                  errors[key]
+                                    ? "leave-inline-input leave-inline-input--text leave-inline-input--invalid"
+                                    : "leave-inline-input leave-inline-input--text"
+                                }
+                                value={draft[key]}
+                                disabled={saving}
+                                aria-label={`${label} name`}
+                                onChange={(event) => updateField(key, event.target.value)}
+                              />
+                              <input
+                                type="number"
+                                step="0.001"
+                                min="0"
+                                inputMode="decimal"
+                                placeholder="0"
+                                className={
+                                  errors.othersNumber
+                                    ? "leave-inline-input leave-inline-input--invalid"
+                                    : "leave-inline-input"
+                                }
+                                value={draft.othersNumber}
+                                disabled={saving}
+                                aria-label={`${label} days`}
+                                onChange={(event) =>
+                                  updateField("othersNumber", event.target.value)
+                                }
+                              />
+                              {errors.othersNumber && (
+                                <small className="leave-inline-error">{errors.othersNumber}</small>
+                              )}
+                            </>
                           ) : (
                             <input
                               type="number"
