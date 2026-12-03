@@ -15,6 +15,7 @@ function signalDesktopReady() {
 // dodge the redirect any more — there is no client-side auth state at all.
 export default function PublicRoute() {
   const [status, setStatus] = useState("checking"); // checking | ok | guest | offline
+  const [role, setRole] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -23,6 +24,7 @@ export default function PublicRoute() {
         if (!active) return;
         if (account && account.email) {
           setActor(account.email);
+          setRole(account.role || "");
           setStatus("ok");
         } else {
           setStatus("guest");
@@ -43,7 +45,7 @@ export default function PublicRoute() {
 
   if (status === "checking") return null;
   if (status === "ok") {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={role === "admin" ? "/admin" : "/dashboard"} replace />;
   }
 
   // guest AND offline both land on the login route (offline already carries

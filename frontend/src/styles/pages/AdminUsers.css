@@ -1,0 +1,98 @@
+.admin-page {
+  min-height: 100vh;
+  background: var(--bg-primary, #f3f5f9);
+  color: var(--text-primary, #1f2937);
+}
+
+.admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  background: var(--bg-secondary, #fff);
+  border-bottom: 1px solid var(--border-color, #dbe3ee);
+}
+
+.admin-header-left { display: flex; align-items: center; gap: 12px; }
+.admin-badge {
+  width: 40px; height: 40px; border-radius: 10px;
+  display: grid; place-items: center;
+  background: var(--primary-light, #e8f0fe);
+  color: var(--primary-color, #2563eb);
+}
+.admin-title { margin: 0; font-size: 1.4rem; line-height: 1.2; }
+.admin-subtitle { margin: 2px 0 0; color: var(--text-secondary, #64748b); font-size: 0.92rem; }
+
+.admin-header-right { display: flex; align-items: center; gap: 12px; }
+.admin-actor { color: var(--text-secondary, #64748b); font-size: 0.9rem; }
+.admin-logout-btn, .admin-refresh-btn, .admin-delete-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--border-color, #dbe3ee);
+  background: var(--bg-secondary, #fff);
+  color: var(--text-primary, #1f2937);
+  border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer;
+}
+.admin-logout-btn:hover, .admin-refresh-btn:hover { border-color: var(--primary-color, #2563eb); color: var(--primary-color, #2563eb); }
+.admin-refresh-btn:disabled, .admin-delete-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.admin-main { max-width: 1200px; margin: 0 auto; padding: 24px; }
+.admin-card {
+  background: var(--bg-secondary, #fff);
+  border: 1px solid var(--border-color, #dbe3ee);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.admin-card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 18px 20px; border-bottom: 1px solid var(--border-color, #dbe3ee);
+}
+.admin-card-title { margin: 0; font-size: 1.05rem; }
+.admin-card-desc { margin: 4px 0 0; color: var(--text-secondary, #64748b); font-size: 0.9rem; }
+
+.admin-error {
+  margin: 16px 20px 0; padding: 10px 12px; border-radius: 8px;
+  background: #fee2e2; color: #991b1b; font-size: 0.9rem;
+}
+.admin-table-wrap { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; }
+.admin-table th, .admin-table td {
+  text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border-color, #dbe3ee);
+  font-size: 0.92rem; vertical-align: middle;
+}
+.admin-table th {
+  font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--text-secondary, #64748b); background: var(--bg-primary, #f8fafc);
+}
+.admin-table tbody tr:hover { background: var(--bg-primary, #f8fafc); }
+.admin-empty { text-align: center; color: var(--text-secondary, #64748b); padding: 28px 14px !important; }
+.admin-name { font-weight: 600; }
+.admin-self { font-size: 0.78rem; color: var(--text-secondary, #64748b); margin-top: 2px; }
+
+.admin-pill {
+  display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px;
+  font-size: 0.78rem; font-weight: 600; text-transform: capitalize;
+  background: #e2e8f0; color: #334155;
+}
+.admin-pill-admin { background: #dbeafe; color: #1d4ed8; }
+.admin-pill-user { background: #e2e8f0; color: #334155; }
+.admin-pill-status-active { background: #dcfce7; color: #166534; }
+.admin-pill-status-inactive { background: #fee2e2; color: #991b1b; }
+.admin-pill-status-pending_verification { background: #fef3c7; color: #92400e; }
+.admin-pill-nopw { background: #fef3c7; color: #92400e; }
+
+.admin-delete-btn {
+  color: #b91c1c; border-color: #fecaca; background: #fff;
+  padding: 6px 10px; font-size: 0.85rem;
+}
+.admin-delete-btn:hover:not(:disabled) { background: #fef2f2; border-color: #fca5a5; }
+
+.admin-linked { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.admin-muted { color: var(--text-secondary, #64748b); }
+
+@media (max-width: 720px) {
+  .admin-header { flex-direction: column; align-items: stretch; }
+  .admin-header-right { justify-content: space-between; }
+  .admin-main { padding: 16px; }
+  .admin-card-head { flex-direction: column; align-items: stretch; }
+}

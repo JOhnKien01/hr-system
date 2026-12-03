@@ -32,8 +32,6 @@ export default function ProtectedRoute() {
         }
       })
       .catch(() => {
-        // Transport failure (backend down, network gone) — NOT the same as
-        // being signed out. Never render the guards as if the session died.
         if (active) setStatus("offline");
       });
     return () => { active = false; };
@@ -43,20 +41,10 @@ export default function ProtectedRoute() {
     if (status !== "checking") signalDesktopReady();
   }, [status]);
 
-  if (status === "checking") return null; // avoid login-page flash while checking
+  if (status === "checking") return null;
   if (status === "guest") {
-    return (
-      <Navigate
-        to="/"
-        state={{ from: location }}
-        replace
-      />
-    );
+    return <Navigate to="/" state={{ from: location }} replace />;
   }
-  // Backend unreachable: keep the user in the app via OfflineSessionGuard —
-  // it never pretends the session ended, offers explicitly supported offline
-  // work (forms + auto-saved drafts), and revalidates when the backend is
-  // reachable again.
   if (status === "offline") {
     return <OfflineSessionGuard />;
   }
