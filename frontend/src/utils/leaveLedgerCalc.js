@@ -66,10 +66,14 @@ export function linkedParticularsDays(record, leaveType) {
 // One source of truth per deduction: a filled PARTICULARS count replaces the
 // matching absence (it is the same number, never added on top of it), while a
 // row without a count - or without a line of that leave type - keeps the
-// absence that was entered directly.
+// absence that was entered directly. A stored absence already carrying an
+// added amount (the Others number is folded into the VL one on save) wins over
+// the bare count so the saved balance is not undone on the next load.
 export function absenceWithPayOf(record, leaveType) {
   const linked = linkedParticularsDays(record, leaveType);
-  if (linked !== null && hasLeaveLine(record, leaveType)) return linked;
+  if (linked !== null && hasLeaveLine(record, leaveType)) {
+    return Math.max(linked, toNumber(record?.[ABSENCE_KEY[leaveType]]));
+  }
   return toNumber(record?.[ABSENCE_KEY[leaveType]]);
 }
 
