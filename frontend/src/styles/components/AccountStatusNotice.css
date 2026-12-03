@@ -4,15 +4,15 @@
 
 .account-notice {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 18px;
-  padding: 18px 16px;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--border-color);
   background: var(--bg-tertiary);
-  text-align: center;
+  text-align: left;
   animation: account-notice-in 220ms ease-out;
 }
 
@@ -30,8 +30,21 @@
 .account-notice-head {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 10px;
+  position: static;
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.account-notice-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.account-notice-dismiss {
+  position: static;
+  margin-left: auto;
+  flex: 0 0 auto;
 }
 
 .account-notice-badge {
@@ -147,17 +160,28 @@
 }
 
 .account-notice-dismiss {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
   border: none;
+  border-radius: 50%;
   background: transparent;
-  font-size: 20px;
+  font-size: 18px;
   line-height: 1;
   color: var(--text-muted);
   cursor: pointer;
-  padding: 0 4px;
+  padding: 0;
+  margin-left: auto;
+  flex: 0 0 auto;
+  transition: color 140ms ease, background-color 140ms ease;
 }
 
 .account-notice-dismiss:hover {
   color: var(--text-primary);
+  background: transparent;
 }
 
 /* ── Tones ─────────────────────────────────────────────────────────────── */

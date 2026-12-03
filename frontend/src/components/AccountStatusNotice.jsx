@@ -1,6 +1,5 @@
 import { AlertTriangle, CheckCircle2, MailCheck, XCircle } from "lucide-react";
 
-import dotrLogo from "../assets/Dotr_logo.png";
 import { TONE } from "../utils/registrationStatus";
 import "../styles/components/AccountStatusNotice.css";
 
@@ -28,16 +27,15 @@ export default function AccountStatusNotice({
   return (
     <div className={`account-notice account-notice-${tone}`} role="status" aria-live="polite">
       <div className="account-notice-head">
-        <span className="account-notice-badge">
-          <img src={dotrLogo} alt="DOTr Logo" className="account-notice-logo" />
-        </span>
         <span className="account-notice-icon" aria-hidden="true">
-          <Icon size={22} />
+          <Icon size={20} />
         </span>
       </div>
 
-      {title && <div className="account-notice-title">{title}</div>}
-      {message && <div className="account-notice-message">{message}</div>}
+      <div className="account-notice-body">
+        {title && <div className="account-notice-title">{title}</div>}
+        {message && <div className="account-notice-message">{message}</div>}
+      </div>
 
       {email && (
         <div className="account-notice-email">
@@ -46,7 +44,18 @@ export default function AccountStatusNotice({
         </div>
       )}
 
-      {(actions.length > 0 || onDismiss) && (
+      {onDismiss && (
+        <button
+          type="button"
+          className="account-notice-dismiss"
+          onClick={onDismiss}
+          aria-label="Dismiss"
+        >
+          ×
+        </button>
+      )}
+
+      {actions.length > 0 && (
         <div className="account-notice-actions">
           {actions.map((action) => (
             <button
@@ -59,16 +68,6 @@ export default function AccountStatusNotice({
               {action.label}
             </button>
           ))}
-          {onDismiss && (
-            <button
-              type="button"
-              className="account-notice-dismiss"
-              onClick={onDismiss}
-              aria-label="Dismiss"
-            >
-              ×
-            </button>
-          )}
         </div>
       )}
     </div>

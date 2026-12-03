@@ -308,7 +308,7 @@ export default function ResetPassword() {
         <div className="reset-footer">
           Need assistance?{" "}
           <span className="reset-footer-link">
-            Contact IT support
+            Contact an administrator
           </span>
         </div>
 
