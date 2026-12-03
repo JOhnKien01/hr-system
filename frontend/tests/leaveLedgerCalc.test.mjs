@@ -28,6 +28,12 @@ test("VL/FL feeds the Vacation Leave absence and leaves Sick Leave alone", () =>
   assert.equal(absenceWithPayOf(row, "SL"), 0);
 });
 
+test("an amount folded into the saved VL absence survives reload", () => {
+  const row = groupedRow({ vlFlDays: 2, vlAbsWithPay: 3, slAbsWithPay: 0 });
+  assert.equal(absenceWithPayOf(row, "VL"), 3);
+  assert.equal(absenceWithPayOf(row, "SL"), 0);
+});
+
 test("SL feeds the Sick Leave absence and leaves Vacation Leave alone", () => {
   const row = groupedRow({ vlFlDays: 0, slDays: 1, vlAbsWithPay: 0, slAbsWithPay: 0 });
   assert.equal(absenceWithPayOf(row, "VL"), 0);

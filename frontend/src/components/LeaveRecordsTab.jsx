@@ -151,8 +151,7 @@ export default function LeaveRecordsTab({
         <div className="leave-ledger-header">
           <div className="leave-ledger-heading">
             <h3>Leave Ledger</h3>
-            <p>Vacation and sick leave credits, absences and running balances.</p>
-          </div>
+         </div>
           <div className="leave-records-actions">
             <div className="leave-year-filter">
               <SelectDropdown
