@@ -5,6 +5,13 @@ const path = require('node:path');
 const http = require('node:http');
 const { pathToFileURL } = require('node:url');
 
+// Windows/Electron can render a white cursor (losing its dark outline) over
+// GPU-composited surfaces, making it blend into light UI. Disable Direct
+// Composition so the native cursor outline is preserved.
+if (process.platform === 'win32') {
+  app.commandLine.appendSwitch('disable-direct-composition');
+}
+
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
