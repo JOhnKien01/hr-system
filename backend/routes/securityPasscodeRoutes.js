@@ -231,7 +231,7 @@ router.post('/security-passcode/verify', requireSession, verifyLimiter, async (r
     const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode : '';
     const actor = resolveAuditActor(req.user);
     if (!passcode) {
-      return res.status(400).json({ error: 'Enter your Security Passcode.' });
+      return res.status(400).json({ error: 'Enter your application lock passcode.' });
     }
 
     const row = req.passcodeRow ?? (await readPasscodeRow(req.user.id));
@@ -270,7 +270,7 @@ router.post('/security-passcode/verify', requireSession, verifyLimiter, async (r
       if (fresh.locked) return res.status(423).json(lockResponse(fresh));
 
       return res.status(401).json({
-        error: 'Incorrect Security Passcode. Please try again.',
+        error: 'Incorrect application lock passcode. Please try again.',
         failedAttempts: fresh.failedAttempts,
         remainingAttempts: fresh.remainingAttempts,
         lockLevel: fresh.level,

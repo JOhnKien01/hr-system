@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Loader, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Check, Circle, Loader, LockKeyhole, ShieldCheck } from "lucide-react";
 
 import PinInput from "./PinInput";
 import SecurityPasscodeField from "./SecurityPasscodeField";
@@ -24,7 +24,7 @@ const TYPE_OPTIONS = [
   { value: "alphanumeric", label: "Alphanumeric", hint: "8–32 letters and numbers." },
 ];
 
-const labelFor = (type) => (type === "pin" ? "PIN" : "Security Passcode");
+const labelFor = (type) => (type === "pin" ? "PIN" : "Application Lock Passcode");
 
 export default function ChangePasscodeModal({ open, passcodeType, onCancel, onSuccess }) {
   const { verifyPasscode, changePasscode, lockoutUntil } = useSecurityPasscode();
@@ -70,7 +70,7 @@ export default function ChangePasscodeModal({ open, passcodeType, onCancel, onSu
   }, [open, step]);
 
   const finish = useCallback(
-    () => onSuccess?.("Security Passcode changed successfully."),
+    () => onSuccess?.("Application lock passcode changed successfully."),
     [onSuccess],
   );
 
@@ -157,7 +157,7 @@ export default function ChangePasscodeModal({ open, passcodeType, onCancel, onSu
     }
     const currentPasscode = verifiedPasscodeRef.current;
     if (!currentPasscode) {
-      setError("Verify your current passcode before saving.");
+      setError("Verify your current application lock passcode before saving.");
       setStep("verify");
       return;
     }
@@ -242,7 +242,7 @@ export default function ChangePasscodeModal({ open, passcodeType, onCancel, onSu
           <span className="confirm-icon neutral">
             <LockKeyhole size={18} />
           </span>
-          <h3 id="change-passcode-title" className="confirm-title">Change Passcode</h3>
+          <h3 id="change-passcode-title" className="confirm-title">Change Application Lock Passcode</h3>
         </div>
 
         {step === "type" && (
@@ -331,7 +331,7 @@ export default function ChangePasscodeModal({ open, passcodeType, onCancel, onSu
         {step === "new" && (
           <form onSubmit={handleSave} noValidate>
             <p className="confirm-message">
-              Set a new {labelFor(selectedType)}. Lock type: {selectedLabel}.
+              Set a new {labelFor(selectedType)} for your application lock. Lock type: {selectedLabel}.
             </p>
 
             {error && <p className="settings-security-inline-error" role="alert">{error}</p>}
@@ -355,15 +355,15 @@ export default function ChangePasscodeModal({ open, passcodeType, onCancel, onSu
               })}
             </div>
 
-            <ul className="security-passcode-requirements" aria-label="New passcode requirements">
+            <ul className="security-passcode-requirements" aria-label="New application lock passcode requirements">
               {requirementChecks.map((item) => (
                 <li key={item.label} className={item.met ? "is-met" : ""}>
-                  <span aria-hidden="true">{item.met ? "✓" : "×"}</span>
+                  {item.met ? <Check size={14} aria-hidden="true" /> : <Circle size={14} aria-hidden="true" />}
                   <span>{item.label}</span>
                 </li>
               ))}
               <li className={confirmationMet ? "is-met" : ""}>
-                <span aria-hidden="true">{confirmationMet ? "✓" : "×"}</span>
+                {confirmationMet ? <Check size={14} aria-hidden="true" /> : <Circle size={14} aria-hidden="true" />}
                 <span>Confirm matches</span>
               </li>
             </ul>
@@ -392,7 +392,7 @@ export default function ChangePasscodeModal({ open, passcodeType, onCancel, onSu
                     Saving…
                   </>
                 ) : (
-                  "Save Passcode"
+                  "Save Application Lock Passcode"
                 )}
               </button>
             </div>
@@ -405,7 +405,7 @@ export default function ChangePasscodeModal({ open, passcodeType, onCancel, onSu
               <span className="change-passcode-success-icon" aria-hidden="true">
                 <ShieldCheck size={22} />
               </span>
-              <h4>Passcode changed</h4>
+              <h4>Application lock passcode changed</h4>
               <p>Your new {labelFor(selectedType)} is active.</p>
             </div>
             <div className="confirm-actions">

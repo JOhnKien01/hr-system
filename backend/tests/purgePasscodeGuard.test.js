@@ -45,7 +45,7 @@ test('missing passcode is rejected before touching the database', async () => {
 
   assert.equal(result.ok, false);
   assert.equal(result.status, 400);
-  assert.match(result.error, /Enter your Security Passcode/i);
+  assert.match(result.error, /Enter your application lock passcode/i);
   assert.equal(db.calls.length, 0);
 });
 
@@ -65,7 +65,7 @@ test('a wrong passcode is rejected and counted once in SQL', async () => {
   assert.equal(result.ok, false);
   assert.equal(result.status, 401);
   assert.equal(result.remainingAttempts, 1);
-  assert.match(result.error, /Incorrect Security Passcode/i);
+  assert.match(result.error, /Incorrect application lock passcode/i);
 
   const increment = db.calls.find((call) => call.sql.includes('JOIN (SELECT'));
   assert.ok(increment, 'the attempt must be counted in SQL, not computed in JS');
@@ -130,5 +130,5 @@ test('the route guard answers 400 instead of deleting when the passcode is absen
 
   assert.equal(nextCalled, false);
   assert.equal(statusCode, 400);
-  assert.match(body.error, /Enter your Security Passcode/i);
+  assert.match(body.error, /Enter your application lock passcode/i);
 });
