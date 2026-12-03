@@ -105,8 +105,11 @@ function inferEmployeePermission(req) {
     return { module, action: 'suspensionsView' };
   }
 
-  // Leave ledger.
+  // Leave ledger. These endpoints are mounted under the employees router but
+  // their permissions live on the employees module, so reset the module here
+  // instead of inheriting 'leave' from the '/leave' substring check above.
   if (path.includes('/leave-ledger')) {
+    module = 'employees';
     if (method === 'GET') return { module, action: 'leaveLedgerView' };
     if (method === 'POST') return { module, action: 'leaveLedgerAdd' };
     if (method === 'PUT' || method === 'PATCH') return { module, action: 'leaveLedgerEdit' };
