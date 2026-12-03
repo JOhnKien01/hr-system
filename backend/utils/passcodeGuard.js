@@ -47,7 +47,7 @@ function lockedResult(lockout) {
 async function verifySessionPasscode(userId, passcode, db = pool, actor = 'System') {
   const value = typeof passcode === 'string' ? passcode : '';
   if (!value) {
-    return { ok: false, status: 400, error: 'Enter your Security Passcode.' };
+    return { ok: false, status: 400, error: 'Enter your application lock passcode.' };
   }
 
   const [rows] = await db.execute(
@@ -95,7 +95,7 @@ async function verifySessionPasscode(userId, passcode, db = pool, actor = 'Syste
     return {
       ok: false,
       status: 401,
-      error: 'Incorrect Security Passcode.',
+      error: 'Incorrect application lock passcode.',
       ...lockFields(fresh),
     };
   }

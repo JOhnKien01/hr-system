@@ -26,10 +26,8 @@ import {
   upperTextValue,
 } from "../utils/nameFormat";
 import {
-  maidenHintStyle,
   maidenToggleStyle,
   showMaidenName,
-  showMaidenNameHint,
   SUFFIX_MAX,
 } from "../utils/personnelName";
 import { showSuccess, showWarning } from "../utils/toast";
@@ -134,11 +132,13 @@ export default function ContractServiceAddForm({
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [attempted, setAttempted] = useState(false);
+  const [suffixExpanded, setSuffixExpanded] = useState(false);
   const [maidenExpanded, setMaidenExpanded] = useState(false);
   const [maidenFirstNameTouched, setMaidenFirstNameTouched] = useState(false);
 
   useEffect(() => {
     const d = formDataRef.current;
+    if (d.suffix_name) setSuffixExpanded(true);
     if (d.maiden_first_name || d.maiden_middle_name || d.maiden_last_name) {
       setMaidenExpanded(true);
     }
@@ -154,18 +154,23 @@ export default function ContractServiceAddForm({
     formKey: "contract-add",
     loadDraftData: () => formDataRef.current,
     applyDraftData: (data) => {
-      formDataRef.current = { ...initialContractFormData, ...upperTextFields(data) };
-      setFormData(formDataRef.current);
-      if (data.maiden_first_name || data.maiden_middle_name || data.maiden_last_name) {
+      const next = { ...initialContractFormData, ...upperTextFields(data) };
+      formDataRef.current = next;
+      setFormData(next);
+      if (next.suffix_name) setSuffixExpanded(true);
+      if (next.maiden_first_name || next.maiden_middle_name || next.maiden_last_name) {
         setMaidenExpanded(true);
       }
       setMaidenFirstNameTouched(
-        !!data.maiden_first_name && data.maiden_first_name !== data.first_name,
+        !!next.maiden_first_name && next.maiden_first_name !== next.first_name,
       );
     },
     clearData: () => {
       formDataRef.current = initialContractFormData;
       setFormData(initialContractFormData);
+      setSuffixExpanded(false);
+      setMaidenExpanded(false);
+      setMaidenFirstNameTouched(false);
     },
     emptyData: initialContractFormData,
   });
@@ -521,86 +526,84 @@ export default function ContractServiceAddForm({
             </div>
 
 
-            <div className="contract-service-form-row">
-              <div className={`contract-service-field${
-                fieldErrors.suffix_name ? " field-invalid" : ""
-              }`}>
-                <input
-                  type="text"
-                  name="suffix_name"
-                  value={formData.suffix_name}
-                  onChange={handleChange}
-                  autoComplete="off"
-                  maxLength={SUFFIX_MAX}
-                  placeholder=" "
-                />
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "2px", marginBottom: "8px" }}>
+              <button
+                type="button"
+                style={{ ...maidenToggleStyle, margin: 0 }}
+                aria-expanded={suffixExpanded}
+                onClick={() => setSuffixExpanded((v) => !v)}
+              >
+                {suffixExpanded ? "− Hide suffix" : "+ Add suffix (optional)"}
+              </button>
 
-                <span className="contract-service-field-label">Suffix (Optional)</span>
-
-                {fieldErrors.suffix_name && (
-                  <span className="field-error-icon" tabIndex={0}>
-                    <AlertCircle size={16} />
-                    <span className="field-error-tooltip">{fieldErrors.suffix_name}</span>
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Maiden name — optional, offered for any female employee */}
-            {showMaidenName(formData) && (
-              <>
+              {showMaidenName(formData) && (
                 <button
                   type="button"
-                  style={maidenToggleStyle}
+                  style={{ ...maidenToggleStyle, margin: 0 }}
                   aria-expanded={maidenExpanded}
                   onClick={() => setMaidenExpanded((v) => !v)}
                 >
-                  {maidenExpanded
-                    ? "− Hide maiden name (optional)"
-                    : "+ Add maiden name (optional)"}
+                  {maidenExpanded ? "− Hide maiden name" : "+ Add maiden name (optional)"}
                 </button>
+              )}
+            </div>
 
-                {!maidenExpanded && showMaidenNameHint(formData) && (
-                  <p style={maidenHintStyle}>
-                    Married? You may enter the maiden name if applicable.
-                  </p>
-                )}
+            {suffixExpanded && (
+              <div className="contract-service-form-row">
+                <div className={`contract-service-field${fieldErrors.suffix_name ? " field-invalid" : ""}`}>
+                  <input
+                    type="text"
+                    name="suffix_name"
+                    value={formData.suffix_name}
+                    onChange={handleChange}
+                    autoComplete="off"
+                    maxLength={SUFFIX_MAX}
+                    placeholder=" "
+                  />
+                  <span className="contract-service-field-label">Suffix</span>
+                  {fieldErrors.suffix_name && (
+                    <span className="field-error-icon" tabIndex={0}>
+                      <AlertCircle size={16} />
+                      <span className="field-error-tooltip">{fieldErrors.suffix_name}</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
 
-                {maidenExpanded && (
-                  <div className="contract-service-form-row">
-                    <div className={`contract-service-field${fieldErrors.maiden_last_name ? " field-invalid" : ""}`}>
-                      <input type="text" name="maiden_last_name" value={formData.maiden_last_name} onChange={handleChange} autoComplete="off" maxLength={255} placeholder=" " />
-                      <span className="contract-service-field-label">Maiden Last Name</span>
-                      {fieldErrors.maiden_last_name && (
-                        <span className="field-error-icon" tabIndex={0}>
-                          <AlertCircle size={16} />
-                          <span className="field-error-tooltip">{fieldErrors.maiden_last_name}</span>
-                        </span>
-                      )}
-                    </div>
-<div className={`contract-service-field${fieldErrors.maiden_first_name ? " field-invalid" : ""}`}>
-                      <input type="text" name="maiden_first_name" value={formData.maiden_first_name} onChange={handleChange} autoComplete="off" maxLength={255} placeholder=" " />
-                      <span className="contract-service-field-label">Maiden First Name</span>
-                      {fieldErrors.maiden_first_name && (
-                        <span className="field-error-icon" tabIndex={0}>
-                          <AlertCircle size={16} />
-                          <span className="field-error-tooltip">{fieldErrors.maiden_first_name}</span>
-                        </span>
-                      )}
-                    </div>
-<div className={`contract-service-field${fieldErrors.maiden_middle_name ? " field-invalid" : ""}`}>
-                      <input type="text" name="maiden_middle_name" value={formData.maiden_middle_name} onChange={handleChange} autoComplete="off" maxLength={255} placeholder=" " />
-                      <span className="contract-service-field-label">Maiden Middle Name</span>
-                      {fieldErrors.maiden_middle_name && (
-                        <span className="field-error-icon" tabIndex={0}>
-                          <AlertCircle size={16} />
-                          <span className="field-error-tooltip">{fieldErrors.maiden_middle_name}</span>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </>
+            {showMaidenName(formData) && maidenExpanded && (
+              <div className="contract-service-form-row">
+                <div className={`contract-service-field${fieldErrors.maiden_last_name ? " field-invalid" : ""}`}>
+                  <input type="text" name="maiden_last_name" value={formData.maiden_last_name} onChange={handleChange} autoComplete="off" maxLength={255} placeholder=" " />
+                  <span className="contract-service-field-label">Maiden Last Name</span>
+                  {fieldErrors.maiden_last_name && (
+                    <span className="field-error-icon" tabIndex={0}>
+                      <AlertCircle size={16} />
+                      <span className="field-error-tooltip">{fieldErrors.maiden_last_name}</span>
+                    </span>
+                  )}
+                </div>
+                <div className={`contract-service-field${fieldErrors.maiden_first_name ? " field-invalid" : ""}`}>
+                  <input type="text" name="maiden_first_name" value={formData.maiden_first_name} onChange={handleChange} autoComplete="off" maxLength={255} placeholder=" " />
+                  <span className="contract-service-field-label">Maiden First Name</span>
+                  {fieldErrors.maiden_first_name && (
+                    <span className="field-error-icon" tabIndex={0}>
+                      <AlertCircle size={16} />
+                      <span className="field-error-tooltip">{fieldErrors.maiden_first_name}</span>
+                    </span>
+                  )}
+                </div>
+                <div className={`contract-service-field${fieldErrors.maiden_middle_name ? " field-invalid" : ""}`}>
+                  <input type="text" name="maiden_middle_name" value={formData.maiden_middle_name} onChange={handleChange} autoComplete="off" maxLength={255} placeholder=" " />
+                  <span className="contract-service-field-label">Maiden Middle Name</span>
+                  {fieldErrors.maiden_middle_name && (
+                    <span className="field-error-icon" tabIndex={0}>
+                      <AlertCircle size={16} />
+                      <span className="field-error-tooltip">{fieldErrors.maiden_middle_name}</span>
+                    </span>
+                  )}
+                </div>
+              </div>
             )}
             {/* =================================================
     IDENTITY

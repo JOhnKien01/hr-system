@@ -6,8 +6,6 @@ import {
     Mail,
     Lock,
     User,
-    Check,
-    Circle,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -18,10 +16,9 @@ import { createSubmitLock } from "../utils/submitLock";
 import {
     PASSWORD_REQUIREMENTS_MESSAGE,
     isPasswordValid as checkPasswordPolicy,
-    passwordRequirements as evaluatePassword,
     passwordStrength as ratePassword,
-    passwordStrengthPercent as ratedPasswordPercent,
 } from "../utils/passwordRules";
+import PasswordStrengthMeter from "../components/PasswordStrengthMeter";
 
 import "../styles/pages/register.css";
 
@@ -84,21 +81,7 @@ export default function Register() {
 
     // Rules come from utils/passwordRules.js, the single definition shared
     // with the Set New Password page.
-    const passwordRequirements = evaluatePassword(password);
-
-
-    // =====================================================
-    // PASSWORD STRENGTH
-    // =====================================================
-
     const passwordStrength = ratePassword(password);
-
-
-    // =====================================================
-    // PASSWORD STRENGTH PERCENTAGE
-    // =====================================================
-
-    const passwordStrengthPercent = ratedPasswordPercent(password);
 
 
     // =====================================================
@@ -560,177 +543,7 @@ export default function Register() {
                                     PASSWORD STRENGTH
                                 ================================================= */}
 
-                                {password.length > 0 && (
-
-                                    <div className="register-password-strength">
-
-
-                                        {/* STRENGTH HEADER */}
-
-                                        <div className="register-strength-header">
-
-                                            <span>
-                                                Password Strength
-                                            </span>
-
-
-                                            <span
-                                                className={`register-strength-text ${
-                                                    passwordStrength
-                                                        ? `strength-${passwordStrength.toLowerCase()}`
-                                                        : ""
-                                                }`}
-                                            >
-
-                                                {passwordStrength}
-
-                                            </span>
-
-                                        </div>
-
-
-                                        {/* PROGRESS BAR */}
-
-                                        <div className="register-strength-bar">
-
-                                            <div
-                                                className={`register-strength-progress ${
-                                                    passwordStrength
-                                                        ? `progress-${passwordStrength.toLowerCase()}`
-                                                        : ""
-                                                }`}
-                                                style={{
-                                                    width: `${passwordStrengthPercent}%`,
-                                                }}
-                                            />
-
-                                        </div>
-
-
-                                        {/* PASSWORD REQUIREMENTS */}
-
-                                        <div className="register-password-requirements">
-
-
-                                            {/* 8 CHARACTERS */}
-
-                                            <div
-                                                className={`register-password-requirement ${
-                                                    passwordRequirements.length
-                                                        ? "requirement-valid"
-                                                        : ""
-                                                }`}
-                                            >
-
-                                                {passwordRequirements.length ? (
-                                                    <Check size={14} />
-                                                ) : (
-                                                    <Circle size={14} />
-                                                )}
-
-                                                <span>
-                                                    8 Chars
-                                                </span>
-
-                                            </div>
-
-
-                                            {/* UPPERCASE */}
-
-                                            <div
-                                                className={`register-password-requirement ${
-                                                    passwordRequirements.uppercase
-                                                        ? "requirement-valid"
-                                                        : ""
-                                                }`}
-                                            >
-
-                                                {passwordRequirements.uppercase ? (
-                                                    <Check size={14} />
-                                                ) : (
-                                                    <Circle size={14} />
-                                                )}
-
-                                                <span>
-                                                    A-Z
-                                                </span>
-
-                                            </div>
-
-
-                                            {/* LOWERCASE */}
-
-                                            <div
-                                                className={`register-password-requirement ${
-                                                    passwordRequirements.lowercase
-                                                        ? "requirement-valid"
-                                                        : ""
-                                                }`}
-                                            >
-
-                                                {passwordRequirements.lowercase ? (
-                                                    <Check size={14} />
-                                                ) : (
-                                                    <Circle size={14} />
-                                                )}
-
-                                                <span>
-                                                    a-z
-                                                </span>
-
-                                            </div>
-
-
-                                            {/* NUMBER */}
-
-                                            <div
-                                                className={`register-password-requirement ${
-                                                    passwordRequirements.number
-                                                        ? "requirement-valid"
-                                                        : ""
-                                                }`}
-                                            >
-
-                                                {passwordRequirements.number ? (
-                                                    <Check size={14} />
-                                                ) : (
-                                                    <Circle size={14} />
-                                                )}
-
-                                                <span>
-                                                    123
-                                                </span>
-
-                                            </div>
-
-
-                                            {/* SPECIAL CHARACTER */}
-
-                                            <div
-                                                className={`register-password-requirement ${
-                                                    passwordRequirements.special
-                                                        ? "requirement-valid"
-                                                        : ""
-                                                }`}
-                                            >
-
-                                                {passwordRequirements.special ? (
-                                                    <Check size={14} />
-                                                ) : (
-                                                    <Circle size={14} />
-                                                )}
-
-                                                <span>
-                                                    @#$
-                                                </span>
-
-                                            </div>
-
-                                        </div>
-
-                                    </div>
-
-                                )}
+                                <PasswordStrengthMeter password={password} idPrefix="register" />
 
                             </div>
 

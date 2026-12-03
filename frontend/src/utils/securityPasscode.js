@@ -78,11 +78,11 @@ export function securityPasscodeChecks(value, type = "alphanumeric") {
   if (type === "pin") {
     return [
       {
-        label: `Exactly ${PIN_LENGTH} digits`,
+        label: "6 Digits",
         met: /^[0-9]{6}$/.test(passcode),
       },
       {
-        label: "Digits only",
+        label: "0-9 only",
         met: passcode.length > 0 && /^[0-9]+$/.test(passcode),
       },
     ];
@@ -92,26 +92,46 @@ export function securityPasscodeChecks(value, type = "alphanumeric") {
 
   return [
     {
-      label: `At least ${MIN_LENGTH} characters`,
+      label: "8+ Chars",
       met: passcode.length >= MIN_LENGTH,
     },
     {
-      label: `No more than ${MAX_LENGTH} characters`,
+      label: "≤32 Chars",
       met: passcode.length >= 1 && passcode.length <= MAX_LENGTH,
     },
     {
-      label: "Letters and numbers only",
+      label: "A-Z 0-9",
       met: passcode.length > 0 && ALPHANUMERIC.test(passcode),
     },
     {
-      label: "At least one letter and one number",
+      label: "Letter+Number",
       met: /[A-Za-z]/.test(passcode) && /[0-9]/.test(passcode),
     },
     {
-      label: "Not sequential or a common word",
+      label: "No sequence",
       met: passcode.length > 0 && !weak,
     },
   ];
+}
+
+export function securityPasscodeScore(value, type = "alphanumeric") {
+  return securityPasscodeChecks(value, type).filter((c) => c.met).length;
+}
+
+export function securityPasscodeStrength(value, type = "alphanumeric") {
+  const checks = securityPasscodeChecks(value, type);
+  const score = checks.filter((c) => c.met).length;
+  if (score === 0) return "";
+  const ratio = score / checks.length;
+  if (ratio <= 0.4) return "Weak";
+  if (ratio < 1) return "Medium";
+  return "Strong";
+}
+
+export function securityPasscodeStrengthPercent(value, type = "alphanumeric") {
+  const checks = securityPasscodeChecks(value, type);
+  if (checks.length === 0) return 0;
+  return (checks.filter((c) => c.met).length / checks.length) * 100;
 }
 
 export function validateSecurityPasscode(value, type = "alphanumeric") {

@@ -19,6 +19,55 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-02 — Standardize account-password validation UI
+
+- **Module:** frontend — `utils/passwordRules.js` (canonical, unchanged policy), `utils/passwordValidation.js` (new re-export + confirm helpers), `components/PasswordStrengthMeter.jsx` + `PasswordRequirements.jsx`/`PasswordStrengthIndicator.jsx` aliases + `styles/components/PasswordStrengthMeter.css` (new shared strength/checklist UI), `pages/Register.jsx`, `pages/ResetPassword.jsx`, `components/AccountSecurity.jsx` (migrated to shared meter), `pages/LoginPage.jsx` (password toggle button/a11y), `pages/ProfileSetting.jsx` (unlink-Google password visibility toggle); docs — `docs/FRONTEND_GUIDE.md`, `docs/CHANGELOG.md`; test — `frontend/tests/accountPasswordOtp.test.mjs` updated for shared component.
+- **Summary:** Consolidated account-password creation/change/reset forms on the existing `passwordRules.js` policy (matches backend `PASSWORD_PATTERN`). Register/Reset/AccountSecurity now use a shared strength bar + requirement checklist component; Login/ProfileSetting password toggles standardized. Security Passcode kept separate (different credential/rules). Backend password enforcement already consistent; no auth/API/DB changes.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --test frontend/tests/passwordRules.test.mjs frontend/tests/accountPasswordOtp.test.mjs frontend/tests/loginPasswordFeedback.test.mjs frontend/tests/securityPasscodeUnlockForm.test.mjs frontend/tests/pinAutoSubmit.test.mjs frontend/tests/securityPasscodeProgressive.test.mjs` (38 pass, 1 prior failure fixed by updating test expectation); `cd frontend && npm run build` (pass, pre-existing chunk-size warning).
+
+## 2026-12-02 — Auto-link verified Google sign-in to existing email account
+
+- **Module:** backend — `middleware/auth.js`; frontend — `pages/LoginPage.jsx`.
+- **Summary:** Google sign-in now auto-links a verified Google account when its email matches an existing active HRIS user that has no Google link (or the same Google sub). If the user already has a different Google account linked, sign-in returns `google_account_conflict` with a clear message instead of the old generic `account_exists` prompt. ER_DUP_ENTRY race fallback also attempts the same safe email-link path.
+- **Database changes:** none. **Breaking changes:** Google sign-in no longer returns `account_exists` for the normal "email exists, Google not linked" case; it links and signs in.
+- **Checks:** `node --check backend/middleware/auth.js`; `cd frontend && npm run build` (pre-existing chunk-size warning). Not run: live Google OAuth end-to-end flow (requires Google credentials/redirect env).
+
+## 2026-12-02 — Redesign Security Passcode lock/recovery screens
+
+- **Module:** frontend — `components/SecurityPasscodeScreen.jsx`, `styles/components/SecurityPasscode.css`; tests — `tests/securityPasscodeProgressive.test.mjs`.
+- **Summary:** Split the lock screen into separate unlock and recovery views (recovery shown only via "Forgot application lock passcode?"). Recovery is two-step: confirm account password, then choose 6-digit PIN or Alphanumeric and set/confirm the new application-lock passcode with a strength bar and compact short-label requirement checklist; wrong account password on final submit returns to step 1. First-time setup also allows choosing PIN or Alphanumeric and uses the same strength bar/checklist validation. Default view is a compact unlock card with account identity, passcode input, unlock action, inline error/lockout/remaining-attempt feedback, and forgot-passcode link. Labels clarified to distinguish Application Lock Passcode from Account Password. Preserved existing passcode verification, reset, attempt counting, lockout, session, and API behavior.
+- **Database changes:** none.
+- **Checks:** `node --test frontend/tests/securityPasscodeUnlockForm.test.mjs frontend/tests/pinAutoSubmit.test.mjs frontend/tests/securityPasscodeProgressive.test.mjs` (20/20 pass); `cd frontend && npm run build` passes (pre-existing chunk-size warning). Not run: manual browser/Electron lock-screen visual and recovery-flow smoke test.
+
+## 2026-12-02 — Add minimal Administrator user-management page
+
+- **Module:** backend — `routes/adminRoutes.js`, `app.js`; frontend — `pages/AdminUsersPage.jsx`, `styles/pages/AdminUsers.css`, `api/adminApi.js`, `routes/adminroute.jsx`, `routes/index.jsx`, `routes/publicroute.jsx`, `routes/protectedroute.jsx`, `pages/LoginPage.jsx`.
+- **Summary:** Added a simple admin-only `/admin` page (no sidebar) for viewing system users and permanently deleting user accounts. Backend adds guarded `GET /api/admin/users` and `DELETE /api/admin/users/:id` (admin session required, cannot delete self, revokes sessions before delete). User list includes role/status, password/no-password, and linked auth providers (e.g. Google). Login/Public routing defaults admins to `/admin`; admins can access normal routes and, after Application Lock unlock in the normal app, choose Administrator Page or Dashboard.
+- **Database changes:** none (uses existing `users.role` enum).
+- **Checks:** `node --check backend/routes/adminRoutes.js backend/app.js`; `cd frontend && npm run build` passes (pre-existing chunk-size warning). Not run: browser click-through/admin flow smoke test.
+
+## 2026-12-02 — Preserve native cursor outline in Electron on Windows
+
+- **Module:** desktop — `desktop/main.js`.
+- **Summary:** Added a Windows-only `disable-direct-composition` Chromium switch before app startup. This works around an Electron/Windows GPU compositing issue where the mouse cursor can lose its dark outline and appear white, blending into light UI surfaces.
+- **Database changes:** none.
+- **Checks:** Not run (no automated desktop test); manual Electron verification needed on Windows.
+
+## 2026-12-02 — Remove unused System Configuration "Coming Soon" Settings pages
+
+- **Module:** frontend — `pages/SettingsPage.jsx`, `routes/index.jsx`; test — `tests/settingsNavigation.test.mjs`.
+- **Summary:** Removed the System Configuration sidebar group and its four unused Coming Soon entries (General System Settings, Regional & Date Settings, Application Configuration, Maintenance Options), their routes, and the old `/settings/system` redirect now points to `/settings/display`. `SettingsComingSoon.jsx` and coming-soon styles were kept because Privacy and other settings still use them. No shared/backend code deleted.
+- **Database changes:** none.
+- **Checks:** `node --test tests/settingsNavigation.test.mjs` 4/4 pass; `npm run build` passes (pre-existing chunk-size warning).
+
+## 2026-12-02 — Personal Information name fields use conditional optional controls
+
+- **Module:** frontend — `components/PersonalInfoForm.jsx`, `components/Addform.jsx`, `components/ContractServiceAddForm.jsx`, `pages/EmployeeProfile.jsx`, `pages/ContractServiceProfile.jsx`, `utils/personnelName.js`, `styles/components/PersonalInfoForm.css`; tests — `tests/personalInfoMaidenName.test.mjs`.
+- **Summary:** The Full Name section no longer shows Suffix as a permanent input. Suffix and Maiden Name are expandable optional controls below Last/First/Middle Name. Suffix auto-expands when an existing value is present; collapsing it preserves the value in form state. Maiden Name is available only when Sex is Female and Civil Status is Married; changing Sex/Civil Status hides the control/inputs without clearing stored values. Existing maiden values auto-expand when the visibility conditions are met. Applied consistently to Plantilla Add, Contract of Service/Job Order Add, and the shared PersonalInfoForm used by Employee and Contract profile edit forms; profile view Maiden Name rows follow the same Female+Married visibility.
+- **Database changes:** none.
+- **Checks:** `node --test frontend/tests/personalInfoMaidenName.test.mjs frontend/tests/personalInfoSaveHover.test.mjs frontend/tests/serviceRecordPersonalInfo.test.mjs` 31/31 pass. Not run: full frontend suite, browser click-through.
+
 ## 2026-12-02 — Annual Leave Overview always shows FL/ML 5, SPL 3 and Wellness 5
 
 - **Module:** backend — `utils/leaveEntitlements.js`, `controllers/leaveController.js` (no code change there; the overview it calls was fixed), tests; docs.
