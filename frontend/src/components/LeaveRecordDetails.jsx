@@ -20,17 +20,22 @@ export default function LeaveRecordDetails({ record, onClose }) {
     ["Entry Type", entryType],
   ];
 
+  // ABS UND W/O PAY is free text, so it is shown as entered instead of being
+  // formatted as an amount.
+  const number = (value) => Number(value || 0).toFixed(3);
+  const remarks = (value) => (value === null || value === undefined || value === "" ? "—" : String(value));
+
   const vlRows = [
-    ["VL Earned", record.vlEarned],
-    ["VL Abs w/ Pay", record.vlAbsWithPay],
-    ["VL Abs w/o Pay", record.vlAbsWithoutPay],
-    ["VL Balance", record.vlBalance],
+    ["VL Earned", number(record.vlEarned)],
+    ["VL Abs w/ Pay", number(record.vlAbsWithPay)],
+    ["VL Abs w/o Pay", remarks(record.vlAbsWithoutPay)],
+    ["VL Balance", number(record.vlBalance)],
   ];
   const slRows = [
-    ["SL Earned", record.slEarned],
-    ["SL Abs w/ Pay", record.slAbsWithPay],
-    ["SL Abs w/o Pay", record.slAbsWithoutPay],
-    ["SL Balance", record.slBalance],
+    ["SL Earned", number(record.slEarned)],
+    ["SL Abs w/ Pay", number(record.slAbsWithPay)],
+    ["SL Abs w/o Pay", remarks(record.slAbsWithoutPay)],
+    ["SL Balance", number(record.slBalance)],
   ];
 
   return (
@@ -56,7 +61,7 @@ export default function LeaveRecordDetails({ record, onClose }) {
             <div className="leave-review-grid">
               {vlRows.map(([label, value]) => (
                 <div key={label}>
-                  <strong>{label}:</strong> {Number(value || 0).toFixed(3)}
+                  <strong>{label}:</strong> {value}
                 </div>
               ))}
             </div>
@@ -67,7 +72,7 @@ export default function LeaveRecordDetails({ record, onClose }) {
             <div className="leave-review-grid">
               {slRows.map(([label, value]) => (
                 <div key={label}>
-                  <strong>{label}:</strong> {Number(value || 0).toFixed(3)}
+                  <strong>{label}:</strong> {value}
                 </div>
               ))}
             </div>

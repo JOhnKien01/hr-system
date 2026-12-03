@@ -9,8 +9,6 @@ export default function LeaveSummaryCards({
   annualOverview = null,
 }) {
   const categories = annualOverview?.categories || [];
-  const entitlementsMissing =
-    categories.length > 0 && categories.every((category) => !Number(category.total));
 
   return (
     <>
@@ -79,12 +77,6 @@ export default function LeaveSummaryCards({
 
           {categories.length === 0 && (
             <p className="leave-annual-note">No annual leave categories configured.</p>
-          )}
-          {entitlementsMissing && (
-            <p className="leave-annual-note">
-              Annual entitlements are not configured yet. Set them in Settings &rarr; Leave
-              Entitlements.
-            </p>
           )}
         </section>
       )}
