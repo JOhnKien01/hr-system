@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronDown, ChevronRight, Download, FileSignature, FileSpreadsheet, FileText, Search, X } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronRight, Download, FileSignature, FileSpreadsheet, FileText, X } from "lucide-react";
 
 import SearchBar from "./SearchBar";
 import { formatEmployeeName } from "../utils/display";
@@ -742,12 +742,8 @@ export default function ExportPreviewModal({
                               <SelectDropdown
                                 key="birthday-month"
                                 label="Birthday month"
-                                value={birthdayMonth == null ? "" : birthdayMonth}
+                                value={birthdayMonth ?? new Date().getMonth()}
                                 options={[
-                                  {
-                                    value: "",
-                                    label: "Dashboard period (default)",
-                                  },
                                   { value: "all", label: "All" },
                                   ...Array.from({ length: 12 }, (_, month) => ({
                                     value: month,
@@ -755,14 +751,8 @@ export default function ExportPreviewModal({
                                   })),
                                 ]}
                                 onChange={(optionValue) => {
-                                  if (optionValue === "all") {
-                                    onBirthdayMonthChange("all");
-                                    return;
-                                  }
                                   onBirthdayMonthChange(
-                                    optionValue === ""
-                                      ? null
-                                      : Number(optionValue),
+                                    optionValue === "all" ? "all" : Number(optionValue),
                                   );
                                 }}
                                 id="birthday-month"

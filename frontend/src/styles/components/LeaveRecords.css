@@ -592,3 +592,33 @@
   .leave-records-actions { width: 100%; justify-content: space-between; }
   .leave-records-actions .service-record-add-button { flex: 1 1 auto; justify-content: center; }
 }
+
+/* ==========================================
+   FREE-TEXT ABS UND W/O PAY
+
+   The VL/SL absence-without-pay cells hold numbers, letters or both, so they
+   align as text; every other amount stays centered.
+   ========================================== */
+
+.leave-ledger.service-table tbody td.leave-num--text {
+  text-align: left;
+  white-space: normal;
+  font-variant-numeric: normal;
+}
+
+.leave-ledger .leave-inline-input--text {
+  text-align: left;
+  font-variant-numeric: normal;
+}
+
+.leave-ledger .leave-inline-input--date {
+  text-align: center;
+  font-size: 11px;
+  padding: 4px 2px;
+}
+
+.leave-inline-error--block {
+  display: block;
+  margin: 8px 0 0;
+  text-align: left;
+}

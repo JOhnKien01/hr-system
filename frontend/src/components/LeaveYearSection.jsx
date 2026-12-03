@@ -2,7 +2,16 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import LeaveLedgerTable from "./LeaveLedgerTable";
 
-export default function LeaveYearSection({ year, records, onRowAction, onSaveEdit, onDeleteEntry, readOnly = false, defaultOpen = false }) {
+export default function LeaveYearSection({
+  year,
+  records,
+  onRowAction,
+  onSaveEdit,
+  onDeleteEntry,
+  readOnly = false,
+  suspensionRestricted = false,
+  defaultOpen = false,
+}) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div className="leave-year-section">
@@ -18,6 +27,7 @@ export default function LeaveYearSection({ year, records, onRowAction, onSaveEdi
           onSaveEdit={onSaveEdit}
           onDeleteEntry={onDeleteEntry}
           readOnly={readOnly}
+          suspensionRestricted={suspensionRestricted}
         />
       )}
     </div>

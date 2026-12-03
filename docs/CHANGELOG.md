@@ -68,6 +68,147 @@
 - **Database changes:** none.
 - **Checks:** `node --test frontend/tests/personalInfoMaidenName.test.mjs frontend/tests/personalInfoSaveHover.test.mjs frontend/tests/serviceRecordPersonalInfo.test.mjs` 31/31 pass. Not run: full frontend suite, browser click-through.
 
+## 2026-12-02 — Annual Leave Overview always shows FL/ML 5, SPL 3 and Wellness 5
+
+- **Module:** backend — `utils/leaveEntitlements.js`, `controllers/leaveController.js` (no code change there; the overview it calls was fixed), tests; docs.
+- **Cause:** `leave_type_entitlements` was created with `annual_days = 0` for FL/ML, SPL and Wellness, and the seeding migration (`migrate_leave_entitlements_defaults.js`) was never applied to `hris`, so the overview faithfully rendered **0.000 / 0.000 / 0.000** — the code was wired correctly, the data said zero.
+- **Summary:** a stored `0` is now read as *not configured yet*: `loadEntitlements` reports the office standard allotment (`DEFAULT_ANNUAL_DAYS` — FL/ML 5, SPL 3, Wellness 5) and any value above 0 from Settings still wins. `annualLeaveOverview` builds those three categories from a fixed `TRACKED_CATEGORIES` list, so all five rows (VL, SL, FL/ML, SPL, Wellness) render in that order even when an entitlements row is missing; additional categories configured in Settings are appended after them.
+- **Key files:** `backend/utils/leaveEntitlements.js`, `backend/tests/leaveEntitlements.test.js`, `backend/tests/leaveLedger.test.js`.
+- **Database changes:** none — the migration remains the way to persist the figures; the fallback only affects what is displayed and validated before that.
+- **Breaking changes:** the entitlements API now also returns `configured` (false while the stored value is 0) and `total` is the effective allowance, not the raw stored number.
+- **Checks:** backend `tests/leaveLedger.test.js` 22/22 on a scratch MySQL schema (new test sets all three entitlements to 0 and asserts the overview still returns VL, SL, FL/ML 5, SPL 3, WL 5), `tests/leaveEntitlements.test.js` 5/5, frontend leave suites 40/40, ESLint clean, `docs/check-docs.mjs` OK. No browser check.
+
+## 2026-12-02 — Date & Action is a plain typed date box
+
+- **Module:** frontend — leave ledger.
+- **Summary:** the **Date & Action** date is now a plain text input instead of a native date picker, so the cell is one clean box with no calendar chrome. It accepts `YYYY-MM-DD` or `MM/DD/YYYY` (`MM-DD-YYYY` too), rejects impossible calendar days, is normalized to `YYYY-MM-DD` on save, and an empty box still saves nothing rather than today's date.
+- **Key files:** `frontend/src/components/LeaveLedgerTable.jsx` (`typedDate`, both date inputs), `frontend/tests/leaveInlineEdit.test.mjs`.
+- **Database changes:** none.
+- **Breaking changes:** none — the API still receives `YYYY-MM-DD` or `null`.
+- **Checks:** frontend leave suites pass, including new assertions that no date picker remains, that both rows use the text box, and that blank stays blank; changed-file ESLint clean. No browser check.
+
+## 2026-12-02 — PARTICULARS "Others" accepts alphanumeric remarks
+
+- **Module:** backend + frontend — leave ledger PARTICULARS cell.
+- **Summary:** the **Others** cell is now a free-text field (numbers, letters or both, e.g. `N/A`, `Field work`, `1 day`), shown exactly as typed and blank when empty. It is never parsed as a day count and is not consumed by any entitlement, so no balance or overview figure changes. VL/FL, SL, SPL and WL stay numeric.
+- **Key files:** `backend/migrations/migrate_leave_ledger_others_text.js` (new), `backend/controllers/leaveController.js` (`optionalRemarks`, `PARTICULARS_DAYS` text flag), `backend/utils/leaveLedger.js`, `backend/middleware/validators.js`, `frontend/src/components/LeaveLedgerTable.jsx`, `backend/tests/leaveLedger.test.js`, `frontend/tests/leaveInlineEdit.test.mjs`.
+- **Database changes:** `employee_leave_ledger.others_days` → `VARCHAR(120) NULL` (legacy numbers converted to text, none rewritten). Idempotent; verified on a scratch schema, **not applied to `hris`**.
+- **Breaking changes:** `othersDays` is returned as text or `null` instead of a number; numeric values are still accepted and stored as text.
+- **Checks:** backend `tests/leaveLedger.test.js` 21/21 on the scratch MySQL schema (text remark round-trip, balances unchanged except the posted credit) and both affected columns verified as `varchar(120)`/nullable; frontend leave suites 38/38; changed-file ESLint clean. No browser check.
+
+## 2026-12-02 — Annual Leave Overview covers all five leave categories
+
+- **Module:** backend + frontend — leave overview (`annualLeaveOverview`, `LeaveSummaryCards`).
+- **Summary:** the overview now lists **VL, SL, FL/ML, SPL and Wellness** in that order. VL/SL totals are the credits posted for the reporting year, used is that year's `absence_with_pay` (FL/ML already inside the VL figure), and remaining is the **ledger's own year balance** passed from the controller (`view.summary`) instead of a second calculation. FL/ML/SPL/WL keep coming from `leave_type_entitlements`. `totalRemaining` now sums VL + SL + SPL + WL and deliberately excludes FL/ML, whose usage is already counted in VL. The year in the header follows the selected reporting year and every figure is refetched on a year change; voided rows stay excluded.
+- **Key files:** `backend/utils/leaveEntitlements.js` (`LEDGER_CATEGORIES`, `ledgerYearTotals`, updated `annualLeaveOverview` signature), `backend/controllers/leaveController.js`, `backend/tests/leaveEntitlements.test.js`, `backend/tests/leaveLedger.test.js`.
+- **Database changes:** none.
+- **Breaking changes:** `annualOverview.categories` now has five entries (VL/SL first) — consumers that assumed only the three configured categories must key by `code`. `totalRemaining` no longer includes FL/ML's remainder.
+- **Checks:** backend `tests/leaveLedger.test.js` 20/20 against the scratch MySQL schema (VL 15 total / 3 used / 12 remaining, SL 15/0/15, FL/ML 5, SPL 3, WL 5, `totalRemaining` 35); `tests/leaveEntitlements.test.js` 4/4; frontend leave suites 24/24; changed-file ESLint clean; `docs/check-docs.mjs` OK. No browser check.
+
+## 2026-12-02 — Leave ledger: independent balances, free-text absences, month/year period
+
+- **Module:** backend + frontend — leave ledger, leave entitlements, migrations, leave tests.
+- **Summary:** Vacation and Sick Leave stay fully independent and can no longer go negative: `POST`/`PUT /employees/:id/leave-ledger` read the account balance under the row lock (the edited line is left out of the sum) and reject a deduction that exceeds it with `Insufficient <Leave Type> balance. Available credits: N.NNN days.` Wellness Leave and SPL are validated against their `leave_type_entitlements` allowance for the reporting year; FL/ML days keep deducting Vacation Leave through the entry's VL absence. ABS UND W/O PAY became free text (`VARCHAR(120) NULL`): numbers, letters or both are stored exactly as typed, blank stays NULL, and the value is never part of the balance formula. A new monthly row defaults both earned cells to 1.25 (saved rows keep their stored earned values). The Date & Action date and remarks are typed by the user — nothing is auto-filled with today's date — and the reporting period comes from a month+year picker generated from the loaded years plus the current one. An entry can now be filed by period alone. Voided rows also leave the annual used-day totals and the team leave summary.
+- **Key files:** `backend/controllers/leaveController.js`, `backend/utils/leaveLedger.js`, `backend/utils/leaveEntitlements.js`, `backend/middleware/validators.js`, `backend/migrations/migrate_leave_ledger_absence_text.js`, `backend/migrations/migrate_leave_entitlements_defaults.js`, `backend/migrations/migrate_leave_ledger.js`, `frontend/src/components/LeaveLedgerTable.jsx`, `frontend/src/components/LeaveRecordsTab.jsx`, `frontend/src/components/LeaveRecordDetails.jsx`, `frontend/src/components/LeaveChangeHistory.jsx`, `frontend/src/styles/components/LeaveRecords.css`, `backend/tests/leaveLedger.test.js`, `frontend/tests/leaveInlineEdit.test.mjs`.
+- **Database changes:** `employee_leave_ledger.absence_without_pay` → `VARCHAR(120) NULL` (legacy values converted to their text form, none rewritten) with `chk_leave_ledger_nonnegative` re-created for `absence_with_pay` only; FL/ML 5, SPL 3 and Wellness 5 seeded where the allowance was still 0. Both migrations are idempotent and were verified on a scratch schema — they have **not** been applied to `hris`.
+- **Breaking changes:** `absenceWithoutPay` no longer has to be numeric (a number is still accepted and stored as text); ledger rows return it as text or `null`, and `effectiveDate` is `null` when no date was entered. Callers that send only `effectiveDate` keep the previous period-derivation behaviour.
+- **Checks:** backend `tests/leaveLedger.test.js` 19/19 against a scratch MySQL 8 schema built from the real migrations (balance rejection, text remarks, blank date, WL/SPL caps, edit audit, delete); frontend leave suites 38/38; both migrations verified on a scratch database (column type, preserved legacy values, NULL blank, CHECK, seeded defaults, no overwrite of a configured value); changed-file ESLint clean. The full frontend suite still has one pre-existing unrelated `securityPasscodeProgressive` CRLF-regex failure.
+
+## 2026-12-02 — Block Employee Profile writes during active suspension
+
+- **Module:** backend + frontend — suspension guard, Personal Information, Service Record, Leave Ledger and focused regression tests.
+- **Summary:** active suspension now disables Personal/Contact edit and save, Service Record add/correct/void/separation removal, and manual Leave Ledger add/edit/delete. Tabs and read-only leave views remain available; open write flows close when suspension becomes active. Backend returns 409 for protected writes. Suspension-owned mirror writes, system accrual, Export and the active Remove Suspension workflow remain available.
+- **Key files:** `backend/controllers/employeeController.js`, `backend/controllers/leaveController.js`, `backend/utils/suspensionGuard.js`, `frontend/src/pages/EmployeeProfile.jsx`, `frontend/src/pages/ServiceRecord.jsx`, `frontend/src/components/ServiceRecordTable.jsx`, `frontend/src/components/LeaveRecordsTab.jsx`, `frontend/src/components/LeaveLedgerTable.jsx`, `frontend/src/components/LeaveYearSection.jsx`.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** backend guard tests 12/12; focused frontend write-control tests 31/31; full frontend tests 742/745 (three unrelated failures: contract-history layout, DatePicker spacing, and passcode context); changed-file ESLint passes; production build and docs consistency check pass. DB-backed `serviceRecordSuspensionGuard.test.js` not run (test database unavailable); no browser click-through.
+
+## 2026-12-02 — Restrict Employee Profile actions during active suspension
+
+- **Module:** backend + frontend — suspension guard, Employee Profile action controls, lifecycle tests and related guides.
+- **Summary:** active status is determined from real suspension records and Philippine business dates. Generate Certificate, Promote, Step Increment, Archive and Delete are disabled in the profile; Export remains available and an active Remove Suspension action stays enabled. Backend independently rejects promotion/step writes, certificate persistence, archive and soft-delete with 409. Historical service-record entry remains unchanged; realtime refresh and date-boundary updates restore actions automatically.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** backend guard tests 6/6; focused frontend tests 15/15; full frontend tests 737/740 with unrelated failures in contract-history layout, DatePicker spacing, and passcode context; changed-file ESLint passes; production build passes with the existing large-chunk warning. No browser click-through.
+
+## 2026-12-02 — Show birthday sidebar entries on one line
+
+- **Module:** frontend — `BirthdayCalendar.jsx`, `BirthdayCalendar.css`, and `birthdaySidebarLayout.test.mjs`; frontend guide and knowledge log. Presentation-only; no database or API change.
+- **Cause:** birthday sidebar entries stacked each name above its date, selected-day entries showed the employee position instead of the birthday date, and the date column stayed beside the name because its grid wrapper did not fill the row.
+- **Summary:** all sidebar lists show the name in the first column and the existing Month day format at the right edge in the second, including Birthday Today and selected-day results. Existing colors, borders, typography, and date handling are preserved.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** focused sidebar tests 2/2; full frontend tests 734/737 (three unrelated failures: contract-history layout, DatePicker spacing, passcode context); targeted ESLint passes; production build passes with the existing large-chunk warning.
+
+## 2026-12-02 — Expand birthday calendar rows to fill desktop card
+
+- **Module:** frontend — `BirthdayCalendar.css`, `Dashboard.css`, and `birthdayCalendarAlignment.test.mjs`; frontend guide and knowledge log. No behavior, data or API change.
+- **Cause:** the dashboard birthday calendar left unused vertical space, making date cells appear too small after their weekday alignment was corrected.
+- **Summary:** the date grid now takes the remaining height in the fixed desktop dashboard and distributes it evenly across five- or six-week months. Date cells fill those rows; the height clamp and natural sizing remain in place outside the fixed-height desktop layout. Colors, borders, typography, and date behavior are unchanged.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** focused calendar regression passes; full frontend tests 732/735 (three unrelated failures: contract-history layout, DatePicker spacing, passcode context); production build passes with a large-chunk warning; full lint reports 72 errors and 7 warnings in files outside this change.
+
+## 2026-12-02 — Align birthday dates under weekday labels
+
+- **Module:** frontend — `BirthdayCalendar.css` and `birthdayCalendarAlignment.test.mjs`; frontend guide and knowledge log. No behavior, data or API change.
+- **Cause:** aspect-ratio-constrained day cells were narrower than their grid tracks and aligned to the left, while weekday labels were centered across each track.
+- **Summary:** centered each day cell within its existing seven-column track. Cell dimensions, calendar styling, and date behavior stay unchanged.
+- **Checks:** focused alignment test passes. Full suite, build, and docs check were not run after execution permission was denied.
+
+## 2026-12-02 — Dashboard export: Birthday Celebrants sidebar, no default period
+
+- **Module:** frontend — `utils/dashboardReport.js` (section label, remove upcoming heading), `components/ExportPreviewModal.jsx` (month picker), `pages/Dashboard.jsx` (auto-select current month); tests — `dashboardReport.test.mjs`, `exportBirthdayMonth.test.mjs`.
+- **Cause:** export sidebar needed clearer label and simpler birthday month selection.
+- **Summary:** renamed export section label to `Birthday Celebrants`; removed `Dashboard period (default)` month option; export auto-selects current month on open (user can still pick any month or All). Removed `Upcoming Birthday` band heading from default birthday export. Dashboard card/tab labels unchanged.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** focused dashboard export tests pass (57/57 incl. birthday filter); `npx eslint` clean on touched files.
+
+## 2026-12-02 — Dashboard PDF: remove redundant birthday subheading and reporting period
+
+- **Module:** frontend — `utils/dashboardReport.js` (title/birthday table template); tests — `tests/dashboardReport.test.mjs`.
+- **Cause:** HR Dashboard export showed redundant date labels: month-year note above each birthday table and "Reporting period" in the report header.
+- **Summary:** removed birthday table `note` (month-year subheading) so tables begin directly at column headers, and removed `Reporting period` from the dashboard title note (header now shows `Generated: ...` only). Birthday records/dates, section headings, filters/sorting, letterhead and table styling unchanged.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** `node --test tests/dashboardReport.test.mjs` pass (51/51); full frontend `npm test` 715 pass / 2 pre-existing unrelated failures (`datePickerSpacing`, `securityPasscodeProgressive`); `npx eslint` clean on touched files.
+
+## 2026-12-02 — Dashboard PDF: reorder Upcoming Birthdays columns
+
+- **Module:** frontend — `utils/dashboardReport.js` (birthday table layout); tests — `tests/dashboardReport.test.mjs`.
+- **Cause:** Upcoming Birthdays PDF exported columns as Employee, Place of Assignment, Date, but the requested report order is Date first.
+- **Summary:** dashboard PDF Upcoming Birthdays sections now print columns as `Date | Employee Name | Place of Assignment` (weights 20/34/46) with matching row order; date format and missing POA fallback unchanged. Dashboard UI, filtering/sorting, and other exports untouched.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** `node --test tests/dashboardReport.test.mjs tests/exportBirthdayMonth.test.mjs` pass (54/54); full frontend `npm test` 715 pass / 2 pre-existing unrelated failures (`datePickerSpacing`, `securityPasscodeProgressive`); `npx eslint` clean on touched files.
+
+## 2026-12-02 — Service Record: hide suspension mirror as soon as history row carries the link
+
+- **Module:** frontend — `pages/ServiceRecord.jsx` (appointment/mirror classification), `components/ServiceRecordTable.jsx` (unchanged layout); tests — `tests/serviceRecordSuspensionRow.test.mjs`.
+- **Cause:** the Service Records tab filtered the fetched ledger down to appointment rows via `suspensionRecordIds`, a Set built only from the separately fetched `GET /employees/:id/suspensions` history. Until that supplementary fetch resolved, the set was empty, so a suspension mirror row (which already carries `suspension_id` from the service-history JOIN) passed the filter and rendered through the regular appointment row branch; once the suspension history landed, the mirror was filtered out and re-inserted as the full-width suspension row — the visible flicker.
+- **Summary:** classification now also reads the row's own `suspension_id` (`Boolean(Number(record?.suspension_id))`), so a mirrored service record is never treated as a regular appointment before the suspension information arrives; the Original Appointment exception and the suspension-history merge are unchanged. The approved suspension row (one full-width `colSpan={8}` band, aligned row number, single compact line, light-red tint for Active, white action cell, three-dot menu) is preserved as-is.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** frontend `npm test` related suites pass including new regression test (`tests/serviceRecordSuspensionRow.test.mjs`); full frontend suite 714 pass / 2 pre-existing unrelated failures (datePickerSpacing, securityPasscodeProgressive); `npx eslint` clean on changed region (2 pre-existing errors elsewhere in `ServiceRecord.jsx` untouched).
+
+## 2026-12-02 — Service Record: duration as its own suspension row section
+
+- **Module:** frontend — `components/ServiceRecordTable.jsx` (suspension line JSX), `styles/components/ServiceRecordTable.css` (grid tracks), tests — `tests/serviceRecordSuspensionRow.test.mjs`.
+- **Cause:** the suspension duration rendered nested inside the suspension-period cell, reading as one attached field.
+- **Summary:** the one-line suspension band now uses four independent grid sections — label, period, duration, remarks — so the duration has its own dedicated space, centered via the grid, with consistent gap spacing; full-width merged row, tint, row number, action cell and two-line layout unchanged. Duration calculation untouched.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** focused suspension suites pass (40/40 across the four suspension suites); full frontend suite 717 tests, 715 pass / 2 pre-existing unrelated failures.
+
+## 2026-12-02 — Service Record: suspension duration computed in months and days
+
+- **Module:** frontend — `utils/suspensionStatus.js` (`formatSuspensionDuration`), `components/ServiceRecordTable.jsx` (display only), tests — `tests/suspensionStatus.test.mjs`, `tests/serviceRecordSuspensionRow.test.mjs`.
+- **Cause:** the suspension row displayed the inclusive day count verbatim (`"69 days"`).
+- **Summary:** `formatSuspensionDuration` now computes complete calendar months from start to end plus remaining elapsed days (e.g. Dec 2, 2026 → Jan 2, 2027 = `"1 month"`; Dec 2, 2026 → Jan 5, 2027 = `"1 month and 3 days"`) instead of the day count; spans under one month keep the plain day wording. No backend, DB or status-logic change; the inclusive day count itself is unchanged.
+- **Database changes:** none.
+- **Breaking changes:** none.
+- **Checks:** focused suspension suites pass (39/39); full frontend suite re-verified after the row-title change (714 pass / 2 pre-existing unrelated failures).
 ## 2026-12-02 — Suspension lifecycle reads the persisted status only
 
 - **Module:** backend — `controllers/employeeController.js`, `utils/suspensionEndNotificationJob.js`; frontend — `utils/suspensionStatus.js`, `components/Suspension.jsx`, `pages/EmployeeProfile.jsx`; tests — `suspensionCompletion.test.js`, `suspensionSync.test.js`, `suspensionStatus.test.mjs`, `suspensionManagement.test.mjs`; docs — `BACKEND_GUIDE.md`, `DATABASE_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.

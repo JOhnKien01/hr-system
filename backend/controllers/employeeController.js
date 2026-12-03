@@ -7,6 +7,7 @@ const { resolveAuditActor } = require('../utils/auditActor');
 const { ensureLeaveAccounts } = require('../utils/leaveLedger');
 const { parsePagination } = require('../utils/pagination');
 const { publish } = require('../utils/realtime');
+const { rejectActiveSuspension } = require('../utils/suspensionGuard');
 
 const log = createLogger('employee');
 
@@ -499,26 +500,17 @@ const SUSPENSION_FLAG_SQL = `(
 const SUSPENSION_WRITE_BLOCKED_ERROR =
   'Service records cannot be added while this employee is under suspension. Update the suspension record first.';
 
-// Same rule as the Employees "suspended" filter, now on the write side: no
-// appointment, promotion or historical entry while the employee is suspended.
+// Restrict appointment and promotion writes using persisted suspension
+// lifecycle records. Historical service-record entry remains available.
 // Deliberately not used by the suspension sync — that module owns the mirror
 // rows and must keep writing them for an active suspension.
 async function rejectSuspendedWrite(res, personnelId, connection = pool) {
-  const [rows] = await connection.query(
-    `SELECT 1 AS suspended
-       FROM personnel p
-       JOIN official_employment oe ON oe.personnel_id = p.personnel_id
-       ${currentServiceRecordJoin}
-       LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
-      WHERE p.personnel_id = ?
-        AND COALESCE(${SUSPENSION_FLAG_SQL}, 0) = 1
-      LIMIT 1`,
-    [personnelId]
+  return rejectActiveSuspension(
+    res,
+    personnelId,
+    connection,
+    SUSPENSION_WRITE_BLOCKED_ERROR
   );
-  if (!rows.length) return false;
-  log.warn('service_record_write_suspended', { employeeId: personnelId });
-  res.status(409).json({ error: SUSPENSION_WRITE_BLOCKED_ERROR });
-  return true;
 }
 
 // "Date Added" is the employee's origin appointment: the flagged original
@@ -2156,6 +2148,8 @@ exports.getDropdownOptions = async (req, res) => {
 
 exports.deleteEmployee = async (req, res) => {
   try {
+    if (await rejectActiveSuspension(res, req.params.id)) return;
+
     // Soft delete — sets deleted_at; related rows stay intact so the
     // employee's history can be restored later. archived_at is cleared so an
     // archived record lands in the Trash list (which requires
@@ -2205,6 +2199,10 @@ exports.updateEmployee = async (req, res) => {
     await connection.beginTransaction();
 
     if (await rejectHistoricalWrite(res, req.params.id, connection)) {
+      await connection.rollback();
+      return;
+    }
+    if (await rejectActiveSuspension(res, req.params.id, connection)) {
       await connection.rollback();
       return;
     }
@@ -2836,7 +2834,7 @@ exports.addPreviousServiceRecord = async (req, res) => {
   let transactionStarted = false;
   try {
     if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
-    if (await rejectSuspendedWrite(res, req.params.id, connection)) return;
+    if (await rejectActiveSuspension(res, req.params.id, connection)) return;
     const records = Array.isArray(req.body.records) ? req.body.records : [];
     log.debug('add_previous_records_start', {
       employeeId: req.params.id,
@@ -3032,6 +3030,7 @@ exports.removeServiceRecordSeparation = async (req, res) => {
   let transactionStarted = false;
   try {
     if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
+    if (await rejectActiveSuspension(res, req.params.id, connection)) return;
     await connection.beginTransaction();
     transactionStarted = true;
 
@@ -3250,6 +3249,7 @@ exports.updateServiceRecord = async (req, res) => {
   const connection = await pool.getConnection();
   try {
     if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
+    if (await rejectActiveSuspension(res, req.params.id, connection)) return;
     const b = req.body;
 
     // A service-record entry mirrored from a live suspension is managed by
@@ -3431,6 +3431,7 @@ exports.voidServiceRecord = async (req, res) => {
   const connection = await pool.getConnection();
   try {
     if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
+    if (await rejectActiveSuspension(res, req.params.id, connection)) return;
     const reason = String(req.body?.reason ?? '').trim();
     if (reason.length < 5) {
       return res.status(400).json({ error: 'A void reason is required.' });

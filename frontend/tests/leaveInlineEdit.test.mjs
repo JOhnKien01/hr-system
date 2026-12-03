@@ -73,9 +73,11 @@ test("the grouped header keeps five groups and their subcolumns", () => {
     /<th className="leave-colgroup leave-colgroup--da">Date &amp; Action<\/th>/
   );
   assert.match(table, /Application for Leave \/ Remarks/);
-  // The date input is gone: one remarks input remains in the column.
+  // Date & Action holds a manually typed date plus the remarks field; the date
+  // is never pre-filled with today's date and is typed into a plain text box.
   assert.doesNotMatch(table, /aria-label="Taken on"/);
-  assert.doesNotMatch(table, /placeholder="YYYY-MM-DD"/);
+  assert.match(table, /placeholder="YYYY-MM-DD"/);
+  assert.match(table, /aria-label="Date & Action date"/);
   assert.match(table, /placeholder="Enter leave application remarks\.\.\."/);
   // Nine literal sub-headers plus the five rendered from PARTICULARS_FIELDS.
   assert.equal((table.match(/className="leave-sub/g) || []).length, 10);
@@ -213,7 +215,7 @@ test("Particulars is five leave-type day columns, editable inline", () => {
   // number inputs for them.
   assert.match(
     table,
-    /PARTICULARS_FIELDS\.map\(\(\{ key, label \}\) => \(\s*<td key=\{key\} className="leave-num leave-particulars-count">/
+    /PARTICULARS_FIELDS\.map\(\(\{ key, label, text \}\) => \(\s*<td key=\{key\} className="leave-num leave-particulars-count">/
   );
   assert.match(table, /\{PARTICULARS_FIELDS\.map\(particularsCell\)\}/);
   assert.match(table, /aria-label=\{`\$\{label\} days`\}/);
@@ -238,7 +240,8 @@ test("the new row is one table row with no reason section", () => {
 test("the new row posts one line per filled leave type and no balance", () => {
   assert.match(table, /function newRowLines/);
   assert.match(table, /leaveType: prefix\.toUpperCase\(\)/);
-  assert.match(table, /lines: newRowLines\(newDraft\)/);
+  assert.match(table, /const lines = newRowLines\(newDraft\)/);
+  assert.match(table, /lines,/);
   // Balances are never part of the request payload.
   assert.doesNotMatch(table, /balance:\s*(Number|toNum|projected)/);
 });
@@ -246,15 +249,34 @@ test("the new row posts one line per filled leave type and no balance", () => {
 test("editing a saved row also edits its period, kept in step with the date", () => {
   assert.match(table, /period: \(values\.effectiveDate \|\| record\?\.period \|\| ""\)\.slice\(0, 7\)/);
   assert.match(table, /const updateEditPeriod = \(value\) =>/);
-  // The remarks column has no date input any more; the period drives the date.
+  // The date is typed in its own input and the period is chosen separately;
+  // picking a month never rewrites the date.
   assert.doesNotMatch(table, /updateEditDate/);
+  assert.match(table, /value=\{draft\.effectiveDate\}/);
   // The period is picked and shown as a month word, never "YYYY-MM".
   assert.doesNotMatch(table, /type="month"/);
   assert.match(table, /MONTH_NAMES\.map\(\(name, index\)/);
   assert.match(table, /formatMonthName\(record\.effectiveDate \|\| record\.period\)/);
   assert.match(table, /errors\.period/);
-  // The saved payload still sends the date; the backend derives the period.
-  assert.match(table, /effectiveDate: draft\.effectiveDate \|\| `\$\{draft\.period\}-01`/);
+  // A blank date is saved as blank; the period dropdown supplies the month.
+  assert.match(table, /effectiveDate: typedDate\(draft\.effectiveDate\)/);
+  assert.match(table, /period: draft\.period/);
+});
+
+test("the Date & Action cell is a plain typed box, not a date picker", () => {
+  // No native picker anywhere in the ledger table...
+  assert.doesNotMatch(table, /type="date"/);
+  assert.match(table, /placeholder="YYYY-MM-DD"/);
+  assert.match(table, /maxLength=\{10\}/);
+  // ...the typed text is normally validated and normalized to the stored form...
+  assert.match(table, /function typedDate/);
+  assert.match(table, /date\.getUTCDate\(\) !== day/);
+  assert.match(table, /effectiveDate: typedDate\(draft\.effectiveDate\)/);
+  assert.match(table, /effectiveDate: typedDate\(newDraft\.dateTaken\)/);
+  assert.match(table, /errors\.effectiveDate = "Enter a valid date \(YYYY-MM-DD\)\."/);
+  assert.match(table, /errors\.dateTaken = "Enter a valid date \(YYYY-MM-DD\)\."/);
+  // ...and a blank box still saves nothing rather than today's date.
+  assert.match(table, /if \(!text\) return null;/);
 });
 
 test("new-row balance cells are read-only and show the projection", () => {
@@ -285,6 +307,65 @@ test("the summary cards follow the live projection", () => {
   assert.match(newRow, /return Number\(\(base \+ credits - used\)\.toFixed\(3\)\)/);
 });
 
+test("new entries default to 1.25 earned and never invent a date or a zero", () => {
+  const start = table.indexOf("function emptyNewDraft");
+  const draft = table.slice(start, table.indexOf("\n}", start));
+  assert.match(table, /const DEFAULT_EARNED = "1\.25"/);
+  assert.match(draft, /vlEarned: DEFAULT_EARNED/);
+  assert.match(draft, /slEarned: DEFAULT_EARNED/);
+  // Blank stays blank: no date and no 0.000 are typed in for the user.
+  assert.match(draft, /dateTaken: ""/);
+  assert.match(draft, /vlAbsWithoutPay: ""/);
+  assert.match(draft, /slAbsWithoutPay: ""/);
+  assert.doesNotMatch(table, /dateTaken: `\$\{month\}-01`/);
+  assert.doesNotMatch(draft, /new Date\(\)/);
+});
+
+test("ABS UND W/O PAY is free text and stays out of the balance math", () => {
+  assert.match(table, /type="text"[\s\S]*leave-inline-input--text/);
+  assert.match(table, /maxLength=\{MAX_FREE_TEXT\}/);
+  assert.doesNotMatch(table, /draftNumber\(draft, `\$\{prefix\}AbsWithoutPay`\)/);
+  // A remark still makes the line a deduction and travels as text.
+  assert.match(table, /absenceWithPay > 0 \|\| absenceWithoutPay !== null/);
+  assert.match(table, /absenceWithoutPay: remarksText\(draft\.absenceWithoutPay\)/);
+  // The numeric balance formula only ever reads earned minus absence with pay.
+  assert.doesNotMatch(table, /projectedBalance\([^)]*AbsWithoutPay/);
+});
+
+test("the Others PARTICULARS cell accepts text as well as numbers", () => {
+  assert.match(table, /\{ key: "othersDays", label: "Others", text: true \}/);
+  // Its input is a text box in both the new and the edited row...
+  assert.match(table, /placeholder="e\.g\. N\/A"/);
+  assert.match(table, /leave-inline-input--text/);
+  // ...it is shown exactly as stored...
+  assert.match(table, /text \? \(\s*String\(record\[key\]\)/);
+  // ...it skips numeric validation...
+  assert.match(table, /if \(text\) continue;/);
+  // ...and it travels in the payload as text, never as an amount.
+  assert.match(table, /text\s*\? remarksText\(draft\[key\]\)/);
+  assert.match(table, /text\s*\? remarksText\(newDraft\[key\]\)/);
+});
+
+test("the period picker lists month and year from the loaded years", () => {
+  assert.match(table, /function periodYears\(value, years\)/);
+  assert.match(table, /\{`\$\{name\} \$\{year\}`\}/);
+  assert.match(table, /\{periodYears\(value, years\)\.map\(\(year\) => \(/);
+  assert.match(tab, /periodYears=\{years\}/);
+  // The year is generated, never hardcoded.
+  assert.doesNotMatch(table, /2026/);
+});
+
+test("a deduction above the available credits is rejected before saving", () => {
+  assert.match(
+    table,
+    /Insufficient \$\{label\} balance\. Available credits: \$\{available\.toFixed\(3\)\} days\./
+  );
+  assert.match(table, /Insufficient Vacation Leave balance\. Available credits:/);
+  assert.match(table, /Insufficient Sick Leave balance\. Available credits:/);
+  // Text remarks align as text; amounts stay centered.
+  assert.match(css, /\.leave-inline-input--text \{[^}]*text-align: left;/);
+});
+
 test("a saved row can be deleted with a required reason", () => {
   const api = readFileSync(new URL("api/leaveApi.js", root), "utf8");
   const yearSection = readFileSync(
@@ -300,7 +381,7 @@ test("a saved row can be deleted with a required reason", () => {
   assert.match(table, /const openDelete = \(record\) =>/);
   assert.match(
     table,
-    /disabled=\{readOnly \|\| Boolean\(editingId\) \|\| Boolean\(newDraft\)\}/
+    /disabled=\{writeRestricted \|\| Boolean\(editingId\) \|\| Boolean\(newDraft\)\}/
   );
 
   // The reason is required here too; the server re-checks it.

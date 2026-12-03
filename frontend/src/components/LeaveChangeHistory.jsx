@@ -52,7 +52,9 @@ export default function LeaveChangeHistory({ employeeId, record, onClose }) {
                 {entry.leaveType ? `${entry.leaveType} · ` : ""}
                 {entry.period ? `${entry.period} · ` : ""}
                 earned {Number(entry.earned).toFixed(3)}, without pay{" "}
-                {Number(entry.absenceWithoutPay).toFixed(3)}
+                {entry.absenceWithoutPay === null || entry.absenceWithoutPay === undefined || entry.absenceWithoutPay === ""
+                  ? "—"
+                  : String(entry.absenceWithoutPay)}
                 {entry.actor ? ` · by ${entry.actor}` : ""}
               </div>
             </div>

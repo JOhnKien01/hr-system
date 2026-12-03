@@ -7,6 +7,7 @@
 const pool = require('../config/db').pool;
 const {
   ensureAllLeaveLedger,
+  ensureAllLeaveAccounts,
   autoAccrualEnabled,
   currentPeriod,
 } = require('../utils/leaveLedger');
@@ -89,7 +90,8 @@ async function createTables() {
     } else {
       const accounts = await ensureAllLeaveAccounts(pool);
       console.log(
-        `Leave ledger tables ready. ${accounts} account(s) ensured; no accrual rows created ` +
+        `Leave ledger tables ready. ${accounts.accountsCreated} account(s) ensured for ` +
+        `${accounts.employees} employee(s); no accrual rows created ` +
         '(automatic accrual is off - set LEAVE_AUTO_ACCRUAL=1 to enable it).'
       );
     }
