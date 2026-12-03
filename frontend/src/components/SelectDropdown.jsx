@@ -57,6 +57,7 @@ export default function SelectDropdown({
   options,
   onChange,
   id,
+  disabled = false,
   fixedPanel = false,
   // Inline panel: the menu stays in normal flow inside the card that owns the
   // field (see coe-select-panel-inline) instead of being portalled, so it
@@ -254,7 +255,8 @@ export default function SelectDropdown({
       <button
         type="button"
         ref={triggerRef}
-        className={`coe-select-trigger${triggerClassName ? ` ${triggerClassName}` : ""}`}
+        disabled={disabled}
+        className={`coe-select-trigger${triggerClassName ? ` ${triggerClassName}` : ""}${disabled ? " is-disabled" : ""}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-labelledby={labelId}

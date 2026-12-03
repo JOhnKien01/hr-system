@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Archive,
   Trash2,
@@ -112,6 +113,8 @@ export default function ProfileHeader({
   onArchive,
   onSuspension,
   onRemoveSuspension,
+  canCreateSuspension = true,
+  canRemoveSuspension = true,
   hasActiveSuspension = false,
   suspensionActive = false,
   underSuspension = false,
@@ -131,6 +134,8 @@ export default function ProfileHeader({
   // records both hide Generate Certificate and show the compact badge.
   trashed = false,
 }) {
+  const navigate = useNavigate();
+
   // The Export control opens a list of the documents that can be exported:
   // all data first, then each section of the profile.
   const [exportOpen, setExportOpen] = useDropdown();
@@ -263,7 +268,22 @@ export default function ProfileHeader({
             <div className="profile-meta">
               {/* Always the latest employee row's item number; a missing
                   number gets the app's placeholder instead of an empty line. */}
-              <span>{employee?.plantillaNo || "—"}</span>
+              {(() => {
+                const plantillaId = employee?.plantillaId ?? employee?.plantilla_id;
+                const plantillaNo = employee?.plantillaNo || "—";
+                return plantillaId ? (
+                  <button
+                    type="button"
+                    className="profile-meta-plantilla-link"
+                    title="View plantilla position"
+                    onClick={() => navigate(`/positions/detail/${plantillaId}`)}
+                  >
+                    {plantillaNo}
+                  </button>
+                ) : (
+                  <span>{plantillaNo}</span>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -379,7 +399,7 @@ export default function ProfileHeader({
               </span>
             )}
 
-             {!historical && hasActiveSuspension ? (
+             {!historical && hasActiveSuspension && canRemoveSuspension ? (
               <button
                 type="button"
                 className="profile-btn profile-remove-suspension-btn"
@@ -389,7 +409,7 @@ export default function ProfileHeader({
                 <Ban size={17} />
                 <span>Remove Suspension</span>
               </button>
-            ) : (!historical && (
+            ) : (!historical && !hasActiveSuspension && canCreateSuspension ? (
               <button
                 type="button"
                 className="profile-btn profile-suspension-btn suspension-action-btn"
@@ -399,7 +419,7 @@ export default function ProfileHeader({
                 <ShieldAlert size={17} />
                 <span>Suspension</span>
               </button>
-            ))}
+            ) : null)}
 
             {!historical && (
               <DisabledActionWithPopover

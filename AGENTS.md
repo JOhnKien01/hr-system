@@ -22,6 +22,11 @@ At the start of every task, read this file plus the specific guide for the area 
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | Implementation history of meaningful completed changes |
 | [README.md](README.md) | Setup, install, run, and test commands |
 
+## Installed global skills
+
+The following global agent skills are installed and available automatically (do not reinstall per project):
+`web-design-guidelines`, `webapp-testing`, `documentation-and-adrs`, `deployment-pipeline-design`. Use them when relevant to the task.
+
 ## General conduct
 
 - Inspect the relevant existing code **before** making changes. Understand the current implementation before proposing a replacement.

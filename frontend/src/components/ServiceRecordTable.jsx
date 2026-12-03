@@ -1186,7 +1186,7 @@ export default function ServiceRecordTable({
             className="employee-context-menu"
             style={{
               position: "fixed",
-              right: contextMenu.right,
+              left: contextMenu.x,
               top: contextMenu.y,
             }}
             onClick={(event) => event.stopPropagation()}

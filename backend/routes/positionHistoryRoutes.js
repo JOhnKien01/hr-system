@@ -15,6 +15,8 @@ const { requireSession } = require('../middleware/auth');
 // personnel data — so the whole router requires a signed-in session, exactly
 // like the employee router.
 router.use(requireSession);
+const { enforcePlantillaPermissions } = require('../middleware/permissions');
+router.use(enforcePlantillaPermissions);
 
 // Listing + summary cards + search/filter (one request, no per-row queries).
 router.get(

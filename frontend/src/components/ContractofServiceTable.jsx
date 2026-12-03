@@ -1,6 +1,7 @@
-import { Archive, Check, FileText, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, CheckSquare, FileText, RotateCcw, Trash2 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import NotSpecified from "./NotSpecified";
 import { formatDisplayDate, formatInstantDate } from "../utils/date";
@@ -55,6 +56,34 @@ export default function ContractServiceTable({
     const isArchive = variant === "archive";
     const isTrash = variant === "trash";
     const sortingEnabled = typeof onSort === "function";
+
+    const [contextMenu, setContextMenu] = useState(null);
+    const contextMenuRef = useRef(null);
+
+    const handleContextMenu = (event, employee) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setContextMenu({ employee, x: event.clientX, y: event.clientY });
+    };
+
+    useEffect(() => {
+        if (!contextMenu) return undefined;
+        const handleOutside = () => setContextMenu(null);
+        const handleScroll = () => setContextMenu(null);
+        const handleKey = (event) => {
+            if (event.key === "Escape") setContextMenu(null);
+        };
+        document.addEventListener("click", handleOutside);
+        document.addEventListener("contextmenu", handleOutside);
+        window.addEventListener("scroll", handleScroll, true);
+        document.addEventListener("keydown", handleKey);
+        return () => {
+            document.removeEventListener("click", handleOutside);
+            document.removeEventListener("contextmenu", handleOutside);
+            window.removeEventListener("scroll", handleScroll, true);
+            document.removeEventListener("keydown", handleKey);
+        };
+    }, [contextMenu]);
 
     const emptyIcon = isTrash ? Trash2 : isArchive ? Archive : FileText;
 
@@ -244,6 +273,7 @@ export default function ContractServiceTable({
     // =====================================================
 
     return (
+        <>
         <div className="contract-service-table-wrapper">
 
             <div className="contract-service-table-scroll" ref={tableScrollRef}>
@@ -360,6 +390,7 @@ export default function ContractServiceTable({
 
                 <tr
                     key={employee.employee_id}
+                    onContextMenu={(event) => handleContextMenu(event, employee)}
                 onClick={() => handleRowClick(employee)}
                 className={
                     "contract-service-row" +
@@ -622,5 +653,97 @@ export default function ContractServiceTable({
             </div>
 
         </div>
+        {contextMenu && createPortal(
+            <div
+                ref={contextMenuRef}
+                className="employee-context-menu"
+                role="menu"
+                style={{ position: "fixed", left: contextMenu.x, top: contextMenu.y }}
+                onClick={(event) => event.stopPropagation()}
+                onContextMenu={(event) => event.preventDefault()}
+            >
+                <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                        const employee = contextMenu.employee;
+                        setContextMenu(null);
+                        handleViewProfile(employee);
+                    }}
+                >
+                    <span className="context-menu-icon">↗</span>
+                    <span>Open</span>
+                </button>
+
+                {typeof onToggleSelect === "function" && (
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                            const employee = contextMenu.employee;
+                            setContextMenu(null);
+                            onToggleSelect?.(employee.employee_id);
+                        }}
+                    >
+                        <span className="context-menu-icon"><CheckSquare size={15} /></span>
+                        <span>
+                            {selectedIds?.has(contextMenu.employee?.employee_id)
+                                ? "Deselect"
+                                : "Select"}
+                        </span>
+                    </button>
+                )}
+                {!isArchive && !isTrash && onArchive && (
+                    <>
+                        <div className="context-menu-divider" />
+                        <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                                const employee = contextMenu.employee;
+                                setContextMenu(null);
+                                onArchive(employee);
+                            }}
+                        >
+                            <span className="context-menu-icon"><Archive size={15} /></span>
+                            <span>Archive</span>
+                        </button>
+                    </>
+                )}
+                {(isArchive || isTrash) && onRestore && (
+                    <>
+                        <div className="context-menu-divider" />
+                        <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                                const employee = contextMenu.employee;
+                                setContextMenu(null);
+                                handleRestoreClick(employee);
+                            }}
+                        >
+                            <span className="context-menu-icon"><RotateCcw size={15} /></span>
+                            <span>Restore</span>
+                        </button>
+                    </>
+                )}
+                <div className="context-menu-divider" />
+                <button
+                    type="button"
+                    role="menuitem"
+                    className="context-delete"
+                    onClick={() => {
+                        const employee = contextMenu.employee;
+                        setContextMenu(null);
+                        onDelete?.(employee);
+                    }}
+                >
+                    <span className="context-menu-icon"><Trash2 size={15} /></span>
+                    <span>Delete</span>
+                </button>
+            </div>,
+            document.body,
+        )}
+        </>
     );
 }

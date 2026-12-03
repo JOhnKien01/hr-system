@@ -909,32 +909,6 @@
   outline-offset: 2px;
 }
 
-/* Plantilla Item Number in the Employees table — routes to that
-   item's Position Title History when clicked. */
-.employee-plantilla-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-weight: 400;
-  text-align: inherit;
-  cursor: pointer;
-  text-transform: uppercase;
-  transition: color 0.15s ease, text-decoration 0.15s ease;
-}
-
-.employee-plantilla-link:hover,
-.employee-plantilla-link:focus-visible {
-  color: var(--primary-color);
-  text-decoration: underline;
-}
-
-.employee-plantilla-link:focus-visible {
-  outline: 2px solid var(--primary-color);
-  outline-offset: 2px;
-}
-
 /* Empty-row variant: the centered EmptyState child supplies its
    own padding, so the cell itself is flattened. */
 .empty-state-cell {
@@ -1131,8 +1105,9 @@
   display: flex;
 
   align-items: center;
+  justify-content: flex-start;
 
-  gap: 10px;
+  gap: 10px;
 
   padding: 9px 11px;
 

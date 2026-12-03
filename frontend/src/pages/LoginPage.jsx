@@ -87,10 +87,10 @@ export default function EmployeeLogin() {
       cancelled: { tone: TONE.pending, title: "Google sign-in canceled", message: "You canceled Google sign-in. You can try again or sign in with your email and password." },
       account_exists: { tone: TONE.warning, title: "Account already exists", message: "An account with this email address already exists. Sign in with your password, then link Google from Account Settings." },
       google_account_conflict: { tone: TONE.warning, title: "Google account not linked", message: "This email already has a different Google account linked. Sign in with your password and manage the linked Google account in Account Settings." },
-      account_disabled: { tone: TONE.error, title: "Account unavailable", message: "This account has been deactivated. Contact IT support." },
+      account_disabled: { tone: TONE.error, title: "Account unavailable", message: "This account has been deactivated. Contact an administrator." },
       email_unverified: { tone: TONE.error, title: "Google email not verified", message: "Your Google account email must be verified before it can be used to sign in or create an account." },
       already_linked: { tone: TONE.error, title: "Google account already linked", message: "That Google account is already linked to another application account." },
-      not_configured: { tone: TONE.error, title: "Google sign-in unavailable", message: "Google sign-in is not configured on the server yet." },
+      not_configured: { tone: TONE.error, title: "Google sign-in unavailable", message: "Google sign-in is not configured on the server yet. Sign in with your email and password instead, or set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URIS in backend/.env.local and restart the backend." },
       invalid_state: { tone: TONE.error, title: "Google sign-in failed", message: "The sign-in request was invalid or expired. Please try again." },
       invalid_redirect: { tone: TONE.error, title: "Google sign-in failed", message: "The Google sign-in callback is not allowed by the server configuration." },
       invalid_token: { tone: TONE.error, title: "Google sign-in failed", message: "Google authentication could not be verified. Please try again." },
@@ -273,6 +273,7 @@ export default function EmployeeLogin() {
             <div className="login-subtitle">Sign in to access the Employee Information System</div>
           </div>
 
+          <div className="login-notice-slot">
           {/* Account status: registration / verification outcome. Neutral or
               green - never the red error style, which is for a failed
               sign-in. */}
@@ -322,12 +323,14 @@ export default function EmployeeLogin() {
               onDismiss={() => setGoogleStatus(null)}
             />
           )}
+          </div>
 
           {/* Backend-down notice from the route; every other error has one
               owner: field message, toast, or the account alert above. */}
           {backendDown && (
-            <div className="login-error">
-              Can't reach the server. Check your connection and that the backend is running, then reload this page.
+            <div className="login-error" role="alert">
+              <AlertCircle size={14} aria-hidden="true" />
+              <span>Can't reach the server. Check your connection and that the backend is running, then reload this page.</span>
             </div>
           )}
 
@@ -396,7 +399,10 @@ export default function EmployeeLogin() {
                  <button
                     type="button"
                     className="login-toggle-icon"
-                    onClick={() => setShowPassword(!showPassword)}
+                    onClick={(e) => {
+                    setShowPassword(!showPassword);
+                    e.currentTarget.blur();
+                  }}
                     aria-label={showPassword ? "Hide password" : "Show password"}
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -451,9 +457,11 @@ export default function EmployeeLogin() {
             <span>OR</span>
           </div>
           {googleUnavailable && (
-            <div className="login-subtitle" style={{ marginTop: 0, marginBottom: 10, fontSize: 13 }}>
-              Google sign-in is not configured on the server yet.
-            </div>
+            <AccountStatusNotice
+              tone={TONE.error}
+              title="Google sign-in unavailable"
+              message="Google sign-in is not configured on the server yet. Sign in with your email and password instead, or set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URIS in backend/.env.local and restart the backend."
+            />
           )}
           <button
             type="button"
@@ -464,7 +472,7 @@ export default function EmployeeLogin() {
                 setGoogleStatus({
                   tone: TONE.error,
                   title: "Google sign-in unavailable",
-                  message: "Google sign-in is not configured on the server yet. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URIS in backend/.env.local (and restart the backend).",
+                  message: "Google sign-in is not configured on the server yet. Sign in with your email and password instead, or set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URIS in backend/.env.local and restart the backend.",
                 });
                 return;
               }
@@ -486,7 +494,7 @@ export default function EmployeeLogin() {
             }}
             disabled={googleBusy || busy || cooldownActive || !googleChecked}
             aria-busy={googleBusy}
-            title={!googleChecked ? "Checking Google sign-in availability..." : (!googleEnabled ? "Google sign-in is not configured on the server yet" : "Continue with Google")}
+            title={!googleChecked ? "Checking Google sign-in availability..." : (!googleEnabled ? "Google sign-in is not configured on the server yet. Sign in with your email and password instead." : "Continue with Google")}
           >
             <span className="login-google-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg">

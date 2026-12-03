@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { LogOut, Shield, Trash2 } from "lucide-react";
+import { KeyRound, LogOut, MoreVertical, Search, Shield, Trash2, UserCheck, UserX, Users } from "lucide-react";
 
 import { getMe, logout } from "../api/authApi";
-import { deleteAdminUser, getAdminUsers } from "../api/adminApi";
+import { deleteAdminUser, getAdminUsers, updateAdminUserStatus } from "../api/adminApi";
+import SelectDropdown from "../components/SelectDropdown";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { showError, showSuccess } from "../utils/toast";
+import UserPermissionsDrawer from "../components/UserPermissionsDrawer";
 import "../styles/pages/AdminUsers.css";
 
 function formatDate(value) {
@@ -16,13 +18,47 @@ function formatDate(value) {
   return date.toLocaleString();
 }
 
+function displayNameOf(user) {
+  return user.name || [user.first_name, user.last_name].filter(Boolean).join(" ") || "—";
+}
+
+function parseProviders(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value !== "string") return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+const SORT_OPTIONS = [
+  { value: "created_desc", label: "Newest first" },
+  { value: "created_asc", label: "Oldest first" },
+  { value: "name_asc", label: "Name A-Z" },
+  { value: "name_desc", label: "Name Z-A" },
+  { value: "email_asc", label: "Email A-Z" },
+  { value: "role", label: "Role" },
+  { value: "status", label: "Status" },
+];
+
 export default function AdminUsersPage() {
   const navigate = useNavigate();
   const [me, setMe] = useState(null);
+  const [selectedUser, setSelectedUser] = useState(null);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [target, setTarget] = useState(null);
+  const [query, setQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sort, setSort] = useState("created_desc");
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [statusTarget, setStatusTarget] = useState(null);
+  const [permissionTarget, setPermissionTarget] = useState(null);
+  const [menuUser, setMenuUser] = useState(null);
+  const [busyId, setBusyId] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -43,25 +79,120 @@ export default function AdminUsersPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    const handler = (e) => {
+      if (!e.target.closest(".admin-kebab-wrap")) setMenuUser(null);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
   const handleLogout = async () => {
     await logout();
     navigate("/", { replace: true });
   };
 
   const handleDelete = async () => {
-    if (!target) return;
+    if (!deleteTarget) return;
     setBusy(true);
     try {
-      await deleteAdminUser(target.id);
-      setUsers((prev) => prev.filter((u) => u.id !== target.id));
-      showSuccess(`Deleted ${target.email}.`, { key: "admin-delete-user" });
-      setTarget(null);
+      await deleteAdminUser(deleteTarget.id);
+      setUsers((prev) => prev.filter((u) => u.id !== deleteTarget.id));
+      showSuccess(`Deleted ${deleteTarget.email}.`, { key: "admin-delete-user" });
+      setDeleteTarget(null);
     } catch (err) {
       showError(err.message || "Failed to delete user.", { key: "admin-delete-user" });
     } finally {
       setBusy(false);
     }
   };
+
+  const handleStatusChange = async () => {
+    if (!statusTarget) return;
+    setBusy(true);
+    setBusyId(statusTarget.user.id);
+    try {
+      await updateAdminUserStatus(statusTarget.user.id, statusTarget.nextStatus);
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === statusTarget.user.id ? { ...u, status: statusTarget.nextStatus } : u
+        )
+      );
+      showSuccess(
+        `${statusTarget.user.email} is now ${statusTarget.nextStatus}.`,
+        { key: "admin-status-user" }
+      );
+      setStatusTarget(null);
+    } catch (err) {
+      showError(err.message || "Failed to update user status.", { key: "admin-status-user" });
+    } finally {
+      setBusy(false);
+      setBusyId(null);
+    }
+  };
+
+  const filteredUsers = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const result = users.filter((user) => {
+      const displayName = displayNameOf(user).toLowerCase();
+      const email = String(user.email || "").toLowerCase();
+      const role = String(user.role || "user").toLowerCase();
+      const status = String(user.status || "active").toLowerCase();
+      const providers = parseProviders(user.linked_providers)
+        .map((p) => String(p.provider || "").toLowerCase())
+        .join(" ");
+
+      if (roleFilter !== "all" && role !== roleFilter) return false;
+      if (statusFilter !== "all" && status !== statusFilter) return false;
+      if (!needle) return true;
+      return (
+        displayName.includes(needle) ||
+        email.includes(needle) ||
+        role.includes(needle) ||
+        status.includes(needle) ||
+        providers.includes(needle)
+      );
+    });
+
+    const sorted = [...result].sort((a, b) => {
+      const nameA = displayNameOf(a).toLowerCase();
+      const nameB = displayNameOf(b).toLowerCase();
+      const emailA = String(a.email || "").toLowerCase();
+      const emailB = String(b.email || "").toLowerCase();
+      const roleA = String(a.role || "user").toLowerCase();
+      const roleB = String(b.role || "user").toLowerCase();
+      const statusA = String(a.status || "active").toLowerCase();
+      const statusB = String(b.status || "active").toLowerCase();
+      const createdA = new Date(a.created_at || 0).getTime();
+      const createdB = new Date(b.created_at || 0).getTime();
+
+      switch (sort) {
+        case "created_asc":
+          return createdA - createdB;
+        case "name_asc":
+          return nameA.localeCompare(nameB);
+        case "name_desc":
+          return nameB.localeCompare(nameA);
+        case "email_asc":
+          return emailA.localeCompare(emailB);
+        case "role":
+          return roleA.localeCompare(roleB);
+        case "status":
+          return statusA.localeCompare(statusB);
+        case "created_desc":
+        default:
+          return createdB - createdA;
+      }
+    });
+
+    return sorted;
+  }, [users, query, roleFilter, statusFilter, sort]);
+
+  const hasFilters = query.trim() || roleFilter !== "all" || statusFilter !== "all";
+
+  const adminCount = users.filter((u) => String(u.role || "").toLowerCase() === "admin").length;
+  const activeCount = users.filter((u) => String(u.status || "active").toLowerCase() === "active").length;
+  const inactiveCount = users.filter((u) => String(u.status || "").toLowerCase() === "inactive").length;
 
   return (
     <>
@@ -72,7 +203,9 @@ export default function AdminUsersPage() {
       <div className="admin-page">
         <header className="admin-header">
           <div className="admin-header-left">
-            <div className="admin-badge"><Shield size={18} /></div>
+            <div className="admin-badge">
+              <Shield size={18} />
+            </div>
             <div>
               <h1 className="admin-title">Administrator</h1>
               <p className="admin-subtitle">User account management</p>
@@ -86,16 +219,108 @@ export default function AdminUsersPage() {
           </div>
         </header>
 
-        <main className="admin-main">
-          <section className="admin-card">
-            <div className="admin-card-head">
-              <div>
-                <h2 className="admin-card-title">Users</h2>
-                <p className="admin-card-desc">Accounts registered in the system.</p>
+        {selectedUser ? (
+          <main className="admin-main">
+            <div className="admin-permissions-page">
+              <div className="admin-permissions-page-header">
+                <button type="button" className="admin-refresh-btn" onClick={() => setSelectedUser(null)}>
+                  ← Back to Users
+                </button>
+                <h1 className="admin-permissions-page-title">Roles &amp; Permissions</h1>
               </div>
-              <button type="button" className="admin-refresh-btn" onClick={load} disabled={loading}>
-                {loading ? "Loading..." : "Refresh"}
-              </button>
+              <UserPermissionsDrawer open user={selectedUser} onClose={() => setSelectedUser(null)} onSaved={() => {}} pageMode />
+            </div>
+          </main>
+        ) : (
+          <main className="admin-main">
+          <section className="admin-card">
+            <div className="admin-stats-grid" aria-label="User account summary">
+              <div className="admin-stat-card">
+                <div className="admin-stat-icon admin-stat-icon-total"><Users size={18} /></div>
+                <div>
+                  <div className="admin-stat-label">Total Users</div>
+                  <div className="admin-stat-value">{users.length}</div>
+                </div>
+              </div>
+              <div className="admin-stat-card">
+                <div className="admin-stat-icon admin-stat-icon-active"><UserCheck size={18} /></div>
+                <div>
+                  <div className="admin-stat-label">Active</div>
+                  <div className="admin-stat-value">{activeCount}</div>
+                </div>
+              </div>
+              <div className="admin-stat-card">
+                <div className="admin-stat-icon admin-stat-icon-inactive"><UserX size={18} /></div>
+                <div>
+                  <div className="admin-stat-label">Inactive</div>
+                  <div className="admin-stat-value">{inactiveCount}</div>
+                </div>
+              </div>
+              <div className="admin-stat-card">
+                <div className="admin-stat-icon admin-stat-icon-admin"><Shield size={18} /></div>
+                <div>
+                  <div className="admin-stat-label">Administrators</div>
+                  <div className="admin-stat-value">{adminCount}</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="admin-filters">
+              <label className="admin-filter-field admin-filter-search">
+                <span className="admin-filter-label">Search</span>
+                <span className="admin-search-wrap">
+                  <Search size={16} aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Name, email, role, status, provider"
+                    aria-label="Search users"
+                  />
+                </span>
+              </label>
+
+              <div className="admin-filter-field">
+                <SelectDropdown
+                  id="admin-role-filter"
+                  label="Role"
+                  value={roleFilter}
+                  options={[
+                    { value: "all", label: "All roles" },
+                    { value: "admin", label: "Admin" },
+                    { value: "user", label: "User" },
+                  ]}
+                  onChange={setRoleFilter}
+                  fixedPanel
+                />
+              </div>
+
+              <div className="admin-filter-field">
+                <SelectDropdown
+                  id="admin-status-filter"
+                  label="Status"
+                  value={statusFilter}
+                  options={[
+                    { value: "all", label: "All statuses" },
+                    { value: "active", label: "Active" },
+                    { value: "inactive", label: "Inactive" },
+                    { value: "pending_verification", label: "Pending verification" },
+                  ]}
+                  onChange={setStatusFilter}
+                  fixedPanel
+                />
+              </div>
+
+              <div className="admin-filter-field">
+                <SelectDropdown
+                  id="admin-sort-filter"
+                  label="Sort"
+                  value={sort}
+                  options={SORT_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+                  onChange={setSort}
+                  fixedPanel
+                />
+              </div>
             </div>
 
             {error ? <div className="admin-error" role="alert">{error}</div> : null}
@@ -104,38 +329,59 @@ export default function AdminUsersPage() {
               <table className="admin-table">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Email</th>
+                    <th>User</th>
                     <th>Role</th>
                     <th>Status</th>
-                    <th>Linked</th>
+                    <th>Linked Accounts</th>
+                    <th>Last Login</th>
                     <th>Created</th>
-                    <th>Action</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {!loading && users.length === 0 ? (
+                  {!loading && filteredUsers.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="admin-empty">No users found.</td>
+                      <td colSpan={7} className="admin-empty">
+                        {users.length === 0 ? "No users found." : "No users match the current filters."}
+                      </td>
                     </tr>
                   ) : (
-                    users.map((user) => {
+                    filteredUsers.map((user) => {
                       const isSelf = Number(user.id) === Number(me?.id);
-                      const displayName = user.name || [user.first_name, user.last_name].filter(Boolean).join(" ") || "—";
-                      const providers = Array.isArray(user.linked_providers)
-                        ? user.linked_providers
-                        : typeof user.linked_providers === "string"
-                          ? (() => { try { return JSON.parse(user.linked_providers); } catch { return []; } })()
-                          : [];
+                      const displayName = displayNameOf(user);
+                      const providers = parseProviders(user.linked_providers);
+                      const status = user.status || "active";
+                      const isActive = status === "active";
+                      const isBusy = busyId === user.id;
+                      const initials = (displayName && displayName !== "—" ? displayName : user.email || "?")
+                        .split(/\s+/)
+                        .map((part) => part[0])
+                        .join("")
+                        .slice(0, 2)
+                        .toUpperCase();
+
                       return (
-                        <tr key={user.id}>
+                        <tr key={user.id} className="admin-user-row" onClick={() => setSelectedUser(user)}>
                           <td>
-                            <div className="admin-name">{displayName}</div>
-                            {isSelf ? <div className="admin-self">Current account</div> : null}
+                            <div className="admin-user-cell">
+                              <div className="admin-avatar">{initials}</div>
+                              <div>
+                                <div className="admin-name">{displayName}</div>
+                                <div className="admin-email">{user.email}</div>
+                                {isSelf ? <div className="admin-self">Current account</div> : null}
+                              </div>
+                            </div>
                           </td>
-                          <td>{user.email}</td>
-                          <td><span className={`admin-pill admin-pill-${user.role === "admin" ? "admin" : "user"}`}>{user.role || "user"}</span></td>
-                          <td><span className={`admin-pill admin-pill-status-${user.status || "active"}`}>{user.status || "active"}</span></td>
+                          <td>
+                            <span className={`admin-pill admin-pill-${user.role === "admin" ? "admin" : "user"}`}>
+                              {user.role || "user"}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={`admin-pill admin-pill-status-${status}`}>
+                              {status}
+                            </span>
+                          </td>
                           <td>
                             <div className="admin-linked">
                               {user.has_password ? (
@@ -144,23 +390,60 @@ export default function AdminUsersPage() {
                                 <span className="admin-pill admin-pill-nopw">No password</span>
                               )}
                               {providers.map((p, i) => (
-                                <span key={`${p.provider}-${i}`} className="admin-pill admin-pill-admin" title={p.provider_email || p.provider}>
+                                <span
+                                  key={`${p.provider}-${i}`}
+                                  className="admin-pill admin-pill-admin"
+                                  title={p.provider_email || p.provider}
+                                >
                                   {p.provider === "google" ? "Google" : p.provider}
                                 </span>
                               ))}
                             </div>
                           </td>
+                          <td>{formatDate(user.last_login_at)}</td>
                           <td>{formatDate(user.created_at)}</td>
                           <td>
-                            <button
-                              type="button"
-                              className="admin-delete-btn"
-                              disabled={isSelf}
-                              onClick={() => setTarget(user)}
-                              title={isSelf ? "You cannot delete your own account" : "Delete user"}
-                            >
-                              <Trash2 size={15} /> Delete
-                            </button>
+                            <div className="admin-kebab-wrap">
+                              <button
+                                type="button"
+                                className="admin-kebab-btn"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setMenuUser(menuUser?.id === user.id ? null : user);
+                                }}
+                                aria-label="Actions"
+                              >
+                                <MoreVertical size={16} />
+                              </button>
+                              {menuUser?.id === user.id ? (
+                                <div className="admin-kebab-menu" onClick={(e) => e.stopPropagation()}>
+                                  <button
+                                    type="button"
+                                    className={isActive ? "admin-kebab-deactivate" : "admin-kebab-activate"}
+                                    disabled={isSelf || isBusy || loading}
+                                    onClick={() => {
+                                      setMenuUser(null);
+                                      setStatusTarget({ user, nextStatus: isActive ? "inactive" : "active" });
+                                    }}
+                                  >
+                                    <span className="admin-kebab-icon">{isActive ? <UserX size={14} /> : <UserCheck size={14} />}</span>
+                                    <span>{isActive ? "Deactivate" : "Activate"}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isSelf || isBusy || loading}
+                                    className="admin-kebab-danger"
+                                    onClick={() => {
+                                      setMenuUser(null);
+                                      setDeleteTarget(user);
+                                    }}
+                                  >
+                                    <span className="admin-kebab-icon"><Trash2 size={14} /></span>
+                                    <span>Delete</span>
+                                  </button>
+                                </div>
+                              ) : null}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -171,20 +454,40 @@ export default function AdminUsersPage() {
             </div>
           </section>
         </main>
+        )}
       </div>
 
       <ConfirmDialog
-        open={Boolean(target)}
+        open={Boolean(deleteTarget)}
         title="Delete user account?"
         message="This will permanently remove the user account and its associated sessions. This action cannot be undone."
-        subject={target ? `${target.email} (${target.role || "user"})` : ""}
+        subject={deleteTarget ? `${deleteTarget.email} (${deleteTarget.role || "user"})` : ""}
         confirmLabel="Delete User"
         cancelLabel="Cancel"
         danger
         busy={busy}
         onConfirm={handleDelete}
-        onCancel={() => !busy && setTarget(null)}
+        onCancel={() => !busy && setDeleteTarget(null)}
       />
+
+      <ConfirmDialog
+        open={Boolean(statusTarget)}
+        title={statusTarget?.nextStatus === "inactive" ? "Deactivate account?" : "Activate account?"}
+        message={
+          statusTarget?.nextStatus === "inactive"
+            ? "This will prevent the user from signing in and revoke their active sessions."
+            : "This will allow the user to sign in again."
+        }
+        subject={statusTarget ? `${statusTarget.user.email} (${statusTarget.user.role || "user"})` : ""}
+        confirmLabel={statusTarget?.nextStatus === "inactive" ? "Deactivate" : "Activate"}
+        cancelLabel="Cancel"
+        danger={statusTarget?.nextStatus === "inactive"}
+        busy={busy}
+        onConfirm={handleStatusChange}
+        onCancel={() => !busy && setStatusTarget(null)}
+      />
+
+
     </>
   );
 }
