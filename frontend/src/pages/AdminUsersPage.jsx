@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { KeyRound, LogOut, MoreVertical, Search, Shield, Trash2, UserCheck, UserX, Users } from "lucide-react";
@@ -58,6 +59,7 @@ export default function AdminUsersPage() {
   const [statusTarget, setStatusTarget] = useState(null);
   const [permissionTarget, setPermissionTarget] = useState(null);
   const [menuUser, setMenuUser] = useState(null);
+  const [menuPos, setMenuPos] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -81,7 +83,13 @@ export default function AdminUsersPage() {
 
   useEffect(() => {
     const handler = (e) => {
-      if (!e.target.closest(".admin-kebab-wrap")) setMenuUser(null);
+      if (
+        !e.target.closest(".admin-kebab-wrap") &&
+        !e.target.closest(".admin-kebab-menu")
+      ) {
+        setMenuUser(null);
+        setMenuPos(null);
+      }
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -361,7 +369,16 @@ export default function AdminUsersPage() {
                         .toUpperCase();
 
                       return (
-                        <tr key={user.id} className="admin-user-row" onClick={() => setSelectedUser(user)}>
+                        <tr
+                          key={user.id}
+                          className={`admin-user-row${isSelf ? " admin-user-row--self" : ""}`}
+                          style={{ cursor: isSelf ? "default" : "pointer" }}
+                          title={isSelf ? "You cannot edit your own permissions." : "Open roles & permissions"}
+                          onClick={() => {
+                            if (isSelf) return;
+                            setSelectedUser(user);
+                          }}
+                        >
                           <td>
                             <div className="admin-user-cell">
                               <div className="admin-avatar">{initials}</div>
@@ -409,40 +426,23 @@ export default function AdminUsersPage() {
                                 className="admin-kebab-btn"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setMenuUser(menuUser?.id === user.id ? null : user);
+                                  if (menuUser?.id === user.id) {
+                                    setMenuUser(null);
+                                    setMenuPos(null);
+                                    return;
+                                  }
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  setMenuUser(user);
+                                  setMenuPos({
+                                    top: rect.bottom + 4,
+                                    right: window.innerWidth - rect.right,
+                                  });
                                 }}
                                 aria-label="Actions"
                               >
                                 <MoreVertical size={16} />
                               </button>
-                              {menuUser?.id === user.id ? (
-                                <div className="admin-kebab-menu" onClick={(e) => e.stopPropagation()}>
-                                  <button
-                                    type="button"
-                                    className={isActive ? "admin-kebab-deactivate" : "admin-kebab-activate"}
-                                    disabled={isSelf || isBusy || loading}
-                                    onClick={() => {
-                                      setMenuUser(null);
-                                      setStatusTarget({ user, nextStatus: isActive ? "inactive" : "active" });
-                                    }}
-                                  >
-                                    <span className="admin-kebab-icon">{isActive ? <UserX size={14} /> : <UserCheck size={14} />}</span>
-                                    <span>{isActive ? "Deactivate" : "Activate"}</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={isSelf || isBusy || loading}
-                                    className="admin-kebab-danger"
-                                    onClick={() => {
-                                      setMenuUser(null);
-                                      setDeleteTarget(user);
-                                    }}
-                                  >
-                                    <span className="admin-kebab-icon"><Trash2 size={14} /></span>
-                                    <span>Delete</span>
-                                  </button>
-                                </div>
-                              ) : null}
+                              {null}
                             </div>
                           </td>
                         </tr>
@@ -487,6 +487,62 @@ export default function AdminUsersPage() {
         onCancel={() => !busy && setStatusTarget(null)}
       />
 
+      {menuUser && menuPos
+        ? createPortal(
+            <div
+              className="admin-kebab-menu"
+              style={{ position: "fixed", top: menuPos.top, right: menuPos.right, zIndex: 2000 }}
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                className={
+                  String(menuUser.status || "active").toLowerCase() === "active"
+                    ? "admin-kebab-deactivate"
+                    : "admin-kebab-activate"
+                }
+                disabled={Number(menuUser.id) === Number(me?.id) || busyId === menuUser.id || loading}
+                onClick={() => {
+                  const isActive = String(menuUser.status || "active").toLowerCase() === "active";
+                  setMenuUser(null);
+                  setMenuPos(null);
+                  setStatusTarget({
+                    user: menuUser,
+                    nextStatus: isActive ? "inactive" : "active",
+                  });
+                }}
+              >
+                <span className="admin-kebab-icon">
+                  {String(menuUser.status || "active").toLowerCase() === "active" ? (
+                    <UserX size={14} />
+                  ) : (
+                    <UserCheck size={14} />
+                  )}
+                </span>
+                <span>
+                  {String(menuUser.status || "active").toLowerCase() === "active"
+                    ? "Deactivate"
+                    : "Activate"}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={Number(menuUser.id) === Number(me?.id) || busyId === menuUser.id || loading}
+                className="admin-kebab-danger"
+                onClick={() => {
+                  setMenuUser(null);
+                  setMenuPos(null);
+                  setDeleteTarget(menuUser);
+                }}
+              >
+                <span className="admin-kebab-icon"><Trash2 size={14} /></span>
+                <span>Delete</span>
+              </button>
+            </div>,
+            document.body,
+          )
+        : null}
 
     </>
   );

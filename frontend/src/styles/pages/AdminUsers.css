@@ -389,8 +389,9 @@
   z-index: 999;
 }
 .admin-permissions-page {
-  max-width: 1240px;
-  margin: 0 auto;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
   padding: 24px;
   min-height: 100vh;
 }
@@ -411,10 +412,10 @@
   left: auto;
   transform: none;
   animation: none;
-  width: min(1200px, 100%);
+  width: 100%;
   height: auto;
   min-height: 80vh;
-  margin: 0 auto;
+  margin: 0;
   border-radius: 12px;
 }
 .admin-drawer {
@@ -480,7 +481,7 @@
 .admin-logout-btn:hover, .admin-refresh-btn:hover { border-color: var(--primary-color, #2563eb); color: var(--primary-color, #2563eb); }
 .admin-refresh-btn:disabled, .admin-delete-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
-.admin-main { max-width: 1200px; margin: 0 auto; padding: 24px; }
+.admin-main { width: 100%; max-width: 100%; margin: 0; padding: 24px; }
 .admin-card {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
@@ -499,7 +500,7 @@
   margin: 16px 20px 0; padding: 10px 12px; border-radius: 8px;
   background: #fee2e2; color: #991b1b; font-size: 0.9rem;
 }
-.admin-table-wrap { overflow-x: auto; }
+.admin-table-wrap { overflow: visible; }
 .admin-table { width: 100%; border-collapse: collapse; }
 .admin-table th, .admin-table td {
   text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border-color, #dbe3ee);
