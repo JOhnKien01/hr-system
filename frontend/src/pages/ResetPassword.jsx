@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Mail, ArrowLeft, Lock, Eye, EyeOff, Check, Circle } from "lucide-react";
+import { Mail, ArrowLeft, Lock, Eye, EyeOff } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 
 import "../styles/pages/ResetPassword.css";
@@ -10,12 +10,9 @@ import { forgotPassword, resetPassword } from "../api/authApi";
 import { createSubmitLock } from "../utils/submitLock";
 import {
   PASSWORD_REQUIREMENTS_MESSAGE,
-  PASSWORD_RULES,
   isPasswordValid,
-  passwordRequirements,
-  passwordStrength,
-  passwordStrengthPercent,
 } from "../utils/passwordRules";
+import PasswordStrengthMeter from "../components/PasswordStrengthMeter";
 
 // ── Page modes ──────────────────────────────────────────────────────────────
 //   ?token=<64 hex chars>            → SET NEW PASSWORD (email link landed here)
@@ -52,9 +49,7 @@ export default function ResetPassword() {
   // Same password policy and live feedback the Register page uses
   // (utils/passwordRules.js), so both screens accept exactly the same
   // passwords and the server's rules are visible while typing.
-  const passwordChecks = passwordRequirements(password);
-  const strength = passwordStrength(password);
-  const strengthPercent = passwordStrengthPercent(password);
+
 
   const navigate = useNavigate();
 
@@ -169,35 +164,7 @@ export default function ResetPassword() {
                   </button>
                 </div>
 
-                {password.length > 0 && (
-                  <div className="reset-password-strength">
-                    <div className="reset-strength-header">
-                      <span>Password Strength</span>
-                      <span className={`reset-strength-text ${strength ? `strength-${strength.toLowerCase()}` : ""}`}>
-                        {strength}
-                      </span>
-                    </div>
-
-                    <div className="reset-strength-bar">
-                      <div
-                        className={`reset-strength-progress ${strength ? `progress-${strength.toLowerCase()}` : ""}`}
-                        style={{ width: `${strengthPercent}%` }}
-                      />
-                    </div>
-
-                    <div className="reset-password-requirements">
-                      {PASSWORD_RULES.map((rule) => (
-                        <div
-                          key={rule.key}
-                          className={`reset-password-requirement ${passwordChecks[rule.key] ? "requirement-valid" : ""}`}
-                        >
-                          {passwordChecks[rule.key] ? <Check size={14} /> : <Circle size={14} />}
-                          <span>{rule.label}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <PasswordStrengthMeter password={password} idPrefix="reset" />
 
                 <div className="reset-input-group floating-input" style={{ marginTop: "14px" }}>
                   <Lock size={16} className="reset-input-icon" />

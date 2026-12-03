@@ -32,8 +32,8 @@ test("step 2 replaces the OTP interface with the password form", () => {
   assert.match(passwordStep, /StepIndicator step=\{2\}/);
   assert.match(passwordStep, /id="changeNewPassword"/);
   assert.match(passwordStep, /id="changeConfirmPassword"/);
-  assert.match(passwordStep, /profile-password-strength/);
-  assert.match(passwordStep, /profile-password-requirements/);
+  assert.match(passwordStep, /PasswordStrengthMeter/);
+  assert.match(passwordStep, /idPrefix="change-pw"/);
   assert.match(passwordStep, /Update Password/);
   assert.match(passwordStep, /onClick=\{handleBackToOtp\}/);
   assert.doesNotMatch(passwordStep, /<OtpBoxes/);

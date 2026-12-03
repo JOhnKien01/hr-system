@@ -20,12 +20,8 @@ import {
   verifyPasswordChangeOtp,
 } from "../api/accountApi";
 import { useAccount } from "../context/account";
-import {
-  isPasswordValid,
-  passwordRequirementChecks,
-  passwordStrength,
-  passwordStrengthPercent,
-} from "../utils/passwordRules";
+import { isPasswordValid } from "../utils/passwordRules";
+import PasswordStrengthMeter from "./PasswordStrengthMeter";
 
 import "../styles/pages/Settings.css";
 
@@ -157,10 +153,7 @@ export default function AccountSecurity() {
   }, [cooldownActive]);
 
   // Same policy as registration and the reset-link page
-  // (utils/passwordRules.js) — this dialog used to carry its own copy.
-  const passwordChecks = passwordRequirementChecks(changePasswordNew);
-  const strength = passwordStrength(changePasswordNew);
-  const strengthPercent = passwordStrengthPercent(changePasswordNew);
+  // Password rules live in utils/passwordRules.js.
 
   const handleChangePasswordField = (field) => (event) => {
     const { value } = event.target;
@@ -584,31 +577,7 @@ export default function AccountSecurity() {
                       {changePasswordErrors.new && (
                         <span className="profile-field-error">{changePasswordErrors.new}</span>
                       )}
-                      <div className="profile-password-strength">
-                        <div className="profile-strength-header">
-                          <span>Password Strength</span>
-                          <span className={`profile-strength-text${strength ? ` strength-${strength.toLowerCase()}` : ""}`}>
-                            {strength}
-                          </span>
-                        </div>
-                        <div className="profile-strength-bar">
-                          <div
-                            className={`profile-strength-progress${strength ? ` progress-${strength.toLowerCase()}` : ""}`}
-                            style={{ width: `${strengthPercent}%` }}
-                          />
-                        </div>
-                        <div className="profile-password-requirements">
-                          {passwordChecks.map((rule) => (
-                            <span
-                              key={rule.key}
-                              className={`profile-password-requirement${rule.met ? " requirement-valid" : ""}`}
-                            >
-                              {rule.met ? <Check size={14} /> : <Circle size={14} />}
-                              {rule.label}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
+                      <PasswordStrengthMeter password={changePasswordNew} idPrefix="change-pw" />
                     </div>
 
                     <div className="profile-form-group">
