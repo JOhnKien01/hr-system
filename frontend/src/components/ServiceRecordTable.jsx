@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, Flag, Ellipsis, Lock, Pencil, ScrollText, ShieldOff, Trash2, TrendingUp, X } from "lucide-react";
 import "../styles/components/ServiceRecordTable.css";
 import "../styles/pages/Employees.css";
@@ -214,7 +215,11 @@ export default function ServiceRecordTable({
     const menu = contextMenuRef.current;
     const { innerWidth, innerHeight } = window;
     const rect = menu.getBoundingClientRect();
-    if (rect.left < 8) {
+    if (contextMenu.x != null) {
+      if (rect.right > innerWidth - 8) {
+        setContextMenu((previous) => ({ ...previous, x: Math.max(8, innerWidth - rect.width - 8) }));
+      }
+    } else if (rect.left < 8) {
       setContextMenu((previous) => ({ ...previous, right: innerWidth - rect.width - 8 }));
     }
     if (contextMenu.y + rect.height > innerHeight) {
@@ -1180,13 +1185,15 @@ export default function ServiceRecordTable({
           />
         )}
 
-        {contextMenu && (
+        {contextMenu && createPortal(
           <div
             ref={contextMenuRef}
             className="employee-context-menu"
             style={{
               position: "fixed",
-              left: contextMenu.x,
+              ...(contextMenu.x != null
+                ? { left: contextMenu.x }
+                : { right: contextMenu.right }),
               top: contextMenu.y,
             }}
             onClick={(event) => event.stopPropagation()}
@@ -1294,7 +1301,8 @@ export default function ServiceRecordTable({
                 </button>
               </>
             )}
-          </div>
+          </div>,
+          document.body
         )}
       </div>
 
