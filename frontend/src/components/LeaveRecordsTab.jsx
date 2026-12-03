@@ -209,6 +209,7 @@ export default function LeaveRecordsTab({
               summary={summary}
               newRowRequest={newRowRequest}
               defaultPeriod={defaultPeriod}
+              periodYears={years}
               onCreate={handleCreate}
               onRowAction={handleRowAction}
               onSaveEdit={handleSaveEdit}
