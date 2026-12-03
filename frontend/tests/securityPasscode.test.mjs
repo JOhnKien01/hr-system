@@ -67,11 +67,11 @@ test("the checklist mirrors the validator", () => {
       .map((item) => item.label);
 
   assert.deepEqual(metLabels("Hris20261"), [
-    "At least 8 characters",
-    "No more than 32 characters",
-    "Letters and numbers only",
-    "At least one letter and one number",
-    "Not sequential or a common word",
+    "8+ Chars",
+    "≤32 Chars",
+    "A-Z 0-9",
+    "Letter+Number",
+    "No sequence",
   ]);
   assert.deepEqual(metLabels(""), []);
 });

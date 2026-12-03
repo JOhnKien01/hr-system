@@ -44,7 +44,7 @@ test("the settings page has one passcode action and no independent lock-type con
   assert.doesNotMatch(page, /name="passcode-type"/);
   assert.doesNotMatch(page, /passcodeTypeDraft|handleSavePasscodeType|savePasscodeType/);
   assert.match(page, /Active lock type/);
-  assert.match(page, /Change Passcode/);
+  assert.match(page, /Change Application Lock Passcode/);
   assert.match(page, /<ChangePasscodeModal/);
 });
 
@@ -105,7 +105,7 @@ test("the current field uses the saved type while new and confirm use the chosen
 test("saving persists type and hash together, then shows a success confirmation", () => {
   assert.match(modal, /changePasscode\(currentPasscode, next, selectedType\)/);
   assert.match(modal, /setStep\("success"\)/);
-  assert.match(stepBlock("success"), /Passcode changed/);
+  assert.match(stepBlock("success"), /Application lock passcode changed/);
   assert.match(stepBlock("success"), /is active\./);
   assert.doesNotMatch(modal, /savePasscodeType|setPasscodeTypeLocal/);
   assert.doesNotMatch(page, /savePasscodeType|setPasscodeTypeLocal/);
