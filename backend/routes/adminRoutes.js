@@ -194,6 +194,10 @@ router.put('/users/:id/permissions', async (req, res, next) => {
     }
     const role = existing[0].role;
 
+    if (userId === req.user?.id) {
+      return res.status(400).json({ error: 'You cannot edit your own permissions.' });
+    }
+
     // Validate and normalize the incoming payload against the known module/action set.
     const normalized = [];
     for (const [module, actions] of Object.entries(incoming)) {
@@ -255,6 +259,9 @@ router.post('/users/:id/permissions/reset', async (req, res, next) => {
     );
     if (existing.length === 0) {
       return res.status(404).json({ error: 'User not found.' });
+    }
+    if (userId === req.user?.id) {
+      return res.status(400).json({ error: 'You cannot reset your own permissions.' });
     }
     await pool.execute('DELETE FROM user_permissions WHERE user_id = ?', [userId]);
     const overrides = [];
