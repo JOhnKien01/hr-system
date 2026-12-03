@@ -295,7 +295,7 @@ async function registerForAddress({ normalizedEmail, name, password, firstName =
         status: 503,
         body: {
           message: retried.reason === 'auth_failed'
-            ? 'Your registration is still pending and your password was updated, but the email service could not authenticate. Contact IT support, then try again.'
+            ? 'Your registration is still pending and your password was updated, but the email service could not authenticate. Contact an administrator, then try again.'
             : 'Your registration is still pending and your password was updated, but the verification code could not be sent. Use the resend option on the verification screen.',
           emailSent: false,
           pending: true,
@@ -375,7 +375,7 @@ async function registerForAddress({ normalizedEmail, name, password, firstName =
     status: 503,
     body: {
       message: mailed.reason === 'auth_failed'
-        ? 'Account created, but the email service could not authenticate. Contact IT support to fix the mail configuration, then resend the code.'
+        ? 'Account created, but the email service could not authenticate. Contact an administrator to fix the mail configuration, then resend the code.'
         : 'Account created, but the email service could not send the verification code right now. Use the resend option on the verification screen.',
       emailSent: false,
       pending: true,
@@ -569,7 +569,7 @@ router.post('/resend-verification', resendLimiter, async (req, res, next) => {
           status: 503,
           body: {
             message: mailed.reason === 'auth_failed'
-              ? 'The email service could not authenticate. Contact IT support to fix the mail configuration, then try again.'
+              ? 'The email service could not authenticate. Contact an administrator to fix the mail configuration, then try again.'
               : 'Could not send the verification code right now. Try again in a moment.',
             emailSent: false,
           },
@@ -837,11 +837,12 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 
     if (user.status !== 'active') {
       return res.status(403).json({
-        error: 'This account has been deactivated. Contact IT support.',
+        error: 'This account has been deactivated. Contact an administrator.',
         code: 'ACCOUNT_DISABLED',
       });
     }
 
+    await pool.execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [user.id]);
     await establishSession(req, res, user);
 
     // Remember me decides the cookie LIFETIME only (never what the session
@@ -901,7 +902,9 @@ router.get('/me', async (req, res) => {
     return res.status(401).json({ error: 'Not signed in.' });
   }
   const linkedProviders = await getLinkedProvidersForUser(req.user.id);
-  return res.json(sanitizeUser({ ...req.user, linkedProviders }));
+  const { loadEffectivePermissions } = require('../middleware/permissions');
+  const permissions = await loadEffectivePermissions(req.user);
+  return res.json(sanitizeUser({ ...req.user, linkedProviders, permissions }));
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1217,6 +1220,7 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
 
     if (!user || user.status !== 'active') return redirectFail('account_disabled');
 
+    await pool.execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [user.id]);
     await establishSession(req, res, user);
     await logSystemEvent({
       action: 'user logged in',

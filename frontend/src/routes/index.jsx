@@ -24,6 +24,7 @@ import BackupRecoveryPage from "../pages/BackupRecoveryPage";
 import ContactItSupport from "../pages/ContactItSupport";
 import NotFound from "../pages/NotFound";
 import AdminUsersPage from "../pages/AdminUsersPage";
+import UserPermissionsPage from "../pages/UserPermissionsPage";
 import ContractOfService from "../pages/ContractofService";
 import ContractServiceProfile from "../pages/ContractServiceProfile";
 import ArchivePage from "../pages/Archive";
@@ -87,6 +88,22 @@ export const router = createBrowserRouter([
       {
         path: "/admin",
         element: <AdminUsersPage />,
+      },
+    ],
+  },
+
+  // ADMIN ROUTE — permissions page with main layout/nav.
+  {
+    element: <AdminRoute />,
+    children: [
+      {
+        element: <MainLayout />,
+        children: [
+          {
+            path: "/admin/users/:id/permissions",
+            element: <UserPermissionsPage />,
+          },
+        ],
       },
     ],
   },

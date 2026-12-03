@@ -19,6 +19,62 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-03 — Google Drive-style role and permission system
+
+- **Module:** backend — `utils/permissions.js`, `middleware/permissions.js`, `routes/adminRoutes.js`, `migrations/migrate_user_roles.js`; frontend — `components/UserPermissionsDrawer.jsx`, `api/adminApi.js`, `styles/pages/AdminUsers.css`.
+- **Summary:** Replaced granular-only toggles with Google Drive-style access levels (Viewer, Contributor, Editor, Full Control, Custom) per module, role defaults (Administrator, HR Officer, Staff, legacy User), individual overrides with Reset to Role Defaults, role change support, audit logging, and expanded module/action coverage (archive). Admin drawer now shows per-module access-level selectors with optional custom toggles and view-dependency rules.
+- **Database changes:** `users.role` enum extended with `hr_officer` and `staff`. **Breaking changes:** none (defaults preserve existing access).
+- **Checks:** backend syntax checks; frontend build pass.
+
+## 2026-12-03 — Add granular user permissions system
+
+- **Module:** backend/frontend — permission toggles, DB `user_permissions`, `last_login_at`, enforcement middleware.
+- **Summary:** Added per-user module/action permission overrides with role defaults, admin UI toggle switches with staged save/cancel and dependency rules, backend persistence/enforcement on employee and plantilla routes, and `last_login_at` tracking.
+- **Database changes:** new `user_permissions` table; `users.last_login_at` column. **Breaking changes:** none (defaults preserve existing access).
+- **Checks:** backend syntax checks; `serviceRecordPasscodeGuard` test pass; frontend build pass.
+
+## 2026-12-03 — Restyle Admin users page with app tokens and account stats
+
+- **Module:** frontend — `pages/AdminUsersPage.jsx`, `styles/pages/AdminUsers.css`.
+- **Summary:** Updated the admin page to use the app's theme tokens (transparent page background, themed header/card/table, sticky table header) and added an account summary row (total, active, inactive, admins) while keeping the search/filter/sort and status actions.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `cd frontend && npm run build` (pass, pre-existing chunk-size warning).
+
+## 2026-12-03 — Replace IT support wording with administrator wording
+
+- **Module:** backend — `middleware/auth.js`; frontend — `pages/LoginPage.jsx`, `pages/ResetPassword.jsx`, `pages/ContactItSupport.jsx`.
+- **Summary:** Replaced user-facing "Contact IT support" / "IT support team" messages with administrator wording, since account management is handled by admins rather than a separate support team.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `cd backend && node -e "require('./middleware/auth'); console.log('ok')"`; `cd frontend && npm run build` (pass, pre-existing chunk-size warning).
+
+## 2026-12-03 — Remove DOTR logo badge from login status notice
+
+- **Module:** frontend — `components/AccountStatusNotice.jsx`.
+- **Summary:** Removed the decorative DOTr logo badge from the login status notice so the message box relies on the semantic status icon instead.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `cd frontend && npm run build` (pass, pre-existing chunk-size warning); `node --test tests/loginPasswordFeedback.test.mjs` (8/8 pass).
+
+## 2026-12-03 — Move login notice dismiss control to the top-right corner
+
+- **Module:** frontend — `components/AccountStatusNotice.jsx`, `styles/components/AccountStatusNotice.css`.
+- **Summary:** The dismiss (×) control now sits in the notice header at the top-right instead of the bottom action row, and the action row only renders when actions exist. Cleaned up the duplicate hover rule.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `cd frontend && npm run build` (pass, pre-existing chunk-size warning); `node --test tests/loginPasswordFeedback.test.mjs` (8/8 pass).
+
+## 2026-12-03 — Unify login validation and Google fallback messages
+
+- **Module:** frontend — `pages/LoginPage.jsx`.
+- **Summary:** Replaced the plain Google-unavailable subtitle with the same `AccountStatusNotice` used for other login outcomes, and aligned the Google-unavailable callback, button-click fallback, and tooltip wording. Added an alert role to the backend-down notice. Field-level email/password validation behavior is unchanged.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `cd frontend && npm run build` (pass, pre-existing chunk-size warning); `node --test tests/loginPasswordFeedback.test.mjs` (8/8 pass).
+
+## 2026-12-03 — Add search, filters, sorting and activate/deactivate to Admin users page
+
+- **Module:** backend — `routes/adminRoutes.js`; frontend — `pages/AdminUsersPage.jsx`, `styles/pages/AdminUsers.css`, `api/adminApi.js`.
+- **Summary:** Admin user management now supports client-side search, role/status filters, sorting, and activating/deactivating accounts. Deactivation revokes the user's sessions and requires confirmation; the last active admin cannot be deactivated. The table keeps its plain style and now shows filtered counts and per-row status actions.
+- **Database changes:** none (uses existing `users.status`). **Breaking changes:** none.
+- **Checks:** `cd frontend && npm run build` (pass, pre-existing chunk-size warning); `node -e "require('./routes/adminRoutes'); console.log('ok')"` (pass); targeted frontend ESLint has no errors in `AdminUsersPage.jsx`.
+
 ## 2026-12-02 — Standardize account-password validation UI
 
 - **Module:** frontend — `utils/passwordRules.js` (canonical, unchanged policy), `utils/passwordValidation.js` (new re-export + confirm helpers), `components/PasswordStrengthMeter.jsx` + `PasswordRequirements.jsx`/`PasswordStrengthIndicator.jsx` aliases + `styles/components/PasswordStrengthMeter.css` (new shared strength/checklist UI), `pages/Register.jsx`, `pages/ResetPassword.jsx`, `components/AccountSecurity.jsx` (migrated to shared meter), `pages/LoginPage.jsx` (password toggle button/a11y), `pages/ProfileSetting.jsx` (unlink-Google password visibility toggle); docs — `docs/FRONTEND_GUIDE.md`, `docs/CHANGELOG.md`; test — `frontend/tests/accountPasswordOtp.test.mjs` updated for shared component.

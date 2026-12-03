@@ -64,6 +64,8 @@ const recordWritePasscodeLimiter = rateLimit({
 // service records), so the whole router requires a signed-in session — the
 // httpOnly cookie issued by POST /api/auth/login.
 router.use(requireSession);
+const { enforceEmployeePermissions } = require('../middleware/permissions');
+router.use(enforceEmployeePermissions);
 
 router.get('/employees/dropdowns', employeeController.getDropdownOptions);
 router.get('/employees/dashboard-stats', employeeController.getDashboardStats);

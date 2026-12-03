@@ -38,7 +38,7 @@ export default function ContactItSupport() {
   return (
     <>
     <Helmet>
-        <title> Contact IT Support | DOTr- Department of Transportation</title>
+        <title> Contact Administrator | DOTr- Department of Transportation</title>
     </Helmet>
 
     <main className="support-page">
@@ -59,11 +59,11 @@ export default function ContactItSupport() {
               className="support-logo"
             />
 
-            <h1>Contact IT Support</h1>
+            <h1>Contact Administrator</h1>
 
             <p>
               Need help with the DOTr Human Resource Information System?
-              Send us your concern and our IT support team will assist you.
+              Send us your concern and an administrator will assist you.
             </p>
 
           </div>
@@ -85,7 +85,7 @@ export default function ContactItSupport() {
 
               <p>
                 Your concern has been submitted successfully.
-                Our IT support team will review your request and
+                An administrator will review your request and
                 contact you through your provided email address.
               </p>
 
@@ -261,7 +261,7 @@ export default function ContactItSupport() {
 
               <p>
                 For urgent system concerns, you may also contact
-                the IT Support Team through your official support
+                an administrator through your official support
                 channel.
               </p>
 
