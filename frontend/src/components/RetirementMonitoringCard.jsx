@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Clock, SearchX } from "lucide-react";
+import { SearchX } from "lucide-react";
 
 import EmptyState from "./EmptyState";
 import SearchBar from "./SearchBar";
@@ -114,7 +114,6 @@ export default function RetirementMonitoringCard({ employees, onViewChange }) {
     <div className="dashboard-card retirement-card">
       <div className="card-header">
         <div className="retirement-title">
-          <Clock size={18} strokeWidth={2} aria-hidden="true" />
           <h3>Retirement Monitoring</h3>
         </div>
         <span>
