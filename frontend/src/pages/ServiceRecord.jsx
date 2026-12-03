@@ -202,7 +202,6 @@ export default function ServiceRecord({
           <div className="service-record-header">
             <div className="service-record-heading">
               <h3>Service Record</h3>
-              <p>Appointments, promotions, salary and station changes in one audited history.</p>
             </div>
             {!readOnly && (
               <span
