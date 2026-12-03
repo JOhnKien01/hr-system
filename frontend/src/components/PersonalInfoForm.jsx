@@ -12,10 +12,10 @@ import { formatTinInput, TIN_MAX_DIGITS } from "../utils/tin";
 import { formatMobileSubscriber, mobileDigits } from "../utils/validation";
 import { upperOptions, upperTextValue } from "../utils/nameFormat";
 import {
-  maidenHintStyle,
+  hasMaidenNameValue,
+  hasSuffixValue,
   maidenToggleStyle,
   showMaidenName,
-  showMaidenNameHint,
   SUFFIX_MAX,
 } from "../utils/personnelName";
 import "../styles/components/PersonalInfoForm.css";
@@ -35,7 +35,7 @@ const FIELD_META = {
   first_name: { label: "First Name", control: "text" },
   middle_name: { label: "Middle Name", control: "text" },
   last_name: { label: "Last Name", control: "text" },
-  suffix_name: { label: "Suffix (Optional)", control: "text", maxLength: SUFFIX_MAX },
+  suffix_name: { label: "Suffix", control: "text", maxLength: SUFFIX_MAX },
   sex: { label: "Sex", control: "sex" },
   date_of_birth: { label: "Date of Birth", control: "date" },
   birthplace: { label: "Birthplace", control: "text" },
@@ -204,75 +204,90 @@ const MAIDEN_FIELDS = new Set([
   "maiden_last_name",
 ]);
 
+const SUFFIX_FIELDS = new Set(["suffix_name"]);
+const PRIMARY_NAME_FIELDS = new Set(["last_name", "first_name", "middle_name"]);
+
 export default function PersonalInfoForm({
   values,
   onChange,
   errors = {},
   fields = [],
 }) {
-  // Maiden fields are offered for any female, kept collapsed until the user
-  // opts in, and preserved (never cleared here) if Sex is changed away from
-  // Female. `maidenField` is the first maiden field in this page's order, so
-  // the disclosure renders directly under the primary name fields.
-  const maidenField = fields.find((field) => MAIDEN_FIELDS.has(field));
-  const maidenAvailable = Boolean(maidenField) && showMaidenName(values);
-  const [maidenExpanded, setMaidenExpanded] = useState(() =>
-    Boolean(
-      values?.maiden_first_name ||
-        values?.maiden_middle_name ||
-        values?.maiden_last_name,
-    ),
+  const hasSuffix = fields.some((field) => SUFFIX_FIELDS.has(field));
+  const maidenFields = fields.filter((field) => MAIDEN_FIELDS.has(field));
+  const hasMaiden = maidenFields.length > 0;
+  const maidenAvailable = hasMaiden && showMaidenName(values);
+
+  const [suffixExpanded, setSuffixExpanded] = useState(() => hasSuffixValue(values));
+  const [maidenExpanded, setMaidenExpanded] = useState(
+    () => showMaidenName(values) && hasMaidenNameValue(values),
   );
+
+  const lastPrimaryNameIndex = fields.reduce(
+    (last, field, index) => (PRIMARY_NAME_FIELDS.has(field) ? index : last),
+    -1,
+  );
+
+  const renderField = (field) => {
+    const meta = FIELD_META[field];
+    if (!meta) return null;
+    const value = values?.[field] ?? "";
+    const error = errors[field];
+    return (
+      <PersonalField key={field} label={meta.label} error={error}>
+        <FieldControl
+          field={field}
+          meta={meta}
+          value={value}
+          error={error}
+          onChange={onChange}
+        />
+      </PersonalField>
+    );
+  };
+
+  const optionalControls =
+    (hasSuffix || hasMaiden) && lastPrimaryNameIndex >= 0 ? (
+      <div key="optional-name-controls" className="personal-info-optional-controls">
+        {hasSuffix && (
+          <button
+            type="button"
+            style={maidenToggleStyle}
+            aria-expanded={suffixExpanded}
+            onClick={() => setSuffixExpanded((previous) => !previous)}
+          >
+            {suffixExpanded ? "− Hide suffix" : "+ Add suffix (optional)"}
+          </button>
+        )}
+        {maidenAvailable && (
+          <button
+            type="button"
+            style={maidenToggleStyle}
+            aria-expanded={maidenExpanded}
+            onClick={() => setMaidenExpanded((previous) => !previous)}
+          >
+            {maidenExpanded ? "− Hide maiden name" : "+ Add maiden name (optional)"}
+          </button>
+        )}
+      </div>
+    ) : null;
 
   return (
     <div className="personal-info-edit">
-      {fields.map((field) => {
+      {fields.map((field, index) => {
         const meta = FIELD_META[field];
         if (!meta) return null;
+        if (SUFFIX_FIELDS.has(field) || MAIDEN_FIELDS.has(field)) return null;
 
-        const isMaiden = MAIDEN_FIELDS.has(field);
-        if (isMaiden && !maidenAvailable) return null;
-
-        // Rendered once, immediately before the first maiden field.
-        const disclosure =
-          isMaiden && field === maidenField ? (
-            <div key="maiden-disclosure" className="personal-info-maiden-disclosure">
-              <button
-                type="button"
-                style={maidenToggleStyle}
-                aria-expanded={maidenExpanded}
-                onClick={() => setMaidenExpanded((previous) => !previous)}
-              >
-                {maidenExpanded
-                  ? "− Hide maiden name (optional)"
-                  : "+ Add maiden name (optional)"}
-              </button>
-
-              {!maidenExpanded && showMaidenNameHint(values) && (
-                <p style={maidenHintStyle}>
-                  Married? You may enter the maiden name if applicable.
-                </p>
-              )}
-            </div>
-          ) : null;
-
-        if (isMaiden && !maidenExpanded) return disclosure;
-
-        const value = values?.[field] ?? "";
-        const error = errors[field];
+        const rendered = renderField(field);
+        if (index !== lastPrimaryNameIndex) return rendered;
 
         return (
-          <Fragment key={field}>
-            {disclosure}
-            <PersonalField label={meta.label} error={error}>
-              <FieldControl
-                field={field}
-                meta={meta}
-                value={value}
-                error={error}
-                onChange={onChange}
-              />
-            </PersonalField>
+          <Fragment key={`${field}-with-optional`}>
+            {rendered}
+            {optionalControls}
+            {hasSuffix && suffixExpanded && renderField("suffix_name")}
+            {maidenAvailable && maidenExpanded && maidenFields.map(renderField)}
           </Fragment>
         );
       })}

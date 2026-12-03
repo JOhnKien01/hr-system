@@ -1506,15 +1506,7 @@ export default function ContractServiceProfile() {
                     {fullName || <NotSpecified />}
                   </EditableRow>
 
-                  {/* Offered for any female; the row still shows the married-wife
-                      prompt, and appears for any female with a stored maiden
-                      name. Hiding the row never deletes the stored value. */}
-                  {employee.sex === "Female" &&
-                    (employee.civil_status === "Married" ||
-                      employee.maiden_name ||
-                      employee.maiden_first_name ||
-                      employee.maiden_middle_name ||
-                      employee.maiden_last_name) && (
+                  {employee.sex === "Female" && employee.civil_status === "Married" && (
                     <EditableRow readOnly label="Maiden Name">
                       {displayValue("maiden_name")}
                     </EditableRow>
