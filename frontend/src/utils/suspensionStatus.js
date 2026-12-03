@@ -70,15 +70,34 @@ export function getSuspensionStatus(row, todayKey = philippineToday()) {
   return SUSPENSION_STATUS.SERVED;
 }
 
-// Same inclusive day count and wording the backend writes to the mirror's
-// W/O Pay column, so a suspension row cannot disagree with its service record.
+export function isActiveSuspension(row, todayKey = philippineToday()) {
+  return getSuspensionStatus(row, todayKey) === SUSPENSION_STATUS.ACTIVE;
+}
+
+// Suspension duration: complete calendar months from start to end, plus the
+// remaining elapsed days after the last full month. Month arithmetic uses UTC
+// date parts so Philippine date strings ("YYYY-MM-DD") never shift.
 export function formatSuspensionDuration(start, end) {
   if (!start || !end) return "";
   const [sy, sm, sd] = String(start).slice(0, 10).split("-").map(Number);
   const [ey, em, ed] = String(end).slice(0, 10).split("-").map(Number);
   if (![sy, sm, sd, ey, em, ed].every(Number.isFinite)) return "";
-  const days = Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86400000) + 1;
-  return days > 0 ? `${days} day${days === 1 ? "" : "s"}` : "";
+  const startUtc = Date.UTC(sy, sm - 1, sd);
+  const endUtc = Date.UTC(ey, em - 1, ed);
+  if (endUtc < startUtc) return "";
+
+  let months = (ey * 12 + em) - (sy * 12 + sm);
+  const anchor = new Date(startUtc);
+  anchor.setUTCMonth(anchor.getUTCMonth() + months);
+  if (anchor.getTime() > endUtc) {
+    months -= 1;
+    anchor.setUTCMonth(anchor.getUTCMonth() + months);
+  }
+  const days = Math.round((endUtc - anchor.getTime()) / 86400000);
+  const parts = [];
+  if (months > 0) parts.push(`${months} month${months === 1 ? "" : "s"}`);
+  if (days > 0) parts.push(`${days} day${days === 1 ? "" : "s"}`);
+  return parts.length ? parts.join(" and ") : "0 days";
 }
 
 // CSS modifier suffix, e.g. "No Record" -> "no-record".

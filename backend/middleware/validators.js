@@ -751,6 +751,18 @@ const leaveAmountRule = (field, label) =>
     .custom((value) => value === '' || Number.isFinite(Number(value)))
     .withMessage(`${label} must be a valid number`);
 
+// ABS UND W/O PAY is descriptive text: a number, letters or both are allowed,
+// so it is not validated as an amount.
+const leaveRemarksRule = (field, label) =>
+  body(field)
+    .optional({ values: 'null' })
+    .custom(
+      (value) =>
+        (typeof value === 'string' || typeof value === 'number') &&
+        String(value).trim().length <= 120
+    )
+    .withMessage(`${label} must be text of 120 characters or fewer`);
+
 exports.leaveYearQueryRules = [
   query('year')
     .optional({ values: 'falsy' })
@@ -787,24 +799,34 @@ exports.createLeaveEntryRules = [
     .isIn(LEAVE_TYPE_OPTIONS).withMessage('Select a valid leave type (VL or SL)'),
   leaveAmountRule('lines.*.earned', 'Earned credits'),
   leaveAmountRule('lines.*.absenceWithPay', 'Absence with pay'),
-  leaveAmountRule('lines.*.absenceWithoutPay', 'Absence without pay'),
+  leaveRemarksRule('lines.*.absenceWithoutPay', 'Absence without pay'),
   leaveAmountRule('vlFlDays', 'VL/FL days'),
   leaveAmountRule('slDays', 'SL days'),
   leaveAmountRule('splDays', 'SPL days'),
   leaveAmountRule('wlDays', 'WL days'),
-  leaveAmountRule('othersDays', 'Others days'),
+  leaveRemarksRule('othersDays', 'Others'),
   body()
     .custom((value) =>
       (Array.isArray(value.lines) && value.lines.length > 0) || Boolean(value.leaveType)
     )
     .withMessage('Select a leave type or add a leave line'),
+  // A row may be filed by reporting period alone; the Date & Action date is
+  // optional and is never pre-filled by the server.
   body('effectiveDate')
+    .optional({ values: 'falsy' })
     .trim()
-    .notEmpty().withMessage('Effective date is required').bail()
     .custom(isValidDateString).withMessage('Enter a valid effective date'),
+  body('period')
+    .optional({ values: 'falsy' })
+    .trim()
+    .matches(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .withMessage('Period must be in YYYY-MM format'),
+  body()
+    .custom((value) => Boolean(value.effectiveDate) || Boolean(value.period))
+    .withMessage('Select a reporting period or enter an effective date'),
   leaveAmountRule('earned', 'Adjustment amount'),
   leaveAmountRule('absenceWithPay', 'Absence with pay'),
-  leaveAmountRule('absenceWithoutPay', 'Absence without pay'),
+  leaveRemarksRule('absenceWithoutPay', 'Absence without pay'),
   body('particulars')
     .optional({ values: 'falsy' })
     .trim()
@@ -832,18 +854,23 @@ exports.editLeaveEntryRules = [
   body('ledgerId')
     .optional({ values: 'falsy' })
     .isInt({ min: 1 }).withMessage('Invalid leave ledger line id'),
+  body('period')
+    .optional({ values: 'falsy' })
+    .trim()
+    .matches(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .withMessage('Period must be in YYYY-MM format'),
   body('effectiveDate')
     .optional({ values: 'falsy' })
     .trim()
     .custom(isValidDateString).withMessage('Enter a valid date taken'),
   leaveAmountRule('earned', 'Earned credits'),
   leaveAmountRule('absenceWithPay', 'Absence with pay'),
-  leaveAmountRule('absenceWithoutPay', 'Absence without pay'),
+  leaveRemarksRule('absenceWithoutPay', 'Absence without pay'),
   leaveAmountRule('vlFlDays', 'VL/FL days'),
   leaveAmountRule('slDays', 'SL days'),
   leaveAmountRule('splDays', 'SPL days'),
   leaveAmountRule('wlDays', 'WL days'),
-  leaveAmountRule('othersDays', 'Others days'),
+  leaveRemarksRule('othersDays', 'Others'),
   body('particulars')
     .optional({ values: 'falsy' })
     .trim()

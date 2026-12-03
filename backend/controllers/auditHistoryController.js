@@ -10,6 +10,7 @@ const {
   removeStoredFile,
   removeStoredFileStrict,
 } = require('../utils/recordFileStore');
+const { rejectActiveSuspension } = require('../utils/suspensionGuard');
 
 const log = createLogger('audit-history');
 
@@ -283,6 +284,8 @@ exports.createCertificate = async (req, res) => {
   let recordCreated = false;
 
   try {
+    if (await rejectActiveSuspension(res, employeeId)) return;
+
     const existing = await certificateByRequestKey(requestKey, employeeId);
     if (existing) {
       return res.json({ certificate: mapCertificate(existing), duplicate: true });

@@ -150,7 +150,10 @@ function call(controller, { params, query = {}, body = {}, user = { first_name: 
       assert.strictEqual(res.body.summary.sl, 15);
     });
 
-    await test('allows a negative balance and keeps it out of the other leave type', async () => {
+    await test('rejects a deduction above the available balance and saves nothing', async () => {
+      const before = await call(leaveController.getEmployeeLeaveBalance, {
+        params: { id: String(ids.A) },
+      });
       const res = await call(leaveController.createLeaveLedgerEntry, {
         params: { id: String(ids.A) },
         body: {
@@ -163,8 +166,158 @@ function call(controller, { params, query = {}, body = {}, user = { first_name: 
           referenceNumber: 'APP-2025-002',
         },
       });
+      assert.strictEqual(res.statusCode, 400, JSON.stringify(res.body));
+      assert.match(
+        res.body.error,
+        /Insufficient Sick Leave balance\. Available credits: 28\.750 days\./
+      );
+
+      // Neither balance moved and no row was written.
+      const after = await call(leaveController.getEmployeeLeaveBalance, {
+        params: { id: String(ids.A) },
+      });
+      assert.strictEqual(after.body.vl, before.body.vl);
+      assert.strictEqual(after.body.sl, before.body.sl);
+      const [rejected] = await pool.query(
+        `SELECT COUNT(*) AS cnt
+           FROM employee_leave_ledger l
+           JOIN employee_leave_accounts ela ON ela.leave_account_id = l.leave_account_id
+          WHERE ela.personnel_id = ? AND l.particulars = 'Sick leave'`,
+        [ids.A]
+      );
+      assert.strictEqual(rejected[0].cnt, 0);
+    });
+
+    await test('rejects a Vacation Leave deduction above the VL balance', async () => {
+      const before = await call(leaveController.getEmployeeLeaveBalance, {
+        params: { id: String(ids.A) },
+      });
+      const res = await call(leaveController.createLeaveLedgerEntry, {
+        params: { id: String(ids.A) },
+        body: {
+          leaveType: 'VL',
+          transactionType: 'LEAVE_DEDUCTION',
+          effectiveDate: '2025-03-21',
+          absenceWithPay: 100,
+          absenceWithoutPay: '',
+          particulars: 'Vacation leave over balance',
+        },
+      });
+      assert.strictEqual(res.statusCode, 400, JSON.stringify(res.body));
+      assert.match(res.body.error, /Insufficient Vacation Leave balance/);
+      const after = await call(leaveController.getEmployeeLeaveBalance, {
+        params: { id: String(ids.A) },
+      });
+      assert.strictEqual(after.body.vl, before.body.vl);
+      assert.strictEqual(after.body.sl, before.body.sl);
+    });
+
+    await test('stores ABS UND W/O PAY as text without touching either balance', async () => {
+      const before = await call(leaveController.getEmployeeLeaveBalance, {
+        params: { id: String(ids.A) },
+      });
+      const res = await call(leaveController.createLeaveLedgerEntry, {
+        params: { id: String(ids.A) },
+        body: {
+          effectiveDate: '2025-04-15',
+          period: '2025-04',
+          particulars: 'Leave without pay remark',
+          referenceNumber: 'LWOP-001',
+          lines: [
+            {
+              leaveType: 'VL',
+              earned: 0,
+              absenceWithPay: 0,
+              absenceWithoutPay: 'LWOP 1 day',
+              transactionType: 'LEAVE_DEDUCTION',
+            },
+            {
+              leaveType: 'SL',
+              earned: 0,
+              absenceWithPay: 0,
+              absenceWithoutPay: 'N/A',
+              transactionType: 'LEAVE_DEDUCTION',
+            },
+          ],
+        },
+      });
       assert.strictEqual(res.statusCode, 201, JSON.stringify(res.body));
-      assert.strictEqual(res.body.balance, -1.25);
+      assert.strictEqual(res.body.balances.vl, before.body.vl);
+      assert.strictEqual(res.body.balances.sl, before.body.sl);
+
+      const ledger = await call(leaveController.getEmployeeLeaveLedger, {
+        params: { id: String(ids.A) },
+        query: { year: '2025' },
+      });
+      const row = ledger.body.records.find(
+        (record) => record.particulars === 'Leave without pay remark'
+      );
+      assert.ok(row, 'the text entry must appear in the ledger');
+      assert.strictEqual(row.vlAbsWithoutPay, 'LWOP 1 day');
+      assert.strictEqual(row.slAbsWithoutPay, 'N/A');
+    });
+
+    await test('saves a period-only entry with a blank Date & Action', async () => {
+      const res = await call(leaveController.createLeaveLedgerEntry, {
+        params: { id: String(ids.B) },
+        body: {
+          effectiveDate: null,
+          period: '2025-08',
+          particulars: 'Period only entry',
+          referenceNumber: '',
+          reason: 'Monthly credit with no date',
+          lines: [{ leaveType: 'SL', earned: 1.25, absenceWithPay: 0, absenceWithoutPay: null }],
+        },
+      });
+      assert.strictEqual(res.statusCode, 201, JSON.stringify(res.body));
+
+      const ledger = await call(leaveController.getEmployeeLeaveLedger, {
+        params: { id: String(ids.B) },
+        query: { year: '2025' },
+      });
+      const record = ledger.body.records.find(
+        (entry) => entry.particulars === 'Period only entry'
+      );
+      assert.ok(record, 'the period-only entry must appear in the ledger');
+      assert.strictEqual(record.period, '2025-08');
+      assert.strictEqual(record.dateTaken, null);
+      assert.strictEqual(record.effectiveDate, null);
+      assert.strictEqual(record.slAbsWithoutPay, null);
+    });
+
+    await test('keeps the Others PARTICULARS cell as typed text', async () => {
+      const before = await call(leaveController.getEmployeeLeaveBalance, {
+        params: { id: String(ids.B) },
+      });
+      const res = await call(leaveController.createLeaveLedgerEntry, {
+        params: { id: String(ids.B) },
+        body: {
+          effectiveDate: '2025-07-20',
+          period: '2025-07',
+          particulars: 'Others remark',
+          referenceNumber: 'OTH-001',
+          reason: 'Monthly credit with an Others note',
+          othersDays: 'N/A - field work',
+          lines: [
+            { leaveType: 'VL', earned: 1.25, absenceWithPay: 0, absenceWithoutPay: null },
+          ],
+        },
+      });
+      assert.strictEqual(res.statusCode, 201, JSON.stringify(res.body));
+      // A note is not a day count: only the credit changed the balance.
+      assert.strictEqual(res.body.balances.vl, Number((before.body.vl + 1.25).toFixed(3)));
+      assert.strictEqual(res.body.balances.sl, before.body.sl);
+
+      const ledger = await call(leaveController.getEmployeeLeaveLedger, {
+        params: { id: String(ids.B) },
+        query: { year: '2025' },
+      });
+      const row = ledger.body.records.find(
+        (record) => record.particulars === 'Others remark'
+      );
+      assert.ok(row, 'the entry must appear in the ledger');
+      assert.strictEqual(row.othersDays, 'N/A - field work');
+      assert.strictEqual(row.vlFlDays, null);
     });
 
     await test('posts a VL and an SL line from one grouped inline entry', async () => {
@@ -219,6 +372,57 @@ function call(controller, { params, query = {}, body = {}, user = { first_name: 
       assert.strictEqual(grouped.splDays, 0);
       assert.strictEqual(grouped.wlDays, null);
       assert.strictEqual(grouped.othersDays, null);
+    });
+
+    await test('rejects Wellness Leave and SPL beyond their annual entitlement', async () => {
+      const wl = await call(leaveController.createLeaveLedgerEntry, {
+        params: { id: String(ids.A) },
+        body: {
+          effectiveDate: '2025-05-06',
+          period: '2025-05',
+          particulars: 'Wellness leave',
+          reason: 'Wellness leave over the allowance',
+          wlDays: 6,
+          lines: [
+            { leaveType: 'VL', earned: 1.25, absenceWithPay: 0, absenceWithoutPay: null },
+          ],
+        },
+      });
+      assert.strictEqual(wl.statusCode, 400, JSON.stringify(wl.body));
+      assert.match(
+        wl.body.error,
+        /Insufficient Wellness Leave balance\. Available credits: 5\.000 days\./
+      );
+
+      const spl = await call(leaveController.createLeaveLedgerEntry, {
+        params: { id: String(ids.A) },
+        body: {
+          effectiveDate: '2025-05-07',
+          period: '2025-05',
+          particulars: 'SPL',
+          reason: 'SPL over the allowance',
+          splDays: 4,
+          lines: [
+            { leaveType: 'VL', earned: 1.25, absenceWithPay: 0, absenceWithoutPay: null },
+          ],
+        },
+      });
+      assert.strictEqual(spl.statusCode, 400, JSON.stringify(spl.body));
+      assert.match(
+        spl.body.error,
+        /Insufficient SPL balance\. Available credits: 3\.000 days\./
+      );
+
+      // Both requests rolled back: no wellness/SPL entry was written.
+      const ledger = await call(leaveController.getEmployeeLeaveLedger, {
+        params: { id: String(ids.A) },
+        query: { year: '2025' },
+      });
+      assert.ok(
+        !ledger.body.records.some((record) =>
+          ['Wellness leave', 'SPL'].includes(record.particulars)
+        )
+      );
     });
 
     await test('rejects duplicate monthly accrual even through the controller', async () => {
@@ -349,8 +553,85 @@ function call(controller, { params, query = {}, body = {}, user = { first_name: 
       // 2025: 12 months x 1.25 = 15 per type; VL deduction corrected from 2 to
       // 3 days, SL deduction 5 days.
       assert.strictEqual(res.body.vl, 12);
-      assert.strictEqual(res.body.sl, -15);
+      // Sick Leave was never deducted: its balance is the full 2025 credits.
+      assert.strictEqual(res.body.sl, 15);
       assert.strictEqual(res.body.asOf, '2025-12');
+    });
+
+    await test('annual overview lists VL/SL from the ledger and excludes FL/ML from the total', async () => {
+      const res = await call(leaveController.getEmployeeLeaveLedger, {
+        params: { id: String(ids.A) },
+        query: { year: '2025' },
+      });
+      assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
+      const overview = res.body.annualOverview;
+      assert.strictEqual(overview.year, 2025);
+      assert.deepStrictEqual(
+        overview.categories.map((category) => category.code),
+        ['VL', 'SL', 'FL_ML', 'SPL', 'WL']
+      );
+      const byCode = Object.fromEntries(
+        overview.categories.map((category) => [category.code, category])
+      );
+
+      // VL: 12 x 1.25 credits posted in 2025, the corrected 3-day deduction, and
+      // the ledger's own year-end balance (no independent calculation).
+      assert.strictEqual(byCode.VL.total, 15);
+      assert.strictEqual(byCode.VL.used, 3);
+      assert.strictEqual(byCode.VL.remaining, res.body.summary.vl);
+      assert.strictEqual(byCode.VL.remaining, 12);
+
+      // SL keeps its own credits and deductions.
+      assert.strictEqual(byCode.SL.total, 15);
+      assert.strictEqual(byCode.SL.used, 0);
+      assert.strictEqual(byCode.SL.remaining, res.body.summary.sl);
+      assert.strictEqual(byCode.SL.remaining, 15);
+
+      // FL/ML, SPL and Wellness come from the configured entitlements.
+      assert.strictEqual(byCode.FL_ML.total, 5);
+      assert.strictEqual(byCode.SPL.total, 3);
+      assert.strictEqual(byCode.WL.total, 5);
+
+      // 12 VL + 15 SL + 3 SPL + 5 WL; FL/ML's 5 days are already in VL usage.
+      assert.strictEqual(overview.totalRemaining, 35);
+    });
+
+    await test('the overview still shows FL/ML 5, SPL 3 and Wellness 5 when unconfigured', async () => {
+      // Settings never saved these rows, so they still hold the seed 0. That
+      // means "not configured yet": the standard allotment must render.
+      for (const [code, days] of [['FL_ML', 5], ['SPL', 3], ['WL', 5]]) {
+        const saved = await call(leaveController.updateLeaveEntitlement, {
+          params: { code },
+          body: { annualDays: 0 },
+        });
+        assert.strictEqual(saved.statusCode, 200, JSON.stringify(saved.body));
+        assert.strictEqual(saved.body.entitlement.total, days);
+        assert.strictEqual(saved.body.entitlement.configured, false);
+      }
+
+      const res = await call(leaveController.getEmployeeLeaveLedger, {
+        params: { id: String(ids.A) },
+        query: { year: '2025' },
+      });
+      assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
+      const byCode = Object.fromEntries(
+        res.body.annualOverview.categories.map((category) => [category.code, category])
+      );
+      assert.deepStrictEqual(
+        res.body.annualOverview.categories.map((category) => category.code),
+        ['VL', 'SL', 'FL_ML', 'SPL', 'WL']
+      );
+      assert.strictEqual(byCode.FL_ML.total, 5);
+      assert.strictEqual(byCode.SPL.total, 3);
+      assert.strictEqual(byCode.WL.total, 5);
+
+      // Restore the configured allotment for any later run.
+      for (const [code, days] of [['FL_ML', 5], ['SPL', 3], ['WL', 5]]) {
+        await call(leaveController.updateLeaveEntitlement, {
+          params: { code },
+          body: { annualDays: days },
+        });
+      }
     });
 
     await test('deleting an entry requires a reason and is scoped to the employee', async () => {

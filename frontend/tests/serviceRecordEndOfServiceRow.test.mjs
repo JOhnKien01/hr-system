@@ -82,7 +82,7 @@ test("the end-of-service menu offers Edit and Delete in the shared popup", () =>
 });
 
 test("removing the details goes through the shared confirmation dialog", () => {
-  assert.match(tableSource, /open=\{separationDeleteOpen\}/);
+  assert.match(tableSource, /open=\{separationDeleteOpen && !writeRestricted\}/);
   assert.match(tableSource, /confirmRemoveSeparation/);
   assert.match(tableSource, /removeServiceRecordSeparation\(employeeId, actionPasscodeRef\.current\)/);
 });

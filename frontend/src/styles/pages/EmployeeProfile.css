@@ -467,7 +467,7 @@
     color: var(--danger-color);
 }
 
-.profile-btn.delete-btn:hover {
+.profile-btn.delete-btn:hover:not(:disabled) {
     background: #B91C1C;
 
     border-color: #B91C1C;
@@ -481,7 +481,7 @@
     transform: translateY(-1px);
 }
 
-.profile-btn.delete-btn:active {
+.profile-btn.delete-btn:active:not(:disabled) {
     transform: scale(0.97);
 }
 
@@ -608,6 +608,11 @@
     grid-row: 1;
 }
 
+.profile-actions-grid .profile-action-suspension-wrap--certificate {
+    grid-column: 1;
+    grid-row: 1;
+}
+
 .profile-actions-grid .profile-promote-btn {
     grid-column: 2;
     grid-row: 1;
@@ -664,6 +669,18 @@
     min-width: 0;
 
     box-sizing: border-box;
+}
+
+.profile-actions-grid .profile-danger-actions .profile-action-suspension-wrap {
+    flex: 1 1 0;
+
+    width: auto;
+
+    min-width: 0;
+}
+
+.profile-actions-grid .profile-danger-actions .profile-action-suspension-wrap > .profile-btn {
+    width: 100%;
 }
 
 .profile-actions-grid .profile-btn,
@@ -1235,7 +1252,7 @@
     color: var(--success-color);
 }
 
-.profile-promote-btn:hover {
+.profile-promote-btn:hover:not(:disabled) {
     background: var(--success-hover);
 
     border-color: var(--success-hover);
@@ -1249,7 +1266,7 @@
     transform: translateY(-1px);
 }
 
-.profile-promote-btn:active {
+.profile-promote-btn:active:not(:disabled) {
     transform: scale(0.97);
 }
 
@@ -1296,6 +1313,37 @@
     pointer-events: none;
     transform: none;
     box-shadow: none;
+}
+
+.profile-action-suspension-wrap {
+    display: inline-flex;
+
+    width: 100%;
+
+    min-width: 0;
+
+    cursor: not-allowed;
+}
+
+.profile-action-suspension-wrap > button {
+    pointer-events: none;
+
+    cursor: not-allowed;
+
+    opacity: 0.45;
+
+    filter: grayscale(0.85);
+
+    transition: none;
+
+    transform: none;
+
+    box-shadow: none;
+}
+
+.profile-action-suspension-wrap:focus-visible {
+    outline: 2px solid var(--text-muted);
+    outline-offset: 2px;
 }
 
 
@@ -2206,6 +2254,12 @@
         grid-row: auto;
     }
 
+    .profile-actions-grid .profile-action-suspension-wrap--certificate {
+        grid-column: 1 / -1;
+
+        grid-row: auto;
+    }
+
     .profile-actions-grid .profile-promote-btn,
     .profile-actions-grid .profile-export-menu,
     .profile-actions-grid .profile-stepincrement-btn,
@@ -2382,4 +2436,34 @@
     .promotion-modal-header {
         padding: 14px 16px;
     }
+}
+
+.suspension-disabled-action-wrapper {
+    display: inline-flex;
+    cursor: not-allowed;
+}
+
+.suspension-action-disabled,
+.suspension-action-disabled:hover,
+.suspension-action-disabled:active {
+    opacity: 0.48 !important;
+    filter: grayscale(1);
+    cursor: not-allowed !important;
+    pointer-events: none;
+    box-shadow: none !important;
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
+}
+
+.employee-context-menu button:disabled[title^="Action unavailable: This employee is currently under suspension."],
+.employee-context-menu button:disabled[title^="Action unavailable: This employee is currently under suspension."]:hover,
+.employee-context-menu button:disabled[title^="Action unavailable: This employee is currently under suspension."]:active {
+    opacity: 0.48 !important;
+    filter: grayscale(1);
+    cursor: not-allowed !important;
+    box-shadow: none !important;
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
 }
