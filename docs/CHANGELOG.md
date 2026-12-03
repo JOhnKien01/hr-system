@@ -19,6 +19,52 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-02 — Annual Leave Overview always shows FL/ML 5, SPL 3 and Wellness 5
+
+- **Module:** backend — `utils/leaveEntitlements.js`, `controllers/leaveController.js` (no code change there; the overview it calls was fixed), tests; docs.
+- **Cause:** `leave_type_entitlements` was created with `annual_days = 0` for FL/ML, SPL and Wellness, and the seeding migration (`migrate_leave_entitlements_defaults.js`) was never applied to `hris`, so the overview faithfully rendered **0.000 / 0.000 / 0.000** — the code was wired correctly, the data said zero.
+- **Summary:** a stored `0` is now read as *not configured yet*: `loadEntitlements` reports the office standard allotment (`DEFAULT_ANNUAL_DAYS` — FL/ML 5, SPL 3, Wellness 5) and any value above 0 from Settings still wins. `annualLeaveOverview` builds those three categories from a fixed `TRACKED_CATEGORIES` list, so all five rows (VL, SL, FL/ML, SPL, Wellness) render in that order even when an entitlements row is missing; additional categories configured in Settings are appended after them.
+- **Key files:** `backend/utils/leaveEntitlements.js`, `backend/tests/leaveEntitlements.test.js`, `backend/tests/leaveLedger.test.js`.
+- **Database changes:** none — the migration remains the way to persist the figures; the fallback only affects what is displayed and validated before that.
+- **Breaking changes:** the entitlements API now also returns `configured` (false while the stored value is 0) and `total` is the effective allowance, not the raw stored number.
+- **Checks:** backend `tests/leaveLedger.test.js` 22/22 on a scratch MySQL schema (new test sets all three entitlements to 0 and asserts the overview still returns VL, SL, FL/ML 5, SPL 3, WL 5), `tests/leaveEntitlements.test.js` 5/5, frontend leave suites 40/40, ESLint clean, `docs/check-docs.mjs` OK. No browser check.
+
+## 2026-12-02 — Date & Action is a plain typed date box
+
+- **Module:** frontend — leave ledger.
+- **Summary:** the **Date & Action** date is now a plain text input instead of a native date picker, so the cell is one clean box with no calendar chrome. It accepts `YYYY-MM-DD` or `MM/DD/YYYY` (`MM-DD-YYYY` too), rejects impossible calendar days, is normalized to `YYYY-MM-DD` on save, and an empty box still saves nothing rather than today's date.
+- **Key files:** `frontend/src/components/LeaveLedgerTable.jsx` (`typedDate`, both date inputs), `frontend/tests/leaveInlineEdit.test.mjs`.
+- **Database changes:** none.
+- **Breaking changes:** none — the API still receives `YYYY-MM-DD` or `null`.
+- **Checks:** frontend leave suites pass, including new assertions that no date picker remains, that both rows use the text box, and that blank stays blank; changed-file ESLint clean. No browser check.
+
+## 2026-12-02 — PARTICULARS "Others" accepts alphanumeric remarks
+
+- **Module:** backend + frontend — leave ledger PARTICULARS cell.
+- **Summary:** the **Others** cell is now a free-text field (numbers, letters or both, e.g. `N/A`, `Field work`, `1 day`), shown exactly as typed and blank when empty. It is never parsed as a day count and is not consumed by any entitlement, so no balance or overview figure changes. VL/FL, SL, SPL and WL stay numeric.
+- **Key files:** `backend/migrations/migrate_leave_ledger_others_text.js` (new), `backend/controllers/leaveController.js` (`optionalRemarks`, `PARTICULARS_DAYS` text flag), `backend/utils/leaveLedger.js`, `backend/middleware/validators.js`, `frontend/src/components/LeaveLedgerTable.jsx`, `backend/tests/leaveLedger.test.js`, `frontend/tests/leaveInlineEdit.test.mjs`.
+- **Database changes:** `employee_leave_ledger.others_days` → `VARCHAR(120) NULL` (legacy numbers converted to text, none rewritten). Idempotent; verified on a scratch schema, **not applied to `hris`**.
+- **Breaking changes:** `othersDays` is returned as text or `null` instead of a number; numeric values are still accepted and stored as text.
+- **Checks:** backend `tests/leaveLedger.test.js` 21/21 on the scratch MySQL schema (text remark round-trip, balances unchanged except the posted credit) and both affected columns verified as `varchar(120)`/nullable; frontend leave suites 38/38; changed-file ESLint clean. No browser check.
+
+## 2026-12-02 — Annual Leave Overview covers all five leave categories
+
+- **Module:** backend + frontend — leave overview (`annualLeaveOverview`, `LeaveSummaryCards`).
+- **Summary:** the overview now lists **VL, SL, FL/ML, SPL and Wellness** in that order. VL/SL totals are the credits posted for the reporting year, used is that year's `absence_with_pay` (FL/ML already inside the VL figure), and remaining is the **ledger's own year balance** passed from the controller (`view.summary`) instead of a second calculation. FL/ML/SPL/WL keep coming from `leave_type_entitlements`. `totalRemaining` now sums VL + SL + SPL + WL and deliberately excludes FL/ML, whose usage is already counted in VL. The year in the header follows the selected reporting year and every figure is refetched on a year change; voided rows stay excluded.
+- **Key files:** `backend/utils/leaveEntitlements.js` (`LEDGER_CATEGORIES`, `ledgerYearTotals`, updated `annualLeaveOverview` signature), `backend/controllers/leaveController.js`, `backend/tests/leaveEntitlements.test.js`, `backend/tests/leaveLedger.test.js`.
+- **Database changes:** none.
+- **Breaking changes:** `annualOverview.categories` now has five entries (VL/SL first) — consumers that assumed only the three configured categories must key by `code`. `totalRemaining` no longer includes FL/ML's remainder.
+- **Checks:** backend `tests/leaveLedger.test.js` 20/20 against the scratch MySQL schema (VL 15 total / 3 used / 12 remaining, SL 15/0/15, FL/ML 5, SPL 3, WL 5, `totalRemaining` 35); `tests/leaveEntitlements.test.js` 4/4; frontend leave suites 24/24; changed-file ESLint clean; `docs/check-docs.mjs` OK. No browser check.
+
+## 2026-12-02 — Leave ledger: independent balances, free-text absences, month/year period
+
+- **Module:** backend + frontend — leave ledger, leave entitlements, migrations, leave tests.
+- **Summary:** Vacation and Sick Leave stay fully independent and can no longer go negative: `POST`/`PUT /employees/:id/leave-ledger` read the account balance under the row lock (the edited line is left out of the sum) and reject a deduction that exceeds it with `Insufficient <Leave Type> balance. Available credits: N.NNN days.` Wellness Leave and SPL are validated against their `leave_type_entitlements` allowance for the reporting year; FL/ML days keep deducting Vacation Leave through the entry's VL absence. ABS UND W/O PAY became free text (`VARCHAR(120) NULL`): numbers, letters or both are stored exactly as typed, blank stays NULL, and the value is never part of the balance formula. A new monthly row defaults both earned cells to 1.25 (saved rows keep their stored earned values). The Date & Action date and remarks are typed by the user — nothing is auto-filled with today's date — and the reporting period comes from a month+year picker generated from the loaded years plus the current one. An entry can now be filed by period alone. Voided rows also leave the annual used-day totals and the team leave summary.
+- **Key files:** `backend/controllers/leaveController.js`, `backend/utils/leaveLedger.js`, `backend/utils/leaveEntitlements.js`, `backend/middleware/validators.js`, `backend/migrations/migrate_leave_ledger_absence_text.js`, `backend/migrations/migrate_leave_entitlements_defaults.js`, `backend/migrations/migrate_leave_ledger.js`, `frontend/src/components/LeaveLedgerTable.jsx`, `frontend/src/components/LeaveRecordsTab.jsx`, `frontend/src/components/LeaveRecordDetails.jsx`, `frontend/src/components/LeaveChangeHistory.jsx`, `frontend/src/styles/components/LeaveRecords.css`, `backend/tests/leaveLedger.test.js`, `frontend/tests/leaveInlineEdit.test.mjs`.
+- **Database changes:** `employee_leave_ledger.absence_without_pay` → `VARCHAR(120) NULL` (legacy values converted to their text form, none rewritten) with `chk_leave_ledger_nonnegative` re-created for `absence_with_pay` only; FL/ML 5, SPL 3 and Wellness 5 seeded where the allowance was still 0. Both migrations are idempotent and were verified on a scratch schema — they have **not** been applied to `hris`.
+- **Breaking changes:** `absenceWithoutPay` no longer has to be numeric (a number is still accepted and stored as text); ledger rows return it as text or `null`, and `effectiveDate` is `null` when no date was entered. Callers that send only `effectiveDate` keep the previous period-derivation behaviour.
+- **Checks:** backend `tests/leaveLedger.test.js` 19/19 against a scratch MySQL 8 schema built from the real migrations (balance rejection, text remarks, blank date, WL/SPL caps, edit audit, delete); frontend leave suites 38/38; both migrations verified on a scratch database (column type, preserved legacy values, NULL blank, CHECK, seeded defaults, no overwrite of a configured value); changed-file ESLint clean. The full frontend suite still has one pre-existing unrelated `securityPasscodeProgressive` CRLF-regex failure.
+
 ## 2026-12-02 — Block Employee Profile writes during active suspension
 
 - **Module:** backend + frontend — suspension guard, Personal Information, Service Record, Leave Ledger and focused regression tests.

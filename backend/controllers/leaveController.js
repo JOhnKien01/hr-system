@@ -20,6 +20,7 @@ const {
 const {
   MAX_ENTITLEMENT_DAYS,
   loadEntitlements,
+  usedDays,
   annualLeaveOverview,
 } = require('../utils/leaveEntitlements');
 
@@ -28,6 +29,31 @@ const log = createLogger('leave');
 const TRANSACTION_TYPES = ['LEAVE_DEDUCTION', 'ADJUSTMENT'];
 const MAX_AMOUNT = 9999999.999;
 
+const LEAVE_TYPE_LABELS = { VL: 'Vacation Leave', SL: 'Sick Leave' };
+// ABS UND W/O PAY and the PARTICULARS Others cell are free text, not numbers the
+// balance is derived from.
+const MAX_ABSENCE_REMARKS = 120;
+const MAX_PARTICULARS_TEXT = 120;
+
+// undefined/null/blank -> NULL (nothing recorded). Anything else is kept as the
+// user typed it: a number, letters, or a combination.
+function absenceRemarks(value) {
+  if (value === null || value === undefined) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  if (text.length > MAX_ABSENCE_REMARKS) {
+    throw fail(
+      400,
+      `Absence without pay must be ${MAX_ABSENCE_REMARKS} characters or fewer.`
+    );
+  }
+  return text;
+}
+
+function hasAbsenceRemarks(value) {
+  return value !== null && value !== undefined && String(value).trim() !== '';
+}
+
 // The PARTICULARS block is split into these five leave-type day columns.
 // They are informational: balances still come from earned - absence_with_pay.
 const PARTICULARS_DAYS = [
@@ -35,7 +61,9 @@ const PARTICULARS_DAYS = [
   ['slDays', 'sl_days'],
   ['splDays', 'spl_days'],
   ['wlDays', 'wl_days'],
-  ['othersDays', 'others_days'],
+  // Others is descriptive only and takes remarks as well as numbers, so it is
+  // never parsed as a day count.
+  ['othersDays', 'others_days', { text: true }],
 ];
 
 function nullableAmount(value) {
@@ -58,6 +86,21 @@ function optionalDays(body, camel, snake) {
     throw fail(400, 'Leave-type days are out of the allowed range.');
   }
   return Number(value.toFixed(3));
+}
+
+// undefined = the caller did not send the field (keep the stored value on an
+// edit); null = clear it; otherwise the trimmed text exactly as typed.
+function optionalRemarks(body, camel, snake) {
+  const provided =
+    Object.prototype.hasOwnProperty.call(body, camel) ||
+    Object.prototype.hasOwnProperty.call(body, snake);
+  if (!provided) return undefined;
+  const text = String(body[camel] ?? body[snake] ?? '').trim();
+  if (!text) return null;
+  if (text.length > MAX_PARTICULARS_TEXT) {
+    throw fail(400, `Others must be ${MAX_PARTICULARS_TEXT} characters or fewer.`);
+  }
+  return text;
 }
 
 function amount(value) {
@@ -189,33 +232,56 @@ function normalizeEntryPayload(body, { requireReason = false } = {}) {
   }
 
   const effectiveDate = String(body.effectiveDate || body.effective_date || '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) {
+  if (effectiveDate && !/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) {
     throw fail(400, 'Enter a valid effective date.');
   }
-  const period = periodOf(effectiveDate);
+  // The reporting period is selected on its own (the row's Period dropdown), so
+  // an entry no longer needs a date to exist. A typed date is the action date;
+  // when no period was selected, its month is used as the period (the previous
+  // behaviour for callers that only send a date).
+  const requestedPeriod = String(body.period || '').trim();
+  const period = /^\d{4}-\d{2}$/.test(requestedPeriod)
+    ? requestedPeriod
+    : effectiveDate
+      ? periodOf(effectiveDate)
+      : '';
   if (!/^\d{4}-\d{2}$/.test(period)) {
-    throw fail(400, 'Enter a valid effective date.');
+    throw fail(400, 'Select a valid reporting period.');
   }
 
   const earned = amount(body.earned ?? (transactionType === 'ADJUSTMENT' ? body.adjustment : 0));
   if (earned === null) throw fail(400, 'Enter a valid adjustment amount.');
-  if (transactionType === 'ADJUSTMENT' && earned === 0 && amount(body.absenceWithPay ?? body.absence_with_pay ?? 0) === 0 && amount(body.absenceWithoutPay ?? body.absence_without_pay ?? 0) === 0) {
+  if (
+    transactionType === 'ADJUSTMENT' &&
+    earned === 0 &&
+    amount(body.absenceWithPay ?? body.absence_with_pay ?? 0) === 0 &&
+    !hasAbsenceRemarks(body.absenceWithoutPay ?? body.absence_without_pay)
+  ) {
     throw fail(400, 'Adjustment amount must not be zero.');
   }
 
   const absenceWithPay = amount(body.absenceWithPay ?? body.absence_with_pay ?? 0);
-  const absenceWithoutPay = amount(body.absenceWithoutPay ?? body.absence_without_pay ?? 0);
-  if (absenceWithPay === null || absenceWithoutPay === null) {
-    throw fail(400, 'Absence days must be valid numbers.');
+  // ABS UND W/O PAY is free text and is never part of the balance formula, so it
+  // is stored exactly as typed (NULL when the field was left empty).
+  const absenceWithoutPay = absenceRemarks(
+    body.absenceWithoutPay ?? body.absence_without_pay
+  );
+  if (absenceWithPay === null) {
+    throw fail(400, 'Absence days must be a valid number.');
   }
-  if (absenceWithPay < 0 || absenceWithoutPay < 0) {
+  if (absenceWithPay < 0) {
     throw fail(400, 'Absence days must not be negative.');
   }
-  if (transactionType === 'LEAVE_DEDUCTION' && absenceWithPay === 0 && absenceWithoutPay === 0 && earned === 0) {
+  if (
+    transactionType === 'LEAVE_DEDUCTION' &&
+    absenceWithPay === 0 &&
+    !hasAbsenceRemarks(absenceWithoutPay) &&
+    earned === 0
+  ) {
     throw fail(400, 'Enter absence days or earned credits.');
   }
 
-  for (const value of [earned, absenceWithPay, absenceWithoutPay]) {
+  for (const value of [earned, absenceWithPay]) {
     if (Math.abs(value) > MAX_AMOUNT) {
       throw fail(400, 'Leave amount is out of the allowed range.');
     }
@@ -238,18 +304,24 @@ function normalizeEntryPayload(body, { requireReason = false } = {}) {
   }
 
   const days = {};
-  for (const [camel, column] of PARTICULARS_DAYS) {
-    days[camel] = optionalDays(body, camel, column) ?? null;
+  for (const [camel, column, options] of PARTICULARS_DAYS) {
+    days[camel] = options?.text
+      ? optionalRemarks(body, camel, column) ?? null
+      : optionalDays(body, camel, column) ?? null;
   }
 
   return {
     leaveType,
     transactionType,
     period,
-    effectiveDate,
+    dateTaken: effectiveDate || null,
     earned: Number(earned.toFixed(3)),
+    // FL/ML is NOT folded in here: the PARTICULARS day columns stay informational
+    // and the ledger balance only ever reads earned - absence_with_pay. The
+    // entry form writes the VL/FL days into the Vacation Leave absence before
+    // saving, so an FL/ML leave still deducts Vacation Leave exactly once.
     absenceWithPay: Number(absenceWithPay.toFixed(3)),
-    absenceWithoutPay: Number(absenceWithoutPay.toFixed(3)),
+    absenceWithoutPay,
     particulars,
     referenceNumber: referenceNumber || null,
     reason,
@@ -257,14 +329,65 @@ function normalizeEntryPayload(body, { requireReason = false } = {}) {
   };
 }
 
-async function balanceForAccount(db, leaveAccountId) {
+// `excludeLedgerId` leaves the edited line out of the sum, so a correction
+// validates the replacement amount against the credits that line does not
+// already hold - the original deduction is never counted twice.
+async function balanceForAccount(db, leaveAccountId, { excludeLedgerId = null } = {}) {
   const [[row]] = await db.query(
     `SELECT COALESCE(SUM(earned - absence_with_pay), 0) AS balance
        FROM employee_leave_ledger
-      WHERE leave_account_id = ? AND voided_at IS NULL`,
-    [leaveAccountId]
+      WHERE leave_account_id = ? AND voided_at IS NULL${
+        excludeLedgerId ? ' AND leave_ledger_id <> ?' : ''
+      }`,
+    excludeLedgerId ? [leaveAccountId, excludeLedgerId] : [leaveAccountId]
   );
   return Number(Number(row.balance).toFixed(3));
+}
+
+// A leave balance is independent and can never go below zero: a deduction that
+// exceeds the credits available for its own leave type is rejected instead of
+// borrowing from the other type.
+function assertBalanceAllows(leaveType, available, earned, absenceWithPay) {
+  const projected = Number((available + earned - absenceWithPay).toFixed(3));
+  if (projected < 0) {
+    const label = LEAVE_TYPE_LABELS[leaveType] || leaveType;
+    throw fail(
+      400,
+      `Insufficient ${label} balance. Available credits: ${available.toFixed(3)} days.`
+    );
+  }
+  return projected;
+}
+
+// Wellness Leave and SPL keep their annual allowance in
+// leave_type_entitlements, so the day count recorded on an entry is validated
+// against what is left of that allowance for the reporting year. `excludeGroupId`
+// leaves the entry being corrected out of the used total, so its original days
+// are not counted twice.
+async function assertAnnualDaysAvailable(
+  db,
+  personnelId,
+  period,
+  column,
+  requestedDays,
+  { excludeGroupId = null } = {}
+) {
+  const days = amount(requestedDays);
+  if (days === null || days <= 0) return;
+  const year = String(period || '').slice(0, 4);
+  if (!/^\d{4}$/.test(year)) return;
+
+  const entitlement = (await loadEntitlements(db)).find((item) => item.daysColumn === column);
+  if (!entitlement) return;
+
+  const used = await usedDays(db, personnelId, column, year, { excludeGroupId });
+  const available = Number((entitlement.total - used).toFixed(3));
+  if (Number(days.toFixed(3)) > available) {
+    throw fail(
+      400,
+      `Insufficient ${entitlement.label} balance. Available credits: ${available.toFixed(3)} days.`
+    );
+  }
 }
 
 async function lockAccount(db, personnelId, leaveType) {
@@ -302,10 +425,13 @@ async function currentAccountBalances(db, personnelId) {
 // its own transaction type: absences make it a deduction, credits alone an
 // adjustment. A single-line payload keeps working exactly as before.
 function deriveTransactionType(line) {
-  const absences =
-    amount(line.absenceWithPay ?? line.absence_with_pay ?? 0) +
-    amount(line.absenceWithoutPay ?? line.absence_without_pay ?? 0);
-  return absences > 0 ? 'LEAVE_DEDUCTION' : 'ADJUSTMENT';
+  const absences = amount(line.absenceWithPay ?? line.absence_with_pay ?? 0) || 0;
+  // A remark in ABS UND W/O PAY is still an absence, even though it is not a
+  // number: it must not turn the line into a credit adjustment.
+  return absences > 0 ||
+    hasAbsenceRemarks(line.absenceWithoutPay ?? line.absence_without_pay)
+    ? 'LEAVE_DEDUCTION'
+    : 'ADJUSTMENT';
 }
 
 function normalizeEntryLines(body) {
@@ -405,7 +531,9 @@ exports.getEmployeeLeaveLedger = async (req, res) => {
       summary: view.summary,
       // Separate from the VL/SL balances: configured annual allowances and the
       // days recorded against them for this year.
-      annualOverview: await annualLeaveOverview(pool, req.params.id, year),
+      // The overview reuses the ledger's own summary for the reporting year, so
+      // its VL/SL remaining figures can never disagree with the table or cards.
+      annualOverview: await annualLeaveOverview(pool, req.params.id, year, view.summary),
       accounts: await accountsWithBalances(pool, req.params.id, cutoffForYear(year, todayPeriod)),
     });
   } catch (err) {
@@ -497,6 +625,26 @@ exports.createLeaveLedgerEntry = async (req, res) => {
     const entries = normalizeEntryLines(req.body);
 
     await connection.beginTransaction();
+    // Wellness Leave and SPL are capped by their annual allowance, not by the
+    // VL/SL balances; FL/ML is already a Vacation Leave deduction. The check runs
+    // before anything is written, so the new row is never counted as used yet.
+    for (const entry of entries) {
+      await assertAnnualDaysAvailable(
+        connection,
+        employee.personnel_id,
+        entry.period,
+        'wl_days',
+        entry.wlDays
+      );
+      await assertAnnualDaysAvailable(
+        connection,
+        employee.personnel_id,
+        entry.period,
+        'spl_days',
+        entry.splDays
+      );
+    }
+
     // One entry group keeps the VL and SL lines of the same inline row on one
     // table row; a single-line entry gets its own group id exactly as before.
     const groupId = crypto.randomUUID();
@@ -504,6 +652,11 @@ exports.createLeaveLedgerEntry = async (req, res) => {
     for (const entry of entries) {
       const leaveAccountId = await lockAccount(connection, employee.personnel_id, entry.leaveType);
       if (!leaveAccountId) throw fail(400, 'This employee has no leave account for that leave type.');
+      // The client's projected balance is never trusted: the available credits
+      // are read from this account under the same lock, and a deduction larger
+      // than them is rejected before anything is written.
+      const available = await balanceForAccount(connection, leaveAccountId);
+      assertBalanceAllows(entry.leaveType, available, entry.earned, entry.absenceWithPay);
 
       const [result] = await connection.query(
         `INSERT INTO employee_leave_ledger
@@ -522,7 +675,7 @@ exports.createLeaveLedgerEntry = async (req, res) => {
           entry.earned,
           entry.absenceWithPay,
           entry.absenceWithoutPay,
-          entry.effectiveDate,
+          entry.dateTaken,
           entry.referenceNumber,
           resolveAuditActor(req.user),
           entry.vlFlDays,
@@ -625,7 +778,14 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       throw fail(400, 'The leave type cannot be changed on an existing entry. Post a separate entry instead.');
     }
 
-    const dateTaken = String(b.effectiveDate ?? b.date_taken ?? original.date_taken ?? '').trim() || null;
+    // A cleared date is a real value (blank), so it is only replaced by the
+    // stored date when the request did not carry the field at all.
+    const hasDate =
+      Object.prototype.hasOwnProperty.call(b, 'effectiveDate') ||
+      Object.prototype.hasOwnProperty.call(b, 'date_taken');
+    const dateTaken = String(
+      (hasDate ? (b.effectiveDate ?? b.date_taken ?? '') : original.date_taken) ?? ''
+    ).trim() || null;
     if (dateTaken && !/^\d{4}-\d{2}-\d{2}$/.test(dateTaken)) {
       throw fail(400, 'Enter a valid date taken.');
     }
@@ -634,18 +794,34 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
     if (isAccrual && dateTaken && periodOf(dateTaken) !== original.period) {
       throw fail(400, 'The month of a monthly accrual cannot be changed. Post an adjustment instead.');
     }
-    const period = isAccrual ? original.period : (dateTaken ? periodOf(dateTaken) : original.period);
+    // The Period dropdown saves the reporting month directly; a typed date is
+    // the action date and only supplies the period when none was selected.
+    const requestedPeriod = String(b.period ?? '').trim();
+    const period = isAccrual
+      ? original.period
+      : /^\d{4}-\d{2}$/.test(requestedPeriod)
+        ? requestedPeriod
+        : dateTaken
+          ? periodOf(dateTaken)
+          : original.period;
 
     const earned = amount(b.earned ?? original.earned);
     const absenceWithPay = amount(b.absenceWithPay ?? b.absence_with_pay ?? original.absence_with_pay);
-    const absenceWithoutPay = amount(b.absenceWithoutPay ?? b.absence_without_pay ?? original.absence_without_pay);
-    if (earned === null || absenceWithPay === null || absenceWithoutPay === null) {
+    const hasRemarks =
+      Object.prototype.hasOwnProperty.call(b, 'absenceWithoutPay') ||
+      Object.prototype.hasOwnProperty.call(b, 'absence_without_pay');
+    const absenceWithoutPay = absenceRemarks(
+      hasRemarks
+        ? (b.absenceWithoutPay ?? b.absence_without_pay)
+        : original.absence_without_pay
+    );
+    if (earned === null || absenceWithPay === null) {
       throw fail(400, 'Enter valid leave amounts.');
     }
-    if (absenceWithPay < 0 || absenceWithoutPay < 0) {
+    if (absenceWithPay < 0) {
       throw fail(400, 'Absence days must not be negative.');
     }
-    for (const value of [earned, absenceWithPay, absenceWithoutPay]) {
+    for (const value of [earned, absenceWithPay]) {
       if (Math.abs(value) > MAX_AMOUNT) throw fail(400, 'Leave amount is out of the allowed range.');
     }
 
@@ -663,7 +839,12 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
     // undefined means "not sent", so an edit that only touches the line keeps
     // the stored PARTICULARS day counts.
     const days = {};
-    for (const [camel, column] of PARTICULARS_DAYS) {
+    for (const [camel, column, options] of PARTICULARS_DAYS) {
+      if (options?.text) {
+        const parsed = optionalRemarks(b, camel, column);
+        days[camel] = parsed === undefined ? (original[column] ?? null) : parsed;
+        continue;
+      }
       const parsed = optionalDays(b, camel, column);
       days[camel] = parsed === undefined ? nullableAmount(original[column]) : parsed;
     }
@@ -675,7 +856,7 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       referenceNumber: original.reference_number,
       earned: Number(original.earned),
       absenceWithPay: Number(original.absence_with_pay),
-      absenceWithoutPay: Number(original.absence_without_pay),
+      absenceWithoutPay: original.absence_without_pay ?? null,
       vlFlDays: nullableAmount(original.vl_fl_days),
       slDays: nullableAmount(original.sl_days),
       splDays: nullableAmount(original.spl_days),
@@ -689,11 +870,39 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       referenceNumber: referenceNumber || null,
       earned: Number(earned.toFixed(3)),
       absenceWithPay: Number(absenceWithPay.toFixed(3)),
-      absenceWithoutPay: Number(absenceWithoutPay.toFixed(3)),
+      absenceWithoutPay,
       ...days,
     };
     if (JSON.stringify(oldValues) === JSON.stringify(newValues)) {
       throw fail(400, 'No change was entered for this edit.');
+    }
+
+    // The replacement amount is validated against the line's own account with
+    // this row left out, so the original deduction is accounted for once and the
+    // balance can never be pushed below zero by a correction.
+    const leaveAccountId = await lockAccount(connection, employee.personnel_id, leaveType);
+    if (!leaveAccountId) throw fail(400, 'This employee has no leave account for that leave type.');
+    const available = await balanceForAccount(connection, leaveAccountId, {
+      excludeLedgerId: original.leave_ledger_id,
+    });
+    assertBalanceAllows(leaveType, available, newValues.earned, newValues.absenceWithPay);
+    if (!isAccrual) {
+      await assertAnnualDaysAvailable(
+        connection,
+        employee.personnel_id,
+        newValues.period,
+        'wl_days',
+        newValues.wlDays,
+        { excludeGroupId: req.params.entryId }
+      );
+      await assertAnnualDaysAvailable(
+        connection,
+        employee.personnel_id,
+        newValues.period,
+        'spl_days',
+        newValues.splDays,
+        { excludeGroupId: req.params.entryId }
+      );
     }
 
     await connection.query(
@@ -750,8 +959,6 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       ]
     );
 
-    const leaveAccountId = await lockAccount(connection, employee.personnel_id, leaveType);
-    if (!leaveAccountId) throw fail(400, 'This employee has no leave account for that leave type.');
     const balance = await balanceForAccount(connection, leaveAccountId);
     await connection.commit();
     publish('leave.updated', { id: req.params.id, userId: employee.personnel_id });
@@ -835,7 +1042,7 @@ exports.deleteLeaveLedgerEntry = async (req, res) => {
         referenceNumber: row.reference_number,
         earned: Number(row.earned),
         absenceWithPay: Number(row.absence_with_pay),
-        absenceWithoutPay: Number(row.absence_without_pay),
+        absenceWithoutPay: row.absence_without_pay ?? null,
         vlFlDays: nullableAmount(row.vl_fl_days),
         slDays: nullableAmount(row.sl_days),
         splDays: nullableAmount(row.spl_days),
@@ -939,7 +1146,7 @@ exports.getLeaveLedgerEntryHistory = async (req, res) => {
         period: row.period,
         earned: Number(row.earned),
         absenceWithPay: Number(row.absence_with_pay),
-        absenceWithoutPay: Number(row.absence_without_pay),
+        absenceWithoutPay: row.absence_without_pay ?? null,
         correctsLedgerId: row.corrects_ledger_id,
         kind: 'correction',
       })),
@@ -955,7 +1162,7 @@ exports.getLeaveLedgerEntryHistory = async (req, res) => {
           period: values.period || null,
           earned: Number(values.earned || 0),
           absenceWithPay: Number(values.absenceWithPay || 0),
-          absenceWithoutPay: Number(values.absenceWithoutPay || 0),
+          absenceWithoutPay: values.absenceWithoutPay ?? null,
           correctsLedgerId: row.leave_ledger_id,
           kind: row.action === 'deleted' ? 'deleted' : 'edit',
         };
@@ -1067,7 +1274,9 @@ exports.getLeaveLedgerSummary = async (req, res) => {
          JOIN official_employment oe ON oe.personnel_id = p.personnel_id
          JOIN employee_leave_accounts ela ON ela.personnel_id = p.personnel_id
          LEFT JOIN employee_leave_ledger l
-           ON l.leave_account_id = ela.leave_account_id AND l.period <= ?
+           ON l.leave_account_id = ela.leave_account_id
+          AND l.period <= ?
+          AND l.voided_at IS NULL
         WHERE p.deleted_at IS NULL
         GROUP BY p.personnel_id, p.first_name, p.middle_name, p.last_name, p.suffix_name, ela.leave_type
         ORDER BY p.last_name, p.first_name`,

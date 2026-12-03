@@ -270,8 +270,8 @@ function ledgerTypeOf(row) {
 }
 
 const emptyRecord = () => ({
-  vlEarned: 0, vlAbsWithPay: 0, vlAbsWithoutPay: 0, vlAdjustment: 0,
-  slEarned: 0, slAbsWithPay: 0, slAbsWithoutPay: 0, slAdjustment: 0,
+  vlEarned: 0, vlAbsWithPay: 0, vlAbsWithoutPay: null, vlAdjustment: 0,
+  slEarned: 0, slAbsWithPay: 0, slAbsWithoutPay: null, slAdjustment: 0,
 });
 
 // Converts flat per-leave-type rows into the paired row shape the existing
@@ -300,7 +300,8 @@ function buildLedgerView(rows, { year, currentPeriod: cutoffPeriod = currentPeri
         slDays: row.sl_days === null || row.sl_days === undefined ? null : Number(row.sl_days),
         splDays: row.spl_days === null || row.spl_days === undefined ? null : Number(row.spl_days),
         wlDays: row.wl_days === null || row.wl_days === undefined ? null : Number(row.wl_days),
-        othersDays: row.others_days === null || row.others_days === undefined ? null : Number(row.others_days),
+        // Others is free text (a number, a remark or both), never a day count.
+        othersDays: row.others_days ?? null,
         dateTaken: row.date_taken || null,
         correctsLedgerId: row.corrects_ledger_id || null,
         createdBy: row.created_by || '',
@@ -315,7 +316,9 @@ function buildLedgerView(rows, { year, currentPeriod: cutoffPeriod = currentPeri
     group.transactions.push({ leaveLedgerId: row.leave_ledger_id, leaveType: row.leave_type });
     group[`${prefix}Earned`] = Number(row.earned);
     group[`${prefix}AbsWithPay`] = Number(row.absence_with_pay);
-    group[`${prefix}AbsWithoutPay`] = Number(row.absence_without_pay);
+    // ABS UND W/O PAY is free text (a number, a remark or both) and is never
+    // part of the balance formula, so it travels to the UI untouched.
+    group[`${prefix}AbsWithoutPay`] = row.absence_without_pay ?? null;
     if (row.transaction_type === 'ADJUSTMENT') {
       group[`${prefix}Adjustment`] = Number(row.earned);
     }
@@ -329,7 +332,8 @@ function buildLedgerView(rows, { year, currentPeriod: cutoffPeriod = currentPeri
 
   const all = [...groups.values()].map((group) => ({
     ...group,
-    effectiveDate: group.dateTaken || `${group.period}-01`,
+    // No synthetic date: a row whose Date & Action was left blank stays blank.
+    effectiveDate: group.dateTaken || null,
     leaveType: group.transactions.length === 1 ? group.transactions[0].leaveType : null,
     ledgerId: group.ledgerIds.length === 1 ? group.ledgerIds[0] : null,
   }));
