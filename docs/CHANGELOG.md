@@ -19,6 +19,13 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-03 — Leave ledger Others name + folded VL deduction
+
+- **Module:** frontend — `components/LeaveLedgerTable.jsx` (Others cell now has a name box and a number box; the number folds into Vacation Leave Abs Und w/ Pay in both the inline editor and the new row, never into Sick Leave), `utils/leaveLedgerCalc.js` (`absenceWithPayOf` keeps a stored absence that already carries an added amount), `tests/leaveLedgerCalc.test.mjs` (new regression); docs — `docs/FRONTEND_GUIDE.md`, `docs/BACKEND_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`, `docs/CHANGELOG.md`. No backend or schema change.
+- **Summary:** The PARTICULARS Others cell takes a name (stored as `othersDays` text) plus an optional number. Typing the number adds it to the VL Abs Und w/ Pay total shown in the table; the balance subtracts that total as before, and Sick Leave stays untouched. On save the folded total is written to `vl_abs_with_pay`, so the server's `earned - absence_with_pay` computation and the client projection agree on reload. The number itself is not stored separately; reopening a saved row shows the folded total in the VL absence and a blank Others number box (agreed behavior).
+- **Database changes:** none. **Breaking changes:** none; the API still receives text `othersDays` and numeric `vlAbsWithPay`.
+- **Checks:** focused `leaveLedgerCalc` + `leaveInlineEdit` suites 38/38; `npm run build` passes (existing chunk warning); full frontend suite 751/754, with 3 pre-existing unrelated failures in `contractHistoryLayout`, `datePickerSpacing` and `securityPasscodeProgressive`.
+
 ## 2026-12-02 — Standardize account-password validation UI
 
 - **Module:** frontend — `utils/passwordRules.js` (canonical, unchanged policy), `utils/passwordValidation.js` (new re-export + confirm helpers), `components/PasswordStrengthMeter.jsx` + `PasswordRequirements.jsx`/`PasswordStrengthIndicator.jsx` aliases + `styles/components/PasswordStrengthMeter.css` (new shared strength/checklist UI), `pages/Register.jsx`, `pages/ResetPassword.jsx`, `components/AccountSecurity.jsx` (migrated to shared meter), `pages/LoginPage.jsx` (password toggle button/a11y), `pages/ProfileSetting.jsx` (unlink-Google password visibility toggle); docs — `docs/FRONTEND_GUIDE.md`, `docs/CHANGELOG.md`; test — `frontend/tests/accountPasswordOtp.test.mjs` updated for shared component.

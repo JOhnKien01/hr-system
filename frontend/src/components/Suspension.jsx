@@ -133,9 +133,7 @@ export default function Suspension({
         <div className="suspension-history-header">
           <div>
             <h3>Suspension History</h3>
-            <p>
-              Previous disciplinary actions and suspension records.
-            </p>
+
           </div>
 
           <span className="suspension-history-count">
