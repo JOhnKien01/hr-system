@@ -1872,14 +1872,7 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              {/* Offered for any female; the row still shows the married-wife
-                  prompt, and appears for any female with a stored maiden name. */}
-              {personalData.sex === "Female" &&
-                (personalData.civil_status_code === "Married" ||
-                  personalData.maiden_name ||
-                  personalData.maiden_first_name ||
-                  personalData.maiden_middle_name ||
-                  personalData.maiden_last_name) && (
+              {personalData.sex === "Female" && personalData.civil_status_code === "Married" && (
                 <EditableRow readOnly label="Maiden Name" hideActions active={isBoxEditing("personal")} saving={savingBox}>
                   {personalData.maiden_name ? toUpperName(personalData.maiden_name) : <NotSpecified />}
                 </EditableRow>
