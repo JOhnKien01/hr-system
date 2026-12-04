@@ -19,6 +19,12 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-04 — Leave particular dates picker in Date & Action column
+
+- **Module:** frontend `components/LeaveLedgerTable.jsx`, `styles/components/LeaveRecords.css`; backend `controllers/leaveController.js`, `utils/leaveLedger.js`, `migrations/migrate_leave_ledger_particular_dates.js`.
+- **Summary:** Added a per-particular leave date selector inside the Date & Action column. For every particular with an amount greater than zero (FL/ML, SL, SPL, WL, Others), a collapsible section lets the user pick the exact dates within the ledger month/year, shows the fixed leave type, warns when the selected count does not match the entered amount, and provides an optional remarks input. Selected dates and remarks are persisted per ledger entry via a new `particular_dates` JSON column and restored on edit. The monthly covered-period range picker remains separate.
+- **DB changes:** `employee_leave_ledger.particular_dates` JSON NULL (additive, idempotent migration).
+
 ## 2026-12-04 — Enforce Step 8 ceiling; verify contract trash routes (B-007)
 
 - **Module:** backend — `controllers/employeeController.js` (step > 8 guard in `appendServiceRecord`), `middleware/validators.js` (`STEP_MAX` 127 → 8).

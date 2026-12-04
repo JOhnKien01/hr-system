@@ -992,3 +992,15 @@
 }
 
 .leave-range-done:hover { filter: brightness(1.05); }
+
+/* Leave particular dates */
+.leave-particular-dates { margin-top: 6px; font-size: 11px; }
+.leave-particular-dates__title { font-weight: 700; margin-bottom: 4px; }
+.leave-particular-dates__section { border: 1px solid #000; margin-bottom: 4px; padding: 4px; }
+.leave-particular-dates__summary { cursor: pointer; font-weight: 600; }
+.leave-particular-dates__type { margin: 4px 0; color: #444; }
+.leave-particular-dates__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 4px 0; }
+.leave-particular-day { border: 1px solid #000; background: #fff; font-size: 10px; padding: 2px; cursor: pointer; }
+.leave-particular-day--selected { background: #4f8ef7; color: #fff; }
+.leave-particular-dates__selected { margin: 4px 0; padding-left: 14px; }
+.leave-particular-dates--empty { color: #888; font-style: italic; }
