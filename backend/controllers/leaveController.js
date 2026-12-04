@@ -23,6 +23,18 @@ const {
   usedDays,
   annualLeaveOverview,
 } = require('../utils/leaveEntitlements');
+const { attendanceForPeriod } = require('../utils/leaveAttendance');
+const {
+  ATTENDANCE_REFERENCE_MAX,
+  dateOnly,
+  daysPresentProblem,
+  hasField,
+  optionalAttendanceReference,
+  optionalCreditDays,
+  optionalDate,
+  rangeProblem,
+  vlCreditFor,
+} = require('../utils/leaveCredit');
 
 const log = createLogger('leave');
 
@@ -126,6 +138,9 @@ const ledgerSelect = `
          l.absence_without_pay, l.date_taken, l.reference_number,
          l.corrects_ledger_id, l.created_by,
          l.vl_fl_days, l.sl_days, l.spl_days, l.wl_days, l.others_days,
+         DATE_FORMAT(l.period_start, '%Y-%m-%d') AS period_start,
+         DATE_FORMAT(l.period_end, '%Y-%m-%d') AS period_end,
+         l.days_present, l.table_iii_credit, l.attendance_reference,
          DATE_FORMAT(l.created_at, '%Y-%m-%d %H:%i:%s') AS created_at,
          DATE_FORMAT(l.updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at,
          ela.personnel_id
@@ -310,11 +325,42 @@ function normalizeEntryPayload(body, { requireReason = false } = {}) {
       : optionalDays(body, camel, column) ?? null;
   }
 
+  // Covered period and confirmed days present. They drive the automatic Table
+  // III credit, and the exact reference value is always recomputed here.
+  const periodStart = optionalDate(body, 'periodStart', 'period_start') ?? null;
+  const periodEnd = optionalDate(body, 'periodEnd', 'period_end') ?? null;
+  const providedDaysPresent = optionalCreditDays(body, 'daysPresent', 'days_present');
+  const daysPresent = providedDaysPresent === undefined ? null : providedDaysPresent;
+  const attendanceReference = optionalAttendanceReference(body) ?? null;
+
+  const rangeMessage = rangeProblem(periodStart, periodEnd, period);
+  if (rangeMessage) throw fail(400, rangeMessage);
+  if (daysPresent !== null) {
+    const daysMessage = daysPresentProblem(daysPresent);
+    if (daysMessage) throw fail(400, daysMessage);
+    if (!periodStart || !periodEnd) {
+      throw fail(400, 'Select both the start and end dates for a credited period.');
+    }
+  }
+  if (attendanceReference && attendanceReference.length > ATTENDANCE_REFERENCE_MAX) {
+    throw fail(
+      400,
+      `Attendance reference must be ${ATTENDANCE_REFERENCE_MAX} characters or fewer.`
+    );
+  }
+
   return {
     leaveType,
     transactionType,
     period,
-    dateTaken: effectiveDate || null,
+    // The Date & Action date follows the covered period when no explicit date
+    // was sent, so the stored date and the range never disagree.
+    dateTaken: effectiveDate || periodStart || null,
+    periodStart,
+    periodEnd,
+    daysPresent: daysPresent === null ? null : Number(daysPresent.toFixed(2)),
+    tableIIICredit: null,
+    attendanceReference,
     earned: Number(earned.toFixed(3)),
     // FL/ML is NOT folded in here: the PARTICULARS day columns stay informational
     // and the ledger balance only ever reads earned - absence_with_pay. The
@@ -327,6 +373,91 @@ function normalizeEntryPayload(body, { requireReason = false } = {}) {
     reason,
     ...days,
   };
+}
+
+// A covered period may only be credited once per employee and leave type.
+// Overlapping ranges would earn the same days twice, so the second one is
+// rejected (voided rows no longer count).
+async function assertCreditedPeriodAvailable(
+  db,
+  personnelId,
+  leaveType,
+  { startDate, endDate, excludeGroupId = null }
+) {
+  if (!startDate || !endDate) return;
+  const params = [personnelId, leaveType];
+  let sql = `SELECT l.period_start, l.period_end
+               FROM employee_leave_ledger l
+               JOIN employee_leave_accounts ela ON ela.leave_account_id = l.leave_account_id
+              WHERE ela.personnel_id = ? AND l.leave_type = ? AND l.voided_at IS NULL
+                AND l.period_start IS NOT NULL AND l.period_end IS NOT NULL
+                AND l.days_present IS NOT NULL`;
+  if (excludeGroupId) {
+    sql += ' AND l.entry_group_id <> ?';
+    params.push(excludeGroupId);
+  }
+  const [rows] = await db.query(sql, params);
+  for (const row of rows) {
+    const from = dateOnly(row.period_start);
+    const to = dateOnly(row.period_end);
+    if (from && to && startDate <= to && from <= endDate) {
+      throw fail(
+        400,
+        `This covered period overlaps an already credited period (${from} to ${to}).`
+      );
+    }
+  }
+}
+
+// The attendance-like records the HRIS actually holds: the employee's leave
+// ledger rows for the covered month (no biometric attendance feed exists).
+// Voided rows are excluded so the same absence is never counted twice.
+async function loadAttendanceRows(db, personnelId, period) {
+  const [rows] = await db.query(
+    `SELECT l.leave_ledger_id, l.leave_type, l.period,
+            l.absence_with_pay, l.absence_without_pay,
+            l.date_taken, l.period_start, l.period_end
+       FROM employee_leave_ledger l
+       JOIN employee_leave_accounts ela ON ela.leave_account_id = l.leave_account_id
+      WHERE ela.personnel_id = ? AND l.period = ? AND l.voided_at IS NULL`,
+    [personnelId, period]
+  );
+  return rows;
+}
+
+// The client's days present is never trusted: it is re-derived from the same
+// leave records the UI read. An unverifiable figure (free-text LWOP, no Table
+// III step) is not enforced - the UI already reports it as unverified.
+async function assertDaysPresentMatchesRecords(db, personnelId, entry) {
+  if (!entry.periodStart || !entry.periodEnd || entry.daysPresent === null) return;
+  const rows = await loadAttendanceRows(db, personnelId, periodOf(entry.periodStart));
+  const derived = attendanceForPeriod({
+    startDate: entry.periodStart,
+    endDate: entry.periodEnd,
+    rows,
+  });
+  if (!derived.verified) return;
+  if (Math.abs(Number(entry.daysPresent) - derived.daysPresent) > 0.001) {
+    throw fail(
+      400,
+      `Days present does not match the recorded leave for this period (calculated ${derived.daysPresent.toFixed(2)}). Reopen the covered period to recalculate.`
+    );
+  }
+}
+
+// The Table III value is exact: Vacation Leave earned must equal the reference
+// credit while the employee has no VL credits left, and the existing monthly
+// credit while credits remain.
+function assertTableIIICredit(entry, credit, daysPresent) {
+  const expected = credit.expectedEarned;
+  if (Math.abs(Number(entry.earned) - expected) > 0.0005) {
+    throw fail(
+      400,
+      credit.eligible
+        ? `Vacation Leave earned must match Table III (${expected.toFixed(3)}) for ${Number(daysPresent).toFixed(2)} days present.`
+        : `Vacation Leave earned must be the standard monthly credit (${expected.toFixed(3)}) while the employee still has Vacation Leave credits.`
+    );
+  }
 }
 
 // `excludeLedgerId` leaves the edited line out of the sum, so a correction
@@ -549,6 +680,43 @@ exports.getEmployeeLeaveLedger = async (req, res) => {
 // =========================================================================
 // GET /employees/:id/leave-balance
 // =========================================================================
+// =========================================================================
+// GET /employees/:id/leave-attendance?startDate=&endDate=
+//
+// Days present for a covered period, derived from the employee's leave records
+// (the only attendance-like source in this schema). Used by the covered-period
+// picker to fill Days Present automatically.
+// =========================================================================
+exports.getEmployeeLeaveAttendance = async (req, res) => {
+  try {
+    const employee = await requireEligibleEmployee(pool, req.params.id);
+    const startDate = String(req.query.startDate || req.query.start_date || '').trim();
+    const endDate = String(req.query.endDate || req.query.end_date || '').trim();
+    const problem = rangeProblem(startDate, endDate, periodOf(startDate));
+    if (!startDate || !endDate || problem) {
+      return res
+        .status(400)
+        .json({ error: problem || 'Select both the start and end dates.' });
+    }
+    const rows = await loadAttendanceRows(
+      pool,
+      employee.personnel_id,
+      periodOf(startDate)
+    );
+    res.json({
+      employeeId: employee.personnel_id,
+      ...attendanceForPeriod({ startDate, endDate, rows }),
+    });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    log.error('get_leave_attendance_failed', {
+      employeeId: req.params.id,
+      error: formatError(err),
+    });
+    res.status(500).json({ error: 'Could not calculate the days present. Please try again.' });
+  }
+};
+
 exports.getEmployeeLeaveBalance = async (req, res) => {
   try {
     await requireEligibleEmployee(pool, req.params.id);
@@ -658,13 +826,39 @@ exports.createLeaveLedgerEntry = async (req, res) => {
       const available = await balanceForAccount(connection, leaveAccountId);
       assertBalanceAllows(entry.leaveType, available, entry.earned, entry.absenceWithPay);
 
+      // Table III applies to Vacation Leave only, and only while the employee
+      // has no VL credit left. The client's lookup is never trusted.
+      if (entry.leaveType === 'VL' && entry.daysPresent !== null) {
+        const credit = vlCreditFor({
+          daysPresent: entry.daysPresent,
+          vlBalanceBefore: available,
+        });
+        if (credit) {
+          assertTableIIICredit(entry, credit, entry.daysPresent);
+          entry.tableIIICredit = credit.tableIIICredit;
+        }
+      }
+      if (entry.daysPresent !== null) {
+        await assertCreditedPeriodAvailable(
+          connection,
+          employee.personnel_id,
+          entry.leaveType,
+          { startDate: entry.periodStart, endDate: entry.periodEnd }
+        );
+        if (entry.leaveType === 'VL') {
+          await assertDaysPresentMatchesRecords(connection, employee.personnel_id, entry);
+        }
+      }
+
       const [result] = await connection.query(
         `INSERT INTO employee_leave_ledger
            (leave_account_id, leave_type, transaction_type, entry_group_id, period,
             particulars, earned, absence_with_pay, absence_without_pay,
             date_taken, reference_number, created_by,
-            vl_fl_days, sl_days, spl_days, wl_days, others_days)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            vl_fl_days, sl_days, spl_days, wl_days, others_days,
+            period_start, period_end, days_present, table_iii_credit,
+            attendance_reference)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           leaveAccountId,
           entry.leaveType,
@@ -683,6 +877,11 @@ exports.createLeaveLedgerEntry = async (req, res) => {
           entry.splDays,
           entry.wlDays,
           entry.othersDays,
+          entry.periodStart,
+          entry.periodEnd,
+          entry.daysPresent,
+          entry.tableIIICredit,
+          entry.attendanceReference,
         ]
       );
       inserted.push({ ...entry, leaveLedgerId: result.insertId });
@@ -805,6 +1004,58 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
           ? periodOf(dateTaken)
           : original.period;
 
+    // Covered period / days present. A field the request does not carry keeps
+    // its stored value; a cleared field stays cleared.
+    const providedStart = hasField(b, 'periodStart', 'period_start');
+    const providedEnd = hasField(b, 'periodEnd', 'period_end');
+    const providedDays = hasField(b, 'daysPresent', 'days_present');
+    const periodStart = providedStart
+      ? optionalDate(b, 'periodStart', 'period_start')
+      : dateOnly(original.period_start);
+    const periodEnd = providedEnd
+      ? optionalDate(b, 'periodEnd', 'period_end')
+      : dateOnly(original.period_end);
+    let daysPresent = providedDays
+      ? optionalCreditDays(b, 'daysPresent', 'days_present') ?? null
+      : original.days_present === null || original.days_present === undefined
+        ? null
+        : Number(original.days_present);
+    if (daysPresent !== null) {
+      const daysMessage = daysPresentProblem(daysPresent);
+      if (daysMessage) throw fail(400, daysMessage);
+      daysPresent = Number(daysPresent.toFixed(2));
+    }
+    const rangeMessage = rangeProblem(periodStart, periodEnd, period);
+    if (rangeMessage) throw fail(400, rangeMessage);
+    if (daysPresent !== null && !(periodStart && periodEnd)) {
+      throw fail(400, 'Select both the start and end dates for a credited period.');
+    }
+    const attendanceReference = hasField(
+      b,
+      'attendanceReference',
+      'attendance_reference'
+    )
+      ? optionalAttendanceReference(b) ?? null
+      : original.attendance_reference ?? null;
+    if (attendanceReference && attendanceReference.length > ATTENDANCE_REFERENCE_MAX) {
+      throw fail(
+        400,
+        `Attendance reference must be ${ATTENDANCE_REFERENCE_MAX} characters or fewer.`
+      );
+    }
+    // The Date & Action date follows the covered period when the request does
+    // not carry its own date.
+    const finalDateTaken = hasDate ? dateTaken : periodStart || dateTaken;
+
+    // The replacement amount is validated against the line's own account with
+    // this row left out, so the original deduction is accounted for once and
+    // the balance can never be pushed below zero by a correction.
+    const leaveAccountId = await lockAccount(connection, employee.personnel_id, leaveType);
+    if (!leaveAccountId) throw fail(400, 'This employee has no leave account for that leave type.');
+    const available = await balanceForAccount(connection, leaveAccountId, {
+      excludeLedgerId: original.leave_ledger_id,
+    });
+
     const earned = amount(b.earned ?? original.earned);
     const absenceWithPay = amount(b.absenceWithPay ?? b.absence_with_pay ?? original.absence_with_pay);
     const hasRemarks =
@@ -823,6 +1074,27 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
     }
     for (const value of [earned, absenceWithPay]) {
       if (Math.abs(value) > MAX_AMOUNT) throw fail(400, 'Leave amount is out of the allowed range.');
+    }
+
+    // Table III is recomputed server-side for Vacation Leave only when the
+    // covered period itself is being edited (or the row has no credit recorded
+    // yet). An unrelated edit (particulars, remarks) keeps the credit that was
+    // recorded at the time - eligibility now is not the eligibility then.
+    const rangeChanged = providedStart || providedEnd || providedDays;
+    let tableIIICreditValue =
+      original.table_iii_credit === null || original.table_iii_credit === undefined
+        ? null
+        : Number(original.table_iii_credit);
+    if (
+      leaveType === 'VL' &&
+      daysPresent !== null &&
+      (rangeChanged || tableIIICreditValue === null)
+    ) {
+      const credit = vlCreditFor({ daysPresent, vlBalanceBefore: available });
+      if (credit) {
+        assertTableIIICredit({ earned }, credit, daysPresent);
+        tableIIICreditValue = credit.tableIIICredit;
+      }
     }
 
     const particulars = String(b.particulars ?? original.particulars ?? '').trim();
@@ -853,6 +1125,17 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       period: original.period,
       particulars: original.particulars,
       dateTaken: original.date_taken,
+      periodStart: dateOnly(original.period_start),
+      periodEnd: dateOnly(original.period_end),
+      daysPresent:
+        original.days_present === null || original.days_present === undefined
+          ? null
+          : Number(original.days_present),
+      tableIIICredit:
+        original.table_iii_credit === null || original.table_iii_credit === undefined
+          ? null
+          : Number(original.table_iii_credit),
+      attendanceReference: original.attendance_reference ?? null,
       referenceNumber: original.reference_number,
       earned: Number(original.earned),
       absenceWithPay: Number(original.absence_with_pay),
@@ -866,7 +1149,12 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
     const newValues = {
       period,
       particulars,
-      dateTaken,
+      dateTaken: finalDateTaken,
+      periodStart,
+      periodEnd,
+      daysPresent,
+      tableIIICredit: tableIIICreditValue,
+      attendanceReference,
       referenceNumber: referenceNumber || null,
       earned: Number(earned.toFixed(3)),
       absenceWithPay: Number(absenceWithPay.toFixed(3)),
@@ -877,14 +1165,25 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       throw fail(400, 'No change was entered for this edit.');
     }
 
-    // The replacement amount is validated against the line's own account with
-    // this row left out, so the original deduction is accounted for once and the
-    // balance can never be pushed below zero by a correction.
-    const leaveAccountId = await lockAccount(connection, employee.personnel_id, leaveType);
-    if (!leaveAccountId) throw fail(400, 'This employee has no leave account for that leave type.');
-    const available = await balanceForAccount(connection, leaveAccountId, {
-      excludeLedgerId: original.leave_ledger_id,
-    });
+    if (rangeChanged && daysPresent !== null) {
+      await assertCreditedPeriodAvailable(
+        connection,
+        employee.personnel_id,
+        leaveType,
+        {
+          startDate: periodStart,
+          endDate: periodEnd,
+          excludeGroupId: req.params.entryId,
+        }
+      );
+      if (leaveType === 'VL') {
+        await assertDaysPresentMatchesRecords(connection, employee.personnel_id, {
+          periodStart,
+          periodEnd,
+          daysPresent,
+        });
+      }
+    }
     assertBalanceAllows(leaveType, available, newValues.earned, newValues.absenceWithPay);
     if (!isAccrual) {
       await assertAnnualDaysAvailable(
@@ -909,7 +1208,9 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       `UPDATE employee_leave_ledger
           SET period = ?, particulars = ?, date_taken = ?, reference_number = ?,
               earned = ?, absence_with_pay = ?, absence_without_pay = ?,
-              vl_fl_days = ?, sl_days = ?, spl_days = ?, wl_days = ?, others_days = ?
+              vl_fl_days = ?, sl_days = ?, spl_days = ?, wl_days = ?, others_days = ?,
+              period_start = ?, period_end = ?, days_present = ?,
+              table_iii_credit = ?, attendance_reference = ?
         WHERE leave_ledger_id = ?`,
       [
         newValues.period,
@@ -924,6 +1225,11 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
         days.splDays,
         days.wlDays,
         days.othersDays,
+        newValues.periodStart,
+        newValues.periodEnd,
+        newValues.daysPresent,
+        newValues.tableIIICredit,
+        newValues.attendanceReference,
         original.leave_ledger_id,
       ]
     );
@@ -932,7 +1238,8 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
     // are kept identical on every line of the entry.
     await connection.query(
       `UPDATE employee_leave_ledger
-          SET vl_fl_days = ?, sl_days = ?, spl_days = ?, wl_days = ?, others_days = ?
+          SET vl_fl_days = ?, sl_days = ?, spl_days = ?, wl_days = ?, others_days = ?,
+              period_start = ?, period_end = ?, days_present = ?, attendance_reference = ?
         WHERE entry_group_id = ?`,
       [
         days.vlFlDays,
@@ -940,6 +1247,10 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
         days.splDays,
         days.wlDays,
         days.othersDays,
+        newValues.periodStart,
+        newValues.periodEnd,
+        newValues.daysPresent,
+        newValues.attendanceReference,
         req.params.entryId,
       ]
     );

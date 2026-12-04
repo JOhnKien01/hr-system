@@ -23,6 +23,7 @@ const {
   suspensionParams,
   removeSuspensionRules,
   leaveYearQueryRules,
+  leaveAttendanceQueryRules,
   leaveEntryParams,
   createLeaveEntryRules,
   editLeaveEntryRules,
@@ -208,6 +209,9 @@ router.delete('/employees/:id/service-record/:srId', serviceRecordParams, handle
 // history on every read; the request never supplies a balance.
 router.get('/employees/:id/leave-ledger', employeeIdParams, leaveYearQueryRules, handleValidationErrors, leaveController.getEmployeeLeaveLedger);
 router.get('/employees/:id/leave-balance', employeeIdParams, leaveYearQueryRules, handleValidationErrors, leaveController.getEmployeeLeaveBalance);
+// Days present for a covered period, derived from the employee's leave records
+// (there is no biometric attendance feed). Fills the covered-period picker.
+router.get('/employees/:id/leave-attendance', employeeIdParams, leaveAttendanceQueryRules, handleValidationErrors, leaveController.getEmployeeLeaveAttendance);
 router.get('/employees/:id/leave-ledger/:entryId/history', leaveEntryParams, handleValidationErrors, leaveController.getLeaveLedgerEntryHistory);
 router.post('/employees/:id/leave-ledger', createLeaveEntryRules, handleValidationErrors, leaveController.createLeaveLedgerEntry);
 router.put('/employees/:id/leave-ledger/:entryId', editLeaveEntryRules, handleValidationErrors, leaveController.updateLeaveLedgerEntry);

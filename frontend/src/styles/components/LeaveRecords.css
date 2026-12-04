@@ -399,7 +399,9 @@
    VL/SL columns match. box-sizing keeps padding and the grid inside.
    ========================================== */
 
-.leave-col-period { width: 6%; }
+/* The Period column also carries the covered-period picker, so it takes the
+   width the Date & Action column no longer needs. */
+.leave-col-period { width: 8.5%; }
 .leave-col-part-vlfl { width: 4.5%; }
 .leave-col-part-sl { width: 4.5%; }
 .leave-col-part-spl { width: 4.5%; }
@@ -413,7 +415,7 @@
 .leave-col-sl-abs-w-pay { width: 7%; }
 .leave-col-sl-balance { width: 7%; }
 .leave-col-sl-abs-w-o-pay { width: 7%; }
-.leave-col-date-action { width: 8.5%; }
+.leave-col-date-action { width: 6%; }
 .leave-col-actions { width: 7%; }
 
 
@@ -601,3 +603,382 @@
   margin: 8px 0 0;
   text-align: left;
 }
+
+/* ==========================================
+   COVERED PERIOD (Date & Action)
+
+   The single date box is replaced by a compact range control. The calendar and
+   the live computation summary live in a portalled popup, so the calendar can
+   never be clipped by the table and the row keeps its height.
+   ========================================== */
+
+.leave-range-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.leave-range-control { display: flex; align-items: center; gap: 2px; min-width: 0; }
+
+.leave-range-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 3px;
+  border: 1px solid var(--input-border);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: var(--font-family-base);
+  font-size: 10.5px;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.leave-range-trigger:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px var(--primary-light);
+}
+
+.leave-range-trigger:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.leave-range-trigger__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-range-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.leave-range-clear:hover { color: var(--danger-color); background: var(--danger-bg); }
+
+.leave-range-readout {
+  font-size: 9.5px;
+  line-height: 1.2;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-period-display {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.leave-period-range {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The picker fills the narrow Period cell. */
+.leave-ledger td.leave-period .leave-range-trigger {
+  padding: 4px 2px;
+  font-size: 10px;
+}
+
+.leave-ledger td.leave-period .leave-range-readout {
+  white-space: normal;
+  text-align: left;
+}
+
+/* The popup is portalled to <body> with a fixed position. */
+.leave-range-popup {
+  position: fixed;
+  z-index: 6000;
+  width: 268px;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 10px;
+  background: var(--bg-secondary);
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.22);
+  font-family: var(--font-family-base);
+  color: var(--text-primary);
+}
+
+.leave-range-popup__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--primary-color);
+}
+
+.leave-range-popup__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.leave-range-popup__close:hover { background: var(--danger-bg); color: var(--danger-color); }
+
+.leave-range-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+}
+
+.leave-range-nav__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--input-border);
+  border-radius: 5px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.leave-range-nav__arrow:hover { border-color: var(--primary-color); color: var(--primary-color); }
+
+/* The month/year header reads as a control: hover surface plus a caret. */
+.leave-range-nav__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-family: var(--font-family-base);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.leave-range-nav__label:hover,
+.leave-range-nav__label:focus-visible {
+  border-color: var(--input-border);
+  background: var(--primary-light);
+  color: var(--primary-color);
+}
+
+.leave-range-year {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.leave-range-month-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.leave-range-month {
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  font-family: var(--font-family-base);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.leave-range-month:hover { background: var(--primary-light); color: var(--primary-color); }
+
+.leave-range-month--active {
+  border-color: var(--primary-color);
+  background: var(--primary-color);
+  color: #fff;
+  font-weight: 700;
+}
+
+.leave-range-month--active:hover { background: var(--primary-color); color: #fff; }
+
+.leave-range-weekdays,
+.leave-range-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.leave-range-weekdays span {
+  padding: 2px 0;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.leave-range-day {
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  font-family: var(--font-family-base);
+  font-size: 11px;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-range-day:hover { background: var(--primary-light); }
+
+.leave-range-day--empty { height: 26px; }
+
+.leave-range-day--in-range { background: #dbeafe; border-radius: 0; }
+
+.leave-range-day--start,
+.leave-range-day--end {
+  background: var(--primary-color);
+  color: #fff;
+  font-weight: 700;
+  border-radius: 5px;
+}
+
+.leave-range-hint {
+  margin: 5px 0;
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.leave-range-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 7px;
+  margin-bottom: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #f8fbff;
+}
+
+.leave-range-summary__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  color: #334155;
+}
+
+.leave-range-summary__row b { font-variant-numeric: tabular-nums; color: #0f172a; }
+
+.leave-range-summary__row--total {
+  padding-top: 3px;
+  border-top: 1px solid #e2e8f0;
+  font-weight: 700;
+  color: var(--primary-color);
+}
+
+.leave-range-summary__row--total b { color: var(--primary-color); }
+
+/* The Earned row: the value plus its recalculate control. */
+.leave-range-earned {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-range-recalc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.leave-range-recalc:disabled { cursor: default; opacity: 0.5; }
+
+.leave-range-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 400;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.leave-range-spin { animation: leave-range-spin 0.9s linear infinite; }
+
+@keyframes leave-range-spin {
+  to { transform: rotate(360deg); }
+}
+
+.leave-range-status {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 9px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.leave-range-status--warn { color: #b45309; }
+
+.leave-range-note {
+  margin: 4px 0 8px;
+  font-size: 9px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.leave-range-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+
+.leave-range-clear-all,
+.leave-range-done {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--input-border);
+  background: var(--bg-secondary);
+  font-family: var(--font-family-base);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.leave-range-clear-all { color: var(--danger-color); }
+.leave-range-clear-all:hover { border-color: var(--danger-color); background: var(--danger-bg); }
+
+.leave-range-done {
+  border-color: var(--primary-color);
+  background: var(--primary-color);
+  color: #fff;
+  font-weight: 600;
+}
+
+.leave-range-done:hover { filter: brightness(1.05); }

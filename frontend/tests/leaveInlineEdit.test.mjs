@@ -10,6 +10,12 @@ const css = readFileSync(
   new URL("styles/components/LeaveRecords.css", root),
   "utf8"
 );
+const rangeUtil = readFileSync(new URL("utils/leaveCredit.js", root), "utf8");
+const tableIIIUtil = readFileSync(new URL("utils/tableIII.js", root), "utf8");
+const rangePicker = readFileSync(
+  new URL("components/LeaveDateRangePicker.jsx", root),
+  "utf8"
+);
 
 test("leave rows edit inline with a single editing id and no drawer", () => {
   assert.match(table, /useState\(null\)[\s\S]*editingId/);
@@ -104,11 +110,10 @@ test("the grouped header keeps five groups and their subcolumns", () => {
     /<th className="leave-colgroup leave-colgroup--da">Date &amp; Action<\/th>/
   );
   assert.match(table, /Application for Leave \/ Remarks/);
-  // Date & Action holds a manually typed date plus the remarks field; the date
-  // is never pre-filled with today's date and is typed into a plain text box.
+  // Date & Action holds the covered-period range plus the remarks field; the
+  // dates are never pre-filled with today's date.
   assert.doesNotMatch(table, /aria-label="Taken on"/);
-  assert.match(table, /placeholder="YYYY-MM-DD"/);
-  assert.match(table, /aria-label="Date & Action date"/);
+  assert.match(table, /<LeaveDateRangePicker/);
   assert.match(table, /placeholder="Enter leave application remarks\.\.\."/);
   // Nine literal sub-headers plus the five rendered from PARTICULARS_FIELDS.
   assert.equal((table.match(/className="leave-sub/g) || []).length, 10);
@@ -153,11 +158,11 @@ test("the ledger fits its container without horizontal scrolling", () => {
   assert.doesNotMatch(css, /min-width: 1320px/);
   assert.match(css, /\.leave-ledger th,\s*\.leave-ledger td \{ box-sizing: border-box; \}/);
 
-  assert.match(css, /\.leave-col-period \{ width: 6%; \}/);
+  assert.match(css, /\.leave-col-period \{ width: 8\.5%; \}/);
   for (const col of ["vlfl", "sl", "spl", "wl", "others"]) {
     assert.match(css, new RegExp(`\\.leave-col-part-${col} \\{ width: 4\\.5%; \\}`));
   }
-  assert.match(css, /\.leave-col-date-action \{ width: 8\.5%; \}/);
+  assert.match(css, /\.leave-col-date-action \{ width: 6%; \}/);
   assert.match(css, /\.leave-col-actions \{ width: 7%; \}/);
   // Corresponding VL and SL columns stay equally wide.
   for (const col of ["earned", "abs-w-pay", "balance", "abs-w-o-pay"]) {
@@ -239,7 +244,7 @@ test("Particulars is five leave-type day columns, editable inline", () => {
     table.indexOf("const PARTICULARS_FIELDS"),
     table.indexOf("];", table.indexOf("const PARTICULARS_FIELDS"))
   );
-  for (const label of ["VL/FL", "SL", "SPL", "WL", "Others"]) {
+  for (const label of ["FL/ML", "SL", "SPL", "WL", "Others"]) {
     assert.match(fields, new RegExp(label.replace("/", "\\/")));
   }
   // Every saved row renders five cells, and both the edit and new rows use
@@ -277,37 +282,181 @@ test("the new row posts one line per filled leave type and no balance", () => {
   assert.doesNotMatch(table, /balance:\s*(Number|toNum|projected)/);
 });
 
-test("editing a saved row also edits its period, kept in step with the date", () => {
-  assert.match(table, /period: \(values\.effectiveDate \|\| record\?\.period \|\| ""\)\.slice\(0, 7\)/);
-  assert.match(table, /const updateEditPeriod = \(value\) =>/);
-  // The date is typed in its own input and the period is chosen separately;
-  // picking a month never rewrites the date.
+test("editing a saved row restores its covered period and ledger month", () => {
+  assert.match(table, /period: \(values\.startDate \|\| record\?\.period \|\| ""\)\.slice\(0, 7\)/);
+  // The month select is gone: the covered-period picker is the only way to file
+  // a row into a month, and it never invents or rewrites the date.
+  assert.doesNotMatch(table, /MonthSelect/);
+  assert.doesNotMatch(table, /updateEditPeriod|updateNewPeriod/);
+  assert.doesNotMatch(table, /<option/);
   assert.doesNotMatch(table, /updateEditDate/);
-  assert.match(table, /value=\{draft\.effectiveDate\}/);
+  assert.match(table, /startDate: dateInputValue\(/);
+  assert.match(table, /record\?\.periodStart \|\| record\?\.dateTaken/);
+  assert.match(table, /record\?\.periodEnd/);
   // The period is picked and shown as a month word, never "YYYY-MM".
   assert.doesNotMatch(table, /type="month"/);
-  assert.match(table, /MONTH_NAMES\.map\(\(name, index\)/);
   assert.match(table, /formatMonthName\(record\.effectiveDate \|\| record\.period\)/);
   assert.match(table, /errors\.period/);
-  // A blank date is saved as blank; the period dropdown supplies the month.
-  assert.match(table, /effectiveDate: typedDate\(draft\.effectiveDate\)/);
+  // The period must agree with the covered month, and the stored dates travel
+  // with the payload.
+  assert.match(table, /errors\.period = "The period must match the covered month\."/);
+  assert.match(table, /periodStart: typedDate\(draft\.startDate\)/);
   assert.match(table, /period: draft\.period/);
 });
 
-test("the Date & Action cell is a plain typed box, not a date picker", () => {
-  // No native picker anywhere in the ledger table...
-  assert.doesNotMatch(table, /type="date"/);
-  assert.match(table, /placeholder="YYYY-MM-DD"/);
-  assert.match(table, /maxLength=\{10\}/);
-  // ...the typed text is normally validated and normalized to the stored form...
+test("the Period cell carries the covered-period range picker", () => {
+  assert.match(table, /<LeaveDateRangePicker/);
+  // The picker lives in the Period cell (it decides the ledger month), not in
+  // the Date & Action remarks cell.
+  assert.ok(
+    table.indexOf("<LeaveDateRangePicker") <
+      table.indexOf('className="leave-date leave-date-action"')
+  );
+  assert.match(table, /startDate=\{draft\.startDate\}/);
+  assert.match(table, /endDate=\{draft\.endDate\}/);
+  assert.match(table, /daysPresent=\{draft\.daysPresent\}/);
+  assert.match(table, /onChange=\{updateDraftRange\}/);
+  assert.match(table, /onRangeChange=\{updateNewRange\}/);
+  // The calendar itself highlights the inclusive range.
+  assert.match(rangePicker, /iso >= startDate && iso <= endDate/);
+  assert.match(rangePicker, /leave-range-day--in-range/);
+  // An end before the start restarts the range instead of being accepted.
+  assert.match(rangePicker, /if \(iso < startDate\)/);
+  // Inclusive span and the overlap rule live in one shared util.
+  assert.match(rangeUtil, /export function calendarDaysInRange/);
+  assert.match(rangeUtil, /aStart <= bEnd && bStart <= aEnd/);
+  // The stored values are normalized to the API's YYYY-MM-DD form, and a blank
+  // date still saves nothing rather than today's date.
   assert.match(table, /function typedDate/);
   assert.match(table, /date\.getUTCDate\(\) !== day/);
-  assert.match(table, /effectiveDate: typedDate\(draft\.effectiveDate\)/);
-  assert.match(table, /effectiveDate: typedDate\(newDraft\.dateTaken\)/);
-  assert.match(table, /errors\.effectiveDate = "Enter a valid date \(YYYY-MM-DD\)\."/);
-  assert.match(table, /errors\.dateTaken = "Enter a valid date \(YYYY-MM-DD\)\."/);
-  // ...and a blank box still saves nothing rather than today's date.
+  assert.match(table, /effectiveDate: typedDate\(draft\.startDate\)/);
+  assert.match(table, /effectiveDate: typedDate\(newDraft\.startDate\)/);
   assert.match(table, /if \(!text\) return null;/);
+  // No native date input, and never today's date as a default.
+  assert.doesNotMatch(table, /type="date"/);
+  assert.doesNotMatch(table, /startDate: new Date/);
+});
+
+test("the summary shows only Start, End and Earned", () => {
+  // No Days Present field and no separate Table III row: the computed credit is
+  // the Earned value.
+  assert.doesNotMatch(rangePicker, /Days Present/);
+  assert.doesNotMatch(rangePicker, /Applicable Table III Credit/);
+  assert.doesNotMatch(rangePicker, /VL Earned/);
+  assert.match(rangePicker, /<span>Start Date<\/span>/);
+  assert.match(rangePicker, /<span>End Date<\/span>/);
+  assert.match(rangePicker, /<span>Earned<\/span>/);
+  assert.match(rangePicker, /`Earned \$\{earnedText\}`/);
+  // The days present calculation is untouched - only its display is gone.
+  assert.match(rangePicker, /getLeaveAttendance/);
+  assert.match(rangePicker, /daysPresent: String\(/);
+  // Its read-only field is gone too, leaving the recalculate control behind.
+  assert.doesNotMatch(rangePicker, /leave-range-days-present/);
+  assert.match(rangePicker, /className="leave-range-recalc"/);
+});
+
+test("the covered-period credit is mirrored to the row's other leave line", () => {
+  // The value being saved is what the other line receives, range or not...
+  assert.match(table, /const creditEarned = toNum\(draft\.earned\) > 0/);
+  // ...both earned cells show it while the row is edited...
+  assert.match(table, /const earnedMirror = \(record\) =>/);
+  assert.match(table, /earnedMirror\(record\) \?\? Number\(record\.slEarned/);
+  // ...and a grouped row sends the same earned to its sibling line.
+  assert.match(table, /const mirrorEarned = \(type\) =>/);
+  assert.match(table, /earned: mirrorEarned\(line\.leaveType\)/);
+  assert.match(
+    table,
+    /derivedAbsence\(line\.leaveType\) !== storedAbsence\(line\.leaveType\) \|\|/
+  );
+  // A new row already fills both earned cells from one computed credit.
+  assert.match(table, /earnedKeys: \["vlEarned", "slEarned"\]/);
+});
+
+test("the calendar header opens a month and year panel", () => {
+  // The header is a button with a caret, and it swaps the grid for the panel.
+  assert.match(rangePicker, /className="leave-range-nav__label"/);
+  assert.match(rangePicker, /<ChevronDown size=\{13\} \/>/);
+  assert.match(rangePicker, /onClick=\{openMonths\}/);
+  assert.match(rangePicker, /mode === "months"/);
+  assert.match(rangePicker, /setMode\("months"\)/);
+  // All twelve months in one grid, the active one highlighted.
+  assert.match(rangePicker, /MONTH_NAMES\.map\(\(name, index\)/);
+  assert.match(rangePicker, /name\.slice\(0, 3\)/);
+  assert.match(rangePicker, /leave-range-month--active/);
+  // Year navigation - no month-by-month clicking, no invented year.
+  assert.match(rangePicker, /setPanelYear\(\(year\) => year - 1\)/);
+  assert.match(rangePicker, /setPanelYear\(\(year\) => year \+ 1\)/);
+  // Picking a month returns to that month's calendar and keeps the range.
+  assert.match(rangePicker, /const showMonth = \(month\) => \{/);
+  assert.match(rangePicker, /setView\(\{ year: panelYear, month \}\)/);
+  // Opening the picker always starts on the calendar.
+  assert.match(rangePicker, /setMode\("days"\)/);
+  // Styling comes from the shared stylesheet, in the system's four-column grid.
+  assert.match(css, /\.leave-range-month-grid \{[\s\S]*?repeat\(4, 1fr\)/);
+  assert.match(css, /\.leave-range-month--active/);
+  assert.match(css, /\.leave-range-nav__label/);
+});
+
+test("an older backend falls back to the loaded ledger rows", () => {
+  // A 404 means the attendance route is not deployed: the picker stops calling
+  // it and derives the same figure from the rows the table already loaded, so
+  // the Earned credit still computes.
+  assert.match(rangePicker, /localAttendance/);
+  assert.match(rangePicker, /failure\?\.status === 404/);
+  assert.match(rangePicker, /endpointRef\.current = false/);
+  assert.match(rangePicker, /attendanceRows/);
+  assert.match(table, /attendanceRows=\{records\}/);
+});
+
+test("days present is calculated from records, never typed in", () => {
+  // Picking a period asks the server for the derived figure; the range handler
+  // lives in a ref, so the request can never re-trigger itself.
+  assert.match(rangePicker, /getLeaveAttendance/);
+  assert.match(
+    rangePicker,
+    /\[\s*employeeId,\s*startDate,\s*endDate,\s*reload,\s*rangeReady,\s*requestKey,\s*attendanceRows,?\s*\]/
+  );
+  // The response is keyed to the period it belongs to, so an older result can
+  // never overwrite the current one.
+  assert.match(rangePicker, /attendance\?\.key === requestKey/);
+  assert.match(rangePicker, /onChangeRef\.current\?\.\(\{/);
+  assert.match(rangePicker, /requestRef\.current !== request/);
+  // Read-only: no number input for days present, just the value and a refresh.
+  assert.doesNotMatch(rangePicker, /type="number"/);
+  assert.match(rangePicker, /className="leave-range-recalc"/);
+  // A calculation that cannot be verified says so instead of assuming days.
+  assert.match(rangePicker, /Calculating…/);
+  assert.match(rangePicker, /Cannot yet be verified/);
+  assert.match(rangePicker, /attendance records are unavailable/);
+  // The employee id travels from the tab down to the picker.
+  assert.match(tab, /employeeId=\{employeeId\}/);
+  assert.match(table, /employeeId=\{employeeId\}/);
+  assert.match(
+    table,
+    /employeeId=\{employeeId\}\n\s+attendanceRows=\{records\}\n\s+startDate=\{draft\.startDate\}/
+  );
+});
+
+test("the exact Table III reference drives the earned credit", () => {
+  // 61 strict half-day entries in one shared file, no interpolation.
+  assert.match(tableIIIUtil, /shared\/tableIII\.json/);
+  assert.match(tableIIIUtil, /TABLE_III_ENTRY_COUNT = 61/);
+  assert.match(tableIIIUtil, /const credit = TABLE_III\[key\];/);
+  assert.doesNotMatch(tableIIIUtil, /1\.25 \/ 30|\/ 30 \*/);
+  assert.match(rangeUtil, /STANDARD_MONTHLY_CREDIT = 1\.25/);
+  assert.match(rangeUtil, /vlHasNoCreditsLeft/);
+  assert.match(rangeUtil, /daysPresentError/);
+  // The picked days present fill the Vacation Leave earned field, and the
+  // month is derived from the range rather than a fixed monthly value.
+  assert.match(table, /const computed = computeLeaveCredit\(\{/);
+  assert.match(table, /next\[key\] = value;/);
+  assert.match(table, /earnedKeys: \["vlEarned", "slEarned"\]/);
+  assert.match(table, /earnedKeys: \["earned"\]/);
+  assert.match(table, /periodStart: typedDate\(draft\.startDate\)/);
+  assert.match(table, /daysPresent: hasDaysPresent\(draft\.daysPresent\)/);
+  // Overlapping credited periods are refused before the request is sent.
+  assert.match(table, /overlapsCreditedPeriod/);
+  assert.match(table, /This covered period overlaps an existing credited period/);
 });
 
 test("new-row balance cells are read-only and show the projection", () => {
@@ -338,14 +487,17 @@ test("the summary cards follow the live projection", () => {
   assert.match(newRow, /return Number\(\(base \+ credits - used\)\.toFixed\(3\)\)/);
 });
 
-test("new entries default to 1.25 earned and never invent a date or a zero", () => {
+test("a new row starts with both earned fields blank", () => {
   const start = table.indexOf("function emptyNewDraft");
   const draft = table.slice(start, table.indexOf("\n}", start));
-  assert.match(table, /const DEFAULT_EARNED = "1\.25"/);
-  assert.match(draft, /vlEarned: DEFAULT_EARNED/);
-  assert.match(draft, /slEarned: DEFAULT_EARNED/);
+  assert.doesNotMatch(table, /const DEFAULT_SL_EARNED/);
+  // Neither leave type carries a fixed 1.250 credit: the picker fills both.
+  assert.match(draft, /vlEarned: ""/);
+  assert.match(draft, /slEarned: ""/);
   // Blank stays blank: no date and no 0.000 are typed in for the user.
-  assert.match(draft, /dateTaken: ""/);
+  assert.match(draft, /startDate: ""/);
+  assert.match(draft, /endDate: ""/);
+  assert.match(draft, /daysPresent: ""/);
   assert.match(draft, /vlAbsWithoutPay: ""/);
   assert.match(draft, /slAbsWithoutPay: ""/);
   assert.doesNotMatch(table, /dateTaken: `\$\{month\}-01`/);
@@ -377,12 +529,17 @@ test("the Others PARTICULARS cell accepts text as well as numbers", () => {
   assert.match(table, /text\s*\? remarksText\(newDraft\[key\]\)/);
 });
 
-test("the period picker lists month and year from the loaded years", () => {
-  assert.match(table, /function periodYears\(value, years\)/);
-  assert.match(table, /\{`\$\{name\} \$\{year\}`\}/);
-  assert.match(table, /\{periodYears\(value, years\)\.map\(\(year\) => \(/);
-  assert.match(tab, /periodYears=\{years\}/);
-  // The year is generated, never hardcoded.
+test("no month dropdown remains in the covered-period column", () => {
+  // The old month/year dropdown, its option generator and its years helper are
+  // gone; the picker alone decides the month (from the range start date).
+  assert.doesNotMatch(table, /MonthSelect/);
+  assert.doesNotMatch(table, /function periodYears/);
+  assert.doesNotMatch(table, /monthYearOf/);
+  assert.doesNotMatch(table, /MONTH_NAMES/);
+  assert.doesNotMatch(table, /aria-label="Period"/);
+  assert.doesNotMatch(tab, /periodYears=/);
+  // The ledger month still comes from the picked range, never a hardcoded year.
+  assert.match(table, /rangeMonth\(patch\.startDate\)/);
   assert.doesNotMatch(table, /2026/);
 });
 
