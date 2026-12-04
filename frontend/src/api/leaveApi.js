@@ -27,6 +27,19 @@ export async function getEmployeeLeaveLedger(employeeId, year) {
   return response.json();
 }
 
+// GET /employees/:id/leave-attendance?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
+// Days present for a covered period, derived by the server from the employee's
+// recorded leave (the HRIS has no biometric attendance feed).
+export async function getLeaveAttendance(employeeId, startDate, endDate) {
+  const query = `?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`;
+  const response = await apiFetch(
+    `${API_URL}/employees/${encodeURIComponent(employeeId)}/leave-attendance${query}`,
+    { credentials: "include" },
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 // GET /employees/:id/leave-balance?year=YYYY
 export async function getEmployeeLeaveBalance(employeeId, year) {
   const response = await apiFetch(
