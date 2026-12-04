@@ -117,7 +117,7 @@ test('a purge without the Security Passcode never touches the database', async (
   const { status, data } = await purge({ scope: 'all' });
 
   assert.equal(status, 400);
-  assert.match(data.error, /Security Passcode/);
+  assert.match(data.error, /application lock passcode/i);
   assert.deepEqual(connectionEvents, []);
 });
 

@@ -155,10 +155,12 @@ const iso = (value) => (value === null || value === undefined ? null : String(va
       assert.strictEqual(await mirrorCount(elapsedId), 1, 'exactly one mirror');
 
       const history = await call(getServiceRecordHistory, params());
-      assert.strictEqual(
-        history.body.filter((r) => r.suspension_id === elapsedId).length,
-        1,
-        'one service-record entry for the suspension',
+      // After completion the suspension is SERVED, so it no longer "owns"
+      // its mirror row (the row becomes a freely editable historical entry);
+      // the mirror row itself is still present exactly once.
+      assert.ok(
+        history.body.some((r) => r.service_record_id === row.service_record_id),
+        'the suspension mirror row is still present in history',
       );
     });
 
@@ -173,7 +175,7 @@ const iso = (value) => (value === null || value === undefined ? null : String(va
 
     // ── 5. the notification pass also persists completion ────────────────
     await test('the notification sweep persists completion before its notification dedup', async () => {
-      const [[extra]] = await pool.query(
+      const [extra] = await pool.query(
         "INSERT INTO personnel_suspension (personnel_id, suspension_start, suspension_end, remarks, status) VALUES (?, ?, ?, 'Sweep test', 'ACTIVE')",
         [personnelId, today.ten_days_ago, today.yesterday]
       );

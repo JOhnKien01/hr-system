@@ -44,6 +44,9 @@ function fakeConnection() {
         events.push('check-occupant');
         return [state.occupant ? [state.occupant] : []];
       }
+      if (sql.includes('FROM personnel_suspension')) {
+        return [[]];
+      }
       if (sql.startsWith('UPDATE official_employment')) {
         events.push('repoint');
         return [{ affectedRows: state.employmentMissing ? 0 : 1 }];

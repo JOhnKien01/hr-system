@@ -35,7 +35,7 @@ test('the five PARTICULARS day columns are stored per line and validated', () =>
   assert.match(controller, /vl_fl_days, sl_days, spl_days, wl_days, others_days/);
   assert.match(controller, /const PARTICULARS_DAYS = \[/);
   assert.match(validators, /leaveAmountRule\('vlFlDays'/);
-  assert.match(validators, /leaveAmountRule\('othersDays'/);
+  assert.match(validators, /leaveRemarksRule\('othersDays'/);
   // Balances still come only from earned - absence_with_pay.
   assert.match(controller, /SUM\(earned - absence_with_pay\)/);
 });
