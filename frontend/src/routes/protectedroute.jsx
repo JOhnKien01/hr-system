@@ -25,9 +25,27 @@ export default function ProtectedRoute() {
         if (!active) return;
         if (account && account.email) {
           setActor(account.email); // the verified session is the audit identity
+          // A fresh sign-in (no marker yet) must not inherit a previous
+          // session's temporarily cached list/search filters.
+          try {
+            if (sessionStorage.getItem("hris_filter_cache_cleared") !== "1") {
+              sessionStorage.removeItem("employees:listUrl");
+              sessionStorage.removeItem("positionHistory:listUrl");
+              sessionStorage.setItem("hris_filter_cache_cleared", "1");
+            }
+          } catch {
+            /* storage unavailable */
+          }
           setStatus("ok");
         } else {
           setActor(null);
+          try {
+            sessionStorage.removeItem("hris_filter_cache_cleared");
+            sessionStorage.removeItem("employees:listUrl");
+            sessionStorage.removeItem("positionHistory:listUrl");
+          } catch {
+            /* storage unavailable */
+          }
           setStatus("guest");
         }
       })

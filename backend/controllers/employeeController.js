@@ -228,6 +228,7 @@ const derivedStepSql = `COALESCE(
       SELECT
         CASE
           WHEN r.personnel_action_type = 'STEP_INCREMENT'
+            OR (r.personnel_action_type = 'APPOINTMENT' AND TRIM(r.separation_cause) REGEXP '^[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+$')
             OR (r.personnel_action_type IS NULL AND TRIM(r.separation_cause) REGEXP '^[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+$')
             THEN r.date_from
           WHEN r.personnel_action_type = 'STEP_INCREMENT'
@@ -240,7 +241,7 @@ const derivedStepSql = `COALESCE(
         CASE
           WHEN r.personnel_action_type = 'PROMOTION'
             THEN 1
-          WHEN r.personnel_action_type = 'STEP_INCREMENT'
+          WHEN (r.personnel_action_type = 'STEP_INCREMENT' OR r.personnel_action_type = 'APPOINTMENT')
              AND TRIM(r.separation_cause) REGEXP '^[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+$'
             THEN CAST(SUBSTRING_INDEX(TRIM(r.separation_cause), ' ', -1) AS UNSIGNED)
           WHEN r.personnel_action_type = 'STEP_INCREMENT'
@@ -4449,9 +4450,11 @@ exports.updateSuspension = async (req, res) => {
     const [beforeRows] = await connection.query(
       `SELECT suspension_id, personnel_id, service_record_id, mirror_created,
          DATE_FORMAT(suspension_start, '%Y-%m-%d') AS start_date,
-         DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date, remarks
+         DATE_FORMAT(suspension_end, '%Y-%m-%d') AS end_date, remarks,
+         status, removed_at
        FROM personnel_suspension
-       WHERE suspension_id = ? AND personnel_id = ? AND removed_at IS NULL
+       WHERE suspension_id = ? AND personnel_id = ?
+         AND (removed_at IS NULL OR status = 'SERVED')
        FOR UPDATE`,
       [req.params.suspensionId, req.params.id]
     );
@@ -4460,11 +4463,29 @@ exports.updateSuspension = async (req, res) => {
       return res.status(404).json({ error: 'Suspension record not found' });
     }
     const before = beforeRows[0];
+    const philippineToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+    const newEnd = b.suspension_end ? String(b.suspension_end).slice(0, 10) : null;
+    const stillServed = newEnd && newEnd < philippineToday;
     await connection.query(
       `UPDATE personnel_suspension
-       SET suspension_start = ?, suspension_end = ?, remarks = ?
-       WHERE suspension_id = ? AND personnel_id = ? AND removed_at IS NULL`,
-      [b.suspension_start, b.suspension_end || null, b.remarks || null, req.params.suspensionId, req.params.id]
+       SET suspension_start = ?,
+           suspension_end = ?,
+           remarks = ?,
+           status = ?,
+           removed_on = ?,
+           removed_at = ?
+       WHERE suspension_id = ? AND personnel_id = ?
+         AND (removed_at IS NULL OR status = 'SERVED')`,
+      [
+        b.suspension_start,
+        b.suspension_end || null,
+        b.remarks || null,
+        stillServed ? 'SERVED' : 'ACTIVE',
+        stillServed ? newEnd : null,
+        stillServed ? (before.removed_at || null) : null,
+        req.params.suspensionId,
+        req.params.id,
+      ]
     );
     await syncSuspensionServiceRecord(connection, {
       suspension_id: before.suspension_id,
@@ -4556,6 +4577,73 @@ exports.deleteSuspension = async (req, res) => {
     }
     log.error('delete_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
     if (!res.headersSent) res.status(500).json({ error: 'Could not delete the suspension record. Please try again.' });
+  } finally {
+    connection.release();
+  }
+};
+
+// DELETE /employees/:id/suspensions/derived/:serviceRecordId — remove the
+// suspension marker from a Service-Record-derived suspension row. The
+// underlying appointment row is preserved (only its separation cause is
+// cleared) so salary/appointment history is not lost. The row must not be
+// linked to a live personnel_suspension.
+exports.clearDerivedSuspension = async (req, res) => {
+  const connection = await pool.getConnection();
+  try {
+    const employee = await requireActiveEmployee(connection, req.params.id);
+    await connection.beginTransaction();
+    const [[row]] = await connection.query(
+      `SELECT sr.service_record_id, sr.separation_cause, sr.designation
+       FROM service_record sr
+       JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+       WHERE sr.service_record_id = ? AND oe.personnel_id = ?
+         AND sr.voided_at IS NULL
+       FOR UPDATE`,
+      [req.params.serviceRecordId, req.params.id]
+    );
+    if (!row) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Service record not found' });
+    }
+    const [[linked]] = await connection.query(
+      `SELECT suspension_id FROM personnel_suspension WHERE service_record_id = ? LIMIT 1`,
+      [req.params.serviceRecordId]
+    );
+    if (linked) {
+      await connection.rollback();
+      return res.status(409).json({ error: 'This row is managed by a suspension record; edit it there.' });
+    }
+    const isSuspensionLike =
+      /suspen/i.test(String(row.separation_cause || '')) ||
+      /suspen/i.test(String(row.designation || ''));
+    if (!isSuspensionLike) {
+      await connection.rollback();
+      return res.status(409).json({ error: 'This service record is not a suspension entry.' });
+    }
+    await connection.query(
+      `UPDATE service_record SET separation_cause = NULL WHERE service_record_id = ?`,
+      [req.params.serviceRecordId]
+    );
+    await connection.commit();
+    publish('employee.updated', { id: req.params.id, recordId: req.params.serviceRecordId });
+    log.info('clear_derived_suspension_ok', { employeeId: req.params.id, serviceRecordId: req.params.serviceRecordId });
+    res.json({ message: 'Suspension entry removed from the service record.' });
+    logEmployeeEvent({
+      personnelId: req.params.id,
+      employeeName: suspensionEmployeeName(employee),
+      action: 'removed suspension marker from service record',
+      category: MODULES.employee,
+      oldValue: row.separation_cause || row.designation || null,
+      newValue: null,
+      actor: resolveAuditActor(req.user),
+    });
+  } catch (err) {
+    await connection.rollback();
+    if (err.status === 404 || err.status === 409) {
+      return res.status(err.status).json({ error: err.message, code: err.code });
+    }
+    log.error('clear_derived_suspension_failed', { employeeId: req.params.id, error: formatError(err) });
+    if (!res.headersSent) res.status(500).json({ error: 'Could not remove the suspension entry. Please try again.' });
   } finally {
     connection.release();
   }

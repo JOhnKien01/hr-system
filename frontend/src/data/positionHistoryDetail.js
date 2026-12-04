@@ -50,7 +50,7 @@ export const MOCK_POSITION_HISTORY = {
       endDate: "2022-12-31",
       remarks: "Promoted to a higher position",
       type: "previous",
-      source: "Manual / Historical Record",
+      source: "Manually Recorded",
     },
   ],
 };
