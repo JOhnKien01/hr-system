@@ -170,10 +170,11 @@ function resolveSelection(sections) {
 
 // Category colours, the same ones the dashboard's legend dots use.
 export const OVERVIEW_STATUS_COLORS = {
-  Unspecified: "#D1D5DB",
+  Unspecified: "#ef4444",
   "Job Order": "#16a34a",
   Permanent: "#2563eb",
   Casual: "#ef4444",
+  Temporary: "#eab308",
   "Contract of Service": "#7c3aed",
 };
 
