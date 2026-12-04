@@ -4,6 +4,7 @@ import LeaveLedgerTable from "./LeaveLedgerTable";
 
 export default function LeaveYearSection({
   year,
+  employeeId,
   records,
   onRowAction,
   onSaveEdit,
@@ -22,6 +23,7 @@ export default function LeaveYearSection({
       </button>
       {open && (
         <LeaveLedgerTable
+          employeeId={employeeId}
           records={records}
           onRowAction={onRowAction}
           onSaveEdit={onSaveEdit}

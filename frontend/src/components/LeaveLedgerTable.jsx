@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Ellipsis, Eye, History, Loader2, Pencil, Trash2, X } from "lucide-react";
-import { formatDisplayDate, formatMonthName, MONTH_NAMES } from "../utils/date";
+import { formatDisplayDate, formatMonthName } from "../utils/date";
 import { dateInputValue } from "../utils/dateInput";
+import {
+  computeLeaveCredit,
+  daysPresentError,
+  rangeError,
+  rangeLabel,
+  rangeMonth,
+  rangesOverlap,
+} from "../utils/leaveCredit";
 import {
   absenceWithPayOf,
   amountError,
@@ -11,19 +19,20 @@ import {
 import { showError } from "../utils/toast";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import ConfirmDialog from "./ConfirmDialog";
+import LeaveDateRangePicker from "./LeaveDateRangePicker";
 
 function toNum(value) {
   const number = parseFloat(value);
   return Number.isFinite(number) ? number : 0;
 }
 
-// The PARTICULARS block is five leave-type day columns. VL/FL is the source of
+// The PARTICULARS block is five leave-type day columns. FL/ML (vlFlDays) is the source of
 // the Vacation Leave "Abs Und w/ Pay" figure and SL the source of the Sick
 // Leave one; SPL and WL stay informational. Others is a name plus an optional
 // number; the number is folded into the Vacation Leave absence on save, never
 // into Sick Leave.
 const PARTICULARS_FIELDS = [
-  { key: "vlFlDays", label: "VL/FL" },
+  { key: "vlFlDays", label: "FL/ML" },
   { key: "slDays", label: "SL" },
   { key: "splDays", label: "SPL" },
   { key: "wlDays", label: "WL" },
@@ -35,17 +44,20 @@ const PARTICULARS_FIELDS = [
 const PARTICULAR_KEY = { VL: "vlFlDays", SL: "slDays" };
 const ABSENCE_KEY = { VL: "vlAbsWithPay", SL: "slAbsWithPay" };
 
-// New monthly entries start from the office's standard monthly credit. These
-// are defaults for a fresh row only: opening a saved entry always shows its
-// stored values and never resets a historical earned figure.
-const DEFAULT_EARNED = "1.25";
+// Sick Leave no longer carries a fixed monthly credit: like Vacation Leave,
+// its earned figure comes from the covered period and Table III via the picker.
+// A new row starts blank and is filled only when a covered period is computed.
+// Stored with a range-computed credit so the ledger records how the days
+// present were confirmed (the system has no attendance module to read).
+// Stored with every derived credit: days present comes from the employee's
+// recorded leave (the HRIS has no biometric attendance feed).
+const ATTENDANCE_REFERENCE = "Leave-ledger attendance calculation";
 // Longest value accepted by a free-text cell (ABS UND W/O PAY, Others).
 const MAX_FREE_TEXT = 120;
 
-// The Date & Action cell is a plain text box, not a native date picker, so the
-// typed text is read as YYYY-MM-DD or MM/DD/YYYY (MM-DD-YYYY too) and turned
-// into the YYYY-MM-DD form the API stores. null = blank, undefined = invalid, so
-// a blank date stays blank instead of becoming today's date.
+// Normalizes a Date & Action value into the YYYY-MM-DD form the API stores.
+// null = blank, undefined = invalid, so a blank date stays blank instead of
+// becoming today's date.
 function typedDate(value) {
   const text = String(value ?? "").trim();
   if (!text) return null;
@@ -82,6 +94,27 @@ function remarksText(value) {
   return text === "" ? null : text;
 }
 
+// A days-present figure was confirmed by the user; an empty box means it was
+// not recorded, never that every calendar day was attended.
+function hasDaysPresent(value) {
+  return value !== null && value !== undefined && String(value).trim() !== "";
+}
+
+// A Table III credit may only replace a period that is not already credited:
+// two overlapping ranges for the same employee would credit the days twice.
+function overlapsCreditedPeriod(records, recordId, startDate, endDate) {
+  if (!startDate || !endDate) return false;
+  return (records || []).some(
+    (record) =>
+      record.id !== recordId &&
+      record.periodStart &&
+      record.periodEnd &&
+      record.daysPresent !== null &&
+      record.daysPresent !== undefined &&
+      rangesOverlap(startDate, endDate, record.periodStart, record.periodEnd)
+  );
+}
+
 // A grouped row shows both VL and SL columns, but each ledger line belongs to
 // one leave type. The editor works on one line at a time.
 function lineValues(record, leaveType) {
@@ -94,7 +127,16 @@ function lineValues(record, leaveType) {
     ),
     particulars: record?.particulars || "",
     reference: record?.reference || "",
-    effectiveDate: dateInputValue(record?.dateTaken || record?.effectiveDate || ""),
+    // The covered period is stored on the entry; a legacy single date shows as
+    // the start of the period so it stays editable.
+    startDate: dateInputValue(
+      record?.periodStart || record?.dateTaken || record?.effectiveDate || ""
+    ),
+    endDate: dateInputValue(record?.periodEnd || ""),
+    daysPresent:
+      record?.daysPresent === null || record?.daysPresent === undefined
+        ? ""
+        : String(record.daysPresent),
   };
 }
 
@@ -113,8 +155,10 @@ function draftFrom(record, leaveType) {
     absenceWithoutPay: values.absenceWithoutPay,
     particulars: values.particulars,
     reference: values.reference,
-    effectiveDate: values.effectiveDate,
-    period: (values.effectiveDate || record?.period || "").slice(0, 7),
+    startDate: values.startDate,
+    endDate: values.endDate,
+    daysPresent: values.daysPresent,
+    period: (values.startDate || record?.period || "").slice(0, 7),
     // A saved row carries the folded total in its VL absence, not a separate
     // Others number, so the second box starts blank on reopen.
     othersNumber: "",
@@ -152,8 +196,22 @@ function validateDraft(draft) {
   if (othersError) errors.othersNumber = othersError;
 
   if (!/^\d{4}-\d{2}$/.test(draft.period)) errors.period = "Select a valid period.";
-  if (typedDate(draft.effectiveDate) === undefined) {
-    errors.effectiveDate = "Enter a valid date (YYYY-MM-DD).";
+
+  const rangeMessage = rangeError(draft.startDate, draft.endDate);
+  if (rangeMessage) errors.startDate = rangeMessage;
+  const daysMessage = daysPresentError(draft.daysPresent);
+  if (daysMessage) errors.daysPresent = daysMessage;
+  if (hasDaysPresent(draft.daysPresent) && !(draft.startDate && draft.endDate)) {
+    errors.daysPresent =
+      "Select both the start and end date before recording days present.";
+  }
+  if (
+    draft.startDate &&
+    draft.endDate &&
+    !rangeMessage &&
+    draft.period !== rangeMonth(draft.startDate)
+  ) {
+    errors.period = "The period must match the covered month.";
   }
 
   return errors;
@@ -177,7 +235,9 @@ function emptyNewDraft(period) {
   const month = /^\d{4}-\d{2}$/.test(period || "") ? period : currentMonth();
   return {
     period: month,
-    dateTaken: "",
+    startDate: "",
+    endDate: "",
+    daysPresent: "",
     reference: "",
     vlFlDays: "",
     slDays: "",
@@ -185,10 +245,10 @@ function emptyNewDraft(period) {
     wlDays: "",
     othersDays: "",
     othersNumber: "",
-    vlEarned: DEFAULT_EARNED,
+    vlEarned: "",
     vlAbsWithPay: "",
     vlAbsWithoutPay: "",
-    slEarned: DEFAULT_EARNED,
+    slEarned: "",
     slAbsWithPay: "",
     slAbsWithoutPay: "",
   };
@@ -234,8 +294,21 @@ function validateNewDraft(draft) {
   if (!/^\d{4}-\d{2}$/.test(draft.period)) errors.period = "Select a valid period.";
   // The new row has no particulars text field - it is derived from the day
   // counts below - so only the period and the entered values are required.
-  if (typedDate(draft.dateTaken) === undefined) {
-    errors.dateTaken = "Enter a valid date (YYYY-MM-DD).";
+  const rangeMessage = rangeError(draft.startDate, draft.endDate);
+  if (rangeMessage) errors.startDate = rangeMessage;
+  const daysMessage = daysPresentError(draft.daysPresent);
+  if (daysMessage) errors.daysPresent = daysMessage;
+  if (hasDaysPresent(draft.daysPresent) && !(draft.startDate && draft.endDate)) {
+    errors.daysPresent =
+      "Select both the start and end date before recording days present.";
+  }
+  if (
+    draft.startDate &&
+    draft.endDate &&
+    !rangeMessage &&
+    draft.period !== rangeMonth(draft.startDate)
+  ) {
+    errors.period = "The period must match the covered month.";
   }
 
   for (const [field, label] of [
@@ -264,53 +337,6 @@ function validateNewDraft(draft) {
   return errors;
 }
 
-function monthYearOf(period) {
-  return /^\d{4}/.test(period || "") ? period.slice(0, 4) : String(new Date().getFullYear());
-}
-
-// The Period picker lists month AND year, so a row can be filed into any year the
-// ledger already holds (plus the current one). The choices come from the loaded
-// years - the year is generated, never hardcoded.
-function periodYears(value, years) {
-  const list = new Set(
-    (Array.isArray(years) ? years : [])
-      .map((year) => String(year).slice(0, 4))
-      .filter((year) => /^\d{4}$/.test(year))
-  );
-  list.add(monthYearOf(value));
-  list.add(String(new Date().getFullYear()));
-  return [...list].sort();
-}
-
-function MonthSelect({ value, years = [], invalid = false, disabled = false, onChange }) {
-  const selected = /^\d{4}-\d{2}$/.test(value || "") ? value : "";
-  return (
-    <select
-      className={
-        invalid ? "leave-inline-input leave-inline-input--invalid" : "leave-inline-input"
-      }
-      value={selected}
-      disabled={disabled}
-      aria-label="Period"
-      onChange={(event) => onChange(event.target.value)}
-    >
-      {!selected && <option value="">Select period...</option>}
-      {periodYears(value, years).map((year) => (
-        <optgroup key={year} label={year}>
-          {MONTH_NAMES.map((name, index) => {
-            const optionValue = `${year}-${String(index + 1).padStart(2, "0")}`;
-            return (
-              <option key={optionValue} value={optionValue}>
-                {`${name} ${year}`}
-              </option>
-            );
-          })}
-        </optgroup>
-      ))}
-    </select>
-  );
-}
-
 function projectedBalance(summaryValue, earned, absenceWithPay) {
   const base = Number(summaryValue || 0);
   const credits = earned === "" ? 0 : Number(earned);
@@ -320,15 +346,16 @@ function projectedBalance(summaryValue, earned, absenceWithPay) {
 }
 
 function NewLedgerRow({
+  employeeId,
+  attendanceRows,
   rowRef,
   draft,
   errors,
   saving,
   writeRestricted,
   summary,
-  years = [],
   onChange,
-  onPeriodChange,
+  onRangeChange,
   onSave,
   onCancel,
 }) {
@@ -449,14 +476,20 @@ function NewLedgerRow({
     <tr ref={rowRef} className="service-record-editing leave-new-row">
         <td className="leave-period">
           <div className="leave-inline-cell">
-            <MonthSelect
-              value={draft.period}
-              years={years}
-              invalid={Boolean(errors.period)}
-              disabled={saving}
-              onChange={onPeriodChange}
-            />
             {errors.period && <small className="leave-inline-error">{errors.period}</small>}
+            <LeaveDateRangePicker
+              employeeId={employeeId}
+              attendanceRows={attendanceRows}
+              startDate={draft.startDate}
+              endDate={draft.endDate}
+              daysPresent={draft.daysPresent}
+              monthHint={draft.period}
+              vlBalanceBefore={summary?.vl}
+              disabled={saving}
+              error={errors.startDate}
+              daysPresentInvalid={errors.daysPresent}
+              onChange={onRangeChange}
+            />
           </div>
         </td>
 
@@ -484,19 +517,6 @@ function NewLedgerRow({
 
         <td className="leave-date leave-date-action">
           <div className="leave-inline-cell leave-inline-cell--stacked">
-            {/* The date is typed by the user and starts blank; today's date is
-                never inserted for them. */}
-            <input
-              type="text"
-              className="leave-inline-input leave-inline-input--date"
-              value={draft.dateTaken}
-              disabled={saving}
-              aria-label="Date & Action date"
-              placeholder="YYYY-MM-DD"
-              inputMode="numeric"
-              maxLength={10}
-              onChange={(event) => onChange("dateTaken", event.target.value)}
-            />
             <input
               type="text"
               className="leave-inline-input"
@@ -541,11 +561,11 @@ function NewLedgerRow({
 }
 
 export default function LeaveLedgerTable({
+  employeeId,
   records,
   summary = {},
   newRowRequest = 0,
   defaultPeriod,
-  periodYears = [],
   onCreate,
   onRowAction,
   onSaveEdit,
@@ -715,7 +735,7 @@ export default function LeaveLedgerTable({
     setDraft((previous) => {
       const next = { ...previous, [field]: value };
       // The PARTICULARS count is the single source of truth for the matching
-      // absence: typing VL/FL fills the Vacation Leave absence (and SL the
+      // absence: typing FL/ML fills the Vacation Leave absence (and SL the
       // Sick Leave one), and editing that absence keeps the count in step so
       // the same deduction is never entered twice. A count for the other leave
       // type only previews on that column until the row is saved.
@@ -751,16 +771,80 @@ export default function LeaveLedgerTable({
     });
   };
 
-  // Period and date taken describe the same month, so whichever the user
-  // changes, the saved row (which derives its period from the date) agrees.
-  // The Period dropdown and the Date & Action date are independent: choosing a
-  // month never invents or rewrites the date the user typed.
-  const updateEditPeriod = (value) => {
-    setDraft((previous) => ({ ...previous, period: value }));
+  // The VL balance immediately before a row decides Table III eligibility. The
+  // projection includes this row, so removing its own credits and absence gives
+  // the balance the row inherited.
+  const vlBalanceBeforeOf = (record) => {
+    const projected = displayRecords.find((row) => row.id === record?.id);
+    if (!projected) return toNum(summary?.vl);
+    return Number(
+      (
+        toNum(projected.vlBalance) -
+        (toNum(projected.vlEarned) - toNum(projected.vlAbsWithPay))
+      ).toFixed(3)
+    );
+  };
+
+  // A new covered period rewrites the ledger month and fills the earned credit
+  // from Table III (or the existing monthly credit while VL credits remain) in
+  // every earned field the row owns: both VL and SL on a new row, the edited
+  // line otherwise. Each line is its own ledger row, so the credit is never
+  // counted twice for one leave type.
+  const applyRange = (previous, patch, { vlBalanceBefore, earnedKeys = [] }) => {
+    const next = { ...previous, ...patch };
+    if (patch.startDate) {
+      const month = rangeMonth(patch.startDate);
+      if (month) next.period = month;
+    }
+    const computed = computeLeaveCredit({
+      startDate: next.startDate,
+      endDate: next.endDate,
+      daysPresent: next.daysPresent,
+      vlBalanceBefore,
+    });
+    const hasRange = Boolean(next.startDate && next.endDate);
+    if (hasRange) {
+      if (computed.vlEarned !== null) {
+        const value = String(computed.vlEarned);
+        for (const key of earnedKeys) next[key] = value;
+      } else {
+        // An incomplete/invalid covered period clears any credit the picker
+        // had calculated, so VL and SL earned never keep a stale figure.
+        for (const key of earnedKeys) next[key] = "";
+      }
+    }
+    return next;
+  };
+
+  const updateDraftRange = (patch) => {
+    setDraft((previous) =>
+      applyRange(previous, patch, {
+        vlBalanceBefore: vlBalanceBeforeOf({ id: editingId }),
+        earnedKeys: ["earned"],
+      })
+    );
     setErrors((previous) => {
       const next = { ...previous };
+      delete next.startDate;
+      delete next.daysPresent;
       delete next.period;
-      delete next.effectiveDate;
+      return next;
+    });
+  };
+
+  const updateNewRange = (patch) => {
+    setNewDraft((previous) =>
+      applyRange(previous, patch, {
+        vlBalanceBefore: runningSummary?.vl,
+        earnedKeys: ["vlEarned", "slEarned"],
+      })
+    );
+    setNewErrors((previous) => {
+      const next = { ...previous };
+      delete next.startDate;
+      delete next.daysPresent;
+      delete next.period;
+      delete next.values;
       return next;
     });
   };
@@ -771,6 +855,18 @@ export default function LeaveLedgerTable({
     const nextErrors = validateDraft(draft);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
+
+    // The same covered period must never be credited twice for one employee.
+    if (
+      hasDaysPresent(draft.daysPresent) &&
+      overlapsCreditedPeriod(records, record.id, draft.startDate, draft.endDate)
+    ) {
+      const message =
+        "This covered period overlaps an existing credited period for this employee.";
+      setErrors({ startDate: message });
+      showError(message, { key: "leave" });
+      return;
+    }
 
     const activeType = editLineType || record.leaveType || "VL";
     // `record` is the projected display row, whose absences already carry the
@@ -795,8 +891,16 @@ export default function LeaveLedgerTable({
     const shared = {
       particulars: draft.particulars.trim(),
       referenceNumber: draft.reference.trim(),
-      effectiveDate: typedDate(draft.effectiveDate),
+      effectiveDate: typedDate(draft.startDate),
       period: draft.period,
+      periodStart: typedDate(draft.startDate),
+      periodEnd: typedDate(draft.endDate),
+      daysPresent: hasDaysPresent(draft.daysPresent)
+        ? toNum(draft.daysPresent)
+        : null,
+      attendanceReference: hasDaysPresent(draft.daysPresent)
+        ? ATTENDANCE_REFERENCE
+        : null,
       ...Object.fromEntries(
         PARTICULARS_FIELDS.map(({ key, text }) => [
           key,
@@ -820,14 +924,29 @@ export default function LeaveLedgerTable({
     // other leave type must be written to that line as well. Otherwise the
     // stored absence (and the server balance) would disagree with the preview,
     // and the deduction would look doubled on the next load.
+    // The earned credit is the same for both leave types: a grouped row's other
+    // line always receives the value being saved (the covered-period credit, or
+    // the earned figure on the row), so VL and SL never disagree.
+    const creditEarned = toNum(draft.earned) > 0 ? toNum(draft.earned) : null;
+    const siblingEarned = (type) =>
+      toNum(type === "VL" ? savedRecord.vlEarned : savedRecord.slEarned);
+    const mirrorEarned = (type) =>
+      creditEarned !== null && Math.abs(creditEarned - siblingEarned(type)) > 0.0005;
+
     const extraPayloads = (savedRecord.transactions || [])
       .filter((line) => line.leaveType !== activeType)
-      .filter((line) => derivedAbsence(line.leaveType) !== storedAbsence(line.leaveType))
+      .filter(
+        (line) =>
+          derivedAbsence(line.leaveType) !== storedAbsence(line.leaveType) ||
+          mirrorEarned(line.leaveType)
+      )
       .map((line) => ({
         ...shared,
         leaveType: line.leaveType,
         ledgerId: line.leaveLedgerId,
-        earned: toNum(line.leaveType === "VL" ? savedRecord.vlEarned : savedRecord.slEarned),
+        earned: mirrorEarned(line.leaveType)
+          ? creditEarned
+          : siblingEarned(line.leaveType),
         absenceWithPay: derivedAbsence(line.leaveType),
         absenceWithoutPay: remarksText(
           line.leaveType === "VL" ? savedRecord.vlAbsWithoutPay : savedRecord.slAbsWithoutPay
@@ -946,7 +1065,7 @@ export default function LeaveLedgerTable({
   const updateNewField = (field, value) => {
     setNewDraft((previous) => {
       const next = { ...previous, [field]: value };
-      // A new row follows the same mapping as an edited one: VL/FL fills the VL
+      // A new row follows the same mapping as an edited one: FL/ML fills the VL
       // absence and SL the SL absence, without entering the days twice.
       if (field === "othersNumber") {
         const base = toNum(previous.vlAbsWithPay) - toNum(previous.othersNumber);
@@ -980,18 +1099,6 @@ export default function LeaveLedgerTable({
     });
   };
 
-  // The period and the date taken always describe the same month, so the
-  // saved row (which derives its period from the date) never disagrees.
-  const updateNewPeriod = (value) => {
-    setNewDraft((previous) => ({ ...previous, period: value }));
-    setNewErrors((previous) => {
-      const next = { ...previous };
-      delete next.period;
-      delete next.dateTaken;
-      return next;
-    });
-  };
-
   const handleSaveNew = async () => {
     if (writeRestricted) return;
     if (savingNew || !newDraft || !onCreate) return;
@@ -999,6 +1106,23 @@ export default function LeaveLedgerTable({
     setNewErrors(nextErrors);
     if (nextErrors.values) showError(nextErrors.values, { key: "leave" });
     if (Object.keys(nextErrors).length > 0) return;
+
+    // A credited range may not overlap one the employee already holds.
+    if (
+      hasDaysPresent(newDraft.daysPresent) &&
+      overlapsCreditedPeriod(
+        records,
+        null,
+        newDraft.startDate,
+        newDraft.endDate
+      )
+    ) {
+      const message =
+        "This covered period overlaps an existing credited period for this employee.";
+      setNewErrors((previous) => ({ ...previous, startDate: message }));
+      showError(message, { key: "leave" });
+      return;
+    }
 
     // Neither balance may end up below zero; the check runs per leave type and
     // the server applies the same rule to the stored rows.
@@ -1038,8 +1162,16 @@ export default function LeaveLedgerTable({
           )
           .join(", ") || "Leave ledger entry";
       await onCreate({
-        effectiveDate: typedDate(newDraft.dateTaken),
+        effectiveDate: typedDate(newDraft.startDate),
         period: newDraft.period,
+        periodStart: typedDate(newDraft.startDate),
+        periodEnd: typedDate(newDraft.endDate),
+        daysPresent: hasDaysPresent(newDraft.daysPresent)
+          ? toNum(newDraft.daysPresent)
+          : null,
+        attendanceReference: hasDaysPresent(newDraft.daysPresent)
+          ? ATTENDANCE_REFERENCE
+          : null,
         particulars,
         referenceNumber: newDraft.reference.trim(),
         // The row has no separate reason field; the server requires one for
@@ -1098,6 +1230,15 @@ export default function LeaveLedgerTable({
         </div>
       </td>
     );
+  };
+
+  // The earned credit is the same for both leave types, so while a row is being
+  // edited its other earned cell shows the value that is about to be saved.
+  const earnedMirror = (record) => {
+    if (editingId !== record.id || !draft) return null;
+    if (String(draft.earned ?? "").trim() === "") return null;
+    const value = Number(draft.earned);
+    return Number.isFinite(value) ? value.toFixed(3) : null;
   };
 
   const numberCell = (record, field, leaveType, display) => {
@@ -1186,19 +1327,36 @@ export default function LeaveLedgerTable({
                   <td className="leave-period">
                     {isEditing ? (
                       <div className="leave-inline-cell">
-                        <MonthSelect
-                          value={draft.period}
-                          years={periodYears}
-                          invalid={Boolean(errors.period)}
-                          disabled={saving}
-                          onChange={updateEditPeriod}
-                        />
                         {errors.period && (
                           <small className="leave-inline-error">{errors.period}</small>
                         )}
+                        {/* The covered period is filed under this month, so the
+                            range that drives the credit - and the ledger month -
+                            lives here. */}
+                        <LeaveDateRangePicker
+                          employeeId={employeeId}
+                          attendanceRows={records}
+                          startDate={draft.startDate}
+                          endDate={draft.endDate}
+                          daysPresent={draft.daysPresent}
+                          monthHint={draft.period}
+                          vlBalanceBefore={vlBalanceBeforeOf(record)}
+                          disabled={saving}
+                          error={errors.startDate}
+                          daysPresentInvalid={errors.daysPresent}
+                          onChange={updateDraftRange}
+                        />
                       </div>
                     ) : (
-                      formatMonthName(record.effectiveDate || record.period)
+                      <div className="leave-period-display">
+                        <span>{formatMonthName(record.effectiveDate || record.period)}</span>
+                        {record.periodStart && record.periodEnd ? (
+                          <span className="leave-period-range">
+                            {rangeLabel(record.periodStart, record.periodEnd)}
+                          </span>
+                        ) : null}
+
+                      </div>
                     )}
                   </td>
                   {PARTICULARS_FIELDS.map(({ key, label, text }) => (
@@ -1278,7 +1436,7 @@ export default function LeaveLedgerTable({
                     record,
                     "earned",
                     "VL",
-                    Number(record.vlEarned || 0).toFixed(3)
+                    earnedMirror(record) ?? Number(record.vlEarned || 0).toFixed(3)
                   )}
                   {numberCell(
                     record,
@@ -1300,7 +1458,7 @@ export default function LeaveLedgerTable({
                     record,
                     "earned",
                     "SL",
-                    Number(record.slEarned || 0).toFixed(3)
+                    earnedMirror(record) ?? Number(record.slEarned || 0).toFixed(3)
                   )}
                   {numberCell(
                     record,
@@ -1321,18 +1479,6 @@ export default function LeaveLedgerTable({
                   <td className="leave-date leave-date-action">
                     {isEditing ? (
                       <div className="leave-inline-cell leave-inline-cell--stacked">
-                        {/* Typed by the user; never pre-filled with today. */}
-                        <input
-                          type="text"
-                          className="leave-inline-input leave-inline-input--date"
-                          value={draft.effectiveDate}
-                          disabled={saving}
-                          aria-label="Date & Action date"
-                          placeholder="YYYY-MM-DD"
-                          inputMode="numeric"
-                          maxLength={10}
-                          onChange={(event) => updateField("effectiveDate", event.target.value)}
-                        />
                         <input
                           type="text"
                           className="leave-inline-input"
@@ -1346,9 +1492,14 @@ export default function LeaveLedgerTable({
                       </div>
                     ) : (
                       <>
-                        <span className="leave-date-action__date">
-                          {record.effectiveDate ? formatDisplayDate(record.effectiveDate) : ""}
-                        </span>
+                        {/* The covered period lives in the Period column, so a
+                            single legacy date is only shown when no range is
+                            stored (nothing is lost). */}
+                        {!record.periodStart && record.effectiveDate ? (
+                          <span className="leave-date-action__date">
+                            {formatDisplayDate(record.effectiveDate)}
+                          </span>
+                        ) : null}
                         <span className="leave-date-action__ref">
                           {record.reference || ""}
                         </span>
@@ -1404,15 +1555,16 @@ export default function LeaveLedgerTable({
 
           {newDraft && (
             <NewLedgerRow
+              employeeId={employeeId}
+              attendanceRows={records}
               rowRef={newRowRef}
               draft={newDraft}
-              years={periodYears}
               errors={newErrors}
               saving={savingNew}
               writeRestricted={writeRestricted}
               summary={runningSummary}
               onChange={updateNewField}
-              onPeriodChange={updateNewPeriod}
+              onRangeChange={updateNewRange}
               onSave={handleSaveNew}
               onCancel={cancelNewRow}
             />
