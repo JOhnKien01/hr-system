@@ -790,7 +790,8 @@ select.contract-profile-input {
     min-height: 0;
     max-height: min(60vh, 520px);
 
-    overflow: auto;
+    overflow-x: auto;
+    overflow-y: auto;
     -webkit-overflow-scrolling: touch;
 
     margin: 0 -18px -18px;
