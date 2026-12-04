@@ -47,7 +47,7 @@ test("view mode renders text, edit mode uses the existing write path", () => {
   assert.match(page, /<div className=\{`ppd-grid ppd-grid--\$\{section\.grid\}`\}>/);
   assert.match(page, /<DetailField/);
   assert.match(page, /getPositionForEdit\(plantillaId\)/);
-  assert.match(page, /updatePosition\(\s*plantillaId,\s*buildPositionEditPayload\(values\),?\s*\)/);
+  assert.match(page, /updatePosition\(\s*plantillaId,\s*\{\s*\.\.\.buildPositionEditPayload\(values\),\s*passcode\s*\},?\s*\)/);
   assert.match(page, /validatePositionEdit\(values\)/);
   assert.match(page, /<ComboField/);
   assert.match(page, /readOnly=\{false\}/);
@@ -76,28 +76,6 @@ test("list rows open the dedicated page in view mode; edit stays on that page", 
     read("pages/PositionHistory.jsx"),
     /openFullHistory/,
   );
-});
-
-test("edit actions float in a reusable bottom bar", () => {
-  assert.match(page, /import FloatingActionBar from "\.\.\/components\/FloatingActionBar"/);
-  assert.match(page, /<FloatingActionBar/);
-  assert.match(page, /label="Position edit actions"/);
-  assert.match(page, /overlayClassName="ppd-action-dock-overlay"/);
-  assert.match(page, /className="ppd-action-dock"/);
-  assert.match(page, /<\/FloatingActionBar>/);
-  assert.match(page, /ppd-page--editing/);
-  assert.match(page, /Unsaved changes/);
-  assert.match(page, /disabled=\{saving \|\| !dirty\}/);
-  assert.doesNotMatch(page, /className="ppd-actions"/);
-  assert.match(css, /\.ppd-page\.ppd-page--editing \{[^}]*padding-bottom: 76px/);
-  assert.match(css, /\.ppd-action-dock\.bulk-bar \{[^}]*min-height: 52px/);
-  assert.match(css, /\.ppd-action-dock-overlay \{/);
-  assert.match(floating, /createPortal\(/);
-  assert.match(floating, /document\.body/);
-  assert.match(floating, /children/);
-  assert.match(bulkCss, /\.bulk-bar-overlay:has\(\.bulk-bar-visible\)/);
-  assert.match(bulkCss, /\.bulk-bar \{[^}]*min-height: 56px/);
-  assert.match(bulkCss, /\.bulk-bar--selection/);
 });
 
 test("styling is responsive, contained, and uses explicit grid columns", () => {

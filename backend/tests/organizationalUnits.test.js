@@ -103,7 +103,7 @@ const ACTIVE_OCCUPANCY_SQL = `
       for (const unit of units) {
         for (const item of unit.plantillaItems) {
           const [[expected]] = await pool.query(
-            `SELECT CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name) AS name
+            `SELECT CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS name
              FROM official_employment oe
              JOIN personnel p ON p.personnel_id = oe.personnel_id
              WHERE oe.plantilla_id = ?
