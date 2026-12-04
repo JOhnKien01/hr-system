@@ -302,6 +302,28 @@ function buildLedgerView(rows, { year, currentPeriod: cutoffPeriod = currentPeri
         wlDays: row.wl_days === null || row.wl_days === undefined ? null : Number(row.wl_days),
         // Others is free text (a number, a remark or both), never a day count.
         othersDays: row.others_days ?? null,
+        // Per-particular selected leave dates and remarks (JSON).
+        particularDates: (() => {
+          let pd = row.particular_dates;
+          if (typeof pd === 'string') {
+            try { pd = JSON.parse(pd); } catch (e) { pd = null; }
+          }
+          if (pd && typeof pd === 'object') {
+            return pd.dates || pd.particularDates || {};
+          }
+          return {};
+        })(),
+        particularRemarks: (() => {
+          let pd = row.particular_dates;
+          if (typeof pd === 'string') {
+            try { pd = JSON.parse(pd); } catch (e) { pd = null; }
+          }
+          if (pd && typeof pd === 'object') {
+            return pd.remarks || pd.particularRemarks || {};
+          }
+          return {};
+        })(),
+        particularDatesRaw: row.particular_dates ?? null,
         // Covered period behind an automatically computed credit. NULL on every
         // manual/legacy row, whose earned figure stays exactly as recorded.
         periodStart: row.period_start || null,

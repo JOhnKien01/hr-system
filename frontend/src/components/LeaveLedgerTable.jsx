@@ -42,6 +42,45 @@ const PARTICULARS_FIELDS = [
 // The PARTICULARS count that feeds each leave type's own deduction. SPL, WL
 // and Others have no linked absence.
 const PARTICULAR_KEY = { VL: "vlFlDays", SL: "slDays" };
+
+// Display labels and leave categories for the per-particular date picker.
+const PARTICULAR_LABELS = {
+  vlFlDays: "FL/ML",
+  slDays: "SL",
+  splDays: "SPL",
+  wlDays: "WL",
+  othersDays: "Others",
+};
+const PARTICULAR_LEAVE_TYPE = {
+  vlFlDays: "Vacation Leave (FL/ML)",
+  slDays: "Sick Leave",
+  splDays: "Special Privilege Leave",
+  wlDays: "Wellness Leave",
+  othersDays: "Other Leave",
+};
+
+// The day-count that drives a particular's date selection. Others uses its
+// optional number; the rest use their own day column.
+function particularAmount(draft, key) {
+  if (key === "othersDays") {
+    const n = parseFloat(draft?.othersNumber);
+    return Number.isFinite(n) ? n : 0;
+  }
+  const n = parseFloat(draft?.[key]);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function ledgerMonthYear(draft) {
+  const period = String(draft?.period || "").trim();
+  if (/^\d{4}-\d{2}$/.test(period)) {
+    return { year: Number(period.slice(0, 4)), month: Number(period.slice(5, 7)) };
+  }
+  const start = String(draft?.startDate || "").trim();
+  const m = /^(\d{4})-(\d{2})/.exec(start);
+  if (m) return { year: Number(m[1]), month: Number(m[2]) };
+  const now = new Date();
+  return { year: now.getFullYear(), month: now.getMonth() + 1 };
+}
 const ABSENCE_KEY = { VL: "vlAbsWithPay", SL: "slAbsWithPay" };
 
 // Sick Leave no longer carries a fixed monthly credit: like Vacation Leave,
@@ -162,6 +201,17 @@ function draftFrom(record, leaveType) {
     // A saved row carries the folded total in its VL absence, not a separate
     // Others number, so the second box starts blank on reopen.
     othersNumber: "",
+    // Per-particular selected leave dates and remarks (restored on edit).
+    particularDates:
+      record?.particularDates ||
+      record?.particular_dates?.dates ||
+      record?.particular_dates?.particularDates ||
+      {},
+    particularRemarks:
+      record?.particularRemarks ||
+      record?.particular_dates?.remarks ||
+      record?.particular_dates?.particularRemarks ||
+      {},
     ...Object.fromEntries(
       PARTICULARS_FIELDS.map(({ key }) => [
         key,
@@ -251,6 +301,8 @@ function emptyNewDraft(period) {
     slEarned: "",
     slAbsWithPay: "",
     slAbsWithoutPay: "",
+    particularDates: {},
+    particularRemarks: {},
   };
 }
 
@@ -527,6 +579,11 @@ function NewLedgerRow({
               maxLength={120}
               onChange={(event) => onChange("reference", event.target.value)}
             />
+            <ParticularDatesEditor
+              draft={draft}
+              onChange={onChange}
+              disabled={saving}
+            />
           </div>
         </td>
 
@@ -557,6 +614,108 @@ function NewLedgerRow({
           </div>
         </td>
       </tr>
+  );
+}
+
+function ParticularDatesEditor({ draft, onChange, disabled }) {
+  const { year, month } = ledgerMonthYear(draft || {});
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const isoFor = (day) =>
+    `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const selectedFor = (key) => (draft?.particularDates?.[key] || []);
+  const remarksFor = (key) => draft?.particularRemarks?.[key] || "";
+
+  const applicable = PARTICULARS_FIELDS.filter(({ key }) => {
+    const amount = particularAmount(draft || {}, key);
+    return amount > 0;
+  });
+
+  const toggleDate = (key, iso) => {
+    const current = selectedFor(key);
+    const set = new Set(current);
+    if (set.has(iso)) set.delete(iso);
+    else set.add(iso);
+    const nextDates = { ...(draft?.particularDates || {}), [key]: [...set].sort() };
+    onChange("particularDates", nextDates);
+  };
+
+  const updateRemarks = (key, value) => {
+    const nextRemarks = { ...(draft?.particularRemarks || {}), [key]: value };
+    onChange("particularRemarks", nextRemarks);
+  };
+
+  if (applicable.length === 0) {
+    return (
+      <div className="leave-particular-dates leave-particular-dates--empty">
+        <small className="leave-inline-hint">Enter a leave amount to select dates.</small>
+      </div>
+    );
+  }
+
+  return (
+    <div className="leave-particular-dates">
+      <div className="leave-particular-dates__title">Leave Particular Dates</div>
+      {applicable.map(({ key, label }) => {
+        const amount = particularAmount(draft || {}, key);
+        const selected = selectedFor(key);
+        const mismatch = selected.length !== Math.ceil(amount);
+        return (
+          <details key={key} className="leave-particular-dates__section" open>
+            <summary className="leave-particular-dates__summary">
+              {PARTICULAR_LABELS[key]} ({label}) – {amount} day{amount === 1 ? "" : "s"}
+            </summary>
+            <div className="leave-particular-dates__body">
+              <div className="leave-particular-dates__type">
+                Leave Type: {PARTICULAR_LEAVE_TYPE[key]}
+              </div>
+              <div className="leave-particular-dates__grid">
+                {Array.from({ length: lastDay }, (_, i) => i + 1).map((day) => {
+                  const iso = isoFor(day);
+                  const isSelected = selected.includes(iso);
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      disabled={disabled}
+                      className={
+                        isSelected
+                          ? "leave-particular-day leave-particular-day--selected"
+                          : "leave-particular-day"
+                      }
+                      onClick={() => toggleDate(key, iso)}
+                    >
+                      {day}
+                    </button>
+                  );
+                })}
+              </div>
+              {selected.length > 0 && (
+                <ul className="leave-particular-dates__selected">
+                  {selected.map((iso) => (
+                    <li key={iso}>{iso}</li>
+                  ))}
+                </ul>
+              )}
+              {mismatch && (
+                <small className="leave-inline-error">
+                  Select {Math.ceil(amount)} date{Math.ceil(amount) === 1 ? "" : "s"} for this particular.
+                </small>
+              )}
+              <input
+                type="text"
+                className="leave-inline-input leave-inline-input--text"
+                placeholder="Enter additional remarks..."
+                maxLength={120}
+                disabled={disabled}
+                value={remarksFor(key)}
+                onChange={(event) => updateRemarks(key, event.target.value)}
+                aria-label={`${PARTICULAR_LABELS[key]} remarks`}
+              />
+            </div>
+          </details>
+        );
+      })}
+    </div>
   );
 }
 
@@ -901,16 +1060,18 @@ export default function LeaveLedgerTable({
       attendanceReference: hasDaysPresent(draft.daysPresent)
         ? ATTENDANCE_REFERENCE
         : null,
-      ...Object.fromEntries(
-        PARTICULARS_FIELDS.map(({ key, text }) => [
-          key,
-          text
-            ? remarksText(draft[key])
-            : draft[key] === ""
-              ? null
-              : toNum(draft[key]),
-        ])
-      ),
+          ...Object.fromEntries(
+      PARTICULARS_FIELDS.map(({ key, text }) => [
+        key,
+        text
+          ? remarksText(draft[key])
+          : draft[key] === ""
+            ? null
+            : toNum(draft[key]),
+      ])
+    ),
+      particularDates: draft.particularDates || {},
+      particularRemarks: draft.particularRemarks || {},
     };
     const activePayload = {
       ...shared,
@@ -1188,6 +1349,8 @@ export default function LeaveLedgerTable({
                 : toNum(newDraft[key]),
           ])
         ),
+        particularDates: newDraft.particularDates || {},
+        particularRemarks: newDraft.particularRemarks || {},
       });
       setNewDraft(null);
       setNewErrors({});
@@ -1488,6 +1651,11 @@ export default function LeaveLedgerTable({
                           placeholder="Enter leave application remarks..."
                           maxLength={120}
                           onChange={(event) => updateField("reference", event.target.value)}
+                        />
+                        <ParticularDatesEditor
+                          draft={draft}
+                          onChange={updateField}
+                          disabled={saving}
                         />
                       </div>
                     ) : (
