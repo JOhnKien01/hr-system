@@ -27,6 +27,14 @@ export const LEAVE_PARTICULARS = [
     calendar: true,
   },
   {
+    key: "vlDays",
+    short: "VL",
+    label: "Vacation Leave",
+    leaveType: "Vacation Leave",
+    color: "#1d4ed8",
+    calendar: true,
+  },
+  {
     key: "splDays",
     short: "SPL",
     label: "Special Privilege Leave",
@@ -43,12 +51,20 @@ export const LEAVE_PARTICULARS = [
     calendar: true,
   },
   {
+    key: "utDays",
+    short: "UT",
+    label: "Undertime",
+    leaveType: "Undertime",
+    color: "#dc2626",
+    calendar: true,
+  },
+  {
     key: "othersDays",
     short: "Others",
     label: "Other Leave",
     leaveType: "Other Leave",
     color: "#64748b",
-    calendar: false,
+    calendar: true,
   },
 ];
 
@@ -132,6 +148,77 @@ export function ledgerMonthYear(draft) {
 export function isoDate(year, month, day) {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
+
+// Compact rendering of a list of stored YYYY-MM-DD business dates: consecutive
+// days collapse to a range (December 1-4, 2026), gaps stay separate
+// (December 10, 14, 17, 2026) and a mix of both is allowed
+// (December 1-2, 4, 6, 2026). All dates are assumed to fall in one month/year,
+// which is where leave dates for a single particular are recorded.
+function parseIsoDate(iso) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "").trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return date;
+}
+
+export function formatIsoLabels(isos) {
+  const dates = sortedUnique(isos)
+    .map(parseIsoDate)
+    .filter(Boolean)
+    .sort((a, b) => a.getTime() - b.getTime());
+  if (dates.length === 0) return "";
+
+  const first = dates[0];
+  const sameMonthYear = dates.every(
+    (date) =>
+      date.getUTCFullYear() === first.getUTCFullYear() &&
+      date.getUTCMonth() === first.getUTCMonth()
+  );
+  if (!sameMonthYear) {
+    return dates
+      .map((date) =>
+        `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(
+          date.getUTCDate()
+        ).padStart(2, "0")}`
+      )
+      .map(formatIsoLabel)
+      .join(", ");
+  }
+
+  const groups = [];
+  for (const date of dates) {
+    const last = groups[groups.length - 1];
+    if (!last || date.getTime() - last.end.getTime() !== 86400000) {
+      groups.push({ start: date, end: date });
+    } else {
+      last.end = date;
+    }
+  }
+  const dayParts = groups.map((group) =>
+    group.start.getUTCDate() === group.end.getUTCDate()
+      ? String(group.start.getUTCDate())
+      : `${group.start.getUTCDate()}-${group.end.getUTCDate()}`
+  );
+  return `${MONTH_NAMES[first.getUTCMonth()]} ${dayParts.join(", ")}, ${first.getUTCFullYear()}`;
+}
+
+// Aliases kept for callers/tests that use a different name for the same helper.
+export const formatIsoDateList = formatIsoLabels;
+export const formatIsoDates = formatIsoLabels;
+export const formatDateRange = formatIsoLabels;
+export const formatDateRanges = formatIsoLabels;
+export const formatDateList = formatIsoLabels;
+export const formatLeaveDates = formatIsoLabels;
 
 // Renders a stored YYYY-MM-DD business date without letting the local timezone
 // roll it back a day.
