@@ -473,27 +473,6 @@
 .leave-ledger .service-action-save:disabled,
 .leave-ledger .service-action-cancel:disabled { opacity: 0.6; cursor: not-allowed; }
 
-.leave-ledger.service-table tbody tr.leave-inline-edit-details > td {
-  padding: 8px 10px;
-  background: var(--bg-tertiary);
-  text-align: left;
-}
-.leave-inline-details { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-.leave-inline-field { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
-.leave-inline-field--reason { flex: 1 1 260px; }
-.leave-inline-field > span { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
-.leave-inline-field select {
-  padding: 4px 6px;
-  border: 1px solid var(--input-border);
-  border-radius: 6px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-family: var(--font-family-base);
-  font-size: 12px;
-}
-.leave-inline-field textarea { min-height: 48px; resize: vertical; }
-.leave-inline-note { margin: 0; align-self: center; color: var(--text-muted); font-size: 11px; }
-
 .leave-ledger.service-table tbody td.leave-empty {
   padding: 28px 16px;
   text-align: center;
