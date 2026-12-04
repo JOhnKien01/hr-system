@@ -1472,7 +1472,7 @@ const [promoting, setPromoting] = useState(false);
 
     salaryGrade: employeeData.salary_grade,
 
-    step: plantillaData.step,
+    step: employeeData?.step ?? plantillaData.step,
 
     plantillaNo: employeeData.plantilla_item_no,
 

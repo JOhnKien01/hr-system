@@ -1173,3 +1173,20 @@
     padding: 12px;
   }
 }
+
+.phd-archived-badge {
+  display: inline-flex;
+  align-items: center;
+
+  margin-top: 2px;
+  padding: 1px 8px;
+
+  border-radius: 999px;
+
+  background: var(--warning-bg, #fff7ed);
+  color: var(--warning-color, #c2410c);
+
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}

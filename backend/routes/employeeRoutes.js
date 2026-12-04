@@ -229,5 +229,6 @@ router.post('/employees/:id/suspensions/:suspensionId/remove', removeSuspensionR
 // History cleanup only: the controller refuses live suspensions so this route
 // cannot bypass the soft-remove flow that keeps the event in history.
 router.delete('/employees/:id/suspensions/:suspensionId', suspensionParams, handleValidationErrors, employeeController.deleteSuspension);
+router.delete('/employees/:id/suspensions/derived/:serviceRecordId', employeeIdParams, handleValidationErrors, employeeController.clearDerivedSuspension);
 
 module.exports = router;

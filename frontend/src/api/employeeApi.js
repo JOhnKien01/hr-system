@@ -359,6 +359,15 @@ export async function deleteSuspension(employeeId, suspensionId) {
   return response.json();
 }
 
+export async function clearDerivedSuspension(employeeId, serviceRecordId) {
+  const response = await apiFetch(
+    `${API_URL}/employees/${employeeId}/suspensions/derived/${serviceRecordId}`,
+    { credentials: "include", method: "DELETE" },
+  );
+  if (!response.ok) throw await extractError(response);
+  return response.json();
+}
+
 // POST /employees/:id/service-record/:srId/void — void one service record
 // entry. Records are never physically deleted; the reason and before/after
 // values are kept in the service_record_audit trail.
