@@ -1,0 +1,210 @@
+/* =========================================================
+   SHARED LEAVE CALENDAR
+   One calendar; each selected date carries the color of the
+   leave particular that owns it (light fill, strong accent).
+========================================================= */
+
+.leave-calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  min-width: 0;
+}
+
+/* ------------------------- header ------------------------- */
+
+.leave-calendar-head {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 26px;
+  align-items: center;
+  gap: 6px;
+}
+
+.leave-calendar-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  text-align: center;
+  min-width: 0;
+}
+
+.leave-calendar-title-month {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.leave-calendar-title-sub {
+  font-size: 8.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.leave-calendar-nav {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.leave-calendar-nav:hover:not(:disabled) {
+  background: var(--hover-bg);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.leave-calendar-nav:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ------------------------- grid ------------------------- */
+
+.leave-calendar-weekdays,
+.leave-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.leave-calendar-weekdays {
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.leave-calendar-weekdays span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+}
+
+.leave-calendar-day {
+  height: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: var(--font-family-base);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.leave-calendar-day:hover:not(:disabled):not(.is-selected) {
+  background: var(--hover-bg);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.leave-calendar-day--blank {
+  border: none;
+  background: transparent;
+  pointer-events: none;
+}
+
+.leave-calendar-day.is-outside {
+  opacity: 0.35;
+  cursor: not-allowed;
+  background: var(--bg-tertiary);
+}
+
+/* Light fill, strong border and text: readable in both themes. */
+.leave-calendar-day.is-selected {
+  background: color-mix(in srgb, var(--leave-day-color, var(--primary-color)) 16%, var(--bg-secondary));
+  border-color: color-mix(in srgb, var(--leave-day-color, var(--primary-color)) 55%, transparent);
+  color: color-mix(in srgb, var(--leave-day-color, var(--primary-color)) 88%, var(--text-primary));
+  font-weight: 700;
+}
+
+/* Selected for another category: still visible in its own color, but the
+   active category reads strongest. */
+.leave-calendar-day.is-selected:not(.is-active-owner) {
+  opacity: 0.55;
+}
+
+.leave-calendar-day.is-active-owner {
+  border-color: var(--leave-day-color, var(--primary-color));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--leave-day-color, var(--primary-color)) 20%, transparent);
+}
+
+.leave-calendar-day-number {
+  line-height: 1;
+}
+
+.leave-calendar-day-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* ------------------------- legend ------------------------- */
+
+.leave-calendar-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-color);
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.leave-calendar-legend-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--leave-day-color, var(--text-muted));
+}
+
+.leave-calendar-legend-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leave-calendar-legend-text strong {
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 640px) {
+  .leave-calendar {
+    padding: 8px;
+  }
+
+  .leave-calendar-day {
+    height: 28px;
+    font-size: 10px;
+  }
+}
