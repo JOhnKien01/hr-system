@@ -1066,7 +1066,7 @@ exports.updatePosition = async (req, res) => {
     );
     await connection.commit();
 
-    const [[row], [occupants]] = await Promise.all([
+    const [row, [occupants]] = await Promise.all([
       loadPositionEditRow(plantillaId),
       pool.query(POSITION_OCCUPANT_SQL, [plantillaId]),
     ]);
