@@ -27,7 +27,7 @@ import ExportPreviewModal from "../components/ExportPreviewModal";
 import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, normalizeTin } from "../utils/tin";
 import { normalizeMobileNumber, formatMobileDisplay } from "../utils/validation";
-import { toUpperName, upperNameValue, upperTextFields } from "../utils/nameFormat";
+import { toUpperName, upperNameValue, upperTextFields, formatSuffix } from "../utils/nameFormat";
 import { formatEmployeeName } from "../utils/display";
 import { showError, showSuccess, showWarning } from "../utils/toast";
 import {
@@ -1428,9 +1428,10 @@ export default function ContractServiceProfile() {
 
         <ContractServiceProfileHeader
           fullName={fullName}
-          firstName={toUpperName(employee?.first_name)}
+                    firstName={toUpperName(employee?.first_name)}
           middleName={toUpperName(employee?.middle_name)}
           lastName={toUpperName(employee?.last_name)}
+          suffixName={formatSuffix(employee?.suffix_name)}
           statusText={employee.employment_status_name}
           hiredText={
             employee.engagement_date

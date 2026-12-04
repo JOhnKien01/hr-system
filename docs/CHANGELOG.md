@@ -19,6 +19,40 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-04 — Enforce Step 8 ceiling; verify contract trash routes (B-007)
+
+- **Module:** backend — `controllers/employeeController.js` (step > 8 guard in `appendServiceRecord`), `middleware/validators.js` (`STEP_MAX` 127 → 8).
+- **Summary:** The backend now rejects step increments above Step 8, matching the frontend's 8-step ladder (FAIL-001). Contract trash is confirmed to work through the shared `/employees/:id/trash` personnel endpoint; the audit's `/employees/contract/:id/trash` 404 is obsolete (FAIL-005).
+- **Database changes:** none. **Breaking changes:** none (steps 9–127 now rejected; previously accepted by validators but not used by the UI).
+- **Checks:** `node --check` on both touched files pass; `node docs/check-docs.mjs` pass.
+
+## 2026-12-04 — Workspace hygiene (B-006)
+
+- **Module:** repo — removed scratch artifacts.
+- **Summary:** Deleted `frontend/tests/tmp_*` (and `tmp_cov`/`tmp_cov2`/`tmp_png`/`tmp_tpl` dirs), `frontend/src/App.jsx.bak` and root `lint-out.txt`. `backend/schema_tmp.js` and `backend/server.log` were already absent.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node docs/check-docs.mjs` pass.
+
+## 2026-12-04 — Add backend npm test script (B-003)
+
+- **Module:** backend — `package.json` (`test`, `test:db` scripts).
+- **Summary:** Replaced the error-stub `test` script with `node --test "tests/**/*.test.js"`; added `test:db` that runs the same suite with `ENV_FILE=.env.test` for DB-backed tests.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `npm test` invokes `node --test` and runs the suite (DB tests may need `test:db`); `node docs/check-docs.mjs` pass.
+
+## 2026-12-04 — Add idempotent migration for pending_email_changes (B-001)
+
+- **Module:** backend — `migrations/migrate_pending_email_changes.js` (new); docs — `TASK_TRACKER.md`, `CURRENT_STATE.md`.
+- **Summary:** Added the missing in-repo migration that creates `pending_email_changes` (id, user_id FK→users with CASCADE, new_email, token_hash UNIQUE, expires_at, created_at) so the login-email-change flow works on a fresh environment. Idempotent via `information_schema.TABLES` check; verified skip on both `hris` and `hris_test`.
+- **Database changes:** additive, idempotent — creates the table only if absent. **Breaking changes:** none.
+- **Checks:** `node migrations/migrate_pending_email_changes.js` (skip path) pass on `hris` and `hris_test`; `node docs/check-docs.mjs` pass.
+
+## 2026-12-04 — Suffix handling, profile header, WebSocket, and Plantilla position editing
+
+- **Module:** backend — `controllers/positionHistoryController.js` (fixed `updatePosition` destructuring 500, `suffixName` carried on manual holders), `routes/positionHistoryRoutes.js` (PUT now requires security passcode); frontend — `utils/personnelName.js` + `utils/nameFormat.js` + `utils/display.js` (`formatSuffix`/aliases: JR/jr.→JR., SR→SR., numeric/word→roman numerals), `pages/EmployeeProfile.jsx`, `pages/ContractServiceProfile.jsx`, `components/ProfileHeader.jsx`, `components/ContractServiceProfileHeader.jsx` (conditional amber suffix pill), `components/PersonalInfoForm.jsx` (existing suffix rendered, toggle disabled when present, Backspace clears whole token, "+ Add suffix (optional)" when empty), `pages/PlantillaPositionDetail.jsx` (per-section Edit/Save/Cancel in top-right header, passcode prompt before each save, removed global bottom bar/Edit button), `api/realtimeClient.js` (defer `close()` while CONNECTING to avoid StrictMode warning); tests — `tests/plantillaPositionDetail.test.mjs`.
+- **Summary:** Suffix is consistently normalized/formatted and rendered in the profile header when present; Personal Information Step reflects the backend-derived current step; manual suffix toggling is disabled when a DB suffix exists. Plantilla Position Management save bug fixed and hardened with the same security passcode as deletes, with per-section (not global) editing. WebSocket no longer warns "closed before connection established" under StrictMode.
+- **Database changes:** none. **Breaking changes:** none (PUT `/positions/:plantillaId` now requires `passcode` in the body).
+- **Checks:** backend `node tests/positionHistoryManual.test.mjs` (pass), frontend `npm test` (760/760 pass), `npm run build` (pass).
 ## 2026-12-04 — Range-aware days-present filtering
 
 - **Module:** backend — `utils/leaveAttendance.js`, `controllers/leaveController.js` (`loadAttendanceRows`); frontend — `utils/leaveAttendance.js`; tests — `backend/tests/leaveAttendance.test.js`, `frontend/tests/leaveAttendance.test.mjs`.
@@ -119,7 +153,6 @@
 - **Database changes:** none. **Breaking changes:** none.
 - **Checks:** focused `node --test tests/annualLeaveOverview.test.mjs` (4/4 pass); `npm test` 757/760 pass with three pre-existing source-regex failures in unrelated suites (contract history CSS, DatePicker spacing, security-passcode CRLF); `npm run build` pass with the pre-existing chunk-size warning; `node docs/check-docs.mjs` pass; `npm run lint` has 86 pre-existing errors in untouched files.
 
-<<<<<<< Updated upstream
 ## 2026-12-03 — Google Drive-style role and permission system
 
 - **Module:** backend — `utils/permissions.js`, `middleware/permissions.js`, `routes/adminRoutes.js`, `migrations/migrate_user_roles.js`; frontend — `components/UserPermissionsDrawer.jsx`, `api/adminApi.js`, `styles/pages/AdminUsers.css`.
@@ -175,7 +208,6 @@
 - **Summary:** Admin user management now supports client-side search, role/status filters, sorting, and activating/deactivating accounts. Deactivation revokes the user's sessions and requires confirmation; the last active admin cannot be deactivated. The table keeps its plain style and now shows filtered counts and per-row status actions.
 - **Database changes:** none (uses existing `users.status`). **Breaking changes:** none.
 - **Checks:** `cd frontend && npm run build` (pass, pre-existing chunk-size warning); `node -e "require('./routes/adminRoutes'); console.log('ok')"` (pass); targeted frontend ESLint has no errors in `AdminUsersPage.jsx`.
-=======
 ## 2026-12-03 — Recent Promotions year filter
 
 - **Module:** backend — `controllers/employeeController.js` (validated `year` query window, `years` from promotion rows); frontend — `pages/Dashboard.jsx` (drop This Month, shared `FilterDropdown` year control replacing All Time), `api/employeeApi.js` (pass `year`), `styles/pages/Dashboard.css`; tests — `backend/tests/recentPromotionsYearFilter.test.js`, `frontend/tests/promotionPeriodFilter.test.mjs`; docs — `docs/BACKEND_GUIDE.md`, `docs/FRONTEND_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`, `docs/CHANGELOG.md`.
@@ -183,7 +215,6 @@
 - **Database changes:** none. **Breaking changes:** none; existing `period=month|year|all` calls still work, and the response only gains `year`/`years`.
 - **Checks:** focused frontend filter + dashboard report suites 54/54; backend year-window guard 2/2; full frontend 754/757 with 3 pre-existing unrelated failures (`contractHistoryLayout`, `datePickerSpacing`, `securityPasscodeProgressive`); `npm run build` passes; frontend ESLint clean on changed files. Browser click-through not done.
 
->>>>>>> Stashed changes
 ## 2026-12-03 — Leave ledger Others name + folded VL deduction
 
 - **Module:** frontend — `components/LeaveLedgerTable.jsx` (Others cell now has a name box and a number box; the number folds into Vacation Leave Abs Und w/ Pay in both the inline editor and the new row, never into Sick Leave), `utils/leaveLedgerCalc.js` (`absenceWithPayOf` keeps a stored absence that already carries an added amount), `tests/leaveLedgerCalc.test.mjs` (new regression); docs — `docs/FRONTEND_GUIDE.md`, `docs/BACKEND_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`, `docs/CHANGELOG.md`. No backend or schema change.

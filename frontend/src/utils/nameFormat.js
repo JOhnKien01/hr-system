@@ -5,6 +5,8 @@
  * stored values for backend validation and are uppercased only for display.
  */
 
+import { formatSuffix, isSuffixField } from "./personnelName.js";
+
 const NAME_FIELDS = new Set([
   // Add form state (camelCase)
   "firstName",
@@ -42,6 +44,17 @@ const UPPER_TEXT_FIELDS = new Set([
 export const isNameField = (name) => NAME_FIELDS.has(name);
 export const isUpperTextField = (name) => UPPER_TEXT_FIELDS.has(name);
 
+// Re-export the shared suffix formatter under the common names so callers can
+// import it from either utility module.
+export {
+  formatSuffix,
+  normalizeSuffix,
+  formatSuffixName,
+  suffixFormat,
+  isSuffixField,
+} from "./personnelName.js";
+
+
 // toUpperCase keeps spaces, hyphens, apostrophes and accents intact.
 export function toUpperName(value) {
   return value == null ? "" : String(value).toUpperCase();
@@ -53,6 +66,7 @@ export function toUpperText(value) {
 }
 
 export function upperNameValue(name, value) {
+  if (isSuffixField(name)) return formatSuffix(value);
   return isNameField(name) ? toUpperName(value) : value;
 }
 
@@ -65,8 +79,9 @@ export function upperNameFields(record) {
 }
 
 export function upperTextValue(name, value) {
+  if (isSuffixField(name)) return formatSuffix(value);
   return isUpperTextField(name) ? toUpperName(value) : value;
-}
+}
 
 export function upperTextFields(record) {
   if (!record || typeof record !== "object") return record;

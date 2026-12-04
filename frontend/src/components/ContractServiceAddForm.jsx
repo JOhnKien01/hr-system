@@ -556,6 +556,12 @@ export default function ContractServiceAddForm({
                     name="suffix_name"
                     value={formData.suffix_name}
                     onChange={handleChange}
+                    onKeyDown={(e) => {
+                      if (e.key === "Backspace" && e.target.value) {
+                        e.preventDefault();
+                        handleChange({ target: { name: "suffix_name", value: "" } });
+                      }
+                    }}
                     autoComplete="off"
                     maxLength={SUFFIX_MAX}
                     placeholder=" "

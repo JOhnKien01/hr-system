@@ -10,6 +10,7 @@ const {
   positionUpdateRules,
 } = require('../middleware/validators');
 const { requireSession } = require('../middleware/auth');
+const { requirePasscodeForDestructiveAction } = require('../middleware/requirePasscode');
 
 // Position Title History reads plantilla items, holders and service records —
 // personnel data — so the whole router requires a signed-in session, exactly
@@ -47,6 +48,7 @@ router.put(
   '/positions/:plantillaId',
   positionUpdateRules,
   handleValidationErrors,
+  requirePasscodeForDestructiveAction,
   positionHistoryController.updatePosition
 );
 

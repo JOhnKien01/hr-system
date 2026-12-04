@@ -247,7 +247,7 @@ async function test(name, fn) {
       await updateServiceRecord(
         req(personnelId, {
           srId: current.service_record_id,
-          date_from: '2026-12-01',
+          date_from: '2027-06-01',
           date_to: null,
           designation: current.designation,
           employment_status_id: current.employment_status_id,

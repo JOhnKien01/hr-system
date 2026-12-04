@@ -20,6 +20,7 @@ import {
 } from "../api/positionHistoryApi";
 import { mapHoldersForDisplay, mapPositionForDisplay } from "../utils/positionHistoryAdapter";
 import { toUpperName } from "../utils/nameFormat";
+import { formatSuffix } from "../utils/personnelName";
 import { showError, showSuccess, showToast } from "../utils/toast";
 import {
   SORT_DIRECTION,
@@ -160,7 +161,7 @@ export default function PositionHistoryDetail() {
       firstName: toUpperName(values.firstName),
       middleName: toUpperName(values.middleName),
       lastName: toUpperName(values.lastName),
-      suffixName: toUpperName(values.suffixName),
+      suffixName: formatSuffix(values.suffixName),
       holderName: toUpperName(values.holderName),
       startDate: values.startDate || null,
       endDate: values.endDate || null,
