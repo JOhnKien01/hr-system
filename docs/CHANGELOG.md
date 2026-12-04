@@ -19,6 +19,7 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+<<<<<<< Updated upstream
 ## 2026-12-03 — Google Drive-style role and permission system
 
 - **Module:** backend — `utils/permissions.js`, `middleware/permissions.js`, `routes/adminRoutes.js`, `migrations/migrate_user_roles.js`; frontend — `components/UserPermissionsDrawer.jsx`, `api/adminApi.js`, `styles/pages/AdminUsers.css`.
@@ -74,6 +75,15 @@
 - **Summary:** Admin user management now supports client-side search, role/status filters, sorting, and activating/deactivating accounts. Deactivation revokes the user's sessions and requires confirmation; the last active admin cannot be deactivated. The table keeps its plain style and now shows filtered counts and per-row status actions.
 - **Database changes:** none (uses existing `users.status`). **Breaking changes:** none.
 - **Checks:** `cd frontend && npm run build` (pass, pre-existing chunk-size warning); `node -e "require('./routes/adminRoutes'); console.log('ok')"` (pass); targeted frontend ESLint has no errors in `AdminUsersPage.jsx`.
+=======
+## 2026-12-03 — Recent Promotions year filter
+
+- **Module:** backend — `controllers/employeeController.js` (validated `year` query window, `years` from promotion rows); frontend — `pages/Dashboard.jsx` (drop This Month, shared `FilterDropdown` year control replacing All Time), `api/employeeApi.js` (pass `year`), `styles/pages/Dashboard.css`; tests — `backend/tests/recentPromotionsYearFilter.test.js`, `frontend/tests/promotionPeriodFilter.test.mjs`; docs — `docs/BACKEND_GUIDE.md`, `docs/FRONTEND_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`, `docs/CHANGELOG.md`.
+- **Summary:** The Recent Promotions card no longer offers This Month. This Year still shows the real current year; the former All Time control is the shared `FilterDropdown` year picker (same dropdown UI as the retirement card), filled from the years that actually have promotions, so selecting one lists all promotions in that calendar year. The PDF period label and export-preview key follow the selection. The backend keeps `period=month` for older callers but the UI no longer uses it.
+- **Database changes:** none. **Breaking changes:** none; existing `period=month|year|all` calls still work, and the response only gains `year`/`years`.
+- **Checks:** focused frontend filter + dashboard report suites 54/54; backend year-window guard 2/2; full frontend 754/757 with 3 pre-existing unrelated failures (`contractHistoryLayout`, `datePickerSpacing`, `securityPasscodeProgressive`); `npm run build` passes; frontend ESLint clean on changed files. Browser click-through not done.
+
+>>>>>>> Stashed changes
 ## 2026-12-03 — Leave ledger Others name + folded VL deduction
 
 - **Module:** frontend — `components/LeaveLedgerTable.jsx` (Others cell now has a name box and a number box; the number folds into Vacation Leave Abs Und w/ Pay in both the inline editor and the new row, never into Sick Leave), `utils/leaveLedgerCalc.js` (`absenceWithPayOf` keeps a stored absence that already carries an added amount), `tests/leaveLedgerCalc.test.mjs` (new regression); docs — `docs/FRONTEND_GUIDE.md`, `docs/BACKEND_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`, `docs/CHANGELOG.md`. No backend or schema change.

@@ -364,6 +364,11 @@ test("the charts' shares are computed from the same counts", () => {
   );
 });
 
+test("Official Employee Status paints Unspecified red and Temporary yellow", () => {
+  assert.equal(getStatusColor("Unspecified"), "#ef4444");
+  assert.equal(getStatusColor("Temporary"), "#eab308");
+});
+
 test("lists keep the dashboard's rows, including the retirement filter", () => {
   const report = buildOverviewReport(STATE, { now: NOW });
 

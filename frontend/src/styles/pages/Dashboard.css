@@ -431,8 +431,8 @@
    PROMOTION PERIOD FILTER
 ========================================== */
 
-/* Segmented control in the Recent Promotions header: This Month / This
-   Year / All Time. Same typography and rounded pill feel as the list's
+/* Recent Promotions header: This Year plus a year picker built from the
+   promotion dates. Same typography and rounded pill feel as the list's
    date badges; the active option takes the app's primary blue. */
 .promotion-period-filter {
     display: flex;
@@ -476,12 +476,73 @@
     color: var(--text-primary);
 }
 
-.promotion-period-filter__option--active {
+.promotion-period-filter__option--active,
+.promotion-period-filter__option--active:hover,
+.promotion-period-filter__option--active:focus,
+.promotion-period-filter__option--active:active {
     background: var(--primary-color);
 
     color: #ffffff;
 
     font-weight: 600;
+}
+
+/* The year control reuses the shared FilterDropdown, but its trigger matches
+   the This Year pill: same padding, radius, type and transparent idle fill. */
+.promotion-period-filter .filter-dropdown-trigger {
+    min-width: 0;
+
+    padding: 5px 12px;
+
+    gap: 6px;
+
+    border: none;
+
+    border-radius: 999px;
+
+    background: transparent;
+
+    color: var(--text-muted);
+
+    font-size: 13px;
+
+    font-family: inherit;
+
+    white-space: nowrap;
+
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.promotion-period-filter .filter-dropdown-trigger:hover {
+    background: transparent;
+
+    color: var(--text-primary);
+}
+
+.promotion-period-filter .filter-dropdown-trigger.has-value,
+.promotion-period-filter .filter-dropdown-trigger.has-value:hover,
+.promotion-period-filter .filter-dropdown-trigger.has-value:focus,
+.promotion-period-filter .filter-dropdown-trigger.has-value:active {
+    background: var(--primary-color);
+
+    border-color: var(--primary-color);
+
+    color: #ffffff;
+
+    font-weight: 600;
+}
+
+/* .card-header span would otherwise keep the chosen year muted on blue. */
+.promotion-period-filter .filter-dropdown-trigger.has-value span {
+    color: #ffffff;
+}
+
+.promotion-period-filter .filter-dropdown-menu {
+    left: auto;
+
+    right: 0;
+
+    min-width: 120px;
 }
 
 /* ==========================================
