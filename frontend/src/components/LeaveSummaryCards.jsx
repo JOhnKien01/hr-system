@@ -8,7 +8,15 @@ export default function LeaveSummaryCards({
   caption = "Current available balance",
   annualOverview = null,
 }) {
-  const categories = annualOverview?.categories || [];
+  // The overview is a tracking table for FL/ML, SPL and Wellness only; VL and SL
+  // balances stay in the cards above and in the ledger itself.
+  const categories = (annualOverview?.categories || []).filter((category) =>
+    ["FL_ML", "SPL", "WL"].includes(category.code)
+  );
+  const visibleTotal = categories.reduce(
+    (sum, category) => sum + Number(category.remaining || 0),
+    0
+  );
 
   return (
     <>
@@ -67,7 +75,7 @@ export default function LeaveSummaryCards({
                   <tr>
                     <td colSpan={3}>Total remaining annual credits</td>
                     <td className="leave-annual-remaining">
-                      {days(annualOverview.totalRemaining)}
+                      {days(visibleTotal)}
                     </td>
                   </tr>
                 </tfoot>

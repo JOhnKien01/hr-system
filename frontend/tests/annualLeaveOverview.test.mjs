@@ -33,6 +33,13 @@ test("each configured category shows Total, Used and Remaining", () => {
   assert.match(css, /\.leave-annual-used \{ color: #b91c1c; \}/);
 });
 
+test("the annual table lists only FL/ML, SPL and Wellness", () => {
+  assert.match(cards, /\["FL_ML", "SPL", "WL"\]\.includes\(category\.code\)/);
+  const annualSection = cards.slice(cards.indexOf('className="leave-annual-card"'));
+  assert.doesNotMatch(annualSection, /Vacation Leave|Sick Leave/);
+  assert.match(annualSection, /\{days\(visibleTotal\)\}/);
+});
+
 test("entitlements are configurable in Settings, not hardcoded", () => {
   assert.match(settings, /getLeaveEntitlements/);
   assert.match(settings, /updateLeaveEntitlement/);
