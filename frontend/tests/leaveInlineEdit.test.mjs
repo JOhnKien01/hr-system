@@ -94,7 +94,7 @@ test("the grouped header keeps five groups and their subcolumns", () => {
   assert.match(table, /<th rowSpan=\{2\}>Period<\/th>/);
   assert.match(
     table,
-    /<th colSpan=\{5\} className="leave-colgroup">Particulars<\/th>/
+    /<th colSpan=\{7\} className="leave-colgroup">Particulars<\/th>/
   );
   assert.match(
     table,
@@ -110,11 +110,15 @@ test("the grouped header keeps five groups and their subcolumns", () => {
     /<th className="leave-colgroup leave-colgroup--da">Date &amp; Action<\/th>/
   );
   assert.match(table, /Application for Leave \/ Remarks/);
-  // Date & Action holds the covered-period range plus the remarks field; the
-  // dates are never pre-filled with today's date.
+  // Date & Action holds no text input: one icon opens the leave-date picker and
+  // the dates/remarks appear only after they exist.
   assert.doesNotMatch(table, /aria-label="Taken on"/);
   assert.match(table, /<LeaveDateRangePicker/);
-  assert.match(table, /placeholder="Enter leave application remarks\.\.\."/);
+  assert.doesNotMatch(table, /placeholder="Enter leave application remarks\.\.\."/);
+  assert.match(table, /className="leave-dates-trigger"/);
+  assert.match(table, /title="Select Leave Dates"/);
+  assert.doesNotMatch(table, /No leave dates selected/);
+  assert.doesNotMatch(table, /leave-particular-dates-button/);
   // Nine literal sub-headers plus the five rendered from PARTICULARS_FIELDS.
   assert.equal((table.match(/className="leave-sub/g) || []).length, 10);
   assert.match(
@@ -158,22 +162,55 @@ test("the ledger fits its container without horizontal scrolling", () => {
   assert.doesNotMatch(css, /min-width: 1320px/);
   assert.match(css, /\.leave-ledger th,\s*\.leave-ledger td \{ box-sizing: border-box; \}/);
 
-  assert.match(css, /\.leave-col-period \{ width: 8\.5%; \}/);
-  for (const col of ["vlfl", "sl", "spl", "wl", "others"]) {
-    assert.match(css, new RegExp(`\\.leave-col-part-${col} \\{ width: 4\\.5%; \\}`));
+  assert.match(css, /\.leave-col-period \{ width: 11%; \}/);
+  for (const col of ["vlfl", "sl", "vl", "spl", "wl", "ut"]) {
+    assert.match(css, new RegExp(`\\.leave-col-part-${col} \\{ width: 3%; \\}`));
   }
-  assert.match(css, /\.leave-col-date-action \{ width: 6%; \}/);
-  assert.match(css, /\.leave-col-actions \{ width: 7%; \}/);
+  assert.match(css, /\.leave-col-part-others \{ width: 4%; \}/);
+  // Date & Action is wide enough for the wrapping date chips; the final action
+  // column only needs room for the save/cancel pair.
+  assert.match(css, /\.leave-col-date-action \{ width: 14%; \}/);
+  assert.match(css, /\.leave-col-actions \{ width: 5%; \}/);
   // Corresponding VL and SL columns stay equally wide.
   for (const col of ["earned", "abs-w-pay", "balance", "abs-w-o-pay"]) {
-    assert.match(css, new RegExp(`\\.leave-col-vl-${col} \\{ width: 7%; \\}`));
-    assert.match(css, new RegExp(`\\.leave-col-sl-${col} \\{ width: 7%; \\}`));
+    assert.match(css, new RegExp(`\\.leave-col-vl-${col} \\{ width: 6%; \\}`));
+    assert.match(css, new RegExp(`\\.leave-col-sl-${col} \\{ width: 6%; \\}`));
   }
   // The columns add up to the full width, so the table never overflows.
   const widths = [...css.matchAll(/\.leave-col-[\w-]+ \{ width: ([\d.]+)%; \}/g)]
     .map((match) => Number(match[1]));
-  assert.equal(widths.length, 16);
+  assert.equal(widths.length, 18);
   assert.equal(widths.reduce((total, value) => total + value, 0), 100);
+});
+
+test("Period and Date & Action are compact icon triggers", () => {
+  // Period: compact trigger with the short helper and a tooltip, never the old
+  // long "Select date range" label. A chosen period shows one consolidated
+  // range with the full month name.
+  assert.match(rangePicker, /CalendarDays/);
+  assert.match(rangePicker, /title="Select covered period"/);
+  assert.match(rangePicker, /\{label \|\| "Select period"\}/);
+  assert.match(rangePicker, /fullRangeLabel\(startDate, endDate\)/);
+  assert.doesNotMatch(rangePicker, /Select date range/);
+  // The Period cell holds only the trigger: no separate "Earned" readout line.
+  assert.doesNotMatch(rangePicker, /leave-range-readout/);
+  // Date & Action: an icon plus a short label and colored per-particular
+  // lines, no input box and no permanent "No leave dates selected" text.
+  assert.match(table, /function LeaveDatesSummary\(/);
+  assert.match(table, /particularDateGroups\(dates\)/);
+  assert.match(table, /title="Select Leave Dates"/);
+  assert.match(table, /sharedRemarkText\(remarks\)/);
+  assert.match(css, /--leave-particular-color/);
+  // The trigger now carries a short label, so it is sized by its content
+  // instead of being a fixed 28px square.
+  assert.match(css, /\.leave-dates-trigger \{[^}]*height: 28px;/);
+  assert.match(table, /leave-dates-trigger__label/);
+  // Saved dates wrap instead of being cut off, and the Period column is one
+  // full-month label rather than a month heading plus an abbreviated range.
+  assert.match(css, /\.leave-dates-line-value \{[^}]*white-space: normal;/);
+  assert.doesNotMatch(css, /\.leave-dates-line-value \{[^}]*text-overflow: ellipsis;/);
+  assert.match(table, /fullRangeLabel\(record\.periodStart, record\.periodEnd\)/);
+  assert.doesNotMatch(table, /leave-period-range/);
 });
 
 test("both balance columns are highlighted blue with black bold values", () => {
@@ -244,7 +281,7 @@ test("Particulars is five leave-type day columns, editable inline", () => {
     table.indexOf("const PARTICULARS_FIELDS"),
     table.indexOf("];", table.indexOf("const PARTICULARS_FIELDS"))
   );
-  for (const label of ["FL/ML", "SL", "SPL", "WL", "Others"]) {
+  for (const label of ["FL/ML", "SL", "VL", "SPL", "WL", "UT", "Others"]) {
     assert.match(fields, new RegExp(label.replace("/", "\\/")));
   }
   // Every saved row renders five cells, and both the edit and new rows use
@@ -346,7 +383,10 @@ test("the summary shows only Start, End and Earned", () => {
   assert.match(rangePicker, /<span>Start Date<\/span>/);
   assert.match(rangePicker, /<span>End Date<\/span>/);
   assert.match(rangePicker, /<span>Earned<\/span>/);
-  assert.match(rangePicker, /`Earned \$\{earnedText\}`/);
+  assert.match(rangePicker, /earnedText/);
+  // The Earned figure lives in the popup summary only; the Period cell keeps
+  // just its trigger.
+  assert.doesNotMatch(rangePicker, /`Earned \$\{earnedText\}`/);
   // The days present calculation is untouched - only its display is gone.
   assert.match(rangePicker, /getLeaveAttendance/);
   assert.match(rangePicker, /daysPresent: String\(/);
@@ -415,7 +455,7 @@ test("days present is calculated from records, never typed in", () => {
   assert.match(rangePicker, /getLeaveAttendance/);
   assert.match(
     rangePicker,
-    /\[\s*employeeId,\s*startDate,\s*endDate,\s*reload,\s*rangeReady,\s*requestKey,\s*attendanceRows,?\s*\]/
+    /\[\s*employeeId,\s*startDate,\s*endDate,\s*rangeReady,\s*requestKey,\s*attendanceRows,?\s*\]/
   );
   // The response is keyed to the period it belongs to, so an older result can
   // never overwrite the current one.

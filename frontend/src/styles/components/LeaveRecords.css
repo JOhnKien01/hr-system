@@ -114,8 +114,28 @@
    SUMMARY CARDS
    ========================================== */
 
-.leave-summary-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
-.leave-summary-card { display: flex; gap: 12px; padding: 16px; border-radius: 12px; border: 1px solid var(--border-color); background: var(--bg-secondary); }
+/* Two-column summary band: VL/SL cards stacked on the left, the Annual Leave
+   Overview on the right, so the ledger below gets more vertical room. */
+.leave-summary-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+  align-items: start;
+}
+.leave-summary-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.leave-summary-card {
+  display: flex;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+}
 .leave-summary-card--vl { border-left: 4px solid #1d4ed8; }
 .leave-summary-card--sl { border-left: 4px solid #16a34a; }
 .leave-summary-card__icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--bg-tertiary); color: var(--text-secondary); }
@@ -132,8 +152,8 @@
    ========================================== */
 
 .leave-annual-card {
-  margin-bottom: 16px;
-  padding: 16px;
+  margin-bottom: 0;
+  padding: 14px 16px;
 
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
@@ -215,6 +235,19 @@
 }
 
 .leave-annual-table tfoot td:first-child { text-align: left; }
+
+.leave-ledger tfoot .leave-total-row td {
+  background: #f1f5f9;
+  font-weight: 700;
+  font-size: 14px;
+  border-top: 2px solid #000;
+  position: sticky;
+  bottom: 0;
+}
+
+.leave-ledger tfoot .leave-total-label {
+  text-align: left;
+}
 
 .leave-annual-note {
   margin: 10px 0 0;
@@ -322,7 +355,8 @@
 
 .leave-ledger.service-table tbody td.leave-period {
   text-align: center;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-weight: 600;
   color: #334155;
   font-variant-numeric: tabular-nums;
@@ -360,7 +394,108 @@
   overflow-wrap: anywhere;
 }
 
-.leave-inline-cell--stacked { gap: 4px; }
+/* Date & Action: one icon that opens the picker, then a compact line per leave
+   particular in its own color (plus the shared remark). No permanent
+   placeholder and no text input. */
+.leave-dates-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.leave-dates-cell.has-summary {
+  align-items: stretch;
+}
+
+.leave-dates-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: auto;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--input-border);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--primary-color);
+  font-family: var(--font-family-base);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.leave-dates-trigger__label {
+  white-space: nowrap;
+}
+
+.leave-dates-cell.has-summary .leave-dates-trigger {
+  align-self: center;
+}
+
+.leave-dates-trigger:hover:not(:disabled) {
+  background: var(--primary-light);
+  border-color: var(--primary-color);
+}
+
+.leave-dates-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.leave-dates-line {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+  padding: 1px 4px;
+  border: 1px solid color-mix(in srgb, var(--leave-particular-color) 32%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--leave-particular-color) 10%, transparent);
+  font-size: 10px;
+  line-height: 1.3;
+  color: #334155;
+  text-align: left;
+}
+
+.leave-dates-line-dot {
+  width: 5px;
+  height: 5px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--leave-particular-color);
+}
+
+.leave-dates-line b {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--leave-particular-color);
+  white-space: nowrap;
+}
+
+/* Dates wrap inside the cell instead of being truncated: every selected day
+   stays visible even when the particular has several. */
+.leave-dates-line-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.leave-dates-remark {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 9.5px;
+  line-height: 1.3;
+  color: #475569;
+  text-align: left;
+}
 
 .leave-ledger.service-table tbody td.leave-balance--vl {
   background: #e8f1fe;
@@ -388,7 +523,7 @@
   border: 1px solid #000;
 }
 
-.leave-ledger.service-table tbody td.leave-actions { padding: 6px 4px; }
+.leave-ledger.service-table tbody td.leave-actions { padding: 6px 2px; }
 
 
 /* ==========================================
@@ -399,24 +534,27 @@
    VL/SL columns match. box-sizing keeps padding and the grid inside.
    ========================================== */
 
-/* The Period column also carries the covered-period picker, so it takes the
-   width the Date & Action column no longer needs. */
-.leave-col-period { width: 8.5%; }
-.leave-col-part-vlfl { width: 4.5%; }
-.leave-col-part-sl { width: 4.5%; }
-.leave-col-part-spl { width: 4.5%; }
-.leave-col-part-wl { width: 4.5%; }
-.leave-col-part-others { width: 4.5%; }
-.leave-col-vl-earned { width: 7%; }
-.leave-col-vl-abs-w-pay { width: 7%; }
-.leave-col-vl-balance { width: 7%; }
-.leave-col-vl-abs-w-o-pay { width: 7%; }
-.leave-col-sl-earned { width: 7%; }
-.leave-col-sl-abs-w-pay { width: 7%; }
-.leave-col-sl-balance { width: 7%; }
-.leave-col-sl-abs-w-o-pay { width: 7%; }
-.leave-col-date-action { width: 6%; }
-.leave-col-actions { width: 7%; }
+/* Date & Action carries the full leave-date chips, so it gets the width the
+   final action column gives up: it only needs room for the save/cancel pair.
+   The Period column fits one consolidated full-month range. */
+.leave-col-period { width: 11%; }
+.leave-col-part-vlfl { width: 4.4%; }
+.leave-col-part-sl { width: 4.4%; }
+.leave-col-part-vl { width: 4.4%; }
+.leave-col-part-spl { width: 4.4%; }
+.leave-col-part-wl { width: 4.3%; }
+.leave-col-part-ut { width: 4.3%; }
+.leave-col-part-others { width: 4.7%; }
+.leave-col-vl-earned { width: 6%; }
+.leave-col-vl-abs-w-pay { width: 6%; }
+.leave-col-vl-balance { width: 6%; }
+.leave-col-vl-abs-w-o-pay { width: 6%; }
+.leave-col-sl-earned { width: 6%; }
+.leave-col-sl-abs-w-pay { width: 6%; }
+.leave-col-sl-balance { width: 6%; }
+.leave-col-sl-abs-w-o-pay { width: 6%; }
+.leave-col-date-action { width: 14%; }
+.leave-col-actions { width: 4%; }
 
 
 /* PARTICULARS cells are the narrowest: tight padding and a smaller label
@@ -551,6 +689,7 @@
    ========================================== */
 
 @media (max-width: 900px) {
+  .leave-summary-layout { grid-template-columns: 1fr; }
   .leave-ledger { font-size: 11.5px; }
 
   .leave-ledger.service-table thead th { padding: 9px 4px; }
@@ -619,19 +758,35 @@
 .leave-range-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  justify-content: center;
+  gap: 4px;
   width: 100%;
   min-width: 0;
-  padding: 4px 3px;
+  padding: 4px 5px;
   border: 1px solid var(--input-border);
   border-radius: 6px;
   background: var(--bg-secondary);
-  color: var(--text-primary);
+  color: var(--primary-color);
   font-family: var(--font-family-base);
   font-size: 10.5px;
   line-height: 1.25;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
+}
+
+.leave-range-trigger:hover:not(:disabled) {
+  background: var(--primary-light);
+  border-color: var(--primary-color);
+}
+
+.leave-range-trigger--set {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.leave-range-trigger__placeholder {
+  color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .leave-range-trigger:focus {
@@ -642,59 +797,36 @@
 
 .leave-range-trigger:disabled { opacity: 0.6; cursor: not-allowed; }
 
+/* The full-month label wraps only when the Period column is too narrow for it,
+   instead of being cut off with an ellipsis. */
 .leave-range-trigger__text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.leave-range-clear {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.leave-range-clear:hover { color: var(--danger-color); background: var(--danger-bg); }
-
-.leave-range-readout {
-  font-size: 9.5px;
-  line-height: 1.2;
-  color: #475569;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
 
 .leave-period-display {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  text-align: center;
   white-space: normal;
-  line-height: 1.2;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 
-.leave-period-range {
-  font-size: 9.5px;
-  font-weight: 500;
-  color: #475569;
-  font-variant-numeric: tabular-nums;
+/* The picker stays centered in the Period cell on one line. */
+.leave-ledger td.leave-period .leave-range-control {
+  justify-content: center;
 }
 
-/* The picker fills the narrow Period cell. */
 .leave-ledger td.leave-period .leave-range-trigger {
-  padding: 4px 2px;
+  padding: 4px 6px;
   font-size: 10px;
-}
-
-.leave-ledger td.leave-period .leave-range-readout {
-  white-space: normal;
-  text-align: left;
+  width: auto;
+  max-width: 100%;
 }
 
 /* The popup is portalled to <body> with a fixed position. */
@@ -992,15 +1124,3 @@
 }
 
 .leave-range-done:hover { filter: brightness(1.05); }
-
-/* Leave particular dates */
-.leave-particular-dates { margin-top: 6px; font-size: 11px; }
-.leave-particular-dates__title { font-weight: 700; margin-bottom: 4px; }
-.leave-particular-dates__section { border: 1px solid #000; margin-bottom: 4px; padding: 4px; }
-.leave-particular-dates__summary { cursor: pointer; font-weight: 600; }
-.leave-particular-dates__type { margin: 4px 0; color: #444; }
-.leave-particular-dates__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 4px 0; }
-.leave-particular-day { border: 1px solid #000; background: #fff; font-size: 10px; padding: 2px; cursor: pointer; }
-.leave-particular-day--selected { background: #4f8ef7; color: #fff; }
-.leave-particular-dates__selected { margin: 4px 0; padding-left: 14px; }
-.leave-particular-dates--empty { color: #888; font-style: italic; }
