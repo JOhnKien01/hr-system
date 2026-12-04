@@ -247,6 +247,11 @@
     padding-bottom: 2px;
 }
 
+.profile-name-part--amber-underline {
+    border-bottom: 3px solid #d97706;
+    padding-bottom: 2px;
+}
+
 .profile-name-group {
     display: flex;
     flex-direction: column;
@@ -315,6 +320,11 @@
     border: 1px solid rgba(59, 130, 246, 0.35);
 }
 
+.profile-name-badge--amber {
+    background: rgba(217, 119, 6, 0.08);
+    border: 1px solid rgba(217, 119, 6, 0.35);
+}
+
 .profile-name-dot {
     width: 8px;
     height: 8px;
@@ -334,6 +344,10 @@
 .profile-name-dot--blue {
     background: #3b82f6;
 }
+
+.profile-name-dot--amber {
+    background: #d97706;
+}
 
 .profile-position {
     margin: 0 0 8px;

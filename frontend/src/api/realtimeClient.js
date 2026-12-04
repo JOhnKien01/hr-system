@@ -103,8 +103,16 @@ export function createRealtimeClient({
       if (socket) {
         const dead = socket;
         socket = null;
-        dead.onopen = dead.onmessage = dead.onclose = dead.onerror = null;
-        try { dead.close(); } catch { /* already gone */ }
+        dead.onmessage = dead.onclose = dead.onerror = null;
+        // Avoid "WebSocket is closed before the connection is established"
+        // when stop() runs while the socket is still CONNECTING (common under
+        // React StrictMode double-mount in dev). Defer the close until open.
+        if (dead.readyState === 0) { // CONNECTING
+          dead.onopen = () => { try { dead.close(); } catch { /* already gone */ } };
+        } else {
+          dead.onopen = null;
+          try { dead.close(); } catch { /* already gone */ }
+        }
       }
       status("stopped");
     },

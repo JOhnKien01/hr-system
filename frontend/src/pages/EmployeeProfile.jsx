@@ -40,7 +40,7 @@ import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serv
 import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
 import { normalizeMobileNumber, formatMobileDisplay } from "../utils/validation";
-import { toUpperName, upperTextFields } from "../utils/nameFormat";
+import { toUpperName, upperTextFields, formatSuffix } from "../utils/nameFormat";
 import { formatEmployeeName } from "../utils/display";
 import { previewSignature } from "../utils/employeeSelection";
 import { showError, showSuccess, showWarning } from "../utils/toast";
@@ -297,6 +297,7 @@ const [promoting, setPromoting] = useState(false);
     first_name: "",
     middle_name: "",
     last_name: "",
+    suffix_name: "",
     sex: "",
     date_of_birth: "",
     birthplace: "",
@@ -470,6 +471,8 @@ const [promoting, setPromoting] = useState(false);
           middle_name: data.middle_name || "",
 
           last_name: data.last_name || "",
+
+          suffix_name: data.suffix_name || "",
 
           sex: data.sex || "",
 
@@ -1027,6 +1030,7 @@ const [promoting, setPromoting] = useState(false);
         first_name: refreshed.first_name || "",
         middle_name: refreshed.middle_name || "",
         last_name: refreshed.last_name || "",
+        suffix_name: refreshed.suffix_name || "",
         sex: refreshed.sex || "",
         date_of_birth: refreshed.date_of_birth ? refreshed.date_of_birth.substring(0, 10) : "",
         birthplace: refreshed.birthplace || "",
@@ -1461,6 +1465,8 @@ const [promoting, setPromoting] = useState(false);
     middleName: toUpperName(personalData.middle_name),
 
     lastName: toUpperName(personalData.last_name),
+
+    suffixName: formatSuffix(personalData.suffix_name),
 
     initials: `${(personalData.first_name || "").trim()[0] || ""}${(personalData.last_name || "").trim()[0] || ""}`.toUpperCase(),
 
