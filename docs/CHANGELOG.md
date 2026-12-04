@@ -19,6 +19,20 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+## 2026-12-04 — Confirm leave-ledger edit reason in a save card
+
+- **Module:** frontend — `components/LeaveLedgerTable.jsx`, `styles/components/LeaveRecords.css`, `tests/leaveInlineEdit.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** Removed the inline Leave Line selector, reason textarea and informational row below an edited Leave Ledger entry; all inputs stay in the table row. The Save checkmark now opens a "Confirm Leave Ledger Changes" card that requires a trimmed reason of at least five characters before sending the captured edit payload, with Cancel returning to the still-open row and failed saves keeping the card for retry. Existing audit trail, balances, annual overview and success toast are unchanged.
+- **Database changes:** none. **Breaking changes:** none (same API payload plus the reason already required by the backend).
+- **Checks:** focused `node --test tests/leaveInlineEdit.test.mjs` (24/24 pass); `npm test` 758/761 pass with the same three pre-existing unrelated source-regex failures (contract history CSS, DatePicker spacing, security-passcode CRLF); `npx eslint` clean on both touched JS files; `npm run build` pass with the pre-existing chunk-size warning; `node docs/check-docs.mjs` pass.
+
+## 2026-12-04 — Show only FL/ML, SPL and Wellness in the Annual Leave Overview
+
+- **Module:** frontend — `components/LeaveSummaryCards.jsx`, `tests/annualLeaveOverview.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** Removed the Vacation Leave and Sick Leave rows from the Annual Leave Overview table on the Leave Records tab; the three remaining categories are FL/ML, SPL and Wellness, and the footer total now sums those visible rows. The VL/SL balance cards and the ledger API are unchanged.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** focused `node --test tests/annualLeaveOverview.test.mjs` (4/4 pass); `npm test` 757/760 pass with three pre-existing source-regex failures in unrelated suites (contract history CSS, DatePicker spacing, security-passcode CRLF); `npm run build` pass with the pre-existing chunk-size warning; `node docs/check-docs.mjs` pass; `npm run lint` has 86 pre-existing errors in untouched files.
+
 <<<<<<< Updated upstream
 ## 2026-12-03 — Google Drive-style role and permission system
 

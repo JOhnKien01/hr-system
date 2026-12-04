@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Ellipsis, Eye, History, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { formatDisplayDate, formatMonthName, MONTH_NAMES } from "../utils/date";
 import { dateInputValue } from "../utils/dateInput";
@@ -115,7 +115,6 @@ function draftFrom(record, leaveType) {
     reference: values.reference,
     effectiveDate: values.effectiveDate,
     period: (values.effectiveDate || record?.period || "").slice(0, 7),
-    reason: "",
     // A saved row carries the folded total in its VL absence, not a separate
     // Others number, so the second box starts blank on reopen.
     othersNumber: "",
@@ -131,9 +130,6 @@ function draftFrom(record, leaveType) {
 function validateDraft(draft) {
   const errors = {};
   if (!draft.particulars.trim()) errors.particulars = "Particulars are required.";
-  if (draft.reason.trim().length < 5) {
-    errors.reason = "Enter a reason of at least 5 characters.";
-  }
 
   // An empty amount is zero, not an error: opening a row whose stored absence
   // is 0 must not block the save with a "valid number" message for a field the
@@ -565,6 +561,11 @@ export default function LeaveLedgerTable({
   const [draft, setDraft] = useState(null);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  // The Save checkmark opens this card first: the payload is captured from the
+  // draft before the card opens, so cancelling the card returns to the same row.
+  const [saveConfirm, setSaveConfirm] = useState(null);
+  const [saveReason, setSaveReason] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [newDraft, setNewDraft] = useState(null);
   const [newErrors, setNewErrors] = useState({});
   const [savingNew, setSavingNew] = useState(false);
@@ -656,6 +657,9 @@ export default function LeaveLedgerTable({
     setEditLineType(null);
     setDraft(null);
     setErrors({});
+    setSaveConfirm(null);
+    setSaveReason("");
+    setSaveError("");
     setNewDraft(null);
     setNewErrors({});
     setContextMenu(null);
@@ -761,16 +765,7 @@ export default function LeaveLedgerTable({
     });
   };
 
-  const changeLine = (record, lineType) => {
-    setEditLineType(lineType);
-    setDraft((previous) => ({
-      ...draftFrom(record, lineType),
-      reason: previous.reason,
-    }));
-    setErrors({});
-  };
-
-  const handleSave = async (record) => {
+  const openSaveConfirm = (record) => {
     if (writeRestricted) return;
     if (saving || !draft) return;
     const nextErrors = validateDraft(draft);
@@ -802,7 +797,6 @@ export default function LeaveLedgerTable({
       referenceNumber: draft.reference.trim(),
       effectiveDate: typedDate(draft.effectiveDate),
       period: draft.period,
-      reason: draft.reason.trim(),
       ...Object.fromEntries(
         PARTICULARS_FIELDS.map(({ key, text }) => [
           key,
@@ -859,17 +853,46 @@ export default function LeaveLedgerTable({
       }
     }
 
+    setSaveConfirm({
+      recordId: record.id,
+      payloads: extraPayloads.length ? [activePayload, ...extraPayloads] : activePayload,
+    });
+    setSaveReason("");
+    setSaveError("");
+  };
+
+  const cancelSaveConfirm = () => {
+    if (saving) return;
+    setSaveConfirm(null);
+    setSaveReason("");
+    setSaveError("");
+  };
+
+  const confirmSave = async () => {
+    if (saving || !saveConfirm) return;
+    const reason = saveReason.trim();
+    if (reason.length < 5) {
+      setSaveError("Enter a reason of at least 5 characters.");
+      return;
+    }
     setSaving(true);
+    setSaveError("");
     try {
+      const { payloads } = saveConfirm;
       await onSaveEdit?.(
-        record.id,
-        extraPayloads.length ? [activePayload, ...extraPayloads] : activePayload
+        saveConfirm.recordId,
+        Array.isArray(payloads)
+          ? payloads.map((payload) => ({ ...payload, reason }))
+          : { ...payloads, reason }
       );
+      setSaveConfirm(null);
+      setSaveReason("");
       cancelEdit();
     } catch (err) {
-      showError(err?.message || "Failed to save the leave ledger entry.", {
-        key: "leave",
-      });
+      // Keep the card and the typed reason so the user can retry.
+      const message = err?.message || "Failed to save the leave ledger entry.";
+      showError(message, { key: "leave" });
+      setSaveError(message);
     } finally {
       setSaving(false);
     }
@@ -1155,11 +1178,9 @@ export default function LeaveLedgerTable({
         <tbody>
           {displayRecords.map((record) => {
             const isEditing = editingId === record.id;
-            const isGrouped = (record.transactions || []).length > 1;
 
             return (
-              <Fragment key={record.id}>
-                <tr
+              <tr key={record.id}
                   className={isEditing ? "service-record-editing" : undefined}
                 >
                   <td className="leave-period">
@@ -1341,7 +1362,7 @@ export default function LeaveLedgerTable({
                         <button
                           type="button"
                           className="service-action-save"
-                          onClick={() => handleSave(record)}
+                          onClick={() => openSaveConfirm(record)}
                           disabled={saving || writeRestricted}
                           title={suspensionRestricted
                             ? "Action unavailable: This employee is currently under suspension."
@@ -1378,62 +1399,6 @@ export default function LeaveLedgerTable({
                     )}
                   </td>
                 </tr>
-
-                {isEditing && (
-                  <tr className="leave-inline-edit-details">
-                    <td colSpan={16}>
-                      <div className="leave-inline-details">
-                        {isGrouped && (
-                          <label className="leave-inline-field">
-                            <span>Leave line</span>
-                            <select
-                              value={editLineType}
-                              disabled={saving}
-                              onChange={(event) => changeLine(record, event.target.value)}
-                            >
-                              {(record.transactions || []).map((line) => (
-                                <option key={line.leaveLedgerId} value={line.leaveType}>
-                                  {line.leaveType === "VL" ? "Vacation Leave" : "Sick Leave"}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        )}
-
-                        <label className="leave-inline-field leave-inline-field--reason">
-                          <span>Reason for this change</span>
-                          <AutoGrowTextarea
-                            rows={2}
-                            value={draft.reason}
-                            disabled={saving}
-                            placeholder="e.g. Wrong number of days entered"
-                            className={
-                              errors.reason
-                                ? "leave-inline-input leave-inline-input--invalid"
-                                : "leave-inline-input"
-                            }
-                            onChange={(event) => updateField("reason", event.target.value)}
-                          />
-                          {errors.reason && (
-                            <small className="leave-inline-error">{errors.reason}</small>
-                          )}
-                        </label>
-
-                        {errors.balance && (
-                          <p className="leave-inline-error leave-inline-error--block">
-                            {errors.balance}
-                          </p>
-                        )}
-
-                        <p className="leave-inline-note">
-                          Previous values are kept in the change history. Save or cancel before
-                          editing another row.
-                        </p>
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
             );
           })}
 
@@ -1534,6 +1499,36 @@ export default function LeaveLedgerTable({
           </button>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(saveConfirm) && !writeRestricted}
+        title="Confirm Leave Ledger Changes"
+        message="Please provide a reason for making changes to this leave ledger entry."
+        confirmLabel="Confirm Save"
+        cancelLabel="Cancel"
+        danger={false}
+        busy={saving}
+        onConfirm={confirmSave}
+        onCancel={cancelSaveConfirm}
+      >
+        <label className="confirm-field">
+          <span>Reason for this change <em>(required)</em></span>
+          <AutoGrowTextarea
+            className="confirm-textarea"
+            rows={3}
+            maxLength={255}
+            placeholder="Enter reason for this change..."
+            value={saveReason}
+            onChange={(event) => {
+              setSaveReason(event.target.value);
+              if (saveError) setSaveError("");
+            }}
+            autoFocus
+          />
+          <small>Minimum 5 characters.</small>
+        </label>
+        {saveError && <small className="leave-inline-error">{saveError}</small>}
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={Boolean(deleteTarget) && !writeRestricted}

@@ -19,12 +19,15 @@ test("leave rows edit inline with a single editing id and no drawer", () => {
   assert.match(table, /service-action-cancel/);
   assert.match(table, /type="number"/);
   assert.doesNotMatch(table, /<DatePicker/);
-  assert.match(table, /Reason for this change/);
+  assert.doesNotMatch(table, /leave-inline-edit-details/);
+  assert.doesNotMatch(table, /Leave line/);
+  assert.match(table, /title="Confirm Leave Ledger Changes"/);
 });
 
 test("grouped VL+SL rows choose one line and send each line's ledger id", () => {
   assert.match(table, /editLineType/);
-  assert.match(table, /changeLine\(record, event\.target\.value\)/);
+  // The Leave Line selector is gone: one line stays active for the whole edit.
+  assert.doesNotMatch(table, /changeLine/);
   assert.match(table, /ledgerId: lineId\(savedRecord, activeType\)/);
   // Editing the other leave type's PARTICULARS count persists that line too,
   // so the saved absence matches the live preview.
@@ -51,6 +54,34 @@ test("invalid drafts stay in edit mode and errors do not close the row", () => {
   );
   assert.match(catchBlock, /showError/);
   assert.doesNotMatch(catchBlock, /cancelEdit/);
+});
+
+test("saving an edited row asks for a reason in a separate confirmation card", () => {
+  assert.match(table, /const openSaveConfirm = \(record\) =>/);
+  assert.match(table, /onClick=\{\(\) => openSaveConfirm\(record\)\}/);
+  assert.match(table, /const confirmSave = async \(\) =>/);
+  assert.match(table, /const cancelSaveConfirm = \(\) =>/);
+  assert.match(table, /title="Confirm Leave Ledger Changes"/);
+  assert.match(
+    table,
+    /message="Please provide a reason for making changes to this leave ledger entry\."/
+  );
+  assert.match(table, /confirmLabel="Confirm Save"/);
+  assert.match(table, /onCancel=\{cancelSaveConfirm\}/);
+  assert.match(table, /placeholder="Enter reason for this change\.\.\."/);
+  assert.match(table, /Minimum 5 characters\./);
+
+  // Trimmed reason is required and travels with the payload captured on Save.
+  assert.match(table, /const reason = saveReason\.trim\(\);/);
+  assert.match(table, /if \(reason\.length < 5\)/);
+  assert.match(table, /payloads\.map\(\(payload\) => \(\{ \.\.\.payload, reason \}\)\)/);
+  assert.match(table, /setSaveConfirm\(\{/);
+  assert.match(table, /if \(saving \|\| !saveConfirm\) return;/);
+  assert.match(table, /busy=\{saving\}/);
+  assert.doesNotMatch(table, /draft\.reason/);
+  // Cancelling the card only closes it; cancelEdit stays on the row's X.
+  assert.match(table, /onClick=\{cancelEdit\}/);
+  assert.doesNotMatch(css, /leave-inline-edit-details|leave-inline-details|leave-inline-field|leave-inline-note/);
 });
 
 test("the grouped header keeps five groups and their subcolumns", () => {
