@@ -18,11 +18,6 @@ export const POSITION_HISTORY_COLUMNS = [
   { label: "No.", weight: 5, get: (holder, index) => String(index + 1) },
   { label: "Position Holder", weight: 24, get: (holder) => holder.fullName || dash },
   {
-    label: "Employment Status",
-    weight: 16,
-    get: (holder) => holder.employmentStatus || dash,
-  },
-  {
     label: "From",
     weight: 13,
     get: (holder) => formatServiceDate(holder.startDate) || "Not recorded",
@@ -72,10 +67,8 @@ export function buildPositionHistoryWorkbook(holders = []) {
   sheet["!cols"] = [
     { wch: 5 },
     { wch: 30 },
-    { wch: 18 },
     { wch: 14 },
     { wch: 14 },
-    { wch: 34 },
     { wch: 10 },
     { wch: 26 },
   ];

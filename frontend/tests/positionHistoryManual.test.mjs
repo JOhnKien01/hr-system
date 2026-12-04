@@ -148,7 +148,6 @@ test("one column set feeds the XLSX and PDF exports", () => {
   assert.deepEqual(headers, [
     "No.",
     "Position Holder",
-    "Employment Status",
     "From",
     "To",
     "Type",
@@ -157,13 +156,12 @@ test("one column set feeds the XLSX and PDF exports", () => {
   assert.deepEqual(rows[0], [
     "1",
     "TEST TEST TEST",
-    "Permanent",
     "Jan 1, 2023",
     "Present",
     "Current",
     "Employee Record",
   ]);
-  assert.equal(rows[1][4], "Dec 31, 2022");
+  assert.equal(rows[1][3], "Dec 31, 2022");
 });
 
 test("the XLSX workbook contains the table header and every row", () => {
@@ -176,7 +174,7 @@ test("the XLSX workbook contains the table header and every row", () => {
   assert.equal(cells[0][1], "Position Holder");
   assert.equal(cells[1][1], "TEST TEST TEST");
   assert.equal(cells[2][1], "DARIO CASTRO DULAY");
-  assert.equal(cells[1][4], "Present");
+  assert.equal(cells[1][3], "Present");
 });
 
 test("export file names carry the plantilla item number and the date", () => {
