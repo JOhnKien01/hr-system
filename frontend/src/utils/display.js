@@ -1,3 +1,6 @@
+import { formatSuffix } from "./personnelName.js";
+export { formatSuffix, normalizeSuffix, formatSuffixName, suffixFormat } from "./personnelName.js";
+
 /**
  * Cleans UI display strings to remove stray double-quote characters (") and
  * typographic quote marks that may have been persisted from imported data.
@@ -16,8 +19,8 @@ export function cleanDisplayLabel(label) {
 // carry it at the end of last_name, so only append the column value when the
 // surname does not already end with it — that is what prevents "JR. JR.".
 function storedSuffix(employee) {
-  return (employee?.suffix_name || employee?.suffixName || "").trim();
-}
+  return formatSuffix(employee?.suffix_name || employee?.suffixName || "");
+}
 
 function suffixToAppend(surname, suffix) {
   if (!suffix) return "";

@@ -247,7 +247,7 @@ export default function ProfileHeader({
                   </span>
                 </span>
               )}
-              {employee?.lastName && (
+                            {employee?.lastName && (
                 <span className="profile-name-group">
                   <span className="profile-name-part profile-name-part--blue-underline">
                     {employee.lastName}
@@ -255,6 +255,17 @@ export default function ProfileHeader({
                   <span className="profile-name-badge profile-name-badge--blue">
                     <span className="profile-name-dot profile-name-dot--blue" />
                     Last Name
+                  </span>
+                </span>
+              )}
+              {(employee?.suffixName || employee?.suffix || employee?.suffix_name) && (
+                <span className="profile-name-group">
+                  <span className="profile-name-part profile-name-part--amber-underline">
+                    {employee?.suffixName || employee?.suffix || employee?.suffix_name}
+                  </span>
+                  <span className="profile-name-badge profile-name-badge--amber">
+                    <span className="profile-name-dot profile-name-dot--amber" />
+                    Suffix
                   </span>
                 </span>
               )}

@@ -184,19 +184,33 @@ function FieldControl({ field, meta, value, error, onChange }) {
     );
   }
 
+    // Suffix is treated as a single token: one Backspace clears the whole
+  // value instead of deleting it character by character.
+  const isSuffix = field === "suffix_name";
+
   return (
     <input
       type="text"
       name={field}
       value={upperTextValue(field, value)}
       onChange={(event) => onChange(field, upperTextValue(field, event.target.value))}
+      onKeyDown={
+        isSuffix
+          ? (event) => {
+              if (event.key === "Backspace" && String(value || "").trim()) {
+                event.preventDefault();
+                onChange(field, "");
+              }
+            }
+          : undefined
+      }
       placeholder={`Enter ${meta.label.toLowerCase()}`}
       aria-label={meta.label}
       aria-invalid={Boolean(error)}
       maxLength={meta.maxLength}
     />
   );
-}
+}
 
 const MAIDEN_FIELDS = new Set([
   "maiden_first_name",
@@ -254,6 +268,7 @@ export default function PersonalInfoForm({
             type="button"
             style={maidenToggleStyle}
             aria-expanded={suffixExpanded}
+            disabled={hasSuffixValue(values)}
             onClick={() => setSuffixExpanded((previous) => !previous)}
           >
             {suffixExpanded ? "− Hide suffix" : "+ Add suffix (optional)"}
@@ -286,7 +301,7 @@ export default function PersonalInfoForm({
           <Fragment key={`${field}-with-optional`}>
             {rendered}
             {optionalControls}
-            {hasSuffix && suffixExpanded && renderField("suffix_name")}
+            {hasSuffix && (suffixExpanded || hasSuffixValue(values)) && renderField("suffix_name")}
             {maidenAvailable && maidenExpanded && maidenFields.map(renderField)}
           </Fragment>
         );

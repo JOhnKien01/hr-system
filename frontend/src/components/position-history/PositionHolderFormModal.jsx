@@ -6,6 +6,7 @@ import Button from "../Button";
 import DatePicker from "../DatePicker";
 import AutoGrowTextarea from "../AutoGrowTextarea";
 import { manualHolderDisplayName, validateHolderForm } from "../../utils/positionHistory";
+import { formatSuffix } from "../../utils/personnelName";
 
 import "../../styles/components/ConfirmDialog.css";
 
@@ -128,7 +129,7 @@ export default function PositionHolderFormModal({
               </label>
               <label className="phd-field" htmlFor="phd-holder-suffix">
                 <span>Suffix</span>
-                <input id="phd-holder-suffix" type="text" className="phd-input" value={values.suffixName || ""} placeholder="e.g. Jr., III" onChange={(event) => setField("suffixName", event.target.value)} />
+                <input id="phd-holder-suffix" type="text" className="phd-input" value={formatSuffix(values.suffixName || "")} placeholder="e.g. Jr., III" onChange={(event) => setField("suffixName", formatSuffix(event.target.value))} onKeyDown={(event) => { if (event.key === "Backspace" && (values.suffixName || "").trim()) { event.preventDefault(); setField("suffixName", ""); } }} />
               </label>
 
               <div className="phd-field">
