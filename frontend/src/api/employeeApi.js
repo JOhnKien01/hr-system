@@ -186,13 +186,15 @@ export async function getOrganizationalUnitsOverview() {
   return response.json();
 }
 
-// GET /employees/dashboard/recent-promotions?period=month|year|all — matches
+// GET /employees/dashboard/recent-promotions?period=year|all&year=YYYY — matches
 // employeeController.getRecentPromotions. Genuine promotions only (the
-// designation-change rule server-side), date-windowed for month/year.
-// Response: { period, promotions: [{ id, name, position, date }] }
-export async function getRecentPromotions(period = "year") {
+// designation-change rule server-side); a year narrows the yearly view to that
+// calendar year. An "all" response also carries the years that have promotions.
+// Response: { period, year, years, promotions: [{ id, name, position, date }] }
+export async function getRecentPromotions(period = "year", year = null) {
+  const yearQuery = year && period === "year" ? `&year=${encodeURIComponent(year)}` : "";
   const response = await apiFetch(
-    `${API_URL}/employees/dashboard/recent-promotions?period=${encodeURIComponent(period)}`,
+    `${API_URL}/employees/dashboard/recent-promotions?period=${encodeURIComponent(period)}${yearQuery}`,
     { credentials: "include" },
   );
   if (!response.ok) throw await extractError(response);

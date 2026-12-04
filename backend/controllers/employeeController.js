@@ -3749,7 +3749,7 @@ exports.getDashboardStats = async (req, res) => {
           AND pr.rn > 1
           AND COALESCE(pr.is_original_appointment, 0) = 0
           AND COALESCE(pr.designation, '') <> COALESCE(pr.prev_designation, '')
-        ORDER BY pr.date_from DESC, pr.service_record_id DESC
+        ORDER BY pr.date_from DESC, name ASC
         LIMIT 5
       `),
       // Retirement Monitoring: active employees aged 60+ (official +
@@ -3828,14 +3828,25 @@ exports.getRecentPromotions = async (req, res) => {
   const period = ['month', 'year', 'all'].includes(req.query.period)
     ? req.query.period
     : 'year';
+  // An explicit year narrows the yearly view to that calendar year. It is
+  // digits-only, so interpolating it into the date window is safe; without it
+  // the window keeps following the real current year.
+  const requestedYear = /^\d{4}$/.test(String(req.query.year || ''))
+    ? String(req.query.year)
+    : null;
+  const windowYear = requestedYear === null ? null : Number.parseInt(requestedYear, 10);
 
-  const dateWindowSql = period === 'month'
-    ? `AND pr.date_from >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
-       AND pr.date_from < DATE_FORMAT(CURDATE(), '%Y-%m-01') + INTERVAL 1 MONTH`
-    : period === 'year'
+  let dateWindowSql = '';
+  if (period === 'month') {
+    dateWindowSql = `AND pr.date_from >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+       AND pr.date_from < DATE_FORMAT(CURDATE(), '%Y-%m-01') + INTERVAL 1 MONTH`;
+  } else if (period === 'year') {
+    dateWindowSql = windowYear === null
       ? `AND pr.date_from >= DATE_FORMAT(CURDATE(), '%Y-01-01')
          AND pr.date_from < DATE_FORMAT(CURDATE(), '%Y-01-01') + INTERVAL 1 YEAR`
-      : '';
+      : `AND pr.date_from >= '${windowYear}-01-01'
+         AND pr.date_from < '${windowYear + 1}-01-01'`;
+  }
 
   try {
     // NULL date_from sorts after every real date automatically in a DESC
@@ -3846,7 +3857,8 @@ exports.getRecentPromotions = async (req, res) => {
         MIN(pr.service_record_id) AS id,
         CONCAT_WS(' ', p.first_name, NULLIF(p.middle_name, ''), p.last_name, NULLIF(p.suffix_name, '')) AS name,
         COALESCE(NULLIF(pr.designation, ''), pos.position_title, '—') AS position,
-        DATE_FORMAT(pr.date_from, '%M %e, %Y') AS date
+        DATE_FORMAT(pr.date_from, '%M %e, %Y') AS date,
+        YEAR(pr.date_from) AS promotion_year
       FROM (${promotionSource}) pr
       JOIN official_employment oe ON oe.official_employment_id = pr.official_employment_id
       JOIN personnel p ON p.personnel_id = oe.personnel_id
@@ -3860,13 +3872,18 @@ exports.getRecentPromotions = async (req, res) => {
         AND LOWER(COALESCE(pr.separation_cause, '')) NOT LIKE '%suspension%'
         ${dateWindowSql}
       GROUP BY oe.official_employment_id, pr.date_from, pr.designation
-      ORDER BY pr.date_from DESC
+      ORDER BY pr.date_from DESC, name ASC
     `);
 
-    res.json({ period, promotions });
-    log.info('recent_promotions_ok', { period, count: promotions.length });
+    // The year picker is filled from the promotions that actually exist, not
+    // from a hardcoded range; an "all" request supplies those years once.
+    const years = [
+      ...new Set(promotions.map((row) => Number(row.promotion_year)).filter(Number.isFinite)),
+    ].sort((a, b) => b - a);
+    res.json({ period, year: requestedYear, years, promotions });
+    log.info('recent_promotions_ok', { period, year: requestedYear, count: promotions.length });
   } catch (err) {
-    log.error('recent_promotions_failed', { period, error: formatError(err) });
+    log.error('recent_promotions_failed', { period, year: requestedYear, error: formatError(err) });
     res.status(500).json({ error: 'Could not complete the employee request. Please try again.' });
   }
 };

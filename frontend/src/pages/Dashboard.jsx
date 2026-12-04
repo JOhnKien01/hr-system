@@ -9,6 +9,7 @@ import OrganizationalUnitDashboard from "../components/organizational-unit/Organ
 import LoadStateMessage from "../components/LoadStateMessage";
 import EmptyState from "../components/EmptyState";
 import SearchBar from "../components/SearchBar";
+import FilterDropdown from "../components/FilterDropdown";
 
 import {
   Briefcase,
@@ -64,11 +65,8 @@ const MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-const PROMOTION_PERIOD_LABELS = {
-  month: "This Month",
-  year: "This Year",
-  all: "All Time",
-};
+// A selected year is its own report label; no selection means the current year.
+const promotionPeriodLabel = (year) => (year ? String(year) : "This Year");
 
 // The dashboard's sections. The header and the statistics grid stay fixed
 // above these; only the selected section is mounted below the tab bar.
@@ -220,16 +218,16 @@ export default function Dashboard() {
   // birthdays. Defaults to the current month on export open.
   const [birthdayExportMonth, setBirthdayExportMonth] = useState(() => new Date().getMonth());
 
-  // Recent-Promotions period filter. Server-side windows vs the real current
-  // calendar, so a month/year rollover is picked up by the 30s auto-refresh
-  // plus any period change — no cron or reload. "year" is the default view
-  // because it matches the statistics card's "promotions" count.
-  const [promotionPeriod, setPromotionPeriod] = useState("year");
+  // Recent-Promotions filter. Null means the current year; picking a year
+  // shows every promotion in that calendar year. The choices come from the
+  // promotions that actually exist, loaded once from the "all" view.
+  const [promotionYear, setPromotionYear] = useState(null);
+  const [promotionYears, setPromotionYears] = useState([]);
   const [promotionsLoading, setPromotionsLoading] = useState(false);
   const [promotionsError, setPromotionsError] = useState(null);
-  // Latest period a promotions load was started for: a slow response for an
-  // abandoned period (user already switched) must not overwrite the list.
-  const promotionsPeriodRef = useRef("year");
+  // Latest year a promotions load was started for: a slow response for an
+  // abandoned selection must not overwrite the list.
+  const promotionsYearRef = useRef("current");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -421,14 +419,30 @@ export default function Dashboard() {
     loadDashboard();
   }, [loadDashboard]);
 
-  // The Recent-Promotions list loads for the selected period on mount and
-  // on every filter change — the card updates in place, no page reload.
+  // The year picker is built from real promotion dates, never a hardcoded
+  // range. One unfiltered request on mount supplies the choices.
+  useEffect(() => {
+    let cancelled = false;
+    getRecentPromotions("all")
+      .then((data) => {
+        if (!cancelled) setPromotionYears(data.years ?? []);
+      })
+      .catch((err) => {
+        console.error("Promotion years loading error:", err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // The Recent-Promotions list loads for the selected year on mount and on
+  // every filter change — the card updates in place, no page reload.
   const loadPromotions = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setPromotionsLoading(true);
-    const requestedPeriod = (promotionsPeriodRef.current = promotionPeriod);
+    const requestedYear = (promotionsYearRef.current = promotionYear ?? "current");
     try {
-      const data = await getRecentPromotions(requestedPeriod);
-      if (promotionsPeriodRef.current !== requestedPeriod) return; // period changed meanwhile
+      const data = await getRecentPromotions("year", promotionYear);
+      if (promotionsYearRef.current !== requestedYear) return; // selection changed meanwhile
       setRecentPromotions(data.promotions ?? []);
       setPromotionsError(null);
     } catch (err) {
@@ -437,9 +451,9 @@ export default function Dashboard() {
         setPromotionsError(err);
       }
     } finally {
-      if (!silent && promotionsPeriodRef.current === requestedPeriod) setPromotionsLoading(false);
+      if (!silent && promotionsYearRef.current === requestedYear) setPromotionsLoading(false);
     }
-  }, [promotionPeriod]);
+  }, [promotionYear]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -629,7 +643,7 @@ export default function Dashboard() {
     employeeStatus,
     gender,
     cosJoRows: cosJoDonutRows,
-    periodLabel: PROMOTION_PERIOD_LABELS[promotionPeriod],
+    periodLabel: promotionPeriodLabel(promotionYear),
     organizational: orgView,
     levelUnitCode: exportOrgLevelCode,
     recentPromotions,
@@ -660,7 +674,7 @@ export default function Dashboard() {
     employeeStatus.length,
     gender.length,
     cosJoDonutRows.length,
-    promotionPeriod,
+    promotionYear ?? "current",
     orgView?.unit?.code ?? "",
     orgView?.summary?.occupied ?? 0,
     orgView?.summary?.vacant ?? 0,
@@ -957,21 +971,23 @@ export default function Dashboard() {
                 <div className="card-header">
                   <h3>Recent Promotions</h3>
                   <div className="promotion-period-filter" role="group" aria-label="Promotions period">
-                    {[
-                      { value: "month", label: "This Month" },
-                      { value: "year", label: "This Year" },
-                      { value: "all", label: "All Time" },
-                    ].map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        className={`promotion-period-filter__option${promotionPeriod === option.value ? " promotion-period-filter__option--active" : ""}`}
-                        aria-pressed={promotionPeriod === option.value}
-                        onClick={() => setPromotionPeriod(option.value)}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
+                    <button
+                      type="button"
+                      className={`promotion-period-filter__option${promotionYear === null ? " promotion-period-filter__option--active" : ""}`}
+                      aria-pressed={promotionYear === null}
+                      onClick={() => setPromotionYear(null)}
+                    >
+                      This Year
+                    </button>
+                    <FilterDropdown
+                      label="Select Year"
+                      value={promotionYear ?? ""}
+                      onChange={(value) => setPromotionYear(value ? Number(value) : null)}
+                      options={promotionYears.map((year) => ({
+                        value: year,
+                        label: String(year),
+                      }))}
+                    />
                   </div>
                 </div>
                 {promotionsLoading ? (
