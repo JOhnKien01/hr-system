@@ -905,6 +905,16 @@
 
 .leave-range-summary__row--total b { color: var(--primary-color); }
 
+/* Indicator mapping days present -> earned points (Table III). */
+.leave-range-indicator {
+  font-size: 9.5px;
+  color: #475569;
+  border-top: 1px dashed #e2e8f0;
+  padding-top: 3px;
+  margin-top: 2px;
+}
+.leave-range-indicator b { color: #0f172a; }
+
 /* The Earned row: the value plus its recalculate control. */
 .leave-range-earned {
   display: inline-flex;
