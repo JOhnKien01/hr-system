@@ -66,6 +66,13 @@ function hasAbsenceRemarks(value) {
   return value !== null && value !== undefined && String(value).trim() !== '';
 }
 
+function particularDatesJson(entry) {
+  const dates = entry?.particularDates && typeof entry.particularDates === 'object' ? entry.particularDates : null;
+  const remarks = entry?.particularRemarks && typeof entry.particularRemarks === 'object' ? entry.particularRemarks : null;
+  if (!dates && !remarks) return null;
+  return JSON.stringify({ dates: dates || {}, remarks: remarks || {} });
+}
+
 // The PARTICULARS block is split into these five leave-type day columns.
 // They are informational: balances still come from earned - absence_with_pay.
 const PARTICULARS_DAYS = [
@@ -138,6 +145,7 @@ const ledgerSelect = `
          l.absence_without_pay, l.date_taken, l.reference_number,
          l.corrects_ledger_id, l.created_by,
          l.vl_fl_days, l.sl_days, l.spl_days, l.wl_days, l.others_days,
+         l.particular_dates,
          DATE_FORMAT(l.period_start, '%Y-%m-%d') AS period_start,
          DATE_FORMAT(l.period_end, '%Y-%m-%d') AS period_end,
          l.days_present, l.table_iii_credit, l.attendance_reference,
@@ -372,6 +380,8 @@ function normalizeEntryPayload(body, { requireReason = false } = {}) {
     referenceNumber: referenceNumber || null,
     reason,
     ...days,
+    particularDates: body.particularDates ?? body.particular_dates ?? null,
+    particularRemarks: body.particularRemarks ?? body.particular_remarks ?? null,
   };
 }
 
@@ -857,8 +867,8 @@ exports.createLeaveLedgerEntry = async (req, res) => {
             date_taken, reference_number, created_by,
             vl_fl_days, sl_days, spl_days, wl_days, others_days,
             period_start, period_end, days_present, table_iii_credit,
-            attendance_reference)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            attendance_reference, particular_dates)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           leaveAccountId,
           entry.leaveType,
@@ -882,6 +892,7 @@ exports.createLeaveLedgerEntry = async (req, res) => {
           entry.daysPresent,
           entry.tableIIICredit,
           entry.attendanceReference,
+          particularDatesJson(entry),
         ]
       );
       inserted.push({ ...entry, leaveLedgerId: result.insertId });
@@ -1042,6 +1053,24 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
         400,
         `Attendance reference must be ${ATTENDANCE_REFERENCE_MAX} characters or fewer.`
       );
+    }
+    const providedParticularDates =
+      hasField(b, 'particularDates', 'particular_dates') ||
+      hasField(b, 'particularRemarks', 'particular_remarks');
+    let particularDatesStored = original.particular_dates ?? null;
+    if (providedParticularDates) {
+      const dates =
+        b.particularDates ??
+        b.particular_dates?.dates ??
+        b.particular_dates?.particularDates ??
+        (typeof b.particular_dates === 'object' ? b.particular_dates : {}) ??
+        {};
+      const remarks =
+        b.particularRemarks ??
+        b.particular_dates?.remarks ??
+        b.particular_dates?.particularRemarks ??
+        {};
+      particularDatesStored = particularDatesJson({ particularDates: dates, particularRemarks: remarks });
     }
     // The Date & Action date follows the covered period when the request does
     // not carry its own date.
@@ -1210,7 +1239,8 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
               earned = ?, absence_with_pay = ?, absence_without_pay = ?,
               vl_fl_days = ?, sl_days = ?, spl_days = ?, wl_days = ?, others_days = ?,
               period_start = ?, period_end = ?, days_present = ?,
-              table_iii_credit = ?, attendance_reference = ?
+              table_iii_credit = ?, attendance_reference = ?,
+              particular_dates = ?
         WHERE leave_ledger_id = ?`,
       [
         newValues.period,
@@ -1230,6 +1260,7 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
         newValues.daysPresent,
         newValues.tableIIICredit,
         newValues.attendanceReference,
+        particularDatesStored,
         original.leave_ledger_id,
       ]
     );
@@ -1239,7 +1270,8 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
     await connection.query(
       `UPDATE employee_leave_ledger
           SET vl_fl_days = ?, sl_days = ?, spl_days = ?, wl_days = ?, others_days = ?,
-              period_start = ?, period_end = ?, days_present = ?, attendance_reference = ?
+              period_start = ?, period_end = ?, days_present = ?, attendance_reference = ?,
+              particular_dates = ?
         WHERE entry_group_id = ?`,
       [
         days.vlFlDays,
@@ -1251,6 +1283,7 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
         newValues.periodEnd,
         newValues.daysPresent,
         newValues.attendanceReference,
+        particularDatesStored,
         req.params.entryId,
       ]
     );
