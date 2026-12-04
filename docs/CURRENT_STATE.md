@@ -68,14 +68,14 @@
 
 ## Outstanding issues (tracked as tasks in [TASK_TRACKER.md](TASK_TRACKER.md))
 
-- 🔴 `pending_email_changes` used by the login-email-change flow has **no in-repo migration** — breaks on a fresh environment.
+- 🟢 `pending_email_changes` migration added (`backend/migrations/migrate_pending_email_changes.js`, idempotent) — login-email-change flow now works on fresh environments.
 - 🟡 `POST /api/notifications/maintenance/trigger` is disabled (404) unless `MAINTENANCE_TRIGGER_TOKEN` is configured; the sweep still runs on startup and the seven server-side schedulers run on their configured cadences (leave accrual is monthly).
 - 🟡 `#17`, `#18` and `#19` now have focused tests: `tests/notificationPagination.test.js`, `tests/maintenanceTriggerGate.test.js`, `tests/requestLogRedaction.test.js` (all passing).
-- 🟠 Backend `npm test` is an error stub; tests run manually (`node tests/<file>.test.js`).
+- 🟢 Backend `npm test` now runs `node --test "tests/**/*.test.js"`; DB-backed tests available via `npm run test:db` (`ENV_FILE=.env.test`).
 - 🟢 Employee/contract/archive/trash list endpoints are paginated (`limit`/`offset`, clamped by `backend/utils/pagination.js`) and the four state lists also take `q`/`sort`/`dir`; the frontend no longer re-filters or re-sorts those paged rows. Dead duplicate `/employees/official` was removed. Export/aggregate endpoints were not re-verified in this audit.
 - 🟢 Frontend `npm test`: 628/628 tests passed in the 2026-11-30 audit; no pre-existing failures remain.
 - 🟡 One live contract contact still has a legacy 9-character mobile number; the new contract mobile rule rejects it when the contact box is saved. Correct it through a single-field edit.
-- 🟡 Scratch files still in the worktree: `frontend/tests/tmp_*`, `src/App.jsx.bak`, root `lint-out.txt`. `backend/schema_tmp.js`, `backend/server.log` and `docs/hrism_diagram.svg` were not found. `authsController.js` was not found; `deleteSuspension` is routed in `backend/routes/employeeRoutes.js`.
+- 🟢 Workspace hygiene (B-006) done: removed `frontend/tests/tmp_*`, `src/App.jsx.bak` and root `lint-out.txt`; `backend/schema_tmp.js`, `backend/server.log` and `docs/hrism_diagram.svg` were already absent. `authsController.js` was not found; `deleteSuspension` is routed in `backend/routes/employeeRoutes.js`.
 
 ## Relevant files for next work
 
