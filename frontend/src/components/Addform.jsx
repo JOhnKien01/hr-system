@@ -536,6 +536,12 @@ const today = formatToday();
                   name="suffixName"
                   value={formData.suffixName}
                   onChange={handleChange}
+                  onKeyDown={(e) => {
+                    if (e.key === "Backspace" && e.target.value) {
+                      e.preventDefault();
+                      handleChange({ target: { name: "suffixName", value: "" } });
+                    }
+                  }}
                   autoComplete="off"
                   maxLength={SUFFIX_MAX}
                   error={fieldErrors.suffixName}

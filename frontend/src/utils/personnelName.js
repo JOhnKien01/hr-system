@@ -12,6 +12,75 @@
 // manual-holder form, so uncommon suffixes are not blocked.
 export const SUFFIX_MAX = 50;
 
+export const SUFFIX_FIELDS = new Set(["suffix_name", "suffixName"]);
+
+export function isSuffixField(name) {
+  return SUFFIX_FIELDS.has(name);
+}
+
+// Canonical, consistent formatting for a name suffix. Plain text is uppercased;
+// well-known suffixes are normalized so "jr"/"jr." both become "JR.",
+// "sr"/"sr." become "SR.", and roman-numeral suffixes (II, III, IV, V, ...)
+// are uppercase without a trailing period. Unrecognized values are simply
+// uppercased and trimmed so uncommon suffixes are still accepted.
+export function formatSuffix(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+
+  const upper = raw.toUpperCase().replace(/\s+/g, " ");
+  const noPeriod = upper.replace(/\./g, "").trim();
+
+  const map = {
+    JR: "JR.",
+    JUNIOR: "JR.",
+    SR: "SR.",
+    SENIOR: "SR.",
+    II: "II",
+    "2": "II",
+    SECOND: "II",
+    III: "III",
+    "3": "III",
+    THIRD: "III",
+    IV: "IV",
+    "4": "IV",
+    FOURTH: "IV",
+    V: "V",
+    "5": "V",
+    FIFTH: "V",
+    VI: "VI",
+    "6": "VI",
+    VII: "VII",
+    "7": "VII",
+    VIII: "VIII",
+    "8": "VIII",
+    IX: "IX",
+    "9": "IX",
+    X: "X",
+    "10": "X",
+  };
+
+  if (Object.prototype.hasOwnProperty.call(map, noPeriod)) {
+    return map[noPeriod];
+  }
+
+  // Roman-numeral-like tokens never carry a trailing period.
+  if (/^[IVXLCDM]+$/.test(noPeriod) && noPeriod === upper.replace(/\./g, "")) {
+    return noPeriod;
+  }
+
+  if (/^JR\.?$/.test(upper)) return "JR.";
+  if (/^SR\.?$/.test(upper)) return "SR.";
+
+  return upper;
+}
+
+// Aliases kept for callers/tests that use a different name.
+export const normalizeSuffix = formatSuffix;
+export const formatSuffixName = formatSuffix;
+export const suffixFormat = formatSuffix;
+
+
+
 const civilStatus = (values) =>
   String(values?.civil_status ?? values?.civilStatus ?? values?.civil_status_code ?? "").trim();
 

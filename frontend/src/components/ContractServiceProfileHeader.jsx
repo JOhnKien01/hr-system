@@ -18,6 +18,7 @@ export default function ContractServiceProfileHeader({
   firstName,
   middleName,
   lastName,
+  suffixName,
   statusText,
   hiredText,
   actionsDisabled = false,
@@ -84,7 +85,7 @@ export default function ContractServiceProfileHeader({
                   </span>
                 </span>
               )}
-              {lastName && (
+                            {lastName && (
                 <span className="profile-name-group">
                   <span className="profile-name-part profile-name-part--blue-underline">
                     {lastName}
@@ -92,6 +93,17 @@ export default function ContractServiceProfileHeader({
                   <span className="profile-name-badge profile-name-badge--blue">
                     <span className="profile-name-dot profile-name-dot--blue" />
                     Last Name
+                  </span>
+                </span>
+              )}
+              {suffixName && (
+                <span className="profile-name-group">
+                                    <span className="profile-name-part profile-name-part--amber-underline">
+                    {suffixName}
+                  </span>
+                  <span className="profile-name-badge profile-name-badge--amber">
+                    <span className="profile-name-dot profile-name-dot--amber" />
+                    Suffix
                   </span>
                 </span>
               )}
