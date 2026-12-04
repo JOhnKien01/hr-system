@@ -10,7 +10,8 @@ import {
 import { ArrowLeft, BriefcaseBusiness, Pencil, Save } from "lucide-react";
 
 import ConfirmDialog from "../components/ConfirmDialog";
-import FloatingActionBar from "../components/FloatingActionBar";
+import ServiceRecordAuthDialog from "../components/ServiceRecordAuthDialog";
+import useServiceRecordAuth from "../hooks/useServiceRecordAuth";
 import { ComboField } from "../components/FormFields";
 import LoadStateMessage from "../components/LoadStateMessage";
 import PageLoader from "../components/PageLoader";
@@ -173,7 +174,8 @@ export default function PlantillaPositionDetail() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const editing = searchParams.get("edit") === "1";
+  const [editingSections, setEditingSections] = useState(new Set());
+  const editing = searchParams.get("edit") === "1" || editingSections.size > 0;
 
   const [data, setData] = useState(null);
   const [values, setValues] = useState(null);
@@ -182,6 +184,8 @@ export default function PlantillaPositionDetail() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [savingSection, setSavingSection] = useState(null);
+  const { authPrompt, requireAuth, finishAuth } = useServiceRecordAuth();
   const bypassBlockerRef = useRef(false);
 
   const listUrl =
@@ -249,10 +253,31 @@ export default function PlantillaPositionDetail() {
     setValues(saved);
     setBaseline(JSON.stringify(saved));
     setErrors({});
+    setEditingSections(new Set(SECTIONS.map((section) => section.title)));
     setSearchParams({ edit: "1" });
   };
 
-  const stopEditing = () => setSearchParams({}, { replace: true });
+  const startSectionEdit = (title) => {
+    bypassBlockerRef.current = false;
+    const saved = toValues(data?.position);
+    setValues(saved);
+    setBaseline(JSON.stringify(saved));
+    setErrors({});
+    setEditingSections((previous) => new Set(previous).add(title));
+  };
+
+  const stopSectionEdit = (title) => {
+    setEditingSections((previous) => {
+      const next = new Set(previous);
+      next.delete(title);
+      return next;
+    });
+  };
+
+  const stopEditing = () => {
+    setEditingSections(new Set());
+    setSearchParams({}, { replace: true });
+  };
 
   const handleSave = async () => {
     if (!values || saving) return;
@@ -260,11 +285,14 @@ export default function PlantillaPositionDetail() {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    const passcode = await requireAuth("save this position");
+    if (!passcode) return;
+
     setSaving(true);
     try {
       const result = await updatePosition(
         plantillaId,
-        buildPositionEditPayload(values),
+        { ...buildPositionEditPayload(values), passcode },
       );
       const saved = toValues(result.position);
       setData((previous) => ({ ...previous, position: result.position }));
@@ -282,6 +310,69 @@ export default function PlantillaPositionDetail() {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const SECTION_FIELDS = {
+    "Basic Information": ["itemNumber", "plantillaYear", "positionId", "salaryGrade"],
+    "Organizational Assignment": [
+      "operatingUnitId",
+      "organizationalUnitId",
+      "placeAssignmentId",
+    ],
+    "Position Classification": [
+      "ppaAttributionId",
+      "areaId",
+      "areaTypeId",
+      "positionLevelId",
+    ],
+  };
+
+  const handleSaveSection = async (sectionTitle) => {
+    if (!values || saving) return;
+    const keys = SECTION_FIELDS[sectionTitle] || [];
+    const sectionErrors = {};
+    const allErrors = validatePositionEdit(values);
+    for (const key of keys) {
+      if (allErrors[key]) sectionErrors[key] = allErrors[key];
+    }
+    if (Object.keys(sectionErrors).length > 0) {
+      setErrors((previous) => ({ ...previous, ...sectionErrors }));
+      return;
+    }
+
+    const passcode = await requireAuth(`save the ${sectionTitle} section`);
+    if (!passcode) return;
+
+    setSaving(true);
+    setSavingSection(sectionTitle);
+    try {
+      const fullPayload = buildPositionEditPayload(values);
+      const partial = {};
+      for (const key of keys) {
+        // map camelCase to payload keys (same names in build output)
+        if (Object.prototype.hasOwnProperty.call(fullPayload, key)) {
+          partial[key] = fullPayload[key];
+        }
+      }
+      const result = await updatePosition(plantillaId, { ...partial, passcode });
+      const saved = toValues(result.position);
+      setData((previous) => ({ ...previous, position: result.position }));
+      setValues(saved);
+      setBaseline(JSON.stringify(saved));
+      setErrors({});
+      showSuccess(`${sectionTitle} updated successfully.`, { key: "position-edit" });
+      bypassBlockerRef.current = true;
+      stopSectionEdit(sectionTitle);
+    } catch (err) {
+      if (err.fields) setErrors(err.fields);
+      showError(
+        err.message || "Could not save this position. Please try again.",
+        { key: "position-edit" },
+      );
+    } finally {
+      setSaving(false);
+      setSavingSection(null);
     }
   };
 
@@ -326,22 +417,15 @@ export default function PlantillaPositionDetail() {
                 </p>
               </div>
 
-              {editing ? (
+              {editingSections.size > 0 ? (
                 <span className="ppd-edit-badge">Editing</span>
-              ) : (
-                <button
-                  type="button"
-                  className="ppd-edit-btn"
-                  onClick={startEditing}
-                >
-                  <Pencil size={15} aria-hidden="true" />
-                  Edit position
-                </button>
-              )}
+              ) : null}
             </div>
           </header>
 
-          {SECTIONS.map((section) => (
+          {SECTIONS.map((section) => {
+            const sectionEditing = editingSections.has(section.title);
+            return (
             <section
               key={section.title}
               className="ppd-section"
@@ -351,33 +435,65 @@ export default function PlantillaPositionDetail() {
                 <h2 id={`ppd-${section.title.replace(/\s+/g, "-").toLowerCase()}`}>
                   {section.title}
                 </h2>
+                {!sectionEditing ? (
+                  <button
+                    type="button"
+                    className="ppd-edit-btn"
+                    onClick={() => startSectionEdit(section.title)}
+                  >
+                    <Pencil size={15} aria-hidden="true" />
+                    Edit
+                  </button>
+                ) : (
+                  <div className="ppd-section-actions">
+                    <button
+                      type="button"
+                      className="ppd-cancel-btn"
+                      onClick={() => stopSectionEdit(section.title)}
+                      disabled={saving}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="ppd-save-btn"
+                      onClick={() => handleSaveSection(section.title)}
+                      disabled={saving}
+                    >
+                      <Save size={15} aria-hidden="true" />
+                      {savingSection === section.title ? "Saving..." : `Save ${section.title}`}
+                    </button>
+                  </div>
+                )}
               </div>
 
-              {editing ? (
-                <div className={`ppd-grid ppd-grid--${section.grid}`}>
-                  {section.fields.map(({ key, label }) =>
-                    DROPDOWNS[key] ? (
-                      <DropdownField
-                        key={key}
-                        name={key}
-                        label={label}
-                        value={values?.[key] ?? ""}
-                        error={errors[key]}
-                        options={options[DROPDOWNS[key]]}
-                        onChange={setField}
-                      />
-                    ) : (
-                      <TextField
-                        key={key}
-                        name={key}
-                        label={label}
-                        value={values?.[key] ?? ""}
-                        error={errors[key]}
-                        onChange={setField}
-                      />
-                    ),
-                  )}
-                </div>
+              {sectionEditing ? (
+                <>
+                  <div className={`ppd-grid ppd-grid--${section.grid}`}>
+                    {section.fields.map(({ key, label }) =>
+                      DROPDOWNS[key] ? (
+                        <DropdownField
+                          key={key}
+                          name={key}
+                          label={label}
+                          value={values?.[key] ?? ""}
+                          error={errors[key]}
+                          options={options[DROPDOWNS[key]]}
+                          onChange={setField}
+                        />
+                      ) : (
+                        <TextField
+                          key={key}
+                          name={key}
+                          label={label}
+                          value={values?.[key] ?? ""}
+                          error={errors[key]}
+                          onChange={setField}
+                        />
+                      ),
+                    )}
+                  </div>
+                </>
               ) : (
                 <dl className={`ppd-grid ppd-grid--${section.grid}`}>
                   {section.fields.map(({ key, label }) => (
@@ -390,40 +506,19 @@ export default function PlantillaPositionDetail() {
                 </dl>
               )}
             </section>
-          ))}
+            );
+          })}
 
-          {editing && (
-            <FloatingActionBar
-              label="Position edit actions"
-              overlayClassName="ppd-action-dock-overlay"
-              className="ppd-action-dock"
-            >
-              <span className="ppd-dirty-note" aria-live="polite">
-                {dirty ? "Unsaved changes" : ""}
-              </span>
-              <div className="bulk-bar-actions">
-                <button
-                  type="button"
-                  className="ppd-cancel-btn"
-                  onClick={stopEditing}
-                  disabled={saving}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="ppd-save-btn"
-                  onClick={handleSave}
-                  disabled={saving || !dirty}
-                >
-                  <Save size={15} aria-hidden="true" />
-                  {saving ? "Saving..." : "Save Changes"}
-                </button>
-              </div>
-            </FloatingActionBar>
-          )}
+
         </div>
       )}
+
+      <ServiceRecordAuthDialog
+        open={Boolean(authPrompt)}
+        action={authPrompt?.action || "save this position"}
+        onVerified={(passcode) => finishAuth(passcode)}
+        onCancel={() => finishAuth(null)}
+      />
 
       <ConfirmDialog
         open={blocker.state === "blocked"}
