@@ -4,6 +4,7 @@ import {
   particularDateGroups,
   sharedRemarkText,
   formatIsoLabel,
+  formatIsoLabels,
 } from "../utils/leaveParticulars";
 import "../styles/components/ConfirmDialog.css";
 
@@ -17,8 +18,10 @@ const ENTRY_TYPE_LABELS = {
 const PARTICULAR_LABELS = [
   { key: "vlFlDays", label: "FL/ML days" },
   { key: "slDays", label: "SL days" },
+  { key: "vlDays", label: "VL days" },
   { key: "splDays", label: "SPL days" },
   { key: "wlDays", label: "WL days" },
+  { key: "utDays", label: "UT days" },
   { key: "othersDays", label: "Others" },
 ];
 
@@ -160,7 +163,7 @@ export default function LeaveRecordDetails({ record, onClose }) {
                     <span className="leave-dates-line-dot" aria-hidden="true" />
                     <b>{group.short}</b>
                     <span className="leave-dates-line-value">
-                      {group.dates.map(formatIsoLabel).join(", ")}
+                      {formatIsoLabels(group.dates)}
                     </span>
                   </div>
                 ))}

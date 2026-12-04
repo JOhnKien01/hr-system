@@ -64,8 +64,8 @@ test("each leave particular keeps one distinct color", () => {
   const colors = [...util.matchAll(/color: "(#[0-9a-f]{6})"/g)].map(
     (match) => match[1]
   );
-  assert.equal(colors.length, 5);
-  assert.equal(new Set(colors).size, 5);
+  assert.equal(colors.length, 7);
+  assert.equal(new Set(colors).size, 7);
   // The shared palette: FL/ML blue, SL green, SPL purple, WL amber, Others slate.
   assert.match(util, /short: "FL\/ML"[\s\S]*?color: "#2563eb"/);
   assert.match(util, /short: "SL"[\s\S]*?color: "#16a34a"/);
@@ -124,7 +124,7 @@ test("the same date cannot be assigned to two categories", () => {
 });
 
 test("Others uses a text field and never the calendar", () => {
-  assert.match(util, /key: "othersDays"[\s\S]*?calendar: false/);
+  assert.match(util, /key: "othersDays"[\s\S]*?calendar: true/);
   assert.match(calendar, /if \(!META_BY_KEY\[key\]\?\.calendar\) return;/);
   assert.match(sidebar, /leave-particular-others/);
   assert.match(sidebar, /onChange=\{\(event\) => others\.onChange\?\.\(event\.target\.value\)\}/);

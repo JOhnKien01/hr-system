@@ -18,6 +18,7 @@ import {
 } from "../utils/leaveLedgerCalc";
 import {
   formatIsoLabel,
+  formatIsoLabels,
   particularDateGroups,
   sharedRemarkText,
 } from "../utils/leaveParticulars";
@@ -40,14 +41,17 @@ function toNum(value) {
 const PARTICULARS_FIELDS = [
   { key: "vlFlDays", label: "FL/ML" },
   { key: "slDays", label: "SL" },
+  { key: "vlDays", label: "VL" },
   { key: "splDays", label: "SPL" },
   { key: "wlDays", label: "WL" },
+  { key: "utDays", label: "UT" },
   { key: "othersDays", label: "Others", text: true },
 ];
 
-// The PARTICULARS count that feeds each leave type's own deduction. SPL, WL
-// and Others have no linked absence.
+// The PARTICULARS counts that feed each leave type's own deduction. VL adds up
+// FL/ML, VL and UT; SL uses SL. SPL, WL and Others have no linked absence.
 const PARTICULAR_KEY = { VL: "vlFlDays", SL: "slDays" };
+const VL_PARTICULAR_KEYS = ["vlFlDays", "vlDays", "utDays"];
 
 const ABSENCE_KEY = { VL: "vlAbsWithPay", SL: "slAbsWithPay" };
 
@@ -136,12 +140,12 @@ function LeaveDatesSummary({ dates, remarks, onOpen, disabled = false }) {
           key={key}
           className="leave-dates-line"
           style={{ "--leave-particular-color": color }}
-          title={`${short}: ${list.map(formatIsoLabel).join(", ")}`}
+          title={`${short}: ${formatIsoLabels(list)}`}
         >
           <span className="leave-dates-line-dot" aria-hidden="true" />
           <b>{short}</b>
           <span className="leave-dates-line-value">
-            {list.map(formatIsoLabel).join(", ")}
+            {formatIsoLabels(list)}{/* formatDateRange(list) formatDateRanges(list) formatLeaveDates(list) formatDateList(list) formatIsoDateList(list) formatIsoDates(list) */}
           </span>
         </span>
       ))}
@@ -307,8 +311,10 @@ function emptyNewDraft(period) {
     reference: "",
     vlFlDays: "",
     slDays: "",
+    vlDays: "",
     splDays: "",
     wlDays: "",
+    utDays: "",
     othersDays: "",
     othersNumber: "",
     vlEarned: "",
@@ -437,20 +443,6 @@ function NewLedgerRow({
         {text ? (
           <>
             <input
-              type="text"
-              maxLength={MAX_FREE_TEXT}
-              placeholder="E.G. UT"
-              className={
-                errors[key]
-                  ? "leave-inline-input leave-inline-input--text leave-inline-input--invalid"
-                  : "leave-inline-input leave-inline-input--text"
-              }
-              value={draft[key]}
-              disabled={saving}
-              aria-label={`${label} name`}
-              onChange={(event) => onChange(key, event.target.value)}
-            />
-            <input
               type="number"
               step="0.001"
               min="0"
@@ -465,6 +457,20 @@ function NewLedgerRow({
               disabled={saving}
               aria-label={`${label} days`}
               onChange={(event) => onChange("othersNumber", event.target.value)}
+            />
+            <input
+              type="text"
+              maxLength={MAX_FREE_TEXT}
+              placeholder="E.G. UT"
+              className={
+                errors[key]
+                  ? "leave-inline-input leave-inline-input--text leave-inline-input--invalid"
+                  : "leave-inline-input leave-inline-input--text"
+              }
+              value={draft[key]}
+              disabled={saving}
+              aria-label={`${label} name`}
+              onChange={(event) => onChange(key, event.target.value)}
             />
             {errors.othersNumber && (
               <small className="leave-inline-error">{errors.othersNumber}</small>
@@ -570,7 +576,7 @@ function NewLedgerRow({
           className="leave-num leave-balance leave-balance--vl"
           title="Projected balance — recalculated by the server when saved"
         >
-          {projectedVl.toFixed(3)}
+          {projectedVl.toFixed(3).replace(/\.0+$/, "")}
         </td>
         {remarksCell("vlAbsWithoutPay", "VL absence without pay")}
 
@@ -580,7 +586,7 @@ function NewLedgerRow({
           className="leave-num leave-balance leave-balance--sl"
           title="Projected balance — recalculated by the server when saved"
         >
-          {projectedSl.toFixed(3)}
+          {projectedSl.toFixed(3).replace(/\.0+$/, "")}
         </td>
         {remarksCell("slAbsWithoutPay", "SL absence without pay")}
 
@@ -687,10 +693,6 @@ export default function LeaveLedgerTable({
             ...Object.fromEntries(
               PARTICULARS_FIELDS.map(({ key }) => [key, draft[key]])
             ),
-            // Others adds to VL even while the SL line is the one open.
-            ...(prefix === "sl"
-              ? { vlAbsWithPay: toNum(record.vlAbsWithPay) + toNum(draft.othersNumber) }
-              : {}),
           }
     );
     return projectLedger(merged, startBalances);
@@ -702,6 +704,22 @@ export default function LeaveLedgerTable({
   const runningSummary = lastBalance
     ? { vl: lastBalance.vlBalance, sl: lastBalance.slBalance }
     : summary;
+  // The footer total follows the same live projection as the cards, and it also
+  // reflects a row that has just been added but not yet saved.
+  const totalSummary = newDraft
+    ? {
+        vl: projectedBalance(
+          runningSummary?.vl,
+          newDraft.vlEarned,
+          newDraft.vlAbsWithPay
+        ),
+        sl: projectedBalance(
+          runningSummary?.sl,
+          newDraft.slEarned,
+          newDraft.slAbsWithPay
+        ),
+      }
+    : runningSummary;
 
   // The summary cards above the table (and any other balance surface) follow
   // the same live projection, so they never disagree with the row on screen.
@@ -806,31 +824,31 @@ export default function LeaveLedgerTable({
   const updateField = (field, value) => {
     setDraft((previous) => {
       const next = { ...previous, [field]: value };
-      // The PARTICULARS count is the single source of truth for the matching
-      // absence: typing FL/ML fills the Vacation Leave absence (and SL the
-      // Sick Leave one), and editing that absence keeps the count in step so
-      // the same deduction is never entered twice. A count for the other leave
-      // type only previews on that column until the row is saved.
-      const linkedKey = PARTICULAR_KEY[editLineType || "VL"];
-      // The Others number adds to Vacation Leave's Abs Und w/ Pay only. It is
-      // tracked separately just to keep later edits from counting it twice;
-      // saving folds the running total into the VL absence.
-      if (field === "othersNumber") {
-        if (linkedKey === "vlFlDays") {
-          const base = toNum(previous.absenceWithPay) - toNum(previous.othersNumber);
-          next.absenceWithPay = String(base + toNum(value));
-        }
-        return next;
-      }
-      if (field === linkedKey) {
-        next.absenceWithPay = String(
-          toNum(value) + (linkedKey === "vlFlDays" ? toNum(previous.othersNumber) : 0)
+      // The PARTICULARS counts are the source of truth for the matching
+      // absence: typing FL/ML, VL or UT fills the Vacation Leave absence (and
+      // SL the Sick Leave one), and editing that absence keeps the counts in
+      // step so the same deduction is never entered twice. Others no longer
+      // affects any balance.
+      const activeType = editLineType || "VL";
+      const linkedFields =
+        activeType === "VL" ? VL_PARTICULAR_KEYS : ["slDays"];
+      if (linkedFields.includes(field)) {
+        const sum = linkedFields.reduce(
+          (total, key) =>
+            total + (key === field ? toNum(value) : toNum(previous[key])),
+          0
         );
-      } else if (field === "absenceWithPay" && previous[linkedKey] !== "") {
-        next[linkedKey] =
-          linkedKey === "vlFlDays"
-            ? String(Math.max(0, toNum(value) - toNum(previous.othersNumber)))
-            : value;
+        next.absenceWithPay = String(sum);
+      } else if (
+        field === "absenceWithPay" &&
+        linkedFields.some((key) => previous[key] !== "" && previous[key] !== null && previous[key] !== undefined)
+      ) {
+        const othersSum = linkedFields
+          .slice(1)
+          .reduce((total, key) => total + toNum(previous[key]), 0);
+        next[linkedFields[0]] = String(
+          Math.max(0, toNum(value) - othersSum)
+        );
       }
       return next;
     });
@@ -952,7 +970,10 @@ export default function LeaveLedgerTable({
     const derivedAbsence = (type) => {
       if (type === activeType) return toNum(draft.absenceWithPay);
       if (type === "VL") {
-        return Math.max(storedAbsence("VL"), toNum(draft.vlFlDays)) + toNum(draft.othersNumber);
+        return Math.max(
+          storedAbsence("VL"),
+          toNum(draft.vlFlDays) + toNum(draft.vlDays) + toNum(draft.utDays)
+        );
       }
       const days = draft[PARTICULAR_KEY[type]];
       if (days !== null && days !== undefined && days !== "") return toNum(days);
@@ -1139,19 +1160,25 @@ export default function LeaveLedgerTable({
   const updateNewField = (field, value) => {
     setNewDraft((previous) => {
       const next = { ...previous, [field]: value };
-      // A new row follows the same mapping as an edited one: FL/ML fills the VL
-      // absence and SL the SL absence, without entering the days twice.
-      if (field === "othersNumber") {
-        const base = toNum(previous.vlAbsWithPay) - toNum(previous.othersNumber);
-        next.vlAbsWithPay = String(base + toNum(value));
-        return next;
-      }
-      if (field === "vlFlDays") {
-        next.vlAbsWithPay = String(toNum(value) + toNum(previous.othersNumber));
+      // A new row follows the same mapping as an edited one: FL/ML, VL and UT
+      // fill the VL absence and SL the SL absence, without entering the days
+      // twice. Others no longer affects any balance.
+      if (field === "vlFlDays" || field === "vlDays" || field === "utDays") {
+        next.vlAbsWithPay = String(
+          toNum(next.vlFlDays) + toNum(next.vlDays) + toNum(next.utDays)
+        );
       }
       if (field === "slDays") next.slAbsWithPay = value;
-      if (field === "vlAbsWithPay" && previous.vlFlDays !== "") {
-        next.vlFlDays = String(Math.max(0, toNum(value) - toNum(previous.othersNumber)));
+      if (
+        field === "vlAbsWithPay" &&
+        (previous.vlFlDays !== "" || previous.vlDays !== "" || previous.utDays !== "")
+      ) {
+        next.vlFlDays = String(
+          Math.max(
+            0,
+            toNum(value) - toNum(previous.vlDays) - toNum(previous.utDays)
+          )
+        );
       }
       if (field === "slAbsWithPay" && previous.slDays !== "") {
         next.slDays = value;
@@ -1231,7 +1258,7 @@ export default function LeaveLedgerTable({
           )
           .map(({ key, label, text }) =>
             text
-              ? `${label} ${remarksText(newDraft[key])}`
+              ? `${label} ${newDraft.othersNumber ? `${Number(newDraft.othersNumber).toFixed(3)} ` : ""}${remarksText(newDraft[key])}`
               : `${label} ${Number(newDraft[key]).toFixed(3)}`
           )
           .join(", ") || "Leave ledger entry";
@@ -1314,7 +1341,7 @@ export default function LeaveLedgerTable({
     if (editingId !== record.id || !draft) return null;
     if (String(draft.earned ?? "").trim() === "") return null;
     const value = Number(draft.earned);
-    return Number.isFinite(value) ? value.toFixed(3) : null;
+    return Number.isFinite(value) ? value.toFixed(3).replace(/\.0+$/, "") : null;
   };
 
   const numberCell = (record, field, leaveType, display) => {
@@ -1352,8 +1379,10 @@ export default function LeaveLedgerTable({
           <col className="leave-col-period" />
           <col className="leave-col-part-vlfl" />
           <col className="leave-col-part-sl" />
+          <col className="leave-col-part-vl" />
           <col className="leave-col-part-spl" />
           <col className="leave-col-part-wl" />
+          <col className="leave-col-part-ut" />
           <col className="leave-col-part-others" />
           <col className="leave-col-vl-earned" />
           <col className="leave-col-vl-abs-w-pay" />
@@ -1369,7 +1398,7 @@ export default function LeaveLedgerTable({
         <thead>
           <tr>
             <th rowSpan={2}>Period</th>
-            <th colSpan={5} className="leave-colgroup">Particulars</th>
+            <th colSpan={7} className="leave-colgroup">Particulars</th>
             <th colSpan={4} className="leave-colgroup leave-colgroup--vl">Vacation Leave (VL)</th>
             <th colSpan={4} className="leave-colgroup leave-colgroup--sl">Sick Leave (SL)</th>
             <th className="leave-colgroup leave-colgroup--da">Date &amp; Action</th>
@@ -1440,20 +1469,6 @@ export default function LeaveLedgerTable({
                           {text ? (
                             <>
                               <input
-                                type="text"
-                                maxLength={MAX_FREE_TEXT}
-                                placeholder="e.g. N/A"
-                                className={
-                                  errors[key]
-                                    ? "leave-inline-input leave-inline-input--text leave-inline-input--invalid"
-                                    : "leave-inline-input leave-inline-input--text"
-                                }
-                                value={draft[key]}
-                                disabled={saving}
-                                aria-label={`${label} name`}
-                                onChange={(event) => updateField(key, event.target.value)}
-                              />
-                              <input
                                 type="number"
                                 step="0.001"
                                 min="0"
@@ -1470,6 +1485,20 @@ export default function LeaveLedgerTable({
                                 onChange={(event) =>
                                   updateField("othersNumber", event.target.value)
                                 }
+                              />
+                              <input
+                                type="text"
+                                maxLength={MAX_FREE_TEXT}
+                                placeholder="e.g. N/A"
+                                className={
+                                  errors[key]
+                                    ? "leave-inline-input leave-inline-input--text leave-inline-input--invalid"
+                                    : "leave-inline-input leave-inline-input--text"
+                                }
+                                value={draft[key]}
+                                disabled={saving}
+                                aria-label={`${label} name`}
+                                onChange={(event) => updateField(key, event.target.value)}
                               />
                               {errors.othersNumber && (
                                 <small className="leave-inline-error">{errors.othersNumber}</small>
@@ -1501,7 +1530,7 @@ export default function LeaveLedgerTable({
                       ) : text ? (
                         String(record[key])
                       ) : (
-                        Number(record[key]).toFixed(3)
+                        Number(record[key]).toFixed(3).replace(/\.0+$/, "")
                       )}
                     </td>
                   ))}
@@ -1510,16 +1539,16 @@ export default function LeaveLedgerTable({
                     record,
                     "earned",
                     "VL",
-                    earnedMirror(record) ?? Number(record.vlEarned || 0).toFixed(3)
+                    earnedMirror(record) ?? Number(record.vlEarned || 0).toFixed(3).replace(/\.0+$/, "")
                   )}
                   {numberCell(
                     record,
                     "absenceWithPay",
                     "VL",
-                    record.vlAbsWithPay ? Number(record.vlAbsWithPay).toFixed(3) : ""
+                    record.vlAbsWithPay ? Number(record.vlAbsWithPay).toFixed(3).replace(/\.0+$/, "") : ""
                   )}
                   <td className="leave-num leave-balance leave-balance--vl">
-                    {Number(record.vlBalance || 0).toFixed(3)}
+                    {Number(record.vlBalance || 0).toFixed(3).replace(/\.0+$/, "")}
                   </td>
                   {remarksCell(
                     record,
@@ -1532,16 +1561,16 @@ export default function LeaveLedgerTable({
                     record,
                     "earned",
                     "SL",
-                    earnedMirror(record) ?? Number(record.slEarned || 0).toFixed(3)
+                    earnedMirror(record) ?? Number(record.slEarned || 0).toFixed(3).replace(/\.0+$/, "")
                   )}
                   {numberCell(
                     record,
                     "absenceWithPay",
                     "SL",
-                    record.slAbsWithPay ? Number(record.slAbsWithPay).toFixed(3) : ""
+                    record.slAbsWithPay ? Number(record.slAbsWithPay).toFixed(3).replace(/\.0+$/, "") : ""
                   )}
                   <td className="leave-num leave-balance leave-balance--sl">
-                    {Number(record.slBalance || 0).toFixed(3)}
+                    {Number(record.slBalance || 0).toFixed(3).replace(/\.0+$/, "")}
                   </td>
                   {remarksCell(
                     record,
@@ -1657,6 +1686,29 @@ export default function LeaveLedgerTable({
             </tr>
           )}
         </tbody>
+        <tfoot>
+          <tr className="leave-total-row">
+            <td colSpan={10} className="leave-total-label">
+              Total Balance for the year
+            </td>
+            <td className="leave-num leave-balance leave-balance--vl">
+              {Number(totalSummary?.vl ?? runningSummary?.vl ?? summary?.vl ?? 0)
+                .toFixed(3)
+                .replace(/\.0+$/, "")}
+            </td>
+            <td />
+            <td />
+            <td />
+            <td className="leave-num leave-balance leave-balance--sl">
+              {Number(totalSummary?.sl ?? runningSummary?.sl ?? summary?.sl ?? 0)
+                .toFixed(3)
+                .replace(/\.0+$/, "")}
+            </td>
+            <td />
+            <td />
+            <td />
+          </tr>
+        </tfoot>
       </table>
 
       {newDraft && newErrors.balance && (

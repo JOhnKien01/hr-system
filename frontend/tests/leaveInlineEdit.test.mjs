@@ -94,7 +94,7 @@ test("the grouped header keeps five groups and their subcolumns", () => {
   assert.match(table, /<th rowSpan=\{2\}>Period<\/th>/);
   assert.match(
     table,
-    /<th colSpan=\{5\} className="leave-colgroup">Particulars<\/th>/
+    /<th colSpan=\{7\} className="leave-colgroup">Particulars<\/th>/
   );
   assert.match(
     table,
@@ -163,9 +163,10 @@ test("the ledger fits its container without horizontal scrolling", () => {
   assert.match(css, /\.leave-ledger th,\s*\.leave-ledger td \{ box-sizing: border-box; \}/);
 
   assert.match(css, /\.leave-col-period \{ width: 11%; \}/);
-  for (const col of ["vlfl", "sl", "spl", "wl", "others"]) {
-    assert.match(css, new RegExp(`\\.leave-col-part-${col} \\{ width: 4\\.4%; \\}`));
+  for (const col of ["vlfl", "sl", "vl", "spl", "wl", "ut"]) {
+    assert.match(css, new RegExp(`\\.leave-col-part-${col} \\{ width: 3%; \\}`));
   }
+  assert.match(css, /\.leave-col-part-others \{ width: 4%; \}/);
   // Date & Action is wide enough for the wrapping date chips; the final action
   // column only needs room for the save/cancel pair.
   assert.match(css, /\.leave-col-date-action \{ width: 14%; \}/);
@@ -178,7 +179,7 @@ test("the ledger fits its container without horizontal scrolling", () => {
   // The columns add up to the full width, so the table never overflows.
   const widths = [...css.matchAll(/\.leave-col-[\w-]+ \{ width: ([\d.]+)%; \}/g)]
     .map((match) => Number(match[1]));
-  assert.equal(widths.length, 16);
+  assert.equal(widths.length, 18);
   assert.equal(widths.reduce((total, value) => total + value, 0), 100);
 });
 
@@ -280,7 +281,7 @@ test("Particulars is five leave-type day columns, editable inline", () => {
     table.indexOf("const PARTICULARS_FIELDS"),
     table.indexOf("];", table.indexOf("const PARTICULARS_FIELDS"))
   );
-  for (const label of ["FL/ML", "SL", "SPL", "WL", "Others"]) {
+  for (const label of ["FL/ML", "SL", "VL", "SPL", "WL", "UT", "Others"]) {
     assert.match(fields, new RegExp(label.replace("/", "\\/")));
   }
   // Every saved row renders five cells, and both the edit and new rows use

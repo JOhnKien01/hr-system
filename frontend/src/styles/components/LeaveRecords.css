@@ -236,6 +236,19 @@
 
 .leave-annual-table tfoot td:first-child { text-align: left; }
 
+.leave-ledger tfoot .leave-total-row td {
+  background: #f1f5f9;
+  font-weight: 700;
+  font-size: 14px;
+  border-top: 2px solid #000;
+  position: sticky;
+  bottom: 0;
+}
+
+.leave-ledger tfoot .leave-total-label {
+  text-align: left;
+}
+
 .leave-annual-note {
   margin: 10px 0 0;
   color: var(--text-muted);
@@ -527,9 +540,11 @@
 .leave-col-period { width: 11%; }
 .leave-col-part-vlfl { width: 4.4%; }
 .leave-col-part-sl { width: 4.4%; }
+.leave-col-part-vl { width: 4.4%; }
 .leave-col-part-spl { width: 4.4%; }
-.leave-col-part-wl { width: 4.4%; }
-.leave-col-part-others { width: 4.4%; }
+.leave-col-part-wl { width: 4.3%; }
+.leave-col-part-ut { width: 4.3%; }
+.leave-col-part-others { width: 4.7%; }
 .leave-col-vl-earned { width: 6%; }
 .leave-col-vl-abs-w-pay { width: 6%; }
 .leave-col-vl-balance { width: 6%; }
@@ -539,7 +554,7 @@
 .leave-col-sl-balance { width: 6%; }
 .leave-col-sl-abs-w-o-pay { width: 6%; }
 .leave-col-date-action { width: 14%; }
-.leave-col-actions { width: 5%; }
+.leave-col-actions { width: 4%; }
 
 
 /* PARTICULARS cells are the narrowest: tight padding and a smaller label
