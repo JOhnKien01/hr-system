@@ -71,33 +71,20 @@ export function localAttendance({ startDate, endDate, rows = [] } = {}) {
   }
 
   const inMonth = (rows || []).filter((row) => row && row.period === month);
-  let leaveDays = 0;
-  const unverified = [];
   let applicableCount = 0;
   for (const row of inMonth) {
     if (!rowAppliesToRange(row, startDate, endDate)) continue;
     applicableCount += 1;
-    leaveDays += numberOf(row.vlAbsWithPay) + numberOf(row.slAbsWithPay);
-    for (const raw of [row.vlAbsWithoutPay, row.slAbsWithoutPay]) {
-      if (raw === null || raw === undefined || String(raw).trim() === "") continue;
-      const days = numericRemark(raw);
-      if (days === null) unverified.push(`"${String(raw).trim()}"`);
-      else leaveDays += days;
-    }
   }
 
-  const uncapped = round3(calendarDays - leaveDays);
+  const leaveDays = 0;
+  const uncapped = round3(calendarDays);
   const capped = uncapped > MAX_DAYS_PRESENT;
   const daysPresent = round3(Math.max(0, Math.min(MAX_DAYS_PRESENT, uncapped)));
   const onHalfDay =
     Math.abs(daysPresent / HALF_DAY_STEP - Math.round(daysPresent / HALF_DAY_STEP)) < 1e-9;
   const credit = tableIIICredit(daysPresent);
   const notes = [];
-  if (unverified.length) {
-    notes.push(
-      `Recorded leave without pay could not be deducted because it is text: ${unverified.join(", ")}.`
-    );
-  }
   if (!onHalfDay) {
     notes.push(
       `${daysPresent.toFixed(2)} days present is not a 0.50-day step, so Table III has no entry for it.`
@@ -118,7 +105,7 @@ export function localAttendance({ startDate, endDate, rows = [] } = {}) {
     daysPresent,
     entryCount: applicableCount,
     tableIIICredit: credit,
-    verified: unverified.length === 0 && onHalfDay && credit !== null,
+    verified: onHalfDay && credit !== null,
     notes,
   };
 }

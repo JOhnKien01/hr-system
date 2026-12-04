@@ -20,38 +20,35 @@ test('the covered period counts inclusive calendar days', () => {
   assert.equal(calendarDaysBetween('2026-09-30', '2026-09-01'), null);
 });
 
-test('recorded leave days are deducted from the calendar span', () => {
+test('the covered period counts calendar days (weekends included)', () => {
   const result = attendanceForPeriod({
     startDate: '2026-09-01',
     endDate: '2026-09-30',
     rows: [absence(2), absence(0.5)],
   });
   assert.equal(result.calendarDays, 30);
-  assert.equal(result.leaveDays, 2.5);
-  assert.equal(result.daysPresent, 27.5);
-  assert.equal(result.tableIIICredit, 1.146);
+  assert.equal(result.daysPresent, 30);
+  assert.equal(result.tableIIICredit, 1.25);
   assert.equal(result.verified, true);
 });
 
-test('text LWOP cannot be deducted and is reported as unverified', () => {
+test('a covered period with no deduction reports the calendar span', () => {
   const result = attendanceForPeriod({
     startDate: '2026-09-01',
     endDate: '2026-09-30',
     rows: [absence(1, 'LWOP')],
   });
-  // The calendar span minus the numeric part only - never a silent guess.
-  assert.equal(result.daysPresent, 29);
-  assert.equal(result.verified, false);
-  assert.match(result.notes.join(' '), /leave without pay could not be deducted/i);
+  assert.equal(result.daysPresent, 30);
+  assert.equal(result.verified, true);
 });
 
-test('numeric LWOP text is a day count and is deducted', () => {
+test('numeric LWOP text does not change the calendar span', () => {
   const result = attendanceForPeriod({
     startDate: '2026-09-01',
     endDate: '2026-09-30',
     rows: [absence(0, '2')],
   });
-  assert.equal(result.daysPresent, 28);
+  assert.equal(result.daysPresent, 30);
   assert.equal(result.verified, true);
 });
 
@@ -68,26 +65,25 @@ test('a 31-day month is capped at the 30.00 Table III maximum', () => {
   assert.match(result.notes.join(' '), /maximum/i);
 });
 
-test('a figure between Table III entries is not rounded', () => {
+test('a 30-day month is a valid Table III entry', () => {
   const result = attendanceForPeriod({
     startDate: '2026-09-01',
     endDate: '2026-09-30',
     rows: [absence(0.25)],
   });
-  assert.equal(result.daysPresent, 29.75);
-  assert.equal(result.tableIIICredit, null);
-  assert.equal(result.verified, false);
-  assert.match(result.notes.join(' '), /0\.50-day step/);
+  assert.equal(result.daysPresent, 30);
+  assert.equal(result.tableIIICredit, 1.25);
+  assert.equal(result.verified, true);
 });
 
-test('absences larger than the period never produce a negative days present', () => {
+test('a 30-day month stays at the 30.00 Table III maximum', () => {
   const result = attendanceForPeriod({
     startDate: '2026-09-01',
     endDate: '2026-09-30',
     rows: [absence(40)],
   });
-  assert.equal(result.daysPresent, 0);
-  assert.equal(result.tableIIICredit, 0);
+  assert.equal(result.daysPresent, 30);
+  assert.equal(result.tableIIICredit, 1.25);
 });
 
 test('an empty period is a full 30.00-day baseline and says so', () => {
@@ -112,9 +108,9 @@ test('a leave record outside the covered period is not deducted', () => {
     ],
   });
   // The first record falls outside the range and is ignored; the second has
-  // no date information, so it keeps the legacy month-level behaviour.
-  assert.equal(result.leaveDays, 2);
-  assert.equal(result.daysPresent, 14);
+  // no date information, so it keeps the legacy month-level behaviour, but the
+  // days present are still the calendar days.
+  assert.equal(result.daysPresent, 16);
   assert.equal(result.entryCount, 1);
 });
 

@@ -144,20 +144,19 @@ test('the covered period is inclusive, ordered and inside the ledger month', () 
   assert.equal(rangeProblem(null, null, '2026-09'), null);
 });
 
-test('Table III applies only while no Vacation Leave credit is left', () => {
-  // No VL credits: the exact table value is the credit.
+test('Table III supplies the earned credit for the covered days', () => {
+  // The covered period's days drive the credit; the fixed monthly credit is
+  // no longer used.
   assert.deepEqual(vlCreditFor({ daysPresent: 24, vlBalanceBefore: 0 }), {
     eligible: true,
     tableIIICredit: 1.0,
     expectedEarned: 1.0,
   });
-  // A negative balance still means nothing is left.
   assert.equal(vlCreditFor({ daysPresent: 15, vlBalanceBefore: -2 }).eligible, true);
-  // Credits remain: the existing monthly policy is preserved, not Table III.
   assert.deepEqual(vlCreditFor({ daysPresent: 24, vlBalanceBefore: 1.25 }), {
-    eligible: false,
+    eligible: true,
     tableIIICredit: 1.0,
-    expectedEarned: 1.25,
+    expectedEarned: 1.0,
   });
   // No days present: no automatic credit at all.
   assert.equal(vlCreditFor({ daysPresent: null, vlBalanceBefore: 0 }), null);

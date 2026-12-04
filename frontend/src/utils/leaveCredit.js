@@ -142,12 +142,10 @@ export function computeLeaveCredit({
       : Number(daysPresent);
   const credit = hasRange && days !== null ? tableIIICredit(days) : null;
   const eligible = vlHasNoCreditsLeft(vlBalanceBefore);
-  const vlEarned =
-    credit === null
-      ? null
-      : eligible
-        ? credit
-        : STANDARD_MONTHLY_CREDIT;
+  // Earned is the Table III reference credit for the covered days. The fixed
+  // monthly credit is no longer used; leave absences reduce the balance via
+  // the absence_with_pay column instead of being deducted twice.
+  const vlEarned = credit === null ? null : credit;
 
   return {
     calendarDays: calendarDaysInRange(startDate, endDate),
