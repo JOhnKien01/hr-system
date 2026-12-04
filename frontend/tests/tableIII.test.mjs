@@ -104,8 +104,9 @@ test("Table III applies only when the employee has no VL credit left", () => {
   });
   assert.equal(withCredits.eligible, false);
   assert.equal(withCredits.credit, 1.0);
-  // The existing monthly policy is preserved for an employee with credits.
-  assert.equal(withCredits.vlEarned, STANDARD_MONTHLY_CREDIT);
+  // Earned is the Table III reference credit for the covered days; the fixed
+  // monthly credit is no longer used.
+  assert.equal(withCredits.vlEarned, 1.0);
 
   // No confirmed days present: nothing is assumed from the calendar.
   const noDays = computeLeaveCredit({

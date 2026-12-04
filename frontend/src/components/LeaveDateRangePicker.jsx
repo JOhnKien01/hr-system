@@ -6,14 +6,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
-  RefreshCw,
   X,
 } from "lucide-react";
 import { MONTH_NAMES } from "../utils/date";
 import { getLeaveAttendance } from "../api/leaveApi";
 import { localAttendance } from "../utils/leaveAttendance";
 import {
-  STANDARD_MONTHLY_CREDIT,
   calendarDaysInRange,
   computeLeaveCredit,
   isoDateParts,
@@ -184,6 +182,23 @@ export default function LeaveDateRangePicker({
   ]);
 
   const close = useCallback(() => setOpen(false), []);
+
+  // Committing the covered period must also land its earned credit in the
+  // Earned column. The live attendance fetch may not have finished when the
+  // user closes, so fall back to the locally derived figure.
+  const handleDone = () => {
+    if (!disabled && rangeReady) {
+      const derived =
+        activeAttendance?.daysPresent ??
+        localAttendance({ startDate, endDate, rows: attendanceRows }).daysPresent;
+      if (derived !== null && derived !== undefined) {
+        onChange?.({
+          daysPresent: String(Number(derived).toFixed(2)),
+        });
+      }
+    }
+    close();
+  };
 
   const openPicker = () => {
     if (disabled) return;
@@ -500,16 +515,6 @@ export default function LeaveDateRangePicker({
                         earnedText
                       )}
                     </b>
-                    <button
-                      type="button"
-                      className="leave-range-recalc"
-                      onClick={() => setReload((value) => value + 1)}
-                      disabled={disabled || isLoading || !rangeReady}
-                      aria-label="Recalculate earned credit"
-                      title="Recalculate earned credit"
-                    >
-                      <RefreshCw size={12} />
-                    </button>
                   </span>
                 </div>
               </div>
@@ -528,7 +533,7 @@ export default function LeaveDateRangePicker({
                         activeAttendance.source === "records"
                           ? "Calculated from the loaded leave records"
                           : "Calculated from the employee's recorded leave"
-                      } (${Number(activeAttendance.leaveDays).toFixed(2)} leave day(s) deducted).`
+                      }.`
                     : `Cannot yet be verified: ${(activeAttendance.notes || []).join(" ") || "attendance records are unavailable."}`}
                 </small>
               ) : null}
@@ -547,14 +552,13 @@ export default function LeaveDateRangePicker({
                   Days present cannot be calculated without an employee.
                 </small>
               ) : null}
+
               {daysPresentInvalid ? (
                 <small className="leave-inline-error">{daysPresentInvalid}</small>
               ) : null}
 
               <p className="leave-range-note">
-                {credit.eligible
-                  ? "No Vacation Leave credits left — Table III applies to VL."
-                  : `Vacation Leave credits remain — the existing ${STANDARD_MONTHLY_CREDIT.toFixed(3)} monthly credit applies.`}{" "}
+                Leave credits are computed from the covered period via Table III.
                 Sick Leave keeps its existing accrual policy.
               </p>
 
@@ -562,7 +566,7 @@ export default function LeaveDateRangePicker({
                 <button type="button" className="leave-range-clear-all" onClick={clear}>
                   Clear
                 </button>
-                <button type="button" className="leave-range-done" onClick={close}>
+                <button type="button" className="leave-range-done" onClick={handleDone}>
                   Done
                 </button>
               </div>

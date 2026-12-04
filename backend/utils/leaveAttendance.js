@@ -84,37 +84,23 @@ function attendanceForPeriod({ startDate, endDate, rows = [] } = {}) {
     };
   }
 
-  let leaveDays = 0;
-  const unverified = [];
+  // Days present = the selected calendar days (weekends included). Leave
+  // absences are NOT deducted here: they reduce the balance through the
+  // absence_with_pay column of the ledger, so deducting them again would
+  // double-count. The covered period's days drive the Table III credit.
   let applicableCount = 0;
   for (const row of rows) {
     if (!rowAppliesToRange(row, startDate, endDate)) continue;
     applicableCount += 1;
-    const paid = Number(row.absence_with_pay ?? 0);
-    if (Number.isFinite(paid) && paid > 0) leaveDays += paid;
-
-    const raw = row.absence_without_pay;
-    if (raw !== null && raw !== undefined && String(raw).trim() !== '') {
-      const days = numericDays(raw);
-      if (days === null) {
-        unverified.push(`"${String(raw).trim()}"`);
-      } else {
-        leaveDays += days;
-      }
-    }
   }
 
-  const uncapped = round3(calendarDays - leaveDays);
+  const leaveDays = 0;
+  const uncapped = round3(calendarDays);
   const capped = uncapped > MAX_DAYS_PRESENT;
   const daysPresent = round3(Math.max(0, Math.min(MAX_DAYS_PRESENT, uncapped)));
   const onHalfDay = Math.abs(daysPresent / HALF_DAY_STEP - Math.round(daysPresent / HALF_DAY_STEP)) < 1e-9;
   const credit = tableIIICredit(daysPresent);
   const notes = [];
-  if (unverified.length) {
-    notes.push(
-      `Recorded leave without pay could not be deducted because it is text: ${unverified.join(', ')}.`
-    );
-  }
   if (!onHalfDay) {
     notes.push(
       `${daysPresent.toFixed(2)} days present is not a 0.50-day step, so Table III has no entry for it.`
@@ -135,7 +121,7 @@ function attendanceForPeriod({ startDate, endDate, rows = [] } = {}) {
     daysPresent,
     entryCount: applicableCount,
     tableIIICredit: credit,
-    verified: unverified.length === 0 && onHalfDay && credit !== null,
+    verified: onHalfDay && credit !== null,
     basis: ATTENDANCE_BASIS,
     notes,
   };

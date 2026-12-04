@@ -108,17 +108,18 @@ function daysPresentProblem(value) {
   return null;
 }
 
-// Table III's stated condition: no Vacation Leave credit left. Returns the
-// exact reference credit and the policy value the line must carry.
+// Earned is the Table III reference credit for the covered days (weekends
+// included). The fixed monthly credit is no longer used: the covered period's
+// days drive the credit, and leave absences reduce the balance through the
+// absence_with_pay column instead of being deducted twice.
 function vlCreditFor({ daysPresent, vlBalanceBefore }) {
   if (daysPresent === null || daysPresent === undefined) return null;
   const credit = tableIIICredit(daysPresent);
   if (credit === null) return null;
-  const eligible = Number(vlBalanceBefore ?? 0) <= 0;
   return {
-    eligible,
+    eligible: true,
     tableIIICredit: credit,
-    expectedEarned: eligible ? credit : MONTHLY_ACCRUAL,
+    expectedEarned: credit,
   };
 }
 
