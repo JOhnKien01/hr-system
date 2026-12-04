@@ -204,11 +204,11 @@ export default function LeaveRecordsTab({
             />
 
             <LeaveLedgerTable
+              employeeId={employeeId}
               records={records}
               summary={summary}
               newRowRequest={newRowRequest}
               defaultPeriod={defaultPeriod}
-              periodYears={years}
               onCreate={handleCreate}
               onRowAction={handleRowAction}
               onSaveEdit={handleSaveEdit}
@@ -225,6 +225,7 @@ export default function LeaveRecordsTab({
                   <LeaveYearSection
                     key={year}
                     year={year}
+                    employeeId={employeeId}
                     records={recordsByYear[year] || []}
                     onRowAction={handleRowAction}
                     onSaveEdit={handleSaveEdit}
