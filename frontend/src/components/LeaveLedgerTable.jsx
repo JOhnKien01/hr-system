@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Ellipsis, Eye, History, Loader2, Pencil, Trash2, X } from "lucide-react";
+import { CalendarDays, Check, Ellipsis, Eye, History, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { formatDisplayDate, formatMonthName } from "../utils/date";
 import { dateInputValue } from "../utils/dateInput";
 import {
   computeLeaveCredit,
   daysPresentError,
+  fullRangeLabel,
   rangeError,
-  rangeLabel,
   rangeMonth,
   rangesOverlap,
 } from "../utils/leaveCredit";
@@ -16,10 +16,16 @@ import {
   ledgerStartBalances,
   projectLedger,
 } from "../utils/leaveLedgerCalc";
+import {
+  formatIsoLabel,
+  particularDateGroups,
+  sharedRemarkText,
+} from "../utils/leaveParticulars";
 import { showError } from "../utils/toast";
 import AutoGrowTextarea from "./AutoGrowTextarea";
 import ConfirmDialog from "./ConfirmDialog";
 import LeaveDateRangePicker from "./LeaveDateRangePicker";
+import LeaveDateSelection from "./LeaveDateSelection";
 
 function toNum(value) {
   const number = parseFloat(value);
@@ -43,44 +49,6 @@ const PARTICULARS_FIELDS = [
 // and Others have no linked absence.
 const PARTICULAR_KEY = { VL: "vlFlDays", SL: "slDays" };
 
-// Display labels and leave categories for the per-particular date picker.
-const PARTICULAR_LABELS = {
-  vlFlDays: "FL/ML",
-  slDays: "SL",
-  splDays: "SPL",
-  wlDays: "WL",
-  othersDays: "Others",
-};
-const PARTICULAR_LEAVE_TYPE = {
-  vlFlDays: "Vacation Leave (FL/ML)",
-  slDays: "Sick Leave",
-  splDays: "Special Privilege Leave",
-  wlDays: "Wellness Leave",
-  othersDays: "Other Leave",
-};
-
-// The day-count that drives a particular's date selection. Others uses its
-// optional number; the rest use their own day column.
-function particularAmount(draft, key) {
-  if (key === "othersDays") {
-    const n = parseFloat(draft?.othersNumber);
-    return Number.isFinite(n) ? n : 0;
-  }
-  const n = parseFloat(draft?.[key]);
-  return Number.isFinite(n) ? n : 0;
-}
-
-function ledgerMonthYear(draft) {
-  const period = String(draft?.period || "").trim();
-  if (/^\d{4}-\d{2}$/.test(period)) {
-    return { year: Number(period.slice(0, 4)), month: Number(period.slice(5, 7)) };
-  }
-  const start = String(draft?.startDate || "").trim();
-  const m = /^(\d{4})-(\d{2})/.exec(start);
-  if (m) return { year: Number(m[1]), month: Number(m[2]) };
-  const now = new Date();
-  return { year: now.getFullYear(), month: now.getMonth() + 1 };
-}
 const ABSENCE_KEY = { VL: "vlAbsWithPay", SL: "slAbsWithPay" };
 
 // Sick Leave no longer carries a fixed monthly credit: like Vacation Leave,
@@ -137,6 +105,54 @@ function remarksText(value) {
 // not recorded, never that every calendar day was attended.
 function hasDaysPresent(value) {
   return value !== null && value !== undefined && String(value).trim() !== "";
+}
+
+// Date & Action cell: one compact icon opens the leave-particular modal, and the
+// color-coded lines only appear once a date or a remark exists - never a
+// permanent placeholder or an empty input box.
+function LeaveDatesSummary({ dates, remarks, onOpen, disabled = false }) {
+  const groups = particularDateGroups(dates);
+  const remark = sharedRemarkText(remarks);
+  const hasSummary = groups.length > 0 || Boolean(remark);
+
+  return (
+    <div className={`leave-dates-cell${hasSummary ? " has-summary" : ""}`}>
+      {onOpen ? (
+        <button
+          type="button"
+          className="leave-dates-trigger"
+          onClick={(event) => onOpen(event.currentTarget)}
+          disabled={disabled}
+          title="Select Leave Dates"
+          aria-label="Select Leave Dates"
+        >
+          <CalendarDays size={15} />
+          <span className="leave-dates-trigger__label">Leave Dates</span>
+        </button>
+      ) : null}
+
+      {groups.map(({ key, short, color, dates: list }) => (
+        <span
+          key={key}
+          className="leave-dates-line"
+          style={{ "--leave-particular-color": color }}
+          title={`${short}: ${list.map(formatIsoLabel).join(", ")}`}
+        >
+          <span className="leave-dates-line-dot" aria-hidden="true" />
+          <b>{short}</b>
+          <span className="leave-dates-line-value">
+            {list.map(formatIsoLabel).join(", ")}
+          </span>
+        </span>
+      ))}
+
+      {remark ? (
+        <span className="leave-dates-remark" title={remark}>
+          Remarks: {remark}
+        </span>
+      ) : null}
+    </div>
+  );
 }
 
 // A Table III credit may only replace a period that is not already credited:
@@ -410,6 +426,7 @@ function NewLedgerRow({
   onRangeChange,
   onSave,
   onCancel,
+  onOpenLeaveDates,
 }) {
   const projectedVl = projectedBalance(summary?.vl, draft.vlEarned, draft.vlAbsWithPay);
   const projectedSl = projectedBalance(summary?.sl, draft.slEarned, draft.slAbsWithPay);
@@ -568,23 +585,12 @@ function NewLedgerRow({
         {remarksCell("slAbsWithoutPay", "SL absence without pay")}
 
         <td className="leave-date leave-date-action">
-          <div className="leave-inline-cell leave-inline-cell--stacked">
-            <input
-              type="text"
-              className="leave-inline-input"
-              value={draft.reference}
-              disabled={saving}
-              aria-label="Application for Leave / Remarks"
-              placeholder="Enter leave application remarks..."
-              maxLength={120}
-              onChange={(event) => onChange("reference", event.target.value)}
-            />
-            <ParticularDatesEditor
-              draft={draft}
-              onChange={onChange}
-              disabled={saving}
-            />
-          </div>
+          <LeaveDatesSummary
+            dates={draft.particularDates}
+            remarks={draft.particularRemarks}
+            disabled={saving}
+            onOpen={onOpenLeaveDates}
+          />
         </td>
 
         <td className="service-record-actions leave-actions">
@@ -614,108 +620,6 @@ function NewLedgerRow({
           </div>
         </td>
       </tr>
-  );
-}
-
-function ParticularDatesEditor({ draft, onChange, disabled }) {
-  const { year, month } = ledgerMonthYear(draft || {});
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const isoFor = (day) =>
-    `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  const selectedFor = (key) => (draft?.particularDates?.[key] || []);
-  const remarksFor = (key) => draft?.particularRemarks?.[key] || "";
-
-  const applicable = PARTICULARS_FIELDS.filter(({ key }) => {
-    const amount = particularAmount(draft || {}, key);
-    return amount > 0;
-  });
-
-  const toggleDate = (key, iso) => {
-    const current = selectedFor(key);
-    const set = new Set(current);
-    if (set.has(iso)) set.delete(iso);
-    else set.add(iso);
-    const nextDates = { ...(draft?.particularDates || {}), [key]: [...set].sort() };
-    onChange("particularDates", nextDates);
-  };
-
-  const updateRemarks = (key, value) => {
-    const nextRemarks = { ...(draft?.particularRemarks || {}), [key]: value };
-    onChange("particularRemarks", nextRemarks);
-  };
-
-  if (applicable.length === 0) {
-    return (
-      <div className="leave-particular-dates leave-particular-dates--empty">
-        <small className="leave-inline-hint">Enter a leave amount to select dates.</small>
-      </div>
-    );
-  }
-
-  return (
-    <div className="leave-particular-dates">
-      <div className="leave-particular-dates__title">Leave Particular Dates</div>
-      {applicable.map(({ key, label }) => {
-        const amount = particularAmount(draft || {}, key);
-        const selected = selectedFor(key);
-        const mismatch = selected.length !== Math.ceil(amount);
-        return (
-          <details key={key} className="leave-particular-dates__section" open>
-            <summary className="leave-particular-dates__summary">
-              {PARTICULAR_LABELS[key]} ({label}) – {amount} day{amount === 1 ? "" : "s"}
-            </summary>
-            <div className="leave-particular-dates__body">
-              <div className="leave-particular-dates__type">
-                Leave Type: {PARTICULAR_LEAVE_TYPE[key]}
-              </div>
-              <div className="leave-particular-dates__grid">
-                {Array.from({ length: lastDay }, (_, i) => i + 1).map((day) => {
-                  const iso = isoFor(day);
-                  const isSelected = selected.includes(iso);
-                  return (
-                    <button
-                      key={day}
-                      type="button"
-                      disabled={disabled}
-                      className={
-                        isSelected
-                          ? "leave-particular-day leave-particular-day--selected"
-                          : "leave-particular-day"
-                      }
-                      onClick={() => toggleDate(key, iso)}
-                    >
-                      {day}
-                    </button>
-                  );
-                })}
-              </div>
-              {selected.length > 0 && (
-                <ul className="leave-particular-dates__selected">
-                  {selected.map((iso) => (
-                    <li key={iso}>{iso}</li>
-                  ))}
-                </ul>
-              )}
-              {mismatch && (
-                <small className="leave-inline-error">
-                  Select {Math.ceil(amount)} date{Math.ceil(amount) === 1 ? "" : "s"} for this particular.
-                </small>
-              )}
-              <input
-                type="text"
-                className="leave-inline-input leave-inline-input--text"
-                placeholder="Enter additional remarks..."
-                maxLength={120}
-                disabled={disabled}
-                value={remarksFor(key)}
-                onChange={(event) => updateRemarks(key, event.target.value)}
-                aria-label={`${PARTICULAR_LABELS[key]} remarks`}
-              />
-            </div>
-          </details>
-        );
-      })}
-    </div>
   );
 }
 
@@ -749,10 +653,19 @@ export default function LeaveLedgerTable({
   const [newErrors, setNewErrors] = useState({});
   const [savingNew, setSavingNew] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [particularModalFor, setParticularModalFor] = useState(null);
+  // The leave-date popover is anchored to the icon that opened it, exactly like
+  // the covered-period popup.
+  const [particularAnchor, setParticularAnchor] = useState(null);
   const [deleteReason, setDeleteReason] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (particularModalFor === "edit" && !draft) setParticularModalFor(null);
+    if (particularModalFor === "new" && !newDraft) setParticularModalFor(null);
+  }, [draft, newDraft, particularModalFor]);
   const newRowRef = useRef(null);
   const handledRequest = useRef(newRowRequest);
 
@@ -1511,14 +1424,12 @@ export default function LeaveLedgerTable({
                         />
                       </div>
                     ) : (
+                      // One consolidated label with the full month name: the
+                      // separate month heading above the range was a duplicate.
                       <div className="leave-period-display">
-                        <span>{formatMonthName(record.effectiveDate || record.period)}</span>
-                        {record.periodStart && record.periodEnd ? (
-                          <span className="leave-period-range">
-                            {rangeLabel(record.periodStart, record.periodEnd)}
-                          </span>
-                        ) : null}
-
+                        {record.periodStart && record.periodEnd
+                          ? fullRangeLabel(record.periodStart, record.periodEnd)
+                          : formatMonthName(record.effectiveDate || record.period)}
                       </div>
                     )}
                   </td>
@@ -1605,7 +1516,7 @@ export default function LeaveLedgerTable({
                     record,
                     "absenceWithPay",
                     "VL",
-                    Number(record.vlAbsWithPay || 0).toFixed(3)
+                    record.vlAbsWithPay ? Number(record.vlAbsWithPay).toFixed(3) : ""
                   )}
                   <td className="leave-num leave-balance leave-balance--vl">
                     {Number(record.vlBalance || 0).toFixed(3)}
@@ -1627,7 +1538,7 @@ export default function LeaveLedgerTable({
                     record,
                     "absenceWithPay",
                     "SL",
-                    Number(record.slAbsWithPay || 0).toFixed(3)
+                    record.slAbsWithPay ? Number(record.slAbsWithPay).toFixed(3) : ""
                   )}
                   <td className="leave-num leave-balance leave-balance--sl">
                     {Number(record.slBalance || 0).toFixed(3)}
@@ -1641,23 +1552,15 @@ export default function LeaveLedgerTable({
 
                   <td className="leave-date leave-date-action">
                     {isEditing ? (
-                      <div className="leave-inline-cell leave-inline-cell--stacked">
-                        <input
-                          type="text"
-                          className="leave-inline-input"
-                          value={draft.reference}
-                          disabled={saving}
-                          aria-label="Application for Leave / Remarks"
-                          placeholder="Enter leave application remarks..."
-                          maxLength={120}
-                          onChange={(event) => updateField("reference", event.target.value)}
-                        />
-                        <ParticularDatesEditor
-                          draft={draft}
-                          onChange={updateField}
-                          disabled={saving}
-                        />
-                      </div>
+                      <LeaveDatesSummary
+                        dates={draft.particularDates}
+                        remarks={draft.particularRemarks}
+                        disabled={saving}
+                        onOpen={(anchor) => {
+                          setParticularAnchor(anchor);
+                          setParticularModalFor("edit");
+                        }}
+                      />
                     ) : (
                       <>
                         {/* The covered period lives in the Period column, so a
@@ -1671,6 +1574,10 @@ export default function LeaveLedgerTable({
                         <span className="leave-date-action__ref">
                           {record.reference || ""}
                         </span>
+                        <LeaveDatesSummary
+                          dates={record.particularDates}
+                          remarks={record.particularRemarks}
+                        />
                       </>
                     )}
                   </td>
@@ -1735,6 +1642,10 @@ export default function LeaveLedgerTable({
               onRangeChange={updateNewRange}
               onSave={handleSaveNew}
               onCancel={cancelNewRow}
+              onOpenLeaveDates={(anchor) => {
+                setParticularAnchor(anchor);
+                setParticularModalFor("new");
+              }}
             />
           )}
 
@@ -1887,6 +1798,21 @@ export default function LeaveLedgerTable({
         </label>
         {deleteError && <small className="leave-inline-error">{deleteError}</small>}
       </ConfirmDialog>
+
+      {particularModalFor && (
+        <LeaveDateSelection
+          open
+          anchorEl={particularAnchor}
+          onClose={() => {
+            setParticularModalFor(null);
+            setParticularAnchor(null);
+          }}
+          draft={particularModalFor === "new" ? newDraft : draft}
+          onChange={particularModalFor === "new" ? updateNewField : updateField}
+          disabled={particularModalFor === "new" ? savingNew : saving}
+          employeeId={employeeId}
+        />
+      )}
     </div>
   );
 }

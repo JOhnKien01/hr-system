@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  CalendarRange,
+  CalendarDays,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -14,6 +14,7 @@ import { localAttendance } from "../utils/leaveAttendance";
 import {
   calendarDaysInRange,
   computeLeaveCredit,
+  fullRangeLabel,
   isoDateParts,
   isoFromParts,
   rangeError,
@@ -75,7 +76,6 @@ export default function LeaveDateRangePicker({
   const [position, setPosition] = useState({ top: 0, left: 0 });
   // Days present is derived from the server: { daysPresent, verified, notes }.
   const [attendance, setAttendance] = useState(null);
-  const [reload, setReload] = useState(0);
   const anchorRef = useRef(null);
   const popupRef = useRef(null);
   const requestRef = useRef(0);
@@ -99,13 +99,13 @@ export default function LeaveDateRangePicker({
     daysPresent,
     vlBalanceBefore,
   });
-  const label = rangeLabel(startDate, endDate);
+  const label = fullRangeLabel(startDate, endDate);
   const rangeReady = Boolean(
     employeeId && startDate && endDate && !rangeError(startDate, endDate)
   );
   // The fetch is keyed by the period it belongs to, so an older response (or a
   // recalculate) is visibly pending instead of showing a stale figure.
-  const requestKey = `${employeeId}|${startDate}|${endDate}|${reload}`;
+  const requestKey = `${employeeId}|${startDate}|${endDate}`;
   const activeAttendance =
     rangeReady && attendance?.key === requestKey ? attendance : null;
   const isLoading = rangeReady && !activeAttendance;
@@ -175,7 +175,6 @@ export default function LeaveDateRangePicker({
     employeeId,
     startDate,
     endDate,
-    reload,
     rangeReady,
     requestKey,
     attendanceRows,
@@ -308,40 +307,30 @@ export default function LeaveDateRangePicker({
   return (
     <div className="leave-range-field">
       <div className="leave-range-control" ref={anchorRef}>
+        {/* Compact trigger: an icon plus the short helper before a range is
+            picked, and the selected period in the same slot afterwards. */}
         <button
           type="button"
-          className={`leave-range-trigger${inlineError ? " leave-inline-input--invalid" : ""}`}
+          className={`leave-range-trigger${label ? " leave-range-trigger--set" : ""}${
+            inlineError ? " leave-inline-input--invalid" : ""
+          }`}
           onClick={() => (open ? close() : openPicker())}
           disabled={disabled}
-          aria-label="Covered period (start and end date)"
+          aria-label="Select covered period"
           aria-expanded={open}
-          title="Select the covered period for this leave credit"
+          title="Select covered period"
         >
-          <CalendarRange size={13} />
-          <span className="leave-range-trigger__text">
-            {label || "Select date range"}
+          <CalendarDays size={14} />
+          <span
+            className={
+              label ? "leave-range-trigger__text" : "leave-range-trigger__placeholder"
+            }
+          >
+            {label || "Select period"}
           </span>
         </button>
-        {(startDate || endDate) && !disabled ? (
-          <button
-            type="button"
-            className="leave-range-clear"
-            onClick={clear}
-            aria-label="Clear covered period"
-            title="Clear covered period"
-          >
-            <X size={12} />
-          </button>
-        ) : null}
       </div>
 
-      {/* Compact result line: the computed credit is visible without opening
-          the calendar, so the table does not grow. */}
-      <div className="leave-range-readout">
-        {credit.hasRange && credit.credit !== null
-          ? `Earned ${earnedText}`
-          : "Set the covered period to calculate the earned credit"}
-      </div>
       {inlineError ? <small className="leave-inline-error">{inlineError}</small> : null}
 
       {open

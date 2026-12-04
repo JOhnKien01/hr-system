@@ -83,6 +83,20 @@ export function rangeLabel(startDate, endDate) {
   return `${shortDate(start)} – ${end.day}, ${end.year}`;
 }
 
+// The same range with the full month name, for the Period column where space
+// allows it: "September 1 – 30, 2026".
+export function fullRangeLabel(startDate, endDate) {
+  const start = isoDateParts(startDate);
+  if (!start) return "";
+  const end = isoDateParts(endDate);
+  const startName = MONTH_NAMES[start.month - 1];
+  if (!end) return `${startName} ${start.day}, ${start.year}`;
+  if (start.year !== end.year || start.month !== end.month) {
+    return `${startName} ${start.day}, ${start.year} – ${MONTH_NAMES[end.month - 1]} ${end.day}, ${end.year}`;
+  }
+  return `${startName} ${start.day} – ${end.day}, ${end.year}`;
+}
+
 // The covered period must be inclusive, ordered, and inside one month so it
 // matches the ledger period the credit is filed under.
 export function rangeError(startDate, endDate) {
