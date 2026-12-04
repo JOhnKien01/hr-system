@@ -10,7 +10,7 @@
 
 const ABSENCE_KEY = { VL: "vlAbsWithPay", SL: "slAbsWithPay" };
 
-// VL/FL describes a Vacation Leave deduction and SL a Sick Leave one. SPL, WL
+// FL/ML (vlFlDays) describes a Vacation Leave deduction and SL a Sick Leave one. SPL, WL
 // and Others have no linked deduction.
 const PARTICULAR_KEY = { VL: "vlFlDays", SL: "slDays" };
 

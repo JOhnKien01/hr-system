@@ -53,6 +53,91 @@
 - **Summary:** Suffix is consistently normalized/formatted and rendered in the profile header when present; Personal Information Step reflects the backend-derived current step; manual suffix toggling is disabled when a DB suffix exists. Plantilla Position Management save bug fixed and hardened with the same security passcode as deletes, with per-section (not global) editing. WebSocket no longer warns "closed before connection established" under StrictMode.
 - **Database changes:** none. **Breaking changes:** none (PUT `/positions/:plantillaId` now requires `passcode` in the body).
 - **Checks:** backend `node tests/positionHistoryManual.test.mjs` (pass), frontend `npm test` (760/760 pass), `npm run build` (pass).
+## 2026-12-04 — Range-aware days-present filtering
+
+- **Module:** backend — `utils/leaveAttendance.js`, `controllers/leaveController.js` (`loadAttendanceRows`); frontend — `utils/leaveAttendance.js`; tests — `backend/tests/leaveAttendance.test.js`, `frontend/tests/leaveAttendance.test.mjs`.
+- **Summary:** A leave record now only counts toward the days present of a covered period when it actually overlaps that period. Rows that store a covered period (`period_start`/`period_end`) or a `date_taken` are filtered on overlap/date containment; legacy rows with no date information keep the previous month-level behaviour, so old data is never silently dropped. `loadAttendanceRows` now also selects `period_start`/`period_end`/`date_taken`. The inclusive calendar-day count already used the selected range (never a fixed 30), and Table III lookup remains an exact match (no nearest-value rounding). SL still receives the same computed credit as VL; no default 1.250 is reintroduced.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** backend `leaveAttendance` 10/10; frontend focused leave suites 59/59; ESLint clean; `npx vite build` succeeds.
+
+
+## 2026-12-04 — Remove the default Sick Leave earned value
+
+- **Module:** frontend — `components/LeaveLedgerTable.jsx` (`emptyNewDraft`, `applyRange`), `tests/leaveInlineEdit.test.mjs`; docs — `FRONTEND_GUIDE.md`, `CHANGELOG.md`.
+- **Summary:** A new leave row no longer seeds Sick Leave Earned with a fixed 1.250 (`DEFAULT_SL_EARNED` removed; both VL and SL earned start blank). The covered-period picker is the single source of truth: it fills both earned cells with the same computed credit, updates both when the Start/End dates change, and clears both when the covered period becomes invalid or is cleared. The picker's VL-only Table III computation and the backend's VL-only assertion are unchanged; SL never receives a separate credit. Existing balances are untouched and the mirror payload is only sent when the sibling's stored earned actually differs, so a re-save cannot double-count.
+- **Database changes:** none. **Breaking changes:** none. Existing rows keep their stored earned figures until edited.
+- **Checks:** `node --test tests/leaveInlineEdit.test.mjs tests/tableIII.test.mjs tests/leaveLedgerCalc.test.mjs tests/leaveAttendance.test.mjs` 58/58; ESLint clean; `npx vite build` succeeds. Not opened in a browser.
+
+
+## 2026-12-04 — Sick Leave earned follows the Vacation Leave earned
+
+- **Module:** frontend — `components/LeaveLedgerTable.jsx`, `tests/leaveInlineEdit.test.mjs`; docs — `FRONTEND_GUIDE.md`.
+- **Summary:** VL and SL earned are now tied together everywhere. While a row is being edited, both earned cells render the value about to be saved (`earnedMirror`), not just the active leave line. On save, a grouped row always sends the same earned to its sibling line whenever that figure is above zero — whether it came from the covered period or was typed — instead of only when a range had just been picked. New rows already filled both cells from one computed credit. `draft.rangeEarned` became dead state and was removed.
+- **Database changes:** none. **Breaking changes:** none. Existing rows with mismatched VL/SL earned are corrected the next time that row is saved; a row that has no line for the other leave type still has nothing to mirror.
+- **Checks:** `node --test tests/leaveInlineEdit.test.mjs tests/tableIII.test.mjs tests/leaveLedgerCalc.test.mjs tests/leaveAttendance.test.mjs` 58/58; ESLint clean; `npx vite build` succeeds. Not opened in a browser.
+
+
+## 2026-12-04 — Covered period still computes when the attendance route is missing
+
+- **Module:** frontend — `utils/leaveAttendance.js` (new), `components/LeaveDateRangePicker.jsx`, `components/LeaveLedgerTable.jsx`, `tests/leaveAttendance.test.mjs` (new), `tests/leaveInlineEdit.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** The app's `/api` was being served by a backend on another machine that predates `GET /employees/:id/leave-attendance`, so the picker received a 404 and Earned stayed `—`. The picker now treats a 404 as "endpoint not deployed", remembers it for that instance, and derives days present from the ledger rows the table already loaded (`utils/leaveAttendance.js`: inclusive calendar days minus numeric recorded absences for that month, voided rows already excluded by the view, capped at 30.00, exact Table III lookup, text LWOP reported as unverified). The Earned credit therefore fills and VL/SL are updated as before; the status line says it was calculated from the loaded records. The server-derived figure is still used whenever the endpoint exists, and the backend still re-derives on save.
+- **Database changes:** none. **Breaking changes:** none. **Deployment note:** the backend that serves this frontend (192.168.1.88:5000 at the time of writing) must be updated and restarted before the range/days/credit columns are stored and the endpoint answers natively.
+- **Checks:** `node --test tests/leaveInlineEdit.test.mjs tests/tableIII.test.mjs tests/leaveLedgerCalc.test.mjs tests/leaveAttendance.test.mjs` 58/58 (7 new fallback cases: 31-day cap, deductions, other-month rows, numeric vs text LWOP, off-step, invalid period); ESLint clean; `npx vite build` succeeds. Not opened in a browser, and the remote backend could not be inspected.
+
+
+## 2026-12-04 — The covered-period credit is mirrored between VL and SL
+
+- **Module:** frontend — `components/LeaveLedgerTable.jsx`, `tests/leaveInlineEdit.test.mjs`; docs — `FRONTEND_GUIDE.md`.
+- **Summary:** A covered-period credit is the same for both leave types, so saving a grouped row now sends the sibling line (VL or SL) the same earned value instead of leaving it at 1.250. The mirror source is the figure just computed from the range, or — on a row that already stores a covered period — the credit it already holds, so reopening and saving an older grouped row brings SL in line with VL. A manually typed earned value clears the marker and is never mirrored, and a row with no covered period keeps its stored figures. `applyRange` records the computed value in `draft.rangeEarned`; `openSaveConfirm` adds the sibling payload only when its stored earned actually differs.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --test tests/leaveInlineEdit.test.mjs tests/tableIII.test.mjs tests/leaveLedgerCalc.test.mjs` 50/50; ESLint clean; `npx vite build` succeeds. Existing grouped rows only pick up the mirrored value once they are saved again — historical rows are never rewritten in the background. Not opened in a browser; the DB-backed suite still needs MySQL.
+
+
+## 2026-12-04 — Covered-period summary reduced to Start, End and Earned (VL and SL)
+
+- **Module:** frontend — `components/LeaveDateRangePicker.jsx`, `components/LeaveLedgerTable.jsx`, `styles/components/LeaveRecords.css`, `tests/leaveInlineEdit.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** The popup summary is now three rows — Start Date, End Date, Earned — with the recalculate control beside the Earned value. The Days Present row, the Applicable Table III Credit row and the read-only days-present field are gone, as is the `DP … · credit` line on saved rows; the computed credit appears only as Earned (and in the ledger's own Earned column). The days-present calculation is untouched: the picker still derives it from `GET /employees/:id/leave-attendance` on every range change, still stores `period_start`/`period_end`/`days_present`/`table_iii_credit`, and still reports an unverifiable figure instead of assuming days. `applyRange` now writes the computed credit into every earned field the row owns: the edited line (VL or SL), and on a new row both `vlEarned` and `slEarned`. Each is a separate ledger row on its own leave account, so nothing is double-counted; SL no longer carries a 1.250 default — both earned cells start blank and receive the same computed credit (or stay blank until a valid covered period is selected), and the backend's VL-only Table III assertion is unchanged.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --test tests/leaveInlineEdit.test.mjs tests/tableIII.test.mjs tests/leaveLedgerCalc.test.mjs` 49/49 (new test asserts the three-row summary, absence of the Days Present and Table III rows, that attendance retrieval still runs, and that both earned fields receive the credit); ESLint clean; `npx vite build` succeeds. Not opened in a browser, and the DB-backed ledger suite still needs MySQL.
+
+
+## 2026-12-04 — Covered-period popup: clickable month/year header and a 12-month panel
+
+- **Module:** frontend — `components/LeaveDateRangePicker.jsx`, `styles/components/LeaveRecords.css`, `tests/leaveInlineEdit.test.mjs`; docs — `FRONTEND_GUIDE.md`.
+- **Summary:** The calendar's month/year header is now a button (hover surface, caret) that swaps the date grid for a month panel: year arrows plus all twelve months in a four-column grid, with the month currently in view highlighted in the accent colour. Picking a month returns straight to that month's calendar — no stepping through months — and only moves the view: the selected start/end dates are never cleared, so a range can still be picked across months and years. The picker opens on the calendar every time; the popup keeps its portalled, viewport-clamped position, and the summary, read-only days present, Clear and Done are unchanged.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --test tests/leaveInlineEdit.test.mjs tests/tableIII.test.mjs tests/leaveLedgerCalc.test.mjs` 48/48 (new test covers the header button, the 12-month grid, year arrows and the month selection returning to the calendar); ESLint clean; `npx vite build` succeeds. Not opened in a browser, so the panel's spacing and the popup's height switch are visually unverified. The system has no dark theme (only the login/reset documentation mentions `data-theme`), so no dark overrides were added.
+
+
+## 2026-12-04 — Removed the redundant month dropdown from the covered-period column
+
+- **Module:** frontend — `components/LeaveLedgerTable.jsx`, `components/LeaveRecordsTab.jsx`, `tests/leaveInlineEdit.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** The Period column no longer shows the month/year `<select>`: the covered-period picker is the only control there, and the ledger month comes from the picked start date. Removed only what the dropdown owned — `MonthSelect`, `periodYears`, `monthYearOf`, `updateEditPeriod`/`updateNewPeriod`, the `periodYears` table prop, the `periodYears={years}` pass-through and the now-unused `MONTH_NAMES` import. `draft.period` is unchanged (derived from the range, or the saved row's stored period), so the payload, the period/range validation and the saved-row month display work exactly as before. Nothing else changed: date range, automatic days present, Table III credit, VL earned, save/confirm/cancel and the other columns are untouched.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** focused frontend leave suites `tests/leaveInlineEdit.test.mjs tests/tableIII.test.mjs tests/leaveLedgerCalc.test.mjs` 47/47 (the month-picker test was replaced by one asserting the dropdown, its helpers and its handlers are gone); changed-file ESLint clean; `npx vite build` succeeds. Not viewed in a browser.
+
+
+## 2026-12-04 — Automatic days present and Table III credit in the covered-period picker
+
+- **Module:** frontend — `components/LeaveDateRangePicker.jsx`, `components/LeaveLedgerTable.jsx`, `components/LeaveRecordsTab.jsx`, `components/LeaveYearSection.jsx`, `api/leaveApi.js`, `styles/components/LeaveRecords.css`, `tests/leaveInlineEdit.test.mjs`; backend — `utils/leaveAttendance.js` (new), `controllers/leaveController.js`, `routes/employeeRoutes.js`, `middleware/validators.js`, `tests/leaveAttendance.test.js` (new); docs — `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** Days present is now calculated instead of typed. Picking the start and end date makes the picker call `GET /employees/:id/leave-attendance`, which derives the figure server-side from the employee's recorded leave for that month — inclusive calendar days minus the numeric absences (paid and LWOP), voided rows excluded, capped at the 30.00 Table III maximum — and writes it into the draft, which re-runs the exact Table III lookup and refreshes Start Date, End Date, Days Present, Applicable Table III Credit and VL Earned together. The manual number box is gone: the field is read-only with a recalculate button, a loading line while the request runs, and an explicit "Cannot yet be verified" state (free-text LWOP, or a figure between Table III steps) instead of treating every calendar day as present. The backend re-derives the same figure on `POST`/`PUT` and rejects a disagreeing VL days present, so the preview and the saved credit cannot drift.
+- **Database changes:** none — the existing `days_present`/`table_iii_credit`/`attendance_reference` columns are used; `attendance_reference` now records `Leave-ledger attendance calculation`. **Breaking changes:** none.
+- **Checks:** backend `node --test tests/leaveAttendance.test.js tests/tableIII.test.js` 14/14; frontend focused `tests/leaveInlineEdit.test.mjs tests/tableIII.test.mjs tests/leaveLedgerCalc.test.mjs` 47/47; changed-file ESLint clean; `npx vite build` succeeds. The DB-backed `tests/leaveLedger.test.js` still needs MySQL, and the popup was not opened in a browser — the loading and unverified states are source-asserted only.
+
+
+## 2026-12-04 — Leave credits from a covered-period range and Table III
+
+- **Module:** frontend — `components/LeaveDateRangePicker.jsx` (new), `components/LeaveLedgerTable.jsx`, `utils/leaveCredit.js` (new), `utils/tableIII.js` (new), `styles/components/LeaveRecords.css`, `tests/tableIII.test.mjs` (new), `tests/leaveInlineEdit.test.mjs`; backend — `utils/leaveCredit.js` (new), `utils/tableIII.js` (new), `controllers/leaveController.js`, `utils/leaveLedger.js`, `middleware/validators.js`, `migrations/migrate_leave_ledger_period.js` (new), `tests/tableIII.test.js` (new); data — `shared/tableIII.json` (new); docs — `DATABASE_GUIDE.md`, `BACKEND_GUIDE.md`, `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** The Period cell now carries the compact covered-period range picker (the single Date & Action date box moved there; Date & Action keeps only the application/remarks) (start + end, inclusive, range highlighted, clearable, end never before start). Once both dates and the confirmed days present are entered, Vacation Leave earned is filled automatically from the complete 61-entry Table III reference (exact lookup, no interpolation) when the employee has no VL credit left; while VL credits remain, the existing 1.250 monthly credit policy is preserved. Sick Leave keeps its own accrual policy and is never credited from Table III. The frontend preview and the backend validation read the same shared reference; the backend recomputes the credit, rejects non-half-day or out-of-range days, rejects overlapping credited periods, and stores the period, days present, Table III credit and attendance reference. The fixed 1.250 VL default on a new row is gone — a new row's VL credit comes from the picker.
+- **Database changes:** additive, idempotent `migrate_leave_ledger_period.js` adds `period_start`/`period_end` (DATE NULL), `days_present` (DECIMAL(5,2) NULL), `table_iii_credit` (DECIMAL(10,3) NULL) and `attendance_reference` (VARCHAR(150) NULL) to `employee_leave_ledger`; existing rows keep NULL and every historical earned figure is untouched. **Run it before using the new fields** — `ledgerSelect` reads them. **Breaking changes:** none for existing callers (the new fields are optional).
+- **Checks:** backend `node --test tests/tableIII.test.js` 5/5 (verifies all 61 entries against the official table); frontend `node --test tests/tableIII.test.mjs tests/leaveInlineEdit.test.mjs tests/leaveLedgerCalc.test.mjs` 46/46; `npx vite build` succeeds; changed-file ESLint clean. The DB-backed `tests/leaveLedger.test.js` needs MySQL and was not run, and the picker was not opened in a browser.
+
+## 2026-12-04 — Rename the PARTICULARS VL/FL header to FL/ML
+
+- **Module:** frontend — `components/LeaveLedgerTable.jsx`, `utils/leaveLedgerCalc.js`, `tests/leaveInlineEdit.test.mjs`; docs — `FRONTEND_GUIDE.md`, `PROJECT_KNOWLEDGE.md`.
+- **Summary:** Display label only: the first PARTICULARS column reads FL/ML in both saved and new ledger rows. The `vlFlDays` key, `vl_fl_days` column, payload, balances and deduction logic are unchanged.
+- **Database changes:** none. **Breaking changes:** none.
+- **Checks:** `node --test tests/leaveInlineEdit.test.mjs tests/leaveLedgerCalc.test.mjs` 39/39 pass; `node docs/check-docs.mjs` pass.
 
 ## 2026-12-04 — Confirm leave-ledger edit reason in a save card
 
@@ -68,7 +153,6 @@
 - **Database changes:** none. **Breaking changes:** none.
 - **Checks:** focused `node --test tests/annualLeaveOverview.test.mjs` (4/4 pass); `npm test` 757/760 pass with three pre-existing source-regex failures in unrelated suites (contract history CSS, DatePicker spacing, security-passcode CRLF); `npm run build` pass with the pre-existing chunk-size warning; `node docs/check-docs.mjs` pass; `npm run lint` has 86 pre-existing errors in untouched files.
 
-<<<<<<< Updated upstream
 ## 2026-12-03 — Google Drive-style role and permission system
 
 - **Module:** backend — `utils/permissions.js`, `middleware/permissions.js`, `routes/adminRoutes.js`, `migrations/migrate_user_roles.js`; frontend — `components/UserPermissionsDrawer.jsx`, `api/adminApi.js`, `styles/pages/AdminUsers.css`.
@@ -124,7 +208,6 @@
 - **Summary:** Admin user management now supports client-side search, role/status filters, sorting, and activating/deactivating accounts. Deactivation revokes the user's sessions and requires confirmation; the last active admin cannot be deactivated. The table keeps its plain style and now shows filtered counts and per-row status actions.
 - **Database changes:** none (uses existing `users.status`). **Breaking changes:** none.
 - **Checks:** `cd frontend && npm run build` (pass, pre-existing chunk-size warning); `node -e "require('./routes/adminRoutes'); console.log('ok')"` (pass); targeted frontend ESLint has no errors in `AdminUsersPage.jsx`.
-=======
 ## 2026-12-03 — Recent Promotions year filter
 
 - **Module:** backend — `controllers/employeeController.js` (validated `year` query window, `years` from promotion rows); frontend — `pages/Dashboard.jsx` (drop This Month, shared `FilterDropdown` year control replacing All Time), `api/employeeApi.js` (pass `year`), `styles/pages/Dashboard.css`; tests — `backend/tests/recentPromotionsYearFilter.test.js`, `frontend/tests/promotionPeriodFilter.test.mjs`; docs — `docs/BACKEND_GUIDE.md`, `docs/FRONTEND_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`, `docs/CHANGELOG.md`.
@@ -132,7 +215,6 @@
 - **Database changes:** none. **Breaking changes:** none; existing `period=month|year|all` calls still work, and the response only gains `year`/`years`.
 - **Checks:** focused frontend filter + dashboard report suites 54/54; backend year-window guard 2/2; full frontend 754/757 with 3 pre-existing unrelated failures (`contractHistoryLayout`, `datePickerSpacing`, `securityPasscodeProgressive`); `npm run build` passes; frontend ESLint clean on changed files. Browser click-through not done.
 
->>>>>>> Stashed changes
 ## 2026-12-03 — Leave ledger Others name + folded VL deduction
 
 - **Module:** frontend — `components/LeaveLedgerTable.jsx` (Others cell now has a name box and a number box; the number folds into Vacation Leave Abs Und w/ Pay in both the inline editor and the new row, never into Sick Leave), `utils/leaveLedgerCalc.js` (`absenceWithPayOf` keeps a stored absence that already carries an added amount), `tests/leaveLedgerCalc.test.mjs` (new regression); docs — `docs/FRONTEND_GUIDE.md`, `docs/BACKEND_GUIDE.md`, `docs/PROJECT_KNOWLEDGE.md`, `docs/CHANGELOG.md`. No backend or schema change.

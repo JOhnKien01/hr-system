@@ -771,6 +771,18 @@ exports.leaveYearQueryRules = [
     .withMessage('Year must be a four-digit value'),
 ];
 
+// GET /employees/:id/leave-attendance?startDate=&endDate=
+exports.leaveAttendanceQueryRules = [
+  query('startDate')
+    .trim()
+    .notEmpty().withMessage('Start date is required').bail()
+    .custom(isValidDateString).withMessage('Enter a valid start date'),
+  query('endDate')
+    .trim()
+    .notEmpty().withMessage('End date is required').bail()
+    .custom(isValidDateString).withMessage('Enter a valid end date'),
+];
+
 exports.leaveEntryParams = [
   param('id').isInt({ min: 1 }).withMessage('Invalid employee id'),
   param('entryId')
@@ -805,6 +817,29 @@ exports.createLeaveEntryRules = [
   leaveAmountRule('splDays', 'SPL days'),
   leaveAmountRule('wlDays', 'WL days'),
   leaveRemarksRule('othersDays', 'Others'),
+  // Covered period behind an automatic Table III credit. The exact lookup and
+  // the overlap rule are enforced in the controller (they need the account).
+  body('periodStart')
+    .optional({ values: 'falsy' })
+    .trim()
+    .custom(isValidDateString).withMessage('Enter a valid start date'),
+  body('periodEnd')
+    .optional({ values: 'falsy' })
+    .trim()
+    .custom(isValidDateString).withMessage('Enter a valid end date'),
+  body('daysPresent')
+    .optional({ values: 'null' })
+    .custom(
+      (value) =>
+        value === '' ||
+        (Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 30)
+    )
+    .withMessage('Days present must be a number between 0.00 and 30.00'),
+  body('attendanceReference')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 150 })
+    .withMessage('Attendance reference must be 150 characters or fewer'),
   body()
     .custom((value) =>
       (Array.isArray(value.lines) && value.lines.length > 0) || Boolean(value.leaveType)
@@ -871,6 +906,27 @@ exports.editLeaveEntryRules = [
   leaveAmountRule('splDays', 'SPL days'),
   leaveAmountRule('wlDays', 'WL days'),
   leaveRemarksRule('othersDays', 'Others'),
+  body('periodStart')
+    .optional({ values: 'falsy' })
+    .trim()
+    .custom(isValidDateString).withMessage('Enter a valid start date'),
+  body('periodEnd')
+    .optional({ values: 'falsy' })
+    .trim()
+    .custom(isValidDateString).withMessage('Enter a valid end date'),
+  body('daysPresent')
+    .optional({ values: 'null' })
+    .custom(
+      (value) =>
+        value === '' ||
+        (Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 30)
+    )
+    .withMessage('Days present must be a number between 0.00 and 30.00'),
+  body('attendanceReference')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 150 })
+    .withMessage('Attendance reference must be 150 characters or fewer'),
   body('particulars')
     .optional({ values: 'falsy' })
     .trim()
