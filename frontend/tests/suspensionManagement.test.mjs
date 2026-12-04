@@ -15,11 +15,10 @@ const api = source("frontend/src/api/employeeApi.js");
 const routes = source("backend/routes/employeeRoutes.js");
 const controller = source("backend/controllers/employeeController.js");
 
-test("only an active suspension offers Edit; ended and removed rows are read-only", () => {
-  assert.match(tab, /status !== SUSPENSION_STATUS\.SERVED/);
-  assert.match(tab, /!isRemoved\(item\)/);
+test("suspension records offer Edit; lifted rows stay read-only", () => {
+  assert.match(tab, /status !== SUSPENSION_STATUS\.LIFTED/);
   assert.match(tab, /className="suspension-history-edit-btn"/);
-  assert.match(tab, /onClick=\{\(\) => onEdit\(item\)\}/);
+  assert.match(tab, /onClick=\{async \(\) => \{[\s\S]*?onEdit\(item\);[\s\S]*?\}\}/);
   assert.match(tab, /readOnly/);
 });
 

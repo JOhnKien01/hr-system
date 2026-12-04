@@ -4,7 +4,7 @@ import { Pencil, ShieldOff, Trash2 } from "lucide-react";
 import EmptyState from "./EmptyState";
 import ServiceRecordAuthDialog from "./ServiceRecordAuthDialog";
 import useServiceRecordAuth from "../hooks/useServiceRecordAuth";
-import { deleteSuspension, removeSuspension } from "../api/employeeApi";
+import { clearDerivedSuspension, deleteSuspension, removeSuspension } from "../api/employeeApi";
 import { showError, showSuccess } from "../utils/toast";
 import {
   getSuspensionEnd,
@@ -63,10 +63,13 @@ export default function Suspension({
     // The shared prompt mirrors the configured Application Lock: a 6-digit
     // PIN or an alphanumeric passcode. Verification is immediate feedback;
     // suspension writes stay session-gated as before.
+    const isDerivedRow = !item.suspension_id && Boolean(item.service_record_id);
     const verified = await requireAuth(
-      isRemoved(item)
-        ? "permanently delete this suspension history record"
-        : "remove this suspension from active records (it stays in history)",
+      isDerivedRow
+        ? "remove this suspension entry from the service record"
+        : isRemoved(item)
+          ? "permanently delete this suspension history record"
+          : "remove this suspension from active records (it stays in history)",
     );
     if (!verified) {
       deleteInFlightRef.current = false;
@@ -75,9 +78,11 @@ export default function Suspension({
     }
 
     try {
-      // A live suspension is soft-removed (it stays in history); an already
-      // removed row is history that can only be deleted permanently.
-      if (isRemoved(item)) {
+      // Derived rows belong to the Service Record: clear the suspension
+      // marker instead of touching personnel_suspension.
+      if (!item.suspension_id && item.service_record_id) {
+        await clearDerivedSuspension(item.personnel_id, item.service_record_id);
+      } else if (isRemoved(item)) {
         await deleteSuspension(item.personnel_id, item.suspension_id);
       } else {
         await removeSuspension(
@@ -87,10 +92,13 @@ export default function Suspension({
         );
       }
       if (onDelete) await onDelete(item);
+      const isDerivedRow = !item.suspension_id && Boolean(item.service_record_id);
       showSuccess(
-        isRemoved(item)
-          ? "Suspension history record deleted."
-          : "Suspension removed from active records (kept in history).",
+        isDerivedRow
+          ? "Suspension entry removed from the service record."
+          : isRemoved(item)
+            ? "Suspension history record deleted."
+            : "Suspension removed from active records (kept in history).",
         { key: "suspension" },
       );
     } catch (err) {
@@ -190,18 +198,20 @@ export default function Suspension({
 
                   const status = statusFor(item);
 
-                  // Only rows owned by this module can be managed: derived
-                  // rows belong to the Service Record (no suspension_id).
-                  // Editing stops once the event has happened; a removed row
-                  // is history and can only be deleted permanently.
+                  // Derived rows (no suspension_id) belong to the Service
+                  // Record. They can be "claimed" into an owned suspension by
+                  // editing them here: saving creates a suspension record that
+                  // adopts the existing service-record row, so the band becomes
+                  // editable and the appointment row stays untouched. Lifted
+                  // rows stay read-only history.
                   const hasSuspensionId = Boolean(item.suspension_id);
+                  const isDerived = !hasSuspensionId && Boolean(item.service_record_id);
                   const canEdit =
                     !readOnly &&
-                    hasSuspensionId &&
                     Boolean(onEdit) &&
-                    !isRemoved(item) &&
-                    status !== SUSPENSION_STATUS.SERVED;
-                  const canDelete = !readOnly && hasSuspensionId;
+                    (hasSuspensionId || isDerived) &&
+                    status !== SUSPENSION_STATUS.LIFTED;
+                  const canDelete = !readOnly && (hasSuspensionId || isDerived);
 
                   const rowKey = item.suspension_id
                     ? `suspension-${item.suspension_id}`
@@ -255,19 +265,24 @@ export default function Suspension({
                       </td>
 
                       <td>
-                        {canDelete ? (
+                        {canEdit || canDelete ? (
                           <div className="suspension-history-actions">
                             {canEdit && (
                               <button
                                 type="button"
                                 className="suspension-history-edit-btn"
-                                onClick={() => onEdit(item)}
-                                title="Edit active suspension"
+                                onClick={async () => {
+                                  const verified = await requireAuth("edit this suspension record");
+                                  if (!verified) return;
+                                  onEdit(item);
+                                }}
+                                title="Edit suspension"
                                 aria-label={`Edit suspension record starting ${itemStartDate || "unknown date"}`}
                               >
                                 <Pencil size={14} />
                               </button>
                             )}
+                            {canDelete && (
                             <button
                               type="button"
                               className="suspension-history-delete-btn"
@@ -286,6 +301,7 @@ export default function Suspension({
                             >
                               <Trash2 size={15} />
                             </button>
+                            )}
                           </div>
                         ) : (
                           <span

@@ -64,6 +64,15 @@ export async function login({ email, password, rememberMe = false }) {
   // recorded by the server (POST /auth/login), which is the only side that
   // knows the session was created.
   setActor(data.user?.email || email.trim().toLowerCase());
+  // A fresh sign-in must not inherit the previous session's list/search
+  // filters, which are cached in sessionStorage for back-navigation.
+  try {
+    sessionStorage.removeItem("employees:listUrl");
+    sessionStorage.removeItem("positionHistory:listUrl");
+    sessionStorage.removeItem("hris_filter_cache_cleared");
+  } catch {
+    /* storage unavailable — filters simply won't be restored */
+  }
   return data.user;
 }
 
@@ -85,6 +94,15 @@ export async function logout() {
   setActor(null);
   // The server session is gone; a cached /me answer must never outlive it.
   meCache = { user: null, at: 0 };
+  // Drop the temporarily cached list/search filters too, so the next sign-in
+  // does not reopen the previous session's filtered view.
+  try {
+    sessionStorage.removeItem("employees:listUrl");
+    sessionStorage.removeItem("positionHistory:listUrl");
+    sessionStorage.removeItem("hris_filter_cache_cleared");
+  } catch {
+    /* storage unavailable */
+  }
   // Drop the cached account profile too, so a shared desktop never shows the
   // previous user's name/avatar after sign-out (audit #47).
   try { localStorage.removeItem("hris_account_profile"); } catch { /* ignore */ }
@@ -109,6 +127,11 @@ export async function getMe() {
   if (!response.ok) {
     if (response.status === 401) {
       try { localStorage.removeItem("hris_account_profile"); } catch { /* ignore */ }
+      try {
+        sessionStorage.removeItem("employees:listUrl");
+        sessionStorage.removeItem("positionHistory:listUrl");
+        sessionStorage.removeItem("hris_filter_cache_cleared");
+      } catch { /* ignore */ }
     }
     return null;
   }

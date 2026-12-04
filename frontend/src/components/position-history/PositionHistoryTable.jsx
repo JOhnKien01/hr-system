@@ -17,7 +17,7 @@ export default function PositionHistoryTable({
   onDelete,
   readOnly = false,
 }) {
-  const columnCount = readOnly ? 6 : 7;
+  const columnCount = readOnly ? 5 : 6;
 
   return (
     <div className="phd-table-scroll">
@@ -25,7 +25,6 @@ export default function PositionHistoryTable({
         <colgroup>
           <col className="phd-col-no" />
           <col className="phd-col-holder" />
-          <col className="phd-col-status" />
           <col className="phd-col-date" />
           <col className="phd-col-date" />
           <col className="phd-col-type" />
@@ -39,9 +38,6 @@ export default function PositionHistoryTable({
             </th>
             <th scope="col" rowSpan={2}>
               Position Holder
-            </th>
-            <th scope="col" rowSpan={2}>
-              Employment Status
             </th>
             <th scope="colgroup" colSpan={2} className="phd-period-head phd-period-group">
               Service Period
@@ -83,12 +79,13 @@ export default function PositionHistoryTable({
                     <span className="phd-holder-text">
                       <span className="phd-holder-name">{holder.fullName}</span>
                       <span className="phd-holder-source">{holder.source}</span>
+                    {holder.archived && (
+                      <span className="phd-archived-badge" title="This holder's employee record is archived (not in the active Plantilla employees list)">
+                        Archived
+                      </span>
+                    )}
                     </span>
                   </div>
-                </td>
-
-                <td>
-                  <span className="phd-emp-pill">{holder.employmentStatus}</span>
                 </td>
 
                 <td className="phd-date">
