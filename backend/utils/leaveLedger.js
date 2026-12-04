@@ -302,6 +302,19 @@ function buildLedgerView(rows, { year, currentPeriod: cutoffPeriod = currentPeri
         wlDays: row.wl_days === null || row.wl_days === undefined ? null : Number(row.wl_days),
         // Others is free text (a number, a remark or both), never a day count.
         othersDays: row.others_days ?? null,
+        // Covered period behind an automatically computed credit. NULL on every
+        // manual/legacy row, whose earned figure stays exactly as recorded.
+        periodStart: row.period_start || null,
+        periodEnd: row.period_end || null,
+        daysPresent:
+          row.days_present === null || row.days_present === undefined
+            ? null
+            : Number(row.days_present),
+        tableIIICredit:
+          row.table_iii_credit === null || row.table_iii_credit === undefined
+            ? null
+            : Number(row.table_iii_credit),
+        attendanceReference: row.attendance_reference || '',
         dateTaken: row.date_taken || null,
         correctsLedgerId: row.corrects_ledger_id || null,
         createdBy: row.created_by || '',
