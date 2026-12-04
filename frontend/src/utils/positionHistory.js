@@ -63,7 +63,7 @@ export function isManualHolder(holder) {
     holder?.canEdit === true ||
     holder?.manualHolderId != null ||
     holder?.source === "manual" ||
-    holder?.source === "Manual / Historical Record"
+    holder?.source === "Manually Recorded"
   );
 }
 

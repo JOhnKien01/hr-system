@@ -63,9 +63,8 @@ const OCCUPANTS_SQL = `
     )
   LEFT JOIN employment_statuses es ON es.employment_status_id = sr.employment_status_id
   WHERE p.deleted_at IS NULL
-    AND p.archived_at IS NULL
     AND p.trashed_at IS NULL
-  ORDER BY oe.plantilla_id, oe.official_employment_id
+  ORDER BY p.archived_at IS NULL DESC, oe.plantilla_id, oe.official_employment_id
 `;
 
 const SERVICE_RECORDS_SQL = `
@@ -412,7 +411,7 @@ function buildPositionHistory(
           salary: null,
           separationDate: null,
           separationCause: null,
-          archived: false,
+          archived: Boolean(occupant.archived_at || occupant.trashed_at),
           periods: [],
         }
       : null;
