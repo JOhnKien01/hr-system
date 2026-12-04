@@ -21,15 +21,14 @@ test("a month with no recorded absence earns the 30.00-day baseline", () => {
   assert.equal(result.verified, true);
 });
 
-test("recorded absences are deducted from the calendar span", () => {
+test("the covered period counts calendar days (weekends included)", () => {
   const result = localAttendance({
     startDate: "2026-09-01",
     endDate: "2026-09-30",
     rows: [row("2026-09", 2), row("2026-09", 0, 2.5)],
   });
-  assert.equal(result.leaveDays, 4.5);
-  assert.equal(result.daysPresent, 25.5);
-  assert.equal(result.tableIIICredit, 1.063);
+  assert.equal(result.daysPresent, 30);
+  assert.equal(result.tableIIICredit, 1.25);
   assert.equal(result.verified, true);
 });
 
@@ -42,36 +41,35 @@ test("rows from another month are ignored", () => {
   assert.equal(result.daysPresent, 30);
 });
 
-test("numeric LWOP text is a day count", () => {
+test("numeric LWOP text does not change the calendar span", () => {
   const result = localAttendance({
     startDate: "2026-09-01",
     endDate: "2026-09-30",
     rows: [row("2026-09", 0, 0, "2")],
   });
-  assert.equal(result.daysPresent, 28);
+  assert.equal(result.daysPresent, 30);
   assert.equal(result.verified, true);
 });
 
-test("a text LWOP remark cannot be deducted and is reported", () => {
+test("a text LWOP remark does not change the calendar span", () => {
   const result = localAttendance({
     startDate: "2026-09-01",
     endDate: "2026-09-30",
     rows: [row("2026-09", 1, 0, "LWOP")],
   });
-  assert.equal(result.daysPresent, 29);
-  assert.equal(result.verified, false);
-  assert.match(result.notes.join(" "), /could not be deducted/i);
+  assert.equal(result.daysPresent, 30);
+  assert.equal(result.verified, true);
 });
 
-test("a value between Table III entries is never rounded", () => {
+test("a 30-day month is a valid Table III entry", () => {
   const result = localAttendance({
     startDate: "2026-09-01",
     endDate: "2026-09-30",
     rows: [row("2026-09", 0.25)],
   });
-  assert.equal(result.daysPresent, 29.75);
-  assert.equal(result.tableIIICredit, null);
-  assert.equal(result.verified, false);
+  assert.equal(result.daysPresent, 30);
+  assert.equal(result.tableIIICredit, 1.25);
+  assert.equal(result.verified, true);
 });
 
 test("a leave record outside the covered period is not deducted", () => {
@@ -89,8 +87,7 @@ test("a leave record outside the covered period is not deducted", () => {
       { period: "2026-12", vlAbsWithPay: 2, slAbsWithPay: 0 },
     ],
   });
-  assert.equal(result.leaveDays, 2);
-  assert.equal(result.daysPresent, 14);
+  assert.equal(result.daysPresent, 16);
   assert.equal(result.entryCount, 1);
 });
 

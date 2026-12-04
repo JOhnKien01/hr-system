@@ -350,9 +350,10 @@ test("the summary shows only Start, End and Earned", () => {
   // The days present calculation is untouched - only its display is gone.
   assert.match(rangePicker, /getLeaveAttendance/);
   assert.match(rangePicker, /daysPresent: String\(/);
-  // Its read-only field is gone too, leaving the recalculate control behind.
+  // Its read-only field is gone too; the credit is now live, so there is no
+  // separate recalculate control.
   assert.doesNotMatch(rangePicker, /leave-range-days-present/);
-  assert.match(rangePicker, /className="leave-range-recalc"/);
+  assert.doesNotMatch(rangePicker, /leave-range-recalc/);
 });
 
 test("the covered-period credit is mirrored to the row's other leave line", () => {
@@ -421,9 +422,10 @@ test("days present is calculated from records, never typed in", () => {
   assert.match(rangePicker, /attendance\?\.key === requestKey/);
   assert.match(rangePicker, /onChangeRef\.current\?\.\(\{/);
   assert.match(rangePicker, /requestRef\.current !== request/);
-  // Read-only: no number input for days present, just the value and a refresh.
+  // Read-only: no number input for days present, and no manual refresh since
+  // the credit is live.
   assert.doesNotMatch(rangePicker, /type="number"/);
-  assert.match(rangePicker, /className="leave-range-recalc"/);
+  assert.doesNotMatch(rangePicker, /leave-range-recalc/);
   // A calculation that cannot be verified says so instead of assuming days.
   assert.match(rangePicker, /Calculating…/);
   assert.match(rangePicker, /Cannot yet be verified/);
@@ -433,7 +435,7 @@ test("days present is calculated from records, never typed in", () => {
   assert.match(table, /employeeId=\{employeeId\}/);
   assert.match(
     table,
-    /employeeId=\{employeeId\}\n\s+attendanceRows=\{records\}\n\s+startDate=\{draft\.startDate\}/
+    /employeeId=\{employeeId\}\r?\n\s+attendanceRows=\{records\}\r?\n\s+startDate=\{draft\.startDate\}/
   );
 });
 
