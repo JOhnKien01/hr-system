@@ -4,7 +4,8 @@
   "description": "Backend API for the HR Management System",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test \"tests/**/*.test.js\"",
+    "test:db": "ENV_FILE=.env.test node --test \"tests/**/*.test.js\"",
     "dev": "nodemon server.js",
     "start": "node server.js",
     "reset": "node scripts/resetData.js",
