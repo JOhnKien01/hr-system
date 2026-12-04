@@ -2495,6 +2495,20 @@ exports.appendServiceRecord = async (req, res) => {
       return res.status(400).json({ error: 'Step must be a whole number.' });
     }
 
+    // The step ladder tops out at Step 8 (matches the frontend's STEP_OPTIONS).
+    // Reject anything higher so the backend never stores an out-of-range step.
+    const MAX_STEP = 8;
+    if (requestedStep !== null && requestedStep > MAX_STEP) {
+      await connection.rollback();
+      log.warn('append_service_record_step_too_high', { employeeId: req.params.id, step: requestedStep });
+      return res.status(400).json({ error: `Step cannot exceed ${MAX_STEP}.` });
+    }
+    if (requestedStep !== null && requestedStep < 1) {
+      await connection.rollback();
+      log.warn('append_service_record_step_too_low', { employeeId: req.params.id, step: requestedStep });
+      return res.status(400).json({ error: 'Step must be at least 1.' });
+    }
+
     // Load the employee's service records (newest first) to pick a promotion
     // baseline: the open record is closed out, and any value the caller didn't
     // supply can carry over from it. An employee whose only record is a closed

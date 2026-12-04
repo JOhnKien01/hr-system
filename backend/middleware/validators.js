@@ -34,7 +34,7 @@ const EMAIL_MAX = 254;
 const ADDRESS_MAX = 255;
 const ELIGIBILITY_MAX = 150;
 const TIN_MAX = 12;
-const STEP_MAX = 127;
+const STEP_MAX = 8;
 
 // ── Rule helpers ─────────────────────────────────────────────────────────────
 
