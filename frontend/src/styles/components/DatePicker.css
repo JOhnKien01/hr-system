@@ -431,11 +431,11 @@
 }
 
 .date-picker-column > .date-picker-arrow:first-child {
-  padding-bottom: 5px;
+  padding-bottom: 8px;
 }
 
 .date-picker-column > .date-picker-arrow:last-child {
-  padding-top: 5px;
+  padding-top: 8px;
 }
 
 /* =========================================================
