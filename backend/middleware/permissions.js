@@ -35,8 +35,8 @@ function inferEmployeePermission(req) {
   if (path.includes('/leave')) module = 'leave';
   else if (path.includes('/contract')) module = 'contracts';
   else if (path.includes('/positions') || path.includes('/plantilla') || path.includes('/position-history') || path.includes('/organizational-units')) module = 'plantilla';
-  else if (path.includes('/reports') || path.includes('/dashboard')) module = 'reports';
-  else module = 'employees';
+  // 'reports' module was removed (no dedicated enforcement); dashboard/report
+  // endpoints fall through to the employees module.
 
   // Module-specific contract handling.
   if (module === 'contracts') {
@@ -134,7 +134,7 @@ function inferEmployeePermission(req) {
   // Default method mapping.
   let action = 'view';
   if (method === 'POST') {
-    action = (module === 'reports') ? 'view' : 'create';
+    action = 'create';
   } else if (method === 'PUT' || method === 'PATCH') {
     action = 'edit';
   } else if (method === 'DELETE') {
@@ -143,7 +143,6 @@ function inferEmployeePermission(req) {
     action = 'view';
   }
 
-  if (module === 'reports' && method === 'GET') action = 'view';
   return { module, action };
 }
 
@@ -167,30 +166,4 @@ async function enforceEmployeePermissions(req, res, next) {
   }
 }
 
-async function enforcePlantillaPermissions(req, res, next) {
-  if (!req.user) return next();
-  try {
-    const path = String(req.path || '').toLowerCase();
-    const method = String(req.method || 'GET').toUpperCase();
-    let action = 'view';
-    if (path.includes('manual-holders')) {
-      if (method === 'POST') action = 'manualHolderCreate';
-      else if (method === 'PUT' || method === 'PATCH') action = 'manualHolderEdit';
-      else if (method === 'DELETE') action = 'manualHolderDelete';
-      else action = 'positionHistoryView';
-    } else if (method === 'POST') action = 'create';
-    else if (method === 'PUT' || method === 'PATCH') action = 'edit';
-    else if (method === 'DELETE') action = 'delete';
-    else action = 'view';
-    const effective = await loadEffectivePermissions(req.user);
-    if (!effective || !hasPermission(effective, 'plantilla', action)) {
-      return res.status(403).json({ error: 'You do not have permission to perform this action.' });
-    }
-    req.permissions = effective;
-    return next();
-  } catch (err) {
-    return next(err);
-  }
-}
-
-module.exports = { requirePermission, loadEffectivePermissions, enforceEmployeePermissions, enforcePlantillaPermissions };
+module.exports = { requirePermission, loadEffectivePermissions, enforceEmployeePermissions };

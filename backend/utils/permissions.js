@@ -4,18 +4,18 @@ const MODULES = {
     description: 'Manage plantilla employee records and personal information.',
     actions: [
       'view', 'create', 'edit', 'delete', 'archive', 'restore',
-      'promote', 'stepIncrement', 'createSuspension', 'updateSuspension', 'removeSuspension', 'deleteSuspension', 'updateEmploymentStatus',
+      'promote', 'stepIncrement', 'createSuspension', 'updateSuspension', 'removeSuspension', 'deleteSuspension',
       'serviceRecordsView', 'serviceRecordsAdd', 'serviceRecordsEdit', 'serviceRecordsVoid', 'serviceRecordsSeparation',
       'leaveLedgerView', 'leaveLedgerAdd', 'leaveLedgerEdit', 'leaveLedgerDelete',
-      'suspensionsView', 'suspensionsAdd', 'suspensionsEdit', 'suspensionsDelete',
+      'suspensionsView',
       'certificatesView', 'certificatesCreate', 'certificatesDelete',
     ],
     pages: [
       { label: 'Employee Records', actions: ['view', 'create', 'edit', 'delete', 'archive', 'restore'] },
-      { label: 'Personnel Actions', actions: ['promote', 'stepIncrement', 'createSuspension', 'updateSuspension', 'removeSuspension', 'deleteSuspension', 'updateEmploymentStatus'] },
+      { label: 'Personnel Actions', actions: ['promote', 'stepIncrement', 'createSuspension', 'updateSuspension', 'removeSuspension', 'deleteSuspension'] },
       { label: 'Service Records', actions: ['serviceRecordsView', 'serviceRecordsAdd', 'serviceRecordsEdit', 'serviceRecordsVoid', 'serviceRecordsSeparation'] },
       { label: 'Leave Ledger', actions: ['leaveLedgerView', 'leaveLedgerAdd', 'leaveLedgerEdit', 'leaveLedgerDelete'] },
-      { label: 'Suspension History', actions: ['suspensionsView', 'suspensionsAdd', 'suspensionsEdit', 'suspensionsDelete'] },
+      { label: 'Suspension History', actions: ['suspensionsView'] },
       { label: 'Certificates', actions: ['certificatesView', 'certificatesCreate', 'certificatesDelete'] },
     ],
   },
@@ -24,13 +24,13 @@ const MODULES = {
     description: 'Manage contract of service and job order records.',
     actions: [
       'view', 'create', 'edit', 'delete', 'archive', 'restore',
-      'contractDecision', 'renewContract', 'endContract', 'contractHistoryView',
+      'contractDecision', 'contractHistoryView',
       'contractServiceRecordsView', 'contractServiceRecordsEdit', 'contractServiceRecordsDelete',
       'certificatesView', 'certificatesCreate', 'certificatesDelete',
     ],
     pages: [
       { label: 'Personnel Records', actions: ['view', 'create', 'edit', 'delete', 'archive', 'restore'] },
-      { label: 'Contract Management', actions: ['contractDecision', 'renewContract', 'endContract', 'contractHistoryView'] },
+      { label: 'Contract Management', actions: ['contractDecision', 'contractHistoryView'] },
       { label: 'Contract Service Records', actions: ['contractServiceRecordsView', 'contractServiceRecordsEdit', 'contractServiceRecordsDelete'] },
       { label: 'Certificates', actions: ['certificatesView', 'certificatesCreate', 'certificatesDelete'] },
     ],
@@ -55,21 +55,11 @@ const MODULES = {
       { label: 'Position History', actions: ['positionHistoryView', 'manualHolderCreate', 'manualHolderEdit', 'manualHolderDelete'] },
     ],
   },
-  reports: {
-    label: 'Reports',
-    description: 'Access system reports and generated records.',
-    actions: ['view'],
-    pages: [
-      { label: 'Reports', actions: ['view'] },
-    ],
-  },
   system: {
     label: 'System Records',
-    description: 'Access archived records, trash bin, and audit history.',
-    actions: ['archiveView', 'archiveRestore', 'trashView', 'trashPurge', 'historyView', 'historyPurge'],
+    description: 'Access audit history and history cleanup.',
+    actions: ['historyView', 'historyPurge'],
     pages: [
-      { label: 'Archives', actions: ['archiveView', 'archiveRestore'] },
-      { label: 'Trash Bin', actions: ['trashView', 'trashPurge'] },
       { label: 'History / Audit Logs', actions: ['historyView', 'historyPurge'] },
     ],
   },
@@ -94,8 +84,8 @@ const ROLES = {
 
 // Role -> module -> access level.
 const ROLE_LEVELS = {
-  admin: { employees: 'full', contracts: 'full', leave: 'full', plantilla: 'full', reports: 'full', system: 'full', settings: 'full' },
-  user: { employees: 'full', contracts: 'full', leave: 'full', plantilla: 'full', reports: 'full', system: 'full', settings: 'full' },
+  admin: { employees: 'full', contracts: 'full', leave: 'full', plantilla: 'full', system: 'full', settings: 'full' },
+  user: { employees: 'full', contracts: 'full', leave: 'full', plantilla: 'full', system: 'full', settings: 'full' },
 };
 
 function levelActions(module, level) {
@@ -130,7 +120,7 @@ function accessLevelFromPermissions(module, perms) {
 }
 
 function defaultPermissions(role) {
-  const levels = ROLE_LEVELS[role] || ROLE_LEVELS.staff;
+  const levels = ROLE_LEVELS[role] || ROLE_LEVELS.user || {};
   const result = {};
   for (const module of Object.keys(MODULES)) {
     result[module] = levelActions(module, levels[module] || 'viewer');

@@ -148,6 +148,49 @@ async function destroyUserSessions(userId, { exceptSessionId = null } = {}) {
   return doomed.length;
 }
 
+// Reports whether the account currently has at least one non-expired session row.
+// Used to enforce single concurrent session: a new login is blocked while an
+// active session exists (unless the caller explicitly takes over).
+async function hasActiveSession(userId) {
+  const id = Number(userId);
+  if (!Number.isSafeInteger(id) || id <= 0) return false;
+  const [rows] = await pool.query(
+    `SELECT session_id, data FROM ${STORE_TABLE} WHERE expires > NOW()`,
+  );
+  for (const row of rows) {
+    let parsed;
+    try { parsed = JSON.parse(row.data); } catch { continue; }
+    if (parsed?.passport?.user === undefined) continue;
+    if (String(parsed.passport.user) === String(id)) return true;
+  }
+  return false;
+}
+
+async function setUserCurrentSession(userId, sessionId) {
+  const id = Number(userId);
+  if (!Number.isSafeInteger(id) || id <= 0) return;
+  await pool.execute(
+    'UPDATE users SET current_session_id = ? WHERE id = ?',
+    [sessionId || null, id],
+  );
+}
+
+async function clearUserCurrentSession(userId, sessionId = null) {
+  const id = Number(userId);
+  if (!Number.isSafeInteger(id) || id <= 0) return;
+  if (sessionId) {
+    await pool.execute(
+      'UPDATE users SET current_session_id = NULL WHERE id = ? AND current_session_id = ?',
+      [id, sessionId],
+    );
+  } else {
+    await pool.execute('UPDATE users SET current_session_id = NULL WHERE id = ?', [id]);
+  }
+}
+
 module.exports = MySqlSessionStore;
 module.exports.STORE_TABLE = STORE_TABLE;
 module.exports.destroyUserSessions = destroyUserSessions;
+module.exports.hasActiveSession = hasActiveSession;
+module.exports.setUserCurrentSession = setUserCurrentSession;
+module.exports.clearUserCurrentSession = clearUserCurrentSession;

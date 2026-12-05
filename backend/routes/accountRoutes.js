@@ -27,7 +27,7 @@ const { createLogger } = require('../utils/logger');
 const { logSystemEvent } = require('../utils/auditLogger');
 const { lanHost, refreshLanAddress } = require('../utils/appUrl');
 const { sendEmailChangeVerification, sendPasswordChangeOtp } = require('../utils/mailer');
-const { destroyUserSessions } = require('../utils/sessionStore');
+const { destroyUserSessions, setUserCurrentSession } = require('../utils/sessionStore');
 const { resolveEffectivePicture } = require('../utils/avatar');
 const { resolveAuditActor } = require('../utils/auditActor');
 const {
@@ -433,6 +433,7 @@ router.post('/change-password', requireSession, changePasswordLimiter, async (re
     // The caller's own browser stays signed in; every other device must sign
     // in again (otherwise a stolen session survives the password change).
     const revoked = await destroyUserSessions(req.user.id, { exceptSessionId: req.sessionID });
+    await setUserCurrentSession(req.user.id, req.sessionID);
 
     log.info('password_changed', { id: req.user.id, otpVerified: true, sessionsRevoked: revoked });
     await logSystemEvent({

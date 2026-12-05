@@ -25,7 +25,22 @@ At the start of every task, read this file plus the specific guide for the area 
 ## Installed global skills
 
 The following global agent skills are installed and available automatically (do not reinstall per project):
-`web-design-guidelines`, `webapp-testing`, `documentation-and-adrs`, `deployment-pipeline-design`. Use them when relevant to the task.
+`web-design-guidelines`, `webapp-testing`, `documentation-and-adrs`, `deployment-pipeline-design`, `design-taste-frontend`, `find-skills`, `mysql`, `playwright-best-practices`, `tdd`, `testing-best-practices`. Use them when relevant to the task.
+
+## Automatic Skill Selection (MANDATORY)
+
+Before acting on any task, skills are not optional — they are required whenever a task matches one:
+
+1. Review the available skills and their descriptions.
+2. Determine which skills are required or clearly applicable to the user's request (e.g. MySQL work → `mysql`, UI review → `web-design-guidelines`/`design-taste-frontend`, testing → `webapp-testing`/`playwright-best-practices`/`testing-best-practices`/`tdd`, docs/ADRs → `documentation-and-adrs`, CI/CD → `deployment-pipeline-design`, skill discovery → `find-skills`).
+3. **Always invoke every required/applicable skill using the native skill tool before planning or implementing.** Do not skip a skill just because the task seems small or familiar.
+4. Read and follow the skill's complete instructions before planning or implementing.
+5. If multiple skills apply, load all of them.
+6. Do not require the user to manually invoke `/skill:<name>` when a task clearly matches an installed skill — invoke it yourself.
+7. Do not load unrelated skills just because they are available.
+8. If no skill applies, proceed normally.
+
+Skill selection and invocation must happen before performing the requested work. Treat a missed required skill as a process failure, not a shortcut.
 
 ## General conduct
 

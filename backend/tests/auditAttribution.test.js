@@ -41,6 +41,7 @@ const account = {
   name: 'Maria Santos',
   password_hash: bcrypt.hashSync(PASSWORD, 4),
   status: 'active',
+  role: 'user',
   email_verified: 1,
 };
 

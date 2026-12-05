@@ -58,6 +58,7 @@ export default function EmployeeLogin() {
   const [googleChecked, setGoogleChecked] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleStatus, setGoogleStatus] = useState(null);
+  const [sessionConflict, setSessionConflict] = useState(false);
 
   const googleUnavailable = googleChecked && !googleEnabled;
 
@@ -90,6 +91,7 @@ export default function EmployeeLogin() {
       account_disabled: { tone: TONE.error, title: "Account unavailable", message: "This account has been deactivated. Contact an administrator." },
       email_unverified: { tone: TONE.error, title: "Google email not verified", message: "Your Google account email must be verified before it can be used to sign in or create an account." },
       already_linked: { tone: TONE.error, title: "Google account already linked", message: "That Google account is already linked to another application account." },
+      already_logged_in: { tone: TONE.warning, title: "Already signed in elsewhere", message: "This account is currently signed in on another device. Sign out there first, or use “Take over” to end that session and sign in here." },
       not_configured: { tone: TONE.error, title: "Google sign-in unavailable", message: "Google sign-in is not configured on the server yet. Sign in with your email and password instead, or set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URIS in backend/.env.local and restart the backend." },
       invalid_state: { tone: TONE.error, title: "Google sign-in failed", message: "The sign-in request was invalid or expired. Please try again." },
       invalid_redirect: { tone: TONE.error, title: "Google sign-in failed", message: "The Google sign-in callback is not allowed by the server configuration." },
@@ -129,7 +131,7 @@ export default function EmployeeLogin() {
     }
   }, [backendDown]);
 
-  const handleLogin = async () => {
+  const handleLogin = async (force = false) => {
     // Ref closes the gap before React commits `busy` (Enter can fire twice).
     if (loginInFlight.current || busy || cooldownActive) return;
 
@@ -157,7 +159,7 @@ export default function EmployeeLogin() {
     loginInFlight.current = true;
     setBusy(true);
     try {
-      await login({ email, password, rememberMe });
+      await login({ email, password, rememberMe, force });
 
       // The session cookie IS the login state. If the API is reached from
       // another origin (the page is on a different host than the API), the
@@ -173,6 +175,7 @@ export default function EmployeeLogin() {
         return;
       }
 
+      setSessionConflict(false);
       navigate(account.role === "admin" ? "/admin" : "/dashboard");
     } catch (err) {
       if (err.code === "EMAIL_NOT_VERIFIED") {
@@ -188,6 +191,10 @@ export default function EmployeeLogin() {
         setStatus({ tone: TONE.error, title: "Account unavailable", message: err.message });
         setCooldownUntil(Date.now() + 5 * 1000);
         setNow(Date.now());
+      } else if (err.status === 409 && err.code === 'ALREADY_LOGGED_IN') {
+        setSessionConflict(true);
+        setStatus({ tone: TONE.warning, title: 'Already signed in elsewhere', message: err.message });
+        setCooldownUntil(0);
       } else if (err.status === 401) {
         // Wrong credentials: one animated field error, no popup or toast.
         setPasswordFailure({ message: err.message });
@@ -283,7 +290,7 @@ export default function EmployeeLogin() {
               title={status.title}
               message={status.message}
               email={status.email}
-              onDismiss={() => setStatus(null)}
+              onDismiss={() => { setStatus(null); setSessionConflict(false); }}
               actions={[
                 ...(status.tone === TONE.success
                   ? [{ label: "Continue to Sign In", onClick: () => setStatus(null) }]
@@ -307,6 +314,15 @@ export default function EmployeeLogin() {
                               onClick: handleResend,
                               disabled: busy,
                               variant: "secondary",
+                            },
+                          ]
+                        : []),
+                      ...(sessionConflict
+                        ? [
+                            {
+                              label: busy ? "Taking over..." : "Take over this account",
+                              onClick: () => handleLogin(true),
+                              disabled: busy,
                             },
                           ]
                         : []),
@@ -482,7 +498,7 @@ export default function EmployeeLogin() {
               setGoogleStatus(null);
               setGoogleBusy(true);
               try {
-                await startGoogleAuth({ mode: "login" });
+                await startGoogleAuth({ mode: "login", force: sessionConflict });
                 // In Electron the auth window handles completion and reloads main window.
                 if (typeof window !== "undefined" && window.desktopAPI?.isElectron) {
                   setGoogleBusy(false);

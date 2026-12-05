@@ -26,6 +26,7 @@ export default function ServiceRecord({
   // Archived/trashed profiles show the stored ledger without write actions.
   readOnly = false,
   suspensionRestricted = false,
+  suspensionStart = null,
   openAdd = false,
   onAddOpened,
 }) {
@@ -257,6 +258,7 @@ export default function ServiceRecord({
               onGoToSuspensions={onGoToSuspensions}
               readOnly={readOnly}
               suspensionRestricted={suspensionRestricted}
+              suspensionStart={suspensionStart}
             />
           )}
         </div>

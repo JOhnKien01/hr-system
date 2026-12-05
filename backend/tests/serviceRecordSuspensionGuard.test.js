@@ -109,7 +109,9 @@ async function test(name, fn) {
       activeSuspensionId = row.insertId;
       const before = await countRecords();
 
-      const previous = await call(addPreviousServiceRecord, personnelId, previousBody());
+      const previous = await call(addPreviousServiceRecord, personnelId, {
+        records: [{ dateFrom: today.yesterday, dateTo: today.tomorrow, designation: 'Historical Clerk', station: 'Main Office' }],
+      });
       assert.strictEqual(previous.statusCode, 409, `got ${previous.statusCode}: ${JSON.stringify(previous.body)}`);
       assert.match(previous.body.error, /under suspension/i);
       assert.strictEqual(await countRecords(), before, 'no historical Service Record was written');

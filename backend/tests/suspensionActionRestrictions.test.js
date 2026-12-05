@@ -179,7 +179,7 @@ test('active suspension blocks promotion and step writes', async () => {
   assert.deepEqual(writes, []);
 });
 
-test('active suspension blocks personal information updates', async () => {
+test('active suspension allows personal information updates', async () => {
   writes.length = 0;
   const res = mockRes();
 
@@ -188,18 +188,17 @@ test('active suspension blocks personal information updates', async () => {
     body: {},
   }, res);
 
-  assert.equal(res.statusCode, 409);
-  assert.match(res.body.error, /under suspension/i);
-  assert.deepEqual(writes, []);
+  // Personal/contact/profile (dateless) writes are not blocked by suspension.
+  assert.notEqual(res.statusCode, 409);
 });
 
-test('active suspension blocks historical service-record additions', async () => {
+test('active suspension blocks historical service-record additions that overlap the window', async () => {
   writes.length = 0;
   const res = mockRes();
 
   await employeeController.addPreviousServiceRecord({
     params: { id: '7' },
-    body: { records: [] },
+    body: { records: [{ dateFrom: '2000-01-01', dateTo: null }] },
   }, res);
 
   assert.equal(res.statusCode, 409);
