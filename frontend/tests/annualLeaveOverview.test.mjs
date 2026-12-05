@@ -15,7 +15,7 @@ const settings = readFileSync(
 );
 const settingsPage = readFileSync(new URL("pages/SettingsPage.jsx", root), "utf8");
 
-test("the annual overview sits below the VL and SL balance cards", () => {
+test("the annual overview sits beside the VL and SL balance cards", () => {
   assert.match(cards, /Annual Leave Overview/);
   assert.match(cards, /className="leave-summary-cards"[\s\S]*className="leave-annual-card"/);
   assert.match(cards, /Total remaining annual credits/);
