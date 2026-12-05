@@ -297,6 +297,8 @@ function buildLedgerView(rows, { year, currentPeriod: cutoffPeriod = currentPeri
         reference: row.reference_number || '',
         // Informational leave-type day counts; never used for balances.
         vlFlDays: row.vl_fl_days === null || row.vl_fl_days === undefined ? null : Number(row.vl_fl_days),
+        vlDays: row.vl_days === null || row.vl_days === undefined ? null : Number(row.vl_days),
+        utDays: row.ut_days === null || row.ut_days === undefined ? null : Number(row.ut_days),
         slDays: row.sl_days === null || row.sl_days === undefined ? null : Number(row.sl_days),
         splDays: row.spl_days === null || row.spl_days === undefined ? null : Number(row.spl_days),
         wlDays: row.wl_days === null || row.wl_days === undefined ? null : Number(row.wl_days),

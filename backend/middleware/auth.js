@@ -6,7 +6,7 @@ const { rateLimit } = require('express-rate-limit');
 const { pool } = require('../config/db');
 const { createLogger } = require('../utils/logger');
 const { sendVerificationPin, sendResetEmail } = require('../utils/mailer');
-const { destroyUserSessions } = require('../utils/sessionStore');
+const { destroyUserSessions, hasActiveSession, setUserCurrentSession, clearUserCurrentSession } = require('../utils/sessionStore');
 const { logSystemEvent } = require('../utils/auditLogger');
 const { resolveAuditActor } = require('../utils/auditActor');
 const { withResolvedAvatarFields, normalizePictureUrl, resolveEffectivePicture } = require('../utils/avatar');
@@ -843,8 +843,18 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       });
     }
 
+    const forceTakeover = req.body?.force === true;
+    if (await hasActiveSession(user.id) && !forceTakeover) {
+      return res.status(409).json({
+        error: 'This account is already signed in on another device. Sign out there first, or sign in again with "Take over" to end that session.',
+        code: 'ALREADY_LOGGED_IN',
+      });
+    }
+
     await pool.execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [user.id]);
+    await destroyUserSessions(user.id);
     await establishSession(req, res, user);
+    await setUserCurrentSession(user.id, req.sessionID);
 
     // Remember me decides the cookie LIFETIME only (never what the session
     // can access): unchecked -> browser-session cookie (no Expires, gone
@@ -891,10 +901,13 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 
 router.post('/logout', (req, res) => {
   const wasLoggedIn = Boolean(req.user);
+  const userId = req.user?.id;
+  const sessionId = req.sessionID;
   req.logout(() => {
     req.session.destroy(() => {
+      if (userId) clearUserCurrentSession(userId, sessionId).catch(() => {});
       res.clearCookie('connect.sid');
-      log.info('logout', { wasLoggedIn, id: req.user?.id ?? null });
+      log.info('logout', { wasLoggedIn, id: userId ?? null });
       return res.json({ message: 'Signed out.' });
     });
   });
@@ -997,6 +1010,7 @@ router.post('/reset-password', async (req, res, next) => {
     // The reset proves mailbox ownership, not control of any existing session:
     // every session of the account is revoked, including one in this browser.
     const revoked = await destroyUserSessions(rows[0].id);
+    await clearUserCurrentSession(rows[0].id);
     log.info('password_reset', { id: rows[0].id, sessionsRevoked: revoked });
     return res.json({ message: 'Password updated. You can sign in with the new password now.' });
   } catch (err) {
@@ -1034,6 +1048,7 @@ router.get('/google', googleAuthLimiter, async (req, res) => {
   const redirectUri = String(req.query.redirect_uri || '').trim();
   const mode = String(req.query.mode || 'login').trim().toLowerCase();
   const returnTo = String(req.query.return_to || '').trim();
+  const force = String(req.query.force || '').trim() === '1' || String(req.query.force || '').trim().toLowerCase() === 'true';
 
   if (!configured) {
     return res.status(503).json({ error: 'Google sign-in is not configured.' });
@@ -1055,6 +1070,7 @@ router.get('/google', googleAuthLimiter, async (req, res) => {
     redirectUri,
     userId: mode === 'link' ? req.user.id : null,
     returnTo: returnTo.startsWith('/') ? returnTo : '',
+    force,
   });
   if (!req.session.googleOAuth || typeof req.session.googleOAuth !== 'object') {
     req.session.googleOAuth = {};
@@ -1223,8 +1239,15 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
 
     if (!user || user.status !== 'active') return redirectFail('account_disabled');
 
+    const googleForceTakeover = saved?.force === true;
+    if (await hasActiveSession(user.id) && !googleForceTakeover) {
+      return redirectFail('already_logged_in');
+    }
+
     await pool.execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [user.id]);
+    await destroyUserSessions(user.id);
     await establishSession(req, res, user);
+    await setUserCurrentSession(user.id, req.sessionID);
     await logSystemEvent({
       action: 'user logged in',
       description: 'Signed in with Google from this device.',

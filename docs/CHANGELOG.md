@@ -6,6 +6,7 @@
      ENTRY ANCHOR — the only place in this file where entries are added.
      Write your new entry on the line directly below this comment block.
 
+
      DO NOT: add an entry anywhere else, sort older entries, renumber
      dates, or rewrite/shorten an entry you did not write.
 
@@ -13,11 +14,69 @@
      Every branch inserts at the same line, so when two branches are merged
      git reports exactly one conflict, here. Resolve it by keeping BOTH
      entry blocks: newest date first, oldest last, one blank line between
-     blocks, nothing else changed. Never delete or merge away your
-     co-worker's entry to make the merge go away — losing an entry is the
-     only unacceptable outcome. Because nobody edits the middle of this
-     file, other files merge cleanly and the conflict stays predictable.
+     blocks, nothing else changed.      Never delete or merge away your co-worker's entry to make the merge go away — losing an entry is the only unacceptable outcome. Because nobody edits the middle of this file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
+
+### 2026-12-05 — Single concurrent session per account
+- Added `current_session_id` column to `users` (`migrate_user_current_session.js`, applied to `hris` and `hris_test`) and session-tracking helpers in `backend/utils/sessionStore.js` (`hasActiveSession`, `setUserCurrentSession`, `clearUserCurrentSession`).
+- `/api/auth/login` now blocks a second login while an active session exists (HTTP 409 `ALREADY_LOGGED_IN`), unless the request sends `force: true`, which revokes the other session and takes over. Same rule applies to the Google OAuth callback (redirects with `?google=already_logged_in` unless `force=1`). Logout, password reset, password change, and admin user deletion/status changes keep `current_session_id` in sync and revoke sessions as before.
+- Frontend `LoginPage` shows an “Already signed in elsewhere” notice with a “Take over this account” action; `authApi.login`/`startGoogleAuth` accept a `force` flag.
+- `rememberMeSession.test.js` updated to pass `force` for the intentional second login.
+- **Behavior change:** an account can no longer be used from two devices at once; the in-progress session on the other device is protected unless explicitly taken over.
+
+### 2026-12-05 — Convert heuristic permission inference to explicit per-route guards
+- `backend/routes/employeeRoutes.js` and `backend/routes/positionHistoryRoutes.js` no longer mount `enforceEmployeePermissions`/`enforcePlantillaPermissions` router-wide. Each route now declares its guard explicitly via `requirePermission(module, action)`, matching the permission the heuristic previously inferred (including body-dependent service-record POST, which still uses `enforceEmployeePermissions` mounted on that single route).
+- `enforcePlantillaPermissions` removed from `backend/middleware/permissions.js`; `enforceEmployeePermissions` retained for the dynamic service-record case. `reports` leftover removed from `ROLE_LEVELS`.
+- `permissionCoverage.test.js` strengthened: asserts no router-wide heuristic mount and that every route in the two converted routers carries a permission guard.
+- `leaveLedgerDelete.test.js` route assertion updated to include the new guard.
+- **Behavior changes:** none — effective access identical; enforcement is now declarative/auditable instead of path/method pattern-matched.
+
+### 2026-12-05 — Permission coverage cleanup (remove dead toggles)
+- Removed permission actions that were declared in `MODULES` and shown in `UserPermissionsDrawer` but never enforced anywhere on the backend: `employees.updateEmploymentStatus`; `employees.suspensionsAdd/Edit/Delete` (mutations already gated by `createSuspension`/`updateSuspension`/`deleteSuspension`); `contracts.renewContract`/`endContract` (folded into `contractDecision`); `system.archiveView/Restore`, `trashView/Purge` (archive/trash are gated by `employees.*`); and the entire `reports` module (dashboard stats gated by `employees.view`).
+- `UserPermissionsDrawer` ACTION_LABELS cleaned up to match; the panel no longer offers toggles that do nothing.
+- `activityLogRoutes`: `POST /activity-logs/preview` now requires `system.historyView` (was session-only).
+- Added `backend/tests/permissionCoverage.test.js`: fails if any declared action is unused in backend source, or if a route file lacks `requireSession`. Guards against future dead toggles.
+- **DB/behavior changes:** none — effective access unchanged; only lying UI toggles removed.
+
+### 2026-12-05 — Harden permission defaults against missing/unknown roles
+- `defaultPermissions(role)` in `backend/utils/permissions.js` now falls back to the `user` role levels (full access) instead of the nonexistent `staff` entry, which previously crashed (`Cannot read properties of undefined`) when a user record had no/unknown role. `mergePermissions`/`loadEffectivePermissions` are now safe for roleless accounts.
+- `backend/tests/auditAttribution.test.js` account fixture gained `role: 'user'`.
+- `backend/tests/helpers/fakePasscodeDb.js` now returns an empty override set for `user_permissions` SELECTs, so permission-gated routes (e.g. history purge) resolve to role defaults under test.
+- **DB changes:** none.
+
+### 2026-12-05 — User permissions stored as sparse overrides
+- `PUT /admin/users/:id/permissions` now persists only rows whose `allowed` value differs from the role default (`backend/routes/adminRoutes.js`), instead of writing all ~80 module/action rows per user. Effective permissions are unchanged (defaults still applied by `mergePermissions`); the table now holds genuine restrictions/grants only.
+- Added `backend/migrations/migrate_user_permissions_sparse.js` to purge redundant default-matching rows (allowed=1, since both roles default to full access). Run on `hris` (78 rows removed) and verified on `hris_test` (0 rows).
+- Updated `docs/DATABASE_GUIDE.md` (user_permissions now described as sparse overrides).
+- **DB changes:** data cleanup only (no schema change); effective permissions unchanged.
+
+### 2026-12-05 — HR maintenance execution log retention + stale-run reconciliation
+- Added `backend/utils/hrMaintenanceCleanupJob.js`: a daily scheduler that (a) marks `hr_maintenance_executions` rows stuck in `running` for more than 2 hours as `failed` (stale/interrupted runs no longer accumulate), and (b) prunes execution rows older than 90 days (details cascade via FK). Retention window and interval are env-configurable (`HR_MAINTENANCE_RETENTION_DAYS`, `HR_MAINTENANCE_CLEANUP_INTERVAL_MS`, `HR_MAINTENANCE_STALE_RUNNING_HOURS`).
+- Wired the scheduler into `backend/server.js` (runs once on startup, then daily).
+- No schema/DB changes; no business records affected (telemetry only). Manual passcode-gated purge of maintenance runs is left as an optional follow-up.
+
+### 2026-12-05 — Suspension guard finalized: dateless/personal writes allowed; previous records granular
+- Finalized the suspension restriction guard per policy: suspension now only blocks dated personnel writes inside the window; dateless/profile/personal/contact writes are always allowed.
+- Backend `updateEmployee`/`updateContractEmployee` no longer call `rejectActiveSuspension`; personal and contact boxes in `EmployeeProfile.jsx` de-gated (save + edit).
+- `addPreviousServiceRecord` now blocks only records whose date range overlaps the suspension window; records outside remain insertable.
+- `updateServiceRecord` also blocks when the corrected end date falls inside the window.
+- Leave ledger delete remains all-or-nothing; service-record add (new appointment) remains fully blocked.
+- **DB changes:** none.
+
+### 2026-12-05 — Suspension restrictions made granular (service records, leave ledger)
+- Active suspension no longer freezes every write. `suspensionGuard` gained `getActiveSuspension`, `isDateInSuspension` and `isRangeInSuspension` so callers can test a specific record/period against the suspension window.
+- Service records: `appendServiceRecord` (add) stays blocked while suspended; `updateServiceRecord`/`voidServiceRecord` now allow correcting records dated before the suspension start and block records on/after it (missing record under suspension is treated as blocked).
+- Leave ledger: create/update are blocked only when an entry's period overlaps the suspension window; delete stays blocked while any suspension is active. Empty/invalid attempts during suspension are reported as suspension-restricted (409) rather than validation errors.
+- Frontend: `ServiceRecordTable` and `LeaveLedgerTable` now enable Edit on rows dated before the suspension (and on leave entries outside the window) while keeping Add disabled; suspension start/end are forwarded from `EmployeeProfile`.
+- Tests updated to the granular expectations (`suspensionSectionRestrictions`, `leaveInlineEdit`).
+- **DB changes:** none.
+
+### 2026-12-05 — Leave ledger VL/UT day persistence (leave)
+- `employee_leave_ledger` gained two informational PARTICULARS day columns, `vl_days` and `ut_days` (DECIMAL(10,3) NULL), via `migrate_leave_ledger_vl_ut_days.js`; the frontend already sent `vlDays`/`utDays` but they were dropped, so Leave Record Details always showed "—".
+- `leaveController.js`: `PARTICULARS_DAYS` now includes `vlDays`/`utDays`; `ledgerSelect`, the create INSERT, both edit UPDATEs and the audit old/new values carry them; `buildLedgerView` maps `vlDays`/`utDays`.
+- Removed unused frontend API wrappers `getLeaveLedgerSummary` and `createEmployeeLeaveAccrual` from `frontend/src/api/leaveApi.js`.
+- Rebalanced the ledger column widths (particulars 3% ×6 + 4% Others, actions 5%) to sum to 100; updated `tests/leaveInlineEditTarget.test.mjs` accordingly.
+- **DB changes:** new columns `vl_days`, `ut_days` on `employee_leave_ledger` (additive, idempotent migration).
 
 ### 2026-12-04 — Roles & Permissions (auth) — fix
 - `sanitizeUser` now passes through the computed `permissions` field, so `/auth/me` and `/login` actually deliver effective permissions to the frontend (previously dropped, so per-user permission gating never took effect).

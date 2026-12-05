@@ -79,6 +79,8 @@ function makeFakePasscodeDb(initial = {}) {
 
     if (sql.includes('SELECT security_passcode_hash')) return [[{ ...row }]];
     if (sql.includes('SELECT email FROM users')) return [[{ email: row.email }]];
+    // No permission overrides for the stubbed user — role defaults apply.
+    if (sql.includes('FROM user_permissions')) return [[]];
     return [{ affectedRows: 1 }];
   }
 

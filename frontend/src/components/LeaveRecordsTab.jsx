@@ -23,9 +23,12 @@ export default function LeaveRecordsTab({
   employeeId,
   readOnly = false,
   suspensionRestricted = false,
+  suspensionStart = null,
+  suspensionEnd = null,
 }) {
   const canLeaveLedger = usePermission("employees", "leaveLedgerAdd");
-  const writeRestricted = readOnly || suspensionRestricted || !canLeaveLedger;
+  const addRestricted = readOnly || !canLeaveLedger;
+  const deleteRestricted = readOnly || suspensionRestricted;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -108,7 +111,7 @@ export default function LeaveRecordsTab({
   // Called by the table after the inline row passes its own validation; the
   // server remains the authority on amounts, period and balances.
   const handleCreate = async (payload) => {
-    if (writeRestricted) return;
+    if (addRestricted) return;
     await createLeaveLedgerEntry(employeeId, payload);
     showSuccess("Leave ledger entry saved.");
     reload();
@@ -117,7 +120,7 @@ export default function LeaveRecordsTab({
   // A grouped entry saves its VL and SL lines in turn: the backend edits one
   // line per request, but the user sees a single Save.
   const handleSaveEdit = async (recordId, payload) => {
-    if (writeRestricted) return;
+    if (readOnly) return;
     const payloads = Array.isArray(payload) ? payload : [payload];
     for (const line of payloads) {
       await editLeaveLedgerEntry(employeeId, recordId, line);
@@ -127,7 +130,7 @@ export default function LeaveRecordsTab({
   };
 
   const handleDeleteEntry = async (recordId, payload) => {
-    if (writeRestricted) return;
+    if (deleteRestricted) return;
     await deleteLeaveLedgerEntry(employeeId, recordId, payload);
     showSuccess("Leave ledger entry deleted.");
     reload();
@@ -139,7 +142,7 @@ export default function LeaveRecordsTab({
   };
 
   const openAdd = () => {
-    if (writeRestricted) return;
+    if (addRestricted) return;
     if (!visibleData) {
       showError("The leave ledger is still loading. Please try again.");
       return;
@@ -165,25 +168,15 @@ export default function LeaveRecordsTab({
               />
             </div>
             {!readOnly && (
-              <span
-                className={suspensionRestricted ? "suspension-disabled-action-wrapper" : undefined}
-                title={suspensionRestricted
-                  ? "Action unavailable: This employee is currently under suspension."
-                  : undefined}
-              >
-                <button
+              <button
                   type="button"
-                  className={`service-record-add-button${suspensionRestricted ? " suspension-action-disabled" : ""}`}
+                  className="service-record-add-button"
                   onClick={openAdd}
-                  disabled={writeRestricted}
-                  title={suspensionRestricted
-                    ? "Action unavailable: This employee is currently under suspension."
-                    : undefined}
+                  disabled={addRestricted}
                 >
                   <Plus size={17} />
                   Add Leave Ledger Entry
                 </button>
-              </span>
             )}
           </div>
         </div>
@@ -218,6 +211,8 @@ export default function LeaveRecordsTab({
               onBalancesChange={handleBalancesChange}
               readOnly={readOnly}
               suspensionRestricted={suspensionRestricted}
+              suspensionStart={suspensionStart}
+              suspensionEnd={suspensionEnd}
             />
 
             {otherYears.length > 0 && (

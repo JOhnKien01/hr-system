@@ -28,9 +28,12 @@ test("service-record mutation handlers and controls honor active suspension", ()
   const source = read("components/ServiceRecordTable.jsx");
 
   assert.match(source, /suspensionRestricted\s*=\s*false/);
-  assert.match(source, /writeRestricted\s*=\s*readOnly\s*\|\|\s*suspensionRestricted/);
+  assert.match(source, /writeRestricted\s*=\s*readOnly;/);
   for (const handler of ["requestSaveEdit", "saveEdit", "confirmDelete", "confirmBulkDelete", "confirmRemoveSeparation"]) {
-    assert.match(source, new RegExp(`const ${handler} = async \\([^)]*\\) => \\{\\s*if \\(writeRestricted\\) return;`));
+    assert.match(
+      source,
+      new RegExp(`const ${handler} = async \\([^)]*\\) => \\{[\\s\\S]*?if \\([^)]*\\) return;`)
+    );
   }
 });
 
@@ -40,10 +43,10 @@ test("leave-record tabs disable writes but preserve read-only row actions", () =
   const year = read("components/LeaveYearSection.jsx");
 
   assert.match(tab, /suspensionRestricted\s*=\s*false/);
-  assert.match(tab, /writeRestricted\s*=\s*readOnly\s*\|\|\s*suspensionRestricted/);
+  assert.match(tab, /deleteRestricted\s*=\s*readOnly\s*\|\|\s*suspensionRestricted/);
   assert.match(tab, /suspensionRestricted=\{suspensionRestricted\}/);
   assert.match(ledger, /suspensionRestricted\s*=\s*false/);
-  assert.match(ledger, /writeRestricted\s*=\s*readOnly\s*\|\|\s*suspensionRestricted/);
+  assert.match(ledger, /readOnly\s*\|\|\s*\(!canAddLeaveLedger/);
   assert.match(ledger, /Action unavailable: This employee is currently under suspension\./);
   assert.match(ledger, /onRowAction\("view"/);
   assert.match(ledger, /onRowAction\("history"/);

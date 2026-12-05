@@ -2203,10 +2203,6 @@ exports.updateEmployee = async (req, res) => {
       await connection.rollback();
       return;
     }
-    if (await rejectActiveSuspension(res, req.params.id, connection)) {
-      await connection.rollback();
-      return;
-    }
     const b = req.body;
     // Classification guard: contract personnel are edited through
     // PUT /employees/contract/:id, never through the official endpoint.
@@ -2849,8 +2845,19 @@ exports.addPreviousServiceRecord = async (req, res) => {
   let transactionStarted = false;
   try {
     if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
-    if (await rejectActiveSuspension(res, req.params.id, connection)) return;
     const records = Array.isArray(req.body.records) ? req.body.records : [];
+
+    const { getActiveSuspension, isRangeInSuspension } = require('../utils/suspensionGuard');
+    const activeSuspension = await getActiveSuspension(req.params.id, connection);
+    if (activeSuspension) {
+      const normalizedForCheck = records.map((record) => ({
+        dateFrom: (record.dateFrom && String(record.dateFrom).trim()) || null,
+        dateTo: (record.dateTo && String(record.dateTo).trim()) || null,
+      }));
+      if (normalizedForCheck.some((r) => isRangeInSuspension(r.dateFrom, r.dateTo, activeSuspension))) {
+        return res.status(409).json({ error: 'Action unavailable: This employee is currently under suspension.' });
+      }
+    }
     log.debug('add_previous_records_start', {
       employeeId: req.params.id,
       batchSize: records.length,
@@ -3264,8 +3271,25 @@ exports.updateServiceRecord = async (req, res) => {
   const connection = await pool.getConnection();
   try {
     if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
-    if (await rejectActiveSuspension(res, req.params.id, connection)) return;
     const b = req.body;
+
+    // Under an active suspension, only records dated before the suspension
+    // start may be corrected; records on/after it stay locked. The new date
+    // must also stay before the suspension start.
+    const { getActiveSuspension, isDateInSuspension } = require('../utils/suspensionGuard');
+    const activeSuspension = await getActiveSuspension(req.params.id, connection);
+    if (activeSuspension) {
+      const [[rec]] = await connection.query(
+        `SELECT sr.date_from FROM service_record sr
+           JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+          WHERE sr.service_record_id = ? AND oe.personnel_id = ?`,
+        [req.params.srId, req.params.id]
+      );
+      if (!rec || isDateInSuspension(rec.date_from, activeSuspension)) {
+        await connection.rollback();
+        return res.status(409).json({ error: 'Action unavailable: This employee is currently under suspension.' });
+      }
+    }
 
     // A service-record entry mirrored from a live suspension is managed by
     // the Suspension module — direct edits would desync the two records.
@@ -3314,6 +3338,10 @@ exports.updateServiceRecord = async (req, res) => {
     }
 
     const values = normalizeServiceRecordPayload(b);
+    if (activeSuspension && (isDateInSuspension(values.date_from, activeSuspension) || (values.date_to && isDateInSuspension(values.date_to, activeSuspension)))) {
+      await connection.rollback();
+      return res.status(409).json({ error: 'Action unavailable: This employee is currently under suspension.' });
+    }
     const datesChanged = String(existing.date_from ?? '').slice(0, 10) !== String(values.date_from ?? '').slice(0, 10)
       || String(existing.date_to ?? '').slice(0, 10) !== String(values.date_to ?? '').slice(0, 10);
     if (datesChanged) {
@@ -3446,7 +3474,20 @@ exports.voidServiceRecord = async (req, res) => {
   const connection = await pool.getConnection();
   try {
     if (await rejectHistoricalWrite(res, req.params.id, connection)) return;
-    if (await rejectActiveSuspension(res, req.params.id, connection)) return;
+    const { getActiveSuspension, isDateInSuspension } = require('../utils/suspensionGuard');
+    const activeSuspension = await getActiveSuspension(req.params.id, connection);
+    if (activeSuspension) {
+      const [[rec]] = await connection.query(
+        `SELECT sr.date_from FROM service_record sr
+           JOIN official_employment oe ON oe.official_employment_id = sr.official_employment_id
+          WHERE sr.service_record_id = ? AND oe.personnel_id = ?`,
+        [req.params.srId, req.params.id]
+      );
+      if (!rec || isDateInSuspension(rec.date_from, activeSuspension)) {
+        await connection.rollback();
+        return res.status(409).json({ error: 'Action unavailable: This employee is currently under suspension.' });
+      }
+    }
     const reason = String(req.body?.reason ?? '').trim();
     if (reason.length < 5) {
       return res.status(400).json({ error: 'A void reason is required.' });

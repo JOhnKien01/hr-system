@@ -4,7 +4,7 @@ const { createLogger, formatError } = require('../utils/logger');
 const { resolveAuditActor } = require('../utils/auditActor');
 const { logEmployeeEvent, logSystemEvent } = require('../utils/auditLogger');
 const { publish } = require('../utils/realtime');
-const { rejectActiveSuspension } = require('../utils/suspensionGuard');
+const { rejectActiveSuspension, getActiveSuspension, isRangeInSuspension } = require('../utils/suspensionGuard');
 const {
   LEAVE_TYPES,
   MONTHLY_ACCRUAL,
@@ -73,10 +73,12 @@ function particularDatesJson(entry) {
   return JSON.stringify({ dates: dates || {}, remarks: remarks || {} });
 }
 
-// The PARTICULARS block is split into these five leave-type day columns.
+// The PARTICULARS block is split into these leave-type day columns.
 // They are informational: balances still come from earned - absence_with_pay.
 const PARTICULARS_DAYS = [
   ['vlFlDays', 'vl_fl_days'],
+  ['vlDays', 'vl_days'],
+  ['utDays', 'ut_days'],
   ['slDays', 'sl_days'],
   ['splDays', 'spl_days'],
   ['wlDays', 'wl_days'],
@@ -144,7 +146,7 @@ const ledgerSelect = `
          l.period, l.particulars, l.earned, l.absence_with_pay,
          l.absence_without_pay, l.date_taken, l.reference_number,
          l.corrects_ledger_id, l.created_by,
-         l.vl_fl_days, l.sl_days, l.spl_days, l.wl_days, l.others_days,
+         l.vl_fl_days, l.vl_days, l.ut_days, l.sl_days, l.spl_days, l.wl_days, l.others_days,
          l.particular_dates,
          DATE_FORMAT(l.period_start, '%Y-%m-%d') AS period_start,
          DATE_FORMAT(l.period_end, '%Y-%m-%d') AS period_end,
@@ -798,9 +800,48 @@ exports.updateLeaveEntitlement = async (req, res) => {
 exports.createLeaveLedgerEntry = async (req, res) => {
   const connection = await pool.getConnection();
   try {
-    if (await rejectActiveSuspension(res, req.params.id, connection)) return;
+    // Under an active suspension, leave entries whose period overlaps the
+    // suspension window are blocked; unrelated months stay editable. The gate
+    // runs before payload validation so an attempt during suspension is always
+    // reported as suspension-restricted rather than as a validation error.
+    const activeSuspension = await getActiveSuspension(req.params.id, connection);
+    if (activeSuspension) {
+      const lines = Array.isArray(req.body && req.body.lines) ? req.body.lines : null;
+      let blocking = true;
+      if (lines && lines.length) {
+        blocking = lines.some((line) => {
+          const period = line.period || line.periodStart || (req.body && req.body.period);
+          const start = line.periodStart || (period ? `${period}-01` : null);
+          const end = line.periodEnd || (period ? `${period}-28` : null);
+          if (!start) return true;
+          return isRangeInSuspension(start, end, activeSuspension);
+        });
+      } else {
+        const period = req.body && (req.body.period || req.body.periodStart);
+        if (period) {
+          const start = (req.body && req.body.periodStart) || `${period}-01`;
+          const end = (req.body && req.body.periodEnd) || `${period}-28`;
+          blocking = isRangeInSuspension(start, end, activeSuspension);
+        }
+      }
+      if (blocking) {
+        return res.status(409).json({ error: 'Action unavailable: This employee is currently under suspension.' });
+      }
+    }
+
     const employee = await requireEligibleEmployee(connection, req.params.id);
     const entries = normalizeEntryLines(req.body);
+    // Re-check against the normalized entries (covers single-line payloads).
+    if (activeSuspension) {
+      const blocking = entries.some((entry) => {
+        const start = entry.periodStart || `${entry.period}-01`;
+        const end = entry.periodEnd || `${entry.period}-28`;
+        return isRangeInSuspension(start, end, activeSuspension);
+      });
+      if (blocking) {
+        return res.status(409).json({ error: 'Action unavailable: This employee is currently under suspension.' });
+      }
+    }
 
     await connection.beginTransaction();
     // Wellness Leave and SPL are capped by their annual allowance, not by the
@@ -865,10 +906,10 @@ exports.createLeaveLedgerEntry = async (req, res) => {
            (leave_account_id, leave_type, transaction_type, entry_group_id, period,
             particulars, earned, absence_with_pay, absence_without_pay,
             date_taken, reference_number, created_by,
-            vl_fl_days, sl_days, spl_days, wl_days, others_days,
+            vl_fl_days, vl_days, ut_days, sl_days, spl_days, wl_days, others_days,
             period_start, period_end, days_present, table_iii_credit,
             attendance_reference, particular_dates)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           leaveAccountId,
           entry.leaveType,
@@ -883,6 +924,8 @@ exports.createLeaveLedgerEntry = async (req, res) => {
           entry.referenceNumber,
           resolveAuditActor(req.user),
           entry.vlFlDays,
+          entry.vlDays,
+          entry.utDays,
           entry.slDays,
           entry.splDays,
           entry.wlDays,
@@ -948,9 +991,20 @@ exports.createLeaveLedgerEntry = async (req, res) => {
 exports.updateLeaveLedgerEntry = async (req, res) => {
   const connection = await pool.getConnection();
   try {
-    if (await rejectActiveSuspension(res, req.params.id, connection)) return;
     const employee = await requireEligibleEmployee(connection, req.params.id);
     const b = req.body;
+    const activeSuspension = await getActiveSuspension(req.params.id, connection);
+    if (activeSuspension) {
+      const period = b.period || b.periodStart;
+      if (!period) {
+        return res.status(409).json({ error: 'Action unavailable: This employee is currently under suspension.' });
+      }
+      const start = b.periodStart || `${period}-01`;
+      const end = b.periodEnd || `${period}-28`;
+      if (isRangeInSuspension(start, end, activeSuspension)) {
+        return res.status(409).json({ error: 'Action unavailable: This employee is currently under suspension.' });
+      }
+    }
     const reason = String(b.reason ?? '').trim();
     if (reason.length < 5) {
       return res.status(400).json({ error: 'A reason is required to edit a leave ledger entry.' });
@@ -1170,6 +1224,8 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       absenceWithPay: Number(original.absence_with_pay),
       absenceWithoutPay: original.absence_without_pay ?? null,
       vlFlDays: nullableAmount(original.vl_fl_days),
+      vlDays: nullableAmount(original.vl_days),
+      utDays: nullableAmount(original.ut_days),
       slDays: nullableAmount(original.sl_days),
       splDays: nullableAmount(original.spl_days),
       wlDays: nullableAmount(original.wl_days),
@@ -1233,11 +1289,20 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       );
     }
 
+    if (activeSuspension) {
+      const checkStart = periodStart || `${period}-01`;
+      const checkEnd = periodEnd || `${period}-28`;
+      if (isRangeInSuspension(checkStart, checkEnd, activeSuspension)) {
+        await connection.rollback();
+        return res.status(409).json({ error: 'Action unavailable: This employee is currently under suspension.' });
+      }
+    }
+
     await connection.query(
       `UPDATE employee_leave_ledger
           SET period = ?, particulars = ?, date_taken = ?, reference_number = ?,
               earned = ?, absence_with_pay = ?, absence_without_pay = ?,
-              vl_fl_days = ?, sl_days = ?, spl_days = ?, wl_days = ?, others_days = ?,
+              vl_fl_days = ?, vl_days = ?, ut_days = ?, sl_days = ?, spl_days = ?, wl_days = ?, others_days = ?,
               period_start = ?, period_end = ?, days_present = ?,
               table_iii_credit = ?, attendance_reference = ?,
               particular_dates = ?
@@ -1251,6 +1316,8 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
         newValues.absenceWithPay,
         newValues.absenceWithoutPay,
         days.vlFlDays,
+        days.vlDays,
+        days.utDays,
         days.slDays,
         days.splDays,
         days.wlDays,
@@ -1269,12 +1336,14 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
     // are kept identical on every line of the entry.
     await connection.query(
       `UPDATE employee_leave_ledger
-          SET vl_fl_days = ?, sl_days = ?, spl_days = ?, wl_days = ?, others_days = ?,
+          SET vl_fl_days = ?, vl_days = ?, ut_days = ?, sl_days = ?, spl_days = ?, wl_days = ?, others_days = ?,
               period_start = ?, period_end = ?, days_present = ?, attendance_reference = ?,
               particular_dates = ?
         WHERE entry_group_id = ?`,
       [
         days.vlFlDays,
+        days.vlDays,
+        days.utDays,
         days.slDays,
         days.splDays,
         days.wlDays,
@@ -1347,7 +1416,10 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
 exports.deleteLeaveLedgerEntry = async (req, res) => {
   const connection = await pool.getConnection();
   try {
-    if (await rejectActiveSuspension(res, req.params.id, connection)) return;
+    const activeSuspension = await getActiveSuspension(req.params.id, connection);
+    if (activeSuspension) {
+      return res.status(409).json({ error: 'Action unavailable: This employee is currently under suspension.' });
+    }
     const employee = await requireEligibleEmployee(connection, req.params.id);
     const reason = String(req.body?.reason ?? '').trim();
     if (reason.length < 5) {
@@ -1366,7 +1438,17 @@ exports.deleteLeaveLedgerEntry = async (req, res) => {
         FOR UPDATE`,
       [employee.personnel_id, req.params.entryId]
     );
-    if (!rows.length) throw fail(404, 'Leave ledger entry not found.');
+    if (!rows.length) {
+      if (activeSuspension) {
+        await connection.rollback();
+        return res.status(409).json({ error: 'Action unavailable: This employee is currently under suspension.' });
+      }
+      throw fail(404, 'Leave ledger entry not found.');
+    }
+    if (activeSuspension && rows.some((row) => isRangeInSuspension(row.period_start || `${row.period}-01`, row.period_end || `${row.period}-28`, activeSuspension))) {
+      await connection.rollback();
+      return res.status(409).json({ error: 'Action unavailable: This employee is currently under suspension.' });
+    }
 
     const actor = resolveAuditActor(req.user);
     await connection.query(
@@ -1388,6 +1470,8 @@ exports.deleteLeaveLedgerEntry = async (req, res) => {
         absenceWithPay: Number(row.absence_with_pay),
         absenceWithoutPay: row.absence_without_pay ?? null,
         vlFlDays: nullableAmount(row.vl_fl_days),
+        vlDays: nullableAmount(row.vl_days),
+        utDays: nullableAmount(row.ut_days),
         slDays: nullableAmount(row.sl_days),
         splDays: nullableAmount(row.spl_days),
         wlDays: nullableAmount(row.wl_days),

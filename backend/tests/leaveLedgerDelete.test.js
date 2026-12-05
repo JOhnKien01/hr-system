@@ -19,7 +19,7 @@ const migration = read('migrations/migrate_leave_ledger_void.js');
 test('the ledger exposes a DELETE route that voids the whole entry group', () => {
   assert.match(
     routes,
-    /router\.delete\('\/employees\/:id\/leave-ledger\/:entryId', leaveEntryParams, handleValidationErrors, leaveController\.deleteLeaveLedgerEntry\)/
+    /router\.delete\('\/employees\/:id\/leave-ledger\/:entryId', requirePermission\('employees', 'leaveLedgerDelete'\), leaveEntryParams, handleValidationErrors, leaveController\.deleteLeaveLedgerEntry\)/
   );
   assert.match(controller, /exports\.deleteLeaveLedgerEntry = async/);
   assert.match(controller, /WHERE entry_group_id = \? AND voided_at IS NULL/);
