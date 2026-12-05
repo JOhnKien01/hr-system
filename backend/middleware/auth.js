@@ -843,15 +843,16 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       });
     }
 
-    const forceTakeover = req.body?.force === true;
-    if (await hasActiveSession(user.id) && !forceTakeover) {
+    if (await hasActiveSession(user.id)) {
       return res.status(409).json({
-        error: 'This account is already signed in on another device. Sign out there first, or sign in again with "Take over" to end that session.',
+        error: 'This account is already signed in on another device. Sign out there first, then sign in here.',
         code: 'ALREADY_LOGGED_IN',
       });
     }
 
     await pool.execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [user.id]);
+    // Remove any legacy/pre-migration session rows for this user so only the
+    // new session remains (none of them is the one we're about to create).
     await destroyUserSessions(user.id);
     await establishSession(req, res, user);
     await setUserCurrentSession(user.id, req.sessionID);
@@ -1053,7 +1054,6 @@ router.get('/google', googleAuthLimiter, async (req, res) => {
   const redirectUri = String(req.query.redirect_uri || '').trim();
   const mode = String(req.query.mode || 'login').trim().toLowerCase();
   const returnTo = String(req.query.return_to || '').trim();
-  const force = String(req.query.force || '').trim() === '1' || String(req.query.force || '').trim().toLowerCase() === 'true';
 
   if (!configured) {
     return res.status(503).json({ error: 'Google sign-in is not configured.' });
@@ -1075,7 +1075,6 @@ router.get('/google', googleAuthLimiter, async (req, res) => {
     redirectUri,
     userId: mode === 'link' ? req.user.id : null,
     returnTo: returnTo.startsWith('/') ? returnTo : '',
-    force,
   });
   if (!req.session.googleOAuth || typeof req.session.googleOAuth !== 'object') {
     req.session.googleOAuth = {};
@@ -1244,15 +1243,14 @@ router.get('/google/callback', googleCallbackLimiter, async (req, res) => {
 
     if (!user || user.status !== 'active') return redirectFail('account_disabled');
 
-    const googleForceTakeover = saved?.force === true;
-    if (await hasActiveSession(user.id) && !googleForceTakeover) {
+    if (await hasActiveSession(user.id)) {
       return redirectFail('already_logged_in');
     }
 
     await pool.execute('UPDATE users SET last_login_at = NOW() WHERE id = ?', [user.id]);
-    await destroyUserSessions(user.id);
     await establishSession(req, res, user);
     await setUserCurrentSession(user.id, req.sessionID);
+    await destroyUserSessions(user.id, { exceptSessionId: req.sessionID });
     await logSystemEvent({
       action: 'user logged in',
       description: 'Signed in with Google from this device.',

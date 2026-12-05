@@ -19,9 +19,9 @@
 
 ### 2026-12-05 — Single concurrent session per account
 - Added `current_session_id` column to `users` (`migrate_user_current_session.js`, applied to `hris` and `hris_test`) and session-tracking helpers in `backend/utils/sessionStore.js` (`hasActiveSession`, `setUserCurrentSession`, `clearUserCurrentSession`).
-- `/api/auth/login` now blocks a second login while an active session exists (HTTP 409 `ALREADY_LOGGED_IN`), unless the request sends `force: true`, which revokes the other session and takes over. Same rule applies to the Google OAuth callback (redirects with `?google=already_logged_in` unless `force=1`). Logout, password reset, password change, and admin user deletion/status changes keep `current_session_id` in sync and revoke sessions as before.
-- Frontend `LoginPage` shows an “Already signed in elsewhere” notice with a “Take over this account” action; `authApi.login`/`startGoogleAuth` accept a `force` flag.
-- `rememberMeSession.test.js` updated to pass `force` for the intentional second login.
+- `/api/auth/login` blocks a second login while an active session exists (HTTP 409 `ALREADY_LOGGED_IN`); the other device must sign out first. Same rule applies to the Google OAuth callback (redirects with `?google=already_logged_in`). No take-over/force path. Logout, password reset, password change, and admin user deletion/status changes keep `current_session_id` in sync and revoke sessions as before.
+- Frontend `LoginPage` shows an “Already signed in elsewhere” notice (no action button); `authApi.login`/`startGoogleAuth` no longer accept a `force` flag.
+- `rememberMeSession.test.js` updated for the single-session (forced legacy cleanup) flow.
 - **Behavior change:** an account can no longer be used from two devices at once; the in-progress session on the other device is protected unless explicitly taken over.
 
 ### 2026-12-05 — Convert heuristic permission inference to explicit per-route guards
