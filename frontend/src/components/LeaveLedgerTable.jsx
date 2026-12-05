@@ -27,6 +27,7 @@ import AutoGrowTextarea from "./AutoGrowTextarea";
 import ConfirmDialog from "./ConfirmDialog";
 import LeaveDateRangePicker from "./LeaveDateRangePicker";
 import LeaveDateSelection from "./LeaveDateSelection";
+import usePermission from "../hooks/usePermission";
 
 function toNum(value) {
   const number = parseFloat(value);
