@@ -19,6 +19,16 @@
      file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+### 2026-12-04 — Roles & Permissions (auth) — fix
+- `sanitizeUser` now passes through the computed `permissions` field, so `/auth/me` and `/login` actually deliver effective permissions to the frontend (previously dropped, so per-user permission gating never took effect).
+- `AccountContext`/`normalizeAccount` now retain `permissions`.
+- Admin accounts can now be demoted to `user` (except the last admin or yourself); previously all admin accounts were locked from any role change.
+- `UserPermissionsDrawer` now allows restricting permissions for admin accounts too (toggles/save/reset enabled); admin defaults to full access but individual actions can be turned off. Role dropdown enabled for admins (demotion possible).
+- Added a new `system` permission module (Archives, Trash Bin, History/Audit Logs) so those pages are restrictable; wired `historyView`/`historyPurge` enforcement to `/api/activity-logs` (purge still re-verifies passcode). Trash/archive remain gated by existing delete/archive/restore actions.
+- Added a `settings` permission module (retirement, leave entitlements, leave accruals) and wired enforcement; wired certificate history endpoints to existing certificates permissions. Audited features vs. permissions: personal account/security routes intentionally left un-restricted.
+- Fixed "view only" not actually viewing: a granted generic `view` now implies every `*View` action (backend `hasPermission` + frontend `usePermission`), so legacy "view only" rows and the view-only preset can load service records, leave ledger, certificates, etc. `accessLevelFromPermissions` classifies such accounts as `viewer`.
+- Extended permission gating to write surfaces: ServiceRecord add, EmployeeProfile personal/contact edit, ContractServiceProfile COS info edit + contract record edit/delete, LeaveLedgerTable/LeaveRecordsTab, PositionHistoryDetail add previous holder, PlantillaPositionDetail section edit, Archive/Trash restore & purge actions, CertificateHistory delete. These actions are now disabled (grayed out, unclickable) rather than hidden, consistent with the existing ProfileHeader pattern.
+- Key files: `backend/middleware/auth.js`, `backend/routes/adminRoutes.js`, `frontend/src/api/accountApi.js`, `frontend/src/components/UserPermissionsDrawer.jsx`.
 ## 2026-12-04 — Leave ledger column widths, full-month period and wrapping date chips
 
 - **Module:** frontend `components/LeaveLedgerTable.jsx`, `components/LeaveDateRangePicker.jsx`, `utils/leaveCredit.js`, `utils/leaveParticulars.js`, `styles/components/LeaveRecords.css`, `tests/leaveInlineEdit.test.mjs`.

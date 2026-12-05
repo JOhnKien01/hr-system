@@ -15,6 +15,17 @@ import "../styles/pages/AdminUsers.css";
 const ACTION_LABELS = {
   view: "View",
   create: "Create",
+  archiveView: "View Archives",
+  archiveRestore: "Restore from Archive",
+  trashView: "View Trash Bin",
+  trashPurge: "Purge Trash",
+  historyView: "View History",
+  historyPurge: "Purge History",
+  retirementView: "View Retirement Settings",
+  retirementEdit: "Edit Retirement Settings",
+  leaveEntitlementsView: "View Leave Entitlements",
+  leaveEntitlementsEdit: "Edit Leave Entitlements",
+  leaveAccrualsGenerate: "Generate Leave Accruals",
   edit: "Edit",
   delete: "Delete",
   export: "Export",
@@ -173,11 +184,33 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
       const next = clone(prev);
       const actions = moduleActions(module);
       if (mode === "viewOnly") {
-        next[module] = Object.fromEntries(actions.map((a) => [a, a === "view"]));
+        next[module] = Object.fromEntries(
+          actions.map((a) => [a, a === "view" || /View$/.test(a)])
+        );
       } else if (mode === "all") {
         next[module] = Object.fromEntries(actions.map((a) => [a, true]));
       } else if (mode === "none") {
         next[module] = Object.fromEntries(actions.map((a) => [a, false]));
+      }
+      return next;
+    });
+  };
+
+  const setAllPreset = (mode) => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const next = clone(prev);
+      for (const module of Object.keys(modules)) {
+        const actions = moduleActions(module);
+        if (mode === "viewOnly") {
+          next[module] = Object.fromEntries(
+            actions.map((a) => [a, a === "view" || /View$/.test(a)])
+          );
+        } else if (mode === "all") {
+          next[module] = Object.fromEntries(actions.map((a) => [a, true]));
+        } else if (mode === "none") {
+          next[module] = Object.fromEntries(actions.map((a) => [a, false]));
+        }
       }
       return next;
     });
@@ -310,7 +343,7 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
                   value={role}
                   options={roleOptions}
                   onChange={handleRoleSelect}
-                  disabled={role === "admin" || saving}
+                  disabled={saving}
                   fixedPanel
                 />
               </div>
@@ -346,6 +379,15 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
                   </span>
                 </div>
 
+                {role === "admin" ? (
+                  <div className="admin-info-box" role="status">
+                    <Info size={16} />
+                    <span>
+                      Administrators default to full access. You can restrict individual permissions here; changes are saved per account.
+                    </span>
+                  </div>
+                ) : null}
+
                 {isDirty ? <div className="admin-unsaved" role="status">Unsaved changes</div> : null}
 
                 <div className="admin-permission-toolbar">
@@ -364,6 +406,15 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
                   </button>
                   <button type="button" className="admin-refresh-btn" onClick={collapseAll} disabled={saving}>
                     Collapse all
+                  </button>
+                  <button type="button" className="admin-refresh-btn" onClick={() => setAllPreset("viewOnly")} disabled={saving}>
+                    View only (all)
+                  </button>
+                  <button type="button" className="admin-refresh-btn" onClick={() => setAllPreset("all")} disabled={saving}>
+                    Full access (all)
+                  </button>
+                  <button type="button" className="admin-refresh-btn" onClick={() => setAllPreset("none")} disabled={saving}>
+                    None (all)
                   </button>
                 </div>
 

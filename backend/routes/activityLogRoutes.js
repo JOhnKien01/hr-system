@@ -3,6 +3,7 @@ const { rateLimit } = require('express-rate-limit');
 const router = express.Router();
 const activityLogController = require('../controllers/activityLogController');
 const { requireSession } = require('../middleware/auth');
+const { requirePermission } = require('../middleware/permissions');
 const { requirePasscodeForDestructiveAction } = require('../middleware/requirePasscode');
 const { passcodeRateLimitMessage } = require('../utils/passcodeLockout');
 
@@ -22,13 +23,14 @@ const purgePasscodeLimiter = rateLimit({
 });
 
 // History page feed (merged audit_log + system_log events).
-router.get('/activity-logs', activityLogController.getActivityLogs);
+router.get('/activity-logs', requirePermission('system', 'historyView'), activityLogController.getActivityLogs);
 
 // History cleanup
 router.post('/activity-logs/preview', activityLogController.previewHistoryCleanup);
 router.post(
   '/activity-logs/purge',
   purgePasscodeLimiter,
+  requirePermission('system', 'historyPurge'),
   requirePasscodeForDestructiveAction,
   activityLogController.purgeHistory
 );

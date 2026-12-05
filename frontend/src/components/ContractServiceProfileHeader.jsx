@@ -7,6 +7,7 @@ import {
   FolderOpen,
   Trash2,
 } from "lucide-react";
+import usePermission from "../hooks/usePermission";
 
 // Contract profile header rebuilt on the employee ProfileHeader pattern:
 // folder-tab back button on the card's top-right edge, avatar + name on
@@ -32,6 +33,11 @@ export default function ContractServiceProfileHeader({
   // Archived/trashed contract records only offer read-only actions.
   historical = false,
 }) {
+  const canCertificatePerm = usePermission("contracts", "certificatesCreate");
+  const canManageContractPerm = usePermission("contracts", "contractDecision");
+  const canArchivePerm = usePermission("contracts", "archive");
+  const canDeletePerm = usePermission("contracts", "delete");
+
   const getInitials = () => {
     const first = (firstName || "").trim();
     const last = (lastName || "").trim();
@@ -130,7 +136,7 @@ export default function ContractServiceProfileHeader({
               type="button"
               className="profile-btn profile-certificate-btn"
               onClick={onGenerateCertificate}
-              disabled={actionsDisabled}
+              disabled={actionsDisabled || !canCertificatePerm}
             >
               <Award size={17} />
               <span>Generate Certificate</span>
@@ -156,7 +162,7 @@ export default function ContractServiceProfileHeader({
                 type="button"
                 className="profile-btn profile-manage-btn"
                 onClick={onManageContract}
-                disabled={actionsDisabled}
+                disabled={actionsDisabled || !canManageContractPerm}
               >
                 <FileSignature size={17} />
                 <span>Manage Contract</span>
@@ -171,7 +177,7 @@ export default function ContractServiceProfileHeader({
                 type="button"
                 className="profile-btn archive-action-button"
                 onClick={onArchive}
-                disabled={actionsDisabled}
+                disabled={actionsDisabled || !canArchivePerm}
               >
                 <Archive size={18} />
                 <span>Archive</span>
@@ -181,7 +187,7 @@ export default function ContractServiceProfileHeader({
                 type="button"
                 className="profile-btn delete-btn"
                 onClick={onDelete}
-                disabled={actionsDisabled}
+                disabled={actionsDisabled || !canDeletePerm}
               >
                 <Trash2 size={18} />
                 <span>Delete</span>

@@ -4,6 +4,7 @@ const { rateLimit } = require('express-rate-limit');
 
 const auditHistoryController = require('../controllers/auditHistoryController');
 const { requireSession } = require('../middleware/auth');
+const { requirePermission } = require('../middleware/permissions');
 
 // Sensitive destructive actions get their own password-attempt bucket.
 const deleteCertificateLimiter = rateLimit({
@@ -29,10 +30,10 @@ const largeJson = express.json({ limit: '60mb' });
 const smallJson = express.json({ limit: '100kb' });
 
 // Certificate history
-router.get('/employees/:id/certificates', requireSession, auditHistoryController.getEmployeeCertificates);
-router.post('/employees/:id/certificates', requireSession, largeJson, auditHistoryController.createCertificate);
-router.get('/certificates/:certificateId/file', requireSession, auditHistoryController.getCertificateFile);
-router.delete('/certificates/:certificateId', requireSession, deleteCertificateLimiter, smallJson, auditHistoryController.deleteCertificate);
-router.delete('/employees/:id/certificates', requireSession, deleteCertificateLimiter, smallJson, auditHistoryController.clearEmployeeCertificates);
+router.get('/employees/:id/certificates', requireSession, requirePermission('employees', 'certificatesView'), auditHistoryController.getEmployeeCertificates);
+router.post('/employees/:id/certificates', requireSession, requirePermission('employees', 'certificatesCreate'), largeJson, auditHistoryController.createCertificate);
+router.get('/certificates/:certificateId/file', requireSession, requirePermission('employees', 'certificatesView'), auditHistoryController.getCertificateFile);
+router.delete('/certificates/:certificateId', requireSession, deleteCertificateLimiter, requirePermission('employees', 'certificatesDelete'), smallJson, auditHistoryController.deleteCertificate);
+router.delete('/employees/:id/certificates', requireSession, deleteCertificateLimiter, requirePermission('employees', 'certificatesDelete'), smallJson, auditHistoryController.clearEmployeeCertificates);
 
 module.exports = router;

@@ -65,7 +65,7 @@ const recordWritePasscodeLimiter = rateLimit({
 // service records), so the whole router requires a signed-in session — the
 // httpOnly cookie issued by POST /api/auth/login.
 router.use(requireSession);
-const { enforceEmployeePermissions } = require('../middleware/permissions');
+const { enforceEmployeePermissions, requirePermission } = require('../middleware/permissions');
 router.use(enforceEmployeePermissions);
 
 router.get('/employees/dropdowns', employeeController.getDropdownOptions);
@@ -76,12 +76,12 @@ router.get('/employees/dashboard/recent-promotions', employeeController.getRecen
 // Registered before the generic /employees/:id route; the accrual batch is
 // idempotent (UNIQUE account + accrual period), so retries are safe.
 router.get('/employees/leave-ledger/summary', leaveYearQueryRules, handleValidationErrors, leaveController.getLeaveLedgerSummary);
-router.post('/employees/leave-accruals', leaveBatchAccrualRules, handleValidationErrors, leaveController.generateLeaveAccruals);
+router.post('/employees/leave-accruals', leaveBatchAccrualRules, handleValidationErrors, requirePermission('settings', 'leaveAccrualsGenerate'), leaveController.generateLeaveAccruals);
 
 // Annual leave entitlements (FL/ML, SPL, Wellness). Static paths, registered
 // before /employees/:id so they are not captured by the generic route.
-router.get('/employees/leave-entitlements', leaveController.getLeaveEntitlements);
-router.put('/employees/leave-entitlements/:code', leaveController.updateLeaveEntitlement);
+router.get('/employees/leave-entitlements', requirePermission('settings', 'leaveEntitlementsView'), leaveController.getLeaveEntitlements);
+router.put('/employees/leave-entitlements/:code', requirePermission('settings', 'leaveEntitlementsEdit'), leaveController.updateLeaveEntitlement);
 
 // Dashboard — Organizational Overview: units + their plantilla items, read
 // from organizational_units / plantilla_information.
@@ -220,8 +220,8 @@ router.put('/employees/:id/leave-ledger/:entryId', editLeaveEntryRules, handleVa
 router.delete('/employees/:id/leave-ledger/:entryId', leaveEntryParams, handleValidationErrors, leaveController.deleteLeaveLedgerEntry);
 router.post('/employees/:id/leave-accrual', leaveAccrualRules, handleValidationErrors, leaveController.createEmployeeLeaveAccrual);
 
-router.get('/settings/retirement', requireSession, handleValidationErrors, retirementSettingsController.getRetirementSettings);
-router.put('/settings/retirement', requireSession, handleValidationErrors, retirementSettingsController.updateRetirementSettings);
+router.get('/settings/retirement', requireSession, requirePermission('settings', 'retirementView'), handleValidationErrors, retirementSettingsController.getRetirementSettings);
+router.put('/settings/retirement', requireSession, requirePermission('settings', 'retirementEdit'), handleValidationErrors, retirementSettingsController.updateRetirementSettings);
 
 // Suspension records (personnel_suspension) — mounted after /:id service-record
 // routes but they match /:id/suspensions so ordering against GET /employees/:id

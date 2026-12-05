@@ -643,7 +643,13 @@ export default function LeaveLedgerTable({
   readOnly = false,
   suspensionRestricted = false,
 }) {
-  const writeRestricted = readOnly || suspensionRestricted;
+  const canAddLeaveLedger = usePermission("employees", "leaveLedgerAdd");
+  const canEditLeaveLedger = usePermission("employees", "leaveLedgerEdit");
+  const canDeleteLeaveLedger = usePermission("employees", "leaveLedgerDelete");
+  const writeRestricted =
+    readOnly ||
+    suspensionRestricted ||
+    (!canAddLeaveLedger && !canEditLeaveLedger && !canDeleteLeaveLedger);
   const [contextMenu, setContextMenu] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editLineType, setEditLineType] = useState(null);

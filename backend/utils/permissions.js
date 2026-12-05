@@ -63,6 +63,26 @@ const MODULES = {
       { label: 'Reports', actions: ['view'] },
     ],
   },
+  system: {
+    label: 'System Records',
+    description: 'Access archived records, trash bin, and audit history.',
+    actions: ['archiveView', 'archiveRestore', 'trashView', 'trashPurge', 'historyView', 'historyPurge'],
+    pages: [
+      { label: 'Archives', actions: ['archiveView', 'archiveRestore'] },
+      { label: 'Trash Bin', actions: ['trashView', 'trashPurge'] },
+      { label: 'History / Audit Logs', actions: ['historyView', 'historyPurge'] },
+    ],
+  },
+  settings: {
+    label: 'Settings',
+    description: 'Manage retirement settings, leave entitlements, and leave accruals.',
+    actions: ['retirementView', 'retirementEdit', 'leaveEntitlementsView', 'leaveEntitlementsEdit', 'leaveAccrualsGenerate'],
+    pages: [
+      { label: 'Retirement', actions: ['retirementView', 'retirementEdit'] },
+      { label: 'Leave Entitlements', actions: ['leaveEntitlementsView', 'leaveEntitlementsEdit'] },
+      { label: 'Leave Accruals', actions: ['leaveAccrualsGenerate'] },
+    ],
+  },
 };
 
 const ACCESS_LEVELS = ['viewer', 'contributor', 'editor', 'full', 'custom'];
@@ -74,16 +94,17 @@ const ROLES = {
 
 // Role -> module -> access level.
 const ROLE_LEVELS = {
-  admin: { employees: 'full', contracts: 'full', leave: 'full', plantilla: 'full', reports: 'full' },
-  user: { employees: 'full', contracts: 'full', leave: 'full', plantilla: 'full', reports: 'full' },
+  admin: { employees: 'full', contracts: 'full', leave: 'full', plantilla: 'full', reports: 'full', system: 'full', settings: 'full' },
+  user: { employees: 'full', contracts: 'full', leave: 'full', plantilla: 'full', reports: 'full', system: 'full', settings: 'full' },
 };
 
 function levelActions(module, level) {
   const actions = MODULES[module].actions;
+  const viewActions = actions.filter((a) => a === 'view' || /View$/.test(a));
   const set = new Set();
-  if (level === 'viewer') set.add('view');
-  if (level === 'contributor') { set.add('view'); set.add('create'); }
-  if (level === 'editor') { set.add('view'); set.add('create'); set.add('edit'); }
+  if (level === 'viewer') viewActions.forEach((a) => set.add(a));
+  if (level === 'contributor') { viewActions.forEach((a) => set.add(a)); set.add('create'); }
+  if (level === 'editor') { viewActions.forEach((a) => set.add(a)); set.add('create'); set.add('edit'); }
   if (level === 'full') actions.forEach((a) => set.add(a));
   // custom: caller supplies; default empty
   return Object.fromEntries(actions.map((a) => [a, set.has(a)]));
@@ -93,7 +114,9 @@ function accessLevelFromPermissions(module, perms) {
   const actions = MODULES[module].actions;
   const p = perms || {};
   const allTrue = actions.every((a) => Boolean(p[a]));
-  const onlyView = actions.every((a) => (a === 'view' ? Boolean(p[a]) : !p[a]));
+  const isViewAction = (a) => a === 'view' || /View$/.test(a);
+  const viewGranted = Boolean(p.view);
+  const onlyView = actions.every((a) => (isViewAction(a) ? (Boolean(p[a]) || viewGranted) : !p[a]));
   const contributor = Boolean(p.view) && Boolean(p.create) &&
     actions.filter((a) => !['view', 'create'].includes(a)).every((a) => !p[a]);
   const editor = Boolean(p.view) && Boolean(p.create) && Boolean(p.edit) &&
@@ -132,7 +155,15 @@ function mergePermissions(role, overrides) {
 }
 
 function hasPermission(effective, module, action) {
-  return Boolean(effective?.[module]?.[action]);
+  const mod = effective?.[module];
+  if (!mod) return false;
+  if (mod[action]) return true;
+  // A granted generic 'view' implies every *View action for that module, so
+  // "view only" (and legacy rows that only set `view`) can actually view.
+  if (/View$/.test(action) || action === 'view') {
+    return Boolean(mod.view);
+  }
+  return false;
 }
 
 function permissionsFromLevel(module, level, custom) {

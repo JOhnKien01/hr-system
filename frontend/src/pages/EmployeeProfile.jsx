@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import usePermission from "../hooks/usePermission";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
   getEmployeeById,
@@ -800,6 +801,7 @@ const [promoting, setPromoting] = useState(false);
   // =========================================================
   const [editingBox, setEditingBox] = useState(null); // 'personal' | 'contact' | null
   const [savingBox, setSavingBox] = useState(false);
+  const canEditEmployee = usePermission("employees", "edit");
   const [personalDraft, setPersonalDraft] = useState(null);
   // Per-field messages shown beneath the Personal Information controls.
   const [personalErrors, setPersonalErrors] = useState({});
@@ -1886,10 +1888,14 @@ const [promoting, setPromoting] = useState(false);
                         type="button"
                         className={`box-edit-btn${suspensionRestrictionActive ? " suspension-action-disabled" : ""}`}
                         onClick={() => handleBoxEdit("personal")}
-                        disabled={savingBox || suspensionRestrictionActive}
-                        title={suspensionRestrictionActive
-                          ? "Action unavailable: This employee is currently under suspension."
-                          : undefined}
+                        disabled={savingBox || suspensionRestrictionActive || !canEditEmployee}
+                        title={
+                          !canEditEmployee
+                            ? "Action unavailable: You do not have permission to edit."
+                            : suspensionRestrictionActive
+                              ? "Action unavailable: This employee is currently under suspension."
+                              : undefined
+                        }
                       >
                         <Pencil size={13} strokeWidth={2.2} /> Edit
                       </button>
@@ -2169,10 +2175,14 @@ const [promoting, setPromoting] = useState(false);
                         type="button"
                         className={`box-edit-btn${suspensionRestrictionActive ? " suspension-action-disabled" : ""}`}
                         onClick={() => handleBoxEdit("contact")}
-                        disabled={savingBox || suspensionRestrictionActive}
-                        title={suspensionRestrictionActive
-                          ? "Action unavailable: This employee is currently under suspension."
-                          : undefined}
+                        disabled={savingBox || suspensionRestrictionActive || !canEditEmployee}
+                        title={
+                          !canEditEmployee
+                            ? "Action unavailable: You do not have permission to edit."
+                            : suspensionRestrictionActive
+                              ? "Action unavailable: This employee is currently under suspension."
+                              : undefined
+                        }
                       >
                         <Pencil size={13} strokeWidth={2.2} /> Edit
                       </button>

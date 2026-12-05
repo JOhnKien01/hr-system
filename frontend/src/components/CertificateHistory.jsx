@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import usePermission from "../hooks/usePermission";
 import {
   Award,
   ChevronLeft,
@@ -71,6 +72,9 @@ export default function CertificateHistory({
   refreshKey = 0,
 }) {
   const [certificates, setCertificates] = useState([]);
+  const canDeleteCertificate =
+    usePermission("employees", "certificatesDelete") ||
+    usePermission("contracts", "certificatesDelete");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -403,6 +407,7 @@ export default function CertificateHistory({
                             type="button"
                             className="record-audit-action-btn record-audit-delete-action"
                             onClick={() => openDeleteConfirmation(certificate)}
+                            disabled={!canDeleteCertificate}
                             title={`Delete ${certificate.certificate_type} history`}
                             aria-label={`Delete ${certificate.certificate_type}, reference ${certificate.reference_number}`}
                           >
