@@ -451,12 +451,11 @@
 .admin-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
-  padding: 20px 24px;
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border-color);
-  box-shadow: 0 2px 8px var(--card-shadow);
+  padding: 8px 0 16px;
+  background: transparent;
+  border-bottom: none;
+  box-shadow: none;
 }
 
 .admin-header-left { display: flex; align-items: center; gap: 12px; }
