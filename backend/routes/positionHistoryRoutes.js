@@ -11,17 +11,18 @@ const {
 } = require('../middleware/validators');
 const { requireSession } = require('../middleware/auth');
 const { requirePasscodeForDestructiveAction } = require('../middleware/requirePasscode');
+const { requirePermission } = require('../middleware/permissions');
 
 // Position Title History reads plantilla items, holders and service records —
 // personnel data — so the whole router requires a signed-in session, exactly
 // like the employee router.
 router.use(requireSession);
-const { enforcePlantillaPermissions } = require('../middleware/permissions');
-router.use(enforcePlantillaPermissions);
+// Permission enforcement is now declared per-route (explicit guards).
 
 // Listing + summary cards + search/filter (one request, no per-row queries).
 router.get(
   '/positions/history',
+  requirePermission('plantilla', 'view'),
   positionHistoryQueryRules,
   handleValidationErrors,
   positionHistoryController.getPositionHistoryList
@@ -30,6 +31,7 @@ router.get(
 // One plantilla item's dedicated history page.
 router.get(
   '/positions/history/:plantillaId',
+  requirePermission('plantilla', 'view'),
   plantillaIdParams,
   handleValidationErrors,
   positionHistoryController.getPositionHistoryDetail
@@ -39,6 +41,7 @@ router.get(
 // router.use above; no request/approval workflow or new entity is introduced.
 router.get(
   '/positions/:plantillaId/edit',
+  requirePermission('plantilla', 'view'),
   plantillaIdParams,
   handleValidationErrors,
   positionHistoryController.getPositionForEdit
@@ -46,6 +49,7 @@ router.get(
 
 router.put(
   '/positions/:plantillaId',
+  requirePermission('plantilla', 'edit'),
   positionUpdateRules,
   handleValidationErrors,
   requirePasscodeForDestructiveAction,
@@ -56,6 +60,7 @@ router.put(
 // employee, a service record, or the automatically detected current holder.
 router.post(
   '/positions/history/:plantillaId/manual-holders',
+  requirePermission('plantilla', 'manualHolderCreate'),
   positionManualHolderRules,
   handleValidationErrors,
   positionHistoryController.createManualHolder
@@ -63,6 +68,7 @@ router.post(
 
 router.put(
   '/positions/history/:plantillaId/manual-holders/:manualId',
+  requirePermission('plantilla', 'manualHolderEdit'),
   [...positionManualHolderRules, ...manualHolderIdParams],
   handleValidationErrors,
   positionHistoryController.updateManualHolder
@@ -70,6 +76,7 @@ router.put(
 
 router.delete(
   '/positions/history/:plantillaId/manual-holders/:manualId',
+  requirePermission('plantilla', 'manualHolderDelete'),
   [...plantillaIdParams, ...manualHolderIdParams],
   handleValidationErrors,
   positionHistoryController.deleteManualHolder

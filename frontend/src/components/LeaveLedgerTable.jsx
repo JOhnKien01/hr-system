@@ -643,14 +643,33 @@ export default function LeaveLedgerTable({
   onBalancesChange,
   readOnly = false,
   suspensionRestricted = false,
+  suspensionStart = null,
+  suspensionEnd = null,
 }) {
   const canAddLeaveLedger = usePermission("employees", "leaveLedgerAdd");
   const canEditLeaveLedger = usePermission("employees", "leaveLedgerEdit");
   const canDeleteLeaveLedger = usePermission("employees", "leaveLedgerDelete");
   const writeRestricted =
     readOnly ||
-    suspensionRestricted ||
     (!canAddLeaveLedger && !canEditLeaveLedger && !canDeleteLeaveLedger);
+  const isRowSuspensionRestricted = (record) => {
+    if (!suspensionRestricted) return false;
+    const start = suspensionStart
+      ? String(suspensionStart).slice(0, 10)
+      : null;
+    const end = suspensionEnd
+      ? String(suspensionEnd).slice(0, 10)
+      : start;
+    if (!start) return true;
+    const period = record?.period;
+    const periodStart = record?.periodStart || (period ? `${period}-01` : null);
+    const periodEnd = record?.periodEnd || (period ? `${period}-28` : null);
+    if (!periodStart) return true;
+    const s = periodStart.slice(0, 10);
+    const e = (periodEnd || periodStart).slice(0, 10);
+    const suspEnd = end || start;
+    return s <= suspEnd && start <= e;
+  };
   const [contextMenu, setContextMenu] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editLineType, setEditLineType] = useState(null);
@@ -746,7 +765,22 @@ export default function LeaveLedgerTable({
     document.addEventListener("mousedown", onDoc);
     document.addEventListener("keydown", onKey);
     window.addEventListener("scroll", onScroll, true);
+    // Keep the menu fully inside the viewport: measure it once rendered and
+    // nudge the position if it overflows the right or bottom edge.
+    const raf = requestAnimationFrame(() => {
+      const el = menuRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      let nx = contextMenu.x;
+      let ny = contextMenu.y;
+      if (rect.right > window.innerWidth - 8) nx = Math.max(8, window.innerWidth - rect.width - 8);
+      if (rect.bottom > window.innerHeight - 8) ny = Math.max(8, window.innerHeight - rect.height - 8);
+      if (nx !== contextMenu.x || ny !== contextMenu.y) {
+        setContextMenu((prev) => (prev ? { ...prev, x: nx, y: ny } : prev));
+      }
+    });
     return () => {
+      cancelAnimationFrame(raf);
       document.removeEventListener("mousedown", onDoc);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("scroll", onScroll, true);
@@ -757,7 +791,7 @@ export default function LeaveLedgerTable({
   useEffect(() => {
     if (!newRowRequest || newRowRequest === handledRequest.current) return;
     handledRequest.current = newRowRequest;
-    if (writeRestricted) return;
+    if (readOnly || !canAddLeaveLedger) return;
     if (editingId || newDraft) {
       showError("Save or cancel the row you are editing first.", { key: "leave" });
       return;
@@ -792,6 +826,21 @@ export default function LeaveLedgerTable({
     }
   }, [newDraft]);
 
+  const handleContextMenu = (e, record) => {
+    e.preventDefault();
+    if (readOnly) return;
+    if (!canEditLeaveLedger && !canDeleteLeaveLedger) return;
+    if (isRowSuspensionRestricted(record)) return;
+    if (editingId) return;
+    const menuWidth = 220;
+    const menuHeight = 260;
+    let x = e.clientX;
+    let y = e.clientY;
+    if (x + menuWidth > window.innerWidth) x = Math.max(8, window.innerWidth - menuWidth - 8);
+    if (y + menuHeight > window.innerHeight) y = Math.max(8, window.innerHeight - menuHeight - 8);
+    setContextMenu({ record, x, y });
+  };
+
   const openMenu = (e, record) => {
     e.preventDefault();
     e.stopPropagation();
@@ -806,7 +855,8 @@ export default function LeaveLedgerTable({
   };
 
   const startEdit = (record) => {
-    if (writeRestricted) return;
+    if (readOnly || isRowSuspensionRestricted(record)) return;
+    if (!canEditLeaveLedger) return;
     if (newDraft) {
       showError("Save or cancel the new row first.", { key: "leave" });
       return;
@@ -947,7 +997,8 @@ export default function LeaveLedgerTable({
   };
 
   const openSaveConfirm = (record) => {
-    if (writeRestricted) return;
+    if (readOnly || !canEditLeaveLedger) return;
+    if (isRowSuspensionRestricted(record)) return;
     if (saving || !draft) return;
     const nextErrors = validateDraft(draft);
     setErrors(nextErrors);
@@ -1126,7 +1177,7 @@ export default function LeaveLedgerTable({
   };
 
   const openDelete = (record) => {
-    if (writeRestricted) return;
+    if (readOnly || isRowSuspensionRestricted(record)) return;
     setContextMenu(null);
     setDeleteTarget(record);
     setDeleteReason("");
@@ -1144,7 +1195,7 @@ export default function LeaveLedgerTable({
   // voids it instead of erasing the transaction, so the balances drop it while
   // the reason and old values stay in the change history.
   const handleDelete = async () => {
-    if (writeRestricted) return;
+    if (readOnly || suspensionRestricted) return;
     if (!deleteTarget || deleting) return;
     const reason = deleteReason.trim();
     if (reason.length < 5) {
@@ -1208,7 +1259,11 @@ export default function LeaveLedgerTable({
   };
 
   const handleSaveNew = async () => {
-    if (writeRestricted) return;
+    if (readOnly || !canAddLeaveLedger) return;
+    if (suspensionRestricted && isRowSuspensionRestricted({ period: newDraft?.period, periodStart: newDraft?.startDate, periodEnd: newDraft?.endDate })) {
+      showError("Action unavailable: This employee is currently under suspension.", { key: "leave" });
+      return;
+    }
     if (savingNew || !newDraft || !onCreate) return;
     const nextErrors = validateNewDraft(newDraft);
     setNewErrors(nextErrors);
@@ -1434,7 +1489,14 @@ export default function LeaveLedgerTable({
 
             return (
               <tr key={record.id}
-                  className={isEditing ? "service-record-editing" : undefined}
+                  className={
+                    isEditing
+                      ? "service-record-editing"
+                      : contextMenu && contextMenu.record === record
+                        ? "leave-context-target"
+                        : undefined
+                  }
+                  onContextMenu={(event) => handleContextMenu(event, record)}
                 >
                   <td className="leave-period">
                     {isEditing ? (
@@ -1625,8 +1687,8 @@ export default function LeaveLedgerTable({
                           type="button"
                           className="service-action-save"
                           onClick={() => openSaveConfirm(record)}
-                          disabled={saving || writeRestricted}
-                          title={suspensionRestricted
+                          disabled={saving || writeRestricted || (editingId && isRowSuspensionRestricted(records.find((r) => r.id === editingId)))}
+                          title={editingId && isRowSuspensionRestricted(records.find((r) => r.id === editingId))
                             ? "Action unavailable: This employee is currently under suspension."
                             : "Save changes"}
                           aria-label="Save changes"
@@ -1672,7 +1734,7 @@ export default function LeaveLedgerTable({
               draft={newDraft}
               errors={newErrors}
               saving={savingNew}
-              writeRestricted={writeRestricted}
+              writeRestricted={suspensionRestricted && isRowSuspensionRestricted({ period: newDraft?.period, periodStart: newDraft?.startDate, periodEnd: newDraft?.endDate })}
               summary={runningSummary}
               onChange={updateNewField}
               onRangeChange={updateNewRange}
@@ -1740,13 +1802,13 @@ export default function LeaveLedgerTable({
           <button
             type="button"
             disabled={
-              writeRestricted ||
+              (readOnly || isRowSuspensionRestricted(contextMenu.record)) ||
               contextMenu.record.transactionType === "ACCRUAL" ||
               Boolean(editingId) ||
               Boolean(newDraft)
             }
             title={
-              suspensionRestricted
+              isRowSuspensionRestricted(contextMenu.record)
                 ? "Action unavailable: This employee is currently under suspension."
                 : newDraft
                 ? "Save or cancel the new row first"
@@ -1770,9 +1832,9 @@ export default function LeaveLedgerTable({
           <button
             type="button"
             className="context-delete"
-            disabled={writeRestricted || Boolean(editingId) || Boolean(newDraft)}
+            disabled={(readOnly || suspensionRestricted || isRowSuspensionRestricted(contextMenu.record)) || Boolean(editingId) || Boolean(newDraft)}
             title={
-              suspensionRestricted
+              isRowSuspensionRestricted(contextMenu.record)
                 ? "Action unavailable: This employee is currently under suspension."
                 : readOnly
                 ? "This ledger is read-only"
@@ -1821,7 +1883,7 @@ export default function LeaveLedgerTable({
       </ConfirmDialog>
 
       <ConfirmDialog
-        open={Boolean(deleteTarget) && !writeRestricted}
+        open={Boolean(deleteTarget) && !(readOnly || isRowSuspensionRestricted(deleteTarget))}
         title="Delete this leave ledger entry?"
         message={
           deleteTarget

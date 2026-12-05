@@ -30,9 +30,9 @@ test('a new entry can post a VL and an SL line under one entry group', () => {
   assert.match(controller, /leaveLedgerIds: inserted\.map/);
 });
 
-test('the five PARTICULARS day columns are stored per line and validated', () => {
-  assert.match(controller, /l\.vl_fl_days, l\.sl_days, l\.spl_days, l\.wl_days, l\.others_days/);
-  assert.match(controller, /vl_fl_days, sl_days, spl_days, wl_days, others_days/);
+test('the PARTICULARS day columns are stored per line and validated', () => {
+  assert.match(controller, /l\.vl_fl_days, l\.vl_days, l\.ut_days, l\.sl_days, l\.spl_days, l\.wl_days, l\.others_days/);
+  assert.match(controller, /vl_fl_days, vl_days, ut_days, sl_days, spl_days, wl_days, others_days/);
   assert.match(controller, /const PARTICULARS_DAYS = \[/);
   assert.match(validators, /leaveAmountRule\('vlFlDays'/);
   // Others is free text (a name plus a number), so it uses the remarks rule.

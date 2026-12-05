@@ -824,17 +824,6 @@ const [promoting, setPromoting] = useState(false);
     setPendingBoxEdit(null);
   }, [id]);
 
-  useEffect(() => {
-    if (!suspensionRestrictionActive) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- close write flows when suspension becomes active
-    setEditingBox(null);
-    setPersonalDraft(null);
-    setPersonalErrors({});
-    setContactDraft(null);
-    setContactErrors({});
-    setShowBoxDiscardDialog(false);
-    setPendingBoxEdit(null);
-  }, [suspensionRestrictionActive]);
 
   const isBoxEditing = (box) => editingBox === box;
 
@@ -907,7 +896,6 @@ const [promoting, setPromoting] = useState(false);
   };
 
   const handleBoxEdit = (box) => {
-    if (suspensionRestrictionActive) return;
     const historical = !!(
       employeeData?.archived_at ||
       employeeData?.trashed_at ||
@@ -963,7 +951,7 @@ const [promoting, setPromoting] = useState(false);
   };
 
   const handleBoxSave = async (box) => {
-    if (savingBox || suspensionRestrictionActive) return;
+    if (savingBox) return;
     if (box === "personal" && personalDraft) {
       // Same rule as before (first + last name required), now surfaced under
       // the offending inputs instead of only in a toast.
@@ -1858,48 +1846,29 @@ const [promoting, setPromoting] = useState(false);
                       >
                         Cancel
                       </button>
-<span
-  className={suspensionRestrictionActive ? "suspension-disabled-action-wrapper" : undefined}
-  title={suspensionRestrictionActive
-    ? "Action unavailable: This employee is currently under suspension."
-    : undefined}
->
-  <button
+<button
     type="button"
-    className={`box-save-btn${suspensionRestrictionActive ? " suspension-action-disabled" : ""}`}
+    className="box-save-btn"
     onClick={() => handleBoxSave("personal")}
-    disabled={savingBox || suspensionRestrictionActive}
-    title={suspensionRestrictionActive
-      ? "Action unavailable: This employee is currently under suspension."
-      : undefined}
+    disabled={savingBox}
   >
     {savingBox ? "Saving…" : "Save Changes"}
   </button>
-</span>
                     </>
                   ) : (
-                    <span
-                      className={suspensionRestrictionActive ? "suspension-disabled-action-wrapper" : undefined}
-                      title={suspensionRestrictionActive
-                        ? "Action unavailable: This employee is currently under suspension."
-                        : undefined}
-                    >
-                      <button
+                    <button
                         type="button"
-                        className={`box-edit-btn${suspensionRestrictionActive ? " suspension-action-disabled" : ""}`}
+                        className="box-edit-btn"
                         onClick={() => handleBoxEdit("personal")}
-                        disabled={savingBox || suspensionRestrictionActive || !canEditEmployee}
+                        disabled={savingBox || !canEditEmployee}
                         title={
                           !canEditEmployee
                             ? "Action unavailable: You do not have permission to edit."
-                            : suspensionRestrictionActive
-                              ? "Action unavailable: This employee is currently under suspension."
-                              : undefined
+                            : undefined
                         }
                       >
                         <Pencil size={13} strokeWidth={2.2} /> Edit
                       </button>
-                    </span>
                   )
                 )
               }
@@ -2145,48 +2114,29 @@ const [promoting, setPromoting] = useState(false);
                       >
                         Cancel
                       </button>
-<span
-  className={suspensionRestrictionActive ? "suspension-disabled-action-wrapper" : undefined}
-  title={suspensionRestrictionActive
-    ? "Action unavailable: This employee is currently under suspension."
-    : undefined}
->
   <button
     type="button"
-    className={`box-save-btn${suspensionRestrictionActive ? " suspension-action-disabled" : ""}`}
+    className="box-save-btn"
     onClick={() => handleBoxSave("contact")}
-    disabled={savingBox || suspensionRestrictionActive}
-    title={suspensionRestrictionActive
-      ? "Action unavailable: This employee is currently under suspension."
-      : undefined}
+    disabled={savingBox}
   >
     {savingBox ? "Saving…" : "Save Changes"}
   </button>
-</span>
                     </>
                   ) : (
-                    <span
-                      className={suspensionRestrictionActive ? "suspension-disabled-action-wrapper" : undefined}
-                      title={suspensionRestrictionActive
-                        ? "Action unavailable: This employee is currently under suspension."
-                        : undefined}
-                    >
-                      <button
+                    <button
                         type="button"
-                        className={`box-edit-btn${suspensionRestrictionActive ? " suspension-action-disabled" : ""}`}
+                        className="box-edit-btn"
                         onClick={() => handleBoxEdit("contact")}
-                        disabled={savingBox || suspensionRestrictionActive || !canEditEmployee}
+                        disabled={savingBox || !canEditEmployee}
                         title={
                           !canEditEmployee
                             ? "Action unavailable: You do not have permission to edit."
-                            : suspensionRestrictionActive
-                              ? "Action unavailable: This employee is currently under suspension."
-                              : undefined
+                            : undefined
                         }
                       >
                         <Pencil size={13} strokeWidth={2.2} /> Edit
                       </button>
-                    </span>
                   )
                 )
               }
@@ -2246,6 +2196,7 @@ const [promoting, setPromoting] = useState(false);
             openAdd={openAddServiceRecord}
             onAddOpened={() => setOpenAddServiceRecord(false)}
             suspensionRestricted={suspensionRestrictionActive}
+            suspensionStart={activeSuspension?.suspension_start || activeSuspension?.start_date || null}
           />
         )}
 
@@ -2254,6 +2205,8 @@ const [promoting, setPromoting] = useState(false);
             employeeId={id}
             readOnly={isHistorical}
             suspensionRestricted={suspensionRestrictionActive}
+            suspensionStart={activeSuspension?.suspension_start || activeSuspension?.start_date || null}
+            suspensionEnd={activeSuspension?.suspension_end || activeSuspension?.end_date || null}
           />
         )}
 

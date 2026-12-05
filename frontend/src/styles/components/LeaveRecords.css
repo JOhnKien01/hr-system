@@ -538,13 +538,13 @@
    final action column gives up: it only needs room for the save/cancel pair.
    The Period column fits one consolidated full-month range. */
 .leave-col-period { width: 11%; }
-.leave-col-part-vlfl { width: 4.4%; }
-.leave-col-part-sl { width: 4.4%; }
-.leave-col-part-vl { width: 4.4%; }
-.leave-col-part-spl { width: 4.4%; }
-.leave-col-part-wl { width: 4.3%; }
-.leave-col-part-ut { width: 4.3%; }
-.leave-col-part-others { width: 4.7%; }
+.leave-col-part-vlfl { width: 3%; }
+.leave-col-part-sl { width: 3%; }
+.leave-col-part-vl { width: 3%; }
+.leave-col-part-spl { width: 3%; }
+.leave-col-part-wl { width: 3%; }
+.leave-col-part-ut { width: 3%; }
+.leave-col-part-others { width: 4%; }
 .leave-col-vl-earned { width: 6%; }
 .leave-col-vl-abs-w-pay { width: 6%; }
 .leave-col-vl-balance { width: 6%; }
@@ -554,7 +554,7 @@
 .leave-col-sl-balance { width: 6%; }
 .leave-col-sl-abs-w-o-pay { width: 6%; }
 .leave-col-date-action { width: 14%; }
-.leave-col-actions { width: 4%; }
+.leave-col-actions { width: 5%; }
 
 
 /* PARTICULARS cells are the narrowest: tight padding and a smaller label
@@ -664,6 +664,9 @@
    ========================================== */
 
 .leave-ledger .leave-new-row td { background: #f0f6ff; }
+/* Row whose action menu is currently open: subtle highlight so it is clear
+   which ledger entry the popup applies to. */
+.leave-ledger tbody tr.leave-context-target td { background: #dbeafe; }
 .leave-ledger.service-table tbody tr.leave-new-row:hover td { background: #f0f6ff; }
 
 .leave-ledger .leave-new-row .leave-inline-input {

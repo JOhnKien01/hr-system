@@ -2,7 +2,7 @@ const express = require('express');
 const { pool } = require('../config/db');
 const { createLogger } = require('../utils/logger');
 const { requireSession } = require('../middleware/auth');
-const { destroyUserSessions } = require('../utils/sessionStore');
+const { destroyUserSessions, clearUserCurrentSession } = require('../utils/sessionStore');
 const {
   MODULES,
   ACCESS_LEVELS,
@@ -67,6 +67,7 @@ router.delete('/users/:id', async (req, res, next) => {
     }
 
     await destroyUserSessions(userId);
+    await clearUserCurrentSession(userId);
     const [result] = await pool.execute('DELETE FROM users WHERE id = ?', [userId]);
     if (result.affectedRows === 0) {
       return res.status(404).json({ error: 'User not found.' });
@@ -126,6 +127,7 @@ router.patch('/users/:id/status', async (req, res, next) => {
 
     if (nextStatus === 'inactive') {
       await destroyUserSessions(userId);
+    await clearUserCurrentSession(userId);
     }
 
     log.info('admin_user_status_changed', {
@@ -218,19 +220,29 @@ router.put('/users/:id/permissions', async (req, res, next) => {
       }
     }
 
+    // Sparse overrides only: store a row when the requested value differs from the
+    // role default, so the table holds genuine restrictions/grants rather than
+    // a full copy of the default permission set (which mergePermissions already
+    // applies on top of defaultPermissions(role)).
+    const roleDefaults = defaultPermissions(role);
+    const overrides = normalized.filter((entry) => {
+      const def = roleDefaults?.[entry.module]?.[entry.action];
+      return Boolean(def) !== Boolean(entry.allowed);
+    });
+
     await pool.execute('DELETE FROM user_permissions WHERE user_id = ?', [userId]);
-    for (const entry of normalized) {
+    for (const entry of overrides) {
       await pool.execute(
         'INSERT INTO user_permissions (user_id, module, action, allowed) VALUES (?, ?, ?, ?)',
         [userId, entry.module, entry.action, entry.allowed ? 1 : 0]
       );
     }
 
-    const [overrides] = await pool.execute(
+    const [storedOverrides] = await pool.execute(
       'SELECT module, action, allowed FROM user_permissions WHERE user_id = ?',
       [userId]
     );
-    const permissions = mergePermissions(role, overrides);
+    const permissions = mergePermissions(role, storedOverrides);
     await logSystemEvent({
       action: 'user_permissions_updated',
       description: `Updated permissions for user ${userId}`,

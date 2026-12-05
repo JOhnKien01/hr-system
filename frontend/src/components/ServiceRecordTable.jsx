@@ -78,8 +78,13 @@ export default function ServiceRecordTable({
   // or selection actions.
   readOnly = false,
   suspensionRestricted = false,
+  suspensionStart = null,
 }) {
-  const writeRestricted = readOnly || suspensionRestricted;
+  const writeRestricted = readOnly;
+  const isRowSuspensionRestricted = (record) =>
+    suspensionRestricted &&
+    (!suspensionStart ||
+      String(record?.date_from ?? "").slice(0, 10) >= String(suspensionStart).slice(0, 10));
   const [editingId, setEditingId] = useState(null);
   const [editValues, setEditValues] = useState(null);
   const [dropdowns, setDropdowns] = useState(null);
@@ -145,6 +150,7 @@ export default function ServiceRecordTable({
 
   const startEdit = (record) => {
     if (writeRestricted) return;
+    if (isRowSuspensionRestricted(record)) return;
     setEditingId(record.service_record_id);
     setEditValues(getEditValues(record));
   };
@@ -157,6 +163,7 @@ export default function ServiceRecordTable({
   const handleContextMenu = (event, record) => {
     event.preventDefault();
     if (writeRestricted) return;
+    if (isRowSuspensionRestricted(record)) return;
     setContextMenu({ record, x: event.clientX, y: event.clientY });
   };
 
@@ -176,6 +183,7 @@ export default function ServiceRecordTable({
 
   const openActionMenu = (event, record) => {
     if (writeRestricted) return;
+    if (isRowSuspensionRestricted(record)) return;
     event.stopPropagation();
     const rect = event.currentTarget.getBoundingClientRect();
     setContextMenu((previous) =>
@@ -188,7 +196,7 @@ export default function ServiceRecordTable({
   // The end-of-service row reuses the same three-dots popup; it carries its
   // own marker so its menu toggles independently of an appointment's.
   const openSeparationActionMenu = (event) => {
-    if (writeRestricted) return;
+    if (readOnly || suspensionRestricted) return;
     event.stopPropagation();
     const rect = event.currentTarget.getBoundingClientRect();
     setContextMenu((previous) =>
@@ -208,6 +216,18 @@ export default function ServiceRecordTable({
         ? null
         : { suspension: item, right: Math.max(8, window.innerWidth - rect.right), y: rect.bottom + 4 }
     );
+  };
+
+  const handleSuspensionContextMenu = (event, item) => {
+    event.preventDefault();
+    if (readOnly) return;
+    const menuWidth = 240;
+    const menuHeight = 60;
+    let x = event.clientX;
+    let y = event.clientY;
+    if (x + menuWidth > window.innerWidth) x = Math.max(8, window.innerWidth - menuWidth - 8);
+    if (y + menuHeight > window.innerHeight) y = Math.max(8, window.innerHeight - menuHeight - 8);
+    setContextMenu({ suspension: item, x, y });
   };
 
   useEffect(() => {
@@ -230,7 +250,7 @@ export default function ServiceRecordTable({
   // Saving an inline edit first verifies identity, then asks for the correction
   // reason; the API call happens only after both are confirmed.
   const requestSaveEdit = async () => {
-    if (writeRestricted) return;
+    if (readOnly || isRowSuspensionRestricted(records.find((r) => r.service_record_id === editingId))) return;
     if (!editValues) return;
     const passcode = await requireAuth("save your changes to this Service Record");
     if (!passcode) return;
@@ -240,7 +260,7 @@ export default function ServiceRecordTable({
   };
 
   const saveEdit = async () => {
-    if (writeRestricted) return;
+    if (readOnly || isRowSuspensionRestricted(records.find((r) => r.service_record_id === editingId))) return;
     const reason = correctionReason.trim();
     if (reason.length < 5) {
       showError("Enter a correction reason (at least 5 characters).", { key: "service-record" });
@@ -284,7 +304,7 @@ export default function ServiceRecordTable({
   };
 
   const confirmDelete = async () => {
-    if (writeRestricted) return;
+    if (readOnly || isRowSuspensionRestricted(deleteTarget)) return;
     if (!deleteTarget) return;
     const reason = voidReason.trim();
     if (reason.length < 5) {
@@ -329,6 +349,8 @@ export default function ServiceRecordTable({
   // ── BULK DELETE ───────────────────────────────────────────────────────
   const toggleSelected = (serviceRecordId) => {
     if (writeRestricted) return;
+    const record = records.find((r) => r.service_record_id === serviceRecordId);
+    if (record && isRowSuspensionRestricted(record)) return;
     setSelectedIds((previous) => (
       previous.includes(serviceRecordId)
         ? previous.filter((id) => id !== serviceRecordId)
@@ -340,6 +362,7 @@ export default function ServiceRecordTable({
     if (writeRestricted) return;
     const deletableIds = records
       .filter(isDeletableRecord)
+      .filter((record) => !isRowSuspensionRestricted(record))
       .map((record) => record.service_record_id);
     const allSelected = deletableIds.length > 0 && deletableIds.every((id) => selectedIds.includes(id));
     setSelectedIds(allSelected ? [] : deletableIds);
@@ -349,7 +372,7 @@ export default function ServiceRecordTable({
   // Removing the details touches only the employee's final separation
   // information — the appointment records stay untouched.
   const confirmRemoveSeparation = async () => {
-    if (writeRestricted) return;
+    if (readOnly || suspensionRestricted) return;
     setRemovingSeparation(true);
     try {
       await removeServiceRecordSeparation(employeeId, actionPasscodeRef.current);
@@ -366,7 +389,7 @@ export default function ServiceRecordTable({
   };
 
   const confirmBulkDelete = async () => {
-    if (writeRestricted) return;
+    if (readOnly) return;
     if (selectedIds.length === 0) return;
     const reason = bulkDeleteReason.trim();
     if (reason.length < 5) {
@@ -580,6 +603,7 @@ export default function ServiceRecordTable({
         key={rowKey}
         className={`service-suspension-row ${getSuspensionStatus(item) === "Active" ? "service-suspension-row--active" : ""}`}
         aria-label={`Suspension record ${number}`}
+        onContextMenu={(event) => handleSuspensionContextMenu(event, item)}
       >
         {/* First column — the row number on the table's own surface, placed
             exactly where the appointment rows' numbers sit. */}
@@ -662,7 +686,7 @@ export default function ServiceRecordTable({
   return (
     <>
       <div className="service-table-wrapper">
-        {!writeRestricted && selectedIds.length > 0 && (
+        {!readOnly && selectedIds.length > 0 && (
           <div className="service-bulk-bar">
             <span className="service-bulk-count">
               {selectedIds.length} selected
@@ -970,7 +994,7 @@ export default function ServiceRecordTable({
                               onChange={() =>
                                 toggleSelected(record.service_record_id)
                               }
-                              disabled={writeRestricted || isProtected || isManaged}
+                              disabled={writeRestricted || isProtected || isManaged || isRowSuspensionRestricted(record)}
                               title={
                                 isManaged
                                   ? "Managed by Suspension Records"
@@ -1007,10 +1031,10 @@ export default function ServiceRecordTable({
                       <div className="service-record-edit-actions">
                         <button
                           type="button"
-                          className={`service-action-save${suspensionRestricted ? " suspension-action-disabled" : ""}`}
+                          className={`service-action-save${isRowSuspensionRestricted(records.find((r) => r.service_record_id === editingId)) ? " suspension-action-disabled" : ""}`}
                           onClick={requestSaveEdit}
-                          disabled={saving || writeRestricted}
-                          title={suspensionRestricted
+                          disabled={saving || (readOnly || isRowSuspensionRestricted(records.find((r) => r.service_record_id === editingId)))}
+                          title={isRowSuspensionRestricted(records.find((r) => r.service_record_id === editingId))
                             ? "Action unavailable: This employee is currently under suspension."
                             : "Save changes"}
                           aria-label="Save changes"
@@ -1057,17 +1081,17 @@ export default function ServiceRecordTable({
                         >
                           <button
                             type="button"
-                            className={`service-action-menu${suspensionRestricted && !isManaged ? " suspension-action-disabled" : ""}`}
+                            className={`service-action-menu${isRowSuspensionRestricted(record) && !isManaged ? " suspension-action-disabled" : ""}`}
                             onClick={(event) => openActionMenu(event, record)}
-                            title={suspensionRestricted && !isManaged
-                              ? "Action unavailable: This employee is currently under suspension."
-                              : "Record actions"}
+                                                        title={isRowSuspensionRestricted(record) && !isManaged
+                            ? "Action unavailable: This employee is currently under suspension."
+                            : "Record actions"}
                             aria-label="Record actions"
                             aria-haspopup="menu"
                             aria-expanded={Boolean(
                               contextMenu && contextMenu.record === record,
                             )}
-                            disabled={suspensionRestricted && !isManaged}
+                            disabled={isRowSuspensionRestricted(record) && !isManaged}
                           >
                             <Ellipsis size={16} />
                           </button>

@@ -26,7 +26,7 @@ const purgePasscodeLimiter = rateLimit({
 router.get('/activity-logs', requirePermission('system', 'historyView'), activityLogController.getActivityLogs);
 
 // History cleanup
-router.post('/activity-logs/preview', activityLogController.previewHistoryCleanup);
+router.post('/activity-logs/preview', requirePermission('system', 'historyView'), activityLogController.previewHistoryCleanup);
 router.post(
   '/activity-logs/purge',
   purgePasscodeLimiter,

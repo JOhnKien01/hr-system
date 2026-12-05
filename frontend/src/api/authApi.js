@@ -43,11 +43,11 @@ export async function verifyEmail({ email, code }) {
   return response.json();
 }
 
-export async function login({ email, password, rememberMe = false }) {
+export async function login({ email, password, rememberMe = false, force = false }) {
   if (!API_URL) throw new Error("API URL is not configured.");
   const response = await fetchWithTimeout(
     LOGIN_URL,
-    jsonOptions({ email: email.trim().toLowerCase(), password, rememberMe: Boolean(rememberMe) }),
+    jsonOptions({ email: email.trim().toLowerCase(), password, rememberMe: Boolean(rememberMe), force: Boolean(force) }),
   );
   if (response.status === 403) {
     // Keep the server's code (EMAIL_NOT_VERIFIED / ACCOUNT_DISABLED) so the
@@ -230,11 +230,12 @@ export function getGoogleAuthRedirectUri() {
   return "";
 }
 
-export async function startGoogleAuth({ mode = "login", returnTo = "" } = {}) {
+export async function startGoogleAuth({ mode = "login", returnTo = "", force = false } = {}) {
   if (!API_URL) throw new Error("API URL is not configured.");
   const redirectUri = getGoogleAuthRedirectUri();
   const params = new URLSearchParams({ mode, redirect_uri: redirectUri });
   if (returnTo) params.set("return_to", returnTo);
+  if (force) params.set("force", "1");
   const relativeUrl = `${API_URL}/auth/google?${params.toString()}`;
   if (typeof window !== "undefined" && window.desktopAPI?.openGoogleAuth) {
     await window.desktopAPI.openGoogleAuth(toAbsoluteApiUrl(relativeUrl));
