@@ -59,6 +59,7 @@ export default function EmployeeLogin() {
   const [googleBusy, setGoogleBusy] = useState(false);
   const [googleStatus, setGoogleStatus] = useState(null);
   const [sessionConflict, setSessionConflict] = useState(false);
+  const [googleSessionConflict, setGoogleSessionConflict] = useState(false);
 
   const googleUnavailable = googleChecked && !googleEnabled;
 
@@ -102,6 +103,7 @@ export default function EmployeeLogin() {
       missing_code: { tone: TONE.error, title: "Google sign-in failed", message: "Google did not return a valid authorization result. Please try again." },
     };
     setGoogleStatus(messages[code] || messages.failed);
+    setGoogleSessionConflict(code === "already_logged_in");
   }, [searchParams]);
 
   // URL-driven notice: ?backend=down (from ProtectedRoute when the session
@@ -336,7 +338,10 @@ export default function EmployeeLogin() {
               tone={googleStatus.tone}
               title={googleStatus.title}
               message={googleStatus.message}
-              onDismiss={() => setGoogleStatus(null)}
+              onDismiss={() => { setGoogleStatus(null); setGoogleSessionConflict(false); }}
+              actions={googleSessionConflict
+                ? [{ label: "Take over with Google", onClick: () => startGoogleAuth({ mode: "login", force: true }) }]
+                : []}
             />
           )}
           </div>
@@ -498,7 +503,7 @@ export default function EmployeeLogin() {
               setGoogleStatus(null);
               setGoogleBusy(true);
               try {
-                await startGoogleAuth({ mode: "login", force: sessionConflict });
+                await startGoogleAuth({ mode: "login", force: sessionConflict || googleSessionConflict });
                 // In Electron the auth window handles completion and reloads main window.
                 if (typeof window !== "undefined" && window.desktopAPI?.isElectron) {
                   setGoogleBusy(false);

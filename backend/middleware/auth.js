@@ -899,13 +899,18 @@ router.post('/login', loginLimiter, async (req, res, next) => {
   }
 });
 
-router.post('/logout', (req, res) => {
+router.post('/logout', async (req, res) => {
   const wasLoggedIn = Boolean(req.user);
   const userId = req.user?.id;
   const sessionId = req.sessionID;
+  // Revoke every session for this account (not just the current one) so that
+  // signing out on one device clears the single-session block everywhere.
+  if (userId) {
+    try { await destroyUserSessions(userId); } catch {}
+    try { await clearUserCurrentSession(userId); } catch {}
+  }
   req.logout(() => {
     req.session.destroy(() => {
-      if (userId) clearUserCurrentSession(userId, sessionId).catch(() => {});
       res.clearCookie('connect.sid');
       log.info('logout', { wasLoggedIn, id: userId ?? null });
       return res.json({ message: 'Signed out.' });
