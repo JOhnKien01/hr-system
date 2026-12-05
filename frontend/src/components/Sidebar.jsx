@@ -9,10 +9,11 @@ import {
   Archive,
   Trash2,
   History,
+  Shield,
   ChevronLeft,
 } from "lucide-react";
 
-import { useAccountDisplay, initialsOf, effectiveAvatarUrl } from "../context/account";
+import { useAccount, useAccountDisplay, initialsOf, effectiveAvatarUrl } from "../context/account";
 import "../styles/components/Sidebar.css";
 
 const NAV_ITEMS = [
@@ -84,6 +85,8 @@ export default function Sidebar({ isOpen, onToggle }) {
   const location = useLocation();
   const activeSection = resolveActiveSection(location.pathname, location.search);
   const { name: displayName, picture, initials } = useAccountDisplay();
+  const { account } = useAccount();
+  const isAdmin = account?.role === "admin";
   const [hoverId, setHoverId] = useState(null);
   const [tip, setTip] = useState({ label: "", y: 0, visible: false });
   const [avatarLoaded, setAvatarLoaded] = useState(false);
@@ -347,6 +350,27 @@ export default function Sidebar({ isOpen, onToggle }) {
                     )}
                   </Link>
                 ))}
+
+                {isAdmin && (
+                  <Link
+                    to="/admin"
+                    data-nav-id="admin"
+                    className="sb-item"
+                    onPointerEnter={(event) => {
+                      if (!isOpen) handleItemPointerEnter("admin", event);
+                    }}
+                    onPointerLeave={() => {
+                      if (!isOpen) {
+                        setHoverId((current) => (current === "admin" ? null : current));
+                      }
+                    }}
+                  >
+                    <span className="sb-item__icon">
+                      <Shield size={24} aria-hidden />
+                    </span>
+                    <span className="sb-item__label sb-fade">Admin</span>
+                  </Link>
+                )}
               </div>
             </div>
           </nav>

@@ -59,8 +59,8 @@ function cookieFlags(setCookie) {
   return (setCookie || '').split(';').map((s) => s.trim().toLowerCase());
 }
 
-async function login(rememberMe, force = false) {
-  const res = await call('POST', '/api/auth/login', { email: EMAIL, password: PASSWORD, rememberMe, force });
+async function login(rememberMe) {
+  const res = await call('POST', '/api/auth/login', { email: EMAIL, password: PASSWORD, rememberMe });
   assert.strictEqual(res.status, 200, `login(${rememberMe}) should succeed`);
   return res.setCookie; // full Set-Cookie header — flags matter for these checks
 }
@@ -113,7 +113,8 @@ async function main() {
   }
   // The unchecked (browser-session) cookie must survive a SERVER restart too:
   // the browser just stays open; only the server process cycled.
-  const plainHeader2 = await login(false, true);
+  await call('POST', '/api/auth/logout', null, remembered);
+  const plainHeader2 = await login(false);
   const plainAgain = sidOf(plainHeader2);
   await stopServer();
   for (const key of Object.keys(require.cache)) {

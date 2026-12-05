@@ -16,21 +16,23 @@ export async function getAdminUsers() {
   return response.json();
 }
 
-export async function updateAdminUserStatus(userId, status) {
+export async function updateAdminUserStatus(userId, status, passcode) {
   const response = await fetchWithTimeout(`${API_URL}/admin/users/${userId}/status`, {
     method: "PATCH",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ status }),
+    body: JSON.stringify({ status, passcode }),
   });
   if (!response.ok) await readError(response, "Failed to update user status.");
   return response.json();
 }
 
-export async function deleteAdminUser(userId) {
+export async function deleteAdminUser(userId, passcode) {
   const response = await fetchWithTimeout(`${API_URL}/admin/users/${userId}`, {
     method: "DELETE",
     credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ passcode }),
   });
   if (!response.ok) await readError(response, "Failed to delete user.");
   return response.json();
@@ -44,32 +46,34 @@ export async function getAdminUserPermissions(userId) {
   return response.json();
 }
 
-export async function updateAdminUserPermissions(userId, permissions) {
+export async function updateAdminUserPermissions(userId, permissions, passcode) {
   const response = await fetchWithTimeout(`${API_URL}/admin/users/${userId}/permissions`, {
     method: "PUT",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ permissions }),
+    body: JSON.stringify({ permissions, passcode }),
   });
   if (!response.ok) await readError(response, "Failed to save user permissions.");
   return response.json();
 }
 
-export async function updateUserRole(userId, role) {
+export async function updateUserRole(userId, role, passcode) {
   const response = await fetchWithTimeout(`${API_URL}/admin/users/${userId}/role`, {
     method: "PATCH",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ role }),
+    body: JSON.stringify({ role, passcode }),
   });
   if (!response.ok) await readError(response, "Failed to update role.");
   return response.json();
 }
 
-export async function resetAdminUserPermissions(userId) {
+export async function resetAdminUserPermissions(userId, passcode) {
   const response = await fetchWithTimeout(`${API_URL}/admin/users/${userId}/permissions/reset`, {
     method: "POST",
     credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ passcode }),
   });
   if (!response.ok) await readError(response, "Failed to reset user permissions.");
   return response.json();

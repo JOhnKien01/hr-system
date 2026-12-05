@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { KeyRound, LogOut, MoreVertical, Search, Shield, Trash2, UserCheck, UserX, Users } from "lucide-react";
+import { KeyRound, MoreVertical, Search, Shield, Trash2, UserCheck, UserX, Users } from "lucide-react";
 
-import { getMe, logout } from "../api/authApi";
+import { getMe } from "../api/authApi";
 import { deleteAdminUser, getAdminUsers, updateAdminUserStatus } from "../api/adminApi";
 import SelectDropdown from "../components/SelectDropdown";
 import ConfirmDialog from "../components/ConfirmDialog";
+import SecurityPasscodeConfirmDialog from "../components/SecurityPasscodeConfirmDialog";
 import { showError, showSuccess } from "../utils/toast";
 import UserPermissionsDrawer from "../components/UserPermissionsDrawer";
 import "../styles/pages/AdminUsers.css";
@@ -45,7 +45,6 @@ const SORT_OPTIONS = [
 ];
 
 export default function AdminUsersPage() {
-  const navigate = useNavigate();
   const [me, setMe] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
   const [users, setUsers] = useState([]);
@@ -95,16 +94,11 @@ export default function AdminUsersPage() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const handleLogout = async () => {
-    await logout();
-    navigate("/", { replace: true });
-  };
-
-  const handleDelete = async () => {
+  const handleDelete = async (passcode) => {
     if (!deleteTarget) return;
     setBusy(true);
     try {
-      await deleteAdminUser(deleteTarget.id);
+      await deleteAdminUser(deleteTarget.id, passcode);
       setUsers((prev) => prev.filter((u) => u.id !== deleteTarget.id));
       showSuccess(`Deleted ${deleteTarget.email}.`, { key: "admin-delete-user" });
       setDeleteTarget(null);
@@ -115,12 +109,12 @@ export default function AdminUsersPage() {
     }
   };
 
-  const handleStatusChange = async () => {
+  const handleStatusChange = async (passcode) => {
     if (!statusTarget) return;
     setBusy(true);
     setBusyId(statusTarget.user.id);
     try {
-      await updateAdminUserStatus(statusTarget.user.id, statusTarget.nextStatus);
+      await updateAdminUserStatus(statusTarget.user.id, statusTarget.nextStatus, passcode);
       setUsers((prev) =>
         prev.map((u) =>
           u.id === statusTarget.user.id ? { ...u, status: statusTarget.nextStatus } : u
@@ -219,12 +213,6 @@ export default function AdminUsersPage() {
               <p className="admin-subtitle">User account management</p>
             </div>
           </div>
-          <div className="admin-header-right">
-            {me?.email && <span className="admin-actor">{me.email}</span>}
-            <button type="button" className="admin-logout-btn" onClick={handleLogout}>
-              <LogOut size={16} /> Logout
-            </button>
-          </div>
         </header>
 
         {selectedUser ? (
@@ -234,7 +222,6 @@ export default function AdminUsersPage() {
                 <button type="button" className="admin-refresh-btn" onClick={() => setSelectedUser(null)}>
                   ← Back to Users
                 </button>
-                <h1 className="admin-permissions-page-title">Roles &amp; Permissions</h1>
               </div>
               <UserPermissionsDrawer open user={selectedUser} onClose={() => setSelectedUser(null)} onSaved={() => {}} pageMode />
             </div>
@@ -457,32 +444,40 @@ export default function AdminUsersPage() {
         )}
       </div>
 
-      <ConfirmDialog
+      <SecurityPasscodeConfirmDialog
         open={Boolean(deleteTarget)}
+        count={1}
+        itemLabel="user account"
+        itemLabelPlural="user accounts"
         title="Delete user account?"
-        message="This will permanently remove the user account and its associated sessions. This action cannot be undone."
-        subject={deleteTarget ? `${deleteTarget.email} (${deleteTarget.role || "user"})` : ""}
+        bodyText="This will permanently remove the user account and its associated sessions. This action cannot be undone."
+        names={deleteTarget ? [`${deleteTarget.email} (${deleteTarget.role || "user"})`] : []}
+        namesLabel="Account"
         confirmLabel="Delete User"
-        cancelLabel="Cancel"
-        danger
+        busyLabel="Deleting…"
         busy={busy}
+        danger
         onConfirm={handleDelete}
         onCancel={() => !busy && setDeleteTarget(null)}
       />
 
-      <ConfirmDialog
+      <SecurityPasscodeConfirmDialog
         open={Boolean(statusTarget)}
+        count={0}
+        hideCount
+        hideWarning
         title={statusTarget?.nextStatus === "inactive" ? "Deactivate account?" : "Activate account?"}
-        message={
+        bodyText={
           statusTarget?.nextStatus === "inactive"
             ? "This will prevent the user from signing in and revoke their active sessions."
             : "This will allow the user to sign in again."
         }
-        subject={statusTarget ? `${statusTarget.user.email} (${statusTarget.user.role || "user"})` : ""}
+        names={statusTarget ? [`${statusTarget.user.email} (${statusTarget.user.role || "user"})`] : []}
+        namesLabel="Account"
         confirmLabel={statusTarget?.nextStatus === "inactive" ? "Deactivate" : "Activate"}
-        cancelLabel="Cancel"
-        danger={statusTarget?.nextStatus === "inactive"}
+        busyLabel="Working…"
         busy={busy}
+        danger={statusTarget?.nextStatus === "inactive"}
         onConfirm={handleStatusChange}
         onCancel={() => !busy && setStatusTarget(null)}
       />
