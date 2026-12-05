@@ -30,6 +30,10 @@ export default function SecurityPasscodeConfirmDialog({
   confirmLabel = "Permanently Delete",
   busyLabel = "Deleting…",
   busy = false,
+  danger = true,
+  hideCount = false,
+  hideWarning = false,
+  icon: IconOverride,
   onConfirm,
   onCancel,
 }) {
@@ -46,6 +50,7 @@ export default function SecurityPasscodeConfirmDialog({
 
   const label = count === 1 ? itemLabel : itemLabelPlural;
   const isPin = passcodeType === "pin";
+  const Icon = IconOverride || Trash2;
   const credentialLabel = isPin ? "6-digit PIN" : "Security Passcode";
 
   // Fresh passcode + untouched error each time the dialog opens.
@@ -155,7 +160,7 @@ export default function SecurityPasscodeConfirmDialog({
 
         <div className="trash-cleanup-header">
           <div className="trash-cleanup-icon">
-            <Trash2 size={20} />
+            <Icon size={20} />
           </div>
           <div>
             <h2 id="trash-purge-title" className="trash-cleanup-title">
@@ -166,9 +171,11 @@ export default function SecurityPasscodeConfirmDialog({
 
         <p className="trash-confirm-body">{bodyText}</p>
 
-        <p className="trash-confirm-count">
-          {count} {label} will be permanently deleted.
-        </p>
+        {!hideCount ? (
+          <p className="trash-confirm-count">
+            {count} {label} will be permanently deleted.
+          </p>
+        ) : null}
 
         {previewNames.length > 0 && (
           <div className="trash-confirm-names">
@@ -184,10 +191,12 @@ export default function SecurityPasscodeConfirmDialog({
           </div>
         )}
 
-        <div className="trash-cleanup-warning">
-          <AlertTriangle size={16} />
-          <strong>WARNING: This is a destructive operation. Data cannot be recovered.</strong>
-        </div>
+        {!hideWarning ? (
+          <div className="trash-cleanup-warning">
+            <AlertTriangle size={16} />
+            <strong>WARNING: This is a destructive operation. Data cannot be recovered.</strong>
+          </div>
+        ) : null}
 
         <form onSubmit={(event) => event.preventDefault()}>
           {isPin ? (
@@ -230,7 +239,7 @@ export default function SecurityPasscodeConfirmDialog({
           </button>
           <button
             type="button"
-            className="trash-cleanup-btn trash-cleanup-btn-danger"
+            className={`trash-cleanup-btn ${danger ? "trash-cleanup-btn-danger" : "trash-cleanup-btn-primary"}`}
             disabled={!passcode.trim() || busy || submitting || lockout.locked || count === 0}
             onClick={handleConfirm}
           >
@@ -241,8 +250,8 @@ export default function SecurityPasscodeConfirmDialog({
               </>
             ) : (
               <>
-                <Trash2 size={14} />
-                {`${confirmLabel} ${count > 0 ? count : ""} ${label}`}
+                <Icon size={14} />
+                {hideCount ? confirmLabel : `${confirmLabel} ${count > 0 ? count : ""} ${label}`}
               </>
             )}
           </button>

@@ -398,6 +398,7 @@
 .admin-permissions-page-header {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 16px;
   margin-bottom: 16px;
 }
