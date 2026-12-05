@@ -109,16 +109,6 @@ export async function getLeaveEntryHistory(employeeId, entryId) {
   return response.json();
 }
 
-// GET /employees/leave-ledger/summary?year=YYYY
-export async function getLeaveLedgerSummary(year) {
-  const response = await apiFetch(
-    `${API_URL}/employees/leave-ledger/summary${yearQuery(year)}`,
-    { credentials: "include" },
-  );
-  if (!response.ok) throw await extractError(response);
-  return response.json();
-}
-
 // GET /employees/leave-entitlements — annual allowances for the categories
 // that have no ledger account (FL/ML, SPL, Wellness).
 export async function getLeaveEntitlements() {
@@ -144,17 +134,3 @@ export async function updateLeaveEntitlement(code, annualDays) {
   return response.json();
 }
 
-// POST /employees/:id/leave-accrual
-export async function createEmployeeLeaveAccrual(employeeId, period) {
-  const response = await apiFetch(
-    `${API_URL}/employees/${encodeURIComponent(employeeId)}/leave-accrual`,
-    {
-      credentials: "include",
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ period }),
-    },
-  );
-  if (!response.ok) throw await extractError(response);
-  return response.json();
-}
