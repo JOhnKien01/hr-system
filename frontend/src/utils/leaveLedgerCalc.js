@@ -10,9 +10,11 @@
 
 const ABSENCE_KEY = { VL: "vlAbsWithPay", SL: "slAbsWithPay" };
 
-// FL/ML (vlFlDays) describes a Vacation Leave deduction and SL a Sick Leave one. SPL, WL
-// and Others have no linked deduction.
+// FL/ML (vlFlDays), VL (vlDays) and UT (utDays) all describe Vacation Leave
+// deductions that add up; SL (slDays) describes a Sick Leave one. SPL, WL and
+// Others (number) have no linked deduction of their own.
 const PARTICULAR_KEY = { VL: "vlFlDays", SL: "slDays" };
+const VL_PARTICULAR_KEYS = ["vlFlDays", "vlDays", "utDays"];
 
 function toNumber(value) {
   if (value === "" || value === null || value === undefined) return 0;
@@ -53,8 +55,22 @@ export function amountError(value, label) {
   return null;
 }
 
-// The linked PARTICULARS day count, or null when the cell is empty.
+// The linked PARTICULARS day counts, or null when none of them is filled. VL
+// adds up FL/ML, VL and UT; SL uses its own count.
 export function linkedParticularsDays(record, leaveType) {
+  if (leaveType === "VL") {
+    let total = 0;
+    let has = false;
+    for (const key of VL_PARTICULAR_KEYS) {
+      const value = record?.[key];
+      if (value === null || value === undefined || value === "") continue;
+      const days = Number(value);
+      if (!Number.isFinite(days)) continue;
+      total += days;
+      has = true;
+    }
+    return has ? total : null;
+  }
   const key = PARTICULAR_KEY[leaveType];
   if (!key) return null;
   const value = record?.[key];
