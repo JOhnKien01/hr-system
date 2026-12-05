@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { KeyRound, LayoutDashboard, LogOut, MoreVertical, Search, Shield, Trash2, UserCheck, UserX, Users } from "lucide-react";
+import { KeyRound, LogOut, MoreVertical, Search, Shield, Trash2, UserCheck, UserX, Users } from "lucide-react";
 
 import { getMe, logout } from "../api/authApi";
 import { deleteAdminUser, getAdminUsers, updateAdminUserStatus } from "../api/adminApi";
@@ -221,9 +221,6 @@ export default function AdminUsersPage() {
           </div>
           <div className="admin-header-right">
             {me?.email && <span className="admin-actor">{me.email}</span>}
-            <button type="button" className="admin-refresh-btn" onClick={() => navigate("/dashboard")}>
-              <LayoutDashboard size={16} /> Dashboard
-            </button>
             <button type="button" className="admin-logout-btn" onClick={handleLogout}>
               <LogOut size={16} /> Logout
             </button>
