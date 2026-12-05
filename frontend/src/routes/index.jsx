@@ -81,33 +81,6 @@ export const router = createBrowserRouter([
     element: <ResetPassword />,
   },
 
-  // ADMIN ROUTE — simple user management, no sidebar.
-  {
-    element: <AdminRoute />,
-    children: [
-      {
-        path: "/admin",
-        element: <AdminUsersPage />,
-      },
-    ],
-  },
-
-  // ADMIN ROUTE — permissions page with main layout/nav.
-  {
-    element: <AdminRoute />,
-    children: [
-      {
-        element: <MainLayout />,
-        children: [
-          {
-            path: "/admin/users/:id/permissions",
-            element: <UserPermissionsPage />,
-          },
-        ],
-      },
-    ],
-  },
-
   // PROTECTED ROUTES
 
   {
@@ -260,6 +233,21 @@ export const router = createBrowserRouter([
           {
             path: "/under-maintenance",
             element: <UnderMaintenance />,
+          },
+
+          // ADMIN-ONLY ROUTES (admins only; non-admins are redirected to /dashboard)
+          {
+            element: <AdminRoute />,
+            children: [
+              {
+                path: "/admin",
+                element: <AdminUsersPage />,
+              },
+              {
+                path: "/admin/users/:id/permissions",
+                element: <UserPermissionsPage />,
+              },
+            ],
           },
 
           // CATCH-ALL UNKNOWN ROUTES (logged in)

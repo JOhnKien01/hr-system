@@ -2,6 +2,7 @@ const express = require('express');
 const { pool } = require('../config/db');
 const { createLogger } = require('../utils/logger');
 const { requireSession } = require('../middleware/auth');
+const { requirePasscodeForDestructiveAction } = require('../middleware/requirePasscode');
 const { destroyUserSessions, clearUserCurrentSession } = require('../utils/sessionStore');
 const {
   MODULES,
@@ -48,7 +49,7 @@ router.get('/users', async (_req, res, next) => {
   }
 });
 
-router.delete('/users/:id', async (req, res, next) => {
+router.delete('/users/:id', requirePasscodeForDestructiveAction, async (req, res, next) => {
   const userId = Number(req.params.id);
   if (!Number.isSafeInteger(userId) || userId <= 0) {
     return res.status(400).json({ error: 'Invalid user id.' });
@@ -85,7 +86,7 @@ router.delete('/users/:id', async (req, res, next) => {
   }
 });
 
-router.patch('/users/:id/status', async (req, res, next) => {
+router.patch('/users/:id/status', requirePasscodeForDestructiveAction, async (req, res, next) => {
   const userId = Number(req.params.id);
   if (!Number.isSafeInteger(userId) || userId <= 0) {
     return res.status(400).json({ error: 'Invalid user id.' });
@@ -176,7 +177,7 @@ router.get('/users/:id/permissions', async (req, res, next) => {
   }
 });
 
-router.put('/users/:id/permissions', async (req, res, next) => {
+router.put('/users/:id/permissions', requirePasscodeForDestructiveAction, async (req, res, next) => {
   const userId = Number(req.params.id);
   if (!Number.isSafeInteger(userId) || userId <= 0) {
     return res.status(400).json({ error: 'Invalid user id.' });
@@ -254,7 +255,7 @@ router.put('/users/:id/permissions', async (req, res, next) => {
   }
 });
 
-router.post('/users/:id/permissions/reset', async (req, res, next) => {
+router.post('/users/:id/permissions/reset', requirePasscodeForDestructiveAction, async (req, res, next) => {
   const userId = Number(req.params.id);
   if (!Number.isSafeInteger(userId) || userId <= 0) {
     return res.status(400).json({ error: 'Invalid user id.' });
@@ -284,7 +285,7 @@ router.post('/users/:id/permissions/reset', async (req, res, next) => {
   }
 });
 
-router.patch('/users/:id/role', async (req, res, next) => {
+router.patch('/users/:id/role', requirePasscodeForDestructiveAction, async (req, res, next) => {
   const userId = Number(req.params.id);
   if (!Number.isSafeInteger(userId) || userId <= 0) {
     return res.status(400).json({ error: 'Invalid user id.' });

@@ -148,22 +148,29 @@ async function destroyUserSessions(userId, { exceptSessionId = null } = {}) {
   return doomed.length;
 }
 
-// Reports whether the account currently has at least one non-expired session row.
-// Used to enforce single concurrent session: a new login is blocked while an
-// active session exists (unless the caller explicitly takes over).
+// Reports whether the account currently has an active session. Uses the
+// tracked current_session_id column instead of scanning every session row, so
+// legacy/pre-migration rows and stale ids never lock a user out. A tracked id
+// that no longer has a live row is treated as stale and cleared.
 async function hasActiveSession(userId) {
   const id = Number(userId);
   if (!Number.isSafeInteger(id) || id <= 0) return false;
-  const [rows] = await pool.query(
-    `SELECT session_id, data FROM ${STORE_TABLE} WHERE expires > NOW()`,
+  const [userRows] = await pool.query(
+    'SELECT current_session_id FROM users WHERE id = ?',
+    [id],
   );
-  for (const row of rows) {
-    let parsed;
-    try { parsed = JSON.parse(row.data); } catch { continue; }
-    if (parsed?.passport?.user === undefined) continue;
-    if (String(parsed.passport.user) === String(id)) return true;
+  const sid = userRows.length ? userRows[0].current_session_id : null;
+  if (!sid) return false;
+  const [rows] = await pool.query(
+    `SELECT session_id FROM ${STORE_TABLE} WHERE session_id = ? AND expires > NOW()`,
+    [sid],
+  );
+  if (rows.length === 0) {
+    // Stale tracked id — clear it so the user can sign in again.
+    await pool.execute('UPDATE users SET current_session_id = NULL WHERE id = ? AND current_session_id = ?', [id, sid]);
+    return false;
   }
-  return false;
+  return true;
 }
 
 async function setUserCurrentSession(userId, sessionId) {

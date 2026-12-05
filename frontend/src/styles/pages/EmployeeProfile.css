@@ -781,7 +781,13 @@
 }
 
 /* Suspension header action — grid placement (colors via global .suspension-action-btn). */
-.profile-actions-grid .profile-suspension-btn {
+.profile-actions-grid .profile-suspension-btn,
+.profile-actions-grid .profile-action-suspension-wrap--suspension {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+.profile-actions-grid .profile-action-suspension-wrap--remove-suspension {
     grid-column: 1;
     grid-row: 2;
 }
