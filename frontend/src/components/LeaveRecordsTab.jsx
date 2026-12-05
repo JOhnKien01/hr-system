@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import usePermission from "../hooks/usePermission";
 import { Plus } from "lucide-react";
 import {
   createLeaveLedgerEntry,
@@ -23,7 +24,8 @@ export default function LeaveRecordsTab({
   readOnly = false,
   suspensionRestricted = false,
 }) {
-  const writeRestricted = readOnly || suspensionRestricted;
+  const canLeaveLedger = usePermission("employees", "leaveLedgerAdd");
+  const writeRestricted = readOnly || suspensionRestricted || !canLeaveLedger;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);

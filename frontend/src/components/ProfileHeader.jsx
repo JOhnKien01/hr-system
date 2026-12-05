@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { PROFILE_EXPORT_OPTIONS } from "../utils/employeeExport";
 import useDropdown from "../hooks/useDropdown";
+import usePermission from "../hooks/usePermission";
 
 const SUSPENSION_ACTION_MESSAGE =
   "Action unavailable: This employee is currently under suspension.";
@@ -135,6 +136,17 @@ export default function ProfileHeader({
   trashed = false,
 }) {
   const navigate = useNavigate();
+
+  // Permission-based gating: when an admin has disabled an action for this
+  // account, the corresponding button is disabled (grayed out) just like the
+  // active-suspension gating above. Server-side checks remain authoritative.
+  const canPromotePerm = usePermission("employees", "promote");
+  const canStepPerm = usePermission("employees", "stepIncrement");
+  const canDeletePerm = usePermission("employees", "delete");
+  const canArchivePerm = usePermission("employees", "archive");
+  const canCertificatePerm = usePermission("employees", "certificatesCreate");
+  const canCreateSuspensionPerm = usePermission("employees", "createSuspension");
+  const canRemoveSuspensionPerm = usePermission("employees", "removeSuspension");
 
   // The Export control opens a list of the documents that can be exported:
   // all data first, then each section of the profile.
@@ -307,7 +319,7 @@ export default function ProfileHeader({
                   type="button"
                   className="profile-btn profile-certificate-btn"
                   onClick={onGenerateCertificate}
-                  disabled={actionsDisabled || suspensionActive}
+                  disabled={actionsDisabled || suspensionActive || !canCertificatePerm}
                 >
                   <Award size={17} />
                   <span>Generate Certificate</span>
@@ -335,7 +347,7 @@ export default function ProfileHeader({
                     type="button"
                     className="profile-promote-btn"
                     onClick={onPromote}
-                    disabled={actionsDisabled || suspensionActive || promoteDisabled}
+                    disabled={actionsDisabled || suspensionActive || promoteDisabled || !canPromotePerm}
                   >
                     <ArrowUp size={17} />
                     <span>Promote</span>
@@ -415,7 +427,7 @@ export default function ProfileHeader({
                 type="button"
                 className="profile-btn profile-remove-suspension-btn"
                 onClick={onRemoveSuspension}
-                disabled={actionsDisabled}
+                disabled={actionsDisabled || !canRemoveSuspensionPerm}
               >
                 <Ban size={17} />
                 <span>Remove Suspension</span>
@@ -425,7 +437,7 @@ export default function ProfileHeader({
                 type="button"
                 className="profile-btn profile-suspension-btn suspension-action-btn"
                 onClick={onSuspension}
-                disabled={actionsDisabled}
+                disabled={actionsDisabled || !canCreateSuspensionPerm}
               >
                 <ShieldAlert size={17} />
                 <span>Suspension</span>
@@ -452,7 +464,7 @@ export default function ProfileHeader({
                     type="button"
                     className="profile-stepincrement-btn"
                     onClick={onStepIncrement}
-                    disabled={actionsDisabled || suspensionActive || promoteDisabled}
+                    disabled={actionsDisabled || suspensionActive || promoteDisabled || !canStepPerm}
                   >
                     <TrendingUp size={17} />
                     <span>Step Increment</span>
@@ -471,7 +483,7 @@ export default function ProfileHeader({
                     type="button"
                     className="profile-btn archive-action-button"
                     onClick={onArchive}
-                    disabled={actionsDisabled || suspensionActive}
+                    disabled={actionsDisabled || suspensionActive || !canArchivePerm}
                   >
                     <Archive size={18} />
                     <span>Archive</span>
@@ -483,7 +495,7 @@ export default function ProfileHeader({
                     type="button"
                     className="profile-btn delete-btn"
                     onClick={onDelete}
-                    disabled={actionsDisabled || suspensionActive}
+                    disabled={actionsDisabled || suspensionActive || !canDeletePerm}
                   >
                     <Trash2 size={18} />
                     <span>Delete</span>

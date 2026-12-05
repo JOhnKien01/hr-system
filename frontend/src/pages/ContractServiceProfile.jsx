@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import usePermission from "../hooks/usePermission";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -717,6 +718,9 @@ export default function ContractServiceProfile() {
   // =========================================================
   const [editingBox, setEditingBox] = useState(null); // 'personal' | 'contract' | 'contact' | null
   const [savingBox, setSavingBox] = useState(false);
+  const canEditContract = usePermission("contracts", "edit");
+  const canEditContractServiceRecord = usePermission("contracts", "contractServiceRecordsEdit");
+  const canDeleteContractServiceRecord = usePermission("contracts", "contractServiceRecordsDelete");
   const [personalDraft, setPersonalDraft] = useState(null);
   const [maidenFirstNameTouched, setMaidenFirstNameTouched] = useState(false);
   // Per-field messages shown beneath the Personal Information controls.
@@ -1485,7 +1489,7 @@ export default function ContractServiceProfile() {
                       </button>
                     </>
                   ) : (
-                    <button type="button" className="box-edit-btn" onClick={() => handleBoxEdit("personal")} disabled={savingBox}>
+                    <button type="button" className="box-edit-btn" onClick={() => handleBoxEdit("personal")} disabled={savingBox || !canEditContract}>
                       <Pencil size={13} strokeWidth={2.2} /> Edit
                     </button>
                   )
@@ -1606,7 +1610,7 @@ export default function ContractServiceProfile() {
                       </button>
                     </>
                   ) : (
-                    <button type="button" className="box-edit-btn" onClick={() => handleBoxEdit("contact")} disabled={savingBox}>
+                    <button type="button" className="box-edit-btn" onClick={() => handleBoxEdit("contact")} disabled={savingBox || !canEditContract}>
                       <Pencil size={13} strokeWidth={2.2} /> Edit
                     </button>
                   )
@@ -1923,7 +1927,9 @@ export default function ContractServiceProfile() {
                         <button
                           type="button"
                           role="menuitem"
+                          disabled={!canEditContractServiceRecord}
                           onClick={async () => {
+                            if (!canEditContractServiceRecord) return;
                             const record = historyMenu.record;
                             setHistoryMenu(null);
                             const passcode = await requireAuth("edit this contract record");
@@ -1941,7 +1947,9 @@ export default function ContractServiceProfile() {
                           type="button"
                           role="menuitem"
                           className="context-delete"
+                          disabled={!canDeleteContractServiceRecord}
                           onClick={async () => {
+                            if (!canDeleteContractServiceRecord) return;
                             const record = historyMenu.record;
                             setHistoryMenu(null);
                             const passcode = await requireAuth(

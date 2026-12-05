@@ -4,6 +4,7 @@ import { Pencil, ShieldOff, Trash2 } from "lucide-react";
 import EmptyState from "./EmptyState";
 import ServiceRecordAuthDialog from "./ServiceRecordAuthDialog";
 import useServiceRecordAuth from "../hooks/useServiceRecordAuth";
+import usePermission from "../hooks/usePermission";
 import { clearDerivedSuspension, deleteSuspension, removeSuspension } from "../api/employeeApi";
 import { showError, showSuccess } from "../utils/toast";
 import {
@@ -23,6 +24,10 @@ export default function Suspension({
   onEdit,
   readOnly = false,
 }) {
+  const canUpdateSuspensionPerm = usePermission("employees", "updateSuspension");
+  const canCreateSuspensionPerm = usePermission("employees", "createSuspension");
+  const canDeleteSuspensionPerm = usePermission("employees", "deleteSuspension");
+  const canRemoveSuspensionPerm = usePermission("employees", "removeSuspension");
   /*
    * ----------------------------------------------------
    * GET DATE VALUES
@@ -210,8 +215,10 @@ export default function Suspension({
                     !readOnly &&
                     Boolean(onEdit) &&
                     (hasSuspensionId || isDerived) &&
-                    status !== SUSPENSION_STATUS.LIFTED;
-                  const canDelete = !readOnly && (hasSuspensionId || isDerived);
+                    status !== SUSPENSION_STATUS.LIFTED &&
+                    (hasSuspensionId ? canUpdateSuspensionPerm : canCreateSuspensionPerm);
+                  const canDelete = !readOnly && (hasSuspensionId || isDerived) &&
+                    (isRemoved(item) ? canDeleteSuspensionPerm : canRemoveSuspensionPerm);
 
                   const rowKey = item.suspension_id
                     ? `suspension-${item.suspension_id}`

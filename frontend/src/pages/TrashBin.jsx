@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import usePermission from "../hooks/usePermission";
 import { useLocation } from "react-router-dom";
 import { useRegisterRefresh } from "../contexts/RefreshContext";
 import { Helmet } from "react-helmet-async";
@@ -173,6 +174,8 @@ export default function TrashBin() {
 
   // Bulk restore selection state
   const [selectedIds, setSelectedIds] = useState(new Set());
+  const canRestoreTrash = usePermission("system", "archiveRestore");
+  const canPurgeTrash = usePermission("system", "trashPurge");
   const [selectedContractIds, setSelectedContractIds] = useState(new Set());
   const [batchRestoring, setBatchRestoring] = useState(false);
   // Bulk restore asks for confirmation before touching any record.
@@ -773,12 +776,14 @@ export default function TrashBin() {
                 label: "Restore",
                 className: "bulk-bar-archive-btn",
                 onClick: () => setShowBulkRestoreDialog(true),
+                disabled: !canRestoreTrash,
               },
               {
                 icon: Trash2,
                 label: "Delete",
                 className: "bulk-bar-destructive",
                 onClick: () => setShowBulkPurgeDialog(true),
+                disabled: !canPurgeTrash,
               },
             ]}
           />
@@ -795,12 +800,14 @@ export default function TrashBin() {
                 label: "Restore",
                 className: "bulk-bar-archive-btn",
                 onClick: () => setShowBulkRestoreDialog(true),
+                disabled: !canRestoreTrash,
               },
               {
                 icon: Trash2,
                 label: "Delete",
                 className: "bulk-bar-destructive",
                 onClick: () => setShowBulkPurgeDialog(true),
+                disabled: !canPurgeTrash,
               },
             ]}
           />
@@ -836,8 +843,8 @@ export default function TrashBin() {
               }
               variant="trash"
               showStateDate={false}
-              onRestore={(record) => setRecordToRestore(record)}
-              onDelete={(record) => setRecordToPurge(record)}
+              onRestore={canRestoreTrash ? (record) => setRecordToRestore(record) : undefined}
+              onDelete={canPurgeTrash ? (record) => setRecordToPurge(record) : undefined}
               deleteLabel="Delete Permanently"
               selectedIds={selectedIds}
               onToggleSelect={handleToggleSelect}

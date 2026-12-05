@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { Helmet } from "react-helmet-async";
 import { Plus } from "lucide-react";
 
+import usePermission from "../hooks/usePermission";
+
 import "../styles/pages/ServiceRecord.css";
 
 import ServiceRecordTable from "../components/ServiceRecordTable";
@@ -27,7 +29,8 @@ export default function ServiceRecord({
   openAdd = false,
   onAddOpened,
 }) {
-  const writeRestricted = readOnly || suspensionRestricted;
+  const canAddServiceRecord = usePermission("employees", "serviceRecordsAdd");
+  const writeRestricted = readOnly || suspensionRestricted || !canAddServiceRecord;
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);

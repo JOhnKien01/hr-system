@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import usePermission from "../hooks/usePermission";
 import { Helmet } from "react-helmet-async";
 import {
   useBlocker,
@@ -184,6 +185,7 @@ export default function PlantillaPositionDetail() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const canEditPosition = usePermission("plantilla", "edit");
   const [savingSection, setSavingSection] = useState(null);
   const { authPrompt, requireAuth, finishAuth } = useServiceRecordAuth();
   const bypassBlockerRef = useRef(false);
@@ -440,6 +442,7 @@ export default function PlantillaPositionDetail() {
                     type="button"
                     className="ppd-edit-btn"
                     onClick={() => startSectionEdit(section.title)}
+                    disabled={!canEditPosition}
                   >
                     <Pencil size={15} aria-hidden="true" />
                     Edit
