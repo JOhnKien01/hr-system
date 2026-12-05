@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import usePermission from "../hooks/usePermission";
 import { useLocation } from "react-router-dom";
 import { useRegisterRefresh } from "../contexts/RefreshContext";
 import { Helmet } from "react-helmet-async";
@@ -111,6 +112,8 @@ export default function ArchivePage() {
 
   // Batch restore selection state (employee tab only)
   const [selectedIds, setSelectedIds] = useState(new Set());
+  const canRestoreArchive = usePermission("system", "archiveRestore");
+  const canTrashArchive = usePermission("system", "trashPurge");
   const [selectedContractIds, setSelectedContractIds] = useState(new Set());
   const [batchRestoring, setBatchRestoring] = useState(false);
   // Bulk restore asks for confirmation before touching any record.
@@ -768,12 +771,14 @@ export default function ArchivePage() {
                 label: "Restore",
                 className: "bulk-bar-archive-btn",
                 onClick: () => setShowBulkRestoreDialog(true),
+                disabled: !canRestoreArchive,
               },
               {
                 icon: Trash2,
                 label: "Move to Trash",
                 className: "bulk-bar-destructive",
                 onClick: () => setShowBulkTrashDialog(true),
+                disabled: !canTrashArchive,
               },
             ]}
           />
@@ -790,12 +795,14 @@ export default function ArchivePage() {
                 label: "Restore",
                 className: "bulk-bar-archive-btn",
                 onClick: () => setShowBulkRestoreDialog(true),
+                disabled: !canRestoreArchive,
               },
               {
                 icon: Trash2,
                 label: "Move to Trash",
                 className: "bulk-bar-destructive",
                 onClick: () => setShowBulkTrashDialog(true),
+                disabled: !canTrashArchive,
               },
             ]}
           />
@@ -832,8 +839,8 @@ export default function ArchivePage() {
               }
               variant="archive"
               showStateDate={false}
-              onRestore={(record) => setRecordToRestore(record)}
-              onDelete={(record) => setRecordToTrash(record)}
+              onRestore={canRestoreArchive ? (record) => setRecordToRestore(record) : undefined}
+              onDelete={canTrashArchive ? (record) => setRecordToTrash(record) : undefined}
               selectedIds={selectedIds}
               onToggleSelect={handleToggleSelect}
               onToggleSelectAll={handleToggleSelectAll}

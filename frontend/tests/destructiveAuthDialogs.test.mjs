@@ -7,9 +7,10 @@ const read = (name) => readFileSync(new URL(name, root), "utf8");
 
 const dialogs = [
   "SecurityPasscodeConfirmDialog.jsx",
-  "HistoryCleanupDialog.jsx",
   "TrashCleanupDialog.jsx",
 ].map((name) => read(name));
+
+const historyCleanup = read("HistoryCleanupDialog.jsx");
 
 test("permanent-delete dialogs ask for the configured PIN or passcode", () => {
   for (const source of dialogs) {
@@ -24,10 +25,16 @@ test("permanent-delete dialogs ask for the configured PIN or passcode", () => {
 });
 
 test("permanent-delete dialogs keep the destructive warning", () => {
-  for (const source of dialogs) {
+  for (const source of [...dialogs, historyCleanup]) {
     assert.match(
       source,
       /WARNING: This is a destructive operation\. Data cannot be recovered\./,
     );
   }
+});
+
+test("history cleanup delegates security to a separate modal", () => {
+  assert.match(historyCleanup, /SecurityPasscodeConfirmDialog/);
+  assert.doesNotMatch(historyCleanup, /CONFIRM_WORD/);
+  assert.doesNotMatch(historyCleanup, /verifyPasscode\(passcode\)/);
 });
