@@ -22,16 +22,28 @@ import usePermission from "../hooks/usePermission";
 const SUSPENSION_ACTION_MESSAGE =
   "Action unavailable: This employee is currently under suspension.";
 
-function SuspensionDisabledAction({ active, variant, children }) {
-  if (!active) return children;
+function SuspensionDisabledAction({
+  active,
+  variant,
+  permissionDisabled = false,
+  permissionMessage,
+  children,
+}) {
+  const disabledReason = active || permissionDisabled;
+  if (!disabledReason) return children;
+
+  const message = active
+    ? SUSPENSION_ACTION_MESSAGE
+    : permissionMessage ||
+      "Action unavailable: you do not have permission to perform this action.";
 
   return (
     <span
       className={`profile-action-suspension-wrap profile-action-suspension-wrap--${variant}`}
       role="note"
       tabIndex={0}
-      title={SUSPENSION_ACTION_MESSAGE}
-      aria-label={SUSPENSION_ACTION_MESSAGE}
+      title={message}
+      aria-label={message}
     >
       {children}
     </span>
@@ -314,7 +326,12 @@ export default function ProfileHeader({
         <div className="profile-right">
           <div className="profile-actions-grid">
             {!historical && (
-              <SuspensionDisabledAction active={suspensionActive} variant="certificate">
+              <SuspensionDisabledAction
+                active={suspensionActive}
+                variant="certificate"
+                permissionDisabled={!canCertificatePerm}
+                permissionMessage="Action unavailable: you do not have permission to generate certificates."
+              >
                 <button
                   type="button"
                   className="profile-btn profile-certificate-btn"
@@ -339,10 +356,15 @@ export default function ProfileHeader({
                   if (!event.currentTarget.contains(event.relatedTarget))
                     scheduleClosePopover("promote");
                 }}
-                showPopover={promoteDisabled && !actionsDisabled && !suspensionActive}
+                showPopover={promoteDisabled && !actionsDisabled && !suspensionActive && canPromotePerm}
                 variant="promote"
               >
-                <SuspensionDisabledAction active={suspensionActive} variant="promote">
+                <SuspensionDisabledAction
+                  active={suspensionActive}
+                  variant="promote"
+                  permissionDisabled={!canPromotePerm}
+                  permissionMessage="Action unavailable: you do not have permission to promote employees."
+                >
                   <button
                     type="button"
                     className="profile-promote-btn"
@@ -422,26 +444,40 @@ export default function ProfileHeader({
               </span>
             )}
 
-             {!historical && hasActiveSuspension && canRemoveSuspension ? (
-              <button
-                type="button"
-                className="profile-btn profile-remove-suspension-btn"
-                onClick={onRemoveSuspension}
-                disabled={actionsDisabled || !canRemoveSuspensionPerm}
+             {!historical && hasActiveSuspension ? (
+              <SuspensionDisabledAction
+                active={false}
+                variant="remove-suspension"
+                permissionDisabled={!canRemoveSuspensionPerm}
+                permissionMessage="Action unavailable: you do not have permission to remove suspensions."
               >
-                <Ban size={17} />
-                <span>Remove Suspension</span>
-              </button>
-            ) : (!historical && !hasActiveSuspension && canCreateSuspension ? (
-              <button
-                type="button"
-                className="profile-btn profile-suspension-btn suspension-action-btn"
-                onClick={onSuspension}
-                disabled={actionsDisabled || !canCreateSuspensionPerm}
+                <button
+                  type="button"
+                  className="profile-btn profile-remove-suspension-btn"
+                  onClick={onRemoveSuspension}
+                  disabled={actionsDisabled || !canRemoveSuspensionPerm}
+                >
+                  <Ban size={17} />
+                  <span>Remove Suspension</span>
+                </button>
+              </SuspensionDisabledAction>
+            ) : (!historical && !hasActiveSuspension ? (
+              <SuspensionDisabledAction
+                active={false}
+                variant="suspension"
+                permissionDisabled={!canCreateSuspensionPerm}
+                permissionMessage="Action unavailable: you do not have permission to create suspensions."
               >
-                <ShieldAlert size={17} />
-                <span>Suspension</span>
-              </button>
+                <button
+                  type="button"
+                  className="profile-btn profile-suspension-btn suspension-action-btn"
+                  onClick={onSuspension}
+                  disabled={actionsDisabled || !canCreateSuspensionPerm}
+                >
+                  <ShieldAlert size={17} />
+                  <span>Suspension</span>
+                </button>
+              </SuspensionDisabledAction>
             ) : null)}
 
             {!historical && (
@@ -456,10 +492,15 @@ export default function ProfileHeader({
                   if (!event.currentTarget.contains(event.relatedTarget))
                     scheduleClosePopover("step");
                 }}
-                showPopover={promoteDisabled && !actionsDisabled && !suspensionActive}
+                showPopover={promoteDisabled && !actionsDisabled && !suspensionActive && canStepPerm}
                 variant="step"
               >
-                <SuspensionDisabledAction active={suspensionActive} variant="step">
+                <SuspensionDisabledAction
+                  active={suspensionActive}
+                  variant="step"
+                  permissionDisabled={!canStepPerm}
+                  permissionMessage="Action unavailable: you do not have permission to perform step increments."
+                >
                   <button
                     type="button"
                     className="profile-stepincrement-btn"
@@ -478,7 +519,12 @@ export default function ProfileHeader({
                 both change the employee's status. */}
             {!historical && (
               <div className="profile-danger-actions">
-                <SuspensionDisabledAction active={suspensionActive} variant="archive">
+                <SuspensionDisabledAction
+                  active={suspensionActive}
+                  variant="archive"
+                  permissionDisabled={!canArchivePerm}
+                  permissionMessage="Action unavailable: you do not have permission to archive employees."
+                >
                   <button
                     type="button"
                     className="profile-btn archive-action-button"
@@ -490,7 +536,12 @@ export default function ProfileHeader({
                   </button>
                 </SuspensionDisabledAction>
 
-                <SuspensionDisabledAction active={suspensionActive} variant="delete">
+                <SuspensionDisabledAction
+                  active={suspensionActive}
+                  variant="delete"
+                  permissionDisabled={!canDeletePerm}
+                  permissionMessage="Action unavailable: you do not have permission to delete employees."
+                >
                   <button
                     type="button"
                     className="profile-btn delete-btn"

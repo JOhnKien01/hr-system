@@ -35,7 +35,6 @@ export default function UserPermissionsPage() {
         <button type="button" className="admin-refresh-btn" onClick={() => navigate("/admin")}>
           ← Back to Users
         </button>
-        <h1 className="admin-permissions-page-title">Roles &amp; Permissions</h1>
       </div>
       {error ? <div className="admin-error" role="alert">{error}</div> : null}
       <UserPermissionsDrawer

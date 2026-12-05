@@ -9,6 +9,7 @@ import {
   updateUserRole,
 } from "../api/adminApi";
 import ConfirmDialog from "./ConfirmDialog";
+import SecurityPasscodeConfirmDialog from "./SecurityPasscodeConfirmDialog";
 import { showError, showSuccess } from "../utils/toast";
 import "../styles/pages/AdminUsers.css";
 
@@ -79,6 +80,7 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
   const [expanded, setExpanded] = useState({});
   const [moduleSearch, setModuleSearch] = useState("");
   const [confirmSave, setConfirmSave] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [activeTab, setActiveTab] = useState("permissions");
   const [pendingRole, setPendingRole] = useState(null);
   const [confirmRole, setConfirmRole] = useState(false);
@@ -206,15 +208,16 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
     });
   };
 
-  const handleReset = async () => {
+  const handleReset = async (passcode) => {
     if (!user?.id) return;
     setSaving(true);
     try {
-      const data = await resetAdminUserPermissions(user.id);
+      const data = await resetAdminUserPermissions(user.id, passcode);
       const perms = data.permissions || {};
       setBaseline(clone(perms));
       setDraft(clone(perms));
       showSuccess("Permissions reset to role defaults.", { key: "admin-permissions" });
+      setConfirmReset(false);
     } catch (err) {
       showError(err.message || "Failed to reset permissions.", { key: "admin-permissions" });
     } finally {
@@ -222,11 +225,11 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
     }
   };
 
-  const handleSave = async () => {
+  const handleSave = async (passcode) => {
     if (!user?.id || !draft) return;
     setSaving(true);
     try {
-      const data = await updateAdminUserPermissions(user.id, draft);
+      const data = await updateAdminUserPermissions(user.id, draft, passcode);
       const perms = data.permissions || draft;
       setBaseline(clone(perms));
       setDraft(clone(perms));
@@ -246,11 +249,11 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
     setConfirmRole(true);
   };
 
-  const confirmRoleChangeAction = async () => {
+  const confirmRoleChangeAction = async (passcode) => {
     if (!pendingRole) return;
     setSaving(true);
     try {
-      await updateUserRole(user.id, pendingRole);
+      await updateUserRole(user.id, pendingRole, passcode);
       showSuccess("Role updated. Permissions reloaded.", { key: "admin-permissions" });
       await load();
     } catch (err) {
@@ -302,16 +305,16 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
     <>
       {!pageMode ? <div className="admin-drawer-backdrop" onClick={() => !saving && onClose()} /> : null}
       <aside className={pageMode ? "admin-drawer admin-drawer-page" : "admin-drawer"} aria-label="User permissions">
-        <div className="admin-drawer-head">
-          <div>
-            <h3 className="admin-modal-title">Roles &amp; Permissions</h3>
-          </div>
-          {pageMode ? null : (
+        {!pageMode ? (
+          <div className="admin-drawer-head">
+            <div>
+              <h3 className="admin-modal-title">Roles &amp; Permissions</h3>
+            </div>
             <button type="button" className="admin-modal-close" onClick={onClose} aria-label="Close">
               <X size={18} />
             </button>
-          )}
-        </div>
+          </div>
+        ) : null}
 
         {loading ? (
           <div className="admin-modal-body">Loading permissions...</div>
@@ -552,7 +555,7 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
         )}
 
         <div className="admin-modal-foot">
-          <button type="button" className="admin-refresh-btn" onClick={handleReset} disabled={saving}>
+          <button type="button" className="admin-refresh-btn" onClick={() => setConfirmReset(true)} disabled={saving}>
             Reset to defaults
           </button>
           <div className="admin-modal-foot-right">
@@ -571,26 +574,36 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
         </div>
       </aside>
 
-      <ConfirmDialog
+      <SecurityPasscodeConfirmDialog
         open={confirmSave}
+        count={0}
+        hideCount
+        hideWarning
         title="Save permission changes?"
-        message="These changes will update the user's access across the application."
-        subject={user?.email}
+        bodyText="These changes will update the user's access across the application."
+        names={user?.email ? [user.email] : []}
+        namesLabel="Account"
         confirmLabel="Save"
-        cancelLabel="Cancel"
+        busyLabel="Saving…"
         busy={saving}
+        danger={false}
         onConfirm={handleSave}
         onCancel={() => !saving && setConfirmSave(false)}
       />
 
-      <ConfirmDialog
+      <SecurityPasscodeConfirmDialog
         open={confirmRole}
+        count={0}
+        hideCount
+        hideWarning
         title="Change user role?"
-        message="Existing permission overrides will be kept and applied on top of the new role's defaults."
-        subject={pendingRole}
+        bodyText="Existing permission overrides will be kept and applied on top of the new role's defaults."
+        names={pendingRole ? [String(pendingRole)] : []}
+        namesLabel="New role"
         confirmLabel="Change role"
-        cancelLabel="Cancel"
+        busyLabel="Working…"
         busy={saving}
+        danger={false}
         onConfirm={confirmRoleChangeAction}
         onCancel={() => {
           if (!saving) {
@@ -598,6 +611,22 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
             setPendingRole(null);
           }
         }}
+      />
+
+      <SecurityPasscodeConfirmDialog
+        open={confirmReset}
+        count={0}
+        hideCount
+        title="Reset permissions to defaults?"
+        bodyText="This will remove all permission overrides for this user."
+        names={user?.email ? [user.email] : []}
+        namesLabel="Account"
+        confirmLabel="Reset"
+        busyLabel="Resetting…"
+        busy={saving}
+        danger
+        onConfirm={handleReset}
+        onCancel={() => !saving && setConfirmReset(false)}
       />
     </>
   );
