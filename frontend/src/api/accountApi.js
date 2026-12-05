@@ -67,6 +67,7 @@ function normalizeAccount(raw) {
     googlePictureUrl: source.googlePictureUrl ?? source.google_picture_url ?? "",
     linkedProviders: Array.isArray(source.linkedProviders) ? source.linkedProviders : (source.linked_providers || []),
     office: source.office ?? source.officeUnit ?? source.office_unit ?? "",
+    permissions: source.permissions ?? source.effectivePermissions ?? source.effective_permissions ?? null,
   };
 }
 

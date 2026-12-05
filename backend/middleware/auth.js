@@ -143,6 +143,7 @@ function sanitizeUser(user) {
     role: user.role || 'user',
     emailVerified: user.email_verified === 1 || user.email_verified === true,
     linkedProviders: Array.isArray(user.linkedProviders) ? user.linkedProviders : undefined,
+    permissions: user.permissions ?? null,
   };
 }
 
@@ -880,7 +881,9 @@ router.post('/login', loginLimiter, async (req, res, next) => {
         hint: 'the session cookie is SameSite=Lax - serve the app and the API from one origin (VITE_API_URL=/api + the Vite proxy)',
       });
     }
-    return res.json({ message: 'Login successful.', user: sanitizeUser(user) });
+    const { loadEffectivePermissions } = require('../middleware/permissions');
+    const loginPermissions = await loadEffectivePermissions(user);
+    return res.json({ message: 'Login successful.', user: sanitizeUser({ ...user, permissions: loginPermissions }) });
   } catch (err) {
     return next(err);
   }

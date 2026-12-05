@@ -149,6 +149,11 @@ function inferEmployeePermission(req) {
 
 async function enforceEmployeePermissions(req, res, next) {
   if (!req.user) return next();
+  const path = String(req.path || '').toLowerCase();
+  // These are gated by dedicated permissions (settings module) instead.
+  if (path.includes('/settings/retirement') || path.includes('leave-entitlements') || path.includes('leave-accruals')) {
+    return next();
+  }
   try {
     const { module, action } = inferEmployeePermission(req);
     const effective = await loadEffectivePermissions(req.user);

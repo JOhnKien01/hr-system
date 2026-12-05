@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import usePermission from "../hooks/usePermission";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { ArrowLeft, History, Layers, Plus, Users } from "lucide-react";
@@ -74,6 +75,9 @@ export default function PositionHistoryDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [sortDirection, setSortDirection] = useState(SORT_DIRECTION.recent);
+  const canAddManualHolder = usePermission("plantilla", "manualHolderCreate");
+  const canEditManualHolder = usePermission("plantilla", "manualHolderEdit");
+  const canDeleteManualHolder = usePermission("plantilla", "manualHolderDelete");
   const [formOpen, setFormOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
   const [viewingRecord, setViewingRecord] = useState(null);
@@ -290,10 +294,10 @@ export default function PositionHistoryDetail() {
               </div>
 
               <div className="phd-tools">
-                <button type="button" className="phd-add-btn" onClick={openAddForm}>
-                  <Plus size={15} aria-hidden="true" />
-                  Add Previous Position Holder
-                </button>
+                <button type="button" className="phd-add-btn" onClick={openAddForm} disabled={!canAddManualHolder}>
+                <Plus size={15} aria-hidden="true" />
+                Add Previous Position Holder
+              </button>
 
                 <PositionHistorySortMenu value={sortDirection} onChange={setSortDirection} />
 

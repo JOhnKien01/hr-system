@@ -218,11 +218,6 @@ router.put('/users/:id/permissions', async (req, res, next) => {
       }
     }
 
-    // Role defaults cannot be overridden for admins: they always retain full access.
-    if (role === 'admin') {
-      return res.status(400).json({ error: 'Administrator accounts always retain full access.' });
-    }
-
     await pool.execute('DELETE FROM user_permissions WHERE user_id = ?', [userId]);
     for (const entry of normalized) {
       await pool.execute(
@@ -298,8 +293,15 @@ router.patch('/users/:id/role', async (req, res, next) => {
     if (userId === req.user?.id) {
       return res.status(400).json({ error: 'You cannot change your own role.' });
     }
-    if (existing[0].role === 'admin') {
-      return res.status(400).json({ error: 'Administrator accounts cannot be changed.' });
+    // Allow demoting an admin to a regular user, but never the last admin
+    // (would lock everyone out) and never yourself.
+    if (existing[0].role === 'admin' && newRole !== 'admin') {
+      const [[{ c: adminCount }]] = await pool.execute(
+        "SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND status = 'active'"
+      );
+      if (adminCount <= 1) {
+        return res.status(400).json({ error: 'Cannot demote the last administrator.' });
+      }
     }
     const oldRole = existing[0].role;
     await pool.execute('UPDATE users SET role = ? WHERE id = ?', [newRole, userId]);
