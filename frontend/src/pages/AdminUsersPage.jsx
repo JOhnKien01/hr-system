@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { KeyRound, LogOut, MoreVertical, Search, Shield, Trash2, UserCheck, UserX, Users } from "lucide-react";
+import { KeyRound, MoreVertical, Search, Shield, Trash2, UserCheck, UserX, Users } from "lucide-react";
 
-import { getMe, logout } from "../api/authApi";
+import { getMe } from "../api/authApi";
 import { deleteAdminUser, getAdminUsers, updateAdminUserStatus } from "../api/adminApi";
 import SelectDropdown from "../components/SelectDropdown";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -45,7 +44,6 @@ const SORT_OPTIONS = [
 ];
 
 export default function AdminUsersPage() {
-  const navigate = useNavigate();
   const [me, setMe] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
   const [users, setUsers] = useState([]);
@@ -94,11 +92,6 @@ export default function AdminUsersPage() {
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
-
-  const handleLogout = async () => {
-    await logout();
-    navigate("/", { replace: true });
-  };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -218,12 +211,6 @@ export default function AdminUsersPage() {
               <h1 className="admin-title">Administrator</h1>
               <p className="admin-subtitle">User account management</p>
             </div>
-          </div>
-          <div className="admin-header-right">
-            {me?.email && <span className="admin-actor">{me.email}</span>}
-            <button type="button" className="admin-logout-btn" onClick={handleLogout}>
-              <LogOut size={16} /> Logout
-            </button>
           </div>
         </header>
 
