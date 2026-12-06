@@ -17,6 +17,8 @@
      blocks, nothing else changed.      Never delete or merge away your co-worker's entry to make the merge go away — losing an entry is the only unacceptable outcome. Because nobody edits the middle of this file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+### 2026-12-06 — Plantilla Add form review step now shows all entered details
+- `frontend/src/components/Addform.jsx`: the Review Registration step now displays the full set of personal fields the user entered (maiden name, civil status, date of birth, birthplace, eligibility, employment status, email, mobile, residential address) and the remaining plantilla assignment details (item year, code, area type, position level, P/P/A, operating unit) instead of only the previous subset.
 ### 2026-12-06 — Leave Particular Date Selection: single-column layout + ledger-month pinning
 - `frontend/src/components/LeaveDateSelection.jsx`: calendar now opens pinned to the selected ledger row's period (already via `ledgerMonthYear`); previous/next month navigation disabled so it cannot leave that month.
 - `frontend/src/styles/components/LeaveDateSelection.css` and `LeaveParticularSidebar.css`: body switched from two-column flex to a single column; calendar column and particulars section now full width; particular buttons laid out horizontally with wrapping.

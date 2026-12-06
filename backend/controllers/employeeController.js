@@ -731,7 +731,10 @@ function employmentStatusStatsQuery() {
 }
 
 // Turns the two GROUP BY result sets into the keyed maps the page reads:
-// { bySex: { Male, Female, … }, byStatus: { 'Permanent': n, … } }.
+// { bySex: { Male, Female, … }, byStatus: { 'Permanent': n, … }, total: N }.
+// `total` is the population-wide count (sum of the sex rows, which cover every
+// official employee regardless of status), so the page header can show the
+// whole population even while `total` (pagination) reflects a filtered search.
 function toEmployeeStats(sexRows = [], statusRows = []) {
   const bySex = {};
   for (const row of sexRows) {
@@ -744,7 +747,9 @@ function toEmployeeStats(sexRows = [], statusRows = []) {
     byStatus[row.status_name] = Number(row.count) || 0;
   }
 
-  return { bySex, byStatus };
+  const total = sexRows.reduce((sum, row) => sum + (Number(row.count) || 0), 0);
+
+  return { bySex, byStatus, total };
 }
 
 exports.getAllEmployees = async (req, res) => {

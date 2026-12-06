@@ -184,12 +184,6 @@ export default function ContractofServiceToolbar({
             )}
           </button>
         </div>
-
-        {activeFilters.length > 0 && (
-          <button type="button" className="employees-clear-all" onClick={resetFilters}>
-            Clear all ({activeFilters.length})
-          </button>
-        )}
       </div>
 
       {activeFilters.length > 0 && (
@@ -200,6 +194,9 @@ export default function ContractofServiceToolbar({
               <span className="employees-chip-x">×</span>
             </button>
           ))}
+          <button type="button" className="employees-clear-all" onClick={resetFilters}>
+            Clear all
+          </button>
         </div>
       )}
 

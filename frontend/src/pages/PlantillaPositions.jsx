@@ -144,7 +144,7 @@ export default function PlantillaPositions() {
 
           {activeFilters > 0 && (
             <button type="button" className="employees-clear-all" onClick={clearFilters}>
-              Clear all ({activeFilters})
+              Clear all
             </button>
           )}
         </div>
