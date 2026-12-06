@@ -874,7 +874,7 @@ const [promoting, setPromoting] = useState(false);
         date_of_birth: personalData.date_of_birth || "",
         birthplace: personalData.birthplace || "",
         civil_status_code: personalData.civil_status_code || "",
-        maiden_first_name: personalData.maiden_first_name || "",
+        maiden_first_name: personalData.maiden_first_name || (personalData.sex === "Female" && personalData.civil_status_code === "Married" ? personalData.first_name || "" : ""),
         maiden_middle_name: personalData.maiden_middle_name || "",
         maiden_last_name: personalData.maiden_last_name || "",
         citizenship_code: personalData.citizenship_code || "",
@@ -930,8 +930,11 @@ const [promoting, setPromoting] = useState(false);
     setPersonalDraft((previous) => {
       if (!previous) return previous;
       let next = { ...previous, [field]: value };
-      if (field === "first_name" && !maidenFirstNameTouched) {
+      if (field === "first_name") {
         next = { ...next, maiden_first_name: value };
+      }
+      if (next.sex === "Female" && next.civil_status_code === "Married") {
+        next = { ...next, maiden_first_name: next.first_name };
       }
       return next;
     });
@@ -1939,7 +1942,7 @@ const [promoting, setPromoting] = useState(false);
 
               {personalData.sex === "Female" && personalData.civil_status_code === "Married" && (
                 <EditableRow readOnly label="Maiden Name" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                  {personalData.maiden_name ? toUpperName(personalData.maiden_name) : <NotSpecified />}
+                  {[personalData.maiden_last_name, personalData.maiden_first_name, personalData.maiden_middle_name].filter(Boolean).join(" ") ? toUpperName([personalData.maiden_last_name, personalData.maiden_first_name, personalData.maiden_middle_name].filter(Boolean).join(" ")) : <NotSpecified />}
                 </EditableRow>
               )}
 

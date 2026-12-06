@@ -787,7 +787,7 @@ export default function ContractServiceProfile() {
         date_of_birth: (employee.date_of_birth || "").slice(0, 10),
         birthplace: employee.birthplace || "",
         civil_status: employee.civil_status || "",
-        maiden_first_name: employee.maiden_first_name || "",
+        maiden_first_name: employee.maiden_first_name || (employee.sex === "Female" && employee.civil_status === "Married" ? employee.first_name || "" : ""),
         maiden_middle_name: employee.maiden_middle_name || "",
         maiden_last_name: employee.maiden_last_name || "",
         citizenship: employee.citizenship || "",
@@ -839,8 +839,11 @@ export default function ContractServiceProfile() {
     setPersonalDraft((previous) => {
       if (!previous) return previous;
       let next = { ...previous, [field]: value };
-      if (field === "first_name" && !maidenFirstNameTouched) {
+      if (field === "first_name") {
         next = { ...next, maiden_first_name: value };
+      }
+      if (next.sex === "Female" && next.civil_status === "Married") {
+        next = { ...next, maiden_first_name: next.first_name };
       }
       return next;
     });
@@ -1513,7 +1516,7 @@ export default function ContractServiceProfile() {
 
                   {employee.sex === "Female" && employee.civil_status === "Married" && (
                     <EditableRow readOnly label="Maiden Name">
-                      {displayValue("maiden_name")}
+                      {[employee?.maiden_last_name, employee?.maiden_first_name, employee?.maiden_middle_name].filter(Boolean).join(" ") ? toUpperName([employee?.maiden_last_name, employee?.maiden_first_name, employee?.maiden_middle_name].filter(Boolean).join(" ")) : <NotSpecified />}
                     </EditableRow>
                   )}
 

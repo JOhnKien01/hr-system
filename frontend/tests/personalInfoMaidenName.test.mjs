@@ -57,7 +57,7 @@ test("Add Employee form uses expandable suffix and married-female maiden control
   assert.match(source, /\+ Add maiden name \(optional\)/);
   assert.match(source, /− Hide maiden name/);
   assert.match(source, /showMaidenName\(formData\)/);
-  assert.match(source, /nowFemale && nowMarried && !maidenFirstNameTouched/);
+  assert.match(source, /nowFemale && nowMarried/);
   assert.match(source, /name="suffixName"/);
   assert.match(source, /name="maidenLastName"/);
   assert.doesNotMatch(source, /formData\.civilStatus === "Married" && formData\.sex === "Female"/);

@@ -197,7 +197,7 @@ export default function ContractServiceAddForm({
     const value = upperTextValue(name, event.target.value);
 
     let next = { ...formDataRef.current, [name]: value };
-    if (name === "first_name" && !maidenFirstNameTouched) {
+    if (name === "first_name") {
       next = { ...next, maiden_first_name: value };
     }
     formDataRef.current = next;
@@ -233,7 +233,7 @@ export default function ContractServiceAddForm({
     let next = { ...formDataRef.current, [name]: value };
     const nowMarried = name === "civil_status" ? value === "Married" : formDataRef.current.civil_status === "Married";
     const nowFemale = name === "sex" ? value === "Female" : formDataRef.current.sex === "Female";
-    if (nowMarried && nowFemale && !maidenFirstNameTouched && !(next.maiden_first_name || "").trim()) {
+    if (nowMarried && nowFemale) {
       next = { ...next, maiden_first_name: toUpperName(next.first_name) };
     }
     formDataRef.current = next;
@@ -599,7 +599,7 @@ export default function ContractServiceAddForm({
                   )}
                 </div>
                 <div className={`contract-service-field${fieldErrors.maiden_first_name ? " field-invalid" : ""}`}>
-                  <input type="text" name="maiden_first_name" value={formData.maiden_first_name} onChange={handleChange} autoComplete="off" maxLength={255} placeholder=" " />
+                  <input type="text" name="maiden_first_name" value={formData.maiden_first_name} onChange={handleChange} autoComplete="off" maxLength={255} placeholder=" " readOnly />
                   <span className="contract-service-field-label">Maiden First Name</span>
                   {fieldErrors.maiden_first_name && (
                     <span className="field-error-icon" tabIndex={0}>
