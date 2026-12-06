@@ -7,7 +7,7 @@ import DatePicker from "../components/DatePicker";
 import Logo from "../assets/Dotr_logo.png";
 import SexRadio from "../components/SexRadio";
 import { ComboField } from "./FormFields";
-import { formatToday } from "../utils/date";
+import { formatToday, formatDisplayDate } from "../utils/date";
 
 
 import {
@@ -135,6 +135,7 @@ export default function ContractServiceAddForm({
   const [suffixExpanded, setSuffixExpanded] = useState(false);
   const [maidenExpanded, setMaidenExpanded] = useState(false);
   const [maidenFirstNameTouched, setMaidenFirstNameTouched] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
 
   useEffect(() => {
     const d = formDataRef.current;
@@ -252,14 +253,14 @@ export default function ContractServiceAddForm({
   // the form's error banner; onSubmit() is called after a
   // successful create so the page can reload its list.
   // ============================================================
-  const handleSubmit = async (event) => {
+  const handleSubmit = (event) => {
     event.preventDefault();
 
     setError("");
 
     // 1) Client-side validation — mirrors the backend rules so most
     // mistakes are caught before the request is ever sent.
-    const { fields, isValid } = validateContractForm(formData);
+    const { fields, isValid } = validateContractForm(formDataRef.current);
 
     if (!isValid) {
       setAttempted(true);
@@ -269,13 +270,18 @@ export default function ContractServiceAddForm({
       return;
     }
 
-    setError("");
+    setError(null);
     setFieldErrors({});
-    setSubmitting(true);
+    setReviewing(true);
+  };
 
-    // 2) Build the canonical employee payload (same shape Addform uses,
+  const confirmRegistration = async () => {
+    setSubmitting(true);
+    setError("");
+
+    // Build the canonical employee payload (same shape Addform uses,
     // with the contract-specific date/status fields).
-    const payload = buildContractPayload(formData);
+    const payload = buildContractPayload(formDataRef.current);
 
     try {
       await createEmployee({
@@ -320,6 +326,7 @@ export default function ContractServiceAddForm({
       }
     } catch (err) {
       setAttempted(true);
+      setReviewing(false);
       if (err.fields) {
         // Server-side field errors (duplicate TIN, bad option, …) shown
         // inline on the matching inputs.
@@ -439,6 +446,8 @@ export default function ContractServiceAddForm({
             </div>
           )}
 
+          {!reviewing && (
+          <>
           {/* ===================================================
               PERSONAL INFORMATION
           =================================================== */}
@@ -913,6 +922,48 @@ export default function ContractServiceAddForm({
 
             </div>
           </section>
+          </>
+          )}
+
+          {reviewing && (
+            <section className="contract-service-form-section review-section">
+              <h3>Review Registration</h3>
+              <h4 className="contract-service-form-subheading">Personal Information</h4>
+              <div className="review-grid">
+                <div><span>Name</span><strong>{[formData.last_name, [formData.first_name, formData.middle_name, formData.suffix_name].filter(Boolean).join(" ")].filter(Boolean).join(", ")}</strong></div>
+                {(formData.maiden_last_name || formData.maiden_first_name || formData.maiden_middle_name) && (
+                  <div><span>Maiden Name</span><strong>{[formData.maiden_last_name, formData.maiden_first_name, formData.maiden_middle_name].filter(Boolean).join(" ") || "—"}</strong></div>
+                )}
+                <div><span>Sex</span><strong>{formData.sex || "—"}</strong></div>
+                <div><span>Civil Status</span><strong>{formData.civil_status || "—"}</strong></div>
+                <div><span>Citizenship</span><strong>{formData.citizenship || "—"}</strong></div>
+                <div><span>Date of Birth</span><strong>{formData.date_of_birth ? formatDisplayDate(formData.date_of_birth) : "—"}</strong></div>
+                {formData.birthplace && (
+                  <div><span>Birthplace</span><strong>{formData.birthplace}</strong></div>
+                )}
+                <div><span>TIN</span><strong>{formData.tin_id || "—"}</strong></div>
+                {formData.email && (
+                  <div><span>Email Address</span><strong>{formData.email}</strong></div>
+                )}
+                {formData.contact_number && (
+                  <div><span>Mobile Number</span><strong>{formData.contact_number}</strong></div>
+                )}
+                {formData.residential_address && (
+                  <div><span>Residential Address</span><strong>{formData.residential_address}</strong></div>
+                )}
+              </div>
+              <h4 className="contract-service-form-subheading">Contract Information</h4>
+              <div className="review-grid">
+                <div><span>Position</span><strong>{formData.position || "—"}</strong></div>
+                <div><span>Employment Status</span><strong>{formData.employment_status_name || "—"}</strong></div>
+                <div><span>Contract Start</span><strong>{formData.contract_start ? formatDisplayDate(formData.contract_start) : "—"}</strong></div>
+                <div><span>Contract End</span><strong>{formData.contract_end ? formatDisplayDate(formData.contract_end) : "—"}</strong></div>
+                {formData.eligibility && (
+                  <div><span>Eligibility</span><strong>{formData.eligibility}</strong></div>
+                )}
+              </div>
+            </section>
+          )}
 
           {/* ===================================================
               ERROR
@@ -932,21 +983,44 @@ export default function ContractServiceAddForm({
           =================================================== */}
           <div className="contract-service-form-actions">
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="contract-service-cancel-btn"
-            >
-              Cancel
-            </button>
+            {reviewing ? (
+              <button
+                type="button"
+                onClick={() => setReviewing(false)}
+                className="contract-service-cancel-btn"
+                disabled={submitting}
+              >
+                Back
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                className="contract-service-cancel-btn"
+                disabled={submitting}
+              >
+                Cancel
+              </button>
+            )}
 
-            <button
-              type="submit"
-              className="contract-service-submit-btn"
-              disabled={submitting}
-            >
-              {submitting ? "Saving…" : "Submit"}
-            </button>
+            {reviewing ? (
+              <button
+                type="button"
+                className="contract-service-submit-btn"
+                onClick={confirmRegistration}
+                disabled={submitting}
+              >
+                {submitting ? "Saving…" : "Confirm & Save"}
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="contract-service-submit-btn"
+                disabled={submitting}
+              >
+                {submitting ? "Saving…" : "Review"}
+              </button>
+            )}
 
           </div>
 
