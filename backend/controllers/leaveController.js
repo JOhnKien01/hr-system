@@ -466,7 +466,7 @@ function assertTableIIICredit(entry, credit, daysPresent) {
     throw fail(
       400,
       credit.eligible
-        ? `Vacation Leave earned must match Table III (${expected.toFixed(3)}) for ${Number(daysPresent).toFixed(2)} days present.`
+        ? `Vacation Leave earned must match the reference (${expected.toFixed(3)}) for ${Number(daysPresent).toFixed(2)} days present.`
         : `Vacation Leave earned must be the standard monthly credit (${expected.toFixed(3)}) while the employee still has Vacation Leave credits.`
     );
   }
@@ -848,6 +848,13 @@ exports.createLeaveLedgerEntry = async (req, res) => {
     // VL/SL balances; FL/ML is already a Vacation Leave deduction. The check runs
     // before anything is written, so the new row is never counted as used yet.
     for (const entry of entries) {
+      await assertAnnualDaysAvailable(
+        connection,
+        employee.personnel_id,
+        entry.period,
+        'vl_fl_days',
+        entry.vlFlDays
+      );
       await assertAnnualDaysAvailable(
         connection,
         employee.personnel_id,
@@ -1271,6 +1278,14 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
     }
     assertBalanceAllows(leaveType, available, newValues.earned, newValues.absenceWithPay);
     if (!isAccrual) {
+      await assertAnnualDaysAvailable(
+        connection,
+        employee.personnel_id,
+        newValues.period,
+        'vl_fl_days',
+        newValues.vlFlDays,
+        { excludeGroupId: req.params.entryId }
+      );
       await assertAnnualDaysAvailable(
         connection,
         employee.personnel_id,

@@ -249,6 +249,12 @@
   text-align: left;
 }
 
+.leave-ledger.service-table tbody tr.leave-opening-row td.leave-total-label {
+  font-weight: 700;
+  text-transform: uppercase;
+  text-align: center;
+}
+
 .leave-annual-note {
   margin: 10px 0 0;
   color: var(--text-muted);
@@ -519,7 +525,8 @@
 .leave-ledger.service-table thead th,
 .leave-ledger.service-table thead tr:first-child th,
 .leave-ledger.service-table thead tr:nth-child(2) th,
-.leave-ledger.service-table tbody td {
+.leave-ledger.service-table tbody td,
+.leave-ledger.service-table tfoot td {
   border: 1px solid #000;
 }
 
@@ -537,24 +544,24 @@
 /* Date & Action carries the full leave-date chips, so it gets the width the
    final action column gives up: it only needs room for the save/cancel pair.
    The Period column fits one consolidated full-month range. */
-.leave-col-period { width: 11%; }
-.leave-col-part-vlfl { width: 3%; }
-.leave-col-part-sl { width: 3%; }
-.leave-col-part-vl { width: 3%; }
-.leave-col-part-spl { width: 3%; }
-.leave-col-part-wl { width: 3%; }
-.leave-col-part-ut { width: 3%; }
-.leave-col-part-others { width: 4%; }
-.leave-col-vl-earned { width: 6%; }
+.leave-col-period { width: 10%; }
+.leave-col-part-vlfl { width: 4.1%; }
+.leave-col-part-sl { width: 4.1%; }
+.leave-col-part-vl { width: 4.1%; }
+.leave-col-part-spl { width: 4.1%; }
+.leave-col-part-wl { width: 4.1%; }
+.leave-col-part-ut { width: 4.1%; }
+.leave-col-part-others { width: 5%; }
+.leave-col-vl-earned { width: 5%; }
 .leave-col-vl-abs-w-pay { width: 6%; }
-.leave-col-vl-balance { width: 6%; }
-.leave-col-vl-abs-w-o-pay { width: 6%; }
-.leave-col-sl-earned { width: 6%; }
+.leave-col-vl-balance { width: 5.2%; }
+.leave-col-vl-abs-w-o-pay { width: 5%; }
+.leave-col-sl-earned { width: 5%; }
 .leave-col-sl-abs-w-pay { width: 6%; }
-.leave-col-sl-balance { width: 6%; }
-.leave-col-sl-abs-w-o-pay { width: 6%; }
+.leave-col-sl-balance { width: 5.2%; }
+.leave-col-sl-abs-w-o-pay { width: 5%; }
 .leave-col-date-action { width: 14%; }
-.leave-col-actions { width: 5%; }
+.leave-col-actions { width: 4%; }
 
 
 /* PARTICULARS cells are the narrowest: tight padding and a smaller label
@@ -818,6 +825,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.25;
+  text-transform: uppercase;
 }
 
 /* The picker stays centered in the Period cell on one line. */
