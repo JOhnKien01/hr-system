@@ -197,6 +197,82 @@
     border-spacing: 0;
 }
 
+.backup-table input[type="checkbox"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid #94a3b8;
+    border-radius: 50%;
+    background: #fff;
+    cursor: pointer;
+    display: inline-grid;
+    place-content: center;
+    vertical-align: middle;
+}
+
+.backup-table input[type="checkbox"]::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    transform: scale(0);
+    transition: 0.15s transform ease-in-out;
+    box-shadow: inset 1em 1em #2563eb;
+}
+
+.backup-table input[type="checkbox"]:checked::before {
+    transform: scale(1);
+}
+
+.backup-table input[type="checkbox"]:checked {
+    border-color: #2563eb;
+}
+
+.backup-table input[type="checkbox"]:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.backup-context-menu {
+    min-width: 170px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+}
+
+.backup-context-menu button {
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 9px 11px;
+    border: none;
+    background: transparent;
+    border-radius: 6px;
+    font-size: 13px;
+    color: #0f172a;
+    cursor: pointer;
+    width: 100%;
+}
+
+.backup-context-menu button:hover {
+    background: #f1f5f9;
+}
+
+.backup-context-menu button.danger {
+    color: #dc2626;
+}
+
+.backup-context-menu button.danger:hover {
+    background: #fef2f2;
+}
+
 .backup-table th {
     padding: 10px 16px;
 
@@ -390,4 +466,24 @@
         padding-right: 12px;
     }
 
+}
+
+/* Backup location tabs */
+.backup-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+.backup-tab {
+  padding: 8px 14px;
+  border: 1px solid var(--border-color, #d1d5db);
+  background: var(--card-bg, #fff);
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.backup-tab.active {
+  background: var(--primary-color, #2563eb);
+  color: #fff;
+  border-color: var(--primary-color, #2563eb);
 }

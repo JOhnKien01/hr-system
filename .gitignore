@@ -10,3 +10,8 @@ node_modules/
 !*/.env.example
 .superpowers/
 node_modules/
+
+# Installer assets and generated output (large binaries / build artifacts)
+installer/mysql/
+installer/output/
+installer/tools/*.exe

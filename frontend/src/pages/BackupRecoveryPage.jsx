@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   RotateCw,
   Plus,
@@ -6,19 +6,15 @@ import {
   ArchiveRestore,
   Inbox,
   History,
+  Upload,
+  Check,
 } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import ConfirmDialog from "../components/ConfirmDialog";
 import EmptyState from "../components/EmptyState";
-import { showCreate, showDelete, showSuccess } from "../utils/toast";
+import { showCreate, showDelete, showError, showSuccess } from "../utils/toast";
+import { listBackups, createBackup, deleteBackup, getCloudStatus, connectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup } from "../api/backupApi";
 import "../styles/pages/BackupRecovery.css";
-
-const initialBackups = [
-  { id: "BKP-001", creator: "Admin", createdAt: Date.now() - 1000 * 60 * 60 * 26, size: 1.3, status: "completed" },
-];
-
-let backupCounter = 1;
-let logCounter = 0;
 
 function formatRelativeTime(timestamp) {
   const diff = Date.now() - timestamp;
@@ -31,7 +27,6 @@ function formatRelativeTime(timestamp) {
   return `${days}d ago`;
 }
 
-// Absolute timestamp for the cell tooltip / title attribute.
 function formatStamp(timestamp) {
   return new Date(timestamp).toLocaleString();
 }
@@ -40,14 +35,88 @@ function formatSize(mb) {
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} gb` : `${mb.toFixed(1)} mb`;
 }
 
-export default function BackupRecoveryPage() {
+function normalizeBackup(b) {
+  const created = b.createdAt ? new Date(b.createdAt).getTime() : Date.now();
+  const sizeMb = typeof b.size === "number" ? b.size / (1024 * 1024) : 0;
+  return {
+    id: b.id,
+    creator: "Admin",
+    createdAt: created,
+    size: sizeMb || 0.1,
+    status: "completed",
+  };
+}
 
-  const [backups, setBackups] = useState(initialBackups);
+export default function BackupRecoveryPage() {
+  const [backups, setBackups] = useState([]);
   const [restoreLogs, setRestoreLogs] = useState([]);
   const [creating, setCreating] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState("local");
+  const [cloudStatus, setCloudStatus] = useState({ configured: false, connected: false });
+  const [cloudBackups, setCloudBackups] = useState([]);
+  const [cloudLoading, setCloudLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [contextMenu, setContextMenu] = useState(null);
+  const contextMenuRef = useRef(null);
   const [confirmState, setConfirmState] = useState(null);
+
+  const loadBackups = async () => {
+    setLoading(true);
+    try {
+      const data = await listBackups();
+      setBackups(data.map(normalizeBackup));
+    } catch (err) {
+      showError(err.message || "Could not load backups.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadBackups();
+    (async () => {
+      try {
+        const status = await getCloudStatus();
+        setCloudStatus(status);
+      } catch {
+        /* ignore */
+      }
+    })();
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("drive") === "connected") {
+      showSuccess("Google Drive connected.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== "cloud") return;
+    (async () => {
+      setCloudLoading(true);
+      try {
+        const status = await getCloudStatus();
+        setCloudStatus(status);
+        if (status.connected) {
+          const files = await listCloudBackups();
+          setCloudBackups(files.map((f) => ({
+            id: f.id,
+            label: String(f.name || f.id).replace(/\.sql\.gz\.enc$/i, ""),
+            createdAt: f.createdTime ? new Date(f.createdTime).getTime() : Date.now(),
+            size: (Number(f.size) || 0) / (1024 * 1024),
+            status: "synced",
+          })));
+        } else {
+          setCloudBackups([]);
+        }
+      } catch (err) {
+        showError(err.message || "Could not load cloud backups.");
+      } finally {
+        setCloudLoading(false);
+      }
+    })();
+  }, [activeTab]);
 
   const stats = useMemo(() => {
     const totalSize = backups.reduce((sum, b) => sum + b.size, 0);
@@ -62,32 +131,149 @@ export default function BackupRecoveryPage() {
     };
   }, [backups]);
 
-  const handleCreateBackup = () => {
+  const handleCreateBackup = async () => {
     if (creating) return;
     setCreating(true);
-
-    setTimeout(() => {
-      backupCounter += 1;
-      const id = `BKP-${String(backupCounter).padStart(3, "0")}`;
-      setBackups((prev) => [
-        {
-          id,
-          creator: "Admin",
-          createdAt: Date.now(),
-          size: Math.round((1 + Math.random() * 2) * 10) / 10,
-          status: "completed",
-        },
-        ...prev,
-      ]);
+    try {
+      const created = await createBackup();
+      setBackups((prev) => [normalizeBackup(created), ...prev]);
+      showCreate(`Backup ${created.id} created.`, { key: "backup-create" });
+    } catch (err) {
+      showError(err.message || "Could not create backup.");
+    } finally {
       setCreating(false);
-      showCreate(`Backup ${id} created.`, { key: "backup-create" });
-    }, 1200);
+    }
   };
 
-  const handleRefresh = () => {
+  useEffect(() => {
+    if (!contextMenu) return undefined;
+    const close = () => setContextMenu(null);
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [contextMenu]);
+
+  const handleContextMenu = (event, backup) => {
+    event.preventDefault();
+    setContextMenu({ backup, x: event.clientX, y: event.clientY });
+  };
+
+  const handleRefresh = async () => {
     if (refreshing) return;
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 700);
+    await loadBackups();
+    setRefreshing(false);
+  };
+
+  const handleConnectCloud = async () => {
+    try {
+      const { url } = await connectCloud();
+      window.location.href = url;
+    } catch (err) {
+      showError(err.message || "Could not connect to Google Drive.");
+    }
+  };
+
+  const handleUploadBackup = async (id) => {
+    if (uploading) return;
+    setUploading(true);
+    try {
+      const cloudFiles = await listCloudBackups();
+      const already = cloudFiles.some((f) => String(f.name || "").replace(/\.sql\.gz\.enc$/i, "") === String(id));
+      if (already) {
+        showSuccess(`Backup ${id} is already synced to cloud.`);
+        return;
+      }
+      await uploadCloudBackup(id);
+      showSuccess(`Backup ${id} uploaded to cloud.`);
+      const files = await listCloudBackups();
+      setCloudBackups(files.map((f) => ({
+        id: f.id,
+        label: String(f.name || f.id).replace(/\.sql\.gz\.enc$/i, ""),
+        createdAt: f.createdTime ? new Date(f.createdTime).getTime() : Date.now(),
+        size: (Number(f.size) || 0) / (1024 * 1024),
+        status: "synced",
+      })));
+    } catch (err) {
+      showError(err.message || "Cloud upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const requestDeleteCloud = (file) =>
+    setConfirmState({
+      title: "Delete cloud backup?",
+      subject: file.id,
+      message: "This snapshot will be permanently removed from Google Drive.",
+      confirmLabel: "Delete",
+      danger: true,
+      onConfirm: async () => {
+        try {
+          await deleteCloudBackup(file.id);
+          setCloudBackups((prev) => prev.filter((b) => b.id !== file.id));
+          setConfirmState(null);
+          showDelete(`Cloud backup ${file.id} deleted.`, { key: "cloud-delete" });
+        } catch (err) {
+          showError(err.message || "Could not delete cloud backup.");
+        }
+      },
+    });
+
+  const toggleSelected = (id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    setSelectedIds((prev) => {
+      if (prev.size === backups.length && backups.length > 0) return new Set();
+      return new Set(backups.map((b) => b.id));
+    });
+  };
+
+  const handleUploadSelected = async () => {
+    if (!selectedIds.size || uploading) return;
+    setUploading(true);
+    try {
+      const cloudFiles = await listCloudBackups();
+      const cloudNames = new Set(cloudFiles.map((f) => String(f.name || "").replace(/\.sql\.gz\.enc$/i, "")));
+      const ids = [...selectedIds];
+      let uploaded = 0;
+      let skipped = 0;
+      for (const id of ids) {
+        if (cloudNames.has(String(id))) {
+          skipped += 1;
+          continue;
+        }
+        await uploadCloudBackup(id);
+        uploaded += 1;
+      }
+      const files = await listCloudBackups();
+      setCloudBackups(files.map((f) => ({
+        id: f.id,
+        label: String(f.name || f.id).replace(/\.sql\.gz\.enc$/i, ""),
+        createdAt: f.createdTime ? new Date(f.createdTime).getTime() : Date.now(),
+        size: (Number(f.size) || 0) / (1024 * 1024),
+        status: "synced",
+      })));
+      showSuccess(`Uploaded ${uploaded}, skipped ${skipped} (already synced).`);
+      setSelectedIds(new Set());
+    } catch (err) {
+      showError(err.message || "Cloud upload failed.");
+    } finally {
+      setUploading(false);
+    }
   };
 
   const requestDelete = (backup) =>
@@ -98,37 +284,15 @@ export default function BackupRecoveryPage() {
         "This snapshot will be permanently removed. You will no longer be able to restore this exact state.",
       confirmLabel: "Delete",
       danger: true,
-      onConfirm: () => {
-        setBackups((prev) => prev.filter((b) => b.id !== backup.id));
-        setConfirmState(null);
-        showDelete(`Backup ${backup.id} deleted.`, { key: "backup-delete" });
-      },
-    });
-
-  const requestRestore = (backup) =>
-    setConfirmState({
-      title: "Restore system from backup?",
-      subject: backup.id,
-      message:
-        "Current system data will be replaced with the state saved in this backup. Any changes made after the backup was taken will be lost.",
-      confirmLabel: "Restore",
-      danger: true,
-      onConfirm: () => {
-        logCounter += 1;
-        setRestoreLogs((prev) => [
-          {
-            id: `RST-${String(logCounter).padStart(3, "0")}`,
-            backupId: backup.id,
-            timestamp: Date.now(),
-            type: "Full restore",
-            status: "success",
-          },
-          ...prev,
-        ]);
-        setConfirmState(null);
-        showSuccess(`System restored from ${backup.id}.`, {
-          key: "backup-restore",
-        });
+      onConfirm: async () => {
+        try {
+          await deleteBackup(backup.id);
+          setBackups((prev) => prev.filter((b) => b.id !== backup.id));
+          setConfirmState(null);
+          showDelete(`Backup ${backup.id} deleted.`, { key: "backup-delete" });
+        } catch (err) {
+          showError(err.message || "Could not delete backup.");
+        }
       },
     });
 
@@ -140,14 +304,10 @@ export default function BackupRecoveryPage() {
 
       <div className="settings-content-card backup-page">
 
-        {/* ── Page header ─────────────────────────────────────────── */}
-
         <div className="backup-page-header">
-
           <div className="backup-page-header-text">
             <h2 className="settings-content-title">Backup &amp; Restore</h2>
           </div>
-
           <button
             type="button"
             className="settings-save-btn backup-create-btn"
@@ -157,56 +317,88 @@ export default function BackupRecoveryPage() {
             <Plus size={16} />
             {creating ? "Creating…" : "Create Backup"}
           </button>
-
         </div>
 
-        {/* ── Backup overview ─────────────────────────────────────── */}
+        <div className="backup-tabs" role="tablist" aria-label="Backup location">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "local"}
+            className={`backup-tab ${activeTab === "local" ? "active" : ""}`}
+            onClick={() => setActiveTab("local")}
+          >
+            Local backups
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "cloud"}
+            className={`backup-tab ${activeTab === "cloud" ? "active" : ""}`}
+            onClick={() => setActiveTab("cloud")}
+          >
+            Cloud backups (Google Drive)
+          </button>
+        </div>
 
         <div className="backup-overview" role="group" aria-label="Backup overview">
-
           <div className="backup-overview-item">
             <span className="backup-overview-label">Total backups</span>
             <span className="backup-overview-value">{stats.total}</span>
           </div>
-
           <div className="backup-overview-item">
             <span className="backup-overview-label">Last successful backup</span>
             <span className="backup-overview-value">{stats.lastBackup}</span>
           </div>
-
           <div className="backup-overview-item">
             <span className="backup-overview-label">Storage used</span>
             <span className="backup-overview-value">{stats.storage}</span>
           </div>
-
         </div>
 
-        {/* ── Backup management (primary) ─────────────────────────── */}
-
+        {activeTab === "local" && (
         <section className="backup-section" aria-label="Backup management">
-
           <header className="backup-section-header">
             <div className="backup-section-heading">
               <h3>Backups</h3>
               <p>Saved snapshots of system data.</p>
             </div>
-            <button
-              type="button"
-              className="backup-icon-btn"
-              title="Refresh"
-              aria-label="Refresh backups"
-              onClick={handleRefresh}
-            >
-              <RotateCw size={16} className={refreshing ? "spin" : undefined} />
-            </button>
+            <div className="backup-actions">
+              {cloudStatus.connected && selectedIds.size > 0 && (
+                <button
+                  type="button"
+                  className="settings-save-btn"
+                  onClick={handleUploadSelected}
+                  disabled={uploading}
+                >
+                  <Upload size={16} />
+                  {uploading ? "Uploading…" : `Upload selected (${selectedIds.size})`}
+                </button>
+              )}
+              <button
+                type="button"
+                className="backup-icon-btn"
+                title="Refresh"
+                aria-label="Refresh backups"
+                onClick={handleRefresh}
+                disabled={refreshing || loading}
+              >
+                <RotateCw size={16} className={refreshing ? "spin" : undefined} />
+              </button>
+            </div>
           </header>
 
           <div className="backup-table-wrapper">
-
             <table className="backup-table">
-
               <thead>
                 <tr>
+                  <th style={{ width: 32 }}>
+                    <input
+                      type="checkbox"
+                      aria-label="Select all backups"
+                      checked={backups.length > 0 && selectedIds.size === backups.length}
+                      onChange={toggleSelectAll}
+                    />
+                  </th>
                   <th>ID</th>
                   <th>Created by</th>
                   <th>Created</th>
@@ -215,12 +407,15 @@ export default function BackupRecoveryPage() {
                   <th className="backup-col-actions" aria-label="Actions"></th>
                 </tr>
               </thead>
-
               <tbody>
-
-                {backups.length === 0 && (
+                {loading && (
                   <tr>
-                    <td colSpan={6} className="backup-empty">
+                    <td colSpan={7} className="backup-empty">Loading…</td>
+                  </tr>
+                )}
+                {!loading && backups.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="backup-empty">
                       <EmptyState
                         icon={Inbox}
                         title="No backups yet."
@@ -230,9 +425,16 @@ export default function BackupRecoveryPage() {
                     </td>
                   </tr>
                 )}
-
                 {backups.map((backup) => (
-                  <tr key={backup.id}>
+                  <tr key={backup.id} onContextMenu={(e) => handleContextMenu(e, backup)}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${backup.id}`}
+                        checked={selectedIds.has(backup.id)}
+                        onChange={() => toggleSelected(backup.id)}
+                      />
+                    </td>
                     <td className="backup-id-cell">{backup.id}</td>
                     <td>{backup.creator}</td>
                     <td title={formatStamp(backup.createdAt)}>
@@ -246,17 +448,25 @@ export default function BackupRecoveryPage() {
                     </td>
                     <td className="backup-col-actions">
                       <div className="backup-actions">
-
                         <button
                           type="button"
                           className="backup-action-btn restore"
-                          title={`Restore ${backup.id}`}
+                          title="Restore not implemented yet"
                           aria-label={`Restore ${backup.id}`}
-                          onClick={() => requestRestore(backup)}
+                          disabled
                         >
                           <ArchiveRestore size={15} />
                         </button>
-
+                        <button
+                          type="button"
+                          className="backup-action-btn"
+                          title={cloudStatus.connected ? `Upload ${backup.id} to cloud` : "Connect Google Drive first"}
+                          aria-label={`Upload ${backup.id} to cloud`}
+                          disabled={!cloudStatus.connected || uploading}
+                          onClick={() => handleUploadBackup(backup.id)}
+                        >
+                          <Upload size={15} />
+                        </button>
                         <button
                           type="button"
                           className="backup-action-btn delete"
@@ -266,48 +476,133 @@ export default function BackupRecoveryPage() {
                         >
                           <Trash2 size={15} />
                         </button>
-
                       </div>
                     </td>
                   </tr>
                 ))}
-
               </tbody>
-
             </table>
-
           </div>
-
         </section>
+        )}
 
-        {/* ── Restore logs (secondary) ────────────────────────────── */}
+        {activeTab === "cloud" && (
+        <section className="backup-section" aria-label="Cloud backups">
+          <header className="backup-section-header">
+            <div className="backup-section-heading">
+              <h3>Cloud backups (Google Drive)</h3>
+              <p>Encrypted snapshots stored offsite. Restore replaces local data.</p>
+            </div>
+            <div className="backup-actions">
+              {!cloudStatus.connected && (
+                <button type="button" className="settings-save-btn" onClick={handleConnectCloud} disabled={!cloudStatus.configured}>
+                  Connect Google Drive
+                </button>
+              )}
+            </div>
+          </header>
+          <div className="backup-table-wrapper">
+            <table className="backup-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Created</th>
+                  <th className="backup-col-num">Size</th>
+                  <th>Status</th>
+                  <th className="backup-col-actions" aria-label="Actions"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {cloudLoading && (
+                  <tr>
+                    <td colSpan={5} className="backup-empty">Loading…</td>
+                  </tr>
+                )}
+                {!cloudLoading && !cloudStatus.connected && (
+                  <tr>
+                    <td colSpan={5} className="backup-empty">
+                      <EmptyState
+                        icon={Inbox}
+                        title="Google Drive not connected."
+                        description="Click Connect Google Drive to enable cloud backups."
+                        compact
+                      />
+                    </td>
+                  </tr>
+                )}
+                {!cloudLoading && cloudStatus.connected && cloudBackups.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="backup-empty">
+                      <EmptyState
+                        icon={Inbox}
+                        title="No cloud backups yet."
+                        description="Upload a local backup to store it in Google Drive."
+                        compact
+                      />
+                    </td>
+                  </tr>
+                )}
+                {cloudBackups.map((backup) => (
+                  <tr key={backup.id}>
+                    <td className="backup-id-cell">{backup.label || backup.id}</td>
+                    <td title={formatStamp(backup.createdAt)}>
+                      {formatRelativeTime(backup.createdAt)}
+                    </td>
+                    <td className="backup-col-num">{formatSize(backup.size)}</td>
+                    <td>
+                      <span className="status-pill status-success">
+                        {backup.status}
+                      </span>
+                    </td>
+                    <td className="backup-col-actions">
+                      <div className="backup-actions">
+                        <button
+                          type="button"
+                          className="backup-action-btn restore"
+                          title="Restore from cloud (not implemented yet)"
+                          aria-label={`Restore ${backup.id}`}
+                          disabled
+                        >
+                          <ArchiveRestore size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="backup-action-btn delete"
+                          title={`Delete ${backup.id}`}
+                          aria-label={`Delete ${backup.id}`}
+                          onClick={() => requestDeleteCloud(backup)}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        )}
 
         <section className="backup-section backup-section-secondary" aria-label="Restore logs">
-
           <header className="backup-section-header">
             <div className="backup-section-heading">
               <h3>Restore Logs</h3>
               <p>History of restore operations performed on this system.</p>
             </div>
           </header>
-
           {restoreLogs.length === 0 ? (
-
             <div className="backup-restore-empty">
               <EmptyState
                 icon={History}
                 title="No restore operations recorded."
-                description="Restores performed here will appear in this log."
+                description="Restore is not implemented yet."
                 compact
               />
             </div>
-
           ) : (
-
             <div className="backup-table-wrapper">
-
               <table className="backup-table">
-
                 <thead>
                   <tr>
                     <th>ID</th>
@@ -317,9 +612,7 @@ export default function BackupRecoveryPage() {
                     <th>Status</th>
                   </tr>
                 </thead>
-
                 <tbody>
-
                   {restoreLogs.map((log) => (
                     <tr key={log.id}>
                       <td className="backup-id-cell">{log.id}</td>
@@ -335,18 +628,55 @@ export default function BackupRecoveryPage() {
                       </td>
                     </tr>
                   ))}
-
                 </tbody>
-
               </table>
-
             </div>
-
           )}
-
         </section>
-
       </div>
+
+      {contextMenu && (
+        <div
+          ref={contextMenuRef}
+          className="backup-context-menu"
+          style={{ position: "fixed", left: contextMenu.x, top: contextMenu.y, zIndex: 1000 }}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              toggleSelected(contextMenu.backup.id);
+              setContextMenu(null);
+            }}
+          >
+            <Check size={14} />
+            <span>{selectedIds.has(contextMenu.backup.id) ? "Deselect" : "Select"}</span>
+          </button>
+          {cloudStatus.connected && (
+            <button
+              type="button"
+              onClick={() => {
+                handleUploadBackup(contextMenu.backup.id);
+                setContextMenu(null);
+              }}
+            >
+              <Upload size={14} />
+              <span>Upload to cloud</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="danger"
+            onClick={() => {
+              requestDelete(contextMenu.backup);
+              setContextMenu(null);
+            }}
+          >
+            <Trash2 size={14} />
+            <span>Delete</span>
+          </button>
+        </div>
+      )}
 
       <ConfirmDialog
         open={Boolean(confirmState)}
@@ -360,4 +690,4 @@ export default function BackupRecoveryPage() {
       />
     </>
   );
-}
+}
