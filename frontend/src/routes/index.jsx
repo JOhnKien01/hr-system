@@ -1,4 +1,5 @@
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter, Navigate, Outlet } from "react-router-dom";
+import RouteErrorFallback from "../components/RouteErrorFallback";
 
 import LoginPage from "../pages/LoginPage";
 import Dashboard from "../pages/Dashboard";
@@ -38,6 +39,10 @@ import AdminRoute from "../routes/adminroute";
 import MainLayout from "../layout/mainlayout";
 
 export const router = createBrowserRouter([
+  {
+    element: <Outlet />,
+    errorElement: <RouteErrorFallback />,
+    children: [
 
   // PUBLIC ROUTES
 
@@ -268,5 +273,7 @@ export const router = createBrowserRouter([
   {
     path: "*",
     element: <Navigate to="/not-found" replace />,
+  },
+    ],
   },
 ]);

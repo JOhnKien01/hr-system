@@ -3,8 +3,6 @@ import {
   Mail,
   Lock,
   KeyRound,
-  Check,
-  Circle,
   X,
   AlertCircle,
   Loader2,
