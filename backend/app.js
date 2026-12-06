@@ -25,6 +25,15 @@ const errorHandler = requestLogger.errorHandler;
 
 const app = express();
 
+// Security headers (HSTS, X-Frame-Options, X-Content-Type-Options, etc.).
+// CSP is handled by the frontend meta tag, so it is disabled here to keep
+// a single source of truth.
+const helmet = require('helmet');
+app.use(helmet({
+  contentSecurityPolicy: false,
+  frameguard: { action: 'deny' },
+}));
+
 // Origin policy (CORS + WebSocket) lives in utils/origins.js so both stay in sync.
 app.use(cors({
   origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
