@@ -720,7 +720,13 @@ export default function LeaveLedgerTable({
   // The table behaves like a live spreadsheet: an open draft is merged onto
   // its saved record, the PARTICULARS counts feed the matching absences and
   // every balance is re-derived from the preceding row's balance.
-  const startBalances = useMemo(() => ledgerStartBalances(records), [records]);
+  const startBalances = useMemo(
+    () =>
+      openingBalance
+        ? { vl: toNum(openingBalance.vl), sl: toNum(openingBalance.sl) }
+        : ledgerStartBalances(records),
+    [openingBalance, records]
+  );
   const displayRecords = useMemo(() => {
     if (!draft || editingId === null) return projectLedger(records, startBalances);
     const prefix = editLineType === "SL" ? "sl" : "vl";
