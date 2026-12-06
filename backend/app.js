@@ -19,6 +19,7 @@ const adminRoutes = require('./routes/adminRoutes');
 const auditHistoryRoutes = require('./routes/auditHistoryRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const positionHistoryRoutes = require('./routes/positionHistoryRoutes');
+const backupRoutes = require('./routes/backupRoutes');
 const requestLogger = require('./middleware/requestLogger');
 const { isAllowedOrigin } = require('./utils/origins');
 const errorHandler = requestLogger.errorHandler;
@@ -114,6 +115,8 @@ app.use('/api', activityLogRoutes);
 app.use('/api', notificationRoutes);
 // Position Title History (plantilla items, current/previous holders, detail)
 app.use('/api', positionHistoryRoutes);
+// Admin-only encrypted local backups
+app.use('/api/backups', backupRoutes);
 
 // Final safety net: records any exception that escaped without a response.
 app.use(errorHandler);

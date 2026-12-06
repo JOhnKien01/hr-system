@@ -45,7 +45,9 @@ export default function PublicRoute() {
 
   if (status === "checking") return null;
   if (status === "ok") {
-    return <Navigate to={role === "admin" ? "/admin" : "/dashboard"} replace />;
+    // Authenticated visitors to the root URL land on the Dashboard instead of
+    // being forced into the Administration page, which was jarring on refresh.
+    return <Navigate to="/dashboard" replace />;
   }
 
   // guest AND offline both land on the login route (offline already carries
