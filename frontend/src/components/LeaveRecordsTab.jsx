@@ -242,6 +242,7 @@ export default function LeaveRecordsTab({
               employeeId={employeeId}
               records={records}
               summary={summary}
+              openingBalance={openingBalancesByYear[activeYear]}
               newRowRequest={newRowRequest}
               defaultPeriod={defaultPeriod}
               onCreate={handleCreate}
