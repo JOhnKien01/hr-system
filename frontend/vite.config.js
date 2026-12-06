@@ -41,6 +41,12 @@ export default defineConfig(({ mode }) => {
     server: {
       host: true,
       strictPort: true, // fail loudly if 5173 is taken instead of drifting to 5174 (the LAN URLs people bookmark would break)
+      fs: {
+        // Never expose env files or other secrets through the dev server,
+        // even on the LAN (host: true). Vite denies these by default, but
+        // pinning the list keeps the guarantee explicit.
+        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**'],
+      },
       proxy: {
         '/api': {
           target: apiProxyTarget,
@@ -57,6 +63,8 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       cssMinify: 'esbuild',
+      // Never ship source maps to production: they expose the original source.
+      sourcemap: false,
     },
   };
 })
