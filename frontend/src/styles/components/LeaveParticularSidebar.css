@@ -5,8 +5,8 @@
 ========================================================= */
 
 .leave-particular-sidebar {
-  flex: 0 0 29%;
-  width: 29%;
+  flex: 0 0 auto;
+  width: 100%;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -35,11 +35,12 @@
 .leave-particular-sidebar-list {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow-y: visible;
   padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  align-items: stretch;
 }
 
 .leave-particular-sidebar-empty {
@@ -54,6 +55,7 @@
 
 .leave-particular-item {
   width: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -128,6 +130,11 @@
 
 /* ------------------------- Others ------------------------- */
 
+.leave-particular-others,
+.leave-particular-remarks {
+  grid-column: 1 / -1;
+}
+
 .leave-particular-others {
   border: 1px solid var(--border-color);
   border-left: 3px solid #64748b;
@@ -169,6 +176,7 @@
 .leave-particular-others-input,
 .leave-particular-remarks textarea {
   width: 100%;
+  text-transform: uppercase;
   padding: 5px 6px;
   border: 1px solid var(--border-color);
   border-radius: 6px;
@@ -224,4 +232,17 @@
   .leave-particular-sidebar-list {
     max-height: 240px;
   }
+}
+
+/* ------------------------- expanded inputs row ------------------------- */
+
+.leave-particular-expanded {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  padding: 0 8px 8px;
+}
+
+.leave-particular-expanded.is-two-column {
+  grid-template-columns: 1fr 1fr;
 }
