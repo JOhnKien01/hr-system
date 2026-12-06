@@ -232,7 +232,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     let next = { ...formDataRef.current, [name]: value };
     // Maiden First Name inherits the current First Name unless the user
     // has manually overridden it.
-    if (name === "firstName" && !maidenFirstNameTouched) {
+    if (name === "firstName") {
       next = { ...next, maidenFirstName: value };
     }
     formDataRef.current = next;
@@ -264,7 +264,7 @@ export default function AddForm({ onClose, onEmployeeAdded }) {
     // not manually overridden it. Values are preserved in state when hidden.
     const nowFemale = name === "sex" ? val === "Female" : formDataRef.current.sex === "Female";
     const nowMarried = name === "civilStatus" ? val === "Married" : formDataRef.current.civilStatus === "Married";
-    if (nowFemale && nowMarried && !maidenFirstNameTouched && !(next.maidenFirstName || "").trim()) {
+    if (nowFemale && nowMarried) {
       next = { ...next, maidenFirstName: toUpperName(next.firstName) };
     }
     formDataRef.current = next;
@@ -568,6 +568,7 @@ const today = formatToday();
                   onChange={handleChange}
                   autoComplete="off"
                   maxLength={255}
+                  readOnly
                   error={fieldErrors.maidenFirstName}
                 />
                 <Field
