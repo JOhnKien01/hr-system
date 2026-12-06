@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import usePermission from "../hooks/usePermission";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
@@ -1838,46 +1839,24 @@ const [promoting, setPromoting] = useState(false);
                 isBoxEditing("personal") ? " is-editing" : ""
               }`}
               actions={
-                !isHistorical && (
-                  isBoxEditing("personal") ? (
-                    <>
-                      <button
-                        type="button"
-                        className="box-cancel-btn"
-                        onClick={handleBoxCancel}
-                        disabled={savingBox}
-                      >
-                        Cancel
-                      </button>
-<button
-    type="button"
-    className="box-save-btn"
-    onClick={() => handleBoxSave("personal")}
-    disabled={savingBox}
-  >
-    {savingBox ? "Saving…" : "Save Changes"}
-  </button>
-                    </>
-                  ) : (
-                    <button
-                        type="button"
-                        className="box-edit-btn"
-                        onClick={() => handleBoxEdit("personal")}
-                        disabled={savingBox || !canEditEmployee}
-                        title={
-                          !canEditEmployee
-                            ? "Action unavailable: You do not have permission to edit."
-                            : undefined
-                        }
-                      >
-                        <Pencil size={13} strokeWidth={2.2} /> Edit
-                      </button>
-                  )
+                !isHistorical && !isBoxEditing("personal") && !isBoxEditing("contact") && (
+                  <button
+                    type="button"
+                    className="box-edit-btn"
+                    onClick={() => handleBoxEdit("personal")}
+                    disabled={savingBox || !canEditEmployee}
+                    title={
+                      !canEditEmployee
+                        ? "Action unavailable: You do not have permission to edit."
+                        : undefined
+                    }
+                  >
+                    <Pencil size={13} strokeWidth={2.2} /> Edit
+                  </button>
                 )
               }
             >
-              {isBoxEditing("personal") && personalDraft ? (
-                <div style={{ maxHeight: "60vh", overflowY: "auto", paddingRight: "4px" }}>
+              {false ? (
                 <div style={{ maxHeight: "60vh", overflowY: "auto", paddingRight: "4px" }}>
                 <PersonalInfoForm
                   values={personalDraft}
@@ -1886,17 +1865,16 @@ const [promoting, setPromoting] = useState(false);
                   fields={EMPLOYEE_PERSONAL_FIELDS}
                 />
                  </div>
-                 </div>
               ) : (
                 <>
               <EditableRow
                 readOnly
                 label="Full Name"
-                hideActions active={isBoxEditing("personal")}
+                hideActions active={false}
                 saving={savingBox}
                 hideLabelWhenEditing
               >
-                {isBoxEditing("personal") && personalDraft ? (
+                {false ? (
                   <div className="editable-name-inputs">
                     <label className="editable-name-field">
                       <span className="editable-name-label">First Name</span>
@@ -1941,13 +1919,13 @@ const [promoting, setPromoting] = useState(false);
               </EditableRow>
 
               {personalData.sex === "Female" && personalData.civil_status_code === "Married" && (
-                <EditableRow readOnly label="Maiden Name" hideActions active={isBoxEditing("personal")} saving={savingBox}>
+                <EditableRow readOnly label="Maiden Name" hideActions active={false} saving={savingBox}>
                   {[personalData.maiden_last_name, personalData.maiden_first_name, personalData.maiden_middle_name].filter(Boolean).join(" ") ? toUpperName([personalData.maiden_last_name, personalData.maiden_first_name, personalData.maiden_middle_name].filter(Boolean).join(" ")) : <NotSpecified />}
                 </EditableRow>
               )}
 
-              <EditableRow readOnly label="Sex" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                {isBoxEditing("personal") && personalDraft ? (
+              <EditableRow readOnly label="Sex" hideActions active={false} saving={savingBox}>
+                {false ? (
                   <SexRadio
                     name="sex"
                     value={personalDraft.sex}
@@ -1960,8 +1938,8 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Date of Birth" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                {isBoxEditing("personal") && personalDraft ? (
+              <EditableRow readOnly label="Date of Birth" hideActions active={false} saving={savingBox}>
+                {false ? (
                   <DatePicker
                     type="date"
                     name="date_of_birth"
@@ -1975,8 +1953,8 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Birthplace" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                {isBoxEditing("personal") && personalDraft ? (
+              <EditableRow readOnly label="Birthplace" hideActions active={false} saving={savingBox}>
+                {false ? (
                   <input
                     type="text"
                     value={personalDraft.birthplace}
@@ -1991,8 +1969,8 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Civil Status" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                {isBoxEditing("personal") && personalDraft ? (
+              <EditableRow readOnly label="Civil Status" hideActions active={false} saving={savingBox}>
+                {false ? (
                   <ComboField
                     label="Civil Status"
                     name="civil_status"
@@ -2007,8 +1985,8 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Citizenship" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                {isBoxEditing("personal") && personalDraft ? (
+              <EditableRow readOnly label="Citizenship" hideActions active={false} saving={savingBox}>
+                {false ? (
                   <ComboField
                     label="Citizenship"
                     name="citizenship"
@@ -2023,8 +2001,8 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="TIN Number" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                {isBoxEditing("personal") && personalDraft ? (
+              <EditableRow readOnly label="TIN Number" hideActions active={false} saving={savingBox}>
+                {false ? (
                   <input
                     type="text"
                     value={personalDraft.tin}
@@ -2043,8 +2021,8 @@ const [promoting, setPromoting] = useState(false);
                 )}
               </EditableRow>
 
-              <EditableRow readOnly label="Eligibility" hideActions active={isBoxEditing("personal")} saving={savingBox}>
-                {isBoxEditing("personal") && personalDraft ? (
+              <EditableRow readOnly label="Eligibility" hideActions active={false} saving={savingBox}>
+                {false ? (
                   <AutoGrowTextarea
                     value={personalDraft.eligibility}
                     onChange={(e) =>
@@ -2106,45 +2084,24 @@ const [promoting, setPromoting] = useState(false);
               title="Contact Information"
               className={`personal-info-card${isBoxEditing("contact") ? " is-editing" : ""}`}
               actions={
-                !isHistorical && (
-                  isBoxEditing("contact") ? (
-                    <>
-                      <button
-                        type="button"
-                        className="box-cancel-btn"
-                        onClick={handleBoxCancel}
-                        disabled={savingBox}
-                      >
-                        Cancel
-                      </button>
-  <button
-    type="button"
-    className="box-save-btn"
-    onClick={() => handleBoxSave("contact")}
-    disabled={savingBox}
-  >
-    {savingBox ? "Saving…" : "Save Changes"}
-  </button>
-                    </>
-                  ) : (
-                    <button
-                        type="button"
-                        className="box-edit-btn"
-                        onClick={() => handleBoxEdit("contact")}
-                        disabled={savingBox || !canEditEmployee}
-                        title={
-                          !canEditEmployee
-                            ? "Action unavailable: You do not have permission to edit."
-                            : undefined
-                        }
-                      >
-                        <Pencil size={13} strokeWidth={2.2} /> Edit
-                      </button>
-                  )
+                !isHistorical && !isBoxEditing("personal") && !isBoxEditing("contact") && (
+                  <button
+                    type="button"
+                    className="box-edit-btn"
+                    onClick={() => handleBoxEdit("contact")}
+                    disabled={savingBox || !canEditEmployee}
+                    title={
+                      !canEditEmployee
+                        ? "Action unavailable: You do not have permission to edit."
+                        : undefined
+                    }
+                  >
+                    <Pencil size={13} strokeWidth={2.2} /> Edit
+                  </button>
                 )
               }
             >
-              {isBoxEditing("contact") && contactDraft ? (
+              {false ? (
                 <PersonalInfoForm
                   values={contactDraft}
                   onChange={updateContactField}
@@ -2153,23 +2110,73 @@ const [promoting, setPromoting] = useState(false);
                 />
               ) : (
                 <>
-                  <EditableRow readOnly label="Email Address" hideActions active={isBoxEditing("contact")} saving={savingBox}>
+                  <EditableRow readOnly label="Email Address" hideActions active={false} saving={savingBox}>
                     <span className="plain-case">{employee.email}</span>
                   </EditableRow>
 
-                  <EditableRow readOnly label="Mobile Number" hideActions active={isBoxEditing("contact")} saving={savingBox}>
+                  <EditableRow readOnly label="Mobile Number" hideActions active={false} saving={savingBox}>
                     {employee.contact}
                   </EditableRow>
 
-                  <EditableRow readOnly label="Residential Address" hideActions active={isBoxEditing("contact")} saving={savingBox}>
+                  <EditableRow readOnly label="Residential Address" hideActions active={false} saving={savingBox}>
                     {employee.address}
                   </EditableRow>
                 </>
               )}
-            </InfoCard>
-          </div>
-          </div>
-        )}  
+                         </InfoCard>
+           </div>
+
+           {(isBoxEditing("personal") || isBoxEditing("contact")) &&
+             createPortal(
+               <>
+                 <style>{`
+                   @keyframes empModalOverlayIn { from { opacity: 0; } to { opacity: 1; } }
+                   @keyframes empModalIn { from { opacity: 0; transform: translateY(16px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+                 `}</style>
+                 <div
+                   className="confirm-overlay"
+                   style={{ animation: "empModalOverlayIn 0.2s ease" }}
+                   onMouseDown={(event) => {
+                     if (event.target === event.currentTarget && !savingBox) handleBoxCancel();
+                   }}
+                 >
+                   <div
+                     className="info-card personal-info-card"
+                     style={{ maxWidth: "520px", width: "100%", animation: "empModalIn 0.25s ease" }}
+                     role="dialog"
+                     aria-modal="true"
+                   >
+                     <div className="info-card-header">
+                       <h3 style={{ color: "var(--primary-color)", fontSize: 14, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+                         {isBoxEditing("personal")
+                           ? "Edit Personal Information"
+                           : "Edit Contact Information"}
+                       </h3>
+                       <div className="info-card-actions">
+                         <button type="button" className="box-cancel-btn" onClick={handleBoxCancel} disabled={savingBox}>
+                           Cancel
+                         </button>
+                         <button type="button" className="box-save-btn" onClick={() => handleBoxSave(isBoxEditing("personal") ? "personal" : "contact")} disabled={savingBox}>
+                           {savingBox ? "Saving…" : "Save Changes"}
+                         </button>
+                       </div>
+                     </div>
+                     <div className="info-card-body" style={{ maxHeight: "60vh", overflowY: "auto", paddingRight: "4px", padding: "14px 18px" }}>
+                       <PersonalInfoForm
+                         values={isBoxEditing("personal") ? personalDraft : contactDraft}
+                         onChange={isBoxEditing("personal") ? updatePersonalField : updateContactField}
+                         errors={isBoxEditing("personal") ? personalErrors : contactErrors}
+                         fields={isBoxEditing("personal") ? EMPLOYEE_PERSONAL_FIELDS : EMPLOYEE_CONTACT_FIELDS}
+                       />
+                     </div>
+                   </div>
+                 </div>
+               </>,
+               document.body,
+             )}
+
+           </div>
+         )}  
 
         {/* =================================================
             SERVICE HISTORY

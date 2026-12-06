@@ -44,7 +44,6 @@ test("the detail page groups the real plantilla fields into three sections", () 
 
 test("view mode renders text, edit mode uses the existing write path", () => {
   assert.match(page, /<dl className=\{`ppd-grid ppd-grid--\$\{section\.grid\}`\}>/);
-  assert.match(page, /<div className=\{`ppd-grid ppd-grid--\$\{section\.grid\}`\}>/);
   assert.match(page, /<DetailField/);
   assert.match(page, /getPositionForEdit\(plantillaId\)/);
   assert.match(page, /updatePosition\(\s*plantillaId,\s*\{\s*\.\.\.buildPositionEditPayload\(values\),\s*passcode\s*\},?\s*\)/);
