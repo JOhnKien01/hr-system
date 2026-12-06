@@ -1,0 +1,121 @@
+const express = require('express');
+const crypto = require('node:crypto');
+const { requireSession } = require('../middleware/auth');
+const backupService = require('../utils/backupService');
+const driveService = require('../utils/driveService');
+
+const router = express.Router();
+
+function requireAdmin(req, res, next) {
+  if (req.user?.role !== 'admin') {
+    return res.status(403).json({ error: 'Admin access required.' });
+  }
+  return next();
+}
+
+router.use(requireSession, requireAdmin);
+
+const CLOUD_CALLBACK_PATH = '/api/backups/cloud/callback';
+const DEFAULT_REDIRECT_URI = `${process.env.APP_BASE_URL || 'http://localhost:5000'}${CLOUD_CALLBACK_PATH}`.replace(/([^:])\/\/+/g, '$1/');
+
+function getAllowedRedirectUri() {
+  const configured = String(process.env.GOOGLE_REDIRECT_URIS || '').split(',').map((v) => v.trim()).filter(Boolean);
+  if (configured.includes(DEFAULT_REDIRECT_URI)) return DEFAULT_REDIRECT_URI;
+  return configured[0] || DEFAULT_REDIRECT_URI;
+}
+
+// ── Local backups ──────────────────────────────────────────────────────────
+router.get('/', async (_req, res, next) => {
+  try {
+    return res.json({ backups: backupService.listBackups() });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/', async (_req, res, next) => {
+  try {
+    const manifest = await backupService.createBackup();
+    return res.status(201).json({ backup: manifest });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Backup failed.' });
+  }
+});
+
+router.delete('/:id', async (req, res, next) => {
+  try {
+    backupService.deleteBackup(req.params.id);
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Delete failed.' });
+  }
+});
+
+// ── Google Drive cloud backups ──────────────────────────────────────────────
+router.get('/cloud/status', async (_req, res) => {
+  return res.json({
+    configured: driveService.isConfigured(),
+    connected: driveService.isConnected(),
+  });
+});
+
+router.get('/cloud/connect', async (req, res) => {
+  if (!driveService.isConfigured()) {
+    return res.status(400).json({ error: 'Google OAuth is not configured.' });
+  }
+  const redirectUri = getAllowedRedirectUri();
+  const state = crypto.randomBytes(24).toString('hex');
+  req.session = req.session || {};
+  req.session.driveOAuthState = state;
+  const url = driveService.buildAuthUrl(redirectUri, state);
+  return res.json({ url, redirectUri });
+});
+
+router.get('/cloud/callback', async (req, res) => {
+  const { code, state } = req.query;
+  const expected = req.session?.driveOAuthState;
+  if (!code || !state || !expected || state !== expected) {
+    return res.status(400).send('Invalid OAuth state.');
+  }
+  try {
+    const redirectUri = getAllowedRedirectUri();
+    await driveService.exchangeCode(String(code), redirectUri);
+    delete req.session.driveOAuthState;
+    return res.redirect('/backup-recovery?drive=connected');
+  } catch (err) {
+    return res.status(500).send(err.message || 'OAuth exchange failed.');
+  }
+});
+
+router.get('/cloud', async (_req, res, next) => {
+  try {
+    const files = await driveService.listCloudBackups();
+    return res.json({ backups: files });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Could not list cloud backups.' });
+  }
+});
+
+router.post('/cloud/upload', async (req, res, next) => {
+  try {
+    const id = String(req.body?.id || '').trim();
+    if (!id) return res.status(400).json({ error: 'Backup id is required.' });
+    const { filePath } = backupService.getBackupFilePath(id);
+    const fileName = `${id}.sql.gz.enc`;
+    const uploaded = await driveService.uploadBackup(filePath, fileName);
+    return res.status(201).json({ file: uploaded });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Cloud upload failed.' });
+  }
+});
+
+router.delete('/cloud/:fileId', async (req, res, next) => {
+  try {
+    await driveService.deleteCloudBackup(req.params.fileId);
+    return res.json({ ok: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Cloud delete failed.' });
+  }
+});
+
+module.exports = router;

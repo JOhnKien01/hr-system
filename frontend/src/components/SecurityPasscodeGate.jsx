@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { useBlocker } from "react-router-dom";
 import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 import SecurityPasscodeScreen from "./SecurityPasscodeScreen";
 import "../styles/components/SecurityPasscode.css";
@@ -13,6 +15,20 @@ import "../styles/components/SecurityPasscode.css";
 export default function SecurityPasscodeGate({ children }) {
   const { status } = useSecurityPasscode();
   const locked = status !== "unlocked";
+
+  // While locked, prevent browser back/forward and in-app navigation from
+  // moving away from the current page. Without this, pressing back during the
+  // lock screen changes the underlying URL, so unlocking lands on whatever
+  // page the browser navigated to (often /admin for admins).
+  // Only block navigation after the initial route has mounted. Blocking the
+  // first navigation makes PublicRoute redirect an authenticated admin to
+  // /admin, which is the bug we are fixing.
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []);
+  const blocker = useBlocker(locked && ready);
+  useEffect(() => {
+    if (blocker.state === "blocked") blocker.reset();
+  }, [blocker]);
 
   return (
     <>
