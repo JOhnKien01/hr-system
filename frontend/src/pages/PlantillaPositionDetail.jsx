@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import usePermission from "../hooks/usePermission";
 import { Helmet } from "react-helmet-async";
 import {
@@ -8,7 +9,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { ArrowLeft, BriefcaseBusiness, Pencil, Save } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, Pencil, Save, X } from "lucide-react";
 
 import ConfirmDialog from "../components/ConfirmDialog";
 import ServiceRecordAuthDialog from "../components/ServiceRecordAuthDialog";
@@ -176,6 +177,7 @@ export default function PlantillaPositionDetail() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [editingSections, setEditingSections] = useState(new Set());
+  const [modalSection, setModalSection] = useState(null);
   const editing = searchParams.get("edit") === "1" || editingSections.size > 0;
 
   const [data, setData] = useState(null);
@@ -366,6 +368,7 @@ export default function PlantillaPositionDetail() {
       showSuccess(`${sectionTitle} updated successfully.`, { key: "position-edit" });
       bypassBlockerRef.current = true;
       stopSectionEdit(sectionTitle);
+      setModalSection(null);
     } catch (err) {
       if (err.fields) setErrors(err.fields);
       showError(
@@ -437,77 +440,31 @@ export default function PlantillaPositionDetail() {
                 <h2 id={`ppd-${section.title.replace(/\s+/g, "-").toLowerCase()}`}>
                   {section.title}
                 </h2>
-                {!sectionEditing ? (
+                {canEditPosition && (
                   <button
                     type="button"
                     className="ppd-edit-btn"
-                    onClick={() => startSectionEdit(section.title)}
+                    onClick={() => {
+                      startSectionEdit(section.title);
+                      setModalSection(section.title);
+                    }}
                     disabled={!canEditPosition}
                   >
                     <Pencil size={15} aria-hidden="true" />
                     Edit
                   </button>
-                ) : (
-                  <div className="ppd-section-actions">
-                    <button
-                      type="button"
-                      className="ppd-cancel-btn"
-                      onClick={() => stopSectionEdit(section.title)}
-                      disabled={saving}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      className="ppd-save-btn"
-                      onClick={() => handleSaveSection(section.title)}
-                      disabled={saving}
-                    >
-                      <Save size={15} aria-hidden="true" />
-                      {savingSection === section.title ? "Saving..." : `Save ${section.title}`}
-                    </button>
-                  </div>
                 )}
               </div>
 
-              {sectionEditing ? (
-                <>
-                  <div className={`ppd-grid ppd-grid--${section.grid}`}>
-                    {section.fields.map(({ key, label }) =>
-                      DROPDOWNS[key] ? (
-                        <DropdownField
-                          key={key}
-                          name={key}
-                          label={label}
-                          value={values?.[key] ?? ""}
-                          error={errors[key]}
-                          options={options[DROPDOWNS[key]]}
-                          onChange={setField}
-                        />
-                      ) : (
-                        <TextField
-                          key={key}
-                          name={key}
-                          label={label}
-                          value={values?.[key] ?? ""}
-                          error={errors[key]}
-                          onChange={setField}
-                        />
-                      ),
-                    )}
-                  </div>
-                </>
-              ) : (
-                <dl className={`ppd-grid ppd-grid--${section.grid}`}>
-                  {section.fields.map(({ key, label }) => (
-                    <DetailField
-                      key={key}
-                      label={label}
-                      value={displayValue(key, position, options)}
-                    />
-                  ))}
-                </dl>
-              )}
+              <dl className={`ppd-grid ppd-grid--${section.grid}`}>
+                {section.fields.map(({ key, label }) => (
+                  <DetailField
+                    key={key}
+                    label={label}
+                    value={displayValue(key, position, options)}
+                  />
+                ))}
+              </dl>
             </section>
             );
           })}
@@ -515,6 +472,106 @@ export default function PlantillaPositionDetail() {
 
         </div>
       )}
+
+      {modalSection && (() => {
+        const activeSection = SECTIONS.find((s) => s.title === modalSection);
+        if (!activeSection) return null;
+        return createPortal(
+          <div
+            className="phd-modal-overlay force-light-theme"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !saving) {
+                stopSectionEdit(modalSection);
+                setModalSection(null);
+              }
+            }}
+          >
+            <aside
+              className="phd-modal pm-edit-modal"
+              style={{ width: "min(520px, 96vw)" }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="position-section-edit-title"
+            >
+              <header className="phd-modal-head">
+                <div className="phd-modal-heading">
+                  <h2 id="position-section-edit-title">Edit {modalSection}</h2>
+                  <p className="phd-modal-sub">
+                    Update the fields in this section. Changes are saved directly to the
+                    existing plantilla record.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="phd-modal-close"
+                  aria-label="Close editor"
+                  onClick={() => {
+                    stopSectionEdit(modalSection);
+                    setModalSection(null);
+                  }}
+                >
+                  <X size={18} aria-hidden="true" />
+                </button>
+              </header>
+
+              <div className="phd-modal-body">
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  {activeSection.fields.map(({ key, label }) =>
+                    DROPDOWNS[key] ? (
+                      <div className="phd-field" key={key}>
+                        <ComboField
+                          name={key}
+                          label={label}
+                          value={values?.[key] ?? ""}
+                          options={options[DROPDOWNS[key]]}
+                          onSelect={setField}
+                          error={errors[key]}
+                        />
+                        {errors[key] && <span className="phd-field-error">{errors[key]}</span>}
+                      </div>
+                    ) : (
+                      <label className="phd-field" key={key} htmlFor={`ppd-edit-${key}`}>
+                        <span>{label}</span>
+                        <input
+                          id={`ppd-edit-${key}`}
+                          className={`phd-input${errors[key] ? " is-invalid" : ""}`}
+                          type={key === "salaryGrade" || key === "plantillaYear" ? "number" : "text"}
+                          value={values?.[key] ?? ""}
+                          onChange={(event) => setField(key, event.target.value)}
+                        />
+                        {errors[key] && <span className="phd-field-error">{errors[key]}</span>}
+                      </label>
+                    ),
+                  )}
+                </div>
+              </div>
+
+              <footer className="phd-modal-foot">
+                <button
+                  type="button"
+                  className="confirm-cancel-btn"
+                  onClick={() => {
+                    stopSectionEdit(modalSection);
+                    setModalSection(null);
+                  }}
+                  disabled={saving}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="confirm-primary-btn"
+                  disabled={saving}
+                  onClick={() => handleSaveSection(modalSection)}
+                >
+                  {savingSection === modalSection ? "Saving..." : "Save Changes"}
+                </button>
+              </footer>
+            </aside>
+          </div>,
+          document.body,
+        );
+      })()}
 
       <ServiceRecordAuthDialog
         open={Boolean(authPrompt)}
