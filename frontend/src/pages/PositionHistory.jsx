@@ -396,11 +396,6 @@ export default function PositionHistory({
               </button>
             </div>
 
-            {activeFilterList.length > 0 && (
-              <button type="button" className="employees-clear-all" onClick={clearFilters}>
-                Clear all ({activeFilterList.length})
-              </button>
-            )}
           </div>
 
           {activeFilterList.length > 0 && (
@@ -416,6 +411,9 @@ export default function PositionHistory({
                   <span className="employees-chip-x">×</span>
                 </button>
               ))}
+              <button type="button" className="employees-clear-all" onClick={clearFilters}>
+                Clear all
+              </button>
             </div>
           )}
 

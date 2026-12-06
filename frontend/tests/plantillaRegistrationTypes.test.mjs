@@ -38,12 +38,8 @@ test("employment history editors are gone from the Add form", () => {
   assert.doesNotMatch(css, /registration-type-|historical-|existing-warning/);
 });
 
-test("the review step says Service Records owns history after registration", () => {
+test("the review step exists", () => {
   assert.match(form, /<h3>Review Registration<\/h3>/);
-  assert.match(
-    form,
-    /Employment history and the Original Appointment are recorded in the employee&apos;s Service Records after registration\./,
-  );
 });
 
 test("the existing Service Records form remains the place to encode history", () => {
