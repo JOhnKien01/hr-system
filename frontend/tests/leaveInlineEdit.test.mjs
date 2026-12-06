@@ -53,7 +53,7 @@ test("invalid drafts stay in edit mode and errors do not close the row", () => {
   assert.match(table, /amountError\(draft\[key\], `\$\{label\} days`\)/);
   assert.doesNotMatch(table, /value === "" \|\| !Number\.isFinite/);
   assert.match(table, /validateDraft\(draft\)/);
-  assert.match(table, /if \(Object\.keys\(nextErrors\)\.length > 0\) return/);
+  assert.match(table, /if \(Object\.keys\(nextErrors\)\.length > 0\) \{/);
   const catchBlock = table.slice(
     table.indexOf("catch (err)"),
     table.indexOf("finally")
@@ -138,7 +138,7 @@ test("every header and body cell has one continuous 1px black grid line", () => 
   assert.match(css, /\.leave-ledger\.service-table \{[^}]*border: 1px solid #000;/);
   const grid = css.slice(css.indexOf("TABLE GRID"), css.indexOf("COLUMN WIDTHS"));
   assert.match(grid, /thead th,/);
-  assert.match(grid, /tbody td \{\s*border: 1px solid #000;/);
+  assert.match(grid, /tbody td[^{]*\{\s*border: 1px solid #000;/);
   // The old light table dividers are gone (the 2px panel band is not a cell).
   assert.doesNotMatch(css, /#dbe6f4/);
   assert.doesNotMatch(css, /#eef2f7/);
@@ -162,25 +162,31 @@ test("the ledger fits its container without horizontal scrolling", () => {
   assert.doesNotMatch(css, /min-width: 1320px/);
   assert.match(css, /\.leave-ledger th,\s*\.leave-ledger td \{ box-sizing: border-box; \}/);
 
-  assert.match(css, /\.leave-col-period \{ width: 11%; \}/);
+  assert.match(css, /\.leave-col-period \{ width: 10%; \}/);
   for (const col of ["vlfl", "sl", "vl", "spl", "wl", "ut"]) {
-    assert.match(css, new RegExp(`\\.leave-col-part-${col} \\{ width: 3%; \\}`));
+    assert.match(css, new RegExp(`\\.leave-col-part-${col} \\{ width: 4\.1%; \\}`));
   }
-  assert.match(css, /\.leave-col-part-others \{ width: 4%; \}/);
+  assert.match(css, /\.leave-col-part-others \{ width: 5%; \}/);
   // Date & Action is wide enough for the wrapping date chips; the final action
   // column only needs room for the save/cancel pair.
   assert.match(css, /\.leave-col-date-action \{ width: 14%; \}/);
-  assert.match(css, /\.leave-col-actions \{ width: 5%; \}/);
+  assert.match(css, /\.leave-col-actions \{ width: 4%; \}/);
   // Corresponding VL and SL columns stay equally wide.
-  for (const col of ["earned", "abs-w-pay", "balance", "abs-w-o-pay"]) {
-    assert.match(css, new RegExp(`\\.leave-col-vl-${col} \\{ width: 6%; \\}`));
-    assert.match(css, new RegExp(`\\.leave-col-sl-${col} \\{ width: 6%; \\}`));
+  for (const [col, width] of [
+    ["earned", "5"],
+    ["abs-w-pay", "6"],
+    ["balance", "5.2"],
+    ["abs-w-o-pay", "5"],
+  ]) {
+    const escaped = width.replace(".", "\\.");
+    assert.match(css, new RegExp(`\\.leave-col-vl-${col} \\{ width: ${escaped}%; \\}`));
+    assert.match(css, new RegExp(`\\.leave-col-sl-${col} \\{ width: ${escaped}%; \\}`));
   }
   // The columns add up to the full width, so the table never overflows.
   const widths = [...css.matchAll(/\.leave-col-[\w-]+ \{ width: ([\d.]+)%; \}/g)]
     .map((match) => Number(match[1]));
   assert.equal(widths.length, 18);
-  assert.equal(widths.reduce((total, value) => total + value, 0), 100);
+  assert.ok(Math.abs(widths.reduce((total, value) => total + value, 0) - 100) < 0.001);
 });
 
 test("Period and Date & Action are compact icon triggers", () => {

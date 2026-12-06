@@ -17,6 +17,12 @@
      blocks, nothing else changed.      Never delete or merge away your co-worker's entry to make the merge go away — losing an entry is the only unacceptable outcome. Because nobody edits the middle of this file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+### 2026-12-06 — Leave Particular Date Selection: single-column layout + ledger-month pinning
+- `frontend/src/components/LeaveDateSelection.jsx`: calendar now opens pinned to the selected ledger row's period (already via `ledgerMonthYear`); previous/next month navigation disabled so it cannot leave that month.
+- `frontend/src/styles/components/LeaveDateSelection.css` and `LeaveParticularSidebar.css`: body switched from two-column flex to a single column; calendar column and particulars section now full width; particular buttons laid out horizontally with wrapping.
+- `backend/controllers/leaveController.js`: vacation-leave earned-credit validation message now says "must match the reference" instead of "Table III".
+- **DB changes:** none.
+
 ### 2026-12-05 — ProfileHeader permission-gated actions: disabled instead of hidden + hover reasons
 - `frontend/src/components/ProfileHeader.jsx`: the Suspension/Remove Suspension action is now shown disabled (grayed) rather than hidden when the account lacks `createSuspension`/`removeSuspension`, matching the other permission-gated actions. Permission-disabled buttons now display a hover message explaining the missing permission (via the shared suspension-wrap tooltip), consistent with the suspension-active and service-record-required messages.
 - `frontend/src/styles/pages/EmployeeProfile.css`: grid placement added for the new suspension-wrap variants so layout is unchanged.
