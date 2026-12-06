@@ -6,6 +6,7 @@ export default function LeaveYearSection({
   year,
   employeeId,
   records,
+  openingBalance = null,
   onRowAction,
   onSaveEdit,
   onDeleteEntry,
@@ -25,6 +26,7 @@ export default function LeaveYearSection({
         <LeaveLedgerTable
           employeeId={employeeId}
           records={records}
+          openingBalance={openingBalance}
           onRowAction={onRowAction}
           onSaveEdit={onSaveEdit}
           onDeleteEntry={onDeleteEntry}

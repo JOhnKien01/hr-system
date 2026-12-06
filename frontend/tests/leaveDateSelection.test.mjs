@@ -39,10 +39,11 @@ test("the modal renders one shared calendar and one particulars sidebar", () => 
   // The old per-category calendar loop is gone.
   assert.doesNotMatch(modal, /applicable\.map/);
   assert.doesNotMatch(modal, /leave-date-selection-grid/);
-  // Two-column layout: calendar grows, compact sidebar keeps ~29%.
+  // Single-column layout: calendar full width, particulars below.
   assert.match(modalCss, /\.leave-date-selection-body \{[^}]*display: flex;/);
-  assert.match(modalCss, /\.leave-date-selection-calendar-column \{[^}]*flex: 1 1 0;/);
-  assert.match(sidebarCss, /\.leave-particular-sidebar \{[^}]*flex: 0 0 29%;/);
+  assert.match(modalCss, /\.leave-date-selection-body \{[^}]*flex-direction: column;/);
+  assert.match(modalCss, /\.leave-date-selection-calendar-column \{[^}]*width: 100%;/);
+  assert.match(sidebarCss, /\.leave-particular-sidebar \{[^}]*width: 100%;/);
   // It is an anchored popover, not a dimmed modal: fixed position next to its
   // trigger, no overlay and no backdrop blur, sized to the compact window.
   assert.match(modalCss, /\.leave-date-selection-popover \{[^}]*position: fixed;/);
@@ -127,7 +128,7 @@ test("Others uses a text field and never the calendar", () => {
   assert.match(util, /key: "othersDays"[\s\S]*?calendar: true/);
   assert.match(calendar, /if \(!META_BY_KEY\[key\]\?\.calendar\) return;/);
   assert.match(sidebar, /leave-particular-others/);
-  assert.match(sidebar, /onChange=\{\(event\) => others\.onChange\?\.\(event\.target\.value\)\}/);
+  assert.match(sidebar, /onChange=\{\(event\) => others\.onChange\?\.\(event\.target\.value\.toUpperCase\(\)\)\}/);
   // Its text travels with the save payload.
   assert.match(modal, /onChange\?\.\("othersDays", othersText\)/);
 });
@@ -137,6 +138,8 @@ test("the calendar is pinned to the ledger month", () => {
   assert.match(calendar, /disabled=\{disabled \|\| outOfPeriod\}/);
   assert.match(modal, /ledgerMonthYear\(draft \|\| \{\}\)/);
   assert.match(modal, /setViewMonth\(month\)/);
+  assert.match(modal, /canPrevMonth=\{false\}/);
+  assert.match(modal, /canNextMonth=\{false\}/);
 });
 
 test("one shared remarks box replaces the per-category textareas", () => {
@@ -146,7 +149,8 @@ test("one shared remarks box replaces the per-category textareas", () => {
   assert.match(modal, /onChange\?\.\("particularRemarks", localRemarks\)/);
   // The existing payload shape is preserved (one object, extra key).
   assert.match(sidebar, />Remarks \(Optional\)</);
-  assert.equal((sidebar.match(/<textarea/g) || []).length, 2);
+  assert.equal((sidebar.match(/<textarea/g) || []).length, 0);
+  assert.equal((sidebar.match(/<AutoGrowTextarea/g) || []).length, 2);
   // Only the sidebar holds the single remarks field; buttons stay compact.
   assert.match(sidebarCss, /\.leave-particular-remarks textarea \{/);
 });
