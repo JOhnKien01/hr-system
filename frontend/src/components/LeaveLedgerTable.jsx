@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Check, Ellipsis, Eye, History, Loader2, Pencil, Trash2, X } from "lucide-react";
+import { CalendarDays, Check, Ellipsis, Eye, History, Pencil, Trash2, X } from "lucide-react";
 import { formatDisplayDate, formatMonthName } from "../utils/date";
 import { dateInputValue } from "../utils/dateInput";
 import {
@@ -32,6 +32,23 @@ import usePermission from "../hooks/usePermission";
 function toNum(value) {
   const number = parseFloat(value);
   return Number.isFinite(number) ? number : 0;
+}
+
+// Map a backend/preview error message to the ledger input that most likely
+// caused it, so the offending box can be highlighted instead of only toasted.
+function errorFieldForMessage(message) {
+  const text = String(message || "").toLowerCase();
+  if (text.includes("days present")) return "daysPresent";
+  if (text.includes("period")) return "period";
+  if (text.includes("earned") && text.includes("reference")) return "earned";
+  if (text.includes("earned") && text.includes("monthly credit")) return "earned";
+  if (text.includes("fl/ml") || text.includes("fl ml")) return "vlFlDays";
+  if (text.includes("wellness")) return "wlDays";
+  if (text.includes("special privilege")) return "splDays";
+  if (text.includes("sick leave") && text.includes("balance")) return "slAbsWithPay";
+  if (text.includes("vacation leave") && text.includes("balance")) return "vlAbsWithPay";
+  if (text.includes("balance")) return "absenceWithPay";
+  return null;
 }
 
 // The PARTICULARS block is five leave-type day columns. FL/ML (vlFlDays) is the source of
@@ -473,9 +490,7 @@ function NewLedgerRow({
               aria-label={`${label} name`}
               onChange={(event) => onChange(key, event.target.value)}
             />
-            {errors.othersNumber && (
-              <small className="leave-inline-error">{errors.othersNumber}</small>
-            )}
+
           </>
         ) : (
           <input
@@ -495,7 +510,7 @@ function NewLedgerRow({
             onChange={(event) => onChange(key, event.target.value)}
           />
         )}
-        {errors[key] && <small className="leave-inline-error">{errors[key]}</small>}
+
       </div>
     </td>
   );
@@ -519,7 +534,7 @@ function NewLedgerRow({
           aria-label={label}
           onChange={(event) => onChange(field, event.target.value)}
         />
-        {errors[field] && <small className="leave-inline-error">{errors[field]}</small>}
+
       </div>
     </td>
   );
@@ -543,7 +558,7 @@ function NewLedgerRow({
           placeholder=""
           onChange={(event) => onChange(field, event.target.value)}
         />
-        {errors[field] && <small className="leave-inline-error">{errors[field]}</small>}
+
       </div>
     </td>
   );
@@ -552,7 +567,7 @@ function NewLedgerRow({
     <tr ref={rowRef} className="service-record-editing leave-new-row">
         <td className="leave-period">
           <div className="leave-inline-cell">
-            {errors.period && <small className="leave-inline-error">{errors.period}</small>}
+
             <LeaveDateRangePicker
               employeeId={employeeId}
               attendanceRows={attendanceRows}
@@ -612,7 +627,7 @@ function NewLedgerRow({
                 : "Save new entry"}
               aria-label="Save new entry"
             >
-              {saving ? <Loader2 size={16} className="spinner" /> : <Check size={16} />}
+              <Check size={16} />
             </button>
             <button
               type="button"
@@ -633,6 +648,7 @@ function NewLedgerRow({
 export default function LeaveLedgerTable({
   employeeId,
   records,
+  openingBalance = null,
   summary = {},
   newRowRequest = 0,
   defaultPeriod,
@@ -907,6 +923,34 @@ export default function LeaveLedgerTable({
           Math.max(0, toNum(value) - othersSum)
         );
       }
+
+      // Keep the saved calendar dates in step with the entered particular
+      // amount: clearing an amount drops its dates, and lowering it trims any
+      // excess selections so the count never exceeds the amount.
+      const dateKey = field === "othersNumber" ? "othersDays" : field;
+      const isParticularAmount =
+        field === "othersNumber" ||
+        ["vlFlDays", "slDays", "vlDays", "splDays", "wlDays", "utDays"].includes(field);
+      if (isParticularAmount) {
+        const nextAmount = toNum(value);
+        const currentDates = Array.isArray(next.particularDates?.[dateKey])
+          ? next.particularDates[dateKey]
+          : [];
+        if (nextAmount <= 0) {
+          if (next.particularDates && Object.prototype.hasOwnProperty.call(next.particularDates, dateKey)) {
+            const { [dateKey]: _removed, ...rest } = next.particularDates;
+            next.particularDates = rest;
+          }
+        } else {
+          const limit = Math.ceil(nextAmount);
+          if (currentDates.length > limit) {
+            next.particularDates = {
+              ...(next.particularDates || {}),
+              [dateKey]: currentDates.slice(0, limit),
+            };
+          }
+        }
+      }
       return next;
     });
     setErrors((previous) => {
@@ -1002,7 +1046,10 @@ export default function LeaveLedgerTable({
     if (saving || !draft) return;
     const nextErrors = validateDraft(draft);
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      showError(Object.values(nextErrors)[0], { key: "leave" });
+      return;
+    }
 
     // The same covered period must never be credited twice for one employee.
     if (
@@ -1119,7 +1166,8 @@ export default function LeaveLedgerTable({
         );
         const label = activeType === "SL" ? "Sick Leave" : "Vacation Leave";
         const message = `Insufficient ${label} balance. Available credits: ${available.toFixed(3)} days.`;
-        setErrors({ balance: message });
+        const field = activeType === "SL" ? "slAbsWithPay" : "vlAbsWithPay";
+        setErrors({ balance: message, [field]: message });
         showError(message, { key: "leave" });
         return;
       }
@@ -1163,8 +1211,10 @@ export default function LeaveLedgerTable({
     } catch (err) {
       // Keep the card and the typed reason so the user can retry.
       const message = err?.message || "Failed to save the leave ledger entry.";
+      const field = errorFieldForMessage(message);
       showError(message, { key: "leave" });
       setSaveError(message);
+      if (field) setErrors((previous) => ({ ...previous, [field]: message }));
     } finally {
       setSaving(false);
     }
@@ -1241,6 +1291,31 @@ export default function LeaveLedgerTable({
       if (field === "slAbsWithPay" && previous.slDays !== "") {
         next.slDays = value;
       }
+
+      const newDateKey = field === "othersNumber" ? "othersDays" : field;
+      const isNewParticularAmount =
+        field === "othersNumber" ||
+        ["vlFlDays", "slDays", "vlDays", "splDays", "wlDays", "utDays"].includes(field);
+      if (isNewParticularAmount) {
+        const nextAmount = toNum(value);
+        const currentDates = Array.isArray(next.particularDates?.[newDateKey])
+          ? next.particularDates[newDateKey]
+          : [];
+        if (nextAmount <= 0) {
+          if (next.particularDates && Object.prototype.hasOwnProperty.call(next.particularDates, newDateKey)) {
+            const { [newDateKey]: _removed, ...rest } = next.particularDates;
+            next.particularDates = rest;
+          }
+        } else {
+          const limit = Math.ceil(nextAmount);
+          if (currentDates.length > limit) {
+            next.particularDates = {
+              ...(next.particularDates || {}),
+              [newDateKey]: currentDates.slice(0, limit),
+            };
+          }
+        }
+      }
       return next;
     });
     setNewErrors((previous) => {
@@ -1267,8 +1342,13 @@ export default function LeaveLedgerTable({
     if (savingNew || !newDraft || !onCreate) return;
     const nextErrors = validateNewDraft(newDraft);
     setNewErrors(nextErrors);
-    if (nextErrors.values) showError(nextErrors.values, { key: "leave" });
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      showError(
+        nextErrors.values || Object.values(nextErrors)[0],
+        { key: "leave" }
+      );
+      return;
+    }
 
     // A credited range may not overlap one the employee already holds.
     if (
@@ -1302,7 +1382,14 @@ export default function LeaveLedgerTable({
         ? `Insufficient Sick Leave balance. Available credits: ${toNum(runningSummary?.sl).toFixed(3)} days.`
         : null);
     if (balanceError) {
-      setNewErrors((previous) => ({ ...previous, balance: balanceError }));
+      const field = balanceError.includes("Vacation")
+        ? "vlAbsWithPay"
+        : "slAbsWithPay";
+      setNewErrors((previous) => ({
+        ...previous,
+        balance: balanceError,
+        [field]: balanceError,
+      }));
       showError(balanceError, { key: "leave" });
       return;
     }
@@ -1358,9 +1445,12 @@ export default function LeaveLedgerTable({
       setNewErrors({});
     } catch (err) {
       // Keep the row and everything typed into it so the user can retry.
-      showError(err?.message || "Failed to save the leave ledger entry.", {
-        key: "leave",
-      });
+      const message = err?.message || "Failed to save the leave ledger entry.";
+      const field = errorFieldForMessage(message);
+      showError(message, { key: "leave" });
+      setNewErrors((previous) =>
+        field ? { ...previous, [field]: message } : previous
+      );
     } finally {
       setSavingNew(false);
     }
@@ -1389,9 +1479,7 @@ export default function LeaveLedgerTable({
             placeholder=""
             onChange={(event) => updateField(field, event.target.value)}
           />
-          {errors[field] && (
-            <small className="leave-inline-error">{errors[field]}</small>
-          )}
+
         </div>
       </td>
     );
@@ -1426,9 +1514,7 @@ export default function LeaveLedgerTable({
             aria-label={`${leaveType} ${field}`}
             onChange={(event) => updateField(field, event.target.value)}
           />
-          {errors[field] && (
-            <small className="leave-inline-error">{errors[field]}</small>
-          )}
+
         </div>
       </td>
     );
@@ -1484,6 +1570,32 @@ export default function LeaveLedgerTable({
           </tr>
         </thead>
         <tbody>
+          {openingBalance && (
+            <tr className="leave-total-row leave-opening-row">
+              <td />
+              <td colSpan={7} className="leave-total-label">
+                 Balance 
+              </td>
+              <td />
+              <td />
+              <td className="leave-num leave-balance leave-balance--vl">
+                {Number(openingBalance.vl ?? 0)
+                  .toFixed(3)
+                  .replace(/\.0+$/, "")}
+              </td>
+              <td />
+              <td />
+              <td />
+              <td className="leave-num leave-balance leave-balance--sl">
+                {Number(openingBalance.sl ?? 0)
+                  .toFixed(3)
+                  .replace(/\.0+$/, "")}
+              </td>
+              <td />
+              <td />
+              <td />
+            </tr>
+          )}
           {displayRecords.map((record) => {
             const isEditing = editingId === record.id;
 
@@ -1501,9 +1613,7 @@ export default function LeaveLedgerTable({
                   <td className="leave-period">
                     {isEditing ? (
                       <div className="leave-inline-cell">
-                        {errors.period && (
-                          <small className="leave-inline-error">{errors.period}</small>
-                        )}
+                        
                         {/* The covered period is filed under this month, so the
                             range that drives the credit - and the ledger month -
                             lives here. */}
@@ -1569,9 +1679,7 @@ export default function LeaveLedgerTable({
                                 aria-label={`${label} name`}
                                 onChange={(event) => updateField(key, event.target.value)}
                               />
-                              {errors.othersNumber && (
-                                <small className="leave-inline-error">{errors.othersNumber}</small>
-                              )}
+                              
                             </>
                           ) : (
                             <input
@@ -1590,9 +1698,7 @@ export default function LeaveLedgerTable({
                               onChange={(event) => updateField(key, event.target.value)}
                             />
                           )}
-                          {errors[key] && (
-                            <small className="leave-inline-error">{errors[key]}</small>
-                          )}
+                          
                         </div>
                       ) : record[key] === null || record[key] === undefined ? (
                         ""
@@ -1693,7 +1799,7 @@ export default function LeaveLedgerTable({
                             : "Save changes"}
                           aria-label="Save changes"
                         >
-                          {saving ? <Loader2 size={16} className="spinner" /> : <Check size={16} />}
+                          <Check size={16} />
                         </button>
                         <button
                           type="button"
@@ -1879,7 +1985,7 @@ export default function LeaveLedgerTable({
           />
           <small>Minimum 5 characters.</small>
         </label>
-        {saveError && <small className="leave-inline-error">{saveError}</small>}
+
       </ConfirmDialog>
 
       <ConfirmDialog

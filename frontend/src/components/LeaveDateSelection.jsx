@@ -5,6 +5,7 @@ import LeaveCalendar from "./LeaveCalendar";
 import LeaveParticularSidebar from "./LeaveParticularSidebar";
 import {
   LEAVE_PARTICULARS,
+  MONTH_NAMES,
   SHARED_REMARKS_KEY,
   formatIsoLabel,
   ledgerMonthYear,
@@ -231,8 +232,14 @@ export default function LeaveDateSelection({
     });
   };
 
+  // UT is the only particular that may be saved without any selected date:
+  // its date selection is optional, so it never counts toward the missing
+  // total (excess selections still block Save).
   const missingCount = calendarItems.reduce(
-    (total, item) => total + Math.max(0, item.required - item.selected.length),
+    (total, item) =>
+      item.particular.key === "utDays"
+        ? total
+        : total + Math.max(0, item.required - item.selected.length),
     0
   );
   const excessCount = calendarItems.reduce(
@@ -281,6 +288,9 @@ export default function LeaveDateSelection({
             </span>
             <div className="leave-date-selection-heading-text">
               <h2 id="leave-date-selection-title">Leave Particular Date Selection</h2>
+              <p className="leave-date-selection-subtitle">
+                Period: {MONTH_NAMES[ledgerMonth - 1]} {ledgerYear}
+              </p>
             </div>
           </div>
           <button
@@ -310,8 +320,8 @@ export default function LeaveDateSelection({
                 onToggleDate={toggleDate}
                 onPrevMonth={() => stepMonth(-1)}
                 onNextMonth={() => stepMonth(1)}
-                canPrevMonth
-                canNextMonth
+                canPrevMonth={false}
+                canNextMonth={false}
                 disabled={disabled}
               />
               {notice && (
