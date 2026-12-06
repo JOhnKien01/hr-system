@@ -16,6 +16,7 @@ import SelectDropdown from "./SelectDropdown";
 import LoadStateMessage from "./LoadStateMessage";
 import PageLoader from "./PageLoader";
 import { showError, showSuccess } from "../utils/toast";
+import { projectLedger, ledgerStartBalances } from "../utils/leaveLedgerCalc";
 import { useRegisterRefresh } from "../contexts/RefreshContext";
 import "../styles/components/LeaveRecords.css";
 
@@ -83,18 +84,57 @@ export default function LeaveRecordsTab({
   const records = visibleData?.records || [];
   const summary = visibleData?.summary || { vl: 0, sl: 0 };
   const recordsByYear = visibleData?.recordsByYear || {};
+  // Opening (carried-forward) balance for each year, so a historical table can
+  // show the previous year's closing total beneath its header.
+  const openingBalancesByYear = useMemo(() => {
+    const result = {};
+    const sortedYears = [...years].map(String).sort((a, b) => Number(a) - Number(b));
+    let closing = null;
+    for (const year of sortedYears) {
+      const recs = recordsByYear[year] || [];
+      const opening = closing
+        ? { vl: closing.vl, sl: closing.sl }
+        : recs.length
+          ? ledgerStartBalances(recs)
+          : { vl: 0, sl: 0 };
+      result[year] = opening;
+      const projected = projectLedger(recs, opening);
+      const last = projected.length ? projected[projected.length - 1] : null;
+      closing = last
+        ? { vl: last.vlBalance, sl: last.slBalance }
+        : opening;
+    }
+    return result;
+  }, [years, recordsByYear]);
   const otherYears = years.filter((year) => String(year) !== String(activeYear));
   const currentYear = visibleData?.currentPeriod?.slice(0, 4);
   const caption = activeYear && currentYear && Number(activeYear) < Number(currentYear)
     ? `Balance as of ${activeYear}`
     : "Current available balance";
-  // A new row opens on the month being viewed: the current month for the
-  // current year, January for a past year.
-  const defaultPeriod = activeYear
-    ? String(activeYear) === String(visibleData?.currentPeriod?.slice(0, 4))
-      ? visibleData.currentPeriod
-      : `${activeYear}-01`
-    : new Date().toISOString().slice(0, 7);
+  // A new row opens on the month after the last recorded period for the year
+  // being viewed, so the calendar lands on the next free month instead of
+  // always January. Falls back to the current month (current year) or
+  // January (past year) when the year has no entries yet.
+  const activeYearRecords = recordsByYear?.[String(activeYear)] || records || [];
+  const lastPeriod = activeYearRecords.reduce((latest, record) => {
+    const candidate = String(record?.period || record?.periodStart?.slice(0, 7) || "").trim();
+    return /^\d{4}-\d{2}$/.test(candidate) && candidate > latest ? candidate : latest;
+  }, "");
+  let defaultPeriod;
+  if (!activeYear) {
+    defaultPeriod = new Date().toISOString().slice(0, 7);
+  } else if (lastPeriod) {
+    const [year, month] = lastPeriod.split("-").map(Number);
+    const next = new Date(Date.UTC(year, month, 1)); // month is 0-based offset +1
+    const nextPeriod = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`;
+    defaultPeriod = nextPeriod.startsWith(String(activeYear))
+      ? nextPeriod
+      : `${activeYear}-12`;
+  } else if (String(activeYear) === String(visibleData?.currentPeriod?.slice(0, 4))) {
+    defaultPeriod = visibleData.currentPeriod;
+  } else {
+    defaultPeriod = `${activeYear}-01`;
+  }
 
   const reload = useCallback(() => setRefresh((value) => value + 1), []);
 
@@ -224,6 +264,7 @@ export default function LeaveRecordsTab({
                     year={year}
                     employeeId={employeeId}
                     records={recordsByYear[year] || []}
+                    openingBalance={openingBalancesByYear[year]}
                     onRowAction={handleRowAction}
                     onSaveEdit={handleSaveEdit}
                     onDeleteEntry={handleDeleteEntry}

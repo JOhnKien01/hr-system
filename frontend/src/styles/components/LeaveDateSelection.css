@@ -27,7 +27,7 @@
   max-height: 100%;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: auto;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: 12px;
@@ -118,10 +118,12 @@
   flex: 1;
   min-height: 0;
   display: flex;
+  flex-direction: column;
   align-items: stretch;
   gap: 10px;
   padding: 10px 12px;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .leave-date-selection-body.is-sidebar-only .leave-particular-sidebar {
@@ -130,12 +132,13 @@
 }
 
 .leave-date-selection-calendar-column {
-  flex: 1 1 0;
+  flex: 0 0 auto;
+  width: 100%;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  overflow-y: auto;
+  overflow-y: visible;
 }
 
 .leave-date-selection-notice {
