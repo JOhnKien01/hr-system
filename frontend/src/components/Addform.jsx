@@ -11,7 +11,7 @@ import { useDraft } from "../hooks/useDraft";
 import Logo from "../assets/Dotr_logo.png";
 import { X, AlertCircle } from "lucide-react";
 import { createEmployee, getDropdownOptions } from "../api/employeeApi";
-import { formatToday } from "../utils/date";
+import { formatToday, formatDisplayDate } from "../utils/date";
 import { Field, ComboField } from "./FormFields";
 import {
   validateField,
@@ -832,9 +832,30 @@ const today = formatToday();
               <h4 className="form-subheading">Personal Information</h4>
               <div className="review-grid">
                 <div><span>Name</span><strong>{[[formData.lastName], [formData.firstName, formData.middleName, formData.suffixName].filter(Boolean).join(" ")].filter(Boolean).join(", ")}</strong></div>
-                <div><span>TIN</span><strong>{formData.tin || "—"}</strong></div>
+                {(formData.maidenLastName || formData.maidenFirstName || formData.maidenMiddleName) && (
+                  <div><span>Maiden Name</span><strong>{[formData.maidenLastName, formData.maidenFirstName, formData.maidenMiddleName].filter(Boolean).join(" ") || "—"}</strong></div>
+                )}
                 <div><span>Sex</span><strong>{formData.sex || "—"}</strong></div>
+                <div><span>Civil Status</span><strong>{formData.civilStatus || "—"}</strong></div>
                 <div><span>Citizenship</span><strong>{formData.citizenship || "—"}</strong></div>
+                <div><span>Date of Birth</span><strong>{formData.dateOfBirth ? formatDisplayDate(formData.dateOfBirth) : "—"}</strong></div>
+                {formData.birthplace && (
+                  <div><span>Birthplace</span><strong>{formData.birthplace}</strong></div>
+                )}
+                <div><span>TIN</span><strong>{formData.tin || "—"}</strong></div>
+                {formData.eligibility && (
+                  <div><span>Eligibility</span><strong>{formData.eligibility}</strong></div>
+                )}
+                <div><span>Employment Status</span><strong>{dropdowns?.employmentStatuses?.find((s) => String(s.employment_status_id) === String(formData.employmentStatusId))?.employment_status_name || formData.employmentStatusId || "—"}</strong></div>
+                {formData.emailAddress && (
+                  <div><span>Email Address</span><strong>{formData.emailAddress}</strong></div>
+                )}
+                {formData.mobileNumber && (
+                  <div><span>Mobile Number</span><strong>{formData.mobileNumber}</strong></div>
+                )}
+                {formData.residentialAddress && (
+                  <div><span>Residential Address</span><strong>{formData.residentialAddress}</strong></div>
+                )}
               </div>
               <h4 className="form-subheading">Plantilla Assignment</h4>
               <div className="review-grid">
@@ -843,10 +864,25 @@ const today = formatToday();
                 <div><span>Salary Grade</span><strong>{formData.salaryGrade || "—"}</strong></div>
                 <div><span>Step</span><strong>{formData.step || "1"}</strong></div>
                 <div><span>Place of Assignment</span><strong>{selectedItem?.plantilla_place_name || "—"}</strong></div>
+                {selectedItem?.plantilla_year && (
+                  <div><span>Item Year</span><strong>{selectedItem.plantilla_year}</strong></div>
+                )}
+                {selectedItem?.area_code && (
+                  <div><span>Code</span><strong>{selectedItem.area_code}</strong></div>
+                )}
+                {selectedItem?.area_type_name && (
+                  <div><span>Area Type</span><strong>{selectedItem.area_type_name}</strong></div>
+                )}
+                {selectedItem?.position_level_name && (
+                  <div><span>Position Level</span><strong>{selectedItem.position_level_name}</strong></div>
+                )}
+                {selectedItem?.p_pa_attribute && (
+                  <div><span>P/P/A Attribute</span><strong>{selectedItem.p_pa_attribute}</strong></div>
+                )}
+                {selectedItem?.operating_unit_name && (
+                  <div><span>Operating Unit</span><strong>{selectedItem.operating_unit_name}</strong></div>
+                )}
               </div>
-              <p className="registration-note review-notice">
-                Employment history and the Original Appointment are recorded in the employee&apos;s Service Records after registration.
-              </p>
             </section>
           )}
 

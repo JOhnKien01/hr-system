@@ -17,6 +17,10 @@
      blocks, nothing else changed.      Never delete or merge away your co-worker's entry to make the merge go away — losing an entry is the only unacceptable outcome. Because nobody edits the middle of this file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+### 2026-12-06 — Plantilla Add form review step now shows all entered details
+- `frontend/src/components/Addform.jsx`: the Review Registration step now displays the full set of personal fields the user entered (maiden name, civil status, date of birth, birthplace, eligibility, employment status, email, mobile, residential address) and the remaining plantilla assignment details (item year, code, area type, position level, P/P/A, operating unit) instead of only the previous subset.
+- **DB changes:** none.
+
 ### 2026-12-05 — ProfileHeader permission-gated actions: disabled instead of hidden + hover reasons
 - `frontend/src/components/ProfileHeader.jsx`: the Suspension/Remove Suspension action is now shown disabled (grayed) rather than hidden when the account lacks `createSuspension`/`removeSuspension`, matching the other permission-gated actions. Permission-disabled buttons now display a hover message explaining the missing permission (via the shared suspension-wrap tooltip), consistent with the suspension-active and service-record-required messages.
 - `frontend/src/styles/pages/EmployeeProfile.css`: grid placement added for the new suspension-wrap variants so layout is unchanged.

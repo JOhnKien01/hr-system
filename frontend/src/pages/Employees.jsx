@@ -1309,7 +1309,15 @@ export default function EmployeesPage() {
   // not the filtered result.
   // ==========================================
 
-  const totalEmployees = dbTotalCount || employees.total || employees.length;
+  // The header badge shows the whole official population, so it stays at 135
+  // (or whatever the population is) even while searching/filtering. The
+  // filtered count is still kept in dbTotalCount for pagination/load-more.
+  // dbStats is populated after the first fetch; employeeStats is defined further
+  // down, so read the population total straight from dbStats here.
+  const totalEmployees =
+    typeof dbStats?.total === 'number'
+      ? dbStats.total
+      : (dbTotalCount || employees.total || employees.length);
 
   // ==========================================
   // SEX & STATUS BREAKDOWN
@@ -1354,8 +1362,9 @@ export default function EmployeesPage() {
               Female: dbStats.bySex?.Female || 0,
             },
             byStatus: dbStats.byStatus || {},
+            total: typeof dbStats.total === 'number' ? dbStats.total : null,
           }
-        : loadedEmployeeStats,
+        : { ...loadedEmployeeStats, total: null },
     [dbStats, loadedEmployeeStats],
   );
 

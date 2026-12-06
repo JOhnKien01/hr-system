@@ -13,7 +13,7 @@ import { showError } from "../utils/toast";
 
 export default function EmployeeLogin() {
   const location = useLocation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // Prefilled only with the address handed over by the Register page (router
   // state, in memory). No credentials are ever stored or defaulted here.
@@ -57,6 +57,23 @@ export default function EmployeeLogin() {
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [googleChecked, setGoogleChecked] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+
+  // If the user navigates away to Google and then comes back via the browser
+  // Back button, the page can be restored from the bfcache with googleBusy
+  // still true, leaving the "Continuing with Google..." button stuck and
+  // disabled. Reset it whenever the page becomes visible again.
+  useEffect(() => {
+    const resetGoogleBusy = () => setGoogleBusy(false);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") resetGoogleBusy();
+    };
+    window.addEventListener("pageshow", resetGoogleBusy);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("pageshow", resetGoogleBusy);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
   const [googleStatus, setGoogleStatus] = useState(null);
 
   const googleUnavailable = googleChecked && !googleEnabled;
@@ -102,6 +119,11 @@ export default function EmployeeLogin() {
     };
     setGoogleStatus(messages[code] || messages.failed);
     setGoogleSessionConflict(code === "already_logged_in");
+    // Consume the one-time callback code from the URL so a refresh (or a
+    // later visit) does not re-show the same "try again" banner.
+    const next = new URLSearchParams(searchParams);
+    next.delete("google");
+    setSearchParams(next, { replace: true });
   }, [searchParams]);
 
   // URL-driven notice: ?backend=down (from ProtectedRoute when the session
