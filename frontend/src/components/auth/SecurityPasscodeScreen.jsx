@@ -595,9 +595,14 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
     if (signingOut) return;
     setSigningOut(true);
     try {
-      await logout();
+      await Promise.race([
+        logout(),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
     } catch {
       /* backend down — the UI signs out regardless */
+    } finally {
+      setSigningOut(false);
     }
     navigate("/");
   };
