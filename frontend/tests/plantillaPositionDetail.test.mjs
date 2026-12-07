@@ -9,7 +9,7 @@ const page = read("pages/PlantillaPositionDetail.jsx");
 const list = read("pages/PlantillaPositions.jsx");
 const routes = read("routes/index.jsx");
 const css = read("styles/pages/PlantillaPositionDetail.css");
-const floating = read("components/FloatingActionBar.jsx");
+const floating = read("components/ui/FloatingActionBar.jsx");
 const bulkCss = read("styles/components/BulkActionBar.css");
 
 test("the detail page groups the real plantilla fields into three sections", () => {

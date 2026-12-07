@@ -6,11 +6,11 @@ const root = new URL("../src/components/", import.meta.url);
 const read = (name) => readFileSync(new URL(name, root), "utf8");
 
 const dialogs = [
-  "SecurityPasscodeConfirmDialog.jsx",
-  "TrashCleanupDialog.jsx",
+  "auth/SecurityPasscodeConfirmDialog.jsx",
+  "archive/TrashCleanupDialog.jsx",
 ].map((name) => read(name));
 
-const historyCleanup = read("HistoryCleanupDialog.jsx");
+const historyCleanup = read("archive/HistoryCleanupDialog.jsx");
 
 test("permanent-delete dialogs ask for the configured PIN or passcode", () => {
   for (const source of dialogs) {

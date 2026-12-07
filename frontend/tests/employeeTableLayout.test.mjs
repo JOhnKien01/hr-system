@@ -6,7 +6,7 @@ import test from "node:test";
 const read = (relative) =>
   readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8");
 
-const component = read("../src/components/EmployeeTable.jsx");
+const component = read("../src/components/employees/EmployeeTable.jsx");
 const styles = read("../src/styles/pages/Employees.css");
 
 const styleRule = (selector, stylesheet = styles) => {

@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { build } from "esbuild";
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
-const componentPath = path.resolve(testDirectory, "../src/components/ProfileHeader.jsx");
+const componentPath = path.resolve(testDirectory, "../src/components/employees/ProfileHeader.jsx");
 const componentModule = new Module(componentPath);
 componentModule.filename = componentPath;
 componentModule.paths = Module._nodeModulePaths(path.dirname(testDirectory));

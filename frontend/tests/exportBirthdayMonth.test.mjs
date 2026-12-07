@@ -4,11 +4,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const componentPath = fileURLToPath(
-  new URL("../src/components/ExportPreviewModal.jsx", import.meta.url),
+  new URL("../src/components/ui/ExportPreviewModal.jsx", import.meta.url),
 );
 const componentSource = readFileSync(componentPath, "utf8");
 const dropdownPath = fileURLToPath(
-  new URL("../src/components/SelectDropdown.jsx", import.meta.url),
+  new URL("../src/components/ui/SelectDropdown.jsx", import.meta.url),
 );
 const dropdownSource = readFileSync(dropdownPath, "utf8");
 

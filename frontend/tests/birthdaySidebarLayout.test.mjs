@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const component = readFileSync(
-  fileURLToPath(new URL("../src/components/BirthdayCalendar.jsx", import.meta.url)),
+  fileURLToPath(new URL("../src/components/dashboard/BirthdayCalendar.jsx", import.meta.url)),
   "utf8",
 );
 const styles = readFileSync(

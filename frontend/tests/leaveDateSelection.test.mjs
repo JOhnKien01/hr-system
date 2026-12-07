@@ -4,19 +4,19 @@ import { readFileSync } from "node:fs";
 
 const root = new URL("../src/", import.meta.url);
 const modal = readFileSync(
-  new URL("components/LeaveDateSelection.jsx", root),
+  new URL("components/leave/LeaveDateSelection.jsx", root),
   "utf8"
 );
 const calendar = readFileSync(
-  new URL("components/LeaveCalendar.jsx", root),
+  new URL("components/leave/LeaveCalendar.jsx", root),
   "utf8"
 );
 const sidebar = readFileSync(
-  new URL("components/LeaveParticularSidebar.jsx", root),
+  new URL("components/leave/LeaveParticularSidebar.jsx", root),
   "utf8"
 );
 const item = readFileSync(
-  new URL("components/LeaveParticularItem.jsx", root),
+  new URL("components/leave/LeaveParticularItem.jsx", root),
   "utf8"
 );
 const util = readFileSync(new URL("utils/leaveParticulars.js", root), "utf8");

@@ -11,7 +11,7 @@ const source = (relativePath) =>
   fs.readFileSync(path.resolve(testDirectory, relativePath), "utf8");
 
 const profileSource = source("../src/pages/EmployeeProfile.jsx");
-const headerSource = source("../src/components/ProfileHeader.jsx");
+const headerSource = source("../src/components/employees/ProfileHeader.jsx");
 
 const promotedRow = {
   plantilla_id: 77,

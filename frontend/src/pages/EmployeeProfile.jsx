@@ -15,29 +15,29 @@ import {
   removeSuspension,
 } from "../api/employeeApi";
 import { ArrowLeft, TrendingUp, Pencil } from "lucide-react";
-import ConfirmDialog from "../components/ConfirmDialog";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
 
-import ProfileHeader from "../components/ProfileHeader";
-import ProfileTabs from "../components/ProfileTabs";
-import Suspension from "../components/Suspension";
-import InfoCard from "../components/InfoCard";
-import InfoRow from "../components/InfoRow";
-import EditableRow from "../components/EditableRow";
-import AutoGrowTextarea from "../components/AutoGrowTextarea";
+import ProfileHeader from "../components/employees/ProfileHeader";
+import ProfileTabs from "../components/employees/ProfileTabs";
+import Suspension from "../components/employees/Suspension";
+import InfoCard from "../components/ui/InfoCard";
+import InfoRow from "../components/ui/InfoRow";
+import EditableRow from "../components/ui/EditableRow";
+import AutoGrowTextarea from "../components/ui/AutoGrowTextarea";
 import ServiceRecord from "./ServiceRecord";
 import usePhilippineToday from "../hooks/usePhilippineToday";
 import { isActiveSuspension } from "../utils/suspensionStatus";
 import { plantillaFromEmployee } from "../utils/employeeRecord";
-import LeaveRecordsTab from "../components/LeaveRecordsTab";
-import Promote from "../components/Promote";
-import SuspensionForm from "../components/SuspensionForm";
-import RemoveSuspensionForm from "../components/RemoveSuspensionForm";
-import NotSpecified from "../components/NotSpecified";
-import EmptyStateLabel from "../components/EmptyStateLabel";
+import LeaveRecordsTab from "../components/leave/LeaveRecordsTab";
+import Promote from "../components/employees/Promote";
+import SuspensionForm from "../components/employees/SuspensionForm";
+import RemoveSuspensionForm from "../components/employees/RemoveSuspensionForm";
+import NotSpecified from "../components/ui/NotSpecified";
+import EmptyStateLabel from "../components/ui/EmptyStateLabel";
 import NotFound from "../pages/NotFound";
-import LoadStateMessage from "../components/LoadStateMessage";
-import PageLoader from "../components/PageLoader";
-import { useRegisterRefresh } from "../contexts/RefreshContext";
+import LoadStateMessage from "../components/ui/LoadStateMessage";
+import PageLoader from "../components/ui/PageLoader";
+import { useRegisterRefresh } from "../context/RefreshContext";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";
@@ -57,11 +57,11 @@ import {
   PROFILE_EXPORT_OPTIONS,
 } from "../utils/employeeExport";
 
-import CertificateModal from "../components/CertificateModal";
-import CertificateHistory from "../components/CertificateHistory";
-import ExportPreviewModal from "../components/ExportPreviewModal";
-import HistoricalRecordBanner from "../components/HistoricalRecordBanner";
-import HistoricalRecordComparison from "../components/HistoricalRecordComparison";
+import CertificateModal from "../components/certificates/CertificateModal";
+import CertificateHistory from "../components/certificates/CertificateHistory";
+import ExportPreviewModal from "../components/ui/ExportPreviewModal";
+import HistoricalRecordBanner from "../components/archive/HistoricalRecordBanner";
+import HistoricalRecordComparison from "../components/archive/HistoricalRecordComparison";
 import {
   exportEmployeeServiceRecordsXLSX,
   buildServiceRecordXLSXPreview,
@@ -78,10 +78,10 @@ import { Helmet } from "react-helmet-async";
 import { archiveEmployee, getEmployeeHistoricalRecord } from "../api/recordStateApi";
 
 import "../styles/pages/EmployeeProfile.css";
-import DatePicker from "../components/DatePicker";
-import SexRadio from "../components/SexRadio";
-import { ComboField } from "../components/FormFields";
-import PersonalInfoForm from "../components/PersonalInfoForm";
+import DatePicker from "../components/ui/DatePicker";
+import SexRadio from "../components/ui/SexRadio";
+import { ComboField } from "../components/ui/FormFields";
+import PersonalInfoForm from "../components/employees/PersonalInfoForm";
 import {
   CIVIL_STATUS_OPTIONS,
   CITIZENSHIP_OPTIONS,

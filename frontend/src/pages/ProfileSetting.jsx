@@ -19,7 +19,7 @@ import {
 import { updateAccount, unlinkGoogleAccount, removeCustomProfilePicture } from "../api/accountApi";
 import { startGoogleAuth, getGoogleAuthStatus } from "../api/authApi";
 import { useAccount, displayNameOf, effectiveAvatarUrl, initialsOf } from "../context/account";
-import ConfirmDialog from "../components/ConfirmDialog";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
 import "../styles/pages/ProfileSetting.css";
 
 const EMPTY_PROFILE = {

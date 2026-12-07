@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const read = (name) => fs.readFileSync(path.resolve(testDirectory, `../src/${name}`), "utf8");
-const component = read("components/AccountSecurity.jsx");
+const component = read("components/account/AccountSecurity.jsx");
 const api = read("api/accountApi.js");
 
 const stepOneMarker = "STEP 1: EMAIL OTP VERIFICATION";

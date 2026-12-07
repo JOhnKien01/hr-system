@@ -25,7 +25,7 @@ test("the service-record section blocks add flows and forwards suspension restri
 });
 
 test("service-record mutation handlers and controls honor active suspension", () => {
-  const source = read("components/ServiceRecordTable.jsx");
+  const source = read("components/service-records/ServiceRecordTable.jsx");
 
   assert.match(source, /suspensionRestricted\s*=\s*false/);
   assert.match(source, /writeRestricted\s*=\s*readOnly;/);
@@ -38,9 +38,9 @@ test("service-record mutation handlers and controls honor active suspension", ()
 });
 
 test("leave-record tabs disable writes but preserve read-only row actions", () => {
-  const tab = read("components/LeaveRecordsTab.jsx");
-  const ledger = read("components/LeaveLedgerTable.jsx");
-  const year = read("components/LeaveYearSection.jsx");
+  const tab = read("components/leave/LeaveRecordsTab.jsx");
+  const ledger = read("components/leave/LeaveLedgerTable.jsx");
+  const year = read("components/leave/LeaveYearSection.jsx");
 
   assert.match(tab, /suspensionRestricted\s*=\s*false/);
   assert.match(tab, /deleteRestricted\s*=\s*readOnly\s*\|\|\s*suspensionRestricted/);

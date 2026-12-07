@@ -18,7 +18,7 @@ import {
     isPasswordValid as checkPasswordPolicy,
     passwordStrength as ratePassword,
 } from "../utils/passwordRules";
-import PasswordStrengthMeter from "../components/PasswordStrengthMeter";
+import PasswordStrengthMeter from "../components/auth/PasswordStrengthMeter";
 
 import "../styles/pages/register.css";
 
