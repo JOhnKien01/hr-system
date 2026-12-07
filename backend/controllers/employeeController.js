@@ -577,6 +577,7 @@ function employeeFilterClause(rawQuery) {
   inList('es.status_name', readListParam(query.status));
   inList('pa.place_name', readListParam(query.placeOfAssignment));
   inList('p.sex', readListParam(query.sex, { max: 10, maxLength: 40 }));
+  inList('p.civil_status', readListParam(query.civilStatus, { max: 20, maxLength: 40 }));
 
   // Suspension and service record are two-state toggles: picking both states
   // is the same as picking neither, so no predicate is emitted.

@@ -112,5 +112,26 @@ Package the HRIS (React + Express + MySQL) as a Windows desktop application that
 - Decide whether installer preserves or wipes DB data on uninstall/upgrade.
 - Document recovery steps for service failure (NSSM restart, log location).
 
+## Client Mode (thin Electron client)
+
+When the admin desktop runs the full stack, a second desktop can run the same
+Electron build as a **client** that talks to the admin's backend over the
+hotspot/LAN instead of spawning its own:
+
+- **Auto-discovery (default):** the admin Electron app broadcasts its URL over
+  UDP (port 41234) on the local network every 2s. The client app listens for
+  up to 8s on startup and connects automatically — no IP or env var needed.
+  This handles the case where the admin's hotspot IP varies.
+- **Manual override:** set `HRIS_SERVER_URL=http://<admin-ip>:5000` (env var)
+  before launching the client Electron app to skip discovery and use that URL.
+- In client mode the Electron app skips backend spawn and the frontend uses
+  the resolved URL as its API base (see `frontend/src/api/apiBase.js` and
+  `desktop/preload.js`).
+- The admin's backend must serve the built frontend (`frontend/dist`) so the
+  client's API calls are same-origin-ish; alternatively the client uses its
+  bundled dist and points at the remote backend.
+- Google OAuth will not work reliably because the admin IP can vary per hotspot
+  session; use email/password login in client mode.
+
 ## Status
 Planning only. Packaging not started. Backup/recovery work pending before production packaging.
