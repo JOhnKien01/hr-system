@@ -71,6 +71,15 @@ router.get('/cloud/connect', async (req, res) => {
   return res.json({ url, redirectUri });
 });
 
+router.post('/cloud/disconnect', async (_req, res, next) => {
+  try {
+    await driveService.disconnect();
+    return res.json({ ok: true });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.get('/cloud/callback', async (req, res) => {
   const { code, state } = req.query;
   const expected = req.session?.driveOAuthState;

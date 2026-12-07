@@ -13,7 +13,7 @@ import { Helmet } from "react-helmet-async";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
 import EmptyState from "../components/ui/EmptyState";
 import { showCreate, showDelete, showError, showSuccess } from "../utils/toast";
-import { listBackups, createBackup, deleteBackup, getCloudStatus, connectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup } from "../api/backupApi";
+import { listBackups, createBackup, deleteBackup, getCloudStatus, connectCloud, disconnectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup } from "../api/backupApi";
 import "../styles/pages/BackupRecovery.css";
 
 function formatRelativeTime(timestamp) {
@@ -177,6 +177,17 @@ export default function BackupRecoveryPage() {
       window.location.href = url;
     } catch (err) {
       showError(err.message || "Could not connect to Google Drive.");
+    }
+  };
+
+  const handleDisconnectCloud = async () => {
+    try {
+      await disconnectCloud();
+      setCloudStatus({ configured: cloudStatus.configured, connected: false });
+      setCloudBackups([]);
+      showSuccess("Google Drive disconnected.");
+    } catch (err) {
+      showError(err.message || "Could not disconnect Google Drive.");
     }
   };
 
@@ -497,6 +508,11 @@ export default function BackupRecoveryPage() {
               {!cloudStatus.connected && (
                 <button type="button" className="settings-save-btn" onClick={handleConnectCloud} disabled={!cloudStatus.configured}>
                   Connect Google Drive
+                </button>
+              )}
+              {cloudStatus.connected && (
+                <button type="button" className="settings-save-btn" onClick={handleDisconnectCloud}>
+                  Disconnect Google Drive
                 </button>
               )}
             </div>
