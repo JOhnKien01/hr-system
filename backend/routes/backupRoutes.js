@@ -90,7 +90,8 @@ router.get('/cloud/callback', async (req, res) => {
     const redirectUri = getAllowedRedirectUri();
     await driveService.exchangeCode(String(code), redirectUri);
     delete req.session.driveOAuthState;
-    return res.redirect('/backup-recovery?drive=connected');
+    const frontendBase = String(process.env.APP_BASE_URL || 'http://localhost:5173').replace(/\/+$/, '');
+    return res.redirect(`${frontendBase}/settings/backup-recovery?drive=connected`);
   } catch (err) {
     return res.status(500).send(err.message || 'OAuth exchange failed.');
   }
