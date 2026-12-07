@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
-import Button from "../Button";
-import DatePicker from "../DatePicker";
+import Button from "../ui/Button";
+import DatePicker from "../ui/DatePicker";
 import { formatServiceDate, isManualHolder, manualHolderDisplayName, validateHolderForm } from "../../utils/positionHistory";
 
 import "../../styles/components/ConfirmDialog.css";

@@ -2,17 +2,17 @@ import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 
-import AddForm from "../components/Addform";
-import EmployeeTable from "../components/EmployeeTable";
-import EmployeeToolbar from "../components/EmployeeToolbar";
-import PageLoader from "../components/PageLoader";
-import SortDropdown from "../components/SortDropdown";
-import LoadStateMessage from "../components/LoadStateMessage";
-import { useRegisterRefresh } from "../contexts/RefreshContext";
-import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
-import ConfirmDialog from "../components/ConfirmDialog";
-import BulkActionBar from "../components/BulkActionBar";
-import EmptyStateLabel from "../components/EmptyStateLabel";
+import AddForm from "../components/plantilla/Addform";
+import EmployeeTable from "../components/employees/EmployeeTable";
+import EmployeeToolbar from "../components/employees/EmployeeToolbar";
+import PageLoader from "../components/ui/PageLoader";
+import SortDropdown from "../components/ui/SortDropdown";
+import LoadStateMessage from "../components/ui/LoadStateMessage";
+import { useRegisterRefresh } from "../context/RefreshContext";
+import ArchiveConfirmDialog from "../components/archive/ArchiveConfirmDialog";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import BulkActionBar from "../components/ui/BulkActionBar";
+import EmptyStateLabel from "../components/ui/EmptyStateLabel";
 import {
   getEmploymentStatusDisplay,
   isEmptyStateText,
@@ -39,8 +39,8 @@ import {
 
 import { trashEmployee, archiveEmployee } from "../api/recordStateApi";
 
-import ExportMenu from "../components/ExportMenu";
-import ExportPreviewModal from "../components/ExportPreviewModal";
+import ExportMenu from "../components/ui/ExportMenu";
+import ExportPreviewModal from "../components/ui/ExportPreviewModal";
 
 import {
   exportEmployeeListPDF,
@@ -150,6 +150,7 @@ export default function EmployeesPage() {
   const [status, setStatus] = useState(() => readList("status"));
   const [placeOfAssignment, setPlaceOfAssignment] = useState(() => readList("placeOfAssignment"));
   const [sex, setSex] = useState(() => readList("sex"));
+  const [civilStatus, setCivilStatus] = useState(() => readList("civilStatus"));
   const [suspension, setSuspension] = useState(() => readList("suspension"));
 
   const [serviceRecord, setServiceRecord] = useState(() => readList("serviceRecord"));
@@ -172,11 +173,12 @@ export default function EmployeesPage() {
       status,
       placeOfAssignment,
       sex,
+      civilStatus,
       suspension,
       serviceRecord,
       dateAdded: dateAdded.filter((value) => value !== "newest" && value !== "oldest"),
     }),
-    [operatingUnit, status, placeOfAssignment, sex, suspension, serviceRecord, dateAdded],
+    [operatingUnit, status, placeOfAssignment, sex, civilStatus, suspension, serviceRecord, dateAdded],
   );
 
   const [employees, setEmployees] = useState([]);
@@ -210,6 +212,7 @@ export default function EmployeesPage() {
     if (status.length) params.set("status", status.join(","));
     if (placeOfAssignment.length) params.set("placeOfAssignment", placeOfAssignment.join(","));
     if (sex.length) params.set("sex", sex.join(","));
+    if (civilStatus.length) params.set("civilStatus", civilStatus.join(","));
     if (suspension.length) params.set("suspension", suspension.join(","));
     if (serviceRecord.length) params.set("serviceRecord", serviceRecord.join(","));
     if (dateAdded.length) params.set("dateAdded", dateAdded.join(","));
@@ -222,7 +225,7 @@ export default function EmployeesPage() {
     } catch {
       /* ignore */
     }
-  }, [search, operatingUnit, status, placeOfAssignment, sex, suspension, serviceRecord, dateAdded, sortConfig, setSearchParams]);
+  }, [search, operatingUnit, status, placeOfAssignment, sex, civilStatus, suspension, serviceRecord, dateAdded, sortConfig, setSearchParams]);
 
   // Sort state as plain strings: the re-query effect below depends on the
   // collapsed key (not a fresh object identity every render), and the loader
@@ -366,6 +369,7 @@ export default function EmployeesPage() {
         activeFilters.status,
         activeFilters.placeOfAssignment,
         activeFilters.sex,
+        activeFilters.civilStatus,
         activeFilters.suspension,
         activeFilters.serviceRecord,
         activeFilters.dateAdded,
@@ -1548,6 +1552,8 @@ export default function EmployeesPage() {
               setPlaceOfAssignment={setPlaceOfAssignment}
               sex={sex}
               setSex={setSex}
+              civilStatus={civilStatus}
+              setCivilStatus={setCivilStatus}
               suspension={suspension}
               setSuspension={setSuspension}
               serviceRecord={serviceRecord}

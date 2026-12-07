@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { ExternalLink, History, UserRound, X } from "lucide-react";
 
-import LoadStateMessage from "../LoadStateMessage";
+import LoadStateMessage from "../ui/LoadStateMessage";
 import PositionHistoryTable from "./PositionHistoryTable";
 import { getPositionHistoryDetail } from "../../api/positionHistoryApi";
 import { mapHoldersForDisplay, mapPositionForDisplay } from "../../utils/positionHistoryAdapter";

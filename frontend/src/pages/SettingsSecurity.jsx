@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Lock, LockKeyhole, ShieldCheck, ShieldAlert } from "lucide-react";
 
-import ChangePasscodeModal from "../components/ChangePasscodeModal";
-import SaveButton from "../components/SaveButton";
-import AccountSecurity from "../components/AccountSecurity";
+import ChangePasscodeModal from "../components/auth/ChangePasscodeModal";
+import SaveButton from "../components/ui/SaveButton";
+import AccountSecurity from "../components/account/AccountSecurity";
 
 import { useSecurityPasscode } from "../context/SecurityPasscodeContext";
 

@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
-import { ComboField } from "../FormFields";
-import LoadStateMessage from "../LoadStateMessage";
+import { ComboField } from "../ui/FormFields";
+import LoadStateMessage from "../ui/LoadStateMessage";
 import { getPositionForEdit, updatePosition } from "../../api/positionHistoryApi";
 import {
   buildPositionEditPayload,

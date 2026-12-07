@@ -6,9 +6,9 @@ import test from "node:test";
 const read = (relPath) =>
   readFileSync(fileURLToPath(new URL(relPath, import.meta.url)), "utf8");
 
-const table = read("../src/components/ContractofServiceTable.jsx");
+const table = read("../src/components/contracts/ContractofServiceTable.jsx");
 const profile = read("../src/pages/ContractServiceProfile.jsx");
-const header = read("../src/components/ContractServiceProfileHeader.jsx");
+const header = read("../src/components/contracts/ContractServiceProfileHeader.jsx");
 
 test("COS table passes the originating section to the profile", () => {
   assert.match(table, /useLocation/);

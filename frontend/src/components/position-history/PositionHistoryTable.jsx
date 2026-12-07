@@ -1,6 +1,6 @@
 import { Eye, Trash2 } from "lucide-react";
 
-import EmptyState from "../EmptyState";
+import EmptyState from "../ui/EmptyState";
 import {
   formatServiceDate,
   holderInitials,

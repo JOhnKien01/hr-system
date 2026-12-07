@@ -9,7 +9,7 @@ const source = (relativePath) =>
   fs.readFileSync(path.resolve(testDirectory, relativePath), "utf8");
 
 const profileSource = source("../src/pages/ContractServiceProfile.jsx");
-const modalSource = source("../src/components/EditContractRecordModal.jsx");
+const modalSource = source("../src/components/contracts/EditContractRecordModal.jsx");
 const apiSource = source("../src/api/contractApi.js");
 
 test("COS/JO contract-record edit, save and delete ask for identity first", () => {

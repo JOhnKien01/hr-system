@@ -6,7 +6,7 @@ import "../styles/pages/login.css";
 import dotrLogo from "../assets/Dotr_logo.png";
 import { login, resendVerification, getMe, getGoogleAuthStatus, startGoogleAuth } from "../api/authApi";
 import { setActor } from "../api/historyApi";
-import AccountStatusNotice from "../components/AccountStatusNotice";
+import AccountStatusNotice from "../components/account/AccountStatusNotice";
 import { EMAIL_PATTERN, validateRecoveryEmail } from "../utils/recoveryEmail";
 import { TONE, registrationOutcome, resendOutcome } from "../utils/registrationStatus";
 import { showError } from "../utils/toast";

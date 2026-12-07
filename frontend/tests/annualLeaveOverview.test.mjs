@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const root = new URL("../src/", import.meta.url);
-const cards = readFileSync(new URL("components/LeaveSummaryCards.jsx", root), "utf8");
-const tab = readFileSync(new URL("components/LeaveRecordsTab.jsx", root), "utf8");
+const cards = readFileSync(new URL("components/leave/LeaveSummaryCards.jsx", root), "utf8");
+const tab = readFileSync(new URL("components/leave/LeaveRecordsTab.jsx", root), "utf8");
 const css = readFileSync(
   new URL("styles/components/LeaveRecords.css", root),
   "utf8"

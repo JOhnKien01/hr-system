@@ -3,7 +3,7 @@
 
 const normalizeItem = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
-export function filterPlantillaPositions(rows, { search = "", operatingUnit = "", salaryGrade = "" } = {}) {
+export function filterPlantillaPositions(rows, { search = "", operatingUnit = "", salaryGrade = "", positionLevel = "" } = {}) {
   const needle = String(search).trim().toLowerCase();
   const itemNeedle = normalizeItem(needle);
 
@@ -16,6 +16,7 @@ export function filterPlantillaPositions(rows, { search = "", operatingUnit = ""
 
     if (operatingUnit && row.operatingUnit !== operatingUnit) return false;
     if (salaryGrade && String(row.salaryGrade ?? "") !== String(salaryGrade)) return false;
+    if (positionLevel && String(row.levelName ?? "") !== String(positionLevel)) return false;
     return true;
   });
 }

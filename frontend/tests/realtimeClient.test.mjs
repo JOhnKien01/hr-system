@@ -132,7 +132,7 @@ test("the WebSocket URL follows the REST base without a second config system", (
 });
 
 test("the app uses one provider, targeted refreshes and the existing notification bus", () => {
-  const provider = read("contexts/RealtimeProvider.jsx");
+  const provider = read("context/RealtimeProvider.jsx");
   const layout = read("layout/mainlayout.jsx");
   const vite = fs.readFileSync(path.resolve(here, "../vite.config.js"), "utf8");
   assert.match(provider, /createRealtimeClient\(\{/);
@@ -151,7 +151,7 @@ test("refresh keys are registered in the affected modules only", () => {
     ["pages/ContractofService.jsx", '"contracts"'],
     ["pages/Dashboard.jsx", '"dashboard"'],
     ["pages/EmployeeProfile.jsx", '"employee-detail"'],
-    ["components/LeaveRecordsTab.jsx", '"leave"'],
+    ["components/leave/LeaveRecordsTab.jsx", '"leave"'],
     ["pages/Archive.jsx", '"archive"'],
     ["pages/TrashBin.jsx", '"trash"'],
   ];

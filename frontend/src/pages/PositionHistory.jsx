@@ -7,11 +7,11 @@ import {
   BriefcaseBusiness,
 } from "lucide-react";
 
-import EmptyState from "../components/EmptyState";
-import SearchBar from "../components/SearchBar";
-import FilterDropdown from "../components/FilterDropdown";
-import LoadStateMessage from "../components/LoadStateMessage";
-import PageLoader from "../components/PageLoader";
+import EmptyState from "../components/ui/EmptyState";
+import SearchBar from "../components/ui/SearchBar";
+import FilterDropdown from "../components/ui/FilterDropdown";
+import LoadStateMessage from "../components/ui/LoadStateMessage";
+import PageLoader from "../components/ui/PageLoader";
 /* Action column removed: rows open full history; details drawer/edit were unused here. */
 import { getPositionHistory } from "../api/positionHistoryApi";
 import { nextSortConfig } from "../utils/tableSort";

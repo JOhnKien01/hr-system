@@ -16,7 +16,7 @@ import dotrLogo from "../assets/Dotr_logo.png";
 import { logout } from "../api/authApi";
 import { useAccountDisplay } from "../context/account";
 import useNotifications from "../hooks/useNotifications";
-import NotificationItem from "../components/NotificationItem";
+import NotificationItem from "./notifications/NotificationItem";
 import useDropdown from "../hooks/useDropdown";
 import { getNotificationTarget } from "../utils/notificationCenter";
 

@@ -13,7 +13,7 @@ const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const read = (name) => fs.readFileSync(path.resolve(testDirectory, `../src/${name}`), "utf8");
 const api = read("api/securityPasscodeApi.js");
 const context = read("context/SecurityPasscodeContext.jsx");
-const screen = read("components/SecurityPasscodeScreen.jsx");
+const screen = read("components/auth/SecurityPasscodeScreen.jsx");
 const css = read("styles/components/SecurityPasscode.css");
 
 test("the client mirrors the five-attempt server policy", () => {

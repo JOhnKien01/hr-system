@@ -20,7 +20,7 @@ test("the promotions filter drops This Month and offers a data-driven year picke
   assert.doesNotMatch(dashboard, /label: "This Month"/);
   assert.doesNotMatch(dashboard, /label: "All Time"/);
   assert.match(dashboard, /This Year/);
-  assert.match(dashboard, /import FilterDropdown from "\.\.\/components\/FilterDropdown"/);
+  assert.match(dashboard, /import FilterDropdown from "..\/components\/ui\/FilterDropdown"/);
   assert.match(dashboard, /label="Select Year"/);
   assert.doesNotMatch(dashboard, /<select/);
   assert.match(dashboard, /getRecentPromotions\("all"\)/);

@@ -6,7 +6,7 @@ import test from "node:test";
 const read = (relPath) =>
   readFileSync(fileURLToPath(new URL(relPath, import.meta.url)), "utf8");
 
-const picker = read("../src/components/DatePicker.jsx");
+const picker = read("../src/components/ui/DatePicker.jsx");
 
 test("DatePicker has an opt-in icon swap prop", () => {
   assert.match(picker, /showClearIcon\s*=\s*false/);
@@ -26,9 +26,9 @@ test("the old side clear button is suppressed when the icon is swapped", () => {
 
 test("all three Date of Birth pickers opt into the clear icon", () => {
   for (const file of [
-    "../src/components/Addform.jsx",
-    "../src/components/ContractServiceAddForm.jsx",
-    "../src/components/PersonalInfoForm.jsx",
+    "../src/components/plantilla/Addform.jsx",
+    "../src/components/contracts/ContractServiceAddForm.jsx",
+    "../src/components/employees/PersonalInfoForm.jsx",
   ]) {
     assert.match(read(file), /\bshowClearIcon\b/, `${file} must opt in`);
   }

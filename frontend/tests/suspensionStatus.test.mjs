@@ -188,8 +188,8 @@ test("statuses map to service-record entries by the stored record id only", () =
 });
 
 test("the Suspension tab owns the status pill and the Service Record keeps the rows", () => {
-  const suspensionSource = source("../src/components/Suspension.jsx");
-  const tableSource = source("../src/components/ServiceRecordTable.jsx");
+  const suspensionSource = source("../src/components/employees/Suspension.jsx");
+  const tableSource = source("../src/components/service-records/ServiceRecordTable.jsx");
   const pageSource = source("../src/pages/ServiceRecord.jsx");
   const css = source("../src/styles/components/Suspension.css");
 

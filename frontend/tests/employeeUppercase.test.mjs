@@ -73,7 +73,7 @@ test("upperOptions uppercases labels but keeps stored values", () => {
 });
 
 test("Add forms uppercase free text and dropdown labels", () => {
-  for (const file of ["../src/components/Addform.jsx", "../src/components/ContractServiceAddForm.jsx"]) {
+  for (const file of ["../src/components/plantilla/Addform.jsx", "../src/components/contracts/ContractServiceAddForm.jsx"]) {
     const source = read(file);
     assert.match(source, /upperTextValue\(name,/, `${file} handleChange`);
     assert.match(source, /upperTextFields\(data\)/, `${file} draft restore`);
@@ -83,12 +83,12 @@ test("Add forms uppercase free text and dropdown labels", () => {
 });
 
 test("shared edit form and sex toggle render employee data uppercase", () => {
-  const personal = read("../src/components/PersonalInfoForm.jsx");
+  const personal = read("../src/components/employees/PersonalInfoForm.jsx");
   assert.match(personal, /upperTextValue\(field, value\)/);
   assert.match(personal, /upperTextValue\(field, event\.target\.value\)/);
   assert.match(personal, /options: upperOptions\(CIVIL_STATUS_OPTIONS\)/);
   assert.match(personal, /options: upperOptions\(CITIZENSHIP_OPTIONS\)/);
-  const sexRadio = read("../src/components/SexRadio.jsx");
+  const sexRadio = read("../src/components/ui/SexRadio.jsx");
   assert.match(sexRadio, />\s*MALE\s*</);
   assert.match(sexRadio, />\s*FEMALE\s*</);
   assert.match(sexRadio, /onSelect\(name, value === "Male" \? "" : "Male"\)/);

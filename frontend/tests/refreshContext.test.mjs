@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const source = readFileSync(
-  fileURLToPath(new URL("../src/contexts/RefreshContext.jsx", import.meta.url)),
+  fileURLToPath(new URL("../src/context/RefreshContext.jsx", import.meta.url)),
   "utf8",
 );
 
