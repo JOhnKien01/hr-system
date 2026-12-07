@@ -134,6 +134,15 @@ export function daysPresentError(value) {
 }
 
 // Table III's stated condition: the employee has no Vacation Leave credit left.
+export function isFullFebruaryRange(startDate, endDate) {
+  const start = isoDateParts(startDate);
+  const end = isoDateParts(endDate);
+  if (!start || !end) return false;
+  if (start.year !== end.year || start.month !== 2 || end.month !== 2) return false;
+  if (start.day !== 1) return false;
+  return end.day === 28 || end.day === 29;
+}
+
 export function vlHasNoCreditsLeft(vlBalanceBefore) {
   return Number(vlBalanceBefore ?? 0) <= 0;
 }
@@ -154,7 +163,16 @@ export function computeLeaveCredit({
     dpError || String(daysPresent ?? "").trim() === ""
       ? null
       : Number(daysPresent);
-  const credit = hasRange && days !== null ? tableIIICredit(days) : null;
+  const fullFebruary = hasRange && isFullFebruaryRange(startDate, endDate);
+  // A full February (1st through the 28th/29th) earns the standard monthly
+  // credit instead of the 28/29-day Table III value, so the month is not
+  // short-changed for having fewer calendar days.
+  const credit =
+    hasRange && days !== null
+      ? fullFebruary
+        ? STANDARD_MONTHLY_CREDIT
+        : tableIIICredit(days)
+      : null;
   const eligible = vlHasNoCreditsLeft(vlBalanceBefore);
   // Earned is the Table III reference credit for the covered days. The fixed
   // monthly credit is no longer used; leave absences reduce the balance via

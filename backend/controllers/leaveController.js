@@ -890,6 +890,8 @@ exports.createLeaveLedgerEntry = async (req, res) => {
         const credit = vlCreditFor({
           daysPresent: entry.daysPresent,
           vlBalanceBefore: available,
+          startDate: entry.periodStart,
+          endDate: entry.periodEnd,
         });
         if (credit) {
           assertTableIIICredit(entry, credit, entry.daysPresent);
@@ -1180,7 +1182,12 @@ exports.updateLeaveLedgerEntry = async (req, res) => {
       daysPresent !== null &&
       (rangeChanged || tableIIICreditValue === null)
     ) {
-      const credit = vlCreditFor({ daysPresent, vlBalanceBefore: available });
+      const credit = vlCreditFor({
+        daysPresent,
+        vlBalanceBefore: available,
+        startDate: periodStart,
+        endDate: periodEnd,
+      });
       if (credit) {
         assertTableIIICredit({ earned }, credit, daysPresent);
         tableIIICreditValue = credit.tableIIICredit;

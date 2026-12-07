@@ -94,9 +94,9 @@ const EMPLOYEE_PERSONAL_FIELDS = [
   "first_name",
   "middle_name",
   "suffix_name",
-  "maiden_last_name",
   "maiden_first_name",
   "maiden_middle_name",
+  "maiden_last_name",
   "sex",
   "date_of_birth",
   "birthplace",
@@ -1920,7 +1920,7 @@ const [promoting, setPromoting] = useState(false);
 
               {personalData.sex === "Female" && personalData.civil_status_code === "Married" && (
                 <EditableRow readOnly label="Maiden Name" hideActions active={false} saving={savingBox}>
-                  {[personalData.maiden_last_name, personalData.maiden_first_name, personalData.maiden_middle_name].filter(Boolean).join(" ") ? toUpperName([personalData.maiden_last_name, personalData.maiden_first_name, personalData.maiden_middle_name].filter(Boolean).join(" ")) : <NotSpecified />}
+                  {[personalData.maiden_first_name, personalData.maiden_middle_name, personalData.maiden_last_name].filter(Boolean).join(" ") ? toUpperName([personalData.maiden_first_name, personalData.maiden_middle_name, personalData.maiden_last_name].filter(Boolean).join(" ")) : <NotSpecified />}
                 </EditableRow>
               )}
 
