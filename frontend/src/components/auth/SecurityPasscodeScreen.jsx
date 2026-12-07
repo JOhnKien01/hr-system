@@ -604,7 +604,9 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
     } finally {
       setSigningOut(false);
     }
-    navigate("/");
+    // Use a hard navigation: while locked, react-router's useBlocker cancels
+    // in-app navigate(), so a soft navigate would never leave the lock screen.
+    window.location.assign("/");
   };
 
   const openRecovery = () => {
