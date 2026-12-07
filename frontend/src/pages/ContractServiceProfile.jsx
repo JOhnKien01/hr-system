@@ -68,9 +68,9 @@ const CONTRACT_PERSONAL_FIELDS = [
   "first_name",
   "middle_name",
   "suffix_name",
-  "maiden_last_name",
   "maiden_first_name",
   "maiden_middle_name",
+  "maiden_last_name",
   "sex",
   "date_of_birth",
   "birthplace",
@@ -1495,7 +1495,7 @@ export default function ContractServiceProfile() {
 
                   {employee.sex === "Female" && employee.civil_status === "Married" && (
                     <EditableRow readOnly label="Maiden Name">
-                      {[employee?.maiden_last_name, employee?.maiden_first_name, employee?.maiden_middle_name].filter(Boolean).join(" ") ? toUpperName([employee?.maiden_last_name, employee?.maiden_first_name, employee?.maiden_middle_name].filter(Boolean).join(" ")) : <NotSpecified />}
+                      {[employee?.maiden_first_name, employee?.maiden_middle_name, employee?.maiden_last_name].filter(Boolean).join(" ") ? toUpperName([employee?.maiden_first_name, employee?.maiden_middle_name, employee?.maiden_last_name].filter(Boolean).join(" ")) : <NotSpecified />}
                     </EditableRow>
                   )}
 
