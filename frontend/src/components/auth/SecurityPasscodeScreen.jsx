@@ -595,11 +595,18 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
     if (signingOut) return;
     setSigningOut(true);
     try {
-      await logout();
+      await Promise.race([
+        logout(),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
     } catch {
       /* backend down — the UI signs out regardless */
+    } finally {
+      setSigningOut(false);
     }
-    navigate("/");
+    // Use a hard navigation: while locked, react-router's useBlocker cancels
+    // in-app navigate(), so a soft navigate would never leave the lock screen.
+    window.location.assign("/");
   };
 
   const openRecovery = () => {
@@ -691,6 +698,7 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    if (signingOut) return;
     if (!value) {
       setError("Enter your application lock passcode.");
       return;
@@ -699,6 +707,7 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
   };
 
   const handlePinComplete = (code) => {
+    if (signingOut) return;
     if (passcodeType === "pin") submitCode(code);
   };
 
@@ -750,7 +759,7 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
                     }}
                     onComplete={handlePinComplete}
                     inputRef={inputRef}
-                    disabled={checking || locked}
+                    disabled={checking || locked || signingOut}
                     autoFocus
                   />
                 ) : (
@@ -765,14 +774,19 @@ function UnlockScreen({ unlock, lockoutUntil, remainingAttempts, refreshLockout,
                     visible={visible}
                     onToggleVisible={() => setVisible((current) => !current)}
                     autoComplete="current-password"
-                    disabled={checking || locked}
+                    disabled={checking || locked || signingOut}
                     inputRef={inputRef}
                     autoFocus
                   />
                 )}
 
-                <button type="submit" className="security-passcode-primary" disabled={checking || !value || locked}>
-                  {checking ? (
+                <button type="submit" className="security-passcode-primary" disabled={checking || !value || locked || signingOut}>
+                  {signingOut ? (
+                    <>
+                      <Loader size={16} className="security-passcode-spin" aria-hidden="true" />
+                      Signing out...
+                    </>
+                  ) : checking ? (
                     <>
                       <Loader size={16} className="security-passcode-spin" aria-hidden="true" />
                       Unlocking...

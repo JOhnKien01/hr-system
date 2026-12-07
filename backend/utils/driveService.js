@@ -4,6 +4,7 @@ const path = require('node:path');
 const { OAuth2Client } = require('google-auth-library');
 
 const TOKEN_FILE = path.join(__dirname, '..', 'storage', 'drive-token.json');
+const DISCONNECT_FLAG = path.join(__dirname, '..', 'storage', 'drive-disconnected.flag');
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
 const SCOPES = ['https://www.googleapis.com/auth/drive.file'];
@@ -21,6 +22,9 @@ function isConfigured() {
 }
 
 function loadRefreshToken() {
+  // A disconnect marker overrides even an env-provided token so the user can
+  // switch accounts without editing env files.
+  try { if (fs.existsSync(DISCONNECT_FLAG)) return null; } catch {}
   const fromEnv = String(process.env.GOOGLE_DRIVE_REFRESH_TOKEN || '').trim();
   if (fromEnv) return fromEnv;
   try {
@@ -55,6 +59,8 @@ function buildAuthUrl(redirectUri, state) {
 async function exchangeCode(code, redirectUri) {
   const client = getOAuthClient(redirectUri);
   const { tokens } = await client.getToken(code);
+  // Clear any prior disconnect marker so the new account takes effect.
+  try { if (fs.existsSync(DISCONNECT_FLAG)) fs.unlinkSync(DISCONNECT_FLAG); } catch {}
   if (tokens.refresh_token) saveRefreshToken(tokens.refresh_token);
   return tokens;
 }
@@ -151,6 +157,25 @@ async function downloadCloudBackup(fileId) {
   return Buffer.from(arrayBuffer);
 }
 
+async function disconnect() {
+  const token = loadRefreshToken();
+  // Best-effort revoke with Google so the grant is invalidated server-side.
+  if (token) {
+    try {
+      const { clientId, clientSecret } = getGoogleConfig();
+      const client = new OAuth2Client(clientId, clientSecret);
+      client.setCredentials({ refresh_token: token });
+      await client.revokeToken(token);
+    } catch {
+      /* ignore revoke failures; local disconnect still proceeds */
+    }
+  }
+  try { if (fs.existsSync(TOKEN_FILE)) fs.unlinkSync(TOKEN_FILE); } catch {}
+  fs.mkdirSync(path.dirname(DISCONNECT_FLAG), { recursive: true });
+  fs.writeFileSync(DISCONNECT_FLAG, new Date().toISOString());
+  return true;
+}
+
 function isConnected() {
   return Boolean(loadRefreshToken());
 }
@@ -158,6 +183,7 @@ function isConnected() {
 module.exports = {
   isConfigured,
   isConnected,
+  disconnect,
   loadRefreshToken,
   saveRefreshToken,
   buildAuthUrl,
