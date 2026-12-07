@@ -37,7 +37,7 @@ import EmptyStateLabel from "../components/EmptyStateLabel";
 import NotFound from "../pages/NotFound";
 import LoadStateMessage from "../components/LoadStateMessage";
 import PageLoader from "../components/PageLoader";
-import { useRegisterRefresh } from "../contexts/RefreshContext";
+import { useRegisterRefresh } from "../context/RefreshContext";
 import { getAppointmentSummary, getEmploymentStatusDisplay } from "../utils/serviceRecord";
 import { formatDisplayDate } from "../utils/date";
 import { formatTinDisplay, formatTinInput, normalizeTin, TIN_MAX_DIGITS } from "../utils/tin";

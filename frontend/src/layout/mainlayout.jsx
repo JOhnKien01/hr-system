@@ -6,7 +6,7 @@ import Sidebar from "../components/Sidebar";
 import SecurityPasscodeGate from "../components/SecurityPasscodeGate";
 import { AccountProvider } from "../context/AccountContext";
 import { SecurityPasscodeProvider } from "../context/SecurityPasscodeContext";
-import { RealtimeProvider } from "../contexts/RealtimeProvider";
+import { RealtimeProvider } from "../context/RealtimeProvider";
 
 import "../styles/layout/mainlayout.css";
 

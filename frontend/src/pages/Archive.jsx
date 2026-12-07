@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import usePermission from "../hooks/usePermission";
 import { useLocation } from "react-router-dom";
-import { useRegisterRefresh } from "../contexts/RefreshContext";
+import { useRegisterRefresh } from "../context/RefreshContext";
 import { Helmet } from "react-helmet-async";
 import { Briefcase, Building2, RotateCcw, Trash2 } from "lucide-react";
 

@@ -11,7 +11,7 @@ import LoadStateMessage from "../LoadStateMessage";
 import EmptyState from "../EmptyState";
 import { getOrganizationalUnitsOverview } from "../../api/employeeApi";
 import { summarizePlantillaItems } from "../../utils/organizationalUnits";
-import { useRegisterRefresh } from "../../contexts/RefreshContext";
+import { useRegisterRefresh } from "../../context/RefreshContext";
 
 import "../../styles/components/OrganizationalUnitDashboard.css";
 

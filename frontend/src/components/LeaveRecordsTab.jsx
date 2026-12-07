@@ -17,7 +17,7 @@ import LoadStateMessage from "./LoadStateMessage";
 import PageLoader from "./PageLoader";
 import { showError, showSuccess } from "../utils/toast";
 import { projectLedger, ledgerStartBalances } from "../utils/leaveLedgerCalc";
-import { useRegisterRefresh } from "../contexts/RefreshContext";
+import { useRegisterRefresh } from "../context/RefreshContext";
 import "../styles/components/LeaveRecords.css";
 
 export default function LeaveRecordsTab({

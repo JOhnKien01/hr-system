@@ -8,7 +8,7 @@ import EmployeeToolbar from "../components/EmployeeToolbar";
 import PageLoader from "../components/PageLoader";
 import SortDropdown from "../components/SortDropdown";
 import LoadStateMessage from "../components/LoadStateMessage";
-import { useRegisterRefresh } from "../contexts/RefreshContext";
+import { useRegisterRefresh } from "../context/RefreshContext";
 import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
 import ConfirmDialog from "../components/ConfirmDialog";
 import BulkActionBar from "../components/BulkActionBar";

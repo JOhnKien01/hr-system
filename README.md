@@ -47,8 +47,7 @@ hr-system-1/
 │   ├── src/pages/           30 page components
 │   ├── src/components/      102 JSX components (incl. organizational-unit/ and position-history/)
 │   ├── src/api/             15 API/realtime modules over apiFetch
-│   ├── src/context/         Account, Theme, SecurityPasscode contexts
-│   ├── src/contexts/        Refresh and Realtime providers
+│   ├── src/context/         Account, Theme, SecurityPasscode, Refresh and Realtime providers
 │   ├── src/utils/           62 shared utilities (validation, dates, exports, doc generation)
 │   ├── src/hooks/           9 shared hooks (incl. useDraft, useConfirmCountdown, usePhilippineToday)
 │   ├── src/styles/          Plain CSS per component/page
