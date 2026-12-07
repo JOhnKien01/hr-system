@@ -3,8 +3,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { OAuth2Client } = require('google-auth-library');
 
-const TOKEN_FILE = path.join(__dirname, '..', 'storage', 'drive-token.json');
-const DISCONNECT_FLAG = path.join(__dirname, '..', 'storage', 'drive-disconnected.flag');
+// Runtime state is dot-named so nodemon's default watcher (which ignores
+// dotfiles) never restarts the API while the OAuth callback is in flight.
+const TOKEN_FILE = path.join(__dirname, '..', 'storage', '.drive-token.json');
+const LEGACY_TOKEN_FILE = path.join(__dirname, '..', 'storage', 'drive-token.json');
+const DISCONNECT_FLAG = path.join(__dirname, '..', 'storage', '.drive-disconnected.flag');
+const LEGACY_DISCONNECT_FLAG = path.join(__dirname, '..', 'storage', 'drive-disconnected.flag');
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
 const SCOPES = ['https://www.googleapis.com/auth/drive.file'];
@@ -24,21 +28,28 @@ function isConfigured() {
 function loadRefreshToken() {
   // A disconnect marker overrides even an env-provided token so the user can
   // switch accounts without editing env files.
-  try { if (fs.existsSync(DISCONNECT_FLAG)) return null; } catch {}
+  try {
+    if (fs.existsSync(DISCONNECT_FLAG) || fs.existsSync(LEGACY_DISCONNECT_FLAG)) return null;
+  } catch {}
   const fromEnv = String(process.env.GOOGLE_DRIVE_REFRESH_TOKEN || '').trim();
   if (fromEnv) return fromEnv;
-  try {
-    const raw = fs.readFileSync(TOKEN_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    return typeof parsed.refreshToken === 'string' ? parsed.refreshToken : null;
-  } catch {
-    return null;
+  // New dot-named file first, then the pre-2026-12 name so a live connection
+  // survives the move.
+  for (const file of [TOKEN_FILE, LEGACY_TOKEN_FILE]) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (typeof parsed.refreshToken === 'string') return parsed.refreshToken;
+    } catch {
+      /* not there / not valid — try the next candidate */
+    }
   }
+  return null;
 }
 
 function saveRefreshToken(refreshToken) {
   fs.mkdirSync(path.dirname(TOKEN_FILE), { recursive: true });
   fs.writeFileSync(TOKEN_FILE, JSON.stringify({ refreshToken, savedAt: new Date().toISOString() }, null, 2));
+  try { if (fs.existsSync(LEGACY_TOKEN_FILE)) fs.unlinkSync(LEGACY_TOKEN_FILE); } catch {}
 }
 
 function getOAuthClient(redirectUri) {
@@ -60,7 +71,11 @@ async function exchangeCode(code, redirectUri) {
   const client = getOAuthClient(redirectUri);
   const { tokens } = await client.getToken(code);
   // Clear any prior disconnect marker so the new account takes effect.
-  try { if (fs.existsSync(DISCONNECT_FLAG)) fs.unlinkSync(DISCONNECT_FLAG); } catch {}
+  try {
+    for (const flag of [DISCONNECT_FLAG, LEGACY_DISCONNECT_FLAG]) {
+      if (fs.existsSync(flag)) fs.unlinkSync(flag);
+    }
+  } catch {}
   if (tokens.refresh_token) saveRefreshToken(tokens.refresh_token);
   return tokens;
 }
@@ -170,7 +185,11 @@ async function disconnect() {
       /* ignore revoke failures; local disconnect still proceeds */
     }
   }
-  try { if (fs.existsSync(TOKEN_FILE)) fs.unlinkSync(TOKEN_FILE); } catch {}
+  try {
+    for (const file of [TOKEN_FILE, LEGACY_TOKEN_FILE]) {
+      if (fs.existsSync(file)) fs.unlinkSync(file);
+    }
+  } catch {}
   fs.mkdirSync(path.dirname(DISCONNECT_FLAG), { recursive: true });
   fs.writeFileSync(DISCONNECT_FLAG, new Date().toISOString());
   return true;
