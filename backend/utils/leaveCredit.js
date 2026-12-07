@@ -112,14 +112,27 @@ function daysPresentProblem(value) {
 // included). The fixed monthly credit is no longer used: the covered period's
 // days drive the credit, and leave absences reduce the balance through the
 // absence_with_pay column instead of being deducted twice.
-function vlCreditFor({ daysPresent, vlBalanceBefore }) {
+function isFullFebruaryRange(startDate, endDate) {
+  if (!isRealIsoDate(startDate) || !isRealIsoDate(endDate)) return false;
+  const [sy, sm, sd] = String(startDate).split('-').map(Number);
+  const [ey, em, ed] = String(endDate).split('-').map(Number);
+  if (sy !== ey || sm !== 2 || em !== 2) return false;
+  if (sd !== 1) return false;
+  return ed === 28 || ed === 29;
+}
+
+function vlCreditFor({ daysPresent, vlBalanceBefore, startDate, endDate }) {
   if (daysPresent === null || daysPresent === undefined) return null;
   const credit = tableIIICredit(daysPresent);
-  if (credit === null) return null;
+  if (credit === null && !isFullFebruaryRange(startDate, endDate)) return null;
+  const earned = isFullFebruaryRange(startDate, endDate)
+    ? MONTHLY_ACCRUAL
+    : credit;
+  if (earned === null) return null;
   return {
     eligible: true,
-    tableIIICredit: credit,
-    expectedEarned: credit,
+    tableIIICredit: earned,
+    expectedEarned: earned,
   };
 }
 
