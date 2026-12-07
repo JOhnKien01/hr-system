@@ -82,7 +82,15 @@ export async function logout() {
   // of one user can ever be proposed to the next one.
   try {
     const actorEmail = getActorEmail();
-    if (actorEmail) await purgeUserDrafts(actorEmail);
+    if (actorEmail) {
+      // Drafts are convenience-only; a purge that hangs (e.g. a stuck
+      // IndexedDB) must never block sign-out. Bound it so logout always
+      // completes within a few seconds.
+      await Promise.race([
+        purgeUserDrafts(actorEmail),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ]);
+    }
   } catch {
     /* drafts are convenience-only; a purge failure can never block logout */
   }
