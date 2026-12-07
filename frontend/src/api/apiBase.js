@@ -4,8 +4,14 @@
 // unset, requests go to the same-origin `/api` path served by Vite's proxy —
 // the documented default. Modules are also imported by the test runner
 // outside Vite, where `import.meta.env` is undefined, hence optional chaining.
+const desktopServerUrl =
+  typeof window !== "undefined" && window.desktopAPI?.serverUrl
+    ? String(window.desktopAPI.serverUrl).trim().replace(/\/+$/, "")
+    : "";
 const API_URL =
-  (import.meta.env?.VITE_API_URL || "").trim().replace(/\/+$/, "") || "/api";
+  desktopServerUrl ||
+  (import.meta.env?.VITE_API_URL || "").trim().replace(/\/+$/, "") ||
+  "/api";
 
 export default API_URL;
 

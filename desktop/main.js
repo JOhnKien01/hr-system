@@ -3,6 +3,8 @@ const { spawn, execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
+const os = require('node:os');
+const dgram = require('node:dgram');
 const { pathToFileURL } = require('node:url');
 
 // Windows/Electron can render a white cursor (losing its dark outline) over
@@ -18,6 +20,32 @@ if (!gotSingleInstanceLock) {
 }
 
 const isDev = !app.isPackaged;
+
+// Client mode: when HRIS_SERVER_URL is set, this Electron instance does NOT
+// spawn a backend. Instead it acts as a thin client that connects to a remote
+// HRIS server (e.g. the admin desktop over a hotspot). Set via env var or a
+// launcher .bat:  set HRIS_SERVER_URL=http://192.168.43.100:5000
+const CLIENT_SERVER_URL = String(process.env.HRIS_SERVER_URL || '').trim().replace(/\/+$/, '');
+const isClientMode = Boolean(CLIENT_SERVER_URL);
+// Resolved server URL in client mode (env var or auto-discovered). Exposed to
+// the renderer via the sync IPC 'hris:getServerUrl'.
+let resolvedServerUrl = CLIENT_SERVER_URL || null;
+
+// UDP auto-discovery so a client Electron app can find the admin server on the
+// hotspot/LAN without a hardcoded IP. Admin broadcasts its URL; clients listen.
+const DISCOVERY_PORT = 41234;
+const DISCOVERY_INTERVAL_MS = 2000;
+const DISCOVERY_TIMEOUT_MS = 8000;
+
+function getLocalIPv4() {
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) return net.address;
+    }
+  }
+  return null;
+}
 
 const MIN_WINDOW_WIDTH = 1024;
 const MIN_WINDOW_HEIGHT = 700;
@@ -104,6 +132,7 @@ function requestAppShutdown() {
   if (isShuttingDown) return;
   isShuttingDown = true;
   startupCancelled = true;
+  stopDiscoveryBroadcast();
   try { app.quit(); } catch {}
 }
 
@@ -614,6 +643,60 @@ async function transitionToMainWindow() {
   setTimeout(() => closeSplashWindow(), SPLASH_FADE_MS);
 }
 
+// --- Server discovery (admin side): broadcast our URL so clients can find us.
+let discoverySocket = null;
+let discoveryTimer = null;
+function startDiscoveryBroadcast(serverUrl) {
+  stopDiscoveryBroadcast();
+  const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+  sock.on('error', () => {});
+  sock.bind(() => {
+    try { sock.setBroadcast(true); } catch {}
+    discoveryTimer = setInterval(() => {
+      const buf = Buffer.from(JSON.stringify({ type: 'hris-server', url: serverUrl }));
+      try { sock.send(buf, 0, buf.length, DISCOVERY_PORT, '255.255.255.255'); } catch {}
+    }, DISCOVERY_INTERVAL_MS);
+  });
+  discoverySocket = sock;
+}
+function stopDiscoveryBroadcast() {
+  if (discoveryTimer) { clearInterval(discoveryTimer); discoveryTimer = null; }
+  if (discoverySocket) { try { discoverySocket.close(); } catch {} discoverySocket = null; }
+}
+
+// --- Client discovery: listen for an admin broadcast and return its URL.
+function discoverServer(timeoutMs) {
+  return new Promise((resolve) => {
+    const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+    let done = false;
+    const finish = (url) => {
+      if (done) return;
+      done = true;
+      try { sock.close(); } catch {}
+      resolve(url);
+    };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    sock.on('error', () => {});
+    sock.on('message', (msg) => {
+      try {
+        const data = JSON.parse(msg.toString());
+        if (data && data.type === 'hris-server' && typeof data.url === 'string' && /^https?:\/\//i.test(data.url)) {
+          clearTimeout(timer);
+          finish(String(data.url).trim().replace(/\/+$/, ''));
+        }
+      } catch {}
+    });
+    sock.bind(DISCOVERY_PORT, () => {
+      try { sock.setBroadcast(true); } catch {}
+    });
+  });
+}
+
+// Sync IPC so the renderer can read the resolved server URL at module load time.
+ipcMain.on('hris:getServerUrl', (event) => {
+  event.returnValue = resolvedServerUrl;
+});
+
 async function runStartupSequence() {
   if (startupInProgress || isShuttingDown) return;
   startupInProgress = true;
@@ -622,15 +705,38 @@ async function runStartupSequence() {
     createSplashWindow();
     sendSplashStatus({ message: 'Initializing application…' });
 
-    const backend = await ensureBackendStartedOrReady((p) => sendSplashStatus(p));
-    if (shouldAbortStartup()) {
-      if (backendStartedByApp) await stopBackendProcess();
-      return;
-    }
-    if (!backend.ok) {
-      sendSplashStatus({ message: backend.reason || 'Startup failed.', error: true });
-      if (backendStartedByApp) await stopBackendProcess();
-      return;
+    if (isClientMode) {
+      if (!resolvedServerUrl) {
+        sendSplashStatus({ message: 'Searching for HRIS server on the network…' });
+        const found = await discoverServer(DISCOVERY_TIMEOUT_MS);
+        if (shouldAbortStartup()) return;
+        if (found) {
+          resolvedServerUrl = found;
+          sendSplashStatus({ message: `Found server at ${found}` });
+        } else {
+          sendSplashStatus({ message: 'No HRIS server found on the network. Set HRIS_SERVER_URL and retry.', error: true });
+          return;
+        }
+      } else {
+        sendSplashStatus({ message: `Connecting to ${resolvedServerUrl}…` });
+      }
+    } else {
+      // Admin/server mode: broadcast our URL so clients can auto-discover us.
+      const localIp = getLocalIPv4();
+      if (localIp) {
+        const serverUrl = `http://${localIp}:${BACKEND_PORT}`;
+        startDiscoveryBroadcast(serverUrl);
+      }
+      const backend = await ensureBackendStartedOrReady((p) => sendSplashStatus(p));
+      if (shouldAbortStartup()) {
+        if (backendStartedByApp) await stopBackendProcess();
+        return;
+      }
+      if (!backend.ok) {
+        sendSplashStatus({ message: backend.reason || 'Startup failed.', error: true });
+        if (backendStartedByApp) await stopBackendProcess();
+        return;
+      }
     }
 
     const frontend = await loadFrontendIntoMain((p) => sendSplashStatus(p));
