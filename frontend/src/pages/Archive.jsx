@@ -112,8 +112,8 @@ export default function ArchivePage() {
 
   // Batch restore selection state (employee tab only)
   const [selectedIds, setSelectedIds] = useState(new Set());
-  const canRestoreArchive = usePermission("system", "archiveRestore");
-  const canTrashArchive = usePermission("system", "trashPurge");
+  const canRestoreArchive = usePermission("employees", "restore");
+  const canTrashArchive = usePermission("employees", "delete");
   const [selectedContractIds, setSelectedContractIds] = useState(new Set());
   const [batchRestoring, setBatchRestoring] = useState(false);
   // Bulk restore asks for confirmation before touching any record.
