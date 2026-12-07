@@ -77,15 +77,17 @@ export async function login({ email, password, rememberMe = false }) {
 }
 
 export async function logout() {
-  // Purge that account's local drafts BEFORE the actor is cleared so a
-  // sign-out also wipes what this user had typed on this device — no draft
-  // of one user can ever be proposed to the next one.
+  // Capture the actor's email up front so drafts can still be purged after
+  // the actor is cleared (purge keys off the email, not the live actor).
+  const actorEmail = getActorEmail();
+  // Clear the actor IMMEDIATELY so the UI/routes reflect a signed-out state
+  // even if the network or IndexedDB cleanup below hangs.
+  setActor(null);
+  // Purge that account's local drafts so a sign-out also wipes what this
+  // user had typed on this device — no draft of one user can ever be
+  // proposed to the next one.
   try {
-    const actorEmail = getActorEmail();
     if (actorEmail) {
-      // Drafts are convenience-only; a purge that hangs (e.g. a stuck
-      // IndexedDB) must never block sign-out. Bound it so logout always
-      // completes within a few seconds.
       await Promise.race([
         purgeUserDrafts(actorEmail),
         new Promise((resolve) => setTimeout(resolve, 3000)),
@@ -97,9 +99,8 @@ export async function logout() {
   try {
     await fetchWithTimeout(LOGOUT_URL, { method: "POST", credentials: "include" });
   } catch {
-    /* backend down — still drop the local actor so the UI signs out */
+    /* backend down — the local actor is already cleared */
   }
-  setActor(null);
   // The server session is gone; a cached /me answer must never outlive it.
   meCache = { user: null, at: 0 };
   // Drop the temporarily cached list/search filters too, so the next sign-in
