@@ -103,7 +103,7 @@ const handleProfileClick = (event) => {
       return;
     }
 
-    onDelete(row);
+    onDelete?.(row);
 
   };
 
