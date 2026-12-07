@@ -40,6 +40,7 @@ export default defineConfig(({ mode }) => {
     //      session cookie is same-origin — no cross-port cookiePolicy quirks.
     server: {
       host: true,
+      allowedHosts: true,
       strictPort: true, // fail loudly if 5173 is taken instead of drifting to 5174 (the LAN URLs people bookmark would break)
       fs: {
         // Never expose env files or other secrets through the dev server,

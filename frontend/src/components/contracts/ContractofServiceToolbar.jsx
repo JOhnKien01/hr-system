@@ -14,6 +14,9 @@ export default function ContractofServiceToolbar({
   setStatus,
   sex,
   setSex,
+  civilStatus,
+  setCivilStatus,
+  civilStatusOptions = [],
   expiration,
   setExpiration,
   statusOptions = [],
@@ -88,6 +91,7 @@ export default function ContractofServiceToolbar({
   const activeFilters = [
     search && { key: "search", label: search, clear: () => setSearch("") },
     sex && { key: "sex", label: sex, clear: () => setSex("") },
+    civilStatus && { key: "civilStatus", label: civilStatus, clear: () => setCivilStatus("") },
     status && { key: "status", label: status, clear: () => setStatus("") },
     expiration && {
       key: "expiration",
@@ -114,6 +118,7 @@ export default function ContractofServiceToolbar({
   const resetFilters = () => {
     setSearch("");
     setSex("");
+    setCivilStatus("");
     setStatus("");
     setExpiration("");
     setDateAdded([]);
@@ -147,6 +152,15 @@ export default function ContractofServiceToolbar({
             value={sex}
             onChange={setSex}
             options={sexChoices.map((s) => ({ value: s, label: s }))}
+          />
+        </div>
+
+        <div className="contract-service-filter contract-service-civil-status-filter">
+          <FilterDropdown
+            label="Civil Status"
+            value={civilStatus}
+            onChange={setCivilStatus}
+            options={civilStatusOptions.map((s) => ({ value: s, label: s }))}
           />
         </div>
 
@@ -230,6 +244,22 @@ export default function ContractofServiceToolbar({
                       type="checkbox"
                       checked={sex === opt}
                       onChange={(e) => setSex(e.target.checked ? opt : "")}
+                    />
+                    <span>{opt}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="employees-advanced-group">
+              <div className="employees-advanced-group-title">Civil Status</div>
+              <div className="employees-advanced-options">
+                {civilStatusOptions.map((opt) => (
+                  <label key={opt} className="employees-advanced-option">
+                    <input
+                      type="checkbox"
+                      checked={civilStatus === opt}
+                      onChange={(e) => setCivilStatus(e.target.checked ? opt : "")}
                     />
                     <span>{opt}</span>
                   </label>

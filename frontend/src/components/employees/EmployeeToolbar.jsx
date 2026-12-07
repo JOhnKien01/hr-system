@@ -23,6 +23,7 @@ const FILTER_GROUPS = [
     title: "Personal",
     items: [
       { key: "sex", label: "Sex", supported: true },
+      { key: "civilStatus", label: "Civil Status", supported: true },
     ],
   },
   {
@@ -34,13 +35,14 @@ const FILTER_GROUPS = [
   },
 ];
 
-const SUPPORTED_KEYS = ["operatingUnit", "placeOfAssignment", "status", "sex", "suspension", "serviceRecord"];
+const SUPPORTED_KEYS = ["operatingUnit", "placeOfAssignment", "status", "sex", "civilStatus", "suspension", "serviceRecord"];
 
 const EMPTY_DRAFT = {
   operatingUnit: [],
   placeOfAssignment: [],
   status: [],
   sex: [],
+  civilStatus: [],
   suspension: [],
   serviceRecord: [],
 };
@@ -65,6 +67,8 @@ export default function EmployeeToolbar({
   setPlaceOfAssignment,
   sex,
   setSex,
+  civilStatus,
+  setCivilStatus,
   suspension,
   setSuspension,
   serviceRecord,
@@ -79,6 +83,7 @@ export default function EmployeeToolbar({
   const statusArr = toArray(status);
   const placeArr = toArray(placeOfAssignment);
   const sexArr = toArray(sex);
+  const civilStatusArr = toArray(civilStatus);
   const suspArr = toArray(suspension);
   const srArr = toArray(serviceRecord);
 
@@ -107,6 +112,11 @@ export default function EmployeeToolbar({
       key: `sex:${v}`,
       label: `Sex: ${v}`,
       clear: () => setSex((prev) => (Array.isArray(prev) ? prev : (prev ? [prev] : [])).filter((x) => x !== v)),
+    })),
+    ...civilStatusArr.map((v) => ({
+      key: `civilStatus:${v}`,
+      label: `Civil Status: ${v}`,
+      clear: () => setCivilStatus((prev) => (Array.isArray(prev) ? prev : (prev ? [prev] : [])).filter((x) => x !== v)),
     })),
     ...statusArr.map((v) => ({
       key: `status:${v}`,
@@ -139,6 +149,7 @@ export default function EmployeeToolbar({
     setStatus([]);
     setPlaceOfAssignment([]);
     setSex([]);
+    setCivilStatus([]);
     setSuspension([]);
     setServiceRecord([]);
     setDateAdded([]);
@@ -150,6 +161,7 @@ export default function EmployeeToolbar({
     if (placeArr.length) nextEnabled.add("placeOfAssignment");
     if (statusArr.length) nextEnabled.add("status");
     if (sexArr.length) nextEnabled.add("sex");
+    if (civilStatusArr.length) nextEnabled.add("civilStatus");
     if (suspArr.length) nextEnabled.add("suspension");
     if (srArr.length) nextEnabled.add("serviceRecord");
     setEnabledFilters(nextEnabled);
@@ -158,6 +170,7 @@ export default function EmployeeToolbar({
       placeOfAssignment: [...placeArr],
       status: [...statusArr],
       sex: [...sexArr],
+      civilStatus: [...civilStatusArr],
       suspension: [...suspArr],
       serviceRecord: [...srArr],
     });
@@ -174,6 +187,7 @@ export default function EmployeeToolbar({
     setPlaceOfAssignment(enabledFilters.has("placeOfAssignment") ? [...draft.placeOfAssignment] : []);
     setStatus(enabledFilters.has("status") ? [...draft.status] : []);
     setSex(enabledFilters.has("sex") ? [...draft.sex] : []);
+    setCivilStatus(enabledFilters.has("civilStatus") ? [...draft.civilStatus] : []);
     setSuspension(enabledFilters.has("suspension") ? [...draft.suspension] : []);
     setServiceRecord(enabledFilters.has("serviceRecord") ? [...draft.serviceRecord] : []);
     setAdvancedOpen(false);
@@ -289,6 +303,7 @@ export default function EmployeeToolbar({
     setPlaceOfAssignment(enabledFilters.has("placeOfAssignment") ? [...draft.placeOfAssignment] : []);
     setStatus(enabledFilters.has("status") ? [...draft.status] : []);
     setSex(enabledFilters.has("sex") ? [...draft.sex] : []);
+    setCivilStatus(enabledFilters.has("civilStatus") ? [...draft.civilStatus] : []);
     setSuspension(enabledFilters.has("suspension") ? [...draft.suspension] : []);
     setServiceRecord(enabledFilters.has("serviceRecord") ? [...draft.serviceRecord] : []);
   }, [advancedOpen, enabledFilters, draft]);
@@ -345,6 +360,18 @@ export default function EmployeeToolbar({
           options={[
             { value: "Male", label: "Male" },
             { value: "Female", label: "Female" },
+          ]}
+        />
+        <FilterDropdown
+          label="Civil Status"
+          value={singleValue(civilStatus)}
+          onChange={(v) => setCivilStatus(v ? [v] : [])}
+          options={[
+            { value: "Single", label: "Single" },
+            { value: "Married", label: "Married" },
+            { value: "Widowed", label: "Widowed" },
+            { value: "Separated", label: "Separated" },
+            { value: "Divorced", label: "Divorced" },
           ]}
         />
         <FilterDropdown
@@ -503,7 +530,7 @@ export default function EmployeeToolbar({
                               <span>{opt}</span>
                             </label>
                           ))}
-                          {item.key === "sex" && ["Male", "Female"].map((opt) => (
+                                                     {item.key === "sex" && ["Male", "Female"].map((opt) => (
                             <label key={opt} className="employees-advanced-option">
                               <input
                                 type="checkbox"
@@ -513,6 +540,17 @@ export default function EmployeeToolbar({
                               <span>{opt}</span>
                             </label>
                           ))}
+                          {item.key === "civilStatus" && ["Single", "Married", "Widowed", "Separated", "Divorced"].map((opt) => (
+                            <label key={opt} className="employees-advanced-option">
+                              <input
+                                type="checkbox"
+                                checked={draft.civilStatus.includes(opt)}
+                                onChange={(e) => toggleValue("civilStatus", opt, e.target.checked)}
+                              />
+                              <span>{opt}</span>
+                            </label>
+                          ))}
+
                           {item.key === "suspension" && [
                             { value: "suspended", label: "Currently Suspended" },
                             { value: "not_suspended", label: "Not Suspended" },

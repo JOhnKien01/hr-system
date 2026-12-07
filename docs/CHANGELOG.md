@@ -17,6 +17,24 @@
      blocks, nothing else changed.      Never delete or merge away your co-worker's entry to make the merge go away — losing an entry is the only unacceptable outcome. Because nobody edits the middle of this file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+### 2026-12-07 — Filters: civil status on COS/JO + Employees; position level on Plantilla
+
+- **Summary:** Added a Civil Status filter to the Contract of Service / Job Order page (frontend-only, data already available) — state, filtering, options, active chip, reset, toolbar dropdown + advanced panel group. Added a Position Level filter to the Plantilla Positions page. Added a Civil Status filter to the Employees page end-to-end: backend `employeeFilterClause` now supports `civilStatus` query param, and the frontend gained state, URL sync, filterKey, chips, reset, advanced panel group, and a toolbar dropdown (options: Single/Married/Widowed/Separated/Divorced). Backend inList uses `p.civil_status`.
+- **Key files:** `backend/controllers/employeeController.js`, `frontend/src/pages/ContractofService.jsx`, `frontend/src/components/contracts/ContractofServiceToolbar.jsx`, `frontend/src/pages/PlantillaPositions.jsx`, `frontend/src/utils/plantillaPositions.js`, `frontend/src/pages/Employees.jsx`, `frontend/src/components/employees/EmployeeToolbar.jsx`.
+- **DB/breaking changes:** None.
+
+### 2026-12-07 — Frontend: CSP updated to allow PDF preview (blob/data frames)
+
+- **Summary:** PDF preview iframes using `blob:` URLs were blocked by the Content-Security-Policy meta tag (`default-src 'self'` with no `frame-src`), so previews rendered blank. Added `frame-src`/`child-src`/`object-src`/`media-src`/`worker-src` allowing `'self' blob: data:` to `frontend/index.html` (and rebuilt `frontend/dist`). Fixes certificate/cos/export PDF previews. No backend change.
+- **Key files:** `frontend/index.html`, `frontend/dist/index.html`.
+- **DB/breaking changes:** None.
+
+### 2026-12-07 — Desktop: Electron client mode (thin client to remote HRIS server)
+
+- **Summary:** Added a "client mode" to the Electron desktop shell so a second desktop can run the same packaged app as a thin client that connects to the admin desktop's backend over a hotspot/LAN, instead of spawning its own backend/database. The admin app now broadcasts its URL over UDP (port 41234) and the client auto-discovers it within 8s (no hardcoded IP); `HRIS_SERVER_URL` env var overrides discovery. When in client mode the app skips backend spawn and the frontend uses the resolved URL as its API base. Exposed `desktopAPI.serverUrl` via preload (sync IPC) and made `frontend/src/api/apiBase.js` prefer it. Documented the mode in `PRODUCTION_PLAN.md`. Google OAuth is not reliable in client mode because the admin IP can vary per hotspot session; use email/password login.
+- **Key files:** `desktop/main.js`, `desktop/preload.js`, `frontend/src/api/apiBase.js`, `docs/PRODUCTION_PLAN.md`.
+- **DB/breaking changes:** None.
+
 ### 2026-12-07 — Roles & Permissions: dedicated Archive & Trash Bin categories
 - `backend/utils/permissions.js`: moved `archive`/`restore`/`delete` out of the generic record page groups into dedicated "Archive & Trash Bin" (employees/contracts) and "Archive" (plantilla) page groups so archive/trash restore and purge permissions are discoverable instead of buried under Employee/Personnel/Position Records.
 - `frontend/src/components/UserPermissionsDrawer.jsx`: module search now also matches page labels and action labels, making permission toggles easier to find.
