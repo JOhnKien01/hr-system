@@ -163,7 +163,10 @@ export default function Navbar() {
     // Kill the server session too — the sign-out button must be a real logout,
     // not just clearing a local key.
     try {
-      await logout();
+      await Promise.race([
+        logout(),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
     } catch {
       /* backend down — nothing to invalidate remotely; UI signs out regardless */
     }

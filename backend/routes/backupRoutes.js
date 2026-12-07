@@ -16,12 +16,21 @@ function requireAdmin(req, res, next) {
 router.use(requireSession, requireAdmin);
 
 const CLOUD_CALLBACK_PATH = '/api/backups/cloud/callback';
-const DEFAULT_REDIRECT_URI = `${process.env.APP_BASE_URL || 'http://localhost:5000'}${CLOUD_CALLBACK_PATH}`.replace(/([^:])\/\/+/g, '$1/');
+// The callback MUST run on the frontend origin (via the Vite /api proxy in dev)
+// so the httpOnly session cookie — which is scoped to the frontend origin — is
+// actually sent. A backend-origin (port 5000) callback loses the session and
+// the user appears logged out.
+const FRONTEND_BASE = (process.env.APP_BASE_URL || 'http://localhost:5173').replace(/\/+$/, '');
+const DEFAULT_REDIRECT_URI = `${FRONTEND_BASE}${CLOUD_CALLBACK_PATH}`;
 
 function getAllowedRedirectUri() {
   const configured = String(process.env.GOOGLE_REDIRECT_URIS || '').split(',').map((v) => v.trim()).filter(Boolean);
+  // Prefer an exact frontend-origin match so the session cookie is available.
   if (configured.includes(DEFAULT_REDIRECT_URI)) return DEFAULT_REDIRECT_URI;
-  return configured[0] || DEFAULT_REDIRECT_URI;
+  // Otherwise accept any configured cloud-callback URI.
+  const cloudUris = configured.filter((u) => u.endsWith(CLOUD_CALLBACK_PATH));
+  if (cloudUris.length) return cloudUris[0];
+  return DEFAULT_REDIRECT_URI;
 }
 
 // ── Local backups ──────────────────────────────────────────────────────────
@@ -71,6 +80,15 @@ router.get('/cloud/connect', async (req, res) => {
   return res.json({ url, redirectUri });
 });
 
+router.post('/cloud/disconnect', async (_req, res, next) => {
+  try {
+    await driveService.disconnect();
+    return res.json({ ok: true });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.get('/cloud/callback', async (req, res) => {
   const { code, state } = req.query;
   const expected = req.session?.driveOAuthState;
@@ -81,7 +99,7 @@ router.get('/cloud/callback', async (req, res) => {
     const redirectUri = getAllowedRedirectUri();
     await driveService.exchangeCode(String(code), redirectUri);
     delete req.session.driveOAuthState;
-    return res.redirect('/backup-recovery?drive=connected');
+    return res.redirect(`${FRONTEND_BASE}/settings/backup-recovery?drive=connected`);
   } catch (err) {
     return res.status(500).send(err.message || 'OAuth exchange failed.');
   }
