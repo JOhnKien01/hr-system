@@ -48,6 +48,7 @@ export default function PlantillaPositions() {
   const [search, setSearch] = useState("");
   const [operatingUnit, setOperatingUnit] = useState("");
   const [salaryGrade, setSalaryGrade] = useState("");
+  const [positionLevel, setPositionLevel] = useState("");
   const [sort, setSort] = useState({ key: "itemNumber", direction: "asc" });
   const navigate = useNavigate();
   const location = useLocation();
@@ -80,17 +81,26 @@ export default function PlantillaPositions() {
     [rows],
   );
 
+  const positionLevels = useMemo(
+    () =>
+      [...new Set(rows.map((row) => row.levelName).filter((value) => value !== null && value !== undefined && String(value).trim() !== ""))]
+        .sort()
+        .map((value) => ({ value: String(value), label: String(value) })),
+    [rows],
+  );
+
   const filtered = useMemo(
-    () => filterPlantillaPositions(rows, { search, operatingUnit, salaryGrade }),
-    [rows, search, operatingUnit, salaryGrade],
+    () => filterPlantillaPositions(rows, { search, operatingUnit, salaryGrade, positionLevel }),
+    [rows, search, operatingUnit, salaryGrade, positionLevel],
   );
   const sorted = useMemo(() => sortPlantillaPositions(filtered, sort), [filtered, sort]);
-  const activeFilters = [search, operatingUnit, salaryGrade].filter(Boolean).length;
+  const activeFilters = [search, operatingUnit, salaryGrade, positionLevel].filter(Boolean).length;
 
   const clearFilters = () => {
     setSearch("");
     setOperatingUnit("");
     setSalaryGrade("");
+    setPositionLevel("");
   };
 
   const openDetail = (plantillaId) => {
@@ -139,6 +149,16 @@ export default function PlantillaPositions() {
               value={salaryGrade}
               onChange={setSalaryGrade}
               options={salaryGrades}
+            />
+          </div>
+
+          <div className="contract-service-filter">
+            <FilterDropdown
+              label="Position Level"
+              allLabel="All position levels"
+              value={positionLevel}
+              onChange={setPositionLevel}
+              options={positionLevels}
             />
           </div>
 
