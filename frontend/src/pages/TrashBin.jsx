@@ -174,8 +174,8 @@ export default function TrashBin() {
 
   // Bulk restore selection state
   const [selectedIds, setSelectedIds] = useState(new Set());
-  const canRestoreTrash = usePermission("system", "archiveRestore");
-  const canPurgeTrash = usePermission("system", "trashPurge");
+  const canRestoreTrash = usePermission("employees", "restore");
+  const canPurgeTrash = usePermission("employees", "delete");
   const [selectedContractIds, setSelectedContractIds] = useState(new Set());
   const [batchRestoring, setBatchRestoring] = useState(false);
   // Bulk restore asks for confirmation before touching any record.
