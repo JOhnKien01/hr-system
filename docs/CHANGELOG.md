@@ -17,6 +17,12 @@
      blocks, nothing else changed.      Never delete or merge away your co-worker's entry to make the merge go away — losing an entry is the only unacceptable outcome. Because nobody edits the middle of this file, other files merge cleanly and the conflict stays predictable.
      ===================================================================== -->
 
+### 2026-12-07 — Dev server: nodemon no longer restarts on backup/Drive storage writes
+
+- **Summary:** `npm run dev` runs `nodemon server.js` with `watch: *.*`, so writing/deleting `backend/storage/*` (Drive `drive-token.json`, `drive-disconnected.flag`, and every `storage/backups/BKP-*.json` manifest) restarted the API mid-request. Disconnecting or reconnecting Google Drive killed the OAuth callback (`ERR_CONNECTION_RESET`) and creating a backup bounced the server. Added `backend/nodemon.json` ignoring `storage/**` and `logs/**`, and renamed the Drive token/flag to **dot-named** files (`.drive-token.json`, `.drive-disconnected.flag`) which nodemon ignores by default — so the fix applies even to a dev server started before `nodemon.json` existed. The pre-move `storage/drive-token.json` is still read once, so an existing connection survives. The login page's Google availability check no longer reports "Google sign-in is not configured" when the request fails because the API is momentarily down — it retries after 2 s instead of sticking the banner.
+- **Key files:** `backend/nodemon.json`, `backend/utils/driveService.js`, `backend/tests/nodemonIgnore.test.js`, `frontend/src/pages/LoginPage.jsx`, `frontend/tests/loginGoogleStatus.test.mjs`.
+- **DB/breaking changes:** None (dev tooling only; `npm start` was never affected).
+
 ### 2026-12-07 — Filters: civil status on COS/JO + Employees; position level on Plantilla
 
 - **Summary:** Added a Civil Status filter to the Contract of Service / Job Order page (frontend-only, data already available) — state, filtering, options, active chip, reset, toolbar dropdown + advanced panel group. Added a Position Level filter to the Plantilla Positions page. Added a Civil Status filter to the Employees page end-to-end: backend `employeeFilterClause` now supports `civilStatus` query param, and the frontend gained state, URL sync, filterKey, chips, reset, advanced panel group, and a toolbar dropdown (options: Single/Married/Widowed/Separated/Divorced). Backend inList uses `p.civil_status`.
