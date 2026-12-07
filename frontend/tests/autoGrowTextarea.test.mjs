@@ -6,7 +6,7 @@ import test from "node:test";
 const read = (relPath) =>
   readFileSync(fileURLToPath(new URL(relPath, import.meta.url)), "utf8");
 
-const component = read("../src/components/AutoGrowTextarea.jsx");
+const component = read("../src/components/ui/AutoGrowTextarea.jsx");
 
 test("the shared textarea resets its height before measuring scrollHeight", () => {
   assert.match(component, /el\.style\.height\s*=\s*["']auto["']/);

@@ -9,8 +9,8 @@ const source = (relativePath) =>
     "utf8",
   );
 
-const historySource = source("../src/components/CertificateHistory.jsx");
-const modalSource = source("../src/components/CertificateModal.jsx");
+const historySource = source("../src/components/certificates/CertificateHistory.jsx");
+const modalSource = source("../src/components/certificates/CertificateModal.jsx");
 const profileSource = source("../src/pages/EmployeeProfile.jsx");
 const auditApiSource = source("../src/api/auditHistoryApi.js");
 const auditCssSource = source("../src/styles/components/RecordAudit.css");

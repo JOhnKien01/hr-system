@@ -6,9 +6,9 @@ import test from "node:test";
 const read = (relPath) =>
   readFileSync(fileURLToPath(new URL(relPath, import.meta.url)), "utf8");
 
-const form = read("../src/components/Addform.jsx");
+const form = read("../src/components/plantilla/Addform.jsx");
 const css = read("../src/styles/components/Addform.css");
-const serviceRecordForm = read("../src/components/AddServiceRecordForm.jsx");
+const serviceRecordForm = read("../src/components/service-records/AddServiceRecordForm.jsx");
 
 test("the Add form only collects personal information and plantilla assignment", () => {
   assert.match(form, /<h3>Personal Information<\/h3>/);

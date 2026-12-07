@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 
 import dotrLogo from "../assets/Dotr_logo.png";
-import AutoGrowTextarea from "../components/AutoGrowTextarea";
+import AutoGrowTextarea from "../components/ui/AutoGrowTextarea";
 import "../styles/pages/ContactItSupport.css";
 
 export default function ContactItSupport() {

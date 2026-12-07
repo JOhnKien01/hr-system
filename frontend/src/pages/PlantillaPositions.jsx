@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowDown, ArrowUp } from "lucide-react";
 
-import EmptyState from "../components/EmptyState";
-import SearchBar from "../components/SearchBar";
-import FilterDropdown from "../components/FilterDropdown";
-import LoadStateMessage from "../components/LoadStateMessage";
-import PageLoader from "../components/PageLoader";
+import EmptyState from "../components/ui/EmptyState";
+import SearchBar from "../components/ui/SearchBar";
+import FilterDropdown from "../components/ui/FilterDropdown";
+import LoadStateMessage from "../components/ui/LoadStateMessage";
+import PageLoader from "../components/ui/PageLoader";
 import { getPositionHistory } from "../api/positionHistoryApi";
 import {
   filterPlantillaPositions,

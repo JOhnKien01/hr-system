@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRegisterRefresh } from "../contexts/RefreshContext";
+import { useRegisterRefresh } from "../context/RefreshContext";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import BirthdayCalendar from "../components/BirthdayCalendar";
-import RetirementMonitoringCard from "../components/RetirementMonitoringCard";
+import BirthdayCalendar from "../components/dashboard/BirthdayCalendar";
+import RetirementMonitoringCard from "../components/dashboard/RetirementMonitoringCard";
 import OrganizationalUnitDashboard from "../components/organizational-unit/OrganizationalUnitDashboard";
-import LoadStateMessage from "../components/LoadStateMessage";
-import EmptyState from "../components/EmptyState";
-import SearchBar from "../components/SearchBar";
-import FilterDropdown from "../components/FilterDropdown";
+import LoadStateMessage from "../components/ui/LoadStateMessage";
+import EmptyState from "../components/ui/EmptyState";
+import SearchBar from "../components/ui/SearchBar";
+import FilterDropdown from "../components/ui/FilterDropdown";
 
 import {
   Briefcase,
@@ -55,7 +55,7 @@ import {
   // The vacancy list, its search and the exported report share it.
   vacancyCode,
 } from "../utils/dashboardReport";
-import ExportPreviewModal from "../components/ExportPreviewModal";
+import ExportPreviewModal from "../components/ui/ExportPreviewModal";
 
 import "../styles/pages/Dashboard.css";
 

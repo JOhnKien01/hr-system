@@ -3,7 +3,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 
 import { getMe } from "../api/authApi";
 import { setActor } from "../api/historyApi";
-import OfflineSessionGuard from "../components/OfflineSessionGuard";
+import OfflineSessionGuard from "../components/ui/OfflineSessionGuard";
 
 function signalDesktopReady() {
   if (typeof window !== "undefined" && window.desktopAPI?.appReady) {

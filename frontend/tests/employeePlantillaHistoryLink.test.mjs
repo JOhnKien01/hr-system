@@ -7,7 +7,7 @@ const read = (relative) =>
   readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8");
 
 const employeesPage = read("../src/pages/Employees.jsx");
-const profileHeader = read("../src/components/ProfileHeader.jsx");
+const profileHeader = read("../src/components/employees/ProfileHeader.jsx");
 const profileStyles = read("../src/styles/pages/EmployeeProfile.css");
 
 test("Employees list does not inline-route the Plantilla Item Number cell", () => {

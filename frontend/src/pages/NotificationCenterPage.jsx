@@ -2,10 +2,10 @@ import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { Bell } from "lucide-react";
-import SelectDropdown from "../components/SelectDropdown";
+import SelectDropdown from "../components/ui/SelectDropdown";
 
 import useNotifications from "../hooks/useNotifications";
-import NotificationItem from "../components/NotificationItem";
+import NotificationItem from "../components/notifications/NotificationItem";
 import { filterNotifications, emptyStateCopy, getNotificationTarget, NOTIFICATION_CATEGORY_OPTIONS } from "../utils/notificationCenter";
 import "../styles/pages/NotificationCenter.css";
 

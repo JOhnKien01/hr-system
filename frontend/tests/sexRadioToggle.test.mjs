@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const sexRadio = readFileSync(
-  fileURLToPath(new URL("../src/components/SexRadio.jsx", import.meta.url)),
+  fileURLToPath(new URL("../src/components/ui/SexRadio.jsx", import.meta.url)),
   "utf8",
 );
 

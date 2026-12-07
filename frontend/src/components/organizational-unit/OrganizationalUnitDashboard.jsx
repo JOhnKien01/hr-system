@@ -7,11 +7,11 @@ import OrganizationalUnitStats from "./OrganizationalUnitStats";
 import PositionLevelBreakdown from "./PositionLevelBreakdown";
 import PositionLevelDistribution from "./PositionLevelDistribution";
 import PlantillaItemsTable from "./PlantillaItemsTable";
-import LoadStateMessage from "../LoadStateMessage";
-import EmptyState from "../EmptyState";
+import LoadStateMessage from "../ui/LoadStateMessage";
+import EmptyState from "../ui/EmptyState";
 import { getOrganizationalUnitsOverview } from "../../api/employeeApi";
 import { summarizePlantillaItems } from "../../utils/organizationalUnits";
-import { useRegisterRefresh } from "../../contexts/RefreshContext";
+import { useRegisterRefresh } from "../../context/RefreshContext";
 
 import "../../styles/components/OrganizationalUnitDashboard.css";
 

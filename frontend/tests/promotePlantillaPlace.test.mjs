@@ -6,7 +6,7 @@ import test from "node:test";
 const read = (relative) =>
   readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8");
 
-const promote = read("../src/components/Promote.jsx");
+const promote = read("../src/components/employees/Promote.jsx");
 const profile = read("../src/pages/EmployeeProfile.jsx");
 const controller = read("../../backend/controllers/employeeController.js");
 

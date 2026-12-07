@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getAccount, readCachedAccount } from "../api/accountApi";
-import { useRegisterRefresh } from "../contexts/RefreshContext";
+import { useRegisterRefresh } from "../context/RefreshContext";
 import { AccountContext } from "./account";
 
 const RETRY_MS = 5000;

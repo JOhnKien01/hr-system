@@ -2,17 +2,17 @@ import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 
-import AddForm from "../components/Addform";
-import EmployeeTable from "../components/EmployeeTable";
-import EmployeeToolbar from "../components/EmployeeToolbar";
-import PageLoader from "../components/PageLoader";
-import SortDropdown from "../components/SortDropdown";
-import LoadStateMessage from "../components/LoadStateMessage";
-import { useRegisterRefresh } from "../contexts/RefreshContext";
-import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
-import ConfirmDialog from "../components/ConfirmDialog";
-import BulkActionBar from "../components/BulkActionBar";
-import EmptyStateLabel from "../components/EmptyStateLabel";
+import AddForm from "../components/plantilla/Addform";
+import EmployeeTable from "../components/employees/EmployeeTable";
+import EmployeeToolbar from "../components/employees/EmployeeToolbar";
+import PageLoader from "../components/ui/PageLoader";
+import SortDropdown from "../components/ui/SortDropdown";
+import LoadStateMessage from "../components/ui/LoadStateMessage";
+import { useRegisterRefresh } from "../context/RefreshContext";
+import ArchiveConfirmDialog from "../components/archive/ArchiveConfirmDialog";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import BulkActionBar from "../components/ui/BulkActionBar";
+import EmptyStateLabel from "../components/ui/EmptyStateLabel";
 import {
   getEmploymentStatusDisplay,
   isEmptyStateText,
@@ -39,8 +39,8 @@ import {
 
 import { trashEmployee, archiveEmployee } from "../api/recordStateApi";
 
-import ExportMenu from "../components/ExportMenu";
-import ExportPreviewModal from "../components/ExportPreviewModal";
+import ExportMenu from "../components/ui/ExportMenu";
+import ExportPreviewModal from "../components/ui/ExportPreviewModal";
 
 import {
   exportEmployeeListPDF,

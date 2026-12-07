@@ -20,7 +20,7 @@ import SettingsSecurity from "../pages/SettingsSecurity";
 import SettingsAbout from "../pages/SettingsAbout";
 import SettingsRetirement from "../pages/SettingsRetirement";
 import SettingsLeaveEntitlements from "../pages/SettingsLeaveEntitlements";
-import DisplaySettings from "../components/DisplaySettings";
+import DisplaySettings from "../components/account/DisplaySettings";
 import BackupRecoveryPage from "../pages/BackupRecoveryPage";
 import ContactItSupport from "../pages/ContactItSupport";
 import NotFound from "../pages/NotFound";

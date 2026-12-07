@@ -7,7 +7,7 @@ const read = (relPath) =>
   readFileSync(fileURLToPath(new URL(relPath, import.meta.url)), "utf8");
 
 test("COS/JO add form collects and sends residential address", () => {
-  const form = read("../src/components/ContractServiceAddForm.jsx");
+  const form = read("../src/components/contracts/ContractServiceAddForm.jsx");
   const validation = read("../src/utils/contractValidation.js");
   assert.match(form, /residential_address:\s*""/);
   assert.match(form, /name="residential_address"/);
