@@ -270,11 +270,15 @@ export default function UserPermissionsDrawer({ open, user, onClose, onSaved, pa
     return Object.keys(modules).filter((key) => {
       if (!term) return true;
       const def = modules[key];
-      return (
-        key.toLowerCase().includes(term) ||
-        String(def?.label || "").toLowerCase().includes(term) ||
-        String(def?.description || "").toLowerCase().includes(term)
-      );
+      const haystack = [
+        key,
+        def?.label,
+        def?.description,
+        ...(Array.isArray(def?.pages) ? def.pages.flatMap((p) => [p?.label, ...(p?.actions || [])]) : []),
+      ]
+        .filter(Boolean)
+        .map((v) => String(v).toLowerCase());
+      return haystack.some((v) => v.includes(term));
     });
   }, [modules, moduleSearch]);
 

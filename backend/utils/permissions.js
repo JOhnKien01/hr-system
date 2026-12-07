@@ -11,12 +11,13 @@ const MODULES = {
       'certificatesView', 'certificatesCreate', 'certificatesDelete',
     ],
     pages: [
-      { label: 'Employee Records', actions: ['view', 'create', 'edit', 'delete', 'archive', 'restore'] },
+      { label: 'Employee Records', actions: ['view', 'create', 'edit'] },
       { label: 'Personnel Actions', actions: ['promote', 'stepIncrement', 'createSuspension', 'updateSuspension', 'removeSuspension', 'deleteSuspension'] },
       { label: 'Service Records', actions: ['serviceRecordsView', 'serviceRecordsAdd', 'serviceRecordsEdit', 'serviceRecordsVoid', 'serviceRecordsSeparation'] },
       { label: 'Leave Ledger', actions: ['leaveLedgerView', 'leaveLedgerAdd', 'leaveLedgerEdit', 'leaveLedgerDelete'] },
       { label: 'Suspension History', actions: ['suspensionsView'] },
       { label: 'Certificates', actions: ['certificatesView', 'certificatesCreate', 'certificatesDelete'] },
+      { label: 'Archive & Trash Bin', actions: ['archive', 'restore', 'delete'] },
     ],
   },
   contracts: {
@@ -29,10 +30,11 @@ const MODULES = {
       'certificatesView', 'certificatesCreate', 'certificatesDelete',
     ],
     pages: [
-      { label: 'Personnel Records', actions: ['view', 'create', 'edit', 'delete', 'archive', 'restore'] },
+      { label: 'Personnel Records', actions: ['view', 'create', 'edit'] },
       { label: 'Contract Management', actions: ['contractDecision', 'contractHistoryView'] },
       { label: 'Contract Service Records', actions: ['contractServiceRecordsView', 'contractServiceRecordsEdit', 'contractServiceRecordsDelete'] },
       { label: 'Certificates', actions: ['certificatesView', 'certificatesCreate', 'certificatesDelete'] },
+      { label: 'Archive & Trash Bin', actions: ['archive', 'restore', 'delete'] },
     ],
   },
   leave: {
@@ -51,8 +53,9 @@ const MODULES = {
       'positionHistoryView', 'manualHolderCreate', 'manualHolderEdit', 'manualHolderDelete',
     ],
     pages: [
-      { label: 'Position Records', actions: ['view', 'create', 'edit', 'delete', 'archive', 'restore'] },
+      { label: 'Position Records', actions: ['view', 'create', 'edit', 'delete'] },
       { label: 'Position History', actions: ['positionHistoryView', 'manualHolderCreate', 'manualHolderEdit', 'manualHolderDelete'] },
+      { label: 'Archive', actions: ['archive', 'restore'] },
     ],
   },
   system: {
