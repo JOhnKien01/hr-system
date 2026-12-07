@@ -2076,7 +2076,7 @@ test("an unavailable organizational unit prints a message instead of blank figur
 
 test("the export dialog wires the breakdown unit picker", () => {
   const modal = fs.readFileSync(
-    path.join(here, "..", "src", "components", "ExportPreviewModal.jsx"),
+    path.join(here, "..", "src", "components", "ui", "ExportPreviewModal.jsx"),
     "utf8",
   );
   assert.match(modal, /id="export-org-level-unit"/);

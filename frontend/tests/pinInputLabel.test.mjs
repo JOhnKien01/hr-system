@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const source = fs.readFileSync(
-  path.resolve(testDirectory, "../src/components/PinInput.jsx"),
+  path.resolve(testDirectory, "../src/components/auth/PinInput.jsx"),
   "utf8",
 );
 

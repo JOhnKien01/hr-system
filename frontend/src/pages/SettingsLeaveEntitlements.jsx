@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getLeaveEntitlements, updateLeaveEntitlement } from "../api/leaveApi";
 import { showError, showSuccess } from "../utils/toast";
-import SaveButton from "../components/SaveButton";
+import SaveButton from "../components/ui/SaveButton";
 
 import "../styles/pages/Settings.css";
 

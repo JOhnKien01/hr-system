@@ -3,18 +3,18 @@ import { useLocation } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { Plus, Trash2, Archive, FileClock } from "lucide-react";
 
-import ContractofServiceToolbar from "../components/ContractofServiceToolbar";
-import ContractofServiceTable from "../components/ContractofServiceTable";
-import ContractServiceAddForm from "../components/ContractServiceAddForm";
-import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
-import ConfirmDialog from "../components/ConfirmDialog";
-import BulkActionBar from "../components/BulkActionBar";
-import BulkContractRenewalModal from "../components/BulkContractRenewalModal";
-import LoadStateMessage from "../components/LoadStateMessage";
-import PageLoader from "../components/PageLoader";
-import SortDropdown from "../components/SortDropdown";
-import ExportMenu from "../components/ExportMenu";
-import ExportPreviewModal from "../components/ExportPreviewModal";
+import ContractofServiceToolbar from "../components/contracts/ContractofServiceToolbar";
+import ContractofServiceTable from "../components/contracts/ContractofServiceTable";
+import ContractServiceAddForm from "../components/contracts/ContractServiceAddForm";
+import ArchiveConfirmDialog from "../components/archive/ArchiveConfirmDialog";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import BulkActionBar from "../components/ui/BulkActionBar";
+import BulkContractRenewalModal from "../components/contracts/BulkContractRenewalModal";
+import LoadStateMessage from "../components/ui/LoadStateMessage";
+import PageLoader from "../components/ui/PageLoader";
+import SortDropdown from "../components/ui/SortDropdown";
+import ExportMenu from "../components/ui/ExportMenu";
+import ExportPreviewModal from "../components/ui/ExportPreviewModal";
 
 import { getContractEmployees } from "../api/contractApi";
 import {
@@ -39,7 +39,7 @@ import {
 } from "../utils/contractExpiration";
 import usePhilippineToday from "../hooks/usePhilippineToday";
 import { showError, showSuccess, showWarning } from "../utils/toast";
-import { useRegisterRefresh } from "../contexts/RefreshContext";
+import { useRegisterRefresh } from "../context/RefreshContext";
 import {
   nextSortConfig,
   sortDirectionConfig,
@@ -387,6 +387,7 @@ export default function ContractOfService() {
   const [search, setSearch] = useState(restored.search ?? "");
   const [status, setStatus] = useState(restored.status ?? "");
   const [sex, setSex] = useState(restored.sex ?? "");
+  const [civilStatus, setCivilStatus] = useState(restored.civilStatus ?? "");
 
   // "" = all contracts; otherwise one of EXPIRATION_FILTER (expiring today,
   // within 3 days, expired, not expiring soon). Applied together with every
@@ -460,6 +461,10 @@ export default function ContractOfService() {
         !sex ||
         contract.sex === sex;
 
+      const matchesCivilStatus =
+        !civilStatus ||
+        contract.civil_status === civilStatus;
+
       // Dates arrive from the DB as YYYY-MM-DD, which compares
       // correctly as strings against the date inputs' values.
       const engagementDate = contract.engagement_date || "";
@@ -482,6 +487,7 @@ export default function ContractOfService() {
         matchesSearch &&
         matchesStatus &&
         matchesSex &&
+        matchesCivilStatus &&
         matchesExpiration &&
         matchesDateAdded
       );
@@ -491,6 +497,7 @@ export default function ContractOfService() {
     search,
     status,
     sex,
+    civilStatus,
     expiration,
     today,
     dateAdded,
@@ -577,6 +584,16 @@ export default function ContractOfService() {
       ...new Set(
         contracts
           .map((item) => item.sex)
+          .filter(Boolean)
+      ),
+    ];
+  }, [contracts]);
+
+  const civilStatusOptions = useMemo(() => {
+    return [
+      ...new Set(
+        contracts
+          .map((item) => item.civil_status)
           .filter(Boolean)
       ),
     ];
@@ -905,6 +922,10 @@ export default function ContractOfService() {
           sex={sex}
           setSex={setSex}
 
+          civilStatus={civilStatus}
+          setCivilStatus={setCivilStatus}
+          civilStatusOptions={civilStatusOptions}
+
           expiration={expiration}
           setExpiration={setExpiration}
 
@@ -966,7 +987,7 @@ export default function ContractOfService() {
             loading={loading}
             loadingMessage="Loading Contract of Service records..."
             emptyMessage={
-              search || status || sex || expiration || dateAdded.length
+              search || status || sex || civilStatus || expiration || dateAdded.length
                 ? "No Contract of Service records match your filters."
                 : "No Contract of Service records found."
             }
@@ -979,7 +1000,7 @@ export default function ContractOfService() {
             hasMore={contracts.length < (dbTotalCount || contracts.length)}
             onLoadMore={loadMoreContracts}
             loadingMore={loadingMore}
-            listState={{ search, status, sex, expiration, dateAdded, sortConfig }}
+            listState={{ search, status, sex, civilStatus, expiration, dateAdded, sortConfig }}
           />
         )}
 

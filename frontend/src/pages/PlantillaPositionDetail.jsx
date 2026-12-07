@@ -11,12 +11,12 @@ import {
 } from "react-router-dom";
 import { ArrowLeft, BriefcaseBusiness, Pencil, Save, X } from "lucide-react";
 
-import ConfirmDialog from "../components/ConfirmDialog";
-import ServiceRecordAuthDialog from "../components/ServiceRecordAuthDialog";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import ServiceRecordAuthDialog from "../components/service-records/ServiceRecordAuthDialog";
 import useServiceRecordAuth from "../hooks/useServiceRecordAuth";
-import { ComboField } from "../components/FormFields";
-import LoadStateMessage from "../components/LoadStateMessage";
-import PageLoader from "../components/PageLoader";
+import { ComboField } from "../components/ui/FormFields";
+import LoadStateMessage from "../components/ui/LoadStateMessage";
+import PageLoader from "../components/ui/PageLoader";
 import { getPositionForEdit, updatePosition } from "../api/positionHistoryApi";
 import {
   buildPositionEditPayload,

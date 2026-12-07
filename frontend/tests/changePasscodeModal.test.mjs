@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const read = (name) => fs.readFileSync(path.resolve(testDirectory, `../src/${name}`), "utf8");
 const page = read("pages/SettingsSecurity.jsx");
-const modal = read("components/ChangePasscodeModal.jsx");
+const modal = read("components/auth/ChangePasscodeModal.jsx");
 const modalCss = read("styles/components/SecurityPasscode.css");
 
 const cssRule = (selector) => {

@@ -4,10 +4,10 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { ArrowLeft, History, Layers, Plus, Users } from "lucide-react";
 
-import ConfirmDialog from "../components/ConfirmDialog";
-import ExportMenu from "../components/ExportMenu";
-import LoadStateMessage from "../components/LoadStateMessage";
-import PageLoader from "../components/PageLoader";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import ExportMenu from "../components/ui/ExportMenu";
+import LoadStateMessage from "../components/ui/LoadStateMessage";
+import PageLoader from "../components/ui/PageLoader";
 import PositionHistoryOverview from "../components/position-history/PositionHistoryOverview";
 import PositionHistorySortMenu from "../components/position-history/PositionHistorySortMenu";
 import PositionHistoryTable from "../components/position-history/PositionHistoryTable";

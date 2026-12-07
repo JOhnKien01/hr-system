@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Building2, Layers } from "lucide-react";
 
-import SearchBar from "../SearchBar";
+import SearchBar from "../ui/SearchBar";
 
 // Left column of the module: heading, a search by code or name,
 // and the scrollable unit list with each unit's plantilla count.

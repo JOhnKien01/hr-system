@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const datePicker = readFileSync(
-  fileURLToPath(new URL("../src/components/DatePicker.jsx", import.meta.url)),
+  fileURLToPath(new URL("../src/components/ui/DatePicker.jsx", import.meta.url)),
   "utf8",
 );
 

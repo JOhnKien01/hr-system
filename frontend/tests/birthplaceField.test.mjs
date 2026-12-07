@@ -10,7 +10,7 @@ const read = (relPath) =>
   );
 
 test("Add Employee form carries the optional Birthplace field", () => {
-  const source = read("../src/components/Addform.jsx");
+  const source = read("../src/components/plantilla/Addform.jsx");
 
   // Optional field lives in the form state and submits through buildPayload.
   assert.match(source, /birthplace:\s*""/);
@@ -21,7 +21,7 @@ test("Add Employee form carries the optional Birthplace field", () => {
 });
 
 test("PersonalInfoForm registers the Birthplace control", () => {
-  const source = read("../src/components/PersonalInfoForm.jsx");
+  const source = read("../src/components/employees/PersonalInfoForm.jsx");
 
   assert.match(source, /birthplace:\s*\{\s*label:\s*"Birthplace",\s*control:\s*"text"\s*\}/);
 });
