@@ -7,8 +7,8 @@ const read = (relPath) =>
   readFileSync(fileURLToPath(new URL(relPath, import.meta.url)), "utf8");
 
 const styles = read("../src/styles/pages/EmployeeProfile.css");
-const employeeHeader = read("../src/components/ProfileHeader.jsx");
-const contractHeader = read("../src/components/ContractServiceProfileHeader.jsx");
+const employeeHeader = read("../src/components/employees/ProfileHeader.jsx");
+const contractHeader = read("../src/components/contracts/ContractServiceProfileHeader.jsx");
 
 test("Plantilla name text is centered on the group-width underline", () => {
   // The name fills the group, so its border-bottom spans the badge width.

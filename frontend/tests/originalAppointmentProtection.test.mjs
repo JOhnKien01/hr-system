@@ -8,7 +8,7 @@ const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const source = (relativePath) =>
   fs.readFileSync(path.resolve(testDirectory, relativePath), "utf8");
 
-const tableSource = source("../src/components/ServiceRecordTable.jsx");
+const tableSource = source("../src/components/service-records/ServiceRecordTable.jsx");
 const stylesSource = source("../src/styles/components/ServiceRecordTable.css");
 const backendSource = source("../../backend/controllers/employeeController.js");
 

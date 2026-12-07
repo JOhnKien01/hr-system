@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const root = new URL("../src/", import.meta.url);
-const table = readFileSync(new URL("components/LeaveLedgerTable.jsx", root), "utf8");
-const tab = readFileSync(new URL("components/LeaveRecordsTab.jsx", root), "utf8");
-const cards = readFileSync(new URL("components/LeaveSummaryCards.jsx", root), "utf8");
+const table = readFileSync(new URL("components/leave/LeaveLedgerTable.jsx", root), "utf8");
+const tab = readFileSync(new URL("components/leave/LeaveRecordsTab.jsx", root), "utf8");
+const cards = readFileSync(new URL("components/leave/LeaveSummaryCards.jsx", root), "utf8");
 const css = readFileSync(
   new URL("styles/components/LeaveRecords.css", root),
   "utf8"
@@ -13,7 +13,7 @@ const css = readFileSync(
 const rangeUtil = readFileSync(new URL("utils/leaveCredit.js", root), "utf8");
 const tableIIIUtil = readFileSync(new URL("utils/tableIII.js", root), "utf8");
 const rangePicker = readFileSync(
-  new URL("components/LeaveDateRangePicker.jsx", root),
+  new URL("components/leave/LeaveDateRangePicker.jsx", root),
   "utf8"
 );
 
@@ -605,13 +605,13 @@ test("a deduction above the available credits is rejected before saving", () => 
 test("a saved row can be deleted with a required reason", () => {
   const api = readFileSync(new URL("api/leaveApi.js", root), "utf8");
   const yearSection = readFileSync(
-    new URL("components/LeaveYearSection.jsx", root),
+    new URL("components/leave/LeaveYearSection.jsx", root),
     "utf8"
   );
 
   // The menu entry opens a delete confirmation, disabled while a draft or an
   // inline edit is open so the wrong row cannot be removed.
-  assert.match(table, /import ConfirmDialog from "\.\/ConfirmDialog"/);
+  assert.match(table, /import ConfirmDialog from "..\/ui\/ConfirmDialog"/);
   assert.match(table, /Delete Entry/);
   assert.match(table, /className="context-delete"/);
   assert.match(table, /const openDelete = \(record\) =>/);

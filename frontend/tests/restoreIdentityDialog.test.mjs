@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const root = new URL("../src/", import.meta.url);
 const read = (relative) => readFileSync(new URL(relative, root), "utf8");
 
-const dialog = read("components/ArchiveConfirmDialog.jsx");
+const dialog = read("components/archive/ArchiveConfirmDialog.jsx");
 const css = read("styles/components/ArchiveConfirmDialog.css");
 const pages = ["pages/Archive.jsx", "pages/TrashBin.jsx"].map(read);
 

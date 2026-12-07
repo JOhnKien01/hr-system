@@ -37,7 +37,7 @@ test("the profile refreshes Service Record editor details from Personal Informat
 });
 
 test("the sidebar uses the security passcode confirmation, not the account password", () => {
-  const modal = src("components/ExportPreviewModal.jsx");
+  const modal = src("components/ui/ExportPreviewModal.jsx");
 
   assert.match(
     modal,
@@ -48,7 +48,7 @@ test("the sidebar uses the security passcode confirmation, not the account passw
   assert.doesNotMatch(modal, /verifyPassword/);
   assert.doesNotMatch(modal, /enter your account password/);
 
-  const dialog = src("components/ServiceRecordAuthDialog.jsx");
+  const dialog = src("components/service-records/ServiceRecordAuthDialog.jsx");
   assert.match(dialog, /useSecurityPasscode\(\)/);
   assert.match(dialog, /verifyPasscode\(value\)/);
   assert.match(dialog, /passcodeType === "pin"/);

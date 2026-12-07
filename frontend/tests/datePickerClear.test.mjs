@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const addForm = readFileSync(
-  fileURLToPath(new URL("../src/components/Addform.jsx", import.meta.url)),
+  fileURLToPath(new URL("../src/components/plantilla/Addform.jsx", import.meta.url)),
   "utf8",
 );
 

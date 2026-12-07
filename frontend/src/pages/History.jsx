@@ -28,13 +28,13 @@ import {
   ArrowUp,
 } from "lucide-react";
 
-import HistoryTabs from "../components/HistoryTabs";
-import SearchBar from "../components/SearchBar";
-import FilterDropdown from "../components/FilterDropdown";
-import HistoryCleanupDialog from "../components/HistoryCleanupDialog";
-import LoadStateMessage from "../components/LoadStateMessage";
-import PageLoader from "../components/PageLoader";
-import ExportPreviewModal from "../components/ExportPreviewModal";
+import HistoryTabs from "../components/archive/HistoryTabs";
+import SearchBar from "../components/ui/SearchBar";
+import FilterDropdown from "../components/ui/FilterDropdown";
+import HistoryCleanupDialog from "../components/archive/HistoryCleanupDialog";
+import LoadStateMessage from "../components/ui/LoadStateMessage";
+import PageLoader from "../components/ui/PageLoader";
+import ExportPreviewModal from "../components/ui/ExportPreviewModal";
 import { getActivityLogs, purgeHistory } from "../api/historyApi";
 import {
   buildRecordListRows,

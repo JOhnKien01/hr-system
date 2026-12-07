@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const source = fs.readFileSync(
-  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src/components/SecurityPasscodeScreen.jsx"),
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src/components/auth/SecurityPasscodeScreen.jsx"),
   "utf8",
 );
 

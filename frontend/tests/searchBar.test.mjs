@@ -5,15 +5,15 @@ import { readFileSync } from "node:fs";
 const root = new URL("../src/", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 
-const component = read("components/SearchBar.jsx");
+const component = read("components/ui/SearchBar.jsx");
 const styles = read("styles/components/SearchBar.css");
 
 const callSites = [
-  ["components/EmployeeToolbar.jsx", 2],
-  ["components/ContractofServiceToolbar.jsx", 1],
-  ["components/CertificateHistory.jsx", 1],
-  ["components/ExportPreviewModal.jsx", 1],
-  ["components/RetirementMonitoringCard.jsx", 1],
+  ["components/employees/EmployeeToolbar.jsx", 2],
+  ["components/contracts/ContractofServiceToolbar.jsx", 1],
+  ["components/certificates/CertificateHistory.jsx", 1],
+  ["components/ui/ExportPreviewModal.jsx", 1],
+  ["components/dashboard/RetirementMonitoringCard.jsx", 1],
   ["components/organizational-unit/OrganizationalUnitSidebar.jsx", 1],
   ["components/organizational-unit/PlantillaItemsTable.jsx", 1],
   ["pages/Archive.jsx", 1],
@@ -25,10 +25,10 @@ const callSites = [
 ].map(([path, count]) => [read(path), count]);
 
 const toolbarFiles = [
-  "components/EmployeeToolbar.jsx",
-  "components/ContractofServiceToolbar.jsx",
-  "components/CertificateHistory.jsx",
-  "components/RetirementMonitoringCard.jsx",
+  "components/employees/EmployeeToolbar.jsx",
+  "components/contracts/ContractofServiceToolbar.jsx",
+  "components/certificates/CertificateHistory.jsx",
+  "components/dashboard/RetirementMonitoringCard.jsx",
   "components/organizational-unit/PlantillaItemsTable.jsx",
   "pages/Archive.jsx",
   "pages/TrashBin.jsx",

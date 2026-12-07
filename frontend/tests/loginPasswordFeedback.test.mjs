@@ -9,7 +9,7 @@ const source = (relativePath) =>
 
 const page = source("../src/pages/LoginPage.jsx");
 const css = source("../src/styles/pages/login.css");
-const notice = source("../src/components/AccountStatusNotice.jsx");
+const notice = source("../src/components/account/AccountStatusNotice.jsx");
 
 test("a 401 produces one inline password error, not a popup or second banner", () => {
   assert.match(page, /\} else if \(err\.status === 401\) \{\s*\/\/ Wrong credentials: one animated field error, no popup or toast\.\s*setPasswordFailure\(\{ message: err\.message \}\);\s*setPasswordShaking\(true\);/);

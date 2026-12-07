@@ -121,8 +121,8 @@ test("drafts: empty or default-only forms are never kept", async () => {
 test("drafts: both add forms pass their blank shape to the shared hook", () => {
   const read = (rel) =>
     readFileSync(new URL(rel, import.meta.url), "utf8");
-  const employee = read("../src/components/Addform.jsx");
-  const contract = read("../src/components/ContractServiceAddForm.jsx");
+  const employee = read("../src/components/plantilla/Addform.jsx");
+  const contract = read("../src/components/contracts/ContractServiceAddForm.jsx");
 
   assert.match(employee, /useDraft\(\{[\s\S]*?emptyData:\s*initialFormData/);
   assert.match(contract, /useDraft\(\{[\s\S]*?emptyData:\s*initialContractFormData/);

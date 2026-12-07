@@ -151,7 +151,7 @@ test("refresh keys are registered in the affected modules only", () => {
     ["pages/ContractofService.jsx", '"contracts"'],
     ["pages/Dashboard.jsx", '"dashboard"'],
     ["pages/EmployeeProfile.jsx", '"employee-detail"'],
-    ["components/LeaveRecordsTab.jsx", '"leave"'],
+    ["components/leave/LeaveRecordsTab.jsx", '"leave"'],
     ["pages/Archive.jsx", '"archive"'],
     ["pages/TrashBin.jsx", '"trash"'],
   ];

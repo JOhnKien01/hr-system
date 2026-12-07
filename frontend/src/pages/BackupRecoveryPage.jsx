@@ -10,8 +10,8 @@ import {
   Check,
 } from "lucide-react";
 import { Helmet } from "react-helmet-async";
-import ConfirmDialog from "../components/ConfirmDialog";
-import EmptyState from "../components/EmptyState";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import EmptyState from "../components/ui/EmptyState";
 import { showCreate, showDelete, showError, showSuccess } from "../utils/toast";
 import { listBackups, createBackup, deleteBackup, getCloudStatus, connectCloud, listCloudBackups, uploadCloudBackup, deleteCloudBackup } from "../api/backupApi";
 import "../styles/pages/BackupRecovery.css";
@@ -690,4 +690,4 @@ export default function BackupRecoveryPage() {
       />
     </>
   );
-}
+}
