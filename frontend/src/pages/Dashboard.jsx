@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRegisterRefresh } from "../contexts/RefreshContext";
+import { useRegisterRefresh } from "../context/RefreshContext";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";

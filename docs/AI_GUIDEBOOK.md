@@ -71,7 +71,7 @@ Frontend (`frontend/`, ESM, Vite):
 | `src/layout/mainlayout.jsx` | Providers (Theme/Account/SecurityPasscode) + Navbar/Sidebar shell |
 | `src/pages/` (23 files) | One page component per route; large pages keep section logic inline |
 | `src/components/` (~84 files) | Reusable UI: tables, modals, form fields, dropdowns, export, certificates |
-| `src/context/`, `src/contexts/` | AccountContext, ThemeContext, SecurityPasscodeContext, RefreshContext (refresh bus) |
+| `src/context/` | AccountContext, ThemeContext, SecurityPasscodeContext, RefreshContext (refresh bus), RealtimeProvider |
 | `src/api/` (12 files) | One module per backend area; each sets `API_URL` from `VITE_API_URL` (default `/api`) |
 | `src/utils/` (62 files) | Shared logic incl. `logger.js` (`apiFetch`), `fetchWithTimeout.js`, `validation.js`, export/PDF/XLSX generation |
 | `src/hooks/` | Reusable hooks such as `useDraft`, `useConfirmCountdown`, `usePhilippineToday`, `useAutoRefreshPreferences` |

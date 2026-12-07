@@ -3,7 +3,7 @@ import { router } from "../src/routes/index";
 import ToastHost from "./components/ToastHost";
 import { useEffect } from "react";
 import { purgeExpiredDrafts } from "./utils/drafts";
-import { RefreshProvider } from "./contexts/RefreshContext";
+import { RefreshProvider } from "./context/RefreshContext";
 import { ThemeProvider } from "./context/ThemeContext";
 
 export default function App() {

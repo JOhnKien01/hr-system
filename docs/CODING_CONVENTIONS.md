@@ -19,7 +19,7 @@
 ## File organization
 
 - Backend layering is conventional, not strict: `server.js` → `app.js` → `middleware/` (auth also exports an auth router) → `routes/*.js` → `controllers/*.js` → `config/db.js`; several routes still contain handlers and SQL, so follow the target file's existing layer. Shared logic goes to `utils/` or `services/`; a controller needing a helper exports it for reuse (precedent: `selectPromotionBaseline`, `deriveCurrentStep`).
-- Frontend: `pages/` one per route, `components/` reusable components (mostly flat, with `organizational-unit/` and `position-history/` subfolders), `api/` one module per backend area, `utils/` logic files, `hooks/` shared hooks, `context/` + `contexts/` (note the historic two-directory split for contexts).
+- Frontend: `pages/` one per route, `components/` reusable components (mostly flat, with `organizational-unit/` and `position-history/` subfolders), `api/` one module per backend area, `utils/` logic files, `hooks/` shared hooks, `context/` (all React contexts/providers).
 - Frontend CSS: per-component/page CSS is imported from JS/JSX (`styles/components/*`, `styles/pages/*`, `styles/layout/*`); `global.css` holds shared tokens. Avoid inline styles except single-line overrides.
 
 ## Function and component structure
@@ -42,5 +42,5 @@
 
 - List-with-toolbar: `EmployeeToolbar`/`Table`/`Row` families; filter/sort via `FilterDropdown`/`SortDropdown`; destructive actions via `ConfirmDialog` + `hooks/useConfirmCountdown` (2 s gate).
 - One-rotating-constraint: occupancy checks via `utils/plantillaGuard.js`; archive via `utils/personnelArchive.js`; contract-period reading via `LATEST_CSR_JOIN`.
-- Draft autosave (`hooks/useDraft.js`), silent refresh registration (`contexts/RefreshContext.jsx`), API calls via `apiFetch` (raw `fetch` remains only inside it and the public template loaders).
+- Draft autosave (`hooks/useDraft.js`), silent refresh registration (`context/RefreshContext.jsx`), API calls via `apiFetch` (raw `fetch` remains only inside it and the public template loaders).
 - Adding a new credential-adjacent endpoint: own `express-rate-limit` instance per route (per-user `keyGenerator` for passcode-style endpoints) — see [BACKEND_GUIDE.md](BACKEND_GUIDE.md).
