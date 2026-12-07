@@ -6,9 +6,9 @@ import usePermission from "../hooks/usePermission";
 
 import "../styles/pages/ServiceRecord.css";
 
-import ServiceRecordTable from "../components/ServiceRecordTable";
-import AddServiceRecordForm from "../components/AddServiceRecordForm";
-import LoadStateMessage from "../components/LoadStateMessage";
+import ServiceRecordTable from "../components/service-records/ServiceRecordTable";
+import AddServiceRecordForm from "../components/service-records/AddServiceRecordForm";
+import LoadStateMessage from "../components/ui/LoadStateMessage";
 import {
   addPreviousServiceRecord,
   getServiceRecordHistory,

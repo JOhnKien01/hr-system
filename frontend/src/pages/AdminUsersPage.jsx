@@ -5,9 +5,9 @@ import { KeyRound, MoreVertical, Search, Shield, Trash2, UserCheck, UserX, Users
 
 import { getMe } from "../api/authApi";
 import { deleteAdminUser, getAdminUsers, updateAdminUserStatus } from "../api/adminApi";
-import SelectDropdown from "../components/SelectDropdown";
-import ConfirmDialog from "../components/ConfirmDialog";
-import SecurityPasscodeConfirmDialog from "../components/SecurityPasscodeConfirmDialog";
+import SelectDropdown from "../components/ui/SelectDropdown";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import SecurityPasscodeConfirmDialog from "../components/auth/SecurityPasscodeConfirmDialog";
 import { showError, showSuccess } from "../utils/toast";
 import UserPermissionsDrawer from "../components/UserPermissionsDrawer";
 import "../styles/pages/AdminUsers.css";

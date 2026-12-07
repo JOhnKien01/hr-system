@@ -9,9 +9,9 @@ import { fileURLToPath } from "node:url";
 
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const read = (name) => fs.readFileSync(path.resolve(testDirectory, `../src/${name}`), "utf8");
-const pin = read("components/PinInput.jsx");
+const pin = read("components/auth/PinInput.jsx");
 const pinCss = read("styles/components/SecurityPasscode.css");
-const screen = read("components/SecurityPasscodeScreen.jsx");
+const screen = read("components/auth/SecurityPasscodeScreen.jsx");
 const unlockStart = screen.indexOf("function UnlockScreen");
 
 test("PinInput accepts a completion callback and a first-box ref", () => {

@@ -8,8 +8,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const source = (relativePath) =>
   fs.readFileSync(path.join(root, relativePath), "utf8");
 
-const tab = source("frontend/src/components/Suspension.jsx");
-const form = source("frontend/src/components/SuspensionForm.jsx");
+const tab = source("frontend/src/components/employees/Suspension.jsx");
+const form = source("frontend/src/components/employees/SuspensionForm.jsx");
 const profile = source("frontend/src/pages/EmployeeProfile.jsx");
 const api = source("frontend/src/api/employeeApi.js");
 const routes = source("backend/routes/employeeRoutes.js");
@@ -36,7 +36,7 @@ test("a live suspension is soft-removed; a removed one is permanently deleted", 
 });
 
 test("the removal prompt follows the configured PIN or alphanumeric lock type", () => {
-  const authDialog = source("frontend/src/components/ServiceRecordAuthDialog.jsx");
+  const authDialog = source("frontend/src/components/service-records/ServiceRecordAuthDialog.jsx");
   assert.match(tab, /useServiceRecordAuth/);
   assert.match(tab, /ServiceRecordAuthDialog/);
   assert.match(tab, /onVerified=\{finishAuth\}/);

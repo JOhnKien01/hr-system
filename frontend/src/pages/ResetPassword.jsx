@@ -12,7 +12,7 @@ import {
   PASSWORD_REQUIREMENTS_MESSAGE,
   isPasswordValid,
 } from "../utils/passwordRules";
-import PasswordStrengthMeter from "../components/PasswordStrengthMeter";
+import PasswordStrengthMeter from "../components/auth/PasswordStrengthMeter";
 
 // ── Page modes ──────────────────────────────────────────────────────────────
 //   ?token=<64 hex chars>            → SET NEW PASSWORD (email link landed here)

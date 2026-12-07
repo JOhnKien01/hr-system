@@ -4,7 +4,7 @@ import {
   updateRetirementSettings,
 } from "../api/retirementSettingsApi";
 import { showSuccess, showError } from "../utils/toast";
-import SaveButton from "../components/SaveButton";
+import SaveButton from "../components/ui/SaveButton";
 
 import "../styles/pages/Settings.css";
 

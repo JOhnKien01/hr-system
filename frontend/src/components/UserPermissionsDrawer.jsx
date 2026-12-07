@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Clock, Info, Search, ShieldCheck, User, X } from "lucide-react";
-import SelectDropdown from "./SelectDropdown";
+import SelectDropdown from "./ui/SelectDropdown";
 
 import {
   getAdminUserPermissions,
@@ -8,8 +8,8 @@ import {
   updateAdminUserPermissions,
   updateUserRole,
 } from "../api/adminApi";
-import ConfirmDialog from "./ConfirmDialog";
-import SecurityPasscodeConfirmDialog from "./SecurityPasscodeConfirmDialog";
+import ConfirmDialog from "./ui/ConfirmDialog";
+import SecurityPasscodeConfirmDialog from "./auth/SecurityPasscodeConfirmDialog";
 import { showError, showSuccess } from "../utils/toast";
 import "../styles/pages/AdminUsers.css";
 

@@ -3,18 +3,18 @@ import { useLocation } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { Plus, Trash2, Archive, FileClock } from "lucide-react";
 
-import ContractofServiceToolbar from "../components/ContractofServiceToolbar";
-import ContractofServiceTable from "../components/ContractofServiceTable";
-import ContractServiceAddForm from "../components/ContractServiceAddForm";
-import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
-import ConfirmDialog from "../components/ConfirmDialog";
-import BulkActionBar from "../components/BulkActionBar";
-import BulkContractRenewalModal from "../components/BulkContractRenewalModal";
-import LoadStateMessage from "../components/LoadStateMessage";
-import PageLoader from "../components/PageLoader";
-import SortDropdown from "../components/SortDropdown";
-import ExportMenu from "../components/ExportMenu";
-import ExportPreviewModal from "../components/ExportPreviewModal";
+import ContractofServiceToolbar from "../components/contracts/ContractofServiceToolbar";
+import ContractofServiceTable from "../components/contracts/ContractofServiceTable";
+import ContractServiceAddForm from "../components/contracts/ContractServiceAddForm";
+import ArchiveConfirmDialog from "../components/archive/ArchiveConfirmDialog";
+import ConfirmDialog from "../components/ui/ConfirmDialog";
+import BulkActionBar from "../components/ui/BulkActionBar";
+import BulkContractRenewalModal from "../components/contracts/BulkContractRenewalModal";
+import LoadStateMessage from "../components/ui/LoadStateMessage";
+import PageLoader from "../components/ui/PageLoader";
+import SortDropdown from "../components/ui/SortDropdown";
+import ExportMenu from "../components/ui/ExportMenu";
+import ExportPreviewModal from "../components/ui/ExportPreviewModal";
 
 import { getContractEmployees } from "../api/contractApi";
 import {

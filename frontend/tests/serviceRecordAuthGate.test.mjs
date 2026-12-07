@@ -8,9 +8,9 @@ const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const source = (relativePath) =>
   fs.readFileSync(path.resolve(testDirectory, relativePath), "utf8");
 
-const dialogSource = source("../src/components/ServiceRecordAuthDialog.jsx");
-const tableSource = source("../src/components/ServiceRecordTable.jsx");
-const addFormSource = source("../src/components/AddServiceRecordForm.jsx");
+const dialogSource = source("../src/components/service-records/ServiceRecordAuthDialog.jsx");
+const tableSource = source("../src/components/service-records/ServiceRecordTable.jsx");
+const addFormSource = source("../src/components/service-records/AddServiceRecordForm.jsx");
 const apiSource = source("../src/api/employeeApi.js");
 
 test("the identity dialog follows the configured Application Lock method", () => {

@@ -10,7 +10,7 @@ const read = (relPath) =>
   );
 
 test("PersonalInfoForm makes suffix and maiden name expandable optional controls", () => {
-  const source = read("../src/components/PersonalInfoForm.jsx");
+  const source = read("../src/components/employees/PersonalInfoForm.jsx");
 
   assert.match(source, /hasSuffixValue\(values\)/);
   assert.match(source, /hasMaidenNameValue\(values\)/);
@@ -48,7 +48,7 @@ test("Maiden Name sits below Full Name in both profile pages", () => {
 });
 
 test("Add Employee form uses expandable suffix and married-female maiden controls", () => {
-  const source = read("../src/components/Addform.jsx");
+  const source = read("../src/components/plantilla/Addform.jsx");
 
   assert.match(source, /suffixExpanded/);
   assert.match(source, /maidenExpanded/);
@@ -64,7 +64,7 @@ test("Add Employee form uses expandable suffix and married-female maiden control
 });
 
 test("Contract Service add form uses expandable suffix and married-female maiden controls", () => {
-  const source = read("../src/components/ContractServiceAddForm.jsx");
+  const source = read("../src/components/contracts/ContractServiceAddForm.jsx");
 
   assert.match(source, /suffixExpanded/);
   assert.match(source, /maidenExpanded/);

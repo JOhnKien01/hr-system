@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { SearchX } from "lucide-react";
 
-import EmptyState from "../EmptyState";
-import SearchBar from "../SearchBar";
-import FilterDropdown from "../FilterDropdown";
+import EmptyState from "../ui/EmptyState";
+import SearchBar from "../ui/SearchBar";
+import FilterDropdown from "../ui/FilterDropdown";
 import { POSITION_LEVELS } from "../../utils/organizationalUnits";
 
 const LEVEL_OPTIONS = POSITION_LEVELS.map((level) => ({

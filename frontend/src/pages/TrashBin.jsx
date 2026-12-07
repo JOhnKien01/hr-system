@@ -5,20 +5,20 @@ import { useRegisterRefresh } from "../context/RefreshContext";
 import { Helmet } from "react-helmet-async";
 import { Briefcase, Building2, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 
-import EmployeeTable from "../components/EmployeeTable";
-import SearchBar from "../components/SearchBar";
-import ContractServiceTable from "../components/ContractofServiceTable";
-import PreviousAssignmentCell from "../components/PreviousAssignmentCell";
-import ArchiveConfirmDialog from "../components/ArchiveConfirmDialog";
-import BulkActionBar from "../components/BulkActionBar";
-import RestoreConflictDialog from "../components/RestoreConflictDialog";
-import TrashCleanupDialog from "../components/TrashCleanupDialog";
-import SecurityPasscodeConfirmDialog from "../components/SecurityPasscodeConfirmDialog";
-import LoadStateMessage from "../components/LoadStateMessage";
-import PageLoader from "../components/PageLoader";
-import SortDropdown from "../components/SortDropdown";
-import ExportMenu from "../components/ExportMenu";
-import ExportPreviewModal from "../components/ExportPreviewModal";
+import EmployeeTable from "../components/employees/EmployeeTable";
+import SearchBar from "../components/ui/SearchBar";
+import ContractServiceTable from "../components/contracts/ContractofServiceTable";
+import PreviousAssignmentCell from "../components/ui/PreviousAssignmentCell";
+import ArchiveConfirmDialog from "../components/archive/ArchiveConfirmDialog";
+import BulkActionBar from "../components/ui/BulkActionBar";
+import RestoreConflictDialog from "../components/archive/RestoreConflictDialog";
+import TrashCleanupDialog from "../components/archive/TrashCleanupDialog";
+import SecurityPasscodeConfirmDialog from "../components/auth/SecurityPasscodeConfirmDialog";
+import LoadStateMessage from "../components/ui/LoadStateMessage";
+import PageLoader from "../components/ui/PageLoader";
+import SortDropdown from "../components/ui/SortDropdown";
+import ExportMenu from "../components/ui/ExportMenu";
+import ExportPreviewModal from "../components/ui/ExportPreviewModal";
 import { showError, showInfo, showSuccess, showWarning } from "../utils/toast";
 
 import {
