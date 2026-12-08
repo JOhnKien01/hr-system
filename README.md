@@ -110,6 +110,11 @@ EMAIL_HOST=smtp.gmail.com
 EMAIL_PORT=465
 EMAIL_USER=your.address@gmail.com
 EMAIL_APP_PASSWORD=<16-char Gmail app password>
+
+# Optional — route the automatic reminder emails (birthdays, contract end,
+# suspension end, retirement) to a shared mailbox instead of every active
+# account. Comma-separated.
+# NOTIFICATION_EMAIL_RECIPIENTS=hr@dotr.gov.ph
 ```
 
 - **LAN reset links:** nothing to configure for a plain LAN setup — the backend auto-detects the host address (`utils/lanAddress.js`, `utils/appUrl.js`). Overrides: `APP_LAN_ADDRESS`, `APP_BASE_URL`, `APP_ALLOWED_ORIGINS`, `APP_RESET_PATH`.
@@ -161,8 +166,8 @@ Application address: frontend at `http://localhost:5173` (matches API origins vi
 
 ## Testing
 
-- **Frontend:** `npm test` — 107 `node:test` ESM files in `frontend/tests/`, importing `src/` modules directly; 628 tests passed in the 2026-11-30 audit.
-- **Backend:** 61 standalone test scripts in `backend/tests/` run individually; integration files should use `ENV_FILE=.env.test node tests/<file>.test.js` so fixtures go to `hris_test` (see [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md)); plain `node ...` deliberately targets `.env.local`/live data. `auth.e2e.js` generates its own temporary account and cleans it up; its in-file SMTP sink captures the real PIN (no seeded account needed).
+- **Frontend:** `npm test` — 124 `node:test` ESM files in `frontend/tests/` as of 2026-12-08, importing `src/` modules directly; 628 tests passed in the 2026-11-30 audit and 791 in the 2026-12-05 handoff (counts move); the last full run recorded in `docs/PROJECT_KNOWLEDGE.md` is authoritative.
+- **Backend:** 71 standalone test scripts in `backend/tests/` (2026-12-08) run individually; integration files should use `ENV_FILE=.env.test node tests/<file>.test.js` so fixtures go to `hris_test` (see [docs/DATABASE_GUIDE.md](docs/DATABASE_GUIDE.md)); plain `node ...` deliberately targets `.env.local`/live data. `auth.e2e.js` generates its own temporary account and cleans it up; its in-file SMTP sink captures the real PIN (no seeded account needed).
 - New code ships with a focused test in the matching style.
 
 ## Important development considerations
@@ -170,7 +175,7 @@ Application address: frontend at `http://localhost:5173` (matches API origins vi
 - **Philippine time everywhere** — the DB session is pinned to `+08:00`; DATE columns arrive as strings. Don't introduce JS `Date`-based conversions of business dates.
 - **Soft deletes** — archive/trash before purge; history records are append-only (close and append, never overwrite). Service-record corrections/voids are audited instead of overwriting or deleting.
 - **Server-side validation is the trust boundary** — frontend validation is convenience.
-- No role-based authorization exists; permission enforcement is structural (`requireSession` + rate limiters + passcode/password rechecks).
+- **Role-based authorization exists.** `users.role` is `enum('user','admin','hr_officer','staff')`; `requirePermission(module, action)` (`backend/middleware/permissions.js`) merges the role defaults with per-user `user_permissions` overrides (`backend/utils/permissions.js`) and returns 403 when the effective set lacks the permission. `requireAdmin` guards the admin and backup routers. Guards are layered with `requireSession`, rate limiters and passcode/password rechecks — do not add a route that skips them.
 - Database schema changes go through an idempotent `backend/migrations/migrate_*.js` script.
 
 ## Documentation
