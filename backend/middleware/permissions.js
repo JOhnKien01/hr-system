@@ -25,6 +25,15 @@ function requirePermission(module, action) {
   };
 }
 
+// Admin-only gate for actions that must not be delegated through a per-user
+// permission override (currently: creating a new plantilla position).
+function requireAdmin(req, res, next) {
+  if (req.user?.role !== 'admin') {
+    return res.status(403).json({ error: 'Only an administrator can perform this action.' });
+  }
+  return next();
+}
+
 function inferEmployeePermission(req) {
   const rawPath = String(req.path || '');
   const path = rawPath.toLowerCase();
@@ -166,4 +175,4 @@ async function enforceEmployeePermissions(req, res, next) {
   }
 }
 
-module.exports = { requirePermission, loadEffectivePermissions, enforceEmployeePermissions };
+module.exports = { requirePermission, requireAdmin, loadEffectivePermissions, enforceEmployeePermissions };
