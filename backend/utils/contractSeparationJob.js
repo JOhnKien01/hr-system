@@ -36,6 +36,7 @@ const { MODULES } = require('./auditLogger');
 const { LATEST_CSR_JOIN } = require('./contractServiceRecord');
 const { createNotification, NOTIFICATION_TYPES, recordMaintenanceExecution, recordMaintenanceExecutionDetail } = require('./notificationService');
 const crypto = require('crypto');
+const { sendNotificationEmail, dateOnly } = require('./notificationEmail');
 
 const log = createLogger('contracts');
 
@@ -292,7 +293,7 @@ async function separateOne(db, employee, { processedAt }) {
 
 // One full pass. Returns a summary so a caller (test, script or the scheduler)
 // can report exactly what happened.
-async function processExpiredContracts({ db = pool, now = new Date(), logger = log } = {}) {
+async function processExpiredContracts({ db = pool, now = new Date(), logger = log, mailer = null } = {}) {
   const today = philippineToday(now);
   const processedAt = philippineStamp(now);
   const executionId = `contract_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
@@ -411,6 +412,7 @@ async function processExpiredContracts({ db = pool, now = new Date(), logger = l
   // System-level trace of the pass, best-effort: an audit failure must never
   // abort the sweep or hide the employee-level entries that already committed.
   if (summary.separated > 0) {
+    let notification = null;
     try {
       await db.query(
         'INSERT INTO system_log (performed_by, action, description) VALUES (?, ?, ?)',
@@ -431,7 +433,7 @@ async function processExpiredContracts({ db = pool, now = new Date(), logger = l
       const description = summary.employees.length === 1
         ? `${summary.employees[0].full_name}'s contract reached its expiration date and was updated.`
         : `${names}' contracts reached their expiration dates and were updated.`;
-      await createNotification({
+      notification = await createNotification({
         type: NOTIFICATION_TYPES.CONTRACT_EXPIRATION,
         category: 'automatic_hr',
         title: 'Contract Expiration',
@@ -450,6 +452,27 @@ async function processExpiredContracts({ db = pool, now = new Date(), logger = l
     } catch (notifErr) {
       logger.error('create_contract_notification_failed', { error: formatError(notifErr) });
     }
+
+    // Never re-mail a digest whose notification was a dedup no-op.
+    const email = notification && notification.duplicate
+      ? { sent: false }
+      : await sendNotificationEmail({
+      title: 'Contract Expiration',
+      intro: summary.employees.length === 1
+        ? `${summary.employees[0].full_name}'s contract reached its expiration date and was updated.`
+        : `${summary.separated} contracts reached their expiration dates and were updated.`,
+      items: summary.employees.map((person) => ({
+        name: person.full_name,
+        detail: [
+          person.contract_type,
+          person.engagement_date ? `engaged ${dateOnly(person.engagement_date)}` : null,
+        ].filter(Boolean).join(' · '),
+      })),
+      db,
+      mailer,
+      logger,
+    });
+    summary.emailed = email.sent ? 1 : 0;
   }
 
   try {
@@ -493,7 +516,7 @@ function sweepIntervalMs() {
 // catches up on everything that came due while it was down), then on an
 // interval. Overlapping ticks are dropped: the previous pass must finish first,
 // and the sweep itself is idempotent even if two processes run it at once.
-function startContractSeparationScheduler({ intervalMs = sweepIntervalMs(), logger = log } = {}) {
+function startContractSeparationScheduler({ intervalMs = sweepIntervalMs(), logger = log, mailer = null } = {}) {
   let running = false;
 
   const runNow = async () => {
@@ -504,7 +527,7 @@ function startContractSeparationScheduler({ intervalMs = sweepIntervalMs(), logg
 
     running = true;
     try {
-      return await processExpiredContracts({ logger });
+      return await processExpiredContracts({ logger, mailer });
     } catch (err) {
       logger.error('contract_separation_sweep_failed', { error: formatError(err) });
       return null;
