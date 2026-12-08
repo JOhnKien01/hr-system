@@ -27,7 +27,7 @@ export default function VerifyEmail() {
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.desktopAPI?.appReady) {
-      try { window.desktopAPI.appReady(); } catch {}
+      try { window.desktopAPI.appReady(); } catch { /* desktop bridge unavailable */ }
     }
   }, []);
 

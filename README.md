@@ -22,7 +22,7 @@ Backend: Node.js + Express 5 · Frontend: React 19 + Vite · Database: MySQL 8
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | React 19, react-router-dom 7, Vite 8, lucide-react, chart.js, pdf-lib/jsPDF/SheetJS (client-side exports), plain CSS (Light and Blue themes) |
+| Frontend | React 19, react-router-dom 7, Vite 8, lucide-react, chart.js, pdf-lib/SheetJS (client-side exports), plain CSS (Light and Blue themes) |
 | Backend | Node.js 20+, Express 5, express-session + passport (MySQL session store), bcryptjs, express-validator, express-rate-limit, nodemailer, mysql2 |
 | Database | MySQL 8 (local office server or Aiven remote) |
 

@@ -6,7 +6,7 @@ import { setActor } from "../api/historyApi";
 
 function signalDesktopReady() {
   if (typeof window !== "undefined" && window.desktopAPI?.appReady) {
-    try { window.desktopAPI.appReady(); } catch {}
+    try { window.desktopAPI.appReady(); } catch { /* desktop bridge unavailable */ }
   }
 }
 
@@ -15,7 +15,6 @@ function signalDesktopReady() {
 // dodge the redirect any more — there is no client-side auth state at all.
 export default function PublicRoute() {
   const [status, setStatus] = useState("checking"); // checking | ok | guest | offline
-  const [role, setRole] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -24,7 +23,6 @@ export default function PublicRoute() {
         if (!active) return;
         if (account && account.email) {
           setActor(account.email);
-          setRole(account.role || "");
           setStatus("ok");
         } else {
           setStatus("guest");

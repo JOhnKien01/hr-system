@@ -31,7 +31,7 @@
 
 ## Role/permission enforcement
 
-Permission checks are structural: guard presence in `routes/*.js`, per-user passcode + rate limiters, audit logging, and the granular permission overrides in `user_permissions`. Any new sensitive endpoint must inherit all three. `users.role` may be `admin` or `user`; admin-only endpoints use `requireAdmin` in `routes/adminRoutes.js`.
+Permission checks are structural: guard presence in `routes/*.js`, per-user passcode + rate limiters, audit logging, and the granular permission overrides in `user_permissions`. Any new sensitive endpoint must inherit all three. `users.role` may be `admin` or `user`; admin-only endpoints use `requireAdmin` (`routes/adminRoutes.js`, `routes/backupRoutes.js`).
 
 ## Sensitive data handling
 
