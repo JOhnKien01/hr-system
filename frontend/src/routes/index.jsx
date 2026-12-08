@@ -186,9 +186,16 @@ export const router = createBrowserRouter([
                 index: true,
                 element: <Navigate to="display" replace />,
               },
+              // Admin-only: the API answers 403 for everyone else, so send
+              // non-admins away instead of rendering a dead page.
               {
-                path: "backup-recovery",
-                element: <BackupRecoveryPage />,
+                element: <AdminRoute />,
+                children: [
+                  {
+                    path: "backup-recovery",
+                    element: <BackupRecoveryPage />,
+                  },
+                ],
               },
               {
                 path: "display",

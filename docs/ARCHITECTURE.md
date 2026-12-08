@@ -57,7 +57,7 @@ Frontend:
 | `src/layout/mainlayout.jsx` | Providers + Navbar/Sidebar shell |
 | `src/context/*` | Account profile, 2 themes — Light/Blue, persisted server-side, security-passcode lock with inactivity timer, WebSocket-driven refresh bus (RefreshContext + RealtimeProvider) |
 | `src/pages/Dashboard.jsx`, `Employees.jsx`, `EmployeeProfile.jsx`, `ContractServiceProfile.jsx` | Four large working pages (logic kept inline) |
-| `src/utils/*` export/certificate generators | pdf-lib template fills (DOTr letterhead), SheetJS XLSX, jsPDF |
+| `src/utils/*` export/certificate generators | pdf-lib template fills (DOTr letterhead), SheetJS XLSX |
 
 ## Data flow (example: promotion)
 
@@ -69,7 +69,7 @@ Frontend:
 
 Backend: express 5, express-session, passport (session serialization only, no strategy), bcryptjs, mysql2, nodemailer, express-validator, express-rate-limit, cors, cookie-signature, google-auth-library, ws, csv-parse, xlsx (import scripts), dotenv. Dev: nodemon.
 
-Frontend: react 19, react-router-dom 7, lucide-react (icons, 108 files), chart.js + react-chartjs-2, pdf-lib + jsPDF + jszip, SheetJS xlsx (CDN build), react-helmet-async. Dev: vite 8, esbuild, eslint 10 (+react-hooks/react-refresh plugins).
+Frontend: react 19, react-router-dom 7, lucide-react (icons, 108 files), chart.js + react-chartjs-2, pdf-lib + jszip, SheetJS xlsx (CDN build), react-helmet-async. Dev: vite 8, esbuild, eslint 10 (+react-hooks/react-refresh plugins).
 
 ## Important architectural decisions
 

@@ -1,6 +1,5 @@
 import { Helmet } from "react-helmet-async";
-import { Link, Outlet, useMatch } from "react-router-dom";
-import {
+import { Link, Outlet, useMatch } from "react-router-dom";import {
   Database,
   Palette,
   ShieldCheck,
@@ -12,6 +11,7 @@ import {
 } from "lucide-react";
 
 import "../styles/pages/Settings.css";
+import { useAccount } from "../context/account";
 
 const CATEGORY_GROUPS = [
   {
@@ -49,6 +49,10 @@ export default function SettingsPage() {
   // browser back/forward all derive the same single active item.
   const match = useMatch("/settings/:category");
   const active = match?.params.category ?? "display";
+  const { account } = useAccount();
+  // Backup & Restore is admin-only on the API; don't offer non-admins a page
+  // that can only answer 403.
+  const isAdmin = account?.role === "admin";
 
   return (
     <>
@@ -73,7 +77,7 @@ export default function SettingsPage() {
             {CATEGORY_GROUPS.map((group) => (
               <div key={group.label} className="settings-nav-group">
                 <div className="settings-nav-group-label">{group.label}</div>
-                {group.items.map(({ key, label, Icon, available }) => {
+                {group.items.filter((item) => isAdmin || item.key !== "backup-recovery").map(({ key, label, Icon, available }) => {
                   const isActive = active === key;
                   return (
                     <Link
